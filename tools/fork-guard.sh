@@ -158,6 +158,7 @@ else
 		backend/internal/service/balance_overflow_test.go
 		backend/internal/service/balance_overflow_plumbing_test.go
 		backend/internal/service/subscription_sharing_test.go
+		backend/internal/service/subscription_billing_boundary_test.go
 		backend/internal/service/admin_group_sharing_test.go
 		backend/internal/service/billing_cache_service_sharing_test.go
 		backend/internal/service/gateway_usage_billing_sharing_test.go
