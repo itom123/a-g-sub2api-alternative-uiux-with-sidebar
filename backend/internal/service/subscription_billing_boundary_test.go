@@ -54,7 +54,7 @@ func TestSubscriptionBillingWithoutDailyCapRouting(t *testing.T) {
 							defer svc.Stop()
 							user := &User{ID: 7, BalanceOverflowAdminAllowed: adminAllowed, BalanceOverflowEnabled: userEnabled}
 							selected, err := svc.ResolveBillingSubscription(context.Background(), user, keyGroup, balanceOK)
-							if exhausted != nil && !(adminAllowed && userEnabled && balanceOK) {
+							if exhausted != nil && (!adminAllowed || !userEnabled || !balanceOK) {
 								require.ErrorIs(t, err, exhausted)
 								require.Nil(t, selected, "denied requests must not carry a billable subscription")
 								return
