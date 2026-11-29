@@ -22,6 +22,9 @@ default, and the balance above the auth threshold. Otherwise the usage-limit err
 - `subscription_source_group_ids`: an ordered list of subscription groups.
 
 A request admitted while quota remains is charged fully to the subscription, so the quota boundary is not split.
+Selection treats a pool at exactly its daily, weekly or monthly limit as exhausted,
+matching billing preflight. It tries the next shared pool before considering an
+explicitly permitted balance fallback; a removed daily limit does not trigger fallback.
 
 **Data (migrations):**
 - `262_group_subscription_sharing.sql`: `groups.subscription_source_group_ids` (jsonb, default `[]`) and
@@ -37,7 +40,7 @@ Both migrations are applied in production. Never edit them: the runner verifies 
 - `backend/internal/service/subscription_billing.go`: `SubscriptionBillingGroup`, `ResolveBillingSubscription`, the
   per-user subscription list cache.
 - `frontend/src/components/user/SubscriptionBalanceOverflowCard.vue`: the user switch on 我的订阅.
-- Tests: `backend/internal/service/{balance_overflow_test,balance_overflow_plumbing_test,subscription_sharing_test,admin_group_sharing_test,billing_cache_service_sharing_test,gateway_usage_billing_sharing_test}.go`,
+- Tests: `backend/internal/service/{balance_overflow_test,balance_overflow_plumbing_test,subscription_sharing_test,subscription_billing_boundary_test,admin_group_sharing_test,billing_cache_service_sharing_test,gateway_usage_billing_sharing_test}.go`,
   `backend/internal/server/middleware/api_key_auth_sharing_test.go`,
   `frontend/src/components/user/__tests__/SubscriptionBalanceOverflowCard.spec.ts`,
   `frontend/src/views/admin/__tests__/GroupsView.subscriptionSharing.spec.ts`.
