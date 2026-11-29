@@ -89,6 +89,14 @@ require_text frontend/src/views/admin/GroupsView.vue "subscription_source_any" "
 require_text frontend/src/views/admin/GroupsView.vue "subscription_source_group_ids" "admin group form has the subscription source picker"
 require_text frontend/src/components/admin/user/UserEditModal.vue "balance_overflow_admin_allowed" "admin user form has the overflow permission"
 
+# 11. One-time removal of existing subscription daily spending caps.
+daily_migration=backend/migrations/900_fork_remove_subscription_daily_limits.sql
+require_text "$daily_migration" "SET daily_limit_usd = NULL" "subscription pool daily caps are cleared"
+require_text "$daily_migration" "SET rate_limit_1d = 0" "subscription member key daily caps are cleared"
+require_text "$daily_migration" "INSERT INTO auth_cache_invalidation_outbox" "quota changes invalidate auth snapshots"
+require_text backend/internal/repository/subscription_daily_limits_migration_integration_test.go \
+	"func TestMigration900RemovesOnlySubscriptionDailyLimits(" "daily-cap migration keeps its PostgreSQL regression test"
+
 # Fork-owned source files of the features restored on 2026-11-04 (docs/fork/CUSTOMIZATIONS.md, sections 2-6).
 for f in 	backend/internal/service/payment_session_cancel.go 	backend/internal/service/payment_subscription_policy.go 	backend/internal/service/ops_job_health.go 	backend/internal/service/ops_gateway_overhead.go 	backend/internal/service/ops_request_timing.go 	backend/internal/service/ops_context_limit_error.go 	backend/internal/pkg/usagestats/user_insights.go 	backend/internal/repository/usage_log_repo_user_insights.go 	frontend/src/views/user/subscriptionCheckout.ts 	frontend/src/utils/usageDisplay.ts 	frontend/src/components/charts/trendComparison.ts 	frontend/src/components/user/dashboard/UserDashboardSubscriptions.vue 	frontend/src/components/admin/subscription/SubscriptionUsageCell.vue; do
 	if [[ -f "$f" ]]; then ok "present: $f"; else fail "fork-owned file present: $f"; fi
