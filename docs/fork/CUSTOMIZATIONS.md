@@ -201,6 +201,26 @@ persisted, both pages carry their counts, and the tests in `openclaw_models_test
 
 ---
 
+## 11. Existing subscriptions without daily spending caps
+
+**What it does.** Migration `900_fork_remove_subscription_daily_limits.sql`
+clears daily pool limits on existing nondeleted subscription groups and daily
+spending limits on their nondeleted member keys. Weekly/monthly pools, key
+weekly/lifetime quotas, prices, usage, RPM and concurrency remain configured.
+Existing quota phrases in group/plan copy and localized descriptions are updated.
+This is a one-time data policy, not a change to defaults or future admin controls.
+
+**Fork-owned files:** the migration, the PostgreSQL regression test
+`backend/internal/repository/subscription_daily_limits_migration_integration_test.go`,
+and [deployment/recovery guidance](SUBSCRIPTION_DAILY_LIMITS.md).
+
+**Invariants checked by `fork-guard`:** the migration and its PostgreSQL regression
+test remain present, both daily-limit layers are cleared, and hashed cache
+invalidation remains wired in. The repository integration job executes the
+regression test, including retained-field, scope and replay assertions.
+
+---
+
 ## Production is built from `main` only
 
 Every production deploy must be built from a commit on `main`, with this guard green. Never deploy a locally built
