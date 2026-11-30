@@ -6,14 +6,15 @@ import type { Column } from '@/components/common/types'
 import { currencyRate } from '@/utils/currency'
 import SubscriptionsView from '../SubscriptionsView.vue'
 
-const { listSubscriptions, getAllGroups } = vi.hoisted(() => ({
+const { listSubscriptions, getAllGroups, resetQuota } = vi.hoisted(() => ({
   listSubscriptions: vi.fn(),
-  getAllGroups: vi.fn()
+  getAllGroups: vi.fn(),
+  resetQuota: vi.fn()
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
-    subscriptions: { list: listSubscriptions },
+    subscriptions: { list: listSubscriptions, resetQuota },
     groups: { getAll: getAllGroups }
   }
 }))
@@ -59,8 +60,8 @@ const DataTableStub = defineComponent({
   `
 })
 
-const PERIODS = ['daily', 'weekly', 'monthly'] as const
-const USAGE_KEYS = ['daily_usage', 'weekly_usage', 'monthly_usage']
+const PERIODS = ['weekly'] as const
+const USAGE_KEYS = ['weekly_usage']
 const HIDDEN_COLUMNS_KEY = 'subscription-hidden-columns'
 
 function subscription(overrides: Partial<UserSubscription> = {}): UserSubscription {
@@ -131,6 +132,7 @@ async function togglePeriod(wrapper: ViewWrapper, label: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  resetQuota.mockResolvedValue(subscription({ weekly_usage_usd: 0 }))
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-01T12:00:00Z'))
   localStorage.clear()
@@ -144,174 +146,92 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('admin subscription usage columns', () => {
-  it('renders three equal-width nonsortable headers and independent slots without repeated period labels', async () => {
+describe('weekly-only admin subscription controls', () => {
+  it('only exposes the weekly column and slot, including the column menu', async () => {
     const wrapper = await renderRows()
     const table = wrapper.getComponent(DataTableStub)
     const columns = table.props('columns') as Column[]
-    const usageColumns = columns.filter(column => USAGE_KEYS.includes(column.key))
-
-    expect(columns.map(column => column.key)).toEqual([
-      'user', 'group', ...USAGE_KEYS, 'expires_at', 'status', 'actions'
-    ])
-    expect(usageColumns.map(column => ({
-      key: column.key, width: column.width, minWidth: column.minWidth,
-      sortable: column.sortable, class: column.class, mobileLayout: column.mobileLayout
-    }))).toEqual(USAGE_KEYS.map(key => ({
-      key, width: 190, minWidth: 190, sortable: false, class: 'text-right', mobileLayout: 'stacked'
-    })))
-    expect(columns.find(column => column.key === 'user')?.width).toBeUndefined()
-    expect(columns.filter(column => column.sortable).map(column => column.key)).toEqual(['expires_at', 'status'])
-    expect(table.vm.$slots['cell-usage']).toBeUndefined()
-    for (const [index, period] of PERIODS.entries()) {
-      expect(wrapper.get(`th[data-column="${period}_usage"]`).text()).toBe(['Daily', 'Weekly', 'Monthly'][index])
-      expect(table.vm.$slots[`cell-${period}_usage`]).toBeTypeOf('function')
-      expect(usageCell(wrapper, period).attributes('data-period')).toBe(period)
-      expect(usageCell(wrapper, period).text()).not.toMatch(/Daily|Weekly|Monthly/)
-    }
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-used"]').text()).toBe('¥0.00')
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-limit"]').text()).toBe('¥70.00')
+    expect(columns.map(column => column.key)).toEqual(['user', 'group', 'weekly_usage', 'expires_at', 'status', 'actions'])
+    expect(columns.find(column => column.key === 'weekly_usage')).toMatchObject({ width: 190, minWidth: 190, sortable: false, mobileLayout: 'stacked' })
+    expect(table.vm.$slots['cell-daily_usage']).toBeUndefined()
+    expect(table.vm.$slots['cell-monthly_usage']).toBeUndefined()
+    expect(wrapper.get('th[data-column="weekly_usage"]').text()).toBe('Weekly')
     expect(usageCell(wrapper, 'weekly').get('[data-test="usage-used"]').text()).toBe('¥56.00')
-    expect(usageCell(wrapper, 'monthly').get('[data-test="usage-used"]').text()).toBe('¥7000.00')
-    expect(table.props('selectedKeys')).toEqual([])
-    expect(listSubscriptions).toHaveBeenCalledWith(1, expect.any(Number), expect.any(Object), expect.any(Object))
+    await openColumnSettings(wrapper)
+    expect(wrapper.text()).not.toMatch(/Daily|Monthly/)
   })
 
-  it('preserves true zero and formats honest USD amounts when exchange rates are unavailable', async () => {
+  it('preserves zero and uses USD when exchange rates are unavailable', async () => {
     currencyRate.value = null
-    const wrapper = await renderRows([subscription({ daily_usage_usd: 0, weekly_usage_usd: 0.04 })])
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-used"]').text()).toBe('$0.00')
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-limit"]').text()).toBe('$10.00')
-    expect(usageCell(wrapper, 'weekly').get('[data-test="usage-used"]').text()).toBe('$0.04')
+    const wrapper = await renderRows([subscription({ weekly_usage_usd: 0 })])
+    expect(usageCell(wrapper, 'weekly').get('[data-test="usage-used"]').text()).toBe('$0.00')
+    expect(usageCell(wrapper, 'weekly').get('[data-test="usage-limit"]').text()).toBe('$100.00')
   })
 
-  it('shows each explicit null or nonpositive allowance as unlimited while retaining its used amount', async () => {
-    const wrapper = await renderRows([subscription({
-      group: { name: 'Uncapped', daily_limit_usd: 0, weekly_limit_usd: -1, monthly_limit_usd: null } as Group
-    })])
-    for (const period of PERIODS) {
-      expect(usageCell(wrapper, period).attributes('data-state')).toBe('unlimited')
-      expect(usageCell(wrapper, period).get('[data-test="usage-limit"]').text()).toBe('Unlimited')
-    }
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-used"]').text()).toBe('¥0.00')
-    expect(usageCell(wrapper, 'monthly').get('[data-test="usage-used"]').text()).toBe('¥7000.00')
+  it('shows only a genuinely uncapped weekly allowance as unlimited', async () => {
+    const wrapper = await renderRows([subscription({ group: { name: 'Plan', daily_limit_usd: null, weekly_limit_usd: null, monthly_limit_usd: 1000 } as Group })])
+    expect(usageCell(wrapper, 'weekly').attributes('data-state')).toBe('unlimited')
+    expect(wrapper.findAll('.subscription-usage-cell')).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('7000.00')
   })
 
-  it('keeps a missing group unknown rather than fabricating unlimited allowances', async () => {
+  it('keeps missing weekly data unknown', async () => {
     const wrapper = await renderRows([subscription({ group: undefined })])
-    for (const period of PERIODS) {
-      expect(usageCell(wrapper, period).attributes('data-state')).toBe('unknown')
-      expect(usageCell(wrapper, period).get('[data-test="usage-limit"]').text()).toBe('N/A')
-      expect(usageCell(wrapper, period).text()).not.toContain('Unlimited')
-    }
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-used"]').text()).toBe('¥0.00')
-  })
-
-  it('does not turn missing period data into zero or unlimited', async () => {
-    const wrapper = await renderRows([subscription({
-      daily_usage_usd: undefined as unknown as number,
-      group: { name: 'Partial plan', daily_limit_usd: 10, weekly_limit_usd: undefined, monthly_limit_usd: 1000 } as unknown as Group
-    })])
-    expect(usageCell(wrapper, 'daily').attributes('data-state')).toBe('unknown')
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-used"]').text()).toBe('N/A')
     expect(usageCell(wrapper, 'weekly').attributes('data-state')).toBe('unknown')
     expect(usageCell(wrapper, 'weekly').get('[data-test="usage-limit"]').text()).toBe('N/A')
-    expect(usageCell(wrapper, 'monthly').attributes('data-state')).toBe('finite')
+    expect(usageCell(wrapper, 'weekly').text()).not.toContain('Unlimited')
   })
 
-  it('retains over-limit usage amounts instead of clamping them to the limit', async () => {
-    const wrapper = await renderRows([subscription({ daily_usage_usd: 12.5 })])
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-used"]').text()).toBe('¥87.50')
-    expect(usageCell(wrapper, 'daily').get('[data-test="usage-limit"]').text()).toBe('¥70.00')
+  it('retains over-limit weekly usage', async () => {
+    const wrapper = await renderRows([subscription({ weekly_usage_usd: 125 })])
+    expect(usageCell(wrapper, 'weekly').get('[data-test="usage-used"]').text()).toBe('¥875.00')
+    expect(usageCell(wrapper, 'weekly').get('[data-test="usage-limit"]').text()).toBe('¥700.00')
   })
 
-  it('reserves the common subline without inventing reset text for absent windows', async () => {
-    const wrapper = await renderRows()
-    for (const period of PERIODS) {
-      const cell = usageCell(wrapper, period)
-      expect(cell.get('.subscription-usage-cell__window').text()).toBe('')
-      expect(cell.find('.subscription-usage-cell__reset').exists()).toBe(false)
-      expect(cell.text()).not.toContain('Window not active')
-    }
-  })
-
-  it('preserves the existing one-day, seven-day, and thirty-day reset calculations', async () => {
-    const start = '2026-11-01T00:00:00Z'
-    const wrapper = await renderRows([subscription({
-      daily_window_start: start, weekly_window_start: start, monthly_window_start: start
-    })])
-    expect(usageCell(wrapper, 'daily').get('.subscription-usage-cell__reset').text()).toBe('Resets in 12h 0m')
+  it('uses the seven-day window and omits reset text when it has not started', async () => {
+    const wrapper = await renderRows([subscription({ weekly_window_start: '2026-11-01T00:00:00Z' }), subscription({ id: 10 })])
     expect(usageCell(wrapper, 'weekly').get('.subscription-usage-cell__reset').text()).toBe('Resets in 6d 12h')
-    expect(usageCell(wrapper, 'monthly').get('.subscription-usage-cell__reset').text()).toBe('Resets in 29d 12h')
+    expect(usageCell(wrapper, 'weekly', 10).find('.subscription-usage-cell__reset').exists()).toBe(false)
   })
 
-  it('uses the subscription expiry for one-time daily wording, not its rolling daily window', async () => {
-    const wrapper = await renderRows([subscription({
-      starts_at: '2026-11-01T00:00:00Z',
-      expires_at: '2026-11-02T00:00:00Z',
-      daily_window_start: '2026-10-31T00:00:00Z',
-      weekly_window_start: '2026-11-01T00:00:00Z'
-    })])
-    expect(usageCell(wrapper, 'daily').get('.subscription-usage-cell__reset').text()).toBe('Quota ends in 12h 0m')
-    expect(usageCell(wrapper, 'daily').text()).not.toContain('Resets')
-    expect(usageCell(wrapper, 'weekly').get('.subscription-usage-cell__reset').text()).toBe('Resets in 6d 12h')
-  })
-
-  it('keeps one-time daily expiry text absent when the daily window has not started', async () => {
-    const wrapper = await renderRows([subscription({
-      starts_at: '2026-11-01T00:00:00Z', expires_at: '2026-11-02T00:00:00Z', daily_window_start: null
-    })])
-    expect(usageCell(wrapper, 'daily').find('.subscription-usage-cell__reset').exists()).toBe(false)
-    expect(usageCell(wrapper, 'daily').get('.subscription-usage-cell__window').text()).toBe('')
-  })
-
-  it('keeps inactive wording for elapsed windows and expired one-time daily quotas', async () => {
-    const wrapper = await renderRows([
-      subscription({ daily_window_start: '2026-10-30T00:00:00Z' }),
-      subscription({
-        id: 10, starts_at: '2026-10-31T00:00:00Z', expires_at: '2026-11-01T00:00:00Z',
-        daily_window_start: '2026-10-31T00:00:00Z'
-      })
-    ])
-    expect(usageCell(wrapper, 'daily').get('.subscription-usage-cell__reset').text()).toBe('Window not active')
-    expect(usageCell(wrapper, 'daily', 10).get('.subscription-usage-cell__reset').text()).toBe('Window not active')
-  })
-
-  it('migrates legacy hidden usage into all three saved keys without changing other hidden columns', async () => {
+  it('migrates the old combined usage preference to weekly only', async () => {
     localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(['group', 'usage']))
     const wrapper = await renderRows()
-    expect((wrapper.getComponent(DataTableStub).props('columns') as Column[]).map(column => column.key))
-      .toEqual(['user', 'expires_at', 'status', 'actions'])
-    expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY)!)).toEqual(['group', ...USAGE_KEYS])
+    expect((wrapper.getComponent(DataTableStub).props('columns') as Column[]).map(column => column.key)).toEqual(['user', 'expires_at', 'status', 'actions'])
+    expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY)!)).toEqual(['group', 'weekly_usage'])
     await openColumnSettings(wrapper)
     await togglePeriod(wrapper, 'Weekly')
-    expect(wrapper.find('th[data-column="weekly_usage"]').exists()).toBe(true)
-    expect(wrapper.find('th[data-column="daily_usage"]').exists()).toBe(false)
-    expect(wrapper.find('th[data-column="monthly_usage"]').exists()).toBe(false)
-    expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY)!)).toEqual(['group', 'daily_usage', 'monthly_usage'])
+    expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY)!)).toEqual(['group'])
   })
 
-  it('toggles and reloads period columns independently without clearing selected subscriptions', async () => {
+  it('drops obsolete daily/monthly preferences without hiding weekly', async () => {
+    localStorage.setItem(HIDDEN_COLUMNS_KEY, JSON.stringify(['daily_usage', 'monthly_usage']))
+    const wrapper = await renderRows()
+    expect(wrapper.find('th[data-column="weekly_usage"]').exists()).toBe(true)
+    expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY)!)).toEqual([])
+  })
+
+  it('persists weekly column toggles without clearing selection', async () => {
     const wrapper = await renderRows()
     const table = wrapper.getComponent(DataTableStub)
     table.vm.$emit('update:selectedKeys', [9])
     await flushPromises()
-    expect(table.props('selectedKeys')).toEqual([9])
     await openColumnSettings(wrapper)
-    await togglePeriod(wrapper, 'Daily')
-    expect(wrapper.find('th[data-column="daily_usage"]').exists()).toBe(false)
-    expect(wrapper.find('th[data-column="weekly_usage"]').exists()).toBe(true)
-    expect(wrapper.find('th[data-column="monthly_usage"]').exists()).toBe(true)
+    await togglePeriod(wrapper, 'Weekly')
     expect(table.props('selectedKeys')).toEqual([9])
-    expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY)!)).toEqual(['daily_usage'])
-
     const reloaded = await renderRows()
-    expect(reloaded.find('th[data-column="daily_usage"]').exists()).toBe(false)
-    expect(reloaded.find('th[data-column="weekly_usage"]').exists()).toBe(true)
-    expect(reloaded.find('th[data-column="monthly_usage"]').exists()).toBe(true)
+    expect(reloaded.find('th[data-column="weekly_usage"]').exists()).toBe(false)
     await openColumnSettings(reloaded)
-    await togglePeriod(reloaded, 'Daily')
-    expect(JSON.parse(localStorage.getItem(HIDDEN_COLUMNS_KEY)!)).toEqual([])
-    expect(reloaded.findAll('th[data-column$="_usage"]')).toHaveLength(3)
+    await togglePeriod(reloaded, 'Weekly')
+    expect(reloaded.findAll('th[data-column$="_usage"]')).toHaveLength(1)
+  })
+
+  it('sends weekly-only parameters for a single quota reset', async () => {
+    const wrapper = await renderRows()
+    await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.resetQuota')!.trigger('click')
+    const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' }).find(item => item.props('title') === 'admin.subscriptions.resetQuotaTitle')!
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(resetQuota).toHaveBeenCalledWith(9, { daily: false, weekly: true, monthly: false })
   })
 })

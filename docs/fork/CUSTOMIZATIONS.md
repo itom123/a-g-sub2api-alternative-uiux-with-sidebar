@@ -236,6 +236,14 @@ complete API/store snapshot remain intact. `frontend/src/utils/subscriptionDispl
 provides the presentation projection and removes legacy daily/monthly quota
 phrases without changing stored limits or purchase prices.
 
+Subscription management, group forms/summaries, plan previews and public key
+usage also expose only the weekly quota. Single and bulk Reset Weekly Quota
+actions share `weeklySubscriptionQuotaReset()` and explicitly send
+`daily: false, weekly: true, monthly: false`. Bulk retries retain their frozen
+payload and idempotency key. Saved column preferences migrate to weekly-only
+columns. Backend limits, daily/monthly counters and wallet-overflow billing
+remain enforced; the frontend reset only restarts the weekly window.
+
 ---
 
 ## Production is built from `main` only
