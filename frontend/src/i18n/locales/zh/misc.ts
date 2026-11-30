@@ -31,7 +31,7 @@ export default {
     expiresAt: '到期时间 {date}',
     noExpiry: '无到期时间',
     updatedAt: '更新于 {date}',
-    independentQuotas: '各套餐、各周期额度独立，不合并计算。',
+    independentQuotas: '每个订阅单独统计周额度。',
     cashBalance: '现金'
   },
 

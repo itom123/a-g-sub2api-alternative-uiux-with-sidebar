@@ -21,6 +21,13 @@ default, and the balance above the auth threshold. Otherwise the usage-limit err
 - `subscription_source_any`: any of the user's active subscriptions, earliest expiry first;
 - `subscription_source_group_ids`: an ordered list of subscription groups.
 
+Plain standard API groups without an explicit source policy also use an active
+same-platform subscription first. Managed Claw Hub groups remain separate, and
+an explicit source list keeps its isolation policy. Admission and settlement
+share `usesImplicitPlatformSubscription` so an admitted subscription cannot be
+silently charged to balance. The incident regression tests are in
+`subscription_implicit_platform_test.go`.
+
 A request admitted while quota remains is charged fully to the subscription, so the quota boundary is not split.
 Selection treats a pool at exactly its daily, weekly or monthly limit as exhausted,
 matching billing preflight. It tries the next shared pool before considering an
@@ -221,6 +228,13 @@ and [deployment/recovery guidance](SUBSCRIPTION_DAILY_LIMITS.md).
 test remain present, both daily-limit layers are cleared, and hashed cache
 invalidation remains wired in. The repository integration job executes the
 regression test, including retained-field, scope and replay assertions.
+
+Customer subscription surfaces show only the weekly allowance: header/popover,
+dashboard, subscription details, plan cards and checkout. Daily/monthly rows and
+their unlimited placeholders are omitted; backend monthly enforcement and the
+complete API/store snapshot remain intact. `frontend/src/utils/subscriptionDisplay.ts`
+provides the presentation projection and removes legacy daily/monthly quota
+phrases without changing stored limits or purchase prices.
 
 ---
 

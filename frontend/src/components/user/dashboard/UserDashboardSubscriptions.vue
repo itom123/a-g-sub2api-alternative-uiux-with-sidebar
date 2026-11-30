@@ -17,7 +17,7 @@
     </p>
     <p v-else-if="!subscriptionStore.loaded" role="status" class="dashboard-subscriptions-status">{{ t('subscriptionProgress.loading') }}</p>
     <div class="dashboard-subscription-plans">
-      <article v-for="plan in subscriptionStore.allowances" :key="plan.id" class="dashboard-subscription-plan" :data-plan-id="plan.id">
+      <article v-for="plan in plans" :key="plan.id" class="dashboard-subscription-plan" :data-plan-id="plan.id">
         <div class="dashboard-subscription-plan-heading">
           <h3>{{ plan.name || t('subscriptionProgress.planFallback', { id: plan.groupId }) }}</h3>
           <p>{{ expiryLabel(plan.expiresAt) }}</p>
@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+import { weeklySubscriptionAllowances } from '@/utils/subscriptionDisplay'
 import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSubscriptionStore } from '@/stores'
@@ -54,6 +55,7 @@ import { formatSubscriptionMoney as money, getExpirationDateRelation } from '@/u
 
 const { t, locale } = useI18n()
 const subscriptionStore = useSubscriptionStore()
+const plans = computed(() => weeklySubscriptionAllowances(subscriptionStore.allowances))
 const featureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
 // A confirmed empty snapshot is not a dashboard panel; unknown/error is still useful.
 const visible = computed(() => !subscriptionStore.loaded || Boolean(subscriptionStore.error) || subscriptionStore.allowances.length > 0)
@@ -93,7 +95,7 @@ onMounted(() => {
 .dashboard-subscription-plan-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .dashboard-subscription-plan-heading h3 { font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
 .dashboard-subscription-plan-heading p { font-size: 0.75rem; }
-.dashboard-subscription-windows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.dashboard-subscription-windows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1rem; }
 .dashboard-subscription-window { min-width: 0; }
 .dashboard-subscription-window dt { font-size: 0.75rem; line-height: 1.5; }
 .dashboard-subscription-window dd { display: flex; flex-direction: column; gap: 0.35rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }

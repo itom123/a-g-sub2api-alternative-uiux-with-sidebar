@@ -65,6 +65,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSubscriptionStore } from '@/stores'
+import { weeklySubscriptionAllowances } from '@/utils/subscriptionDisplay'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { formatSubscriptionMoney as money, getExpirationDateRelation } from '@/utils/subscriptionQuota'
 import type { SubscriptionAllowance, SubscriptionQuotaWindow } from '@/utils/subscriptionQuota'
@@ -76,7 +77,7 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const tooltipOpen = ref(false)
 const popoverTop = ref(72)
 const subscriptionFeatureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
-const plans = computed(() => subscriptionStore.allowances)
+const plans = computed(() => weeklySubscriptionAllowances(subscriptionStore.allowances))
 const selected = computed(() => plans.value[0])
 const visible = computed(() => plans.value.length > 0 || !subscriptionStore.loaded || Boolean(subscriptionStore.error))
 const triggerLabel = computed(() => {

@@ -53,12 +53,18 @@ afterEach(() => {
 })
 
 describe('subscription header allowance', () => {
+  it('keeps a real exhausted weekly allowance as zero', () => {
+    seed([plan({ weekly_usage_usd: 100 })])
+    const wrapper = render()
+    expect(wrapper.text()).toContain('¥0.00')
+    expect(wrapper.text()).not.toContain('Unlimited')
+  })
   it.each(['en', 'zh'])('names the selected plan, period and real zero in %s', (locale) => {
     seed()
     const wrapper = render(locale)
     expect(wrapper.text()).toContain('Studio plan')
-    expect(wrapper.get('[data-testid="subscription-mini-remaining"]').text()).toContain('¥0.00')
-    expect(wrapper.text()).toContain(locale === 'en' ? 'Daily' : '每日')
+    expect(wrapper.get('[data-testid="subscription-mini-remaining"]').text()).toContain('¥210.00')
+    expect(wrapper.text()).toContain(locale === 'en' ? 'Weekly' : '每周')
     expect(wrapper.get('button').attributes('aria-label')).toContain('Studio plan')
   })
 
@@ -70,9 +76,10 @@ describe('subscription header allowance', () => {
     await wrapper.get('button').trigger('click')
     expect(wrapper.findAll('[data-plan-id]').map((node) => node.attributes('data-plan-id'))).toEqual(['2', '9'])
     expect(wrapper.get('[role="dialog"]').text()).toContain('Weekly')
-    expect(wrapper.get('[role="dialog"]').text()).toContain('Monthly')
+    expect(wrapper.get('[role="dialog"]').text()).not.toContain('Monthly')
+    expect(wrapper.get('[role="dialog"]').text()).not.toContain('Daily')
     expect(wrapper.get('[role="dialog"]').text()).toContain('¥210.00')
-    expect(wrapper.get('[role="dialog"]').text()).toContain('¥35.00')
+    expect(wrapper.get('[role="dialog"]').text()).not.toContain('¥35.00')
   })
 
   it('distinguishes unlimited from missing group data', async () => {
@@ -122,7 +129,7 @@ describe('subscription header allowance', () => {
     api.active.mockRejectedValueOnce(new Error('offline'))
     await store.fetchActiveSubscriptions(true).catch(() => {})
     const wrapper = render()
-    expect(wrapper.text()).toContain('¥0.00')
+    expect(wrapper.text()).toContain('¥210.00')
     await wrapper.get('button').trigger('click')
     expect(wrapper.get('[role="status"]').text()).toContain('last successful snapshot')
   })
@@ -139,7 +146,7 @@ describe('subscription header allowance', () => {
 
   it('uses USD with two decimals when the currency rate is unavailable', () => {
     currencyRate.value = null
-    seed([plan({ daily_usage_usd: 9.96 })])
+    seed([plan({ weekly_usage_usd: 99.96 })])
     expect(render().text()).toContain('$0.04')
   })
 
