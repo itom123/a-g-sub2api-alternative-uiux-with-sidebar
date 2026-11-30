@@ -20,7 +20,8 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key
+      t: (key: string) => key,
+      locale: { value: 'en' }
     })
   }
 })
@@ -132,15 +133,16 @@ describe('AccountUsageCell', () => {
     getUsage.mockRejectedValue(new Error('upstream quota unavailable'))
     const wrapper = mount(AccountUsageCell, {
       props: {
-        account: makeAccount({ id: 6401 }),
+        account: makeAccount({ id: 6403 }),
         todayStats: { requests: 56, tokens: 5715898, cost: 2.6253228, user_cost: 0.003426 }
       },
       global: { stubs: { AccountQuotaInfo: true } }
     })
     await flushPromises()
+    expect(getUsage).toHaveBeenCalledWith(6403)
     expect(wrapper.text()).toContain('56 req')
-    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A $2.63')
-    expect(wrapper.find('[title="usage.userBilled"]').text()).toBe('· U $0.00')
+    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A ¥2.63')
+    expect(wrapper.find('[title="usage.userBilled"]').text()).toBe('· U ¥0.00')
     wrapper.unmount()
   })
 
@@ -155,7 +157,7 @@ describe('AccountUsageCell', () => {
     })
     await flushPromises()
     expect(wrapper.text()).toContain('0 req')
-    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A $0.00')
+    expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A ¥0.00')
     expect(wrapper.find('[title="usage.userBilled"]').exists()).toBe(false)
     wrapper.unmount()
   })
