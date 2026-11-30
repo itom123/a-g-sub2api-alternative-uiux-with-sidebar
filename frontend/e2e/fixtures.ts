@@ -282,6 +282,7 @@ export function keyActivityFixture() {
 export function response(path: string): unknown {
   if (path === '/currency') return { cnyPerUsd: 7, source: 'fixture', rateDate: '2026-10-31', updatedAt: '2026-10-31T00:00:00Z', nextRefreshAt: '2026-12-31T00:00:00Z' }
   if (path === '/settings/public' || path === '/admin/settings') return settings
+  if (path === '/arcade/rankings') return { entries: [], total: 0, mine: null, my_name: 'Anonymous', aliases: ['Maze Moth'] }
   if (path === '/auth/me' || path === '/user/profile') return user
   if (path === '/keys') return { ...empty, page_size: 1000, total: keys.length, items: keys, pages: 1, total_pages: 1 }
   if (path === '/user/platform-quotas') return quota

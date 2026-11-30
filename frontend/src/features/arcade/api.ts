@@ -15,8 +15,19 @@ function identity() {
   }
   return { 'X-Arcade-Player': id }
 }
-export async function rankings(page: number) {
-  return (await apiClient.get<Rankings>('/arcade/rankings', { params: { page }, headers: identity() })).data
+function isScore(row: Score | null): boolean {
+  return typeof row?.name === 'string' && Number.isSafeInteger(row.rank) && Number.isSafeInteger(row.score)
+}
+
+export async function rankings(page: number): Promise<Rankings> {
+  const { data } = await apiClient.get<Rankings>('/arcade/rankings', { params: { page }, headers: identity() })
+  if (!Array.isArray(data?.entries) || !data.entries.every(isScore) || !Number.isSafeInteger(data.total)
+    || (data.mine != null && !isScore(data.mine))
+    || (data.aliases != null && (!Array.isArray(data.aliases) || !data.aliases.every(alias => typeof alias === 'string')))) {
+    throw new Error('Invalid arcade rankings response')
+  }
+  // Older boards omit alias preferences. Their rows remain anonymous.
+  return { ...data, aliases: data.aliases ?? [], my_name: data.my_name ?? 'Anonymous' }
 }
 export async function startRun() {
   return (await apiClient.post<{ run: string }>('/arcade/runs', {}, { headers: identity() })).data.run
