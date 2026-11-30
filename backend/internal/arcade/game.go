@@ -136,7 +136,8 @@ func (g *game) step(input byte) {
 			g.moveGhost(i)
 		}
 		after := g.ghosts[i].pos
-		if after != g.player.pos && !(before == g.player.pos && after == old) {
+		crossedPaths := before == g.player.pos && after == old
+		if after != g.player.pos && !crossedPaths {
 			continue
 		}
 		if g.power > 0 {
