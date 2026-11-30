@@ -1,36 +1,27 @@
 <template>
-  <section class="arcade" aria-labelledby="arcade-title">
-    <div class="arcade-mast">
-      <h1 id="arcade-title">Pac-Man</h1>
-      <div class="mast-actions">
-          <div v-if="phase === 'ready' || phase === 'over'" class="entry-controls">
-            <button class="btn btn-primary" :disabled="starting || saving" @click="start">
-              {{ starting ? t('arcade.starting') : phase === 'over' ? t('arcade.again') : t('arcade.play') }}
-            </button>
-          </div>
-          <div v-else class="entry-controls">
-            <button class="btn btn-primary" @click="togglePause">{{ phase === 'active' ? t('arcade.pause') : t('arcade.resume') }}</button>
-            <button v-if="phase === 'paused' && moves.length" class="btn btn-secondary" @click="finish">{{ t('arcade.bank') }}</button>
-          </div>
-      </div>
+  <section class="arcade">
+    <h1 class="sr-only">{{ t('arcade.board') }}</h1>
+    <div class="arcade-layout">
       <div class="score-strip">
         <div><span>{{ t('arcade.score') }}</span><strong>{{ String(game.points).padStart(5, '0') }}</strong></div>
         <div><span>{{ t('arcade.lives') }}</span><span class="lives" :aria-label="String(game.lives)">
           <i v-for="n in 3" :key="n" :class="{ lost: n > game.lives }" aria-hidden="true" />
         </span></div>
       </div>
-    </div>
-    <div class="arcade-layout">
       <div class="cabinet">
         <div ref="board" tabindex="0" class="playfield" role="region" :aria-label="t('arcade.board')" aria-describedby="arcade-controls"
-          @keydown="key" @touchstart.passive="touchStart" @touchend="touchEnd">
+          @keydown.self="key" @touchstart.passive="touchStart" @touchend="touchEnd">
           <canvas ref="canvas" :style="{ aspectRatio: boardWidth + ' / ' + boardHeight }" :aria-label="t('arcade.board')"></canvas>
-          <span v-if="phase === 'paused' || phase === 'over'" class="board-message">
-            {{ phase === 'paused' ? t('arcade.paused') : game.remaining ? t('arcade.over') : t('arcade.cleared') }}
-          </span>
+          <button v-if="phase === 'ready' || phase === 'over'" type="button" class="board-action btn-primary" :disabled="starting || saving" @click="start">
+            {{ starting ? t('arcade.starting') : phase === 'over' ? t('arcade.again') : t('arcade.play') }}
+          </button>
+          <button v-else-if="phase === 'paused'" type="button" class="board-action btn-primary" @click="run">{{ t('arcade.resume') }}</button>
         </div>
         <div class="game-controls">
           <p id="arcade-controls">{{ t('arcade.controls') }}</p>
+          <button v-if="phase === 'active'" type="button" class="btn btn-secondary" @click="pause">{{ t('arcade.pause') }}</button>
+          <button v-else-if="phase === 'paused' && moves.length" type="button" class="btn btn-secondary" @click="finish">{{ t('arcade.bank') }}</button>
+          <strong v-else-if="phase === 'over'" role="status">{{ game.remaining ? t('arcade.over') : t('arcade.cleared') }}</strong>
         </div>
         <div class="direction-pad" :aria-label="t('arcade.board')">
           <button v-for="d in directions" :key="d[0]" class="btn btn-secondary" :aria-label="t('arcade.' + d[0])"
@@ -219,28 +210,41 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.arcade { padding: 28px 0 32px; }
-.arcade-mast { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:22px; }
-.arcade-mast h1 { margin:0; font-size:clamp(50px,6.5vw,94px); font-weight:650; letter-spacing:-.065em; line-height:.98; }
-.mast-actions { margin-right:auto; align-self:flex-end; padding-bottom:3px; }
-.score-strip { display:flex; gap:clamp(18px,3vw,44px); align-items:flex-end; }
+.arcade { padding:clamp(12px,1.5vw,24px) 0 32px; }
+.arcade-layout {
+  display:grid;
+  grid-template-areas:"board stats" "board ranks";
+  grid-template-columns:minmax(0,1fr) clamp(252px,22vw,320px);
+  grid-template-rows:auto 1fr;
+  gap:20px clamp(20px,2.5vw,40px);
+  align-items:start;
+}
+.cabinet { grid-area:board; min-width:0; }
+.arcade-side { grid-area:ranks; min-width:0; }
+.score-strip { grid-area:stats; display:flex; justify-content:space-between; align-items:flex-end; }
 .score-strip > div { display:grid; gap:3px; }
 .score-strip > div > span:first-child { font-size:14px; }
 .score-strip strong { font-size:clamp(22px,2.5vw,38px); font-weight:550; letter-spacing:.04em; line-height:1; }
 .lives { display:flex; align-items:center; gap:4px; min-height:clamp(22px,2.5vw,38px); }
 .lives i { display:block; width:17px; height:17px; background:var(--ag-ink); clip-path:polygon(100% 14%,51% 50%,100% 86%,76% 96%,50% 100%,23% 93%,6% 72%,0 50%,6% 26%,23% 7%,49% 0,76% 4%); }
 .lives .lost { opacity:.18; }
-.arcade-layout { display:grid; grid-template-columns:minmax(0,1.85fr) minmax(250px,.85fr); gap:clamp(28px,4vw,64px); align-items:start; }
-.playfield { position:relative; background:#000; border:1px solid var(--ag-rule); padding:clamp(5px,1vw,14px); touch-action:pan-y; }
+.playfield { position:relative; background:#000; border:1px solid var(--ag-rule); padding:clamp(3px,.5vw,8px); touch-action:pan-y; }
 .playfield:focus { touch-action:none; }
 .playfield canvas { width:100%; display:block; }
-.board-message { position:absolute; top:48%; left:50%; transform:translate(-50%,-50%); padding:8px 24px; text-align:center; background:var(--ag-paper); border:1px solid; font-weight:700; font-size:clamp(18px,3vw,32px); white-space:nowrap; }
+.board-action {
+  /* The maze stays black in both themes. */
+  --ag-action:#fff; --ag-action-text:#000; --ag-rule:#000; --ag-ink:#fff;
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  min-height:48px; padding:8px 28px; border:2px solid #000;
+  font-size:clamp(20px,2vw,28px); font-weight:650; line-height:1.2;
+}
+.board-action:enabled:hover { --ag-action:#000; --ag-action-text:#fff; --ag-rule:#fff; }
 .game-controls { border-bottom:1px solid; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 18px; padding:12px 0; }
-.entry-controls,.page-controls { display:flex; align-items:center; gap:8px; }
+.page-controls { display:flex; align-items:center; gap:8px; }
 .game-controls p,.rank-intro,.field-guide p,.arcade-feedback,.personal { font-size:14px; line-height:1.5; }
 .alias-picker { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 14px; font-size:14px; }
 .alias-picker select { border:1px solid; background:var(--ag-paper); padding:6px 9px; min-height:40px; max-width:100%; font:inherit; }
-.entry-controls .btn { min-height:40px; }
+.game-controls .btn { min-height:44px; }
 .arcade-side h2 { margin:0; font-size:clamp(26px,2.7vw,42px); font-weight:600; letter-spacing:-.045em; line-height:1.15; }
 .rank-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:3px solid; padding-top:15px; }
 .rank-refresh { width:40px; height:40px; display:grid; place-items:center; }
@@ -266,18 +270,15 @@ onBeforeUnmount(() => {
   .direction-pad { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px; margin-top:8px; }
   .direction-pad button { min-height:44px; font-size:22px; }
 }
+@media (max-width:880px) {
+  .arcade-layout { grid-template-areas:"stats" "board" "ranks"; grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto; gap:10px; }
+  .arcade-side { margin-top:16px; }
+}
 @media (max-width:740px) {
-  .arcade { padding-top:22px; }
-  .arcade-mast { display:grid; grid-template-columns:1fr auto; gap:12px; margin-bottom:12px; }
-  .mast-actions { grid-row:2; grid-column:1/-1; padding:0; }
-  .score-strip { grid-column:2; grid-row:1; }
-  .arcade-layout { grid-template-columns:1fr; gap:30px; }
-  .arcade-side { min-width:0; }
+  .playfield { margin-inline:-8px; }
   .game-controls { gap:8px; }
-  .score-strip { gap:12px; }
   .lives i { width:12px; height:12px; }
   .score-strip > div > span:first-child { font-size:12px; }
   .rank-heading { padding-top:12px; }
 }
-@media (max-width:380px) { .arcade-mast h1 { font-size:43px; } }
 </style>

@@ -18,8 +18,8 @@
     data-testid="compact-home"
     class="flex min-h-screen flex-col bg-gray-50 text-gray-900 dark:bg-dark-950 dark:text-white"
   >
-    <header class="ag-public-header sticky top-0 z-30 border-y border-gray-200 px-4 py-4 sm:px-6 dark:border-dark-800">
-      <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 sm:gap-4">
+    <header class="ag-public-header sticky top-0 z-30 border-y border-gray-200 py-4 dark:border-dark-800">
+      <nav class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6">
         <div class="flex min-w-0 flex-1 items-center gap-3">
           <img
             :src="siteLogo || '/logo.svg'"
@@ -68,7 +68,7 @@
       </nav>
     </header>
 
-    <main class="mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6"><ArcadeGame /></main>
+    <main class="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6"><ArcadeGame /></main>
 
     <footer class="min-w-0 border-t border-gray-200 px-4 py-5 text-center text-sm text-gray-500 [overflow-wrap:anywhere] sm:px-6 dark:border-dark-800 dark:text-dark-400">
       &copy; {{ currentYear }} {{ siteName }}

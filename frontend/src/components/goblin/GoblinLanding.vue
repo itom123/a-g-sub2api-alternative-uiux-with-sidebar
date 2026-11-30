@@ -74,7 +74,7 @@ const docUrl = computed(() => sanitizeUrl(settings.value?.doc_url || ''))
 live.filter = { range: '24h', platforms: [], groupIds: [], models: [] }
 </script>
 <style scoped>
-.ag-landing { max-width:1244px; margin:auto; padding:0 clamp(14px,3vw,32px); line-height:1.6; }
+.ag-landing { max-width:1440px; margin:auto; padding:0 clamp(14px,3vw,32px); line-height:1.6; }
 .ag-landing-nav { position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 0; border-block:1px solid; background:var(--ag-paper); }
 .ag-brand { font-size:28px; line-height:1; font-weight:700; letter-spacing:-.055em; }
 nav { display:flex; align-items:center; gap:clamp(8px,1.5vw,22px); font-size:14px; }
