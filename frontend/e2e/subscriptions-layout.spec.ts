@@ -2,6 +2,35 @@ import { test, expect } from '@playwright/test'
 import { prepare, user, subscriptionFixtures } from './fixtures'
 
 const shots = `${process.env.ART || 'test-results/dashboard-v2'}/shots`
+for (const theme of ['light', 'dark'] as const) test(`${theme} user weekly progress uses the existing theme`, async ({ page }, info) => {
+  const locale = theme === 'dark' ? 'zh' : 'en'
+  const rows = [0, 50, 100, 125].map((used, index) => ({ ...subscriptionFixtures[0], id: 600 + index,
+    group: { ...subscriptionFixtures[0].group, name: `Weekly plan ${index + 1}`, weekly_limit_usd: 100 }, weekly_usage_usd: used
+  }))
+  await prepare(page, theme, true, 'user', locale, rows)
+  await page.route(/\/api\/v1\/subscriptions(?:\?|$)/, route => route.fulfill({ json: { code: 0, data: rows } }))
+  await page.goto('/subscriptions', { waitUntil: 'networkidle' })
+  const meters = page.locator('main [role="progressbar"]')
+  await expect(meters).toHaveCount(4)
+  await expect(page.locator('main')).not.toContainText(/daily|monthly|日\/周\/月|日额度|月额度/i)
+  for (const [index, used] of [0, 50, 100, 125].entries()) {
+    const meter = meters.nth(index)
+    await expect(meter).toHaveAttribute('aria-valuenow', String(Math.min(used, 100)))
+    await expect(meter).toContainText(`${used}%`)
+    const colors = await meter.evaluate(element => {
+      const fill = getComputedStyle(element.querySelector('.subscription-quota-progress__fill')!)
+      const track = getComputedStyle(element.querySelector('.subscription-quota-progress__track')!)
+      return { fill: fill.backgroundColor, track: track.backgroundColor }
+    })
+    expect(colors.fill).not.toBe(colors.track)
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+  await page.screenshot({ path: `${shots}/weekly-progress-user-${info.project.name}-${theme}.png`, fullPage: true, scale: 'css' })
+  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  await expect(page.locator('[data-testid="dashboard-subscriptions"] [role="progressbar"]')).toHaveCount(4)
+  await page.locator('[data-testid="dashboard-subscriptions"]').screenshot({ path: `${shots}/weekly-progress-dashboard-${info.project.name}-${theme}.png`, scale: 'css' })
+})
+
 for (const theme of ['light', 'dark'] as const) test(`${theme} admin subscription quota columns align`, async ({ page }, info) => {
   if (info.project.name === 'desktop') await page.setViewportSize({ width: 1920, height: 1080 })
   await prepare(page, theme, true, 'admin', 'zh')
@@ -13,6 +42,8 @@ for (const theme of ['light', 'dark'] as const) test(`${theme} admin subscriptio
   await page.route('**/api/v1/admin/subscriptions**', route => route.fulfill({ json: { code: 0, data: { items: rows, total: rows.length, pages: 1, page: 1, page_size: 50 } } }))
   await page.goto('/admin/subscriptions', { waitUntil: 'networkidle' })
   await expect(page.locator('.subscription-usage-cell')).toHaveCount(5)
+  await expect(page.locator('.subscription-usage-cell [role="progressbar"]')).toHaveCount(5)
+  await expect(page.locator('.subscription-usage-cell [role="progressbar"]').first()).toHaveAttribute('aria-valuenow', '0')
   await expect(page.locator('[data-column="daily_usage"], [data-column="monthly_usage"]')).toHaveCount(0)
   if (info.project.name === 'desktop') {
     const geometry = await page.locator('tbody tr').evaluateAll(rows => rows.map(row => [...row.querySelectorAll('.subscription-usage-cell')].map(cell => ({ box:cell.getBoundingClientRect().toJSON(),amount:cell.querySelector('.subscription-usage-cell__amount')!.getBoundingClientRect().toJSON(),subline:cell.querySelector('.subscription-usage-cell__window')!.getBoundingClientRect().toJSON() }))))
@@ -65,11 +96,13 @@ test('single and bulk quota resets only reset the weekly window', async ({ page 
     return route.fulfill({ json: { code: 0, data: { items: [row], total: 1, pages: 1, page: 1, page_size: 50 } } })
   })
   await page.goto('/admin/subscriptions', { waitUntil: 'networkidle' })
+  await expect(page.locator('.subscription-usage-cell [role="progressbar"]')).toHaveAttribute('aria-valuenow', String(8 / row.group!.weekly_limit_usd! * 100))
   await page.getByRole('button', { name: 'Reset Weekly Quota', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Reset Weekly Quota', exact: true }).click()
   await expect.poll(() => resets.length).toBe(1)
   expect(resets[0]).toEqual({ daily: false, weekly: true, monthly: false })
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.subscription-usage-cell [role="progressbar"]')).toHaveAttribute('aria-valuenow', '0')
   await page.locator('input[type="checkbox"]:visible').first().check()
   await page.locator('[data-test="bulk-reset_quota"]').click()
   const dialog = page.getByRole('dialog')

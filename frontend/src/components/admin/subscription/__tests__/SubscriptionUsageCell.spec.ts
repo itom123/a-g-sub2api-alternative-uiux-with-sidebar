@@ -7,6 +7,7 @@ import SubscriptionUsageCell from '../SubscriptionUsageCell.vue'
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
   useI18n: () => ({
+    locale: { value: 'en' },
     t: (key: string) => {
       const messages: Record<string, string> = {
         'common.notAvailable': 'N/A',

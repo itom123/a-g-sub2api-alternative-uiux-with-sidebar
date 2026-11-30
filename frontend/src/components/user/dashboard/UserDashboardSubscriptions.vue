@@ -34,6 +34,7 @@
                 {{ t('subscriptionProgress.used') }} {{ window.used === null ? t('subscriptionProgress.unknown') : money(window.used) }}
                 / {{ t('subscriptionProgress.limit') }} {{ window.state === 'finite' ? money(window.limit!) : t(`subscriptionProgress.${window.state}`) }}
               </span>
+              <SubscriptionQuotaProgress :window="window" />
             </dd>
           </div>
         </dl>
@@ -47,6 +48,7 @@
 
 <script setup lang="ts">
 import { weeklySubscriptionAllowances } from '@/utils/subscriptionDisplay'
+import SubscriptionQuotaProgress from '@/components/common/SubscriptionQuotaProgress.vue'
 import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSubscriptionStore } from '@/stores'

@@ -244,6 +244,14 @@ payload and idempotency key. Saved column preferences migrate to weekly-only
 columns. Backend limits, daily/monthly counters and wallet-overflow billing
 remain enforced; the frontend reset only restarts the weekly window.
 
+`SubscriptionQuotaProgress.vue` renders the individual weekly window in admin
+usage cells, user subscription cards and the dashboard panel. It follows the
+A.G. outlined ink/paper meter and inherits its font and dark-mode tokens. The
+admin weekly column uses the reclaimed period-column space. Zero remains zero;
+over-limit percentages stay truthful while the drawing and accessible range
+stop at 100%. Unknown/uncapped windows do not get a determinate meter. Mocked
+phone/desktop acceptance covers both themes and weekly reset refreshes.
+
 ---
 
 ## Production is built from `main` only

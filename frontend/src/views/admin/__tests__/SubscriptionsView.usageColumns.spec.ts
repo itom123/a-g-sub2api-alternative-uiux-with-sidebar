@@ -24,6 +24,7 @@ vi.mock('@/stores/app', () => ({
 vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
   useI18n: () => ({
+    locale: { value: 'en' },
     t: (key: string, params: Record<string, unknown> = {}) => {
       const messages: Record<string, string> = {
         'common.notAvailable': 'N/A',
@@ -152,11 +153,12 @@ describe('weekly-only admin subscription controls', () => {
     const table = wrapper.getComponent(DataTableStub)
     const columns = table.props('columns') as Column[]
     expect(columns.map(column => column.key)).toEqual(['user', 'group', 'weekly_usage', 'expires_at', 'status', 'actions'])
-    expect(columns.find(column => column.key === 'weekly_usage')).toMatchObject({ width: 190, minWidth: 190, sortable: false, mobileLayout: 'stacked' })
+    expect(columns.find(column => column.key === 'weekly_usage')).toMatchObject({ width: 300, minWidth: 260, sortable: false, mobileLayout: 'stacked' })
     expect(table.vm.$slots['cell-daily_usage']).toBeUndefined()
     expect(table.vm.$slots['cell-monthly_usage']).toBeUndefined()
     expect(wrapper.get('th[data-column="weekly_usage"]').text()).toBe('Weekly')
     expect(usageCell(wrapper, 'weekly').get('[data-test="usage-used"]').text()).toBe('¥56.00')
+    expect(usageCell(wrapper, 'weekly').get('[role="progressbar"]').attributes('aria-valuenow')).toBe('8')
     await openColumnSettings(wrapper)
     expect(wrapper.text()).not.toMatch(/Daily|Monthly/)
   })

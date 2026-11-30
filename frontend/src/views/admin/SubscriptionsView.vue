@@ -817,8 +817,8 @@ const allColumns = computed<Column[]>(() => [
     key,
     label: t(`admin.subscriptions.${USAGE_PERIODS[index]}`),
     sortable: false,
-    width: 190,
-    minWidth: 190,
+    width: 300,
+    minWidth: 260,
     class: 'text-right',
     mobileLayout: 'stacked'
   })),
