@@ -18,6 +18,7 @@ func RegisterArcadeRoutes(v1 *gin.RouterGroup, client *redis.Client, secret stri
 	group := v1.Group("/arcade", limiter.PublicIP(), gin.HandlerFunc(auth), func(c *gin.Context) { c.Header("Cache-Control", "private, no-store"); c.Next() })
 	group.GET("/rankings", b.Rankings)
 	limit := middleware.NewRateLimiter(client)
+	group.PUT("/alias", limit.LimitWithOptions("arcade-alias", 20, time.Minute, middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}), b.SetAlias)
 	group.POST("/runs", limit.LimitWithOptions("arcade-start", 20, time.Minute, middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}), b.Start)
 	group.POST("/scores", limit.LimitWithOptions("arcade-finish", 40, time.Minute, middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}), b.Finish)
 }

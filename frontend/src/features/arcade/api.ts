@@ -1,7 +1,7 @@
 import { apiClient } from '@/api/client'
 
-export interface Score { rank: number; name: string; tag: string; score: number }
-export interface Rankings { entries: Score[]; total: number; mine: Score | null }
+export interface Score { rank: number; name: string; score: number }
+export interface Rankings { entries: Score[]; total: number; mine: Score | null; my_name: string; aliases: string[] }
 
 const guestKey = 'ag_arcade_player'
 let temporaryID = ''
@@ -21,6 +21,10 @@ export async function rankings(page: number) {
 export async function startRun() {
   return (await apiClient.post<{ run: string }>('/arcade/runs', {}, { headers: identity() })).data.run
 }
-export async function saveRun(run: string, moves: string, name: string) {
-  await apiClient.post('/arcade/scores', { run, moves, name }, { headers: identity() })
+export async function saveRun(run: string, moves: string) {
+  await apiClient.post('/arcade/scores', { run, moves }, { headers: identity() })
+}
+
+export async function setAlias(alias: string) {
+  return (await apiClient.put<{ name: string }>('/arcade/alias', { alias }, { headers: identity() })).data.name
 }

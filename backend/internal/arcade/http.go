@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -19,13 +19,26 @@ import (
 )
 
 const (
-	runTTL   = 24 * time.Hour
-	bestKey  = "arcade:{maze-v1}:best"
-	namesKey = "arcade:{maze-v1}:names"
-	pageSize = 10
+	runTTL     = 24 * time.Hour
+	bestKey    = "arcade:{maze-v1}:best"
+	aliasesKey = "arcade:{maze-v1}:aliases"
+	pageSize   = 10
 )
 
-var initialsPattern = regexp.MustCompile("^[A-Z0-9]{1,3}$")
+// The selection is independent of account profile data. Only these names may
+// enter a public response, including when reading older or malformed records.
+var arcadeAliases = []string{
+	"Bonus Byte", "Dot Hopper", "Echo Bat", "Ghost Pepper", "Ink Sprite",
+	"Maze Moth", "Moon Bug", "Night Glider", "Pixel Phantom", "Tunnel Fox",
+	"Warp Finch", "Zero Ghost",
+}
+
+func publicName(alias string) string {
+	if slices.Contains(arcadeAliases, alias) {
+		return alias
+	}
+	return "Anonymous"
+}
 
 type Board struct {
 	Redis       *redis.Client
@@ -36,7 +49,6 @@ type Board struct {
 type entry struct {
 	Rank  int64  `json:"rank"`
 	Name  string `json:"name"`
-	Tag   string `json:"tag"`
 	Score int    `json:"score"`
 }
 
@@ -84,16 +96,45 @@ func unavailable(c *gin.Context) {
 	response.Error(c, http.StatusServiceUnavailable, "Arcade unavailable")
 }
 
-// Commit the best score and its display name together, then retain a receipt
-// so a retry after a dropped response cannot post the same run twice.
+// Alias changes apply to the existing score without changing its owner or rank.
+func (b Board) SetAlias(c *gin.Context) {
+	player := b.player(c)
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 256)
+	var input struct {
+		Alias *string `json:"alias"`
+	}
+	if player == "" || c.ShouldBindJSON(&input) != nil || input.Alias == nil {
+		response.BadRequest(c, "Invalid arcade alias")
+		return
+	}
+	alias := *input.Alias
+	ctx := c.Request.Context()
+	var err error
+	switch {
+	case alias == "":
+		err = b.Redis.HDel(ctx, aliasesKey, player).Err()
+	case slices.Contains(arcadeAliases, alias):
+		err = b.Redis.HSet(ctx, aliasesKey, player, alias).Err()
+	default:
+		response.BadRequest(c, "Choose an arcade alias from the list")
+		return
+	}
+	if err != nil {
+		unavailable(c)
+		return
+	}
+	response.Success(c, gin.H{"name": publicName(alias)})
+}
+
+// Commit the best score and retain a receipt atomically. Replaying a cached
+// run or retrying a score cannot overwrite the player's current privacy choice.
 var finishRun = redis.NewScript(`
 local current = redis.call('GET', KEYS[1])
 if current == ARGV[2] then return 1 end
 if current ~= ARGV[1] then return 0 end
 local best = redis.call('ZSCORE', KEYS[2], ARGV[3])
-if not best or tonumber(ARGV[4]) >= tonumber(best) then
+if not best or tonumber(ARGV[4]) > tonumber(best) then
   redis.call('ZADD', KEYS[2], ARGV[4], ARGV[3])
-  redis.call('HSET', KEYS[3], ARGV[3], ARGV[5])
 end
 redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
 return 1
@@ -104,11 +145,10 @@ func (b Board) Finish(c *gin.Context) {
 	var input struct {
 		Run   string `json:"run"`
 		Moves string `json:"moves"`
-		Name  string `json:"name"`
 	}
 	player := b.player(c)
-	if c.ShouldBindJSON(&input) != nil || len(input.Run) != 32 || player == "" || !initialsPattern.MatchString(input.Name) {
-		response.BadRequest(c, "Invalid run or initials")
+	if c.ShouldBindJSON(&input) != nil || len(input.Run) != 32 || player == "" {
+		response.BadRequest(c, "Invalid run")
 		return
 	}
 	if _, err := hex.DecodeString(input.Run); err != nil {
@@ -126,7 +166,7 @@ func (b Board) Finish(c *gin.Context) {
 		unavailable(c)
 		return
 	}
-	digest := sha256.Sum256([]byte(input.Name + "/" + input.Moves))
+	digest := sha256.Sum256([]byte(input.Moves))
 	receipt := fmt.Sprintf("%s/done/%x", player, digest)
 	if record == receipt {
 		response.Success(c, gin.H{"saved": true})
@@ -147,7 +187,7 @@ func (b Board) Finish(c *gin.Context) {
 		response.BadRequest(c, "Invalid replay")
 		return
 	}
-	saved, err := finishRun.Run(ctx, b.Redis, []string{key, bestKey, namesKey}, record, receipt, player, score, input.Name).Int()
+	saved, err := finishRun.Run(ctx, b.Redis, []string{key, bestKey}, record, receipt, player, score).Int()
 	if err != nil {
 		unavailable(c)
 		return
@@ -182,18 +222,22 @@ func (b Board) Rankings(c *gin.Context) {
 	ids := make([]string, 0, len(top.Val())+1)
 	for i, z := range top.Val() {
 		id, ok := z.Member.(string)
-		if !ok || len(id) < 8 {
+		if !ok {
 			unavailable(c)
 			return
 		}
 		ids = append(ids, id)
-		rows = append(rows, entry{Rank: offset + int64(i) + 1, Tag: id[:8], Score: int(z.Score)})
+		rows = append(rows, entry{Rank: offset + int64(i) + 1, Score: int(z.Score)})
 	}
 	var me *entry
 	if personal.Err() == nil {
-		me = &entry{Rank: personal.Val() + 1, Tag: player[:8], Score: int(best.Val())}
+		me = &entry{Rank: personal.Val() + 1, Score: int(best.Val())}
+	}
+	// A player can choose an alias before posting their first score.
+	if player != "" {
 		ids = append(ids, player)
 	}
+	myName := publicName("")
 	if len(ids) > 0 {
 		names, err := b.names(ctx, ids)
 		if err != nil {
@@ -203,20 +247,24 @@ func (b Board) Rankings(c *gin.Context) {
 		for i := range rows {
 			rows[i].Name = names[i]
 		}
+		if player != "" {
+			myName = names[len(names)-1]
+		}
 		if me != nil {
-			me.Name = names[len(names)-1]
+			me.Name = myName
 		}
 	}
-	response.Success(c, gin.H{"entries": rows, "total": total.Val(), "mine": me})
+	response.Success(c, gin.H{"entries": rows, "total": total.Val(), "mine": me, "my_name": myName, "aliases": arcadeAliases})
 }
 func (b Board) names(ctx context.Context, ids []string) ([]string, error) {
-	values, err := b.Redis.HMGet(ctx, namesKey, ids...).Result()
+	values, err := b.Redis.HMGet(ctx, aliasesKey, ids...).Result()
 	if err != nil {
 		return nil, err
 	}
 	names := make([]string, len(values))
 	for i, v := range values {
-		names[i], _ = v.(string)
+		alias, _ := v.(string)
+		names[i] = publicName(alias)
 	}
 	return names, nil
 }

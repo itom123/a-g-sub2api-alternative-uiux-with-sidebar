@@ -4,8 +4,6 @@
       <h1 id="arcade-title">Pac-Man</h1>
       <div class="mast-actions">
           <div v-if="phase === 'ready' || phase === 'over'" class="entry-controls">
-            <label>{{ t('arcade.initials') }}<input v-model="initials" placeholder="AG" maxlength="3" :aria-label="t('arcade.initials')"
-              autocapitalize="characters" autocomplete="off" spellcheck="false" @input="cleanName" /></label>
             <button class="btn btn-primary" :disabled="starting || saving" @click="start">
               {{ starting ? t('arcade.starting') : phase === 'over' ? t('arcade.again') : t('arcade.play') }}
             </button>
@@ -44,17 +42,25 @@
       </div>
       <aside class="arcade-side" aria-labelledby="ranks-title">
         <div class="rank-heading"><h2 id="ranks-title">{{ t('arcade.ranks') }}</h2>
-          <button class="rank-refresh" :aria-label="t('arcade.refresh')" :title="t('arcade.refresh')" :disabled="loading" @click="load(page)">
+          <button class="rank-refresh" :aria-label="t('arcade.refresh')" :title="t('arcade.refresh')" :disabled="loading || changingAlias" @click="load(page)">
             <Icon name="refresh" size="sm" />
           </button>
         </div>
         <p class="rank-intro">{{ t('arcade.best') }}</p>
+        <label class="alias-picker">
+          {{ t('arcade.aliasLabel') }}
+          <select :value="selectedAlias" :disabled="!scores?.aliases?.length || changingAlias || loading" @change="changeAlias">
+            <option value="">{{ t('arcade.anonymous') }}</option>
+            <option v-for="alias in scores?.aliases" :key="alias" :value="alias">{{ alias }}</option>
+          </select>
+        </label>
+        <p v-if="aliasError" role="status" class="arcade-feedback">{{ t('arcade.aliasFailed') }}</p>
         <table class="score-table">
           <thead><tr><th scope="col">#</th><th scope="col">{{ t('arcade.player') }}</th><th scope="col">{{ t('arcade.score') }}</th></tr></thead>
           <tbody>
             <tr v-for="row in scores?.entries" :key="row.rank" :class="{ current: row.rank === scores?.mine?.rank }">
               <td>{{ String(row.rank).padStart(2, '0') }}</td>
-              <td>{{ row.name }} <small>{{ row.tag }}</small></td><td>{{ row.score.toLocaleString() }}</td>
+              <td>{{ scores?.aliases?.includes(row.name) ? row.name : t('arcade.anonymous') }}</td><td>{{ row.score.toLocaleString() }}</td>
             </tr>
             <tr v-if="!scores?.entries.length"><td colspan="3" class="rank-empty">
               {{ loading ? t('arcade.loading') : loadFailed ? t('arcade.unavailable') : t('arcade.empty') }}
@@ -87,7 +93,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { course, finished, newGame, step, type Direction } from '@/features/arcade/game'
 import { boardHeight, boardWidth, drawBoard } from '@/features/arcade/board'
-import { rankings, saveRun, startRun, type Rankings } from '@/features/arcade/api'
+import { rankings, saveRun, setAlias, startRun, type Rankings } from '@/features/arcade/api'
 
 const { t } = useI18n()
 const game = shallowRef(newGame())
@@ -100,15 +106,16 @@ const loading = ref(false), loadFailed = ref(false)
 const starting = ref(false), saving = ref(false), saveFailed = ref(false)
 const message = ref('')
 const status = computed(() => saving.value ? 'saving' : message.value)
-const initials = ref('')
+const changingAlias = ref(false)
+const aliasError = ref(false)
+const selectedAlias = computed(() => scores.value?.aliases?.includes(scores.value.my_name) ? scores.value.my_name : '')
 const directions = [['L','←'], ['U','↑'], ['D','↓'], ['R','→']] as const
 const legend = [{ key: 'dot', symbol: '•', points: 10 }, { key: 'power', symbol: '●', points: 50 }, { key: 'ghost', symbol: 'ᗣ', points: 200 }]
-let wanted: Direction = 'L', moves = '', token = '', name = ''
+let wanted: Direction = 'L', moves = '', token = ''
 let timer: ReturnType<typeof setInterval> | undefined
 let resize: ResizeObserver | undefined
 let disposed = false, request = 0
 let touchX = 0, touchY = 0
-function cleanName() { initials.value = initials.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0,3) }
 function paint() {
   if (canvas.value) drawBoard(canvas.value, game.value, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 }
@@ -118,9 +125,31 @@ async function load(target: number) {
   try {
     const result = await rankings(target)
     if (serial !== request || disposed) return
-    scores.value = result; page.value = target; loadFailed.value = false
+    scores.value = result; page.value = target; loadFailed.value = false; aliasError.value = false
   } catch { if (serial === request) loadFailed.value = true }
   finally { if (serial === request) loading.value = false }
+}
+async function changeAlias(event: Event) {
+  const select = event.target as HTMLSelectElement
+  const alias = select.value
+  const previous = scores.value
+  if (!previous || changingAlias.value) return
+  changingAlias.value = true
+  aliasError.value = false
+  try {
+    const name = await setAlias(alias)
+    if (disposed) return
+    previous.my_name = name
+    if (previous.mine) {
+      previous.mine.name = name
+      const row = previous.entries.find(entry => entry.rank === previous.mine?.rank)
+      if (row) row.name = name
+    }
+    await load(page.value)
+  } catch {
+    select.value = selectedAlias.value
+    aliasError.value = true
+  } finally { changingAlias.value = false }
 }
 function halt() { clearInterval(timer); timer = undefined }
 function run() {
@@ -142,8 +171,6 @@ async function start() {
   try {
     token = await startRun()
     if (disposed) return
-    name = initials.value || 'AG'
-    try { localStorage.setItem('ag_arcade_initials', initials.value) } catch { /* Optional preference. */ }
     saveFailed.value = false
     game.value = newGame(); moves = ''; wanted = 'L'
     if (document.hidden) phase.value = 'paused'
@@ -158,7 +185,7 @@ function finish() { halt(); phase.value = 'over'; void publish() }
 async function publish() {
   if (saving.value) return
   saving.value = true; saveFailed.value = false
-  try { await saveRun(token, moves, name); message.value = 'saved'; await load(1) }
+  try { await saveRun(token, moves); message.value = 'saved'; await load(1) }
   catch { message.value = 'saveFailed'; saveFailed.value = true }
   finally { saving.value = false }
 }
@@ -179,7 +206,6 @@ function touchEnd(e: TouchEvent) {
 }
 function visibility() { if (document.hidden) pause() }
 onMounted(() => {
-  try { initials.value = localStorage.getItem('ag_arcade_initials') || ''; cleanName() } catch { /* Optional preference. */ }
   void load(1); paint()
   resize = new ResizeObserver(paint)
   if (canvas.value) resize.observe(canvas.value)
@@ -210,9 +236,10 @@ onBeforeUnmount(() => {
 .playfield canvas { width:100%; display:block; }
 .board-message { position:absolute; top:48%; left:50%; transform:translate(-50%,-50%); padding:8px 24px; text-align:center; background:var(--ag-paper); border:1px solid; font-weight:700; font-size:clamp(18px,3vw,32px); white-space:nowrap; }
 .game-controls { border-bottom:1px solid; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px 18px; padding:12px 0; }
-.entry-controls,.entry-controls label,.page-controls { display:flex; align-items:center; gap:8px; }
-.entry-controls label,.game-controls p,.rank-intro,.field-guide p,.arcade-feedback,.personal { font-size:14px; line-height:1.5; }
-.entry-controls input { border:1px solid; background:var(--ag-paper); width:54px; padding:8px 4px; text-align:center; font-weight:600; height:40px; text-transform:uppercase; }
+.entry-controls,.page-controls { display:flex; align-items:center; gap:8px; }
+.game-controls p,.rank-intro,.field-guide p,.arcade-feedback,.personal { font-size:14px; line-height:1.5; }
+.alias-picker { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:0 0 14px; font-size:14px; }
+.alias-picker select { border:1px solid; background:var(--ag-paper); padding:6px 9px; min-height:40px; max-width:100%; font:inherit; }
 .entry-controls .btn { min-height:40px; }
 .arcade-side h2 { margin:0; font-size:clamp(26px,2.7vw,42px); font-weight:600; letter-spacing:-.045em; line-height:1.15; }
 .rank-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; border-top:3px solid; padding-top:15px; }
@@ -223,7 +250,6 @@ onBeforeUnmount(() => {
 .score-table th { font-size:13px; font-weight:500; }
 .score-table th:first-child,.score-table td:first-child { padding-left:0; }
 .score-table th:last-child,.score-table td:last-child { text-align:right; padding-right:0; }
-.score-table td small { display:inline-block; font-size:11px; }
 .score-table .current td,.personal { font-weight:650; }
 .score-table .rank-empty { text-align:left!important; padding:18px 0; font-size:14px; }
 .page-controls { justify-content:space-between; margin-top:12px; font-size:14px; }
@@ -253,5 +279,5 @@ onBeforeUnmount(() => {
   .score-strip > div > span:first-child { font-size:12px; }
   .rank-heading { padding-top:12px; }
 }
-@media (max-width:380px) { .arcade-mast h1 { font-size:43px; } .entry-controls label { font-size:12px; } }
+@media (max-width:380px) { .arcade-mast h1 { font-size:43px; } }
 </style>
