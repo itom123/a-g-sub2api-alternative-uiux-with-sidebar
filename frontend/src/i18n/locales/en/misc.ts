@@ -31,7 +31,7 @@ export default {
     expiresAt: 'Expires {date}',
     noExpiry: 'No expiry',
     updatedAt: 'Updated {date}',
-    independentQuotas: 'Each plan and period has its own allowance; amounts are not combined.',
+    independentQuotas: 'Weekly allowance is tracked separately for each subscription.',
     cashBalance: 'Cash'
   },
 

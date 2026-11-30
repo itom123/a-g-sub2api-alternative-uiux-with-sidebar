@@ -1,0 +1,31 @@
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { createI18n } from 'vue-i18n'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import en from '@/i18n/locales/en/misc'
+import SubscriptionsView from '../SubscriptionsView.vue'
+
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('@/api/subscriptions', () => ({ default: { getMySubscriptions: vi.fn().mockResolvedValue([{
+  id: 1, group_id: 2, status: 'active', starts_at: '2026-01-01', expires_at: '2099-01-01',
+  daily_usage_usd: 0, weekly_usage_usd: 3, monthly_usage_usd: 5,
+  group: { name: 'Pool', daily_limit_usd: 10, weekly_limit_usd: 30, monthly_limit_usd: 120,
+    description: 'no daily quota cap; weekly/monthly quota CNY 210/840, shared.' },
+}]) } }))
+enableAutoUnmount(afterEach)
+
+describe('subscription details quota presentation', () => {
+  it('shows the weekly allowance and omits daily, monthly and unlimited placeholders', async () => {
+    const wrapper = mount(SubscriptionsView, { global: {
+      plugins: [createPinia(), createI18n({ legacy: false, locale: 'en', messages: { en } })],
+      stubs: { AppLayout: { template: '<div><slot /></div>' }, SubscriptionBalanceOverflowCard: true },
+    } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Weekly')
+    expect(wrapper.text()).not.toContain('Daily')
+    expect(wrapper.text()).not.toContain('Monthly')
+    expect(wrapper.text()).not.toContain('Unlimited')
+    expect(wrapper.text()).toContain('weekly quota CNY 210, shared.')
+    expect(wrapper.text()).not.toContain('840')
+  })
+})

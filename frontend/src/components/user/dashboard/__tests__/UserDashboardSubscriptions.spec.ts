@@ -42,15 +42,21 @@ beforeEach(() => {
 afterEach(() => { useSubscriptionStore().clear(); currencyRate.value = null; vi.useRealTimers() })
 
 describe('UserDashboardSubscriptions', () => {
+  it('shows zero remaining for an exhausted weekly pool', () => {
+    seed([plan({ weekly_usage_usd: 100 })])
+    const wrapper = render()
+    expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥0.00')
+    expect(wrapper.text()).not.toContain('Unlimited')
+  })
   it.each(['en', 'zh'])('renders every quota independently with usage/limits, zero and expiry in %s', (locale) => {
     seed()
     const wrapper = render(locale)
-    expect(wrapper.findAll('[data-period]')).toHaveLength(3)
-    expect(wrapper.get('[data-period="daily"]').text()).toContain('¥0.00')
+    expect(wrapper.findAll('[data-period]')).toHaveLength(1)
+    expect(wrapper.find('[data-period="daily"]').exists()).toBe(false)
     expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥210.00')
     expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥490.00')
     expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥700.00')
-    expect(wrapper.get('[data-period="monthly"]').text()).toContain('¥35.00')
+    expect(wrapper.find('[data-period="monthly"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('2026')
     expect(wrapper.text()).toContain('Studio plan')
   })
@@ -82,7 +88,7 @@ describe('UserDashboardSubscriptions', () => {
     await store.fetchActiveSubscriptions(true).catch(() => {})
     const wrapper = render()
     expect(wrapper.get('[data-testid="subscription-refresh-error"]').text()).toContain('last successful snapshot')
-    expect(wrapper.get('[data-period="daily"]').text()).toContain('¥0.00')
+    expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥210.00')
     expect(wrapper.text()).toContain('Updated')
   })
 
@@ -101,10 +107,10 @@ describe('UserDashboardSubscriptions', () => {
     expect(api.active).not.toHaveBeenCalled()
   })
 
-  it('uses the one-time daily label and does not invent reset timestamps', () => {
+  it('does not reintroduce a daily row for a short subscription', () => {
     seed([plan({ expires_at: '2026-11-02T00:00:00Z' })])
     const wrapper = render()
-    expect(wrapper.get('[data-period="daily"]').text()).toContain('One-time')
+    expect(wrapper.find('[data-period="daily"]').exists()).toBe(false)
     expect(wrapper.text().toLowerCase()).not.toContain('reset')
   })
 })

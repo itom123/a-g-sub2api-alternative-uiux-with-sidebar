@@ -23,10 +23,21 @@ func SubscriptionBillingGroup(keyGroup *Group, sub *UserSubscription) *Group {
 		return keyGroup
 	}
 	if sub.Group != nil && sub.Group.IsSubscriptionType() && sub.GroupID != keyGroup.ID && !keyGroup.IsSubscriptionType() &&
-		(keyGroup.SubscriptionSourceAny || keyGroup.AllowsSubscriptionSource(sub.GroupID)) {
+		(keyGroup.SubscriptionSourceAny || keyGroup.AllowsSubscriptionSource(sub.GroupID) ||
+			usesImplicitPlatformSubscription(keyGroup, sub.Group)) {
 		return sub.Group
 	}
 	return nil
+}
+
+// A plain same-platform key must not bypass an existing subscription simply
+// because its group has no sharing configuration. Explicit source lists retain
+// their isolation policy; cross-platform sharing still requires configuration.
+func usesImplicitPlatformSubscription(keyGroup, sourceGroup *Group) bool {
+	return keyGroup != nil && sourceGroup != nil && keyGroup.Platform != "" &&
+		!keyGroup.IsManagedOpenClaw() &&
+		keyGroup.Platform == sourceGroup.Platform && !keyGroup.SubscriptionSourceAny &&
+		len(keyGroup.SubscriptionSourceGroupIDs) == 0
 }
 
 func isSubscriptionLimitError(err error) bool {
@@ -62,6 +73,7 @@ func (s *SubscriptionService) ResolveBillingSubscription(ctx context.Context, us
 	}
 
 	var sourceIDs []int64
+	implicitPlatform := false
 	switch {
 	case keyGroup.SubscriptionSourceAny:
 		ids, err := s.activeSubscriptionGroupIDsByExpiry(ctx, user.ID)
@@ -73,7 +85,15 @@ func (s *SubscriptionService) ResolveBillingSubscription(ctx context.Context, us
 	case len(keyGroup.SubscriptionSourceGroupIDs) > 0:
 		sourceIDs = keyGroup.SubscriptionSourceGroupIDs
 	default:
-		return nil, nil
+		if keyGroup.Platform == "" || keyGroup.IsManagedOpenClaw() {
+			return nil, nil
+		}
+		implicitPlatform = true
+		ids, err := s.activeSubscriptionGroupIDsByExpiry(ctx, user.ID)
+		if err != nil {
+			return nil, errors.Join(ErrSubscriptionMaintenanceFailed, err)
+		}
+		sourceIDs = ids
 	}
 
 	// 共享订阅：按顺序取第一个仍有额度的订阅。没有可用订阅时按余额计费；有订阅但额度都已用完时，
@@ -89,6 +109,9 @@ func (s *SubscriptionService) ResolveBillingSubscription(ctx context.Context, us
 			return nil, errors.Join(ErrSubscriptionMaintenanceFailed, err)
 		}
 		if sub == nil || sub.DeletedAt != nil || sub.Group == nil || !sub.Group.IsSubscriptionType() || sub.GroupID != sourceID {
+			continue
+		}
+		if implicitPlatform && !usesImplicitPlatformSubscription(keyGroup, sub.Group) {
 			continue
 		}
 		validated, err := s.validateBillingSubscription(ctx, sub, sub.Group)
