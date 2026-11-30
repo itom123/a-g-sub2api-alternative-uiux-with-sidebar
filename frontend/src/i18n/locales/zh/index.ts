@@ -1,3 +1,4 @@
+import arcade from './arcade'
 import adminAccessKeys from './adminAccessKeys'
 import mcp from './mcp'
 import landing from './landing'
@@ -12,6 +13,7 @@ import telegramBot from './telegramBot'
 import accountInsights from './accountInsights'
 
 export default {
+  arcade,
   adminAccessKeys,
   mcp,
   ...landing,

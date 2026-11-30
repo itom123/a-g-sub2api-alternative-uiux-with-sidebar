@@ -51,6 +51,7 @@ function mountHome(settings: Record<string, unknown> = {}) {
         RouterLink: RouterLinkStub,
         LocaleSwitcher: { template: '<div data-testid="locale-switcher" />' },
         Icon: { template: '<span data-testid="icon" />' },
+        ArcadeGame: { template: '<section data-testid="arcade-game" />' },
         GoblinLanding: { setup: () => () => h('div', { class: 'ag-landing' }, appStore.cachedPublicSettings.model_plaza_enabled && (!appStore.cachedPublicSettings.model_plaza_require_auth || authStore.isAuthenticated) ? [h(RouterLinkStub, { to: '/model-plaza' })] : []) },
       },
     },
@@ -103,6 +104,7 @@ describe('HomeView compact mode', () => {
     const wrapper = mountHome({ compact_home_enabled: true, home_content: ' \n\t ' })
 
     expect(wrapper.get('[data-testid="compact-home"]').text()).toContain('Test site')
+    expect(wrapper.find('[data-testid="arcade-game"]').exists()).toBe(true)
   })
 
   it.each([undefined, false])('selects the default home when compact mode is %s', (enabled) => {
