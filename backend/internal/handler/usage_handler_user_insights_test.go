@@ -39,7 +39,7 @@ func snapshotInsightsRouter(repo service.UsageLogRepository, authenticated bool,
 	if keys != nil {
 		apiKeySvc = service.NewAPIKeyService(keys, nil, nil, nil, nil, nil, nil)
 	}
-	h := NewUsageHandler(service.NewUsageService(repo, nil, nil, nil), apiKeySvc, nil, nil)
+	h := NewUsageHandler(service.NewUsageService(repo, nil, nil, nil), apiKeySvc, nil, nil, nil)
 	r := gin.New()
 	if authenticated {
 		r.Use(func(c *gin.Context) { c.Set(string(middleware2.ContextKeyUser), middleware2.AuthSubject{UserID: 42}) })
