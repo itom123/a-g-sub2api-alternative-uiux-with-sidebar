@@ -98,6 +98,9 @@ require_text backend/internal/repository/subscription_daily_limits_migration_int
 	"func TestMigration900RemovesOnlySubscriptionDailyLimits(" "daily-cap migration keeps its PostgreSQL regression test"
 require_text backend/internal/service/subscription_billing.go "usesImplicitPlatformSubscription(" "plain platform keys cannot bypass their subscription"
 require_text frontend/src/utils/subscriptionDisplay.ts "window.period === 'weekly'" "customer subscription display keeps only weekly quota"
+require_text frontend/src/utils/subscriptionDisplay.ts "return { daily: false, weekly: true, monthly: false }" "subscription reset only selects the weekly window"
+require_text frontend/src/views/admin/SubscriptionsView.vue "weeklySubscriptionQuotaReset()" "single subscription resets use the weekly-only payload"
+require_text frontend/src/components/admin/subscription/BulkSubscriptionActionDialog.vue "weeklySubscriptionQuotaReset()" "bulk subscription resets use the weekly-only payload"
 
 # Fork-owned source files of the features restored on 2026-11-04 (docs/fork/CUSTOMIZATIONS.md, sections 2-6).
 for f in 	backend/internal/service/payment_session_cancel.go 	backend/internal/service/payment_subscription_policy.go 	backend/internal/service/ops_job_health.go 	backend/internal/service/ops_gateway_overhead.go 	backend/internal/service/ops_request_timing.go 	backend/internal/service/ops_context_limit_error.go 	backend/internal/pkg/usagestats/user_insights.go 	backend/internal/repository/usage_log_repo_user_insights.go 	frontend/src/views/user/subscriptionCheckout.ts 	frontend/src/utils/usageDisplay.ts 	frontend/src/components/charts/trendComparison.ts 	frontend/src/components/user/dashboard/UserDashboardSubscriptions.vue 	frontend/src/components/admin/subscription/SubscriptionUsageCell.vue; do

@@ -141,7 +141,7 @@ const DataTableStub = defineComponent({
     columns: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false }
   },
-  template: '<div><div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div></div>'
+  template: `<div><div v-for="row in data" :key="row.id"><div :data-test="'group-billing-' + row.id"><slot name="cell-billing_type" :row="row" /></div><slot name="cell-actions" :row="row" /></div></div>`
 })
 
 const BaseDialogStub = defineComponent({
@@ -250,7 +250,11 @@ describe('GroupsView subscription sharing', () => {
   })
 
   it('shows no sharing controls on subscription groups and never submits group overflow', async () => {
-    const wrapper = await openEdit({ ...planA })
+    const wrapper = await openEdit({ ...planA, daily_limit_usd: 6, weekly_limit_usd: 10, monthly_limit_usd: 37 })
+    expect(wrapper.get('#edit-group-form').text()).not.toContain('admin.groups.subscription.dailyLimit')
+    expect(wrapper.get('#edit-group-form').text()).not.toContain('admin.groups.subscription.monthlyLimit')
+    expect(wrapper.get('[data-test="group-billing-17"]').text()).not.toContain('admin.groups.limitMonth')
+    expect(wrapper.get('[data-testid="group-subscription-weekly"]').text()).toContain('admin.groups.limitWeek')
     expect(sourceSelect(wrapper)).toBeUndefined()
     expect(wrapper.find('[data-testid="group-source-any-edit"]').exists()).toBe(false)
 
@@ -258,6 +262,7 @@ describe('GroupsView subscription sharing', () => {
     await flushPromises()
     const payload = updateGroup.mock.calls[0][1]
     expect(payload).toMatchObject({ subscription_source_any: false, subscription_source_group_ids: [] })
+    expect(payload).toMatchObject({ daily_limit_usd: 6, weekly_limit_usd: 10, monthly_limit_usd: 37 })
     expect(payload).not.toHaveProperty('subscription_overflow_to_balance')
     wrapper.unmount()
   })

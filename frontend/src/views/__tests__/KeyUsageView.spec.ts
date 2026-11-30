@@ -319,4 +319,19 @@ describe('KeyUsageView subscription feature flag', () => {
     expect(wrapper.text()).toContain('Wallet Balance')
     wrapper.unmount()
   })
+  it('shows weekly subscription quota and remaining amount only', async () => {
+    const usage = { requests: 0, input_tokens: 0, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 0, actual_cost: 0 }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      mode: 'subscription', isValid: true, status: 'active', planName: 'Weekly plan', remaining: 1,
+      subscription: { daily_limit_usd: 10, daily_usage_usd: 9, weekly_limit_usd: 100, weekly_usage_usd: 8, monthly_limit_usd: 200, monthly_usage_usd: 199 },
+      usage: { today: usage, total: usage, rpm: 0, tpm: 0 }, daily_usage: [],
+    }) }))
+    const wrapper = await mountAndQuery()
+    expect(wrapper.text()).toContain('Weekly Limit')
+    expect(wrapper.text()).not.toContain('Daily Limit')
+    expect(wrapper.text()).not.toContain('Monthly Limit')
+    expect(wrapper.text()).toContain('92.00')
+    wrapper.unmount()
+  })
+
 })

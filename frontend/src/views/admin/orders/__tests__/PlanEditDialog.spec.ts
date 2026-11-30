@@ -141,6 +141,15 @@ function mountDialog({
 }
 
 describe('PlanEditDialog', () => {
+  it('shows only the weekly allowance in the selected group preview', async () => {
+    const wrapper = mountDialog({ groups: [groupFixture({ id: 1, daily_limit_usd: 10, weekly_limit_usd: 100, monthly_limit_usd: 200 })] })
+    await wrapper.find('select').setValue('1')
+    expect(wrapper.text()).toContain('payment.admin.weeklyLimit')
+    expect(wrapper.text()).not.toContain('payment.admin.dailyLimit')
+    expect(wrapper.text()).not.toContain('payment.admin.monthlyLimit')
+    wrapper.unmount()
+  })
+
   it('removes the retired installment schedule input from plan editing', () => {
     const wrapper = mountDialog()
     expect(wrapper.find('#plan-installment-schedule').exists()).toBe(false)

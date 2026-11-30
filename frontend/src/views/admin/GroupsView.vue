@@ -182,108 +182,23 @@
                     : t("admin.groups.subscription.standard")
                 }}
               </span>
-              <!-- Subscription Limits - compact single line -->
+              <!-- Subscription allowance: weekly presentation only. -->
               <div
                 v-if="row.subscription_type === 'subscription'"
                 class="space-y-0.5 text-xs text-gray-500 dark:text-gray-400"
               >
-                <div
-                  v-if="
-                    row.daily_limit_usd ||
-                    row.weekly_limit_usd ||
-                    row.monthly_limit_usd
-                  "
-                  class="flex flex-wrap items-center gap-x-1 gap-y-0.5"
-                >
-                  <span v-if="row.daily_limit_usd" class="whitespace-nowrap">
-                    <span
-                      v-if="subscriptionUsageLoading"
-                      class="font-medium text-gray-400 dark:text-gray-500"
-                      >—</span
-                    >
-                    <span
-                      v-else
-                      :class="
-                        getQuotaUsageClass(
-                          subscriptionUsageMap.get(row.id)?.daily_usage_usd ?? 0,
-                          row.daily_limit_usd
-                        )
-                      "
-                      >{{
-                        formatUsd(subscriptionUsageMap.get(row.id)?.daily_usage_usd ?? 0)
-                      }}</span
-                    >
+                <div v-if="row.weekly_limit_usd" class="flex flex-wrap items-center gap-x-1 gap-y-0.5" data-testid="group-subscription-weekly">
+                  <span class="whitespace-nowrap">
+                    <span v-if="subscriptionUsageLoading" class="font-medium text-gray-400 dark:text-gray-500">—</span>
+                    <span v-else :class="getQuotaUsageClass(subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0, row.weekly_limit_usd)">
+                      {{ formatUsd(subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0) }}
+                    </span>
                     <span class="text-gray-400 dark:text-gray-500">
-                      / {{ formatUsd(row.daily_limit_usd) }}/{{
-                        t("admin.groups.limitDay")
-                      }}</span
-                    >
-                  </span>
-                  <span
-                    v-if="
-                      row.daily_limit_usd &&
-                      (row.weekly_limit_usd || row.monthly_limit_usd)
-                    "
-                    class="mx-1 text-gray-300 dark:text-gray-600"
-                    >·</span
-                  >
-                  <span v-if="row.weekly_limit_usd" class="whitespace-nowrap">
-                    <span
-                      v-if="subscriptionUsageLoading"
-                      class="font-medium text-gray-400 dark:text-gray-500"
-                      >—</span
-                    >
-                    <span
-                      v-else
-                      :class="
-                        getQuotaUsageClass(
-                          subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0,
-                          row.weekly_limit_usd
-                        )
-                      "
-                      >{{
-                        formatUsd(subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0)
-                      }}</span
-                    >
-                    <span class="text-gray-400 dark:text-gray-500">
-                      / {{ formatUsd(row.weekly_limit_usd) }}/{{
-                        t("admin.groups.limitWeek")
-                      }}</span
-                    >
-                  </span>
-                  <span
-                    v-if="row.weekly_limit_usd && row.monthly_limit_usd"
-                    class="mx-1 text-gray-300 dark:text-gray-600"
-                    >·</span
-                  >
-                  <span v-if="row.monthly_limit_usd" class="whitespace-nowrap">
-                    <span
-                      v-if="subscriptionUsageLoading"
-                      class="font-medium text-gray-400 dark:text-gray-500"
-                      >—</span
-                    >
-                    <span
-                      v-else
-                      :class="
-                        getQuotaUsageClass(
-                          subscriptionUsageMap.get(row.id)?.monthly_usage_usd ?? 0,
-                          row.monthly_limit_usd
-                        )
-                      "
-                      >{{
-                        formatUsd(subscriptionUsageMap.get(row.id)?.monthly_usage_usd ?? 0)
-                      }}</span
-                    >
-                    <span class="text-gray-400 dark:text-gray-500">
-                      / {{ formatUsd(row.monthly_limit_usd) }}/{{
-                        t("admin.groups.limitMonth")
-                      }}</span
-                    >
+                      / {{ formatUsd(row.weekly_limit_usd) }}/{{ t("admin.groups.limitWeek") }}
+                    </span>
                   </span>
                 </div>
-                <span v-else class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.subscription.noLimit")
-                }}</span>
+                <span v-else class="text-gray-400 dark:text-gray-500">{{ t("admin.groups.limitWeek") }}: {{ t("admin.groups.subscription.noLimit") }}</span>
                 <div class="text-gray-400 dark:text-gray-500">
                   {{ t("admin.groups.subscription.activePacks") }}
                   <span class="ml-1 font-medium text-gray-600 dark:text-gray-300"
@@ -713,39 +628,11 @@
           >
             <div>
               <label class="input-label">{{
-                t("admin.groups.subscription.dailyLimit")
-              }}</label>
-              <CurrencyInput
-                whole
-                v-model.number="createForm.daily_limit_usd"
-                type="number"
-                step="0.01"
-                min="1"
-                class="input"
-                :placeholder="t('admin.groups.subscription.noLimit')"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{
                 t("admin.groups.subscription.weeklyLimit")
               }}</label>
               <CurrencyInput
                 whole
                 v-model.number="createForm.weekly_limit_usd"
-                type="number"
-                step="0.01"
-                min="1"
-                class="input"
-                :placeholder="t('admin.groups.subscription.noLimit')"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{
-                t("admin.groups.subscription.monthlyLimit")
-              }}</label>
-              <CurrencyInput
-                whole
-                v-model.number="createForm.monthly_limit_usd"
                 type="number"
                 step="0.01"
                 min="1"
@@ -2376,39 +2263,11 @@
           >
             <div>
               <label class="input-label">{{
-                t("admin.groups.subscription.dailyLimit")
-              }}</label>
-              <CurrencyInput
-                whole
-                v-model.number="editForm.daily_limit_usd"
-                type="number"
-                step="0.01"
-                min="1"
-                class="input"
-                :placeholder="t('admin.groups.subscription.noLimit')"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{
                 t("admin.groups.subscription.weeklyLimit")
               }}</label>
               <CurrencyInput
                 whole
                 v-model.number="editForm.weekly_limit_usd"
-                type="number"
-                step="0.01"
-                min="1"
-                class="input"
-                :placeholder="t('admin.groups.subscription.noLimit')"
-              />
-            </div>
-            <div>
-              <label class="input-label">{{
-                t("admin.groups.subscription.monthlyLimit")
-              }}</label>
-              <CurrencyInput
-                whole
-                v-model.number="editForm.monthly_limit_usd"
                 type="number"
                 step="0.01"
                 min="1"

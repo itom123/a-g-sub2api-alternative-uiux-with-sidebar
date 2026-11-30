@@ -439,7 +439,7 @@ describe('admin GroupsView column settings', () => {
     expect(text.indexOf('Yesterday')).toBeLessThan(text.indexOf('Total'))
   })
 
-  it('uses active subscription-pack counters in the subscription billing cell', async () => {
+  it('uses only weekly active subscription-pack counters in the subscription billing cell', async () => {
     listGroups.mockResolvedValue({
       items: [createGroup({
         subscription_type: 'subscription',
@@ -465,9 +465,9 @@ describe('admin GroupsView column settings', () => {
     const wrapper = await mountView()
     const text = wrapper.get('[data-test="billing-type-cell"]').text()
 
-    expect(text).toContain('¥3 / ¥10/d')
+    expect(text).not.toContain('/d')
     expect(text).toContain('¥12 / ¥50/w')
-    expect(text).toContain('¥31 / ¥100/mo')
+    expect(text).not.toContain('/mo')
     expect(text).toContain('Active packs: 2')
   })
 })

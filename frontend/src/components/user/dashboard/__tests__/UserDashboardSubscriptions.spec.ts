@@ -56,6 +56,7 @@ describe('UserDashboardSubscriptions', () => {
     expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥210.00')
     expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥490.00')
     expect(wrapper.get('[data-period="weekly"]').text()).toContain('¥700.00')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('70')
     expect(wrapper.find('[data-period="monthly"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('2026')
     expect(wrapper.text()).toContain('Studio plan')
@@ -67,6 +68,7 @@ describe('UserDashboardSubscriptions', () => {
     expect(wrapper.get('[data-plan-id="1"]').text()).toContain('Unknown')
     expect(wrapper.get('[data-plan-id="1"]').text()).not.toContain('Unlimited')
     expect(wrapper.get('[data-plan-id="2"]').text()).toContain('Unlimited')
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
   })
 
   it('shows loading, local error, and a working retry without clearing unrelated state', async () => {

@@ -27,5 +27,7 @@ describe('subscription details quota presentation', () => {
     expect(wrapper.text()).not.toContain('Unlimited')
     expect(wrapper.text()).toContain('weekly quota CNY 210, shared.')
     expect(wrapper.text()).not.toContain('840')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('10')
+    expect(wrapper.get('[role="progressbar"]').text()).toBe('10% used')
   })
 })

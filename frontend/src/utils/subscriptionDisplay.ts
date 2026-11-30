@@ -1,5 +1,10 @@
 import type { SubscriptionAllowance } from './subscriptionQuota'
 
+/** Reset only the quota window exposed by the subscription interface. */
+export function weeklySubscriptionQuotaReset() {
+  return { daily: false, weekly: true, monthly: false }
+}
+
 /** Presentation only: retain the complete backend quota snapshot for enforcement. */
 export function weeklySubscriptionAllowances(plans: SubscriptionAllowance[]): SubscriptionAllowance[] {
   return plans.map((plan) => {

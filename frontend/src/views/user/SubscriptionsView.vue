@@ -106,28 +106,11 @@
                   {{ t('userSubscriptions.weekly') }}
                 </span>
                 <span class="text-sm text-gray-500 dark:text-dark-400">
-                  ¥{{ cnyNumber((subscription.weekly_usage_usd || 0), 0) }} / ¥{{
-                    cnyNumber(subscription.group.weekly_limit_usd, 0)
-                  }}
+                  {{ getWeeklyWindow(subscription).used === null ? t('subscriptionProgress.unknown') : formatSubscriptionMoney(getWeeklyWindow(subscription).used!) }}
+                  / {{ formatSubscriptionMoney(subscription.group.weekly_limit_usd) }}
                 </span>
               </div>
-              <div class="relative h-2 overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                <div
-                  class="absolute inset-y-0 left-0 rounded-full transition-all duration-300"
-                  :class="
-                    getProgressBarClass(
-                      subscription.weekly_usage_usd,
-                      subscription.group.weekly_limit_usd
-                    )
-                  "
-                  :style="{
-                    width: getProgressWidth(
-                      subscription.weekly_usage_usd,
-                      subscription.group.weekly_limit_usd
-                    )
-                  }"
-                ></div>
-              </div>
+              <SubscriptionQuotaProgress :window="getWeeklyWindow(subscription)" />
               <p
                 v-if="subscription.weekly_window_start"
                 class="text-xs text-gray-500 dark:text-dark-400"
@@ -152,7 +135,7 @@
 import { subscriptionWeeklyCopy } from '@/utils/subscriptionDisplay'
 import PageLoading from '@/components/common/PageLoading.vue'
 import SubscriptionBalanceOverflowCard from '@/components/user/SubscriptionBalanceOverflowCard.vue'
-import { cnyNumber } from '@/utils/currency'
+import SubscriptionQuotaProgress from '@/components/common/SubscriptionQuotaProgress.vue'
 
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -166,6 +149,8 @@ import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { platformBorderClass, platformBadgeClass, platformButtonClass, platformLabel } from '@/utils/platformColors'
 import {
+  formatSubscriptionMoney,
+  getSubscriptionAllowance,
   getExpirationDateRelation,
   getRemainingDurationParts,
   type RemainingDurationParts
@@ -208,18 +193,8 @@ async function loadSubscriptions() {
   }
 }
 
-function getProgressWidth(used: number | undefined, limit: number | null | undefined): string {
-  if (!limit || limit === 0) return '0%'
-  const percentage = Math.min(((used || 0) / limit) * 100, 100)
-  return `${percentage}%`
-}
-
-function getProgressBarClass(used: number | undefined, limit: number | null | undefined): string {
-  if (!limit || limit === 0) return 'bg-gray-400'
-  const percentage = ((used || 0) / limit) * 100
-  if (percentage >= 90) return 'bg-red-500'
-  if (percentage >= 70) return 'bg-orange-500'
-  return 'bg-green-500'
+function getWeeklyWindow(subscription: UserSubscription) {
+  return getSubscriptionAllowance(subscription).windows.find(window => window.period === 'weekly')!
 }
 
 function formatExpirationDate(expiresAt: string): string {

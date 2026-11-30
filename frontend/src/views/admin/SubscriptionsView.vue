@@ -243,24 +243,10 @@
             <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
           </template>
 
-          <template #cell-daily_usage="{ row }">
-            <SubscriptionUsageCell
-              :window="getUsageWindow(row, 'daily')"
-              :reset-text="row.daily_window_start ? formatDailyUsageWindow(row) : undefined"
-            />
-          </template>
-
           <template #cell-weekly_usage="{ row }">
             <SubscriptionUsageCell
               :window="getUsageWindow(row, 'weekly')"
-              :reset-text="row.weekly_window_start ? formatResetTime(row.weekly_window_start, 'weekly') : undefined"
-            />
-          </template>
-
-          <template #cell-monthly_usage="{ row }">
-            <SubscriptionUsageCell
-              :window="getUsageWindow(row, 'monthly')"
-              :reset-text="row.monthly_window_start ? formatResetTime(row.monthly_window_start, 'monthly') : undefined"
+              :reset-text="row.weekly_window_start ? formatWeeklyResetTime(row.weekly_window_start) : undefined"
             />
           </template>
 
@@ -757,11 +743,11 @@ import {
   getRemainingDurationParts,
   getRemainingExpiryDuration,
   getSubscriptionAllowance,
-  isOneTimeDailyQuota,
   type RemainingDurationParts,
   type SubscriptionQuotaPeriod,
   type SubscriptionQuotaWindow
 } from '@/utils/subscriptionQuota'
+import { subscriptionWeeklyCopy, weeklySubscriptionQuotaReset } from '@/utils/subscriptionDisplay'
 import { GROUP_PLATFORM_OPTIONS } from '@/constants/platforms'
 
 const { t } = useI18n()
@@ -813,8 +799,8 @@ const setUserColumnMode = (mode: 'email' | 'username') => {
   saveUserColumnMode()
 }
 
-const USAGE_PERIODS = ['daily', 'weekly', 'monthly'] as const
-const USAGE_COLUMN_KEYS = ['daily_usage', 'weekly_usage', 'monthly_usage'] as const
+const USAGE_PERIODS = ['weekly'] as const
+const USAGE_COLUMN_KEYS = ['weekly_usage'] as const
 
 // All available columns
 const allColumns = computed<Column[]>(() => [
@@ -831,8 +817,8 @@ const allColumns = computed<Column[]>(() => [
     key,
     label: t(`admin.subscriptions.${USAGE_PERIODS[index]}`),
     sortable: false,
-    width: 190,
-    minWidth: 190,
+    width: 300,
+    minWidth: 260,
     class: 'text-right',
     mobileLayout: 'stacked'
   })),
@@ -864,11 +850,11 @@ const loadSavedColumns = () => {
       parsed.forEach(key => {
         if (key === 'usage') {
           USAGE_COLUMN_KEYS.forEach(usageKey => hiddenColumns.add(usageKey))
-        } else {
+        } else if (allColumns.value.some(column => column.key === key)) {
           hiddenColumns.add(key)
         }
       })
-      if (parsed.includes('usage')) saveColumnsToStorage()
+      if (parsed.includes('usage') || parsed.some(key => key === 'daily_usage' || key === 'monthly_usage')) saveColumnsToStorage()
     } else {
       DEFAULT_HIDDEN_COLUMNS.forEach(key => hiddenColumns.add(key))
     }
@@ -1033,7 +1019,7 @@ const subscriptionGroupOptions = computed(() =>
     .map((g) => ({
       value: g.id,
       label: g.name,
-      description: g.description,
+      description: subscriptionWeeklyCopy(g.description),
       platform: g.platform,
       subscriptionType: g.subscription_type,
       rate: g.rate_multiplier
@@ -1391,7 +1377,7 @@ const confirmResetQuota = async () => {
   if (resettingQuota.value) return
   resettingQuota.value = true
   try {
-    await adminAPI.subscriptions.resetQuota(resettingSubscription.value.id, { daily: true, weekly: true, monthly: true })
+    await adminAPI.subscriptions.resetQuota(resettingSubscription.value.id, weeklySubscriptionQuotaReset())
     appStore.showSuccess(t('admin.subscriptions.quotaResetSuccess'))
     showResetQuotaConfirm.value = false
     resettingSubscription.value = null
@@ -1450,47 +1436,13 @@ const formatResetDuration = (parts: RemainingDurationParts): string => {
   return t('admin.subscriptions.resetInMinutes', { minutes: parts.minutes })
 }
 
-const formatQuotaEndDuration = (parts: RemainingDurationParts): string => {
-  if (parts.days > 0) {
-    return t('admin.subscriptions.quotaEndsInDaysHours', { days: parts.days, hours: parts.hours })
-  }
-
-  if (parts.hours > 0) {
-    return t('admin.subscriptions.quotaEndsInHoursMinutes', { hours: parts.hours, minutes: parts.minutes })
-  }
-
-  return t('admin.subscriptions.quotaEndsInMinutes', { minutes: parts.minutes })
-}
-
-const formatDailyUsageWindow = (subscription: UserSubscription): string => {
-  if (isOneTimeDailyQuota(subscription) && subscription.expires_at) {
-    const parts = getRemainingDurationParts(subscription.expires_at)
-    return parts ? formatQuotaEndDuration(parts) : t('admin.subscriptions.windowNotActive')
-  }
-
-  return formatResetTime(subscription.daily_window_start, 'daily')
-}
-
-// Format reset time based on window start and period type
-const formatResetTime = (windowStart: string | null, period: 'daily' | 'weekly' | 'monthly'): string => {
+const formatWeeklyResetTime = (windowStart: string | null): string => {
   if (!windowStart) return t('admin.subscriptions.windowNotActive')
 
   const start = new Date(windowStart)
   const now = new Date()
 
-  // Calculate reset time based on period
-  let resetTime: Date
-  switch (period) {
-    case 'daily':
-      resetTime = new Date(start.getTime() + 24 * 60 * 60 * 1000)
-      break
-    case 'weekly':
-      resetTime = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000)
-      break
-    case 'monthly':
-      resetTime = new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000)
-      break
-  }
+  const resetTime = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000)
 
   const parts = getRemainingDurationParts(resetTime, now)
 

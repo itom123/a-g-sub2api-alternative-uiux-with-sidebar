@@ -7,6 +7,9 @@ export default {
     activeCount: '{count} active subscription(s)',
     daily: 'Daily',
     weekly: 'Weekly',
+    weeklyUsage: 'Weekly quota used',
+    usedPercent: '{percent}% used',
+    usageAmounts: '{used} of {limit} used ({percentage})',
     monthly: 'Monthly',
     daysRemaining: '{days} days left',
     expired: 'Expired',
@@ -171,7 +174,7 @@ export default {
     balanceOverflow: {
       title: 'Keep using models with your balance after the quota is used up',
       description:
-        'When on, usage beyond your daily/weekly/monthly subscription quota is charged to your balance so you can keep working. When off, usage stops at the quota until it resets.',
+        'When on, usage beyond your subscription quota is charged to your balance so you can keep working. When off, usage stops at the quota until it resets.',
       adminDisabled: 'An administrator has turned this off. Contact an administrator to enable it.',
       saved: 'Setting saved'
     },

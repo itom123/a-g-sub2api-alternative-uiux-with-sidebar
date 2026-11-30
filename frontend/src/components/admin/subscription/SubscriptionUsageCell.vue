@@ -5,6 +5,7 @@
       <span class="subscription-usage-cell__separator" aria-hidden="true">/</span>
       <span data-test="usage-limit">{{ limitLabel }}</span>
     </div>
+    <SubscriptionQuotaProgress :window="window" compact />
     <div class="subscription-usage-cell__window">
       <span v-if="resetText" class="subscription-usage-cell__reset">{{ resetText }}</span>
     </div>
@@ -14,6 +15,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import SubscriptionQuotaProgress from '@/components/common/SubscriptionQuotaProgress.vue'
 import { formatSubscriptionMoney, type SubscriptionQuotaWindow } from '@/utils/subscriptionQuota'
 
 const props = defineProps<{
