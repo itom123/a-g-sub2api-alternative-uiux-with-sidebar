@@ -48,7 +48,7 @@ const (
 	// workspace key. Keeping one canonical group makes the workspace's model
 	// pricing and balance billing deterministic for newly registered users.
 	OpenClawBillingGroupName        = "openai-龙虾"
-	OpenClawBillingGroupDescription = "Managed OpenClaw billing group"
+	OpenClawBillingGroupDescription = "龙虾托管工作区的专用计费分组，由系统关联工作区密钥。"
 	OpenClawBillingRateMultiplier   = 0.30
 )
 

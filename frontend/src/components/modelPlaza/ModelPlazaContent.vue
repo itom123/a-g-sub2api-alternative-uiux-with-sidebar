@@ -1,12 +1,11 @@
 <template>
-  <div class="ag-page space-y-5">
-    <div class="ag-page-heading"><div><h1>模型广场</h1><p>先选任务分组，再复制准确的模型 ID。余额与额度由账户共享。</p></div><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新目录与状态' }}</button></div>
-    <StatusFreshness v-if="isAuthenticated && live.monitorEnabled" />
+  <div class="ag-page space-y-4">
+    <div class="ag-page-heading"><div><h1>模型广场</h1><p>选择分组，查看模型与实付价格。</p></div><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新' }}</button></div>
     <p v-if="error && response" role="alert">目录更新失败，正在显示上次成功的数据（{{ live.catalogUpdatedAt }}）。请刷新重试。</p>
     <!-- 全局价格说明(管理员配置,Markdown) -->
     <div
       v-if="descriptionHtml"
-      class="plaza-description rounded-2xl border border-gray-100 bg-white px-5 py-4 text-sm shadow-card dark:border-dark-700/50 dark:bg-dark-800/50"
+      class="plaza-description border-b border-gray-200 pb-4 text-sm dark:border-dark-700"
       v-html="descriptionHtml"
     ></div>
 
@@ -47,17 +46,13 @@
         @update:search="searchQuery = $event"
       />
 
-      <label v-if="groupOptions.length" class="ag-toolbar text-sm">模型近期观测
-        <select v-model="selectedHealth" class="input !w-auto"><option value="all">全部状态</option><option value="healthy">正常</option><option value="warning">性能下降</option><option value="critical">异常</option><option value="unknown">待观测</option></select>
-      </label>
       <!-- 分组分节的模型清单(默认按生效倍率升序) -->
-      <div v-if="filteredGroups.length > 0" class="space-y-8">
-        <nav aria-label="跳转到分组" class="flex flex-wrap gap-x-5 gap-y-2 border-y py-3 text-sm">
+      <div v-if="filteredGroups.length > 0" class="space-y-5">
+        <nav v-if="filteredGroups.length > 1" aria-label="跳转到分组" class="flex flex-wrap gap-x-5 gap-y-2 border-y py-3 text-sm">
           <a v-for="group in filteredGroups" :key="group.id" :href="`#plaza-group-${group.id}`" class="underline underline-offset-4">{{ groupDisplayName(group.name, group.platform) }}</a>
         </nav>
-        <p class="max-w-prose text-sm leading-6">Token 单价以人民币／百万 Token 展示，使用当前汇率换算。额度按整数元展示，实际请求按精确用量累计。分组白名单决定可用模型；目录收录与近期健康观测分别更新。</p>
         <section v-for="collection in groupCollections" :key="collection.key" class="space-y-4">
-          <div class="border-b pb-3"><h2 class="text-lg font-semibold">{{ collection.title }}</h2><p class="mt-1 text-sm">{{ collection.description }}</p></div>
+          <h2 v-if="groupCollections.length > 1" class="border-b pb-2 text-base font-semibold">{{ collection.title }}</h2>
           <PlazaGroupSection v-for="g in collection.groups" :id="`plaza-group-${g.id}`" :key="g.id" :group="g" class="scroll-mt-6" />
         </section>
       </div>
@@ -69,7 +64,7 @@
         <template v-else>{{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}</template>
       </div>
     </template>
-    <div class="ag-links"><RouterLink to="/available-channels">查看可用分组</RouterLink><RouterLink to="/monitor">查看完整状态</RouterLink></div>
+    <div class="ag-links"><RouterLink to="/available-channels">查看可用分组</RouterLink><RouterLink to="/monitor">查看服务状态</RouterLink></div>
   </div>
 </template>
 
@@ -78,7 +73,6 @@ import { computed, ref, watch } from 'vue'
 import { groupDisplayName } from '@/utils/groupDisplayName'
 import { useRoute } from 'vue-router'
 import { useModelStatusStore } from '@/stores/modelStatus'
-import StatusFreshness from '@/components/goblin/StatusFreshness.vue'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -98,7 +92,6 @@ const props = defineProps<{
 
 const { t } = useI18n()
 const live = useModelStatusStore()
-const selectedHealth = ref('all')
 const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
@@ -113,7 +106,7 @@ watch([selectedGroupId, selectedPlatform], ([group, platform]) => {
   live.filter.platforms = platform === 'all' ? [] : [platform]
 }, { immediate: true })
 
-const searchActive = computed(() => searchQuery.value.trim() !== '' || selectedPlatform.value !== 'all' || selectedGroupId.value !== 'all' || selectedRate.value !== 'all' || selectedHealth.value !== 'all')
+const searchActive = computed(() => searchQuery.value.trim() !== '' || selectedPlatform.value !== 'all' || selectedGroupId.value !== 'all' || selectedRate.value !== 'all')
 
 const descriptionHtml = computed(() => {
   const md = props.response?.description?.trim()
@@ -158,7 +151,6 @@ function taskOrder(g: ModelPlazaGroup) {
 
 const filteredGroups = computed(() => {
   let groups = (props.response?.groups ?? []).map(g => ({ ...g, models: g.models.filter(m => m.name !== '__other__') }))
-  if (selectedHealth.value !== 'all') groups = groups.map(g => ({ ...g, models: g.models.filter(m => (live.findModel(m.platform, m.name)?.health.overall || 'unknown') === selectedHealth.value) })).filter(g => g.models.length > 0)
   if (selectedPlatform.value !== 'all') {
     groups = groups.filter((g) => g.platform === selectedPlatform.value)
   }
@@ -182,9 +174,9 @@ const filteredGroups = computed(() => {
 })
 
 const groupCollections = computed(() => [
-  { key: 'standard', title: '按用量使用', description: '根据任务选择模型和推理强度；使用账户余额与个人平台额度。', groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && !g.is_exclusive) },
-  { key: 'subscription', title: '团队订阅分组', description: '同一账户的密钥共享该账户订阅额度，不同账户分别计量；请使用本人获授权的分组。', groups: filteredGroups.value.filter(g => g.subscription_type === 'subscription') },
-  { key: 'exclusive', title: '专属分组', description: '仅向获得授权的账户展示，价格与规则以各组配置为准。', groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && g.is_exclusive) },
+  { key: 'standard', title: '按量使用', groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && !g.is_exclusive) },
+  { key: 'subscription', title: '订阅分组', groups: filteredGroups.value.filter(g => g.subscription_type === 'subscription') },
+  { key: 'exclusive', title: '专属分组', groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && g.is_exclusive) },
 ].filter(collection => collection.groups.length > 0))
 </script>
 

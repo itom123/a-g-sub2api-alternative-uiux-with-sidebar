@@ -62,11 +62,32 @@ function mountTable(
   }
 ) {
   return mount(PlazaModelPricingTable, {
-    props: { models, rateMultiplier, userRateMultiplier: userRateMultiplier ?? null, ...extraProps }
+    props: { models, rateMultiplier, userRateMultiplier: userRateMultiplier ?? null, ...extraProps },
+    global: { stubs: { RouterLink: true } }
   })
 }
 
 describe('PlazaModelPricingTable', () => {
+  it('keeps reference prices collapsed without changing the payable price', async () => {
+    const wrapper = mount(PlazaModelPricingTable, {
+      props: { models: [tokenModel()], rateMultiplier: 1.2 },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: true } }
+    })
+    const payable = wrapper.get('[data-label="实付 · 输入"]')
+    const reference = wrapper.get('[data-label="官方参考 · 输入"]')
+    const price = payable.text()
+    expect(payable.isVisible()).toBe(true)
+    expect(reference.isVisible()).toBe(false)
+    const toggle = wrapper.get('button[aria-expanded]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await toggle.trigger('click')
+    expect(wrapper.get('[data-label="官方参考 · 输入"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-label="实付 · 输入"]').text()).toBe(price)
+    await toggle.trigger('click')
+    expect(wrapper.get('[data-label="官方参考 · 输入"]').isVisible()).toBe(false)
+    wrapper.unmount()
+  })
   it('shows separate 12-hour write tiers and applies the group rate exactly once', () => {
     const tiers = [{ min_tokens: 0, max_tokens: 272000, price: 5e-6 }, { min_tokens: 272000, max_tokens: null, price: 10e-6 }]
     const model = tokenModel({ name: 'gpt-6.1-sol', platform: 'openai', cache_write_12h_prices: tiers })
