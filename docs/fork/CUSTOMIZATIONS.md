@@ -264,6 +264,16 @@ phone/desktop acceptance covers both themes and weekly reset refreshes.
 
 ## Production is built from `main` only
 
+Deployment storage retention is fork-owned in `deploy/production/retention.py`.
+The verified puller invokes it after a commit and during daily maintenance on an
+unchanged main. It keeps the current and two previous successful controller
+attempts plus their direct rollback/audit dependencies. Cleanup cannot remove
+live or unfinished deployment data, bypass deployment locks, alter current
+frontend contents, or turn a committed deployment into failure. Packages with
+`retention_schema: 1` must include the verified cleanup tool; older immutable
+packages remain valid for rollback/audit. Guard tests are
+`deploy/production/tests/test_retention.py` and the poller housekeeping tests.
+
 Every production deploy must be built from a commit on `main`, with this guard green. Never deploy a locally built
 tree: anything that exists only outside `main` is lost the next time someone deploys from `main`. If an urgent fix
 must ship from a local tree, open the PR for it before (or right after) the deploy.

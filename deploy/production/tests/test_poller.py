@@ -66,7 +66,7 @@ def package_fixture(root, extra=None, mutate=None, runtime_tools=False):
         for path in ROOT.glob('*.py'):
             files['tools/' + path.name] = path.read_bytes()
     else:
-        for name in ('poller.py', 'github_api.py', 'controller.py', 'prepare_canary.py', 'activate_prepared.py', 'install.py'):
+        for name in ('poller.py', 'github_api.py', 'controller.py', 'prepare_canary.py', 'activate_prepared.py', 'install.py', 'retention.py'):
             files['tools/' + name] = ('# ' + name).encode()
     manifest = {'schema': 1, 'repository': REPO, 'platform': 'darwin/arm64', 'new_commit': NEW,
                 'source_tree_sha256': '3' * 64, 'binary_sha256': sha(files['bin/sub2api']),
@@ -95,6 +95,18 @@ def package_fixture(root, extra=None, mutate=None, runtime_tools=False):
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_legacy_manifest_remains_valid_without_the_new_maintenance_tool(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            archive, deployment = package_fixture(root)
+            with tarfile.open(archive) as bundle:
+                manifest = json.load(bundle.extractfile('manifest.json'))
+            manifest['tools_files'].pop('retention.py')
+            poller.validate_manifest(manifest, deployment, REPO, NEW)
+            manifest['retention_schema'] = 1
+            with self.assertRaisesRegex(poller.Failure, 'incomplete-retention-package'):
+                poller.validate_manifest(manifest, deployment, REPO, NEW)
+
     def test_valid_package_is_fully_verified(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -608,6 +620,59 @@ class PollerStateTests(unittest.TestCase):
         self.assertEqual(adopted['configuration_hashes'], self.installed['configuration_hashes'])
         self.assertEqual((self.state / 'current').read_text(), str(package / 'tools'))
         self.assertEqual(poller.read_json(self.worker.operation_path)['phase'], 'committed')
+
+
+class HousekeepingTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.app = Path(self.temp.name).resolve()
+        state = self.app / 'auto-deploy'
+        tools = state / 'packages' / NEW / 'payload/tools'
+        tools.mkdir(parents=True)
+        script = tools / 'retention.py'
+        script.write_text('# verified fixture')
+        poller.save(tools.parent / 'manifest.json', {'tools_files': {'retention.py': poller.digest(script)}})
+        poller.save(state / 'installed.json', {'source_commit': NEW})
+        try:
+            poller.os.symlink(tools, state / 'current', target_is_directory=True)
+        except OSError as exc:
+            self.skipTest('directory symlinks unavailable: ' + type(exc).__name__)
+        self.worker = poller.Poller({'schema': 1, 'repository': REPO, 'app_root': str(self.app)},
+                                    api=mock.Mock(), clock=lambda: 1000)
+
+    def test_cleanup_failure_does_not_reclassify_a_committed_deployment(self):
+        cleanup = mock.Mock()
+        cleanup.run.side_effect = RuntimeError('simulated cleanup failure')
+        with mock.patch.object(poller, 'module', return_value=cleanup):
+            result = self.worker.settled_status('committed', commit=NEW)
+        self.assertEqual(result['state'], 'committed')
+        self.assertEqual(result['retention']['state'], 'blocked')
+        self.assertEqual(poller.read_json(self.worker.state / 'status.json')['state'], 'committed')
+        cleanup.run.assert_called_once_with(self.app, apply=True, force=True, poller_locked=True, now=1000)
+
+    def test_unchanged_main_uses_throttled_maintenance(self):
+        cleanup = mock.Mock()
+        cleanup.run.return_value = {'state': 'not-due'}
+        with mock.patch.object(poller, 'module', return_value=cleanup):
+            result = self.worker.settled_status('up-to-date', commit=NEW)
+        self.assertEqual(result['retention']['state'], 'not-due')
+        cleanup.run.assert_called_once_with(self.app, apply=True, force=False, poller_locked=True, now=1000)
+
+    def test_modified_cleanup_tool_is_never_imported(self):
+        (self.worker.state / 'current/retention.py').write_text('# altered')
+        with mock.patch.object(poller, 'module') as load:
+            result = self.worker.settled_status('up-to-date', commit=NEW)
+        load.assert_not_called()
+        self.assertEqual(result['state'], 'up-to-date')
+        self.assertEqual(result['retention']['reason'], 'retention-tooling-hash-mismatch')
+
+    def test_host_can_disable_cleanup_without_disabling_deployment(self):
+        self.worker.config['retention_enabled'] = False
+        with mock.patch.object(poller, 'module') as load:
+            result = self.worker.settled_status('committed', commit=NEW)
+        load.assert_not_called()
+        self.assertEqual(result['retention']['state'], 'disabled')
 
 
 if __name__ == '__main__':

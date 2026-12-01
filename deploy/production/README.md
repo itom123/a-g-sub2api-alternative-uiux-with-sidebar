@@ -42,7 +42,49 @@ scripts or any OpenClaw deployment.
 Only previous `assets/` and `fonts/` URLs are retained for cached clients. Reusing a
 cached URL with different bytes blocks deployment. No host HTML, scripts, title,
 favicon or other root resources are inherited. Raw and merged inventories are
-recorded separately. Historical assets are retained without automatic pruning.
+recorded separately. Assets inside the current tree remain unchanged; whole
+unreferenced release trees follow the retention policy below.
+
+## Automatic deployment-storage cleanup
+
+After a committed deployment the puller runs verified `retention.py` from the
+installed package. The normal unchanged-main poll also runs it at most once per
+day, so the first poll after adopting this feature cleans existing accumulation.
+No additional agent, Docker prune job or scheduler is required.
+
+The default keeps the current committed deployment and two preceding successful
+controller attempts, including their direct old/new package and frontend
+references. This also preserves the preceding baseline needed to audit those
+attempts. Current tools, the live frontend, and the current operation's canary
+are always protected. Ordinary application data, configuration, logs, backups,
+legacy/unrecognized directories, and files inside the live merged frontend are
+outside cleanup scope.
+
+Only recognized retired package directories, frontend releases, terminal
+controller attempts and successful canary copies with verified runtime cleanup
+are eligible. A one-hour grace period applies. Failed or unfinished canaries
+remain for inspection. Cleanup holds both the poller lock and controller
+ownership lock and refuses to run during an active or unsettled deployment.
+Deletion plans recheck the installed identity and pointers, move each candidate
+to a private quarantine with a durable journal, then delete it. An interrupted
+quarantine deletion resumes safely on a later maintenance run.
+
+Private cleanup receipts and pending journals are under
+`auto-deploy/retention/`. Cleanup errors are reported separately in poller status
+and cannot turn a committed deployment into a failure. Set `retention_enabled`
+to `false` in the host puller config to disable cleanup. It defaults to enabled.
+
+Preview the exact candidates without deleting them:
+
+```sh
+python3 -B -I "$HOME/.local/share/sub2api/auto-deploy/current/retention.py" \
+  --app-root "$HOME/.local/share/sub2api"
+```
+
+The same command with `--apply` performs the safe plan; `--force` bypasses only
+the daily throttle. Neither option bypasses reference, lock or path checks.
+
+## Database migration policy
 
 Automatic deployment currently requires **no new or changed database migrations**.
 The canary verifies the restored ledger before startup and that startup leaves it
