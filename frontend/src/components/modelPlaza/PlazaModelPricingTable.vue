@@ -1,7 +1,10 @@
 <template>
   <div class="plaza-pricing-table" :style="accentStyle">
-    <table class="w-full min-w-[1000px] table-auto border-collapse text-sm tabular-nums">
-      <colgroup>
+    <div class="flex justify-end px-5 py-2">
+      <button type="button" class="text-xs underline underline-offset-4" :aria-expanded="showOfficialPrices" @click="showOfficialPrices = !showOfficialPrices">{{ showOfficialPrices ? '收起参考价' : '查看参考价' }}</button>
+    </div>
+    <table class="w-full table-auto border-collapse text-sm tabular-nums" :class="showOfficialPrices ? 'min-w-[1000px]' : 'min-w-[640px]'">
+      <colgroup v-if="showOfficialPrices">
         <col class="w-[25%]" />
         <col class="w-[11%]" />
         <col class="w-[9%]" />
@@ -10,6 +13,12 @@
         <col class="w-[8%]" />
         <col class="w-[14%]" />
         <col class="w-[8%]" />
+      </colgroup>
+      <colgroup v-else>
+        <col class="w-[40%]" />
+        <col class="w-[18%]" />
+        <col class="w-[18%]" />
+        <col class="w-[24%]" />
       </colgroup>
       <thead>
         <tr
@@ -28,6 +37,7 @@
             </div>
           </th>
           <th
+            v-show="showOfficialPrices"
             colspan="3"
             class="border-l border-gray-100 pt-2 text-center dark:border-dark-700/60"
           >
@@ -37,6 +47,7 @@
             </div>
           </th>
           <th
+            v-show="showOfficialPrices"
             rowspan="2"
             class="border-l border-gray-100 py-2.5 pl-3 pr-5 text-right align-middle dark:border-dark-700/60"
           >
@@ -49,11 +60,11 @@
           <th class="pz-bg px-3 py-2 font-medium">{{ t('modelPlaza.table.input') }}</th>
           <th class="pz-bg px-3 py-2 font-medium">{{ t('modelPlaza.table.output') }}</th>
           <th class="pz-bg px-3 py-2 font-medium">{{ t('modelPlaza.table.cache') }}</th>
-          <th class="border-l border-gray-100 px-3 py-2 font-medium dark:border-dark-700/60">
+          <th v-show="showOfficialPrices" class="border-l border-gray-100 px-3 py-2 font-medium dark:border-dark-700/60">
             {{ t('modelPlaza.table.input') }}
           </th>
-          <th class="px-3 py-2 font-medium">{{ t('modelPlaza.table.output') }}</th>
-          <th class="px-3 py-2 font-medium">{{ t('modelPlaza.table.cache') }}</th>
+          <th v-show="showOfficialPrices" class="px-3 py-2 font-medium">{{ t('modelPlaza.table.output') }}</th>
+          <th v-show="showOfficialPrices" class="px-3 py-2 font-medium">{{ t('modelPlaza.table.cache') }}</th>
         </tr>
       </thead>
       <tbody>
@@ -116,7 +127,7 @@
                 {{ t('modelPlaza.table.reasoningMultiplierBadge', { effort, multiplier }) }}
               </span>
             </div>
-            <ModelHealth v-if="!period" :platform="m.platform" :model="m.name" :group-id="groupId" />
+            <ModelHealth v-if="!period" :platform="m.platform" :model="m.name" :group-id="groupId" compact />
           </td>
 
           <!-- token 计费:输入 / 输出 / 缓存(写/读),有阶梯时每档一行;档位标签只放输入列,其余列按行对齐 -->
@@ -226,7 +237,7 @@
           </template>
 
           <!-- 官方价格(参考价,不乘倍率;官方有阶梯时每档一行) -->
-          <td data-label="官方参考 · 输入"
+          <td v-show="showOfficialPrices" data-label="官方参考 · 输入"
             class="border-l border-gray-100 px-3 py-2.5 align-middle font-mono text-xs text-gray-500 dark:border-dark-700/60 dark:text-dark-400"
           >
             <template v-if="officialIntervals(m).length">
@@ -241,7 +252,7 @@
             </template>
             <template v-else>{{ official(m.official_pricing?.input_price) }}</template>
           </td>
-          <td data-label="官方参考 · 输出" class="px-3 py-2.5 align-middle font-mono text-xs text-gray-500 dark:text-dark-400">
+          <td v-show="showOfficialPrices" data-label="官方参考 · 输出" class="px-3 py-2.5 align-middle font-mono text-xs text-gray-500 dark:text-dark-400">
             <template v-if="officialIntervals(m).length">
               <div
                 v-for="(iv, idx) in officialIntervals(m)"
@@ -254,7 +265,7 @@
             </template>
             <template v-else>{{ official(m.official_pricing?.output_price) }}</template>
           </td>
-          <td data-label="官方参考 · 缓存" class="px-3 py-2.5 align-middle">
+          <td v-show="showOfficialPrices" data-label="官方参考 · 缓存" class="px-3 py-2.5 align-middle">
             <template v-if="hasTierCachePricing(officialIntervals(m))">
               <div
                 v-for="(iv, idx) in officialIntervals(m)"
@@ -305,7 +316,7 @@
           </td>
 
           <!-- 折扣倍率(分时时段行展示 生效倍率×时段倍率;生图独立倍率行展示独立倍率;专属倍率划线展示原倍率) -->
-          <td data-label="倍率"
+          <td v-show="showOfficialPrices" data-label="倍率"
             class="border-l border-gray-100 py-2.5 pl-3 pr-5 text-right align-middle font-mono text-xs dark:border-dark-700/60"
           >
             <span
@@ -385,6 +396,7 @@ const props = defineProps<{
 const { t } = useI18n()
 const { copyToClipboard } = useClipboard()
 const copied = ref('')
+const showOfficialPrices = ref(false)
 async function copyModel(name: string) {
   if (await copyToClipboard(name)) {
     copied.value = name

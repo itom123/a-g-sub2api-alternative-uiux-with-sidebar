@@ -91,6 +91,14 @@ pass (`GO_GUARD_FILES` and the frontend spec list in `tools/fork-guard.sh`).
 
 ## 7. No onboarding tutorial and no upstream branding
 
+New visitors default to Chinese; an explicitly saved language choice still wins.
+Model Plaza shows paid prices first, with official reference columns available on
+demand. Group headers keep configured limits and special billing notices while
+omitting duplicate names and unconfigured-limit boilerplate. This presentation
+does not change price calculations, quotas or access policies. Guard specs:
+`i18n/__tests__/defaultLocale.spec.ts` and
+`components/modelPlaza/__tests__/{PlazaGroupSection,PlazaModelPricingTable}.spec.ts`.
+
 **What it does.** The upstream first-use tutorial (driver.js tour) is removed, and everything a user or admin sees
 says `AG_>` where upstream said "Sub2API": UI text, site-name fallbacks, emails, TOTP issuer (follows the site name),
 passkey display name, Codex model descriptions, copied client configs (`AG_API_KEY`, provider `ag`), admin and API

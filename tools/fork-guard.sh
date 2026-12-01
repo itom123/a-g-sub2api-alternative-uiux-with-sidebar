@@ -233,6 +233,9 @@ else
 	echo
 	echo "== Frontend guard specs"
 	if (cd frontend && pnpm exec vitest run \
+		src/i18n/__tests__/defaultLocale.spec.ts \
+		src/components/modelPlaza/__tests__/PlazaGroupSection.spec.ts \
+		src/components/modelPlaza/__tests__/PlazaModelPricingTable.spec.ts \
 		src/views/admin/__tests__/GroupsView.subscriptionSharing.spec.ts \
 		src/components/admin/user/__tests__/UserEditModal.spec.ts \
 		src/components/user/__tests__/SubscriptionBalanceOverflowCard.spec.ts \
