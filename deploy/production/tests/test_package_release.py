@@ -31,7 +31,7 @@ class PackageFixture:
         (migrations / "001_test.sql").write_bytes(b"\r\nSELECT 1;\r\n")
         tools = self.source / "deploy/production"
         tools.mkdir(parents=True)
-        for name in ("controller.py", "prepare_canary.py", "activate_prepared.py", "github_api.py", "poller.py", "install.py"):
+        for name in ("controller.py", "prepare_canary.py", "activate_prepared.py", "github_api.py", "poller.py", "install.py", "retention.py"):
             (tools / name).write_text("# tool: " + name + "\n", encoding="utf-8")
         (tools / "tests").mkdir()
         (tools / "tests/test_private.py").write_text("# exclude me\n", encoding="utf-8")
@@ -67,6 +67,8 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(manifest["embedded_migrations"]["001_test.sql"], hashlib.sha256(b"SELECT 1;").hexdigest())
         self.assertEqual(manifest["controller_sha256"], manifest["tools_files"]["controller.py"])
         self.assertIn("poller.py", manifest["tools_files"])
+        self.assertEqual(manifest['retention_schema'], 1)
+        self.assertIn('retention.py', manifest['tools_files'])
         self.assertFalse(any("tests" in name for name in manifest["tools_files"]))
         self.assertFalse(any(key.startswith("old_") for key in manifest))
 
@@ -146,6 +148,11 @@ class PackageTests(unittest.TestCase):
     def test_missing_installer_rejected(self):
         (self.fixture.source / "deploy/production/install.py").unlink()
         with self.assertRaisesRegex(ValueError, "incomplete"):
+            self.fixture.build()
+
+    def test_missing_retention_tool_rejected(self):
+        (self.fixture.source / 'deploy/production/retention.py').unlink()
+        with self.assertRaisesRegex(ValueError, 'incomplete'):
             self.fixture.build()
 
     def test_missing_puller_rejected(self):

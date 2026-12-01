@@ -87,7 +87,7 @@ def create_package(source, binary, frontend, output, repository, sha, build_date
             raise ValueError("Embedded frontend differs from packaged frontend")
     tools = source / "deploy/production"
     tool_paths = sorted(tools.glob("*.py"))
-    required = {"controller.py", "prepare_canary.py", "activate_prepared.py", "github_api.py", "poller.py", "install.py"}
+    required = {"controller.py", "prepare_canary.py", "activate_prepared.py", "github_api.py", "poller.py", "install.py", "retention.py"}
     if not required.issubset({p.name for p in tool_paths}):
         raise ValueError("Production tools are incomplete")
     if any(p.is_symlink() for p in tool_paths):
@@ -124,7 +124,7 @@ def create_package(source, binary, frontend, output, repository, sha, build_date
     manifest = {"schema": 1, "repository": repository, "platform": "darwin/arm64", "new_commit": sha,
                 "binary_sha256": digest(payload / "bin/sub2api"), "frontend_files": frontend_files,
                 "migration_files": migration_files, "embedded_migrations": embedded,
-                "tools_files": inventory(payload / "tools"),
+                "tools_files": inventory(payload / "tools"), "retention_schema": 1,
                 "controller_sha256": digest(payload / "tools/controller.py"),
                 "source_tree_sha256": tree_hash, "build_identity": identity}
     save(payload / "manifest.json", manifest)

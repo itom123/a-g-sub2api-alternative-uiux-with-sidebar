@@ -142,6 +142,9 @@ def validate_manifest(manifest, deployment, repository, sha):
             and 'activate_prepared.py' in manifest['tools_files'] and 'github_api.py' in manifest['tools_files']
             and 'install.py' in manifest['tools_files'], 'incomplete-package')
     require(manifest['tools_files']['controller.py'] == manifest['controller_sha256'], 'controller-hash-conflict')
+    if 'retention_schema' in manifest:
+        require(manifest['retention_schema'] == 1 and 'retention.py' in manifest['tools_files'],
+                'incomplete-retention-package')
 
 
 def safe_member(name):
@@ -294,6 +297,27 @@ class Poller:
         save(self.operation_path, current)
         return current
 
+    def settled_status(self, state, **details):
+        """Housekeeping is separate from deployment success and cannot undo it."""
+        if self.config.get('retention_enabled', True) is False:
+            result = {'state': 'disabled'}
+        else:
+            try:
+                installed = read_json(self.installed_path)
+                tools = (self.state / 'current').resolve(strict=True)
+                expected = self.state / 'packages' / installed['source_commit'] / 'payload/tools'
+                require(tools == expected, 'retention-tooling-pointer-drift')
+                manifest = read_json(tools.parent / 'manifest.json')
+                script = tools / 'retention.py'
+                require(not script.is_symlink() and digest(script) == manifest['tools_files']['retention.py'],
+                        'retention-tooling-hash-mismatch')
+                cleanup = module('production_retention', script)
+                result = cleanup.run(self.app, apply=True, force=state == 'committed',
+                                     poller_locked=True, now=self.clock())
+            except Exception as exc:
+                result = {'state': 'blocked', 'reason': str(exc) if type(exc).__name__ == 'Failure' else type(exc).__name__}
+        return self.status(state, retention=result, **details)
+
     def gate_current(self, sha):
         require(self.api.main_sha() == sha, 'superseded-candidate')
         gates = self.api.gate(sha)
@@ -402,7 +426,7 @@ class Poller:
         os.symlink(tools, temporary, target_is_directory=True)
         os.replace(temporary, self.state / 'current')
         self.operation(phase='committed', committed_at=self.clock())
-        return self.status('committed', commit=operation['sha'], attempt=Path(state['attempt']).name)
+        return self.settled_status('committed', commit=operation['sha'], attempt=Path(state['attempt']).name)
 
     def resume(self, operation):
         phase = operation.get('phase')
@@ -453,7 +477,7 @@ class Poller:
             sha = self.api.main_sha()
             require(bool(SHA.fullmatch(sha)), 'invalid-main-commit')
             if sha == installed['source_commit']:
-                return self.status('up-to-date', commit=sha)
+                return self.settled_status('up-to-date', commit=sha)
             if operation.get('sha') == sha and operation.get('retry_after', 0) > self.clock():
                 return self.status('candidate-blocked', commit=sha, reason=operation.get('reason', operation.get('phase')))
             self.operation(sha=sha, phase='checking', started_at=self.clock())

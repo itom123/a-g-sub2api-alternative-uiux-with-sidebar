@@ -103,6 +103,13 @@ require_text frontend/src/views/admin/SubscriptionsView.vue "weeklySubscriptionQ
 require_text frontend/src/components/admin/subscription/BulkSubscriptionActionDialog.vue "weeklySubscriptionQuotaReset()" "bulk subscription resets use the weekly-only payload"
 
 # Fork-owned source files of the features restored on 2026-11-04 (docs/fork/CUSTOMIZATIONS.md, sections 2-6).
+for f in deploy/production/retention.py deploy/production/tests/test_retention.py; do
+	if [[ -f "$f" ]]; then ok "present: $f"; else fail "fork-owned file present: $f"; fi
+done
+require_text deploy/production/poller.py "self.settled_status('committed'" "committed deploys retain safe storage cleanup"
+require_text deploy/production/retention.py "'deployment-active'" "cleanup refuses an active deployment"
+require_text deploy/production/package_release.py '"retention_schema": 1' "new packages bind the retention tool"
+
 for f in 	backend/internal/service/payment_session_cancel.go 	backend/internal/service/payment_subscription_policy.go 	backend/internal/service/ops_job_health.go 	backend/internal/service/ops_gateway_overhead.go 	backend/internal/service/ops_request_timing.go 	backend/internal/service/ops_context_limit_error.go 	backend/internal/pkg/usagestats/user_insights.go 	backend/internal/repository/usage_log_repo_user_insights.go 	frontend/src/views/user/subscriptionCheckout.ts 	frontend/src/utils/usageDisplay.ts 	frontend/src/components/charts/trendComparison.ts 	frontend/src/components/user/dashboard/UserDashboardSubscriptions.vue 	frontend/src/components/admin/subscription/SubscriptionUsageCell.vue; do
 	if [[ -f "$f" ]]; then ok "present: $f"; else fail "fork-owned file present: $f"; fi
 done
