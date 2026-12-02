@@ -159,6 +159,12 @@ require_text frontend/src/views/auth/RegisterView.vue "await settleInvitationChe
 require_text frontend/src/views/auth/RegisterView.vue 'data-testid="register-error"' "register page shows why a submit stopped"
 require_text frontend/src/views/admin/SettingsView.vue 'data-testid="invitation-code-status"' "admin settings say which invitation codes admit new users"
 
+# 12. Finite affiliate rebates remain enforced in the accrual transaction.
+require_text backend/internal/service/domain_constants.go "SettingKeyAffiliateRebateRechargeLimit" "affiliate count limit setting remains present"
+require_text backend/internal/repository/affiliate_repo.go "count >= rechargeLimit" "affiliate ledger stops accrual at the recharge limit"
+require_text backend/internal/repository/affiliate_repo.go "FOR UPDATE" "affiliate accrual keeps its transactional lock"
+require_text frontend/src/views/user/AffiliateView.vue "rebated_recharge_count" "affiliate UI exposes per-friend allowance usage"
+
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
 else
@@ -198,6 +204,10 @@ else
 		backend/internal/service/openclaw_models_test.go
 		# 8. Referral codes as invitations
 		backend/internal/service/auth_service_referral_invitation_test.go
+		# 12. Finite affiliate rebate allowance
+		backend/internal/service/affiliate_recharge_limit_test.go
+		backend/internal/repository/affiliate_recharge_limit_test.go
+		backend/internal/handler/admin/setting_handler_affiliate_limit_test.go
 		# 9. OpenClaw worker cell status and WeChat login
 		backend/internal/openclawworker/worker_status_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
@@ -240,6 +250,8 @@ else
 	echo
 	echo "== Frontend guard specs"
 	if (cd frontend && pnpm exec vitest run \
+		src/views/user/__tests__/AffiliateView.spec.ts \
+		src/views/admin/__tests__/SettingsView.spec.ts \
 		src/i18n/__tests__/defaultLocale.spec.ts \
 		src/components/modelPlaza/__tests__/PlazaGroupSection.spec.ts \
 		src/components/modelPlaza/__tests__/PlazaModelPricingTable.spec.ts \

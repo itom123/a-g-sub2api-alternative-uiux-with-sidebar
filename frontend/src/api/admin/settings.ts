@@ -431,6 +431,7 @@ export interface SystemSettings {
   affiliate_rebate_rate: number;
   affiliate_rebate_freeze_hours: number;
   affiliate_rebate_duration_days: number;
+  affiliate_rebate_recharge_limit: number;
   affiliate_rebate_per_invitee_cap: number;
   affiliate_admin_recharge_enabled: boolean;
   default_concurrency: number;
@@ -784,6 +785,7 @@ export interface UpdateSettingsRequest {
   affiliate_rebate_rate?: number;
   affiliate_rebate_freeze_hours?: number;
   affiliate_rebate_duration_days?: number;
+  affiliate_rebate_recharge_limit?: number;
   affiliate_rebate_per_invitee_cap?: number;
   affiliate_admin_recharge_enabled?: boolean;
   default_concurrency?: number;

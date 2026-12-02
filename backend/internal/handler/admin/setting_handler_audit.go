@@ -359,6 +359,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.AffiliateRebateDurationDays != after.AffiliateRebateDurationDays {
 		changed = append(changed, "affiliate_rebate_duration_days")
 	}
+	if before.AffiliateRebateRechargeLimit != after.AffiliateRebateRechargeLimit {
+		changed = append(changed, "affiliate_rebate_recharge_limit")
+	}
 	if before.AffiliateRebatePerInviteeCap != after.AffiliateRebatePerInviteeCap {
 		changed = append(changed, "affiliate_rebate_per_invitee_cap")
 	}
