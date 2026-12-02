@@ -9,10 +9,16 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
 	"github.com/stretchr/testify/require"
 )
 
 func TestAffiliateRechargeLimit_SettingsFallbackAndRoundTrip(t *testing.T) {
+	// parseSettings publishes process-wide Grok defaults; do not leak these
+	// unrelated settings into later scheduling/model-mapping tests.
+	original := xai.RuntimeModelMappingOptions()
+	t.Cleanup(func() { xai.SetRuntimeModelMappingOptions(original) })
+
 	for _, tc := range []struct {
 		raw  string
 		want int
