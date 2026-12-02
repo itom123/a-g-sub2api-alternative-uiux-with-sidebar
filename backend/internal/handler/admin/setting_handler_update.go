@@ -175,6 +175,7 @@ type UpdateSettingsRequest struct {
 	AffiliateRebateRate                       *float64                          `json:"affiliate_rebate_rate"`
 	AffiliateRebateFreezeHours                *int                              `json:"affiliate_rebate_freeze_hours"`
 	AffiliateRebateDurationDays               *int                              `json:"affiliate_rebate_duration_days"`
+	AffiliateRebateRechargeLimit              *int                              `json:"affiliate_rebate_recharge_limit"`
 	AffiliateRebatePerInviteeCap              *float64                          `json:"affiliate_rebate_per_invitee_cap"`
 	AdminRechargeRebateEnabled                *bool                             `json:"affiliate_admin_recharge_enabled"`
 	DefaultUserRPMLimit                       int                               `json:"default_user_rpm_limit"`
@@ -598,6 +599,14 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	}
 	if affiliateRebateDurationDays > service.AffiliateRebateDurationDaysMax {
 		affiliateRebateDurationDays = service.AffiliateRebateDurationDaysMax
+	}
+	affiliateRebateRechargeLimit := previousSettings.AffiliateRebateRechargeLimit
+	if req.AffiliateRebateRechargeLimit != nil {
+		affiliateRebateRechargeLimit = *req.AffiliateRebateRechargeLimit
+		if affiliateRebateRechargeLimit != 3 && affiliateRebateRechargeLimit != 5 {
+			response.BadRequest(c, "Affiliate rebate recharge limit must be 3 or 5")
+			return
+		}
 	}
 	affiliateRebatePerInviteeCap := previousSettings.AffiliateRebatePerInviteeCap
 	if req.AffiliateRebatePerInviteeCap != nil {
@@ -1660,6 +1669,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		AffiliateRebateRate:                    affiliateRebateRate,
 		AffiliateRebateFreezeHours:             affiliateRebateFreezeHours,
 		AffiliateRebateDurationDays:            affiliateRebateDurationDays,
+		AffiliateRebateRechargeLimit:           affiliateRebateRechargeLimit,
 		AffiliateRebatePerInviteeCap:           affiliateRebatePerInviteeCap,
 		AdminRechargeRebateEnabled:             adminRechargeRebateEnabled,
 		DefaultUserRPMLimit:                    req.DefaultUserRPMLimit,
@@ -2324,6 +2334,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		AffiliateRebateRate:                                    updatedSettings.AffiliateRebateRate,
 		AffiliateRebateFreezeHours:                             updatedSettings.AffiliateRebateFreezeHours,
 		AffiliateRebateDurationDays:                            updatedSettings.AffiliateRebateDurationDays,
+		AffiliateRebateRechargeLimit:                           updatedSettings.AffiliateRebateRechargeLimit,
 		AffiliateRebatePerInviteeCap:                           updatedSettings.AffiliateRebatePerInviteeCap,
 		AdminRechargeRebateEnabled:                             updatedSettings.AdminRechargeRebateEnabled,
 		DefaultUserRPMLimit:                                    updatedSettings.DefaultUserRPMLimit,

@@ -769,7 +769,7 @@ export default {
 
   affiliate: {
     title: 'Affiliate Rebates',
-    description: 'Invite new users and convert your rebate quota into account balance',
+    description: 'Earn {rate} on each friend’s first {count} eligible top-ups.',
     yourCode: 'Your Affiliate Code',
     inviteLink: 'Invite Link',
     copyCode: 'Copy Code',
@@ -780,7 +780,7 @@ export default {
     transferFailed: 'Failed to transfer affiliate quota',
     stats: {
       rebateRate: 'My Rebate Rate',
-      rebateRateHint: 'What you earn each time an invitee recharges',
+      rebateRateHint: 'Only the first {count} eligible top-ups per friend',
       invitedUsers: 'Invited Users',
       availableQuota: 'Available Rebate Quota',
       frozenQuota: 'Frozen',
@@ -798,19 +798,24 @@ export default {
     invitees: {
       title: 'Invited Users',
       empty: 'No invited users yet',
+      limitReached: 'Limit reached',
       columns: {
         email: 'Email',
         username: 'Username',
-        rebate: 'Rebate',
+        rebate: 'Total rebate',
+        rechargeCount: 'Rebated top-ups / limit',
         joinedAt: 'Joined At'
       }
     },
     tips: {
       title: 'How It Works',
       line1: 'Share your affiliate code or invite link with new users.',
-      line2: 'When invitees recharge, you receive {rate} of the recharge as rebate quota.',
-      line3: 'Transfer rebate quota to balance at any time.',
-      line4: 'Newly earned rebates may have a waiting period before they can be transferred.'
+      line2: 'Earn {rate} on each friend’s first {count} eligible top-ups. Later top-ups earn no rebate.',
+      line3: 'Transfer available rebates to your balance. Rebates already earned are kept.',
+      line4: 'New rebates become available to transfer after {hours} hours.',
+      counting: 'Previously rebated top-ups count. Balance top-ups, subscription purchases, redeem codes and eligible admin deposits share the allowance.',
+      duration: 'Eligible top-ups must be within {days} days of registration and are still subject to the top-up limit.',
+      cap: 'Total rebates from each friend are capped at {amount}.'
     }
   },
 

@@ -1216,6 +1216,26 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(payload).not.toHaveProperty("payment_visible_method_wxpay_enabled");
   });
 
+  it.each([3, 5])("saves a per-invitee allowance of %s top-ups", async (limit) => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      affiliate_enabled: true,
+      affiliate_rebate_recharge_limit: 3,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    const tab = wrapper.findAll("button").find((node) => node.text().includes("admin.settings.tabs.features"));
+    expect(tab).toBeDefined();
+    await tab?.trigger("click");
+    await flushPromises();
+    const select = wrapper.find("#affiliate-rebate-recharge-limit");
+    expect(select.findAll("option").map((option) => option.attributes("value"))).toEqual(["3", "5"]);
+    await select.setValue(String(limit));
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({ affiliate_rebate_recharge_limit: limit }));
+  });
+
   it("submits the admin recharge affiliate rebate setting", async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,

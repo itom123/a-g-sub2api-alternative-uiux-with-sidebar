@@ -114,13 +114,36 @@ func (r *affiliateRepository) BindInviter(ctx context.Context, userID, inviterID
 	return bound, nil
 }
 
-func (r *affiliateRepository) AccrueQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceOrderID *int64) (bool, error) {
+func (r *affiliateRepository) AccrueQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceOrderID *int64, rechargeLimit int) (bool, error) {
 	if amount <= 0 {
 		return false, nil
 	}
 
 	var applied bool
 	err := r.withTx(ctx, func(txCtx context.Context, txClient *dbent.Client) error {
+		// Serialize accruals for the inviter before checking the invitee's ledger.
+		// A separate statement after the lock sees the latest committed accruals
+		// under READ COMMITTED, so concurrent top-ups cannot claim the same slot.
+		lockedID, err := scanInt64(txCtx, txClient,
+			"SELECT user_id FROM user_affiliates WHERE user_id = $1 FOR UPDATE", inviterID)
+		if err != nil {
+			return fmt.Errorf("lock affiliate for accrual: %w", err)
+		}
+		if lockedID == 0 {
+			return nil
+		}
+		if rechargeLimit != 3 && rechargeLimit != 5 {
+			rechargeLimit = service.AffiliateRebateRechargeLimitDefault
+		}
+		count, duplicate, err := queryAffiliateAccrualCount(txCtx, txClient, inviterID, inviteeUserID, sourceOrderID)
+		if err != nil {
+			return err
+		}
+		// Historical accruals count, including frozen, code and enabled admin
+		// top-ups. Transfers and thawing never reset the allowance.
+		if duplicate || count >= rechargeLimit {
+			return nil
+		}
 		// freezeHours > 0: add to frozen quota; == 0: add to available quota directly
 		var updateSQL string
 		if freezeHours > 0 {
@@ -160,6 +183,29 @@ VALUES ($1, 'accrue', $2, $3, $4, NOW(), NOW())`, inviterID, amount, inviteeUser
 		return false, err
 	}
 	return applied, nil
+}
+
+func queryAffiliateAccrualCount(ctx context.Context, client affiliateQueryExecer, inviterID, inviteeUserID int64, sourceOrderID *int64) (int, bool, error) {
+	rows, err := client.QueryContext(ctx, `
+SELECT COUNT(*), COALESCE(BOOL_OR(source_order_id = $3::bigint), false)
+FROM user_affiliate_ledger
+WHERE user_id = $1 AND source_user_id = $2 AND action = 'accrue'`, inviterID, inviteeUserID, nullableInt64Arg(sourceOrderID))
+	if err != nil {
+		return 0, false, fmt.Errorf("query affiliate accrual count: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return 0, false, err
+		}
+		return 0, false, fmt.Errorf("affiliate accrual count returned no row")
+	}
+	var count int
+	var duplicate bool
+	if err := rows.Scan(&count, &duplicate); err != nil {
+		return 0, false, err
+	}
+	return count, duplicate, rows.Err()
 }
 
 func (r *affiliateRepository) GetAccruedRebateFromInvitee(ctx context.Context, inviterID, inviteeUserID int64) (float64, error) {
@@ -516,7 +562,8 @@ SELECT ua.user_id,
        COALESCE(u.email, ''),
        COALESCE(u.username, ''),
        ua.created_at,
-       COALESCE(SUM(ual.amount), 0)::double precision AS total_rebate
+       COALESCE(SUM(ual.amount), 0)::double precision AS total_rebate,
+       COUNT(ual.id) AS rebated_recharge_count
 FROM user_affiliates ua
 LEFT JOIN users u ON u.id = ua.user_id
 LEFT JOIN user_affiliate_ledger ual
@@ -536,7 +583,7 @@ LIMIT $2`, inviterID, limit)
 	for rows.Next() {
 		var item service.AffiliateInvitee
 		var createdAt time.Time
-		if err := rows.Scan(&item.UserID, &item.Email, &item.Username, &createdAt, &item.TotalRebate); err != nil {
+		if err := rows.Scan(&item.UserID, &item.Email, &item.Username, &createdAt, &item.TotalRebate, &item.RebatedRechargeCount); err != nil {
 			return nil, err
 		}
 		item.CreatedAt = &createdAt

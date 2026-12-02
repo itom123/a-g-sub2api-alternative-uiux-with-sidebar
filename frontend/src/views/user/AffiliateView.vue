@@ -14,7 +14,7 @@
               {{ formattedRebateRate }}<span class="ml-0.5 text-base font-medium">%</span>
             </p>
             <p class="mt-1 text-xs text-gray-400 dark:text-dark-500">
-              {{ t('affiliate.stats.rebateRateHint') }}
+              {{ t('affiliate.stats.rebateRateHint', { count: detail.rebate_recharge_limit }) }}
             </p>
           </div>
           <div class="card p-5">
@@ -42,7 +42,7 @@
 
         <div class="card p-6">
           <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('affiliate.title') }}</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ t('affiliate.description') }}</p>
+          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ t('affiliate.description', { count: detail.rebate_recharge_limit, rate: `${formattedRebateRate}%` }) }}</p>
 
           <div class="mt-5 grid gap-4 md:grid-cols-2">
             <div class="space-y-2">
@@ -72,9 +72,12 @@
             <p class="text-sm font-medium text-primary-800 dark:text-primary-200">{{ t('affiliate.tips.title') }}</p>
             <ul class="mt-2 space-y-1 text-sm text-primary-700 dark:text-primary-300">
               <li>1. {{ t('affiliate.tips.line1') }}</li>
-              <li>2. {{ t('affiliate.tips.line2', { rate: `${formattedRebateRate}%` }) }}</li>
+              <li>2. {{ t('affiliate.tips.line2', { rate: `${formattedRebateRate}%`, count: detail.rebate_recharge_limit }) }}</li>
               <li>3. {{ t('affiliate.tips.line3') }}</li>
-              <li v-if="detail.aff_frozen_quota > 0">4. {{ t('affiliate.tips.line4') }}</li>
+              <li>{{ t('affiliate.tips.counting') }}</li>
+              <li v-if="detail.rebate_freeze_hours > 0">{{ t('affiliate.tips.line4', { hours: detail.rebate_freeze_hours }) }}</li>
+              <li v-if="detail.rebate_duration_days > 0">{{ t('affiliate.tips.duration', { days: detail.rebate_duration_days }) }}</li>
+              <li v-if="detail.rebate_per_invitee_cap > 0">{{ t('affiliate.tips.cap', { amount: formatCurrency(detail.rebate_per_invitee_cap) }) }}</li>
             </ul>
           </div>
         </div>
@@ -112,6 +115,7 @@
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.email') }}</th>
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.username') }}</th>
                   <th class="px-3 py-2 font-medium text-right">{{ t('affiliate.invitees.columns.rebate') }}</th>
+                  <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.rechargeCount') }}</th>
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.joinedAt') }}</th>
                 </tr>
               </thead>
@@ -124,6 +128,10 @@
                   <td class="px-3 py-3 text-gray-900 dark:text-white">{{ item.email || '-' }}</td>
                   <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ item.username || '-' }}</td>
                   <td class="px-3 py-3 text-right font-medium text-emerald-600 dark:text-emerald-400">{{ formatCurrency(item.total_rebate) }}</td>
+                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
+                    <span class="tabular-nums">{{ item.rebated_recharge_count }} / {{ detail.rebate_recharge_limit }}</span>
+                    <span v-if="item.rebated_recharge_count >= detail.rebate_recharge_limit" class="ml-2 text-xs text-gray-500 dark:text-dark-400">{{ t('affiliate.invitees.limitReached') }}</span>
+                  </td>
                   <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ formatDateTime(item.created_at) || '-' }}</td>
                 </tr>
               </tbody>

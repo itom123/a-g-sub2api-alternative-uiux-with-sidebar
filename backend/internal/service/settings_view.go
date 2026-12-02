@@ -175,6 +175,7 @@ type SystemSettings struct {
 	AffiliateRebateRate          float64
 	AffiliateRebateFreezeHours   int
 	AffiliateRebateDurationDays  int
+	AffiliateRebateRechargeLimit int
 	AffiliateRebatePerInviteeCap float64
 	AdminRechargeRebateEnabled   bool
 	DefaultUserRPMLimit          int

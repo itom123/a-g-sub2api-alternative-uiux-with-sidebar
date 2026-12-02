@@ -42,6 +42,62 @@ func querySingleInt(t *testing.T, ctx context.Context, client *dbent.Client, que
 	return value
 }
 
+func TestAffiliateRepository_AccrueQuota_ConcurrentRechargeLimit(t *testing.T) {
+	for _, limit := range []int{3, 5} {
+		t.Run(fmt.Sprint(limit), func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			client := testEntClient(t)
+			inviter := mustCreateCommittedAffiliateWithdrawUser(t, "limit-inviter", 0, 0, 0)
+			invitee := mustCreateCommittedAffiliateWithdrawUser(t, "limit-invitee", 0, 0, 0)
+			repo := NewAffiliateRepository(client, integrationDB)
+			bound, err := repo.BindInviter(ctx, invitee.ID, inviter.ID)
+			require.NoError(t, err)
+			require.True(t, bound)
+			start := make(chan struct{})
+			type result struct {
+				applied bool
+				err     error
+			}
+			results := make(chan result, 10)
+			for i := 0; i < 10; i++ {
+				go func() {
+					<-start
+					applied, err := repo.AccrueQuota(ctx, inviter.ID, invitee.ID, 2, 24, nil, limit)
+					results <- result{applied, err}
+				}()
+			}
+			close(start)
+			applied := 0
+			for i := 0; i < 10; i++ {
+				r := <-results
+				require.NoError(t, r.err)
+				if r.applied {
+					applied++
+				}
+			}
+			require.Equal(t, limit, applied)
+			require.Equal(t, limit, querySingleInt(t, ctx, client,
+				"SELECT COUNT(*) FROM user_affiliate_ledger WHERE user_id = $1 AND source_user_id = $2 AND action = 'accrue'", inviter.ID, invitee.ID))
+			require.Equal(t, float64(limit*2), querySingleFloat(t, ctx, client,
+				"SELECT aff_frozen_quota::double precision FROM user_affiliates WHERE user_id = $1", inviter.ID))
+			invitees, err := repo.ListInvitees(ctx, inviter.ID, 100)
+			require.NoError(t, err)
+			require.Len(t, invitees, 1)
+			require.Equal(t, limit, invitees[0].RebatedRechargeCount)
+			// Existing rows remain the source of truth when the policy is lowered.
+			more, err := repo.AccrueQuota(ctx, inviter.ID, invitee.ID, 2, 0, nil, 3)
+			require.NoError(t, err)
+			require.False(t, more)
+			// A second friend gets a separate allowance under the same inviter.
+			other := mustCreateCommittedAffiliateWithdrawUser(t, "limit-other", 0, 0, 0)
+			more, err = repo.AccrueQuota(ctx, inviter.ID, other.ID, 2, 0, nil, limit)
+			require.NoError(t, err)
+			require.True(t, more)
+		})
+	}
+}
+
 func TestAffiliateRepository_TransferQuotaToBalance_UsesClaimedQuotaBeforeClear(t *testing.T) {
 	ctx := context.Background()
 	tx := testEntTx(t)
@@ -148,7 +204,7 @@ func TestAffiliateRepository_AccrueQuota_ReusesOuterTransaction(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, bound, "invitee must bind to inviter")
 
-	applied, err := repo.AccrueQuota(txCtx, inviter.ID, invitee.ID, 3.5, 0, nil)
+	applied, err := repo.AccrueQuota(txCtx, inviter.ID, invitee.ID, 3.5, 0, nil, 3)
 	require.NoError(t, err)
 	require.True(t, applied, "AccrueQuota must report applied=true")
 
@@ -777,7 +833,7 @@ func TestAffiliateRepository_ListAffiliateRebateRecords_IncludesNonOrderAccruals
 	invitee := mustCreateAffiliateWithdrawUser(t, client, "invitee")
 	mustSeedAffiliateQuota(t, txCtx, client, inviter.ID, 0, 0, 0)
 
-	applied, err := repo.AccrueQuota(txCtx, inviter.ID, invitee.ID, 2, 0, nil)
+	applied, err := repo.AccrueQuota(txCtx, inviter.ID, invitee.ID, 2, 0, nil, 3)
 	require.NoError(t, err)
 	require.True(t, applied)
 

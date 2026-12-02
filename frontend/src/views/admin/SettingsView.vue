@@ -7328,6 +7328,24 @@
               </div>
 
               <div>
+                <label for="affiliate-rebate-recharge-limit" class="input-label">
+                  {{ t('admin.settings.features.affiliate.rechargeLimit') }}
+                </label>
+                <select
+                  id="affiliate-rebate-recharge-limit"
+                  v-model.number="form.affiliate_rebate_recharge_limit"
+                  class="input max-w-xs"
+                  aria-describedby="affiliate-rebate-recharge-limit-hint"
+                >
+                  <option :value="3">{{ t('admin.settings.features.affiliate.firstRecharges', { count: 3 }) }}</option>
+                  <option :value="5">{{ t('admin.settings.features.affiliate.firstRecharges', { count: 5 }) }}</option>
+                </select>
+                <p id="affiliate-rebate-recharge-limit-hint" class="input-hint">
+                  {{ t('admin.settings.features.affiliate.rechargeLimitHint') }}
+                </p>
+              </div>
+
+              <div>
                 <label class="input-label">
                   {{ t('admin.settings.features.affiliate.freezeHours') }}
                 </label>
@@ -9507,6 +9525,7 @@ const form = reactive<SettingsForm>({
   affiliate_rebate_rate: 20,
   affiliate_rebate_freeze_hours: 0,
   affiliate_rebate_duration_days: 0,
+  affiliate_rebate_recharge_limit: 3,
   affiliate_rebate_per_invitee_cap: 0,
   affiliate_admin_recharge_enabled: false,
   default_concurrency: 1,
@@ -11231,6 +11250,7 @@ async function saveSettings() {
       ),
       affiliate_rebate_freeze_hours: Math.max(0, Math.min(720, Number(form.affiliate_rebate_freeze_hours) || 0)),
       affiliate_rebate_duration_days: Math.max(0, Math.min(3650, Math.floor(Number(form.affiliate_rebate_duration_days) || 0))),
+      affiliate_rebate_recharge_limit: Number(form.affiliate_rebate_recharge_limit) === 5 ? 5 : 3,
       affiliate_rebate_per_invitee_cap: Math.max(0, Number(form.affiliate_rebate_per_invitee_cap) || 0),
       affiliate_admin_recharge_enabled: form.affiliate_admin_recharge_enabled,
       default_concurrency: form.default_concurrency,

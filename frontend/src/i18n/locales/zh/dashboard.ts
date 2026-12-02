@@ -773,7 +773,7 @@ export default {
 
   affiliate: {
     title: '邀请返利',
-    description: '邀请新用户注册，并将返利额度转入账户余额',
+    description: '每位好友前 {count} 次有效充值，你可获得 {rate} 返利。',
     yourCode: '我的邀请码',
     inviteLink: '邀请链接',
     copyCode: '复制邀请码',
@@ -784,7 +784,7 @@ export default {
     transferFailed: '转入余额失败',
     stats: {
       rebateRate: '我的返利比例',
-      rebateRateHint: '被邀请用户每次充值后你可获得的返利比例',
+      rebateRateHint: '仅限每位好友前 {count} 次有效充值',
       invitedUsers: '邀请人数',
       availableQuota: '可转返利额度',
       frozenQuota: '冻结中',
@@ -802,19 +802,24 @@ export default {
     invitees: {
       title: '已邀请用户',
       empty: '暂无邀请记录',
+      limitReached: '次数已用完',
       columns: {
         email: '邮箱',
         username: '用户名',
-        rebate: '返利明细',
+        rebate: '累计返利',
+        rechargeCount: '已返利次数 / 上限',
         joinedAt: '注册时间'
       }
     },
     tips: {
       title: '使用说明',
       line1: '将邀请码或邀请链接分享给新用户。',
-      line2: '被邀请用户充值后，你可获得 {rate} 的返利额度。',
-      line3: '返利额度可随时转入账户余额。',
-      line4: '新产生的返利需要经过冻结期后才能提现。'
+      line2: '每位好友仅前 {count} 次参与返利的充值按 {rate} 返利，之后充值不再返利。',
+      line3: '可用返利可转入账户余额，已获得的返利不受次数上限影响。',
+      line4: '新返利冻结 {hours} 小时后可转入余额。',
+      counting: '历史已返利充值计入次数；余额充值、订阅购买、兑换码及已开启返利的管理员充值共用次数。',
+      duration: '好友注册后 {days} 天内的有效充值参与返利，仍受次数上限限制。',
+      cap: '每位好友累计返利最多 {amount}。'
     }
   },
 

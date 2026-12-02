@@ -262,6 +262,35 @@ phone/desktop acceptance covers both themes and weekly reset refreshes.
 
 ---
 
+## 12. Finite affiliate rebate allowance
+
+Each invited user can generate rebates on their first **3 eligible balance
+top-ups or subscription purchases**, configurable to **5** with `affiliate_rebate_recharge_limit` in
+admin settings. Missing, invalid or zero stored values use 3; the admin API
+accepts only 3 or 5. The default rate remains 20%, and custom inviter rates
+remain subject to the same count limit.
+
+The existing `action = 'accrue'` ledger is the authoritative count. Historical
+rebates, including frozen rebates, redeem-code credits and enabled admin
+deposits share the allowance with online balance top-ups and subscription purchases. Unsuccessful and
+non-rebating credits do not consume it. Previously earned quota is retained;
+transferring or thawing quota does not reset the count. No migration rewrites
+financial history. Lowering the limit stops further rebates when existing
+history already meets or exceeds it; raising it permits the remaining slots.
+
+`AccrueQuota` locks the inviter profile before reading the invitee's count and
+writing quota/ledger in the same transaction. A source order already present
+in that ledger cannot consume another slot. Existing payment audit claims
+and outer-transaction rollback behavior remain in place. The user detail API
+provides the limit, per-friend usage and applicable freeze/time/amount rules;
+the Chinese and English UI explains these rules and shows exhausted allowances.
+
+Guard coverage lives in `affiliate_recharge_limit_test.go` in service and
+repository, `setting_handler_affiliate_limit_test.go`, and the user affiliate
+and admin settings frontend specs. Repository integration tests also exercise
+10 simultaneous accruals against each limit, lowered limits and separate
+invitees; those require the normal Docker/PostgreSQL integration harness.
+
 ## Production is built from `main` only
 
 Deployment storage retention is fork-owned in `deploy/production/retention.py`.
