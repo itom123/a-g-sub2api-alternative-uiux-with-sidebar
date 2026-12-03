@@ -307,7 +307,7 @@ const OrderListIcon = { render: () => h(Icon, { name: 'clipboard' }) }
 const ShieldIcon = { render: () => h(Icon, { name: 'shield' }) }
 const PriceTagIcon = { render: () => h(Icon, { name: 'priceTag' }) }
 const ChevronDownIcon = { render: () => h(Icon, { name: 'chevronDown' }) }
-const ConsultantIcon = { render: () => h(Icon, { name: 'consultant' }) }
+const GlaudIcon = { render: () => h(Icon, { name: 'waveform' }) }
 
 const MCPIcon = { render: () => h(Icon, { name: 'mcp' }) }
 
@@ -339,6 +339,7 @@ const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
 const flagTelegram = () => telegramAvailable.value
+const flagGlaud = () => appStore.cachedPublicSettings?.glaud_email_login_enabled === true
 
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
 // withDashboard=true 时包含「用量与余额」(/dashboard)；用户端主菜单与管理员的"我的账户"都包含它。
@@ -353,7 +354,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
     { path: '/connections', label: t('nav.openclawWorkspace'), icon: LinkIcon, section: 'tools' },
-    { path: '/career-concierge', label: 'Career advice', icon: ConsultantIcon, section: 'tools' },
+    { path: '/glaud', label: t('glaud.navTitle'), icon: GlaudIcon, section: 'tools', featureFlag: flagGlaud },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'tools' },
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels, section: 'usage' },
@@ -435,6 +436,7 @@ const customMenuItemsForAdmin = computed(() => {
 const adminNavItems = computed((): NavItem[] => {
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
+    { path: '/admin/glaud', label: t('glaud.adminTitle'), icon: GlaudIcon, featureFlag: flagGlaud },
     { path: '/admin/openclaw', label: t('nav.openclawFleet'), icon: TenantsIcon },
     { path: '/admin/ops', label: t('nav.ops'), icon: OpsIcon, featureFlag: flagOpsMonitoring },
     { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true },

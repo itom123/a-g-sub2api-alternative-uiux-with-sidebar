@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"net"
 	"net/smtp"
+	"net/textproto"
 	"net/url"
 	"strconv"
 	"strings"
@@ -246,6 +247,12 @@ func (s *EmailService) SendEmail(ctx context.Context, to, subject, body string) 
 	return s.SendEmailWithConfig(config, to, subject, body)
 }
 
+// Once DATA has been written, a lost acknowledgement leaves delivery uncertain.
+// Callers with durable outboxes must reconcile this outcome before resending.
+type smtpDeliveryUncertain struct{ error }
+
+func (e *smtpDeliveryUncertain) Unwrap() error { return e.error }
+
 const smtpDialTimeout = 10 * time.Second
 const smtpIOTimeout = 20 * time.Second
 
@@ -280,7 +287,13 @@ func (s *EmailService) SendEmailWithConfig(config *SMTPConfig, to, subject, body
 		return fmt.Errorf("write msg: %w", err)
 	}
 	if err = w.Close(); err != nil {
-		return fmt.Errorf("close writer: %w", err)
+		// A negative SMTP reply confirms rejection. A lost connection after
+		// DATA may have lost only the acknowledgement.
+		var rejected *textproto.Error
+		if errors.As(err, &rejected) {
+			return fmt.Errorf("close writer: %w", err)
+		}
+		return &smtpDeliveryUncertain{fmt.Errorf("close writer: %w", err)}
 	}
 	// Email is sent successfully after w.Close(), ignore Quit errors
 	// Some SMTP servers return non-standard responses on QUIT
@@ -366,6 +379,10 @@ func newSMTPClient(conn net.Conn, host string) (*smtp.Client, error) {
 
 // GenerateVerifyCode 生成6位数字验证码
 func (s *EmailService) GenerateVerifyCode() (string, error) {
+	return GenerateEmailCode()
+}
+
+func GenerateEmailCode() (string, error) {
 	const digits = "0123456789"
 	code := make([]byte, 6)
 	for i := range code {

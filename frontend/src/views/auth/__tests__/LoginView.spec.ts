@@ -2,8 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, pushMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, startEmailLoginMock, loginWithEmailCodeMock, pushMock } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
+  startEmailLoginMock: vi.fn(),
+  loginWithEmailCodeMock: vi.fn(),
   pushMock: vi.fn()
 }))
 
@@ -51,6 +53,7 @@ vi.mock('vue-i18n', () => ({
 vi.mock('@/stores', () => ({
   useAuthStore: () => ({
     login: vi.fn(),
+    loginWithEmailCode: loginWithEmailCodeMock,
     loginWithPasskey: vi.fn(),
     login2FA: vi.fn()
   }),
@@ -66,6 +69,7 @@ vi.mock('@/api/auth', () => ({
   getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
   isTotp2FARequired: vi.fn(() => false),
   isWeChatWebOAuthEnabled: vi.fn(() => false),
+  startEmailLogin: startEmailLoginMock,
   startOAuthLogin: vi.fn()
 }))
 
@@ -95,6 +99,23 @@ describe('LoginView registration entry', () => {
     getPublicSettingsMock.mockReset()
     pushMock.mockReset()
     getPublicSettingsMock.mockResolvedValue(publicSettings)
+  })
+
+  it('uses the shared AG sign-in for a Glaud email code', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, glaud_email_login_enabled: true })
+    const wrapper = mountLogin()
+    await flushPromises()
+    await wrapper.get('button[aria-pressed="false"]').trigger('click')
+    expect(wrapper.find('#password').exists()).toBe(false)
+    await wrapper.get('#email').setValue('member@example.test')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(startEmailLoginMock).toHaveBeenCalledWith('member@example.test', expect.any(Object))
+    await wrapper.get('#login-code').setValue('123456')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(loginWithEmailCodeMock).toHaveBeenCalledWith('member@example.test', '123456')
+    expect(pushMock).toHaveBeenCalledWith('/glaud')
   })
 
   it('shows the registration entry when registration is enabled', async () => {

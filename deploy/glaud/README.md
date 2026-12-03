@@ -1,0 +1,61 @@
+# Glaud processing on UK-02
+
+AG owns accounts, access decisions, preferences and PostgreSQL recording receipts. Its customer API sends individual operations over an authenticated SSH forward. The adapter verifies a one-minute, single-use HMAC proof covering the destination workspace, method, route, upload offset, idempotency key, language and body digest. UK-02 keeps recordings in a dedicated directory, under an opaque worker ID generated once for each AG workspace. Its engine uses the installed Whisper and diarization runner. A customer session, Telegram proof, URL or API key cannot authenticate to the adapter.
+
+## Operator prerequisites
+
+See the [membership import and restored-database rehearsal](MEMBERSHIP-IMPORT.md) for identity reconciliation. Use the AG branch containing both fork migrations and rehearse those migrations under the production deployment contract. Set up an isolated pilot workspace with a verified AG owner. Preserve the active and revoked states from the current legacy inventory when preparing any private import. Ordinary GitHub auto-deploy rejects new migration inventories. Keep the legacy service available through owner acceptance and the separately reviewed cutover.
+
+The supported worker is 64-bit Linux, Python 3.11+ with `fcntl`, systemd user services, and the existing Glaud GPU runner under the worker account's home. Use the worker sources from `itom123/kuschonink.com` at commit `bf3e7fbf6f26a35f8359281cd0f4b43903c7c961`. The UK-02 baseline stage is `db2c86838503d118`. All nine deployed Python modules matched its manifest on 3 December 2026. The adapter imports the existing `app`, `botapi`, `engine`, `glaud_common`, `glaud_export`, `glaud_web`, `glaud_members`, `glaud_access` and `glaud_retention` modules. Keep their entire `services/glaud` tree together.
+
+## Install the UK-02 pilot
+
+These commands use the dedicated worker account and assume `AG_SOURCE` points at a verified checkout of this AG release. Provision a service-specific 32-byte random key in each host's protected secret store. Supply the same lowercase hex value to both processes as `GLAUD_WORKER_KEY`. For the UK-02 systemd adapter only, install the key in `~/.config/glaud-ag/adapter.env`, mode 0600. A first installation can generate that file directly into the protected directory.
+
+```sh
+umask 077
+install -d -m 700 "$HOME/.config/glaud-ag" "$HOME/glaud-ag" "$HOME/.config/systemd/user"
+python3 - <<'PY'
+from pathlib import Path
+import secrets
+dest = Path.home() / '.config/glaud-ag/adapter.env'
+with dest.open('x') as stream:
+    stream.write('GLAUD_WORKER_KEY=' + secrets.token_hex(32) + '\n')
+PY
+git clone https://github.com/itom123/kuschonink.com.git "$HOME/glaud-ag/engine-source"
+git -C "$HOME/glaud-ag/engine-source" checkout --detach bf3e7fbf6f26a35f8359281cd0f4b43903c7c961
+install -m 600 "$AG_SOURCE/deploy/glaud/adapter.py" "$HOME/glaud-ag/adapter.py"
+install -m 644 "$AG_SOURCE"/deploy/glaud/systemd/* "$HOME/.config/systemd/user/"
+systemctl --user daemon-reload
+systemctl --user enable --now glaud-ag-adapter.service glaud-ag-engine.service glaud-ag-retention.timer
+systemctl --user is-active glaud-ag-adapter.service glaud-ag-engine.service glaud-ag-retention.timer
+```
+
+Install the AG copy of the key using the existing protected configuration process over the authenticated SSH connection. Keep it out of package manifests, URLs, arguments, chat and logs. For rotation, stop admission, replace the protected value on both hosts, restart the dedicated adapter and reload AG's environment, then verify a signed read. The engine and retention units require no key. Their data, queue, completion markers, temporary files and lock state all live under `~/glaud-ag/data`. The global GPU lock still coordinates this engine with other Glaud processing. Notes and Telegram polling have no consumer in the pilot.
+
+## Connect the AG host
+
+On UK-01-M2, the existing `uk-02-linux` SSH profile authenticated directly to UK-02 Linux and forwarded a request to an existing loopback listener during preflight. Both dedicated adapter ports were free. Use a supervised, restricted TCP forward with host-key verification. The following is the foreground command for a dedicated launchd job with `RunAtLoad` and `KeepAlive`.
+
+```sh
+/usr/bin/ssh -NT -o BatchMode=yes -o StrictHostKeyChecking=yes -o ExitOnForwardFailure=yes \
+  -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+  -L 127.0.0.1:19220:127.0.0.1:19220 uk-02-linux
+```
+
+Set `GLAUD_WORKER_URL=http://127.0.0.1:19220` and the protected key in the AG service environment. Leave `GLAUD_ENABLED` unset until the migration, SMTP, approval and isolated owner-pilot gates are ready. Then set `GLAUD_ENABLED=true` for the approved rollout. The apex redirected to the panel at `https://api.getag.org/glaud` during preflight. UK-01 also received a guarded 401 over a strict-key SSH TCP forward to the existing UK-02 loopback service. The SG general AG handler allowed 256 MB, and the historical `/glaud/*` worker handler had a separate 4,194,304-byte cap. AG media goes to `/api/v1/glaud/*` on the usual panel backend. Its proxy accepts 64 KiB JSON and precisely 4,194,304 bytes per binary request. The native path does not use a public UK-02 port or the historical reverse tunnel. Verify the exact full-size boundary through the public AG edge when its new release is active.
+
+## Lifecycle, recovery and acceptance
+
+- UK-02's persistent hourly timer runs `adapter.py cleanup`. It expires original files seven days after processing, complete results after thirty, and abandoned uploads after 24 hours. The adapter checks a result's original expiry before returning it. Cleanup discards GPU completion events after the engine has committed job state. AG reconciles metadata, actual bytes, upload reservations and account-purge receipts every minute. It also reconciles after creating, completing, cancelling or deleting an item.
+- Keep the dedicated engine, adapter and forward running during an account purge. The worker tombstones the workspace first. A claimed or queued job yields a busy response. The panel retries until processing has ended and the worker has removed the workspace and returned confirmation. An unexpected reboot preserves request replay tracking and job/upload checkpoints.
+- `worker-unavailable` requires checking the AG configuration, UK-01 forward and UK-02 adapter. A 401 from the private adapter indicates a signature, clock or replay failure. `receipt-pending` means the worker may have committed successfully before PostgreSQL could store its receipt. Retry upload initiation with the original idempotency key or inspect its current offset/job ID. A later reconciliation reads the worker's full inventory. `systemctl --user list-timers glaud-ag-retention.timer` and `~/glaud-ag/data/retention-last.json` show the latest cleanup schedule and receipt.
+- For rollback, pause new admission, keep preserving Glaud state, and stop the new adapter, engine and forward only when queued operations are settled. The scheduler can continue retention across an application rollback. Return the panel to its prior verified release under its normal deployment contract. Keep new tables additive so unrelated live account writes remain intact.
+
+## Repeatable verification
+
+Run `python3 -B deploy/glaud/test_adapter.py -v` with `PYTHONPATH` containing the pinned `services/glaud/app` and `services/glaud/tests` directories. This creates separate temporary workspaces, signs requests, restarts the adapter mid-upload, checks cross-account denial, verifies the three exports and advances the retention clock. For a real GPU pass, set `GLAUD_TEST_GPU=1` and select `MediaTest.test_recording_pipeline`. That test requires `espeak-ng` and `ffmpeg`, and creates then deletes synthetic speech in a temporary directory under the worker account's home.
+
+From `backend/`, run `go test ./internal/handler -run TestGlaudMedia`. The PostgreSQL/adapter integration test also requires a local disposable database in `GLAUD_TEST_DATABASE_URL`, a loopback-forwarded disposable adapter in `GLAUD_TEST_WORKER_URL`, and its temporary key in `GLAUD_TEST_WORKER_KEY`. It creates a unique PostgreSQL schema, applies both migration files, checks raw media routes through the real Go transport, verifies reservation and job metadata, then tests grant enforcement and durable purge receipts.
+
+On 3 December 2026 the isolated UK-02 GPU accepted a 4,981,482-byte generated voice recording in two chunks, completed transcription in 18 seconds, and returned one utterance. The test renamed its speaker, retrieved text, Markdown and DOCX, enforced account isolation and expiry, and purged its temporary workspace. The separate Go-to-worker SSH test read real PostgreSQL receipts and both empty and busy purge states. These exercises used ephemeral ports, keys and synthetic data. Production activation, real owner login and inbox delivery, the public AG upload route, mainland client acceptance and legacy decommissioning require their respective rollout receipts.

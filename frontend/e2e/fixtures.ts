@@ -12,7 +12,7 @@ export const user = {
 
 export const settings = {
   site_name: 'AG_>', site_logo: '', site_subtitle: 'API portal', api_base_url: '',
-  registration_enabled: true, password_reset_enabled: true, email_verify_enabled: false,
+  registration_enabled: true, password_reset_enabled: true, email_verify_enabled: false, glaud_email_login_enabled: true,
   turnstile_enabled: false, tencent_captcha_enabled: false, aliyun_captcha_enabled: false,
   backend_mode_enabled: false, compact_home_enabled: true, payment_enabled: true,
   affiliate_enabled: true, subscription_enabled: true, model_plaza_enabled: true,
@@ -23,10 +23,8 @@ export const settings = {
   registration_email_suffix_whitelist: [], login_agreement_documents: [{ id: 'terms', title: 'Terms of service', content_md: '# Terms\n\nReadable terms in either theme.\n\n```text\nExample text\n```' }],
 }
 
-export const profile = {
-  user_id: user.id, display_name: 'Account fixture', roles: 'Producer, arts administrator',
-  locations: 'London, UK remote', remote_ok: true, salary_min: 35000,
-  timezone: 'Europe/London', notes: 'Creative technology and accessible workplaces.', telegram_paired: false,
+export const glaudState = {
+  enabled: true, access: 'approved', preferences: { language: '', export_format: 'txt', speaker_names: [] },
 }
 
 type FixtureUsageRow = {
@@ -301,8 +299,11 @@ export function response(path: string): unknown {
   if (path === '/admin/groups') return { ...empty, total: 2, items: [group, secondGroup] }
   if (path === '/admin/groups/all' || path === '/groups/available') return [group, secondGroup]
   if (path === '/setup/status') return { needs_setup: true }
-  if (path === '/openclaw/career/profile') return profile
-  if (path === '/openclaw/career/schedules') return { items: [] }
+  if (path === '/glaud/state') return glaudState
+  if (path === '/glaud/jobs') return { jobs: [] }
+  if (path === '/glaud/storage') return { used_bytes: 0, limit_bytes: 4294967296, recordings: 0, recording_limit: 200 }
+  if (path === '/admin/glaud/health') return { worker_configured: false, worker_reachable: false, engine_running: null, last_cleanup_at: null, last_reconciled_at: null, pending_purges: 0, usage: null, limits: null }
+  if (path === '/admin/glaud') return { enabled: true, capacity: 3, approved: 0, reserved: 3, entries: [] }
   if (path === '/openclaw/lifecycle') return { can_create: true, self_service_enabled: true, hub_name: 'Claw Hub I' }
   if (/\/openclaw\/(instances|catalog|access-requests)$/.test(path)) return empty
   if (path === '/admin/openclaw/summary') return { total: 0, running: 0, pending: 0, failed: 0 }

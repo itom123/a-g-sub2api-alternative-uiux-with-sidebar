@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { prepare, profile } from './fixtures'
+import { prepare, glaudState } from './fixtures'
 import { audit } from './audit'
 
 for (const theme of ['light', 'dark'] as const) {
@@ -57,7 +57,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`${theme} mobile navigation backdrop`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await prepare(page, theme)
-    await page.goto('/career-concierge', { waitUntil: 'networkidle' })
+    await page.goto('/glaud', { waitUntil: 'networkidle' })
     await page.getByRole('button', { name: 'Toggle menu', exact: true }).click()
     const backdrop = page.locator('.ag-modal-scrim')
     await expect(backdrop).toBeVisible()
@@ -67,16 +67,15 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(backdrop).not.toBeVisible()
   })
 
-  test(`${theme} paired schedule and error states`, async ({ page }, info) => {
+  test(`${theme} Glaud request and error states`, async ({ page }, info) => {
     await prepare(page, theme)
-    await page.route('**/api/v1/openclaw/career/profile*', route => route.fulfill({ json: { code: 0, data: { ...profile, telegram_paired: true } } }))
-    await page.route('**/api/v1/openclaw/career/schedules*', route => route.fulfill({ json: { code: 0, data: { items: [{ id: 1, cron_expression: '0 9 * * 1-5', timezone: 'Europe/London', enabled: true, last_error: 'Delivery unavailable. Please check the connection and try again.' }] } } }))
-    await page.goto('/career-concierge', { waitUntil: 'networkidle' })
-    await expect(page.getByRole('button', { name: 'Add schedule', exact: true })).toBeEnabled()
-    await audit(page, info, 'paired-schedule')
-    await page.route('**/api/v1/openclaw/career/profile*', route => route.fulfill({ status: 503, json: { code: 503, message: 'Profile temporarily unavailable. Try again shortly.' } }))
-    await page.getByRole('button', { name: 'Save profile', exact: true }).click()
-    await expect(page.locator('.career-concierge-page > .error')).toBeVisible()
-    await audit(page, info, 'profile-error')
+    await page.route('**/api/v1/glaud/state*', route => route.fulfill({ json: { code: 0, data: { ...glaudState, access: 'none' } } }))
+    await page.route('**/api/v1/glaud/request', route => route.fulfill({ status: 503, json: { code: 503, message: 'Please try again.' } }))
+    await page.goto('/glaud', { waitUntil: 'networkidle' })
+    await expect(page.getByRole('button', { name: 'Send request' })).toBeEnabled()
+    await audit(page, info, 'glaud-request')
+    await page.getByRole('button', { name: 'Send request' }).click()
+    await expect(page.getByRole('alert').filter({ hasText: 'Please try again.' })).toBeVisible()
+    await audit(page, info, 'glaud-request-error')
   })
 }

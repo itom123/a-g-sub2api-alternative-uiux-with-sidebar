@@ -1,0 +1,18 @@
+[Unit]
+Description=AG private Glaud recording adapter
+After=network.target
+
+[Service]
+Type=simple
+UMask=0077
+Environment=GLAUD_DATA=%h/glaud-ag/data
+Environment=PYTHONPATH=%h/glaud-ag/engine-source/services/glaud/app
+WorkingDirectory=%h/glaud-ag
+EnvironmentFile=%h/.config/glaud-ag/adapter.env
+ExecStart=/usr/bin/python3 -B %h/glaud-ag/adapter.py serve
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

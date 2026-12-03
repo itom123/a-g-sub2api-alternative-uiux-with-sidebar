@@ -1,0 +1,24 @@
+[Unit]
+Description=AG Glaud pilot GPU queue
+After=network.target
+
+[Service]
+Type=simple
+UMask=0077
+Environment=GLAUD_DATA=%h/glaud-ag/data
+Environment=PYTHONPATH=%h/glaud-ag/engine-source/services/glaud/app
+WorkingDirectory=%h/glaud-ag
+ExecStart=/usr/bin/python3 -B %h/glaud-ag/adapter.py engine
+# The engine's admitted decoder and transient GPU unit need access to these absolute home paths.
+NoNewPrivileges=yes
+MemoryMax=6G
+MemorySwapMax=0
+TasksMax=256
+LimitCORE=0
+Nice=5
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target

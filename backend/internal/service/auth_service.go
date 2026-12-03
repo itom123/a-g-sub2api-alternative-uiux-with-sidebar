@@ -1961,6 +1961,31 @@ func (s *AuthService) RevokeRefreshToken(ctx context.Context, refreshToken strin
 	return s.refreshTokenCache.DeleteRefreshToken(ctx, tokenHash)
 }
 
+// HasActiveBrowserSession checks the backing refresh session for endpoints that
+// require immediate logout, including when the access JWT has time left to run.
+func (s *AuthService) HasActiveBrowserSession(ctx context.Context, userID int64, familyID string) (bool, error) {
+	if familyID == "" || s.refreshTokenCache == nil {
+		return false, nil
+	}
+	hashes, err := s.refreshTokenCache.GetFamilyTokenHashes(ctx, familyID)
+	if err != nil {
+		return false, err
+	}
+	for _, hash := range hashes {
+		data, err := s.refreshTokenCache.GetRefreshToken(ctx, hash)
+		if errors.Is(err, ErrRefreshTokenNotFound) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if data != nil && data.UserID == userID && data.FamilyID == familyID && time.Now().Before(data.ExpiresAt) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // RevokeSessionFamily 撤销单个会话家族（该会话的所有 refresh token）。
 // 用于会话绑定失效等单会话级撤销场景，不影响用户的其他设备会话。
 func (s *AuthService) RevokeSessionFamily(ctx context.Context, familyID string) error {

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { prepare, profile } from './fixtures'
+import { prepare } from './fixtures'
 import { audit } from './audit'
 
 // Discover component routes so newly added portal pages automatically join the audit.
@@ -27,16 +27,15 @@ for (const theme of ['light', 'dark'] as const) {
   }
 
   for (const width of [320, 768, 1024]) {
-    test(`${theme} career at ${width}px`, async ({ page }, info) => {
+    test(`${theme} Glaud at ${width}px`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 })
       await prepare(page, theme)
-      await page.goto('/career-concierge', { waitUntil: 'networkidle' })
-      await expect(page.getByRole('heading', { name: 'Personalised job advice' })).toBeVisible()
-      await expect(page.locator('.form-grid input').first()).toHaveValue(profile.display_name)
-      await expect(page.getByRole('button', { name: 'Add schedule', exact: true })).toBeDisabled()
-      const field = page.getByRole('textbox', { name: 'Cron expression' })
+      await page.goto('/glaud', { waitUntil: 'networkidle' })
+      await expect(page.getByRole('heading', { name: 'Glaud', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Upload recording', exact: true })).toBeDisabled()
+      const field = page.getByLabel('Audio or video file')
       expect((await field.boundingBox())!.width).toBeGreaterThan(100)
-      const surfaces = await page.locator('.panel, .form-grid input, .form-grid textarea').evaluateAll(elements => elements.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })))
+      const surfaces = await page.locator('.glaud-block, .glaud-form input').evaluateAll(elements => elements.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })))
       for (const surface of surfaces) {
         expect(surface.background).toBe(theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)')
         expect(surface.color).toBe(theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)')

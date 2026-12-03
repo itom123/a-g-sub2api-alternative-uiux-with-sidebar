@@ -240,9 +240,19 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/career-concierge',
-    name: 'CareerConcierge',
-    component: () => import('@/views/user/CareerConciergeView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: false, title: 'Career Concierge' }
+    redirect: '/glaud'
+  },
+  {
+    path: '/glaud',
+    name: 'Glaud',
+    component: () => import('@/views/user/GlaudView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Glaud', titleKey: 'glaud.title' }
+  },
+  {
+    path: '/admin/glaud',
+    name: 'AdminGlaud',
+    component: () => import('@/views/admin/GlaudAdminView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Glaud access', titleKey: 'glaud.adminTitle' }
   },
   {
     path: '/batch-image',

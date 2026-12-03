@@ -70,6 +70,9 @@ type Handlers struct {
 	ModelPlaza       *ModelPlazaHandler
 	AsyncImage       *AsyncImageHandler
 	BatchImage       *BatchImageHandler
+	Glaud            *GlaudHandler
+	GlaudSession     *GlaudSessionHandler
+	GlaudMedia       *GlaudMediaHandler
 	OpenClaw         *OpenClawHandler
 	Telegram         *TelegramHandler
 }

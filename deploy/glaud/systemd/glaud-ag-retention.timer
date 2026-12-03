@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly retention for AG Glaud recording storage
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=2m
+
+[Install]
+WantedBy=timers.target

@@ -98,18 +98,19 @@ func RegisterUserRoutes(
 			keys.DELETE("/:id", h.APIKey.Delete)
 		}
 
+		if h.Glaud != nil {
+			glaud := authenticated.Group("/glaud", h.GlaudSession.RequireBrowserSession)
+			glaud.GET("/state", h.Glaud.State)
+			glaud.POST("/request", h.Glaud.Request)
+			glaud.PUT("/preferences", h.Glaud.Preferences)
+			h.GlaudMedia.Register(glaud)
+		}
+
 		// OpenClaw tenant lifecycle and connection records. Every handler scopes
 		// its query by the authenticated user; no tenant path or credential is
 		// accepted from the browser.
 		openClaw := authenticated.Group("/openclaw")
 		{
-			openClaw.GET("/career/profile", h.OpenClaw.GetCareerProfile)
-			openClaw.PUT("/career/profile", h.OpenClaw.UpdateCareerProfile)
-			openClaw.POST("/career/pairing", h.OpenClaw.CreateCareerPairing)
-			openClaw.DELETE("/career/pairing", h.OpenClaw.UnpairCareerTelegram)
-			openClaw.GET("/career/schedules", h.OpenClaw.ListCareerSchedules)
-			openClaw.POST("/career/schedules", h.OpenClaw.CreateCareerSchedule)
-			openClaw.DELETE("/career/schedules/:schedule_id", h.OpenClaw.DeleteCareerSchedule)
 			openClaw.GET("/lifecycle", h.OpenClaw.Lifecycle)
 			openClaw.POST("/access-requests", h.OpenClaw.CreateAccessRequest)
 			openClaw.GET("/dashboard", h.OpenClaw.Dashboard)
@@ -133,10 +134,6 @@ func RegisterUserRoutes(
 			openClaw.GET("/instances/:instance_id/gateway-devices", h.OpenClaw.GatewayDevices)
 			openClaw.POST("/instances/:instance_id/gateway-devices", h.OpenClaw.GatewayDevices)
 		}
-		// Called by the trusted OpenClaw concierge skill after a customer sends
-		// the one-time code to the shared Telegram bot.
-		v1.POST("/openclaw/career/pair", h.OpenClaw.PairCareerTelegram)
-		v1.GET("/internal/openclaw/career/:user_id", h.OpenClaw.GetCareerInternalProfile)
 
 		// 用户可用分组（非管理员接口）
 		groups := authenticated.Group("/groups")

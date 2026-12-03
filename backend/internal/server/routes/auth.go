@@ -38,6 +38,12 @@ func RegisterAuthRoutes(
 		auth.POST("/login", rateLimiter.LimitWithOptions("auth-login", 20, time.Minute, middleware.RateLimitOptions{
 			FailureMode: middleware.RateLimitFailClose,
 		}), h.Auth.Login)
+		if h.GlaudSession != nil {
+			loginLimit := middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose}
+			auth.POST("/login/email/start", rateLimiter.LimitWithOptions("glaud-email-start", 5, time.Minute, loginLimit), h.GlaudSession.StartLogin)
+			auth.POST("/login/email/2fa", rateLimiter.LimitWithOptions("glaud-email-mfa", 15, time.Minute, loginLimit), h.GlaudSession.FinishLoginMFA)
+			auth.POST("/login/email/finish", rateLimiter.LimitWithOptions("glaud-email-finish", 15, time.Minute, loginLimit), h.GlaudSession.FinishLogin)
+		}
 		auth.POST("/login/2fa", rateLimiter.LimitWithOptions("auth-login-2fa", 20, time.Minute, middleware.RateLimitOptions{
 			FailureMode: middleware.RateLimitFailClose,
 		}), h.Auth.Login2FA)

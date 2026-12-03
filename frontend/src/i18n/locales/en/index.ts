@@ -1,3 +1,4 @@
+import glaud from './glaud'
 import arcade from './arcade'
 import adminAccessKeys from './adminAccessKeys'
 import mcp from './mcp'
@@ -13,6 +14,7 @@ import telegramBot from './telegramBot'
 import accountInsights from './accountInsights'
 
 export default {
+  glaud,
   arcade,
   adminAccessKeys,
   mcp,

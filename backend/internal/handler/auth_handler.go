@@ -285,9 +285,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 // TotpLoginResponse represents the response when 2FA is required
 type TotpLoginResponse struct {
-	Requires2FA     bool   `json:"requires_2fa"`
-	TempToken       string `json:"temp_token,omitempty"`
-	UserEmailMasked string `json:"user_email_masked,omitempty"`
+	RequiresPassword bool   `json:"requires_password,omitempty"`
+	Requires2FA      bool   `json:"requires_2fa"`
+	TempToken        string `json:"temp_token,omitempty"`
+	UserEmailMasked  string `json:"user_email_masked,omitempty"`
 }
 
 // Login2FARequest represents the 2FA login request
