@@ -13,15 +13,17 @@ import (
 const (
 	TaskTypeVerifyCode    = "verify_code"
 	TaskTypePasswordReset = "password_reset"
+	TaskTypeGlaudLogin    = "glaud_login"
 )
 
 // EmailTask 邮件发送任务
 type EmailTask struct {
-	Email    string
-	SiteName string
-	TaskType string // "verify_code" or "password_reset"
-	ResetURL string // Only used for password_reset task type
-	Locale   string // Optional Accept-Language locale hint
+	Email     string
+	SiteName  string
+	TaskType  string // "verify_code" or "password_reset"
+	LoginCode string // Glaud login only; never log this value.
+	ResetURL  string // Only used for password_reset task type
+	Locale    string // Optional Accept-Language locale hint
 }
 
 // EmailQueueService 异步邮件队列服务
@@ -88,6 +90,11 @@ func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 		} else {
 			logger.LegacyPrintf("service.email_queue", "[EmailQueue] Worker %d sent verify code to %s", workerID, task.Email)
 		}
+	case TaskTypeGlaudLogin:
+		body := fmt.Sprintf("<p>Your AG sign-in code is <strong>%s</strong>. It expires in 10 minutes.</p><p>您的 AG 登录验证码为 <strong>%s</strong>，10 分钟内有效。</p>", task.LoginCode, task.LoginCode)
+		if err := s.emailService.SendEmail(ctx, task.Email, "AG sign-in code / 登录验证码", body); err != nil {
+			logger.LegacyPrintf("service.email_queue", "[EmailQueue] Glaud sign-in email delivery failed")
+		}
 	case TaskTypePasswordReset:
 		if err := s.emailService.SendPasswordResetEmailWithCooldown(ctx, task.Email, task.SiteName, task.ResetURL, task.Locale); err != nil {
 			logger.LegacyPrintf("service.email_queue", "[EmailQueue] Worker %d failed to send password reset to %s: %v", workerID, task.Email, err)
@@ -96,6 +103,16 @@ func (s *EmailQueueService) processTask(workerID int, task EmailTask) {
 		}
 	default:
 		logger.LegacyPrintf("service.email_queue", "[EmailQueue] Worker %d unknown task type: %s", workerID, task.TaskType)
+	}
+}
+
+// EnqueueGlaudLoginCode uses the bounded mail queue without sharing registration codes.
+func (s *EmailQueueService) EnqueueGlaudLoginCode(email, code string) error {
+	select {
+	case s.taskChan <- EmailTask{Email: email, LoginCode: code, TaskType: TaskTypeGlaudLogin}:
+		return nil
+	default:
+		return fmt.Errorf("email queue is full")
 	}
 }
 

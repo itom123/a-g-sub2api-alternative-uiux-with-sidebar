@@ -211,6 +211,7 @@ else
 		# 9. OpenClaw worker cell status and WeChat login
 		backend/internal/openclawworker/worker_status_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
+		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go
 	)
 	declare -A pkg_tests=()
@@ -267,6 +268,7 @@ else
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
 		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
+		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts); then
 		ok "frontend guard specs"
 	else

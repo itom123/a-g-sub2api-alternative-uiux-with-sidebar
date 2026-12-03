@@ -1,0 +1,11 @@
+[Unit]
+Description=Expire AG Glaud recordings and uploads
+
+[Service]
+Type=oneshot
+UMask=0077
+Environment=GLAUD_DATA=%h/glaud-ag/data
+Environment=PYTHONPATH=%h/glaud-ag/engine-source/services/glaud/app
+WorkingDirectory=%h/glaud-ag
+ExecStart=/usr/bin/python3 -B %h/glaud-ag/adapter.py cleanup
+NoNewPrivileges=yes

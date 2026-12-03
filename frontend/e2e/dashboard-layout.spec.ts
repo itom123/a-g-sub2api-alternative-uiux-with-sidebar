@@ -10,18 +10,18 @@ async function noOverflow(page: Page) {
 }
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [360, 390, 768, 1024, 1440, 1920]) {
-    test(`${theme} responsive career and fleet ${width}px`, async ({ page }, info) => {
+    test(`${theme} responsive Glaud and fleet ${width}px`, async ({ page }, info) => {
       test.skip(info.project.name === 'phone' && width !== 390, 'Desktop project covers the full viewport matrix.')
       const errors: string[] = []
       page.on('pageerror', error => errors.push(error.message))
       await page.setViewportSize({ width, height: 1000 })
       await prepare(page, theme, true, 'admin')
       await page.route('**/api/v1/admin/openclaw/instances*', route => route.fulfill(fulfill({ items: [fleet, { ...fleet, id: 8, name: 'Second workspace' }] })))
-      await page.goto('/career-concierge', { waitUntil: 'networkidle' })
-      await expect(page.getByRole('heading', { name: 'Personalised job advice' })).toBeVisible()
+      await page.goto('/glaud', { waitUntil: 'networkidle' })
+      await expect(page.getByRole('heading', { name: 'Glaud', exact: true })).toBeVisible()
       await noOverflow(page)
-      expect((await page.locator('.career-concierge-page').boundingBox())!.width).toBeGreaterThan((await page.locator('.ag-workspace').boundingBox())!.width - 70)
-      await page.screenshot({ path: info.outputPath(`career-${width}.png`), fullPage: true })
+      expect((await page.locator('.glaud-page').boundingBox())!.width).toBeGreaterThan((await page.locator('.ag-workspace').boundingBox())!.width - 70)
+      await page.screenshot({ path: info.outputPath(`glaud-${width}.png`), fullPage: true })
       await page.goto('/admin/openclaw', { waitUntil: 'networkidle' })
       await expect(page.getByText('Example workspace', { exact: true })).toBeVisible()
       await expect(page.locator('.fleet-models li').first()).toHaveText(models[0])

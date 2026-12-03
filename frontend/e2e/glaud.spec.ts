@@ -1,0 +1,170 @@
+import { expect, test } from '@playwright/test'
+import { glaudState, prepare } from './fixtures'
+
+test('legacy bookmark opens the native workspace and a lost chunk acknowledgement resumes at the confirmed offset', async ({ page }) => {
+  await prepare(page, 'light')
+  const chunk = 4194304
+  const size = chunk + 17
+  const job = { job_id: '20261203T140000Z-abc123', name: 'interview.wav', status: 'done', created_at: '2026-12-03T14:00:00Z', expires_at: '2027-01-02T14:00:00Z' }
+  let received = 0
+  let published = false
+  let speaker = 'Speaker 1'
+  const offsets: number[] = []
+  const reservationKeys: string[] = []
+  await page.route('**/api/v1/glaud/**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname.split('/glaud/')[1]
+    const method = req.method()
+    if (path === 'state') return route.fulfill({ json: { code: 0, data: glaudState } })
+    if (method === 'GET') expect(new URL(req.url()).search).toBe('')
+    if (path === 'storage') return route.fulfill({ json: { used_bytes: received, limit_bytes: 4294967296, recordings: +published, recording_limit: 200 } })
+    if (path === 'jobs') return route.fulfill({ json: { jobs: published ? [job] : [] } })
+    if (path === 'uploads') {
+      expect(req.postDataJSON().size).toBe(size)
+      reservationKeys.push(req.headers()['idempotency-key'])
+      if (reservationKeys.length === 1) return route.fulfill({ status: 503, json: {message: 'Connection interrupted'} })
+      return route.fulfill({ json: { upload_id: 'test-reservation', chunk_size: chunk, offset: received } })
+    }
+    if (path === 'uploads/test-reservation' && method === 'GET') return route.fulfill({ json: { offset: received, size } })
+    if (path === 'uploads/test-reservation' && method === 'PUT') {
+      offsets.push(Number(req.headers()['x-upload-offset']))
+      expect(offsets.at(-1)).toBe(received)
+      received += req.postDataBuffer()!.length
+      if (received === chunk) return route.fulfill({ status: 503, json: { error: 'unconfirmed' } })
+      return route.fulfill({ json: { offset: received } })
+    }
+    if (path === 'uploads/test-reservation/complete') {
+      expect(received).toBe(size)
+      published = true
+      return route.fulfill({ json: { job_id: job.job_id } })
+    }
+    if (path === 'jobs/' + job.job_id && method === 'GET') return route.fulfill({ json: { ...job,
+      speaker_names: { sp1: speaker }, utterances: [{ speaker: 'sp1', display: speaker, start: 5, text: 'A passage about listening.' }] } })
+    if (path.endsWith('/speakers')) {
+      speaker = req.postDataJSON().names.sp1
+      return route.fulfill({ json: { speaker_names: { sp1: speaker } } })
+    }
+    if (path.endsWith('/export/txt')) return route.fulfill({ contentType: 'text/plain', body: speaker + ': A passage about listening.' })
+    if (path === 'jobs/' + job.job_id && method === 'DELETE') { published = false; return route.fulfill({ json: {status: 'deleted'} }) }
+    throw new Error('Unexpected media request ' + method + ' ' + path)
+  })
+  await page.goto('/career-concierge')
+  await expect(page).toHaveURL(/\/glaud$/)
+  await page.getByLabel('Audio or video file').setInputFiles({ name: job.name, mimeType: 'audio/wav', buffer: Buffer.alloc(size, 0x41) })
+  const upload = page.getByRole('button', { name: 'Upload recording', exact: true })
+  await upload.click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Connection interrupted' })).toBeVisible()
+  await upload.click()
+  await expect(page.getByRole('heading', {name: job.name})).toBeVisible()
+  expect(reservationKeys).toHaveLength(2)
+  expect(reservationKeys[0]).toMatch(/^[0-9a-f-]{36}$/)
+  expect(reservationKeys[0]).toBe(reservationKeys[1])
+  expect(offsets).toEqual([0, chunk])
+  await page.getByLabel('Search transcript or speaker').fill('absent')
+  await expect(page.getByText('No matching passages.')).toBeVisible()
+  await page.getByLabel('Search transcript or speaker').fill('listening')
+  await expect(page.getByText('A passage about listening.')).toBeVisible()
+  await page.getByText('Speaker labels', {exact: true}).click()
+  await page.getByLabel('sp1', {exact: true}).fill('Reader')
+  await page.getByRole('button', {name: 'Save labels'}).click()
+  await expect(page.locator('.glaud-passages strong')).toHaveText('Reader')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', {name: 'Download transcript'}).click()
+  expect((await download).suggestedFilename()).toBe('interview.wav.txt')
+  await page.getByRole('button', {name: 'Delete recording', exact:true}).click()
+  await page.getByRole('button', {name: 'Delete recording', exact:true}).click()
+  await expect(page.getByText('Your uploaded recordings will appear here.')).toBeVisible()
+})
+
+test('administrator verification gates the queue and failed approval mail can be retried without approving again', async ({page}) => {
+  await prepare(page, 'dark', true, 'admin')
+  let verified = false
+  let approved = false
+  let sent = false
+  let reachable = true
+  await page.route('**/api/v1/admin/glaud**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/verify')) {
+      expect(route.request().postDataJSON()).toEqual({password:'fixture-password',code:'123456'})
+      verified = true
+      return route.fulfill({ json: {code:0,data:{expires_in:900}} })
+    }
+    if (!verified) return route.fulfill({status:403,json:{code:'GLAUD_VERIFICATION_REQUIRED',message:'Verification required'}})
+    if (path.endsWith('/health')) return route.fulfill({json:{code:0,data:{
+      worker_configured:true, worker_reachable:reachable, engine_running:reachable ? true : null,
+      last_cleanup_at:reachable ? '2026-12-03T13:00:00Z' : null,
+      last_reconciled_at:'2026-12-03T12:00:00Z', pending_purges:0,
+      usage:reachable ? {used_bytes:1024,reserved_bytes:0,recordings:1} : null,
+      limits:reachable ? {user_storage_bytes:2**32,total_storage_bytes:2**34,max_saved_jobs:200,
+        max_file_bytes:2**31,chunk_bytes:2**22,max_unfinished_uploads:2,max_active_jobs:5,min_free_bytes:2**30,source_days:7,result_days:30} : null
+    }}})
+    if (path.endsWith('/approve')) { expect(route.request().postDataJSON().revision).toBe('fixture-request'); approved = true }
+    if (path.endsWith('/retry-email')) { expect(route.request().postDataJSON().revision).toBe('fixture-grant'); sent = true }
+    if (path.endsWith('/glaud')) return route.fulfill({json:{code:0,data:{enabled:true,capacity:4,reserved:3,approved: +approved,entries:[{
+      user_id:9,revision: approved ? 'fixture-grant' : 'fixture-request',email:'applicant@example.invalid',reason:'Interviews',access: approved?'approved':'pending',delivery: sent?'sent':approved?'failed':'none'
+    }]}}})
+    return route.fulfill({json:{code:0,data:{success:true}}})
+  })
+  await page.goto('/admin/glaud')
+  await expect(page.getByRole('heading', {name:'Verify administrator access'})).toBeVisible()
+  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
+  await page.getByLabel('Password',{exact:true}).fill('fixture-password')
+  await page.getByLabel('Authenticator code').fill('123456')
+  await page.getByRole('button',{name:'Verify',exact:true}).click()
+  await page.getByRole('button',{name:'Approve',exact:true}).click()
+  await expect(page.getByText('Access granted. Approval email delivery failed.')).toBeVisible()
+  await page.getByRole('button',{name:'Send approval email again'}).click()
+  await expect(page.getByText('Approval email sent')).toBeVisible()
+  await expect(page.getByText('Worker adapter reachable', {exact:true})).toBeVisible()
+  await page.getByText('Configured limits',{exact:true}).click()
+  await expect(page.getByText('4 GiB', {exact:true})).toBeVisible()
+  reachable = false
+  await page.getByRole('button',{name:'Check service'}).click()
+  await expect(page.getByText('Worker adapter unavailable')).toBeVisible()
+  await expect(page.getByText('Configured limits',{exact:true})).toHaveCount(0)
+  await expect(page.getByText('Running',{exact:true})).toHaveCount(0)
+  await expect(page.getByText('Last storage reconciliation')).toBeVisible()
+  verified = false
+  await page.getByRole('button', {name:'Refresh',exact:true}).click()
+  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
+  await expect(page.getByRole('heading', {name:'Verify administrator access'})).toBeVisible()
+})
+
+test('a requested workspace stays private until approval and its saved language only changes Glaud', async ({page}) => {
+  await prepare(page, 'light')
+  let access = 'none'
+  let reason = ''
+  let language = ''
+  let mediaCalls = 0
+  const state = () => ({...glaudState, access, preferences:{...glaudState.preferences, language}})
+  await page.route('**/api/v1/glaud/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/request')) {
+      reason = route.request().postDataJSON().reason
+      access = 'pending'
+    }
+    if (path.endsWith('/request') || path.endsWith('/state')) return route.fulfill({json:{code:0,data:state()}})
+    if (path.endsWith('/preferences')) {
+      language = route.request().postDataJSON().language
+      return route.fulfill({json:{code:0,data:route.request().postDataJSON()}})
+    }
+    mediaCalls++
+    return route.fallback()
+  })
+  await page.goto('/glaud')
+  await page.getByLabel('What would you like to transcribe?').fill('My interview')
+  await page.getByRole('button',{name:'Send request'}).click()
+  await expect(page.getByText('Your request is awaiting review.')).toBeVisible()
+  expect(reason).toBe('My interview')
+  expect(mediaCalls).toBe(0)
+  access = 'approved'
+  await page.getByRole('button',{name:'Refresh',exact:true}).click()
+  await page.getByText('Preferences',{exact:true}).click()
+  await page.getByLabel('Glaud interface language').selectOption('zh')
+  await page.getByRole('button',{name:'Save preferences'}).click()
+  await expect(page.getByRole('heading',{name:'我的录音'})).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang','en')
+  await page.reload()
+  await expect(page.getByRole('heading',{name:'我的录音'})).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang','en')
+})

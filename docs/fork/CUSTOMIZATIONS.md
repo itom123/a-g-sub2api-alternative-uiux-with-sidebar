@@ -291,6 +291,12 @@ and admin settings frontend specs. Repository integration tests also exercise
 10 simultaneous accruals against each limit, lowered limits and separate
 invitees; those require the normal Docker/PostgreSQL integration harness.
 
+## Native Glaud transcription workspace
+
+The customer and administration routes are `/glaud` and `/admin/glaud`. The former Career Concierge bookmark redirects to Glaud. Preserve the historical Career migration when syncing upstream.
+
+Glaud hooks into AG's shared login, session checks, audit-body omission, router, sidebar and bilingual UI. Membership and administrative verification are separate. Preserve fork migrations 901 and 902, the private worker adapter and the account deletion hook. Deployment and private transport configuration are documented in [the Glaud runbook](../../deploy/glaud/README.md).
+
 ## Production is built from `main` only
 
 Deployment storage retention is fork-owned in `deploy/production/retention.py`.

@@ -217,6 +217,7 @@ export interface LoginAgreementDocument {
 }
 
 export interface PublicSettings {
+  glaud_email_login_enabled?: boolean
   registration_enabled: boolean
   email_verify_enabled: boolean
   force_email_on_third_party_signup: boolean
@@ -2546,6 +2547,7 @@ export interface TotpVerificationMethod {
 }
 
 export interface TotpLoginResponse {
+  requires_password?: boolean
   requires_2fa: boolean
   temp_token?: string
   user_email_masked?: string

@@ -937,6 +937,7 @@ export default {
       disableSuccess: '双因素认证已禁用',
       disableFailed: '禁用失败，请检查密码是否正确',
       loginTitle: '双因素认证',
+      loginDigit: "身份验证码第 {position} 位，共 6 位",
       loginHint: '请输入您认证器应用显示的 6 位验证码',
       loginFailed: '验证失败，请重试',
       // New translations for email verification

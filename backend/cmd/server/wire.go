@@ -135,8 +135,19 @@ func provideCleanup(
 	promptAudit *securityaudit.PromptService,
 	pluginManager *service.PluginManager,
 	telegramBot *service.TelegramBotService,
+	glaudMedia *handler.GlaudMediaHandler,
 ) func() {
+	workerCtx, stopWorker := context.WithCancel(context.Background())
+	workerDone := make(chan struct{})
+	go func() {
+		defer close(workerDone)
+		if glaudMedia != nil {
+			glaudMedia.RunMediaMaintenance(workerCtx)
+		}
+	}()
 	return func() {
+		stopWorker()
+		<-workerDone
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 

@@ -1,15 +1,15 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto">
+  <div class="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="totp-login-title" @keydown.esc="!verifying && emit('cancel')">
     <div class="flex min-h-full items-center justify-center p-4">
       <div class="fixed inset-0 bg-black/50 transition-opacity"></div>
 
-      <div class="relative w-full max-w-md transform rounded-xl bg-white p-6 shadow-xl transition-all dark:bg-dark-800">
+      <form class="relative w-full max-w-md transform rounded-xl bg-white p-6 shadow-xl transition-all dark:bg-dark-800" @submit.prevent="submitAdministrator">
         <!-- Header -->
         <div class="mb-6 text-center">
           <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
             <Icon name="shield" size="lg" class="text-primary-600 dark:text-primary-400" />
           </div>
-          <h3 class="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
+          <h3 id="totp-login-title" class="mt-4 text-xl font-semibold text-gray-900 dark:text-white">
             {{ t('profile.totp.loginTitle') }}
           </h3>
           <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
@@ -20,6 +20,10 @@
           </p>
         </div>
 
+        <label v-if="requiresPassword" class="input-label mb-4 block">
+          {{ t('auth.passwordLabel') }}
+          <input required maxlength="256" ref="passwordInput" v-model="password" type="password" autocomplete="current-password" class="input mt-2" :disabled="verifying" />
+        </label>
         <!-- Code Input -->
         <div class="mb-6">
           <!-- Hidden input for password manager autofill (autocomplete="one-time-code") -->
@@ -43,6 +47,7 @@
               maxlength="1"
               inputmode="numeric"
               pattern="[0-9]"
+              :aria-label="t('profile.totp.loginDigit', {position: index + 1})"
               autocomplete="off"
               class="h-12 w-10 rounded-lg border border-gray-300 text-center text-lg font-semibold focus:border-primary-500 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-700"
               :disabled="verifying"
@@ -58,7 +63,10 @@
           </div>
         </div>
 
-        <!-- Cancel button only -->
+        <button v-if="requiresPassword" type="submit" class="btn btn-primary mb-2 w-full" :disabled="verifying || !password || code.join('').length !== 6">
+          {{ t('auth.signIn') }}
+        </button>
+        <!-- Cancel without consuming the challenge. -->
         <button
           type="button"
           class="btn btn-secondary w-full"
@@ -67,7 +75,7 @@
         >
           {{ t('common.cancel') }}
         </button>
-      </div>
+      </form>
     </div>
   </div>
 </template>
@@ -78,19 +86,22 @@ import { ref, watch, nextTick, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
 
-defineProps<{
+const props = defineProps<{
+  requiresPassword?: boolean
   tempToken: string
   userEmailMasked?: string
 }>()
 
 const emit = defineEmits<{
-  verify: [code: string]
+  verify: [code: string, password?: string]
   cancel: []
 }>()
 
 const { t } = useI18n()
 const appStore = useAppStore()
 
+const password = ref('')
+const passwordInput = ref<HTMLInputElement | null>(null)
 const verifying = ref(false)
 const code = ref<string[]>(['', '', '', '', '', ''])
 const inputRefs = ref<(HTMLInputElement | null)[]>([])
@@ -100,7 +111,7 @@ const hiddenOtpInputRef = ref<HTMLInputElement | null>(null)
 watch(
   () => code.value.join(''),
   (newCode) => {
-    if (newCode.length === 6 && !verifying.value) {
+    if (!props.requiresPassword && newCode.length === 6 && !verifying.value) {
       emit('verify', newCode)
     }
   }
@@ -127,6 +138,13 @@ defineExpose({
   }
 })
 
+function submitAdministrator() {
+  const otp = code.value.join('')
+  if (props.requiresPassword && !verifying.value && password.value && /^\d{6}$/.test(otp)) {
+    emit('verify', otp, password.value)
+  }
+}
+
 const setInputRef = (el: any, index: number) => {
   inputRefs.value[index] = el as HTMLInputElement | null
 }
@@ -134,6 +152,7 @@ const setInputRef = (el: any, index: number) => {
 const handleCodeInput = (event: Event, index: number) => {
   const input = event.target as HTMLInputElement
   const value = input.value.replace(/[^0-9]/g, '')
+  input.value = value
   code.value[index] = value
 
   if (value && index < 5) {
@@ -205,7 +224,8 @@ const handlePaste = (event: ClipboardEvent) => {
 
 onMounted(() => {
   nextTick(() => {
-    inputRefs.value[0]?.focus()
+    if (props.requiresPassword) passwordInput.value?.focus()
+    else inputRefs.value[0]?.focus()
   })
 })
 </script>

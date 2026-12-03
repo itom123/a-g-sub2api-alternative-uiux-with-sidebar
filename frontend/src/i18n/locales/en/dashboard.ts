@@ -933,6 +933,7 @@ export default {
       disableSuccess: 'Two-factor authentication disabled',
       disableFailed: 'Failed to disable, please check your password',
       loginTitle: 'Two-Factor Authentication',
+      loginDigit: "Authenticator digit {position} of 6",
       loginHint: 'Enter the 6-digit code from your authenticator app',
       loginFailed: 'Verification failed, please try again',
       // New translations for email verification
