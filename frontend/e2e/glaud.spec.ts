@@ -80,6 +80,7 @@ test('administrator verification gates the queue and failed approval mail can be
   await prepare(page, 'dark', true, 'admin')
   let verified = false
   let approved = false
+  let revoked = false
   let sent = false
   let reachable = true
   await page.route('**/api/v1/admin/glaud**', async route => {
@@ -100,8 +101,9 @@ test('administrator verification gates the queue and failed approval mail can be
     }}})
     if (path.endsWith('/approve')) { expect(route.request().postDataJSON().revision).toBe('fixture-request'); approved = true }
     if (path.endsWith('/retry-email')) { expect(route.request().postDataJSON().revision).toBe('fixture-grant'); sent = true }
-    if (path.endsWith('/glaud')) return route.fulfill({json:{code:0,data:{enabled:true,capacity:4,reserved:3,approved: +approved,entries:[{
-      user_id:9,revision: approved ? 'fixture-grant' : 'fixture-request',email:'applicant@example.invalid',reason:'Interviews',access: approved?'approved':'pending',delivery: sent?'sent':approved?'failed':'none'
+    if (path.endsWith('/revoke')) { expect(route.request().postDataJSON().revision).toBe('fixture-grant'); revoked = true }
+    if (path.endsWith('/glaud')) return route.fulfill({json:{code:0,data:{enabled:true,capacity:4,reserved:3,approved: +(approved && !revoked),entries:[{
+      user_id:9,revision: approved ? 'fixture-grant' : 'fixture-request',email:'applicant@example.invalid',reason:'Interviews',access: revoked?'revoked':approved?'approved':'pending',delivery: sent?'sent':approved?'failed':'none'
     }]}}})
     return route.fulfill({json:{code:0,data:{success:true}}})
   })
@@ -124,6 +126,18 @@ test('administrator verification gates the queue and failed approval mail can be
   await expect(page.getByText('Configured limits',{exact:true})).toHaveCount(0)
   await expect(page.getByText('Running',{exact:true})).toHaveCount(0)
   await expect(page.getByText('Last storage reconciliation')).toBeVisible()
+  await page.getByRole('button', {name:'Revoke access',exact:true}).click()
+  await page.getByRole('button', {name:'Confirm',exact:true}).click()
+  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
+  await expect(page.getByText('0 approved · 3 reserved for existing members · 4 total seats')).toBeVisible()
+  await page.getByRole('button', {name:'Refresh',exact:true}).click()
+  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText('No matching requests or members.')).toBeVisible()
+  await page.getByLabel('Show', {exact:true}).selectOption('revoked')
+  await expect(page.getByText('applicant@example.invalid')).toBeVisible()
+  await page.getByLabel('Show', {exact:true}).selectOption('current')
+  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
   verified = false
   await page.getByRole('button', {name:'Refresh',exact:true}).click()
   await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)

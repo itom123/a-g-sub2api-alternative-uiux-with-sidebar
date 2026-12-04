@@ -98,6 +98,7 @@ export default {
   "saveCapacity": "Save capacity",
   "requests": "Requests and members",
   "filter": "Show",
+  "currentEntries": "Current requests and members",
   "all": "All",
   "emptyEntries": "No matching requests or members.",
   "approve": "Approve",
