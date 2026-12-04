@@ -21,7 +21,6 @@ var (
 	errGlaudAccess   = infraerrors.Forbidden("GLAUD_ACCESS_REQUIRED", "An active Glaud membership is required")
 	errGlaudAccount  = infraerrors.NotFound("GLAUD_ACCOUNT_NOT_FOUND", "Active account not found")
 	errGlaudRequest  = infraerrors.Conflict("GLAUD_REQUEST_MISSING", "There is no current pending access request")
-	errGlaudCapacity = infraerrors.Conflict("GLAUD_CAPACITY", "Glaud member capacity is full")
 )
 
 type GlaudPreferences struct {
@@ -38,6 +37,7 @@ type GlaudEntry struct {
 	Revision    string     `json:"revision"`
 	UserID      int64      `json:"user_id"`
 	Email       string     `json:"email"`
+	Username    string     `json:"username"`
 	Access      string     `json:"access"`
 	Reason      string     `json:"reason"`
 	RequestedAt *time.Time `json:"requested_at,omitempty"`
@@ -45,10 +45,18 @@ type GlaudEntry struct {
 }
 type GlaudAdmin struct {
 	Enabled  bool         `json:"enabled"`
-	Capacity int          `json:"capacity"`
 	Approved int          `json:"approved"`
-	Reserved int          `json:"reserved"`
+	Pending  int          `json:"pending"`
+	Total    int          `json:"total"`
+	Page     int          `json:"page"`
+	PageSize int          `json:"page_size"`
 	Entries  []GlaudEntry `json:"entries"`
+}
+type GlaudAdminQuery struct {
+	View     string
+	Search   string
+	Page     int
+	PageSize int
 }
 
 type GlaudService struct {
@@ -142,8 +150,9 @@ func (s *GlaudService) Workspace(ctx context.Context, userID int64) (string, err
 	return id, err
 }
 
-// All admission changes take the same settings lock before inspecting capacity
-// or request state. READ COMMITTED then observes the previous holder's commit.
+// All admission changes take the same singleton lock before inspecting request
+// or membership state. Historical capacity is no longer an admission constraint.
+// READ COMMITTED then observes the previous holder's commit.
 func (s *GlaudService) admission(ctx context.Context, fn func(*sql.Tx, int) error) error {
 	if !GlaudEnabled() {
 		return errGlaudDisabled
@@ -184,20 +193,13 @@ func (s *GlaudService) Request(ctx context.Context, userID int64, reason string)
 		if err := glaudActiveAccount(ctx, tx, userID, false); err != nil {
 			return err
 		}
-		var full bool
-		if err := tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM glaud_access_requests)>=1000
-            AND NOT EXISTS(SELECT 1 FROM glaud_access_requests WHERE user_id=$1)
-            AND NOT EXISTS(SELECT 1 FROM glaud_workspaces WHERE user_id=$1 AND approved)`, userID).Scan(&full); err != nil {
-			return err
-		}
-		if full {
-			return infraerrors.TooManyRequests("GLAUD_REQUEST_LIMIT", "The Glaud waiting list is full")
-		}
-		// A retry returns the current state. Rejected applications may be
-		// submitted again once their 90-day record expires.
+		// Pending retries are idempotent. A new application after refusal gets
+		// a new revision, so stale administrator decisions cannot affect it.
 		_, err := tx.ExecContext(ctx, `INSERT INTO glaud_access_requests(user_id,reason,status)
             SELECT $1,$2,'pending' WHERE NOT EXISTS(SELECT 1 FROM glaud_workspaces WHERE user_id=$1 AND approved)
-            ON CONFLICT(user_id) DO NOTHING`, userID, reason)
+            ON CONFLICT(user_id) DO UPDATE SET reason=EXCLUDED.reason,status='pending',
+                requested_at=clock_timestamp(),expires_at=NOW()+INTERVAL '90 days',decided_by=NULL
+            WHERE glaud_access_requests.status<>'pending'`, userID, reason)
 		return err
 	})
 	if err != nil {
@@ -228,35 +230,64 @@ func (s *GlaudService) SavePreferences(ctx context.Context, userID int64, p Glau
 	return p, err
 }
 
-const glaudCountsSQL = `SELECT
-    (SELECT COUNT(*) FROM glaud_workspaces WHERE approved),
-    (SELECT COUNT(*) FROM glaud_legacy_slots WHERE reserved AND workspace_id IS NULL)`
-
-func (s *GlaudService) Admin(ctx context.Context, adminID int64) (GlaudAdmin, error) {
-	a := GlaudAdmin{Enabled: GlaudEnabled(), Entries: []GlaudEntry{}}
+// Only actionable applications and current members are exposed. Historical
+// records remain private to each account and are never an admin list option.
+func (s *GlaudService) Admin(ctx context.Context, adminID int64, queries ...GlaudAdminQuery) (GlaudAdmin, error) {
+	q := GlaudAdminQuery{View: "members", Page: 1, PageSize: 20}
+	if len(queries) > 0 {
+		q = queries[0]
+	}
+	if q.View != "members" && q.View != "requests" {
+		return GlaudAdmin{}, infraerrors.BadRequest("GLAUD_BAD_VIEW", "Choose members or requests")
+	}
+	if q.Page < 1 {
+		q.Page = 1
+	}
+	if q.PageSize < 1 || q.PageSize > 100 {
+		q.PageSize = 20
+	}
+	q.Search = strings.TrimSpace(q.Search)
+	if utf8.RuneCountInString(q.Search) > 200 {
+		return GlaudAdmin{}, infraerrors.BadRequest("GLAUD_BAD_SEARCH", "Search must fit in 200 characters")
+	}
+	a := GlaudAdmin{Enabled: GlaudEnabled(), Page: q.Page, PageSize: q.PageSize, Entries: []GlaudEntry{}}
 	if !a.Enabled {
 		return a, nil
 	}
-	err := s.admission(ctx, func(tx *sql.Tx, capacity int) error {
+	err := s.admission(ctx, func(tx *sql.Tx, _ int) error {
 		if err := glaudActiveAccount(ctx, tx, adminID, true); err != nil {
 			return err
 		}
-		a.Capacity = capacity
-		if err := tx.QueryRowContext(ctx, glaudCountsSQL).Scan(&a.Approved, &a.Reserved); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT
+            COUNT(*) FILTER (WHERE w.approved),
+            COUNT(*) FILTER (WHERE NOT COALESCE(w.approved,FALSE) AND r.status='pending')`+
+			glaudAccountJoins+` WHERE u.deleted_at IS NULL`).Scan(&a.Approved, &a.Pending); err != nil {
 			return err
 		}
-		rows, err := tx.QueryContext(ctx, `SELECT u.id,u.email,`+glaudAccessSQL+`,COALESCE(r.reason,''),r.requested_at,`+glaudRevisionSQL+`,
+		where := ` WHERE u.deleted_at IS NULL AND (($1='members' AND w.approved) OR
+            ($1='requests' AND NOT COALESCE(w.approved,FALSE) AND r.status='pending'))
+            AND ($2='' OR POSITION(LOWER($2) IN LOWER(u.email))>0 OR POSITION(LOWER($2) IN LOWER(u.username))>0)`
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*)`+glaudAccountJoins+where, q.View, q.Search).Scan(&a.Total); err != nil {
+			return err
+		}
+		pages := (a.Total + q.PageSize - 1) / q.PageSize
+		if pages < 1 {
+			pages = 1
+		}
+		if a.Page > pages {
+			a.Page = pages
+		}
+		rows, err := tx.QueryContext(ctx, `SELECT u.id,u.email,u.username,`+glaudAccessSQL+`,COALESCE(r.reason,''),r.requested_at,`+glaudRevisionSQL+`,
             CASE WHEN m.status='sending' AND m.attempted_at<NOW()-INTERVAL '2 minutes' THEN 'unknown' ELSE COALESCE(m.status,'none') END`+
-			glaudAccountJoins+` LEFT JOIN glaud_approval_mail m ON m.user_id=u.id
-            WHERE u.deleted_at IS NULL AND (w.user_id IS NOT NULL OR r.user_id IS NOT NULL)
-            ORDER BY (r.status='pending') DESC NULLS LAST,r.requested_at ASC,u.id`)
+			glaudAccountJoins+` LEFT JOIN glaud_approval_mail m ON m.user_id=u.id`+where+`
+            ORDER BY r.requested_at ASC NULLS LAST,u.id LIMIT $3 OFFSET $4`, q.View, q.Search, q.PageSize, (a.Page-1)*q.PageSize)
 		if err != nil {
 			return err
 		}
 		defer func() { _ = rows.Close() }()
 		for rows.Next() {
 			var e GlaudEntry
-			if err := rows.Scan(&e.UserID, &e.Email, &e.Access, &e.Reason, &e.RequestedAt, &e.Revision, &e.Delivery); err != nil {
+			if err := rows.Scan(&e.UserID, &e.Email, &e.Username, &e.Access, &e.Reason, &e.RequestedAt, &e.Revision, &e.Delivery); err != nil {
 				return err
 			}
 			a.Entries = append(a.Entries, e)
@@ -265,29 +296,10 @@ func (s *GlaudService) Admin(ctx context.Context, adminID int64) (GlaudAdmin, er
 	})
 	return a, err
 }
-func (s *GlaudService) Capacity(ctx context.Context, adminID int64, capacity int) error {
-	if capacity < 1 || capacity > 50 {
-		return infraerrors.BadRequest("GLAUD_BAD_CAPACITY", "Capacity must be between 1 and 50")
-	}
-	return s.admission(ctx, func(tx *sql.Tx, _ int) error {
-		if err := glaudActiveAccount(ctx, tx, adminID, true); err != nil {
-			return err
-		}
-		var used, reserved int
-		if err := tx.QueryRowContext(ctx, glaudCountsSQL).Scan(&used, &reserved); err != nil {
-			return err
-		}
-		if capacity < used+reserved {
-			return infraerrors.Conflict("GLAUD_CAPACITY", "Current members and legacy reservations exceed the requested capacity")
-		}
-		_, err := tx.ExecContext(ctx, `UPDATE glaud_settings SET capacity=$1 WHERE singleton`, capacity)
-		return err
-	})
-}
 
 func (s *GlaudService) Approve(ctx context.Context, adminID, userID int64, revision string) error {
 	var version int64
-	err := s.admission(ctx, func(tx *sql.Tx, capacity int) error {
+	err := s.admission(ctx, func(tx *sql.Tx, _ int) error {
 		if err := glaudActiveAccount(ctx, tx, adminID, true); err != nil {
 			return err
 		}
@@ -307,13 +319,6 @@ func (s *GlaudService) Approve(ctx context.Context, adminID, userID int64, revis
 		}
 		if !pending {
 			return errGlaudRequest
-		}
-		var used, reserved int
-		if err := tx.QueryRowContext(ctx, glaudCountsSQL).Scan(&used, &reserved); err != nil {
-			return err
-		}
-		if used+reserved >= capacity {
-			return errGlaudCapacity
 		}
 		workspaceID, err := uuid.NewRandom()
 		if err != nil {

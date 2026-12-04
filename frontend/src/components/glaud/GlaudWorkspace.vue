@@ -15,7 +15,7 @@
     <section v-else-if="state?.enabled" class="glaud-block glaud-narrow">
       <h2>{{ t('glaud.requestTitle') }}</h2>
       <p v-if="state.access !== 'none'" role="status">{{ t('glaud.' + state.access) }}</p>
-      <form v-if="['none', 'expired', 'revoked'].includes(state.access)" class="glaud-form" @submit.prevent="submit">
+      <form v-if="['none', 'expired', 'revoked', 'rejected'].includes(state.access)" class="glaud-form" @submit.prevent="submit">
         <p>{{ t('glaud.invited') }}</p>
         <label>{{ t('glaud.reason') }}<textarea v-model="reason" maxlength="500" rows="3" /></label>
         <button class="btn btn-primary" :disabled="busy">{{ t('glaud.sendRequest') }}</button>

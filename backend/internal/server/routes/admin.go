@@ -92,11 +92,8 @@ func RegisterAdminRoutes(
 
 		if h.Glaud != nil {
 			glaud := admin.Group("/glaud", h.GlaudSession.RequireBrowserSession)
-			glaud.POST("/verify", h.GlaudSession.VerifyAdmin)
-			glaud.Use(h.GlaudSession.RequireAdminVerification)
 			glaud.GET("", h.Glaud.Admin)
 			glaud.GET("/health", h.GlaudMedia.Health)
-			glaud.PUT("/capacity", h.Glaud.Capacity)
 			members := glaud.Group("/members/:id")
 			members.POST("/approve", h.Glaud.Approve)
 			members.POST("/reject", h.Glaud.Reject)
@@ -110,6 +107,7 @@ func RegisterAdminRoutes(
 			openClaw.GET("/instances", h.OpenClaw.AdminListInstances)
 			openClaw.POST("/instances/:instance_id/reconcile", h.OpenClaw.AdminReconcileInstance)
 			openClaw.DELETE("/instances/:instance_id", h.OpenClaw.AdminDeleteInstance)
+			openClaw.GET("/members", h.OpenClaw.AdminListAccessMembers)
 			openClaw.GET("/access-requests", h.OpenClaw.AdminListAccessRequests)
 			openClaw.POST("/access-requests/:request_id/decision", h.OpenClaw.AdminReviewAccessRequest)
 			openClaw.GET("/users/:user_id/policy", h.OpenClaw.AdminGetAccessPolicy)

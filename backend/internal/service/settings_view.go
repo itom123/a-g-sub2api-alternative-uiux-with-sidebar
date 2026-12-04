@@ -328,7 +328,6 @@ type DefaultSubscriptionSetting struct {
 }
 
 type PublicSettings struct {
-	GlaudEmailLoginEnabled              bool
 	RegistrationEnabled                 bool
 	EmailVerifyEnabled                  bool
 	ForceEmailOnThirdPartySignup        bool

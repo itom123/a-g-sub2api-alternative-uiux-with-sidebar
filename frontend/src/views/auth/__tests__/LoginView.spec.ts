@@ -101,21 +101,14 @@ describe('LoginView registration entry', () => {
     getPublicSettingsMock.mockResolvedValue(publicSettings)
   })
 
-  it('uses the shared AG sign-in for a Glaud email code', async () => {
+  it('never advertises an extension-specific email login, even with stale settings', async () => {
     getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, glaud_email_login_enabled: true })
     const wrapper = mountLogin()
     await flushPromises()
-    await wrapper.get('button[aria-pressed="false"]').trigger('click')
-    expect(wrapper.find('#password').exists()).toBe(false)
-    await wrapper.get('#email').setValue('member@example.test')
-    await wrapper.get('form').trigger('submit')
-    await flushPromises()
-    expect(startEmailLoginMock).toHaveBeenCalledWith('member@example.test', expect.any(Object))
-    await wrapper.get('#login-code').setValue('123456')
-    await wrapper.get('form').trigger('submit')
-    await flushPromises()
-    expect(loginWithEmailCodeMock).toHaveBeenCalledWith('member@example.test', '123456')
-    expect(pushMock).toHaveBeenCalledWith('/glaud')
+    expect(wrapper.find('#password').exists()).toBe(true)
+    expect(wrapper.find('#login-code').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('auth.memberEmailCode')
+    expect(wrapper.text()).not.toContain('Glaud')
   })
 
   it('shows the registration entry when registration is enabled', async () => {

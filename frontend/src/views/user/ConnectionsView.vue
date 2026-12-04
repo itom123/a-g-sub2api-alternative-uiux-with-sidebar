@@ -10,9 +10,7 @@
         <button v-if="!instance && lifecycle.can_create" class="btn btn-primary" :disabled="creating" @click="openCreateModal">
           {{ t('connections.createInstance') }}
         </button>
-        <button v-else-if="!instance && !lifecycle.self_service_enabled && !lifecycle.create_request_pending" class="btn btn-primary" @click="requestLifecycleApproval('create')">
-          {{ t('connections.requestCreate') }}
-        </button>
+
       </div>
 
       <p v-if="error" class="ag-error" role="alert">{{ error }}</p>
@@ -20,6 +18,18 @@
         <span class="loading-spinner" aria-hidden="true"></span>
         <div><strong>{{ t('connections.loading') }}</strong><p>{{ t('connections.loadingDescription') }}</p></div>
       </div>
+
+      <section v-else-if="lifecycle.self_service_enabled !== true" class="ag-empty" aria-labelledby="claw-access-title">
+        <h2 id="claw-access-title">{{ t('glaud.requestTitle') }} · ClawHub</h2>
+        <p>{{ t('glaud.extensionAccess') }}</p>
+        <p v-if="lifecycle.create_request_pending" role="status">{{ t('glaud.pending') }}</p>
+        <form v-else class="claw-access-form" @submit.prevent="applyForAccess">
+          <label for="claw-access-reason">{{ t('glaud.extensionReason') }}</label>
+          <textarea id="claw-access-reason" v-model="accessReason" class="input" maxlength="1000" rows="3" />
+          <button class="btn btn-primary" :disabled="applying">{{ t('glaud.sendRequest') }}</button>
+        </form>
+        <button class="btn btn-secondary" :disabled="loading" @click="load">{{ t('glaud.refresh') }}</button>
+      </section>
 
       <div v-else-if="!instance && lifecycle.recreate_allowed_at" class="buffer-panel">
         <div class="empty-mark">07</div>
@@ -289,6 +299,9 @@ const gatewayDevicesRevision = ref(0)
 const connections = ref<OpenClawConnection[]>([])
 const connectionKinds = ref<OpenClawConnectionKindInfo[]>([])
 const loading = ref(true)
+const accessReason = ref('')
+const applying = ref(false)
+let accessTimer: ReturnType<typeof setInterval>
 const creating = ref(false)
 const provisioning = ref(false)
 const openingGateway = ref(false)
@@ -337,13 +350,18 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [nextLifecycle, kinds] = await Promise.all([getOpenClawLifecycle(), listOpenClawConnectionKinds()])
+    const nextLifecycle = await getOpenClawLifecycle()
     if (revision !== loadRevision) return
     lifecycle.value = nextLifecycle
-    instance.value = nextLifecycle.instance || null
-    connectionKinds.value = kinds
+    instance.value = null
+    connectionKinds.value = []
     dashboard.value = null
     connections.value = []
+    if (nextLifecycle.self_service_enabled !== true) return
+    instance.value = nextLifecycle.instance || null
+    const kinds = await listOpenClawConnectionKinds()
+    if (revision !== loadRevision) return
+    connectionKinds.value = kinds
     if (instance.value) {
       const [nextConnections, nextDashboard] = await Promise.all([
         listOpenClawConnections(instance.value.id),
@@ -361,6 +379,22 @@ async function load() {
   }
 }
 
+async function applyForAccess() {
+  if (applying.value) return
+  applying.value=true
+  try { await createOpenClawAccessRequest('create',undefined,accessReason.value.trim()); accessReason.value=''; await load() }
+  catch (err:any) { error.value=err?.message || t('connections.requestFailed') }
+  finally { applying.value=false }
+}
+async function accessFocused() {
+  if (document.hidden || loading.value) return
+  const revision = loadRevision
+  try {
+    const next = await getOpenClawLifecycle()
+    if (revision !== loadRevision) return
+    if (next.self_service_enabled !== true || lifecycle.value.self_service_enabled !== true) await load()
+  } catch { if (revision === loadRevision) { instance.value = null; lifecycle.value = {can_create:false}; dashboard.value = null; connections.value = []; error.value = t('connections.loadFailed') } }
+}
 function openCreateModal() { if (!lifecycle.value.can_create) return; createError.value = ''; workspaceName.value = ''; showCreateModal.value = true }
 function closeCreateModal() { if (!creating.value) showCreateModal.value = false }
 async function createInstance() {
@@ -694,10 +728,13 @@ function formatActivityTime(value: string) {
 }
 function formatTime(value: string) { return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(new Date(value)) }
 
-onMounted(load)
+onMounted(() => { void load(); accessTimer=setInterval(accessFocused,30000); window.addEventListener('focus',accessFocused) })
+onBeforeUnmount(() => { clearInterval(accessTimer); window.removeEventListener('focus',accessFocused); loadRevision++ })
 </script>
 
 <style scoped>
+.claw-access-form { display: grid; gap: .75rem; width: min(100%, 36rem); margin: 1.5rem auto; text-align: start; }
+.claw-access-form button { justify-self: start; }
 .connections-page { width: 100%; max-width: none; padding: 4px 0 48px; }
 .connections-page .ag-page-heading > div:first-child { min-width: 0; }
 .loading-state { display: flex; align-items: center; gap: 14px; min-height: 116px; border: 1px solid var(--ag-ink); padding: 24px; }

@@ -34,6 +34,7 @@ export interface AdminEntry {
   revision: string
   user_id: number
   email: string
+  username: string
   access: Access
   reason: string
   requested_at?: string
@@ -41,9 +42,11 @@ export interface AdminEntry {
 }
 export interface AdminOverview {
   enabled: boolean
-  capacity: number
   approved: number
-  reserved: number
+  pending: number
+  total: number
+  page: number
+  page_size: number
   entries: AdminEntry[]
 }
 export interface GlaudHealth {
@@ -118,17 +121,11 @@ export const glaudAPI = {
   async health(signal: AbortSignal) {
     return (await apiClient.get<GlaudHealth>(admin + '/health', { signal })).data
   },
-  async overview() {
-    return (await apiClient.get<AdminOverview>(admin)).data
-  },
-  async verify(password: string, code: string) {
-    return (await apiClient.post<{ expires_in: number }>(admin + '/verify', { password, code })).data
+  async overview(params: { view: 'members' | 'requests'; search: string; page: number; page_size: number }, signal?: AbortSignal) {
+    return (await apiClient.get<AdminOverview>(admin, { params, signal })).data
   },
   async decide(id: number, action: AdminAction, revision: string) {
     await apiClient.post(admin + '/members/' + id + '/' + action, { revision })
-  },
-  async capacity(capacity: number) {
-    await apiClient.put(admin + '/capacity', { capacity })
   }
 }
 

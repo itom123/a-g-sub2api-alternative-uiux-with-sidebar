@@ -11,6 +11,7 @@ const { listInstances, listRequests } = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/openclaw', () => ({
+  listAdminOpenClawAccessMembers: vi.fn().mockResolvedValue([]),
   listAdminOpenClawInstances: listInstances,
   listAdminOpenClawAccessRequests: listRequests,
   deleteAdminOpenClawInstance: vi.fn(),
@@ -81,7 +82,7 @@ const busy = workspace({
 
 async function mountFleet() {
   const wrapper = mount(OpenClawFleetView, {
-    global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Select: SelectStub } },
+    global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Select: SelectStub, DataTable: true } },
   })
   await flushPromises()
   return wrapper

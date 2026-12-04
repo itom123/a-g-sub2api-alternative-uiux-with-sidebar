@@ -521,7 +521,7 @@ func (s *OpenClawService) ValidateAPIKeyGroupChange(ctx context.Context, apiKeyI
 }
 
 func (s *OpenClawService) GetAccessPolicy(ctx context.Context, userID int64) (OpenClawAccessPolicy, error) {
-	policy := OpenClawAccessPolicy{UserID: userID, SelfServiceEnabled: true, HubName: OpenClawHubDisplayName}
+	policy := OpenClawAccessPolicy{UserID: userID, SelfServiceEnabled: false, HubName: OpenClawHubDisplayName}
 	err := s.db.QueryRowContext(ctx, `
 		SELECT self_service_enabled
 		FROM openclaw_user_policy WHERE user_id = $1`, userID).Scan(&policy.SelfServiceEnabled)
@@ -534,15 +534,58 @@ func (s *OpenClawService) GetAccessPolicy(ctx context.Context, userID int64) (Op
 	return policy, nil
 }
 
-func (s *OpenClawService) SetAccessPolicy(ctx context.Context, userID, adminID int64, enabled bool) (OpenClawAccessPolicy, error) {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO openclaw_user_policy (user_id, self_service_enabled, updated_by, updated_at)
-		VALUES ($1, $2, $3, NOW())
-		ON CONFLICT (user_id) DO UPDATE SET
-			self_service_enabled = EXCLUDED.self_service_enabled,
-			updated_by = EXCLUDED.updated_by,
-			updated_at = NOW()`, userID, enabled, adminID)
+type OpenClawAccessMember struct {
+	UserID    int64     `json:"user_id"`
+	Email     string    `json:"email"`
+	Username  string    `json:"username"`
+	GrantedAt time.Time `json:"granted_at"`
+}
+
+func (s *OpenClawService) ListAccessMembers(ctx context.Context) ([]OpenClawAccessMember, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT u.id,u.email,u.username,p.updated_at
+        FROM openclaw_user_policy p JOIN users u ON u.id=p.user_id
+        WHERE p.self_service_enabled AND u.deleted_at IS NULL ORDER BY p.updated_at DESC,u.id`)
 	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	members := []OpenClawAccessMember{}
+	for rows.Next() {
+		var member OpenClawAccessMember
+		if err := rows.Scan(&member.UserID, &member.Email, &member.Username, &member.GrantedAt); err != nil {
+			return nil, err
+		}
+		members = append(members, member)
+	}
+	return members, rows.Err()
+}
+
+func (s *OpenClawService) SetAccessPolicy(ctx context.Context, userID, adminID int64, enabled bool) (OpenClawAccessPolicy, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return OpenClawAccessPolicy{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var target int64
+	if err = tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, userID).Scan(&target); err != nil {
+		return OpenClawAccessPolicy{}, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO openclaw_user_policy(user_id,self_service_enabled,updated_by,updated_at)
+        VALUES($1,$2,$3,NOW()) ON CONFLICT(user_id) DO UPDATE SET self_service_enabled=$2,updated_by=$3,updated_at=NOW()`, userID, enabled, adminID)
+	if err != nil {
+		return OpenClawAccessPolicy{}, err
+	}
+	status := "rejected"
+	if enabled {
+		status = "approved"
+	}
+	// A removed member's old pending application must not grant access later.
+	_, err = tx.ExecContext(ctx, `UPDATE openclaw_access_requests SET status=$2,reviewed_by=$3,reviewed_at=NOW(),updated_at=NOW()
+        WHERE user_id=$1 AND action='create' AND status='pending'`, userID, status, adminID)
+	if err != nil {
+		return OpenClawAccessPolicy{}, err
+	}
+	if err = tx.Commit(); err != nil {
 		return OpenClawAccessPolicy{}, err
 	}
 	return s.GetAccessPolicy(ctx, userID)
@@ -622,6 +665,9 @@ func (s *OpenClawService) ListAccessRequests(ctx context.Context, status string)
 	return requests, rows.Err()
 }
 
+// A create approval grants feature access, not merely a one-use creation ticket.
+// The decision and entitlement commit together so the UI never reports a grant
+// while the backend still denies the workspace.
 func (s *OpenClawService) ReviewAccessRequest(ctx context.Context, requestID, adminID int64, approved bool, note string) (OpenClawAccessRequest, error) {
 	status := "rejected"
 	if approved {
@@ -631,16 +677,54 @@ func (s *OpenClawService) ReviewAccessRequest(ctx context.Context, requestID, ad
 	if len([]rune(note)) > 1000 {
 		return OpenClawAccessRequest{}, errors.New("review note must contain at most 1000 characters")
 	}
-	request, err := s.scanAccessRequest(s.db.QueryRowContext(ctx, `
-		UPDATE openclaw_access_requests
-		SET status = $1, reviewed_by = $2, reviewed_at = NOW(), review_note = $3, updated_at = NOW()
-		WHERE id = $4 AND status = 'pending'
-		RETURNING id, user_id, action, instance_id, reason, status, reviewed_by, reviewed_at,
-		          review_note, created_at, updated_at`, status, adminID, note, requestID))
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return OpenClawAccessRequest{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var target int64
+	err = tx.QueryRowContext(ctx, `SELECT u.id FROM users u JOIN openclaw_access_requests r ON r.user_id=u.id
+        WHERE r.id=$1 AND u.status='active' AND u.deleted_at IS NULL FOR UPDATE OF u`, requestID).Scan(&target)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OpenClawAccessRequest{}, ErrOpenClawRequestNotFound
 	}
-	return request, err
+	if err != nil {
+		return OpenClawAccessRequest{}, err
+	}
+	request, err := s.scanAccessRequest(tx.QueryRowContext(ctx, `
+        UPDATE openclaw_access_requests SET status=$1,reviewed_by=$2,reviewed_at=NOW(),review_note=$3,updated_at=NOW()
+        WHERE id=$4 AND status='pending'
+        RETURNING id,user_id,action,instance_id,reason,status,reviewed_by,reviewed_at,review_note,created_at,updated_at`, status, adminID, note, requestID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return OpenClawAccessRequest{}, ErrOpenClawRequestNotFound
+	}
+	if err != nil {
+		return OpenClawAccessRequest{}, err
+	}
+	if approved && request.Action == "create" {
+		_, err = tx.ExecContext(ctx, `INSERT INTO openclaw_user_policy(user_id,self_service_enabled,updated_by,updated_at)
+            VALUES($1,TRUE,$2,NOW()) ON CONFLICT(user_id) DO UPDATE SET self_service_enabled=TRUE,updated_by=$2,updated_at=NOW()`, request.UserID, adminID)
+		if err != nil {
+			return OpenClawAccessRequest{}, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return OpenClawAccessRequest{}, err
+	}
+	return request, nil
+}
+
+// RequireFeatureAccess is evaluated for every customer workspace API request.
+// An old approved/consumed lifecycle ticket cannot bypass a revoked grant.
+func (s *OpenClawService) RequireFeatureAccess(ctx context.Context, userID int64) error {
+	policy, err := s.GetAccessPolicy(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !policy.SelfServiceEnabled {
+		return ErrOpenClawApprovalRequired
+	}
+	return nil
 }
 
 func (s *OpenClawService) scanAccessRequest(scanner openClawScanner) (OpenClawAccessRequest, error) {
@@ -664,35 +748,8 @@ func (s *OpenClawService) scanAccessRequest(scanner openClawScanner) (OpenClawAc
 	return request, nil
 }
 
-func (s *OpenClawService) consumeApprovedRequest(ctx context.Context, userID int64, action string, instanceID *int64) error {
-	result, err := s.db.ExecContext(ctx, `
-		UPDATE openclaw_access_requests
-		SET status = 'consumed', updated_at = NOW()
-		WHERE id = (
-			SELECT id FROM openclaw_access_requests
-			WHERE user_id = $1 AND action = $2 AND status = 'approved'
-			  AND COALESCE(instance_id, 0) = COALESCE($3::bigint, 0)
-			ORDER BY reviewed_at ASC, id ASC LIMIT 1
-		)`, userID, action, instanceID)
-	if err != nil {
-		return err
-	}
-	count, _ := result.RowsAffected()
-	if count == 0 {
-		return ErrOpenClawApprovalRequired
-	}
-	return nil
-}
-
 func (s *OpenClawService) authorizeLifecycleAction(ctx context.Context, userID int64, action string, instanceID *int64) error {
-	policy, err := s.GetAccessPolicy(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if policy.SelfServiceEnabled {
-		return nil
-	}
-	return s.consumeApprovedRequest(ctx, userID, action, instanceID)
+	return s.RequireFeatureAccess(ctx, userID)
 }
 
 func (s *OpenClawService) hasRequest(ctx context.Context, userID int64, action, status string, instanceID *int64) (bool, error) {
@@ -872,44 +929,30 @@ func (s *OpenClawService) RenameInstance(ctx context.Context, userID, instanceID
 }
 
 func (s *OpenClawService) GetLifecycle(ctx context.Context, userID int64) (OpenClawLifecycle, error) {
-	instances, err := s.ListInstances(ctx, userID)
-	if err != nil {
-		return OpenClawLifecycle{}, err
-	}
 	policy, err := s.GetAccessPolicy(ctx, userID)
 	if err != nil {
 		return OpenClawLifecycle{}, err
 	}
-	createPending, err := s.hasRequest(ctx, userID, "create", "pending", nil)
+	pending, err := s.hasRequest(ctx, userID, "create", "pending", nil)
 	if err != nil {
 		return OpenClawLifecycle{}, err
 	}
-	createApproved, err := s.hasRequest(ctx, userID, "create", "approved", nil)
+	lifecycle := OpenClawLifecycle{HubName: policy.HubName, SelfServiceEnabled: policy.SelfServiceEnabled, CreateRequestPending: pending}
+	// Applicants get request state only: no tenant inventory or worker calls.
+	if !policy.SelfServiceEnabled {
+		return lifecycle, nil
+	}
+	instances, err := s.ListInstances(ctx, userID)
 	if err != nil {
 		return OpenClawLifecycle{}, err
 	}
-	lifecycle := OpenClawLifecycle{
-		HubName:              policy.HubName,
-		CanCreate:            len(instances) == 0 && (policy.SelfServiceEnabled || createApproved),
-		CanDelete:            len(instances) > 0 && policy.SelfServiceEnabled,
-		SelfServiceEnabled:   policy.SelfServiceEnabled,
-		CreateRequestPending: createPending,
-	}
+	lifecycle.CanCreate = len(instances) == 0
+	lifecycle.CanDelete = len(instances) > 0
 	if len(instances) > 0 {
 		lifecycle.Instance = &instances[0]
-		deletePending, requestErr := s.hasRequest(ctx, userID, "delete", "pending", &instances[0].ID)
-		if requestErr != nil {
-			return OpenClawLifecycle{}, requestErr
-		}
-		lifecycle.DeleteRequestPending = deletePending
-		deleteApproved, requestErr := s.hasRequest(ctx, userID, "delete", "approved", &instances[0].ID)
-		if requestErr != nil {
-			return OpenClawLifecycle{}, requestErr
-		}
-		lifecycle.CanDelete = policy.SelfServiceEnabled || deleteApproved
 	}
 	var allowedAt time.Time
-	err = s.db.QueryRowContext(ctx, `SELECT recreate_allowed_at FROM openclaw_user_cooldowns WHERE user_id = $1`, userID).Scan(&allowedAt)
+	err = s.db.QueryRowContext(ctx, `SELECT recreate_allowed_at FROM openclaw_user_cooldowns WHERE user_id=$1`, userID).Scan(&allowedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return lifecycle, nil
 	}
@@ -921,7 +964,7 @@ func (s *OpenClawService) GetLifecycle(ctx context.Context, userID int64) (OpenC
 		lifecycle.CanCreate = false
 		return lifecycle, nil
 	}
-	_, _ = s.db.ExecContext(ctx, `DELETE FROM openclaw_user_cooldowns WHERE user_id = $1`, userID)
+	_, _ = s.db.ExecContext(ctx, `DELETE FROM openclaw_user_cooldowns WHERE user_id=$1`, userID)
 	return lifecycle, nil
 }
 

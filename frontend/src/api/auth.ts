@@ -128,20 +128,6 @@ export function clearAuthToken(): void {
  * @param credentials - Email and password
  * @returns Authentication response with token and user data, or 2FA required response
  */
-export async function startEmailLogin(email: string, proof: ActionCaptchaRequestProof): Promise<void> {
-  await apiClient.post('/auth/login/email/start', { email, ...proof })
-}
-
-export async function finishEmailLoginMFA(tempToken: string, code: string, password?: string): Promise<AuthResponse> {
-  const { data } = await apiClient.post<AuthResponse>('/auth/login/email/2fa', { temp_token: tempToken, totp_code: code, password })
-  return data
-}
-
-export async function finishEmailLogin(email: string, code: string): Promise<LoginResponse> {
-  const { data } = await apiClient.post<LoginResponse>('/auth/login/email/finish', { email, code })
-  return data
-}
-
 export async function login(credentials: LoginRequest): Promise<LoginResponse> {
   const { data } = await apiClient.post<LoginResponse>('/auth/login', credentials)
 
@@ -694,8 +680,6 @@ export async function exchangePendingOAuthCompletion(
 
 export const authAPI = {
   login,
-  finishEmailLogin,
-  finishEmailLoginMFA,
   login2FA,
   isTotp2FARequired,
   register,

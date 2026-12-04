@@ -23,7 +23,7 @@
 .glaud-page details summary, .glaud-page .btn { min-height: 2.5rem; align-content: center; }
 .glaud-actions, .glaud-line { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: end; }
 .glaud-line { align-items: center; justify-content: space-between; }
-.glaud-library { display: grid; gap: 1.25rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.glaud-library { display: grid; gap: 1.5rem; min-width: 0; }
 .glaud-progress { display: grid; gap: .25rem; }
 .glaud-progress progress { width: 100%; accent-color: var(--ag-ink); }
 .glaud-rows, .glaud-passages { list-style: none; margin: 0; padding: 0; }
@@ -31,7 +31,7 @@
 .glaud-record { display: grid; width: 100%; text-align: start; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .75rem; padding: .75rem; }
 .glaud-record strong { overflow-wrap: anywhere; }
 .glaud-record time { grid-column: 1 / -1; font-size: .85rem; }
-.glaud-reader { grid-column: 1 / -1; }
+.glaud-reader { display: grid; align-content: start; gap: 1.25rem; min-width: 0; padding: clamp(1rem, 2.5vw, 2rem); }
 .glaud-passages { max-height: 55vh; overflow: auto; }
 .glaud-passages li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: .75rem; padding: .8rem 0; }
 .glaud-timestamp { font-variant-numeric: tabular-nums; font-size: .88rem; }
@@ -45,9 +45,71 @@
 .glaud-page [role="alert"] { padding-inline-start: .65rem; border-inline-start: 3px solid currentColor; }
 /* The shared header displays the route title on desktop. */
 @media (min-width: 1024px) {
+  .glaud-admin-title { display: none; }
   .glaud-heading h1, .glaud-heading:has(h1:only-child) { display: none; }
   .glaud-heading p { margin-top: 0; }
 }
-@media (min-width: 1280px) {
-  .glaud-library { grid-template-columns: minmax(16rem, .75fr) minmax(0, 1.25fr); }
+.glaud-muted { opacity: .7; font-size: .875rem; }
+.glaud-heading { margin-bottom: 1.5rem; }
+.glaud-upload { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; border-block: 1px solid var(--ag-rule); padding-block: 1.5rem; }
+.glaud-upload-heading { display: flex; align-items: center; gap: 1rem; max-width: 30rem; }
+.glaud-upload-heading > svg { flex-shrink: 0; }
+.glaud-upload-heading p { margin-top: .4rem; }
+.glaud-upload-form { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; min-width: 0; max-width: 38rem; }
+.glaud-upload-form > label { flex: 1 1 16rem; }
+.glaud-upload-form .glaud-progress, .glaud-upload-form [role="alert"] { flex-basis: 100%; }
+.glaud-upload-form input[type="file"] { font-size: .8125rem; padding: .5rem; }
+.glaud-workbench { display: grid; grid-template-columns: minmax(16rem, 30%) minmax(0, 1fr); min-height: 32rem; border: 1px solid var(--ag-rule); }
+.glaud-library-pane { display: flex; flex-direction: column; min-width: 0; border-inline-end: 1px solid var(--ag-rule); }
+.glaud-library-pane > header, .glaud-library-search, .glaud-library-pane > [role] { margin: 1rem; }
+.glaud-library-pane > header { gap: .5rem; }
+.glaud-page .glaud-library-pane h2 { font-size: 1rem; }
+.glaud-count { font-size: .8125rem; font-weight: 400; margin-inline-start: .5rem; }
+.glaud-library-search { margin-top: 0; }
+.glaud-record-list { max-height: 65vh; overflow-y: auto; }
+.glaud-record { padding: 1rem; gap: .5rem; grid-template-columns: minmax(0,1fr); border-inline-start: 3px solid transparent; }
+.glaud-record[aria-pressed="true"] { border-inline-start-color: var(--ag-ink); }
+.glaud-record:hover, .glaud-record:focus-visible { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+.glaud-record strong { font-size: .9375rem; font-weight: 600; }
+.glaud-record time { font-size: .75rem; opacity: .7; }
+.glaud-status { font-size: .75rem; width: fit-content; border: 1px solid var(--ag-rule); padding: .1rem .4rem; }
+.glaud-empty { padding: 2rem 1rem; display: grid; justify-items: start; gap: .75rem; font-size: .875rem; }
+.glaud-library-footer { margin-top: auto; padding: 1rem; border-top: 1px solid var(--ag-rule); font-size: .75rem; line-height: 1.7; }
+.glaud-library-footer meter { width: 100%; height: .5rem; margin-block: .75rem .25rem; accent-color: var(--ag-ink); }
+.glaud-reader-placeholder { padding: 3rem; display: flex; flex-direction: column; align-items: start; justify-content: center; gap: 1rem; }
+.glaud-reader-placeholder p { max-width: 34ch; font-size: .9375rem; }
+.glaud-eyebrow { font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; margin-bottom: .75rem; }
+.glaud-page .glaud-reader-heading h2 { font-size: clamp(1.3rem, 2vw, 1.75rem); font-weight: 500; overflow-wrap: anywhere; }
+.glaud-reader-heading > p:not(.glaud-eyebrow) { font-size: .8125rem; margin-top: .6rem; }
+.glaud-reader > button:first-child { justify-self: start; }
+.glaud-reader > button:last-child { justify-self: end; font-size: .8125rem; }
+.glaud-reader { scroll-margin-top: 6rem; }
+.glaud-export { border-block: 1px solid var(--ag-rule); padding-block: 1rem; }
+.glaud-passages { max-height: 65vh; padding-inline-end: .5rem; }
+.glaud-passages li { padding-block: 1.25rem; grid-template-columns: 3.5rem minmax(0, 1fr); }
+.glaud-passages p { max-width: 66ch; line-height: 1.85; margin-top: .4rem; font-weight: 400; overflow-wrap: anywhere; }
+.glaud-passages strong { font-size: .8125rem; font-weight: 600; }
+.glaud-timestamp { opacity: .7; font-size: .75rem; padding-top: .15rem; }
+.glaud-page > details.glaud-narrow { border-width: 0 0 1px; max-width: none; margin-top: 1.5rem; padding-inline: 0; }
+.glaud-admin-filters { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+.glaud-tabs { display: flex; border-bottom: 1px solid var(--ag-rule); }
+.glaud-tabs button { padding: .75rem 1rem; border-bottom: 2px solid transparent; min-height: 44px; }
+.glaud-tabs button[aria-selected="true"] { border-bottom-color: var(--ag-ink); font-weight: 600; }
+.glaud-tabs span { font-variant-numeric: tabular-nums; margin-inline-start: .5rem; font-size: .8125rem; }
+.glaud-admin-search { width: min(100%, 20rem); }
+.glaud-account { display: grid; gap: .3rem; overflow-wrap: anywhere; }
+.glaud-request-reason { max-width: 40ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+.glaud-service-details { margin-top: 1.5rem; border-top: 1px solid var(--ag-rule); padding-top: .5rem; }
+.glaud-service-details > summary { width: fit-content; }
+@media (max-width: 1100px) { .glaud-upload { align-items: start; flex-direction: column; } .glaud-upload-form { max-width: none; width: 100%; } }
+@media (max-width: 767px) {
+  .glaud-workbench { grid-template-columns: minmax(0,1fr); min-height: 0; }
+  .glaud-library-pane { border-inline-end: 0; }
+  .glaud-reader-placeholder { display: none; }
+  .glaud-library.has-selection .glaud-upload-panel, .glaud-library.has-selection .glaud-library-pane { display: none; }
+  .glaud-reader { padding: 1rem; }
+  .glaud-upload-heading { align-items: start; }
+  .glaud-passages li { grid-template-columns: 2.75rem minmax(0,1fr); gap: .5rem; }
+  .glaud-admin .glaud-actions { gap: .5rem; }
 }
+@media (prefers-reduced-motion: reduce) { .glaud-page * { scroll-behavior: auto; transition: none; animation: none; } }

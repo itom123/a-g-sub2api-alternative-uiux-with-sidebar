@@ -295,7 +295,12 @@ invitees; those require the normal Docker/PostgreSQL integration harness.
 
 The customer and administration routes are `/glaud` and `/admin/glaud`. The former Career Concierge bookmark redirects to Glaud. Preserve the historical Career migration when syncing upstream.
 
-Glaud hooks into AG's shared login, session checks, audit-body omission, router, sidebar and bilingual UI. Membership and administrative verification are separate. Preserve fork migrations 901 and 902, the private worker adapter and the account deletion hook. Deployment and private transport configuration are documented in [the Glaud runbook](../../deploy/glaud/README.md).
+Glaud hooks into AG's shared login, session checks, audit-body omission, router, sidebar and bilingual UI. Access management reuses the normal administrator browser session without a second password or authenticator prompt. Membership remains separately approved, without a member cap. Any existing AG user may apply again after refusal or revocation; admin lists expose only current members and pending applications. Preserve fork migrations 901 and 902, the private worker adapter and the account deletion hook. Deployment and private transport configuration are documented in [the Glaud runbook](../../deploy/glaud/README.md).
+
+Glaud and ClawHub are internal extensions for signed-in AG accounts, each with
+its own application and owner approval. Preserve the fail-closed ClawHub grant,
+business-route and native-gateway checks, and the removal of Glaud-specific
+public email sign-in. See [extension access](EXTENSION-ACCESS.md).
 
 ## Production is built from `main` only
 

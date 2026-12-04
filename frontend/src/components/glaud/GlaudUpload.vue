@@ -1,11 +1,10 @@
 <template>
-  <section class="glaud-block">
-    <h2>{{ t('glaud.uploadTitle') }}</h2>
-    <form class="glaud-form" @submit.prevent="upload">
+  <section class="glaud-upload">
+    <div class="glaud-upload-heading"><Icon name="upload" size="lg" /><div><h2>{{ t('glaud.uploadTitle') }}</h2><p class="glaud-muted">{{ t('glaud.uploadHint') }}</p></div></div>
+    <form class="glaud-upload-form" @submit.prevent="upload">
       <label>{{ t('glaud.file') }}
         <input ref="picker" type="file" :accept="extensions" :disabled="!!uploadID || busy" @change="choose" />
       </label>
-      <p>{{ t('glaud.uploadHint') }}</p>
       <div v-if="file && (busy || uploadID)" class="glaud-progress" role="status">
         <progress :value="offset" :max="file.size" :aria-label="t('glaud.upload')" />
         {{ offset === file.size && busy ? t('glaud.finishing') : t('glaud.uploading', {percent: Math.floor(offset / file.size * 100)}) }}
@@ -22,6 +21,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
 import { glaudAPI, httpFailure, isAccessDenied } from '@/api/glaud'
 
 const { t, te } = useI18n({ useScope: 'parent' })

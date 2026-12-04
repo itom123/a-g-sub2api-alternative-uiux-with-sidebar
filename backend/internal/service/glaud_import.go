@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"regexp"
 
 	"github.com/google/uuid"
@@ -150,16 +149,6 @@ func (s *GlaudService) ImportMemberships(ctx context.Context, m GlaudImportManif
 		if _, err = tx.ExecContext(ctx, `DELETE FROM glaud_access_requests WHERE user_id=$1`, item.UserID); err != nil {
 			return receipt, err
 		}
-	}
-	var used, reserved, cap int
-	if err = tx.QueryRowContext(ctx, glaudCountsSQL).Scan(&used, &reserved); err != nil {
-		return receipt, err
-	}
-	if err = tx.QueryRowContext(ctx, `SELECT capacity FROM glaud_settings WHERE singleton`).Scan(&cap); err != nil {
-		return receipt, err
-	}
-	if used+reserved > cap {
-		return receipt, fmt.Errorf("reconciled occupancy %d exceeds capacity %d", used+reserved, cap)
 	}
 	if apply {
 		err = tx.Commit()

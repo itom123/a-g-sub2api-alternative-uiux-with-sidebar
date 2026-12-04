@@ -53,6 +53,16 @@ export interface OpenClawAccessRequest {
   updated_at: string
 }
 
+export interface OpenClawAccessMember {
+  user_id: number
+  email: string
+  username: string
+  granted_at: string
+}
+export async function listAdminOpenClawAccessMembers(): Promise<OpenClawAccessMember[]> {
+  return (await apiClient.get<{items:OpenClawAccessMember[]}>('/admin/openclaw/members')).data.items
+}
+
 export interface OpenClawAccessPolicy {
   user_id: number
   self_service_enabled: boolean
