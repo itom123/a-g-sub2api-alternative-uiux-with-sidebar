@@ -12,7 +12,7 @@ export const user = {
 
 export const settings = {
   site_name: 'AG_>', site_logo: '', site_subtitle: 'API portal', api_base_url: '',
-  registration_enabled: true, password_reset_enabled: true, email_verify_enabled: false, glaud_email_login_enabled: true,
+  registration_enabled: true, password_reset_enabled: true, email_verify_enabled: false,
   turnstile_enabled: false, tencent_captcha_enabled: false, aliyun_captcha_enabled: false,
   backend_mode_enabled: false, compact_home_enabled: true, payment_enabled: true,
   affiliate_enabled: true, subscription_enabled: true, model_plaza_enabled: true,
@@ -306,7 +306,8 @@ export function response(path: string): unknown {
   if (path === '/admin/glaud') return { enabled: true, approved: 0, pending: 0, total: 0, page: 1, page_size: 20, entries: [] }
   if (path === '/openclaw/lifecycle') return { can_create: true, self_service_enabled: true, hub_name: 'Claw Hub I' }
   if (/\/openclaw\/(instances|catalog|access-requests)$/.test(path)) return empty
-  if (path === '/admin/openclaw/summary') return { total: 0, running: 0, pending: 0, failed: 0 }
+  if (path === '/admin/openclaw/members') return { items: [] }
+    if (path === '/admin/openclaw/summary') return { total: 0, running: 0, pending: 0, failed: 0 }
   if (path === '/admin/ops/dashboard/snapshot-v2') return opsSnapshot
   if (path === '/admin/ops/dashboard/overview') return opsSnapshot.overview
   if (path === '/admin/ops/dashboard/throughput-trend') return opsSnapshot.throughput_trend

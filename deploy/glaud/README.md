@@ -95,6 +95,11 @@ is no additional Glaud password, authenticator prompt or verification timeout.
 The normal AG login and MFA policy remains in effect, and machine credentials
 cannot use these routes.
 
+Glaud is an internal extension of existing AG accounts. It has no public email
+code sign-in route or login-page promotion. ClawHub has a separate mandatory
+approval grant. See [internal extension access](../../docs/fork/EXTENSION-ACCESS.md)
+for both request flows and their backend authorization boundaries.
+
 Any existing AG account may apply. Pending retries preserve their place;
 declined or revoked users may submit a fresh application immediately. A new
 application has a new revision so an old administrator action cannot decide it.

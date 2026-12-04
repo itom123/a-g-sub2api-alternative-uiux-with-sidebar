@@ -53,6 +53,23 @@ type openClawPolicyRequest struct {
 	SelfServiceEnabled bool `json:"self_service_enabled"`
 }
 
+// Feature approval is mandatory for every business route, including reads,
+// gateway credentials and existing instances. Only request/state routes bypass it.
+func (h *OpenClawHandler) RequireFeatureAccess(c *gin.Context) {
+	userID, ok := openClawUserID(c)
+	if !ok {
+		c.Abort()
+		return
+	}
+	if err := h.service.RequireFeatureAccess(c.Request.Context(), userID); err != nil {
+		writeOpenClawError(c, err)
+		c.Abort()
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	c.Next()
+}
+
 func (h *OpenClawHandler) ListInstances(c *gin.Context) {
 	userID, ok := openClawUserID(c)
 	if !ok {
@@ -347,6 +364,16 @@ func (h *OpenClawHandler) AdminReviewAccessRequest(c *gin.Context) {
 		return
 	}
 	response.Success(c, request)
+}
+
+func (h *OpenClawHandler) AdminListAccessMembers(c *gin.Context) {
+	members, err := h.service.ListAccessMembers(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	response.Success(c, gin.H{"items": members})
 }
 
 func (h *OpenClawHandler) AdminGetAccessPolicy(c *gin.Context) {

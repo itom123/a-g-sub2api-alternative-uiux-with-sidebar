@@ -270,23 +270,15 @@ export const useAuthStore = defineStore('auth', () => {
    * @returns Promise resolving to the authenticated user
    * @throws Error if 2FA verification fails
    */
-  async function login2FA(tempToken: string, totpCode: string, emailLogin = false, password?: string): Promise<User> {
+  async function login2FA(tempToken: string, totpCode: string): Promise<User> {
     try {
-      const response = emailLogin
-        ? await authAPI.finishEmailLoginMFA(tempToken, totpCode, password)
-        : await authAPI.login2FA({ temp_token: tempToken, totp_code: totpCode })
+      const response = await authAPI.login2FA({ temp_token: tempToken, totp_code: totpCode })
       setAuthFromResponse(response)
       return user.value!
     } catch (error) {
       clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       throw error
     }
-  }
-
-  async function loginWithEmailCode(email: string, code: string): Promise<LoginResponse> {
-    const result = await authAPI.finishEmailLogin(email, code)
-    if (!isTotp2FARequired(result)) setAuthFromResponse(result)
-    return result
   }
 
   async function loginWithPasskey(proof?: ActionCaptchaRequestProof): Promise<User> {
@@ -512,7 +504,6 @@ export const useAuthStore = defineStore('auth', () => {
     // Actions
     login,
     loginWithPasskey,
-    loginWithEmailCode,
     login2FA,
     register,
     setToken,

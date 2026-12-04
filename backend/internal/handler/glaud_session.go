@@ -1,209 +1,19 @@
 package handler
 
 import (
-	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
-	"fmt"
-	"strings"
-	"time"
-
-	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
-	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 )
 
-// GlaudSessionHandler shares AG's token issuer and account lifecycle. Its email
-// challenges are separate from the ordinary administrator authorization.
-type GlaudSessionHandler struct {
-	grants glaudMembershipReader
-	auth   *AuthHandler
-	users  service.UserRepository
-	mail   glaudLoginMailer
-	cache  service.GlaudSessionCache
-}
-type glaudMembershipReader interface {
-	Workspace(context.Context, int64) (string, error)
-}
-type glaudLoginMailer interface {
-	EnqueueGlaudLoginCode(string, string) error
-}
+// Internal extensions reuse the ordinary AG login and its revocable session.
+// No extension-specific public authentication endpoints are exposed.
+type GlaudSessionHandler struct{ auth *AuthHandler }
 
-func NewGlaudSessionHandler(grants glaudMembershipReader, auth *AuthHandler, users service.UserRepository, mail glaudLoginMailer, cache service.GlaudSessionCache) *GlaudSessionHandler {
-	return &GlaudSessionHandler{grants: grants, auth: auth, users: users, mail: mail, cache: cache}
+func NewGlaudSessionHandler(auth *AuthHandler) *GlaudSessionHandler {
+	return &GlaudSessionHandler{auth: auth}
 }
-
-func ProvideGlaudSessionHandler(grants *service.GlaudService, auth *AuthHandler, users service.UserRepository, mail *service.EmailQueueService, cache service.GlaudSessionCache) *GlaudSessionHandler {
-	return NewGlaudSessionHandler(grants, auth, users, mail, cache)
-}
-
-const glaudCodeTTL = 10 * time.Minute
-
-func (h *GlaudSessionHandler) digest(purpose, value string) string {
-	mac := hmac.New(sha256.New, []byte(h.auth.cfg.JWT.Secret))
-	fmt.Fprintf(mac, "ag:glaud:%s\x00%s", purpose, value)
-	return hex.EncodeToString(mac.Sum(nil))
-}
-
-func (h *GlaudSessionHandler) loginMember(ctx context.Context, email string) *service.User {
-	user, err := h.users.GetByEmail(ctx, email)
-	if err != nil || user == nil || !user.IsActive() || user.DeletedAt != nil || (user.IsAdmin() && !user.TotpEnabled) || !strings.EqualFold(user.Email, email) {
-		return nil
-	}
-	if _, err = h.grants.Workspace(ctx, user.ID); err != nil || h.auth.ensureBackendModeAllowsUser(ctx, user) != nil {
-		return nil
-	}
-	return user
-}
-
-func (h *GlaudSessionHandler) codeDigest(user *service.User, code string) string {
-	return h.digest("login", fmt.Sprintf("%d\x00%s\x00%s\x00%s", user.ID, strings.ToLower(user.Email), user.PasswordHash, code))
-}
-
-func (h *GlaudSessionHandler) StartLogin(c *gin.Context) {
-	var req SendVerifyCodeRequest
-	if !service.GlaudEnabled() {
-		response.NotFound(c, "Email sign-in unavailable")
-		return
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "Enter a valid email address")
-		return
-	}
-	ctx := c.Request.Context()
-	if err := h.auth.authService.VerifyCaptcha(ctx, captchaProof(req.TurnstileToken, req.TencentCaptchaTicket, req.TencentCaptchaRandstr), ip.GetClientIP(c)); err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	key := "glaud:login:" + h.digest("address", email)
-	fresh, err := h.cache.Claim(ctx, key+":cooldown", time.Minute)
-	if err != nil {
-		response.Error(c, 503, "Email sign-in unavailable")
-		return
-	}
-	if fresh {
-		if user := h.loginMember(ctx, email); user != nil {
-			code, err := service.GenerateEmailCode()
-			if err != nil {
-				response.Error(c, 503, "Email sign-in unavailable")
-				return
-			}
-			if err = h.cache.StoreCode(ctx, key, h.codeDigest(user, code), glaudCodeTTL); err != nil {
-				response.Error(c, 503, "Email sign-in unavailable")
-				return
-			}
-			if err = h.mail.EnqueueGlaudLoginCode(user.Email, code); err != nil {
-				// Clear this challenge only if it still belongs to this send.
-				_, _ = h.cache.ConsumeCode(ctx, key, h.codeDigest(user, code))
-				response.Error(c, 503, "Email sign-in unavailable")
-				return
-			}
-		}
-	}
-	response.Success(c, gin.H{"countdown": 60})
-}
-
-func (h *GlaudSessionHandler) FinishLogin(c *gin.Context) {
-	if !service.GlaudEnabled() {
-		response.NotFound(c, "Email sign-in unavailable")
-		return
-	}
-	var req struct {
-		Email string `json:"email" binding:"required,email,max=254"`
-		Code  string `json:"code" binding:"required,len=6,numeric"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "Enter the six-digit email code")
-		return
-	}
-	ctx := c.Request.Context()
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	user := h.loginMember(ctx, email)
-	if user == nil {
-		response.Unauthorized(c, "Invalid or expired email code")
-		return
-	}
-	key := "glaud:login:" + h.digest("address", email)
-	ok, err := h.cache.ConsumeCode(ctx, key, h.codeDigest(user, req.Code))
-	if err != nil {
-		response.Error(c, 503, "Email sign-in unavailable")
-		return
-	}
-	if !ok {
-		response.Unauthorized(c, "Invalid or expired email code")
-		return
-	}
-	if user.TotpEnabled {
-		if user.TotpSecretEncrypted == nil {
-			response.Error(c, 503, "Authenticator verification unavailable")
-			return
-		}
-		token := uuid.NewString()
-		if err := h.cache.Set(ctx, "glaud:login-mfa:"+token, email+"\n"+h.codeDigest(user, "mfa:"+*user.TotpSecretEncrypted), 5*time.Minute); err != nil {
-			response.Error(c, 503, "Authenticator verification unavailable")
-			return
-		}
-		response.Success(c, TotpLoginResponse{Requires2FA: true, RequiresPassword: user.IsAdmin(), TempToken: token, UserEmailMasked: service.MaskEmail(user.Email)})
-		return
-	}
-	h.issueMemberSession(c, user)
-}
-
-func (h *GlaudSessionHandler) FinishLoginMFA(c *gin.Context) {
-	if !service.GlaudEnabled() {
-		response.NotFound(c, "Email sign-in unavailable")
-		return
-	}
-	var req struct {
-		Login2FARequest
-		Password string `json:"password" binding:"max=256"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil || len(req.TempToken) != 36 {
-		response.BadRequest(c, "Invalid challenge")
-		return
-	}
-	ctx := c.Request.Context()
-	key := "glaud:login-mfa:" + req.TempToken
-	value, err := h.cache.Get(ctx, key)
-	email, binding, found := strings.Cut(value, "\n")
-	if err != nil || !found || email == "" {
-		response.Unauthorized(c, "Invalid or expired challenge")
-		return
-	}
-	user := h.loginMember(ctx, email)
-	if user == nil || !user.TotpEnabled || user.TotpSecretEncrypted == nil || !hmac.Equal([]byte(binding), []byte(h.codeDigest(user, "mfa:"+*user.TotpSecretEncrypted))) {
-		response.Unauthorized(c, "Invalid or expired challenge")
-		return
-	}
-	if user.IsAdmin() && !h.verifyAdminPassword(c, user, req.Password) {
-		return
-	}
-	if err = h.auth.totpService.VerifyCode(ctx, user.ID, req.TotpCode); err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	if consumed, err := h.cache.Consume(ctx, key); err != nil || consumed != value {
-		response.Unauthorized(c, "Challenge expired")
-		return
-	}
-	h.issueMemberSession(c, user)
-}
-
-func (h *GlaudSessionHandler) issueMemberSession(c *gin.Context, user *service.User) {
-	ctx := c.Request.Context()
-	pair, err := h.auth.authService.GenerateTokenPair(ctx, user, "")
-	if err != nil {
-		response.Error(c, 503, "Session service unavailable")
-		return
-	}
-	h.auth.authService.RecordSuccessfulLogin(ctx, user.ID)
-	response.Success(c, AuthResponse{AccessToken: pair.AccessToken, RefreshToken: pair.RefreshToken, ExpiresIn: pair.ExpiresIn, TokenType: "Bearer", User: dto.UserFromService(user)})
+func ProvideGlaudSessionHandler(auth *AuthHandler) *GlaudSessionHandler {
+	return NewGlaudSessionHandler(auth)
 }
 
 func (h *GlaudSessionHandler) RequireBrowserSession(c *gin.Context) {
@@ -223,23 +33,4 @@ func (h *GlaudSessionHandler) RequireBrowserSession(c *gin.Context) {
 		return
 	}
 	c.Next()
-}
-
-func (h *GlaudSessionHandler) verifyAdminPassword(c *gin.Context, user *service.User, password string) bool {
-	ctx := c.Request.Context()
-	attempts := fmt.Sprintf("glaud:admin-attempts:%d", user.ID)
-	n, err := h.cache.Attempts(ctx, attempts)
-	if err != nil {
-		response.Error(c, 503, "Verification unavailable")
-		return false
-	}
-	if n > 8 {
-		response.Error(c, 429, "Too many attempts. Try again in five minutes.")
-		return false
-	}
-	if !user.CheckPassword(password) {
-		response.Forbidden(c, "Verification failed")
-		return false
-	}
-	return true
 }

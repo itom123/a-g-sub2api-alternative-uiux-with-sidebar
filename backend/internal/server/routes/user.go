@@ -110,9 +110,13 @@ func RegisterUserRoutes(
 		// its query by the authenticated user; no tenant path or credential is
 		// accepted from the browser.
 		openClaw := authenticated.Group("/openclaw")
+		if h.GlaudSession != nil {
+			openClaw.Use(h.GlaudSession.RequireBrowserSession)
+		}
 		{
 			openClaw.GET("/lifecycle", h.OpenClaw.Lifecycle)
 			openClaw.POST("/access-requests", h.OpenClaw.CreateAccessRequest)
+			openClaw.Use(h.OpenClaw.RequireFeatureAccess)
 			openClaw.GET("/dashboard", h.OpenClaw.Dashboard)
 			openClaw.GET("/catalog", h.OpenClaw.ListConnectionKinds)
 			openClaw.GET("/instances", h.OpenClaw.ListInstances)

@@ -69,17 +69,27 @@
                   <div v-else class="text-xs text-gray-500">No API calls yet</div>
                 </td>
                 <td data-label="Deletion" class="whitespace-nowrap px-4 py-4 text-xs text-gray-500">{{ item.deletion_scheduled_at ? `Queued for ${formatDate(item.deletion_scheduled_at)}` : '—' }}</td>
-                <td data-label="Action" class="whitespace-nowrap px-4 py-4 text-right"><div class="flex justify-end gap-2"><button class="btn btn-secondary btn-sm" :disabled="reconcileBusy === item.id" @click="reconcile(item)">{{ reconcileBusy === item.id ? 'Repairing…' : 'Repair OpenClaw binding' }}</button><button class="btn btn-secondary btn-sm" :disabled="policyBusy === item.user_id" @click="setSelfService(item.user_id, false)">{{ policyBusy === item.user_id ? 'Saving…' : 'Disable self-service' }}</button><button v-if="!item.deletion_scheduled_at" class="btn btn-danger btn-sm" @click="remove(item)">Queue delete</button><span v-else class="text-xs text-gray-500">Queued</span></div></td>
+                <td data-label="Action" class="whitespace-nowrap px-4 py-4 text-right"><div class="flex justify-end gap-2"><button class="btn btn-secondary btn-sm" :disabled="reconcileBusy === item.id" @click="reconcile(item)">{{ reconcileBusy === item.id ? 'Repairing…' : 'Repair OpenClaw binding' }}</button><button class="btn btn-secondary btn-sm" :disabled="policyBusy === item.user_id" @click="setSelfService(item.user_id, false)">{{ policyBusy === item.user_id ? 'Saving…' : 'Revoke ClawHub access' }}</button><button v-if="!item.deletion_scheduled_at" class="btn btn-danger btn-sm" @click="remove(item)">Queue delete</button><span v-else class="text-xs text-gray-500">Queued</span></div></td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
 
+      <section class="border border-gray-200 p-4 dark:border-dark-700">
+        <h2 class="font-semibold">ClawHub members</h2>
+        <p class="mt-1 mb-4 text-sm">Only approved accounts appear here. Removing access returns the account to the application process.</p>
+        <DataTable :columns="memberColumns" :data="members" row-key="user_id" :loading="loading" :actions-count="1">
+          <template #cell-email="{row}"><div>{{ row.email }}</div><div class="text-xs">{{ row.username }}</div></template>
+          <template #cell-granted_at="{value}">{{ formatDate(value) }}</template>
+          <template #cell-actions="{row}"><button class="btn btn-secondary btn-sm" :disabled="policyBusy === row.user_id" @click="setSelfService(row.user_id,false)">Revoke ClawHub access</button></template>
+        </DataTable>
+      </section>
+
       <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-dark-700 dark:bg-dark-800">
         <div class="border-b border-gray-200 px-4 py-4 dark:border-dark-700">
           <h2 class="font-semibold text-gray-900 dark:text-white">Access requests</h2>
-          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Approve lifecycle access for accounts whose self-service switch is disabled.</p>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Glaud and ClawHub are separate internal features. Approve an application here to grant ClawHub access; new accounts have no access by default.</p>
         </div>
         <div v-if="!requests.length" class="p-8 text-center text-sm text-gray-500">No pending access requests.</div>
         <div v-else class="overflow-x-auto">
@@ -89,7 +99,7 @@
             </thead>
             <tbody class="divide-y divide-gray-100 dark:divide-dark-700">
               <tr v-for="request in requests" :key="request.id" class="text-gray-700 dark:text-gray-200">
-                <td data-label="User" class="whitespace-nowrap px-4 py-4"><div>{{ request.user_email || `User #${request.user_id}` }}</div><button class="mt-1 text-xs text-primary-600 hover:underline" :disabled="policyBusy === request.user_id" @click="setSelfService(request.user_id, true)">{{ policyBusy === request.user_id ? 'Saving…' : 'Enable self-service' }}</button></td>
+                <td data-label="User" class="whitespace-nowrap px-4 py-4"><div>{{ request.user_email || `User #${request.user_id}` }}</div></td>
                 <td data-label="Action" class="whitespace-nowrap px-4 py-4">{{ request.action }}</td>
                 <td data-label="Reason" class="max-w-md px-4 py-4 text-sm">{{ request.reason || '—' }}</td>
                 <td data-label="Created" class="whitespace-nowrap px-4 py-4 text-xs text-gray-500">{{ formatDate(request.created_at) }}</td>
@@ -107,11 +117,14 @@
 import { computed, onMounted, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Select from '@/components/common/Select.vue'
+import DataTable from '@/components/common/DataTable.vue'
 import { cnyCost } from '@/utils/currency'
 import { formatCompactNumber, formatRelativeTime } from '@/utils/format'
-import { deleteAdminOpenClawInstance, listAdminOpenClawAccessRequests, listAdminOpenClawInstances, reconcileAdminOpenClawInstance, reviewAdminOpenClawAccessRequest, setAdminOpenClawAccessPolicy, type OpenClawAccessRequest, type OpenClawAdminConnection, type OpenClawAdminInstance } from '@/api/openclaw'
+import { listAdminOpenClawAccessMembers, type OpenClawAccessMember, deleteAdminOpenClawInstance, listAdminOpenClawAccessRequests, listAdminOpenClawInstances, reconcileAdminOpenClawInstance, reviewAdminOpenClawAccessRequest, setAdminOpenClawAccessPolicy, type OpenClawAccessRequest, type OpenClawAdminConnection, type OpenClawAdminInstance } from '@/api/openclaw'
 
 const items = ref<OpenClawAdminInstance[]>([])
+const members = ref<OpenClawAccessMember[]>([])
+const memberColumns = [{key:'email',label:'AG account'},{key:'granted_at',label:'Approved'},{key:'actions',label:'Actions'}]
 const loading = ref(true)
 const error = ref('')
 const requests = ref<OpenClawAccessRequest[]>([])
@@ -204,9 +217,10 @@ async function load() {
   loading.value = true
   error.value = ''
   try {
-    const [nextItems, nextRequests] = await Promise.all([listAdminOpenClawInstances(), listAdminOpenClawAccessRequests()])
+    const [nextItems, nextRequests, nextMembers] = await Promise.all([listAdminOpenClawInstances(), listAdminOpenClawAccessRequests(), listAdminOpenClawAccessMembers()])
     items.value = nextItems
     requests.value = nextRequests
+    members.value = nextMembers
   } catch (err: any) { error.value = err?.message || 'Fleet could not be loaded.' } finally { loading.value = false }
 }
 
@@ -227,14 +241,14 @@ function formatDate(value: string) { return new Intl.DateTimeFormat(undefined, {
 
 async function decide(request: OpenClawAccessRequest, approved: boolean) {
   decisionBusy.value = request.id
-  try { await reviewAdminOpenClawAccessRequest(request.id, approved); requests.value = requests.value.filter(item => item.id !== request.id) } catch (err: any) { error.value = err?.message || 'Access request could not be reviewed.' } finally { decisionBusy.value = null }
+  try { await reviewAdminOpenClawAccessRequest(request.id, approved); await load() } catch (err: any) { error.value = err?.message || 'Access request could not be reviewed.' } finally { decisionBusy.value = null }
 }
 
 async function setSelfService(userId: number, enabled: boolean) {
   policyBusy.value = userId
   try {
     await setAdminOpenClawAccessPolicy(userId, enabled)
-    if (enabled) requests.value = requests.value.filter(item => item.user_id !== userId)
+    await load()
   } catch (err: any) { error.value = err?.message || 'User policy could not be changed.' } finally { policyBusy.value = null }
 }
 

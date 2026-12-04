@@ -28,7 +28,6 @@
               required
               autofocus
               autocomplete="email"
-              :readonly="emailMode && codeSent"
               :disabled="authActionDisabled"
               class="input pl-11"
               :class="{ 'input-error': errors.email }"
@@ -37,18 +36,8 @@
           </div>
         </div>
 
-        <div v-if="emailLoginEnabled" class="flex gap-3" role="group" :aria-label="t('auth.signIn')">
-          <button type="button" class="btn btn-secondary" :aria-pressed="!emailMode" :disabled="isLoading" @click="switchEmailMode(false)">{{ t('auth.passwordLabel') }}</button>
-          <button type="button" class="btn btn-secondary" :aria-pressed="emailMode" :disabled="isLoading" @click="switchEmailMode(true)">{{ t('auth.memberEmailCode') }}</button>
-        </div>
-        <div v-if="emailMode && codeSent">
-          <label for="login-code" class="input-label">{{ t('auth.emailLoginCode') }}</label>
-          <input id="login-code" v-model.trim="loginCode" type="text" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" class="input" :disabled="isLoading" />
-          <p class="mt-2 text-sm" role="status">{{ t('auth.emailCodeSent') }}</p>
-          <button type="button" class="mt-2 text-sm underline" :disabled="isLoading" @click="switchEmailMode(true)">{{ t('auth.requestNewCode') }}</button>
-        </div>
         <!-- Password Input -->
-        <div v-if="!emailMode">
+        <div>
           <label for="password" class="input-label">
             {{ t('auth.passwordLabel') }}
           </label>
@@ -90,7 +79,7 @@
         </div>
 
         <!-- Turnstile Widget -->
-        <div v-if="captchaEnabled && !(emailMode && codeSent)">
+        <div v-if="captchaEnabled">
           <TurnstileWidget
             ref="turnstileRef"
             :turnstile-enabled="turnstileEnabled"
@@ -111,7 +100,7 @@
         <!-- Submit Button -->
         <button
           type="submit"
-          :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken && !(emailMode && codeSent))"
+          :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)"
           class="btn btn-primary w-full"
         >
           <svg
@@ -135,7 +124,7 @@
             ></path>
           </svg>
           <Icon v-else name="login" size="md" class="mr-2" />
-          {{ emailMode && !codeSent ? t('auth.sendLoginCode') : isLoading ? t('auth.signingIn') : t('auth.signIn') }}
+          {{ isLoading ? t('auth.signingIn') : t('auth.signIn') }}
         </button>
 
         <LoginAgreementPrompt
@@ -226,7 +215,6 @@
     v-if="show2FAModal"
     ref="totpModalRef"
     :temp-token="totpTempToken"
-    :requires-password="totpRequiresPassword"
     :user-email-masked="totpUserEmailMasked"
     @verify="handle2FAVerify"
     @cancel="handle2FACancel"
@@ -250,7 +238,6 @@ import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { useAuthStore, useAppStore } from '@/stores'
 import {
   buildOAuthLoginStartURL,
-  startEmailLogin,
   getPublicSettings,
   isTotp2FARequired,
   isWeChatWebOAuthEnabled,
@@ -280,19 +267,6 @@ const isLoading = ref<boolean>(false)
 const passkeyLoading = ref<boolean>(false)
 const errorMessage = ref<string>('')
 const showPassword = ref<boolean>(false)
-const emailLoginEnabled = ref(false)
-const emailMode = ref(false)
-const codeSent = ref(false)
-const loginCode = ref('')
-
-function switchEmailMode(enabled: boolean) {
-  emailMode.value = enabled
-  codeSent.value = false
-  loginCode.value = ''
-  formData.password = ''
-  errorMessage.value = ''
-  resetCaptchaProof()
-}
 const publicSettingsLoaded = ref<boolean>(false)
 
 // Public settings
@@ -347,7 +321,6 @@ const captchaEnabled = computed(
 
 // 2FA state
 const show2FAModal = ref<boolean>(false)
-const totpRequiresPassword = ref(false)
 const totpTempToken = ref<string>('')
 const totpUserEmailMasked = ref<string>('')
 const totpModalRef = ref<InstanceType<typeof TotpLoginModal> | null>(null)
@@ -409,7 +382,6 @@ onMounted(async () => {
 
   try {
     const settings = await getPublicSettings()
-    emailLoginEnabled.value = settings.glaud_email_login_enabled === true && !settings.backend_mode_enabled
     registrationEnabled.value = settings.registration_enabled === true
     turnstileEnabled.value = settings.turnstile_enabled
     turnstileSiteKey.value = settings.turnstile_site_key || ''
@@ -569,16 +541,16 @@ function validateForm(): boolean {
   }
 
   // Password validation
-  if (!emailMode.value && !formData.password) {
+  if (!formData.password) {
     errors.password = t('auth.passwordRequired')
     isValid = false
-  } else if (!emailMode.value && formData.password.length < 6) {
+  } else if (formData.password.length < 6) {
     errors.password = t('auth.passwordMinLength')
     isValid = false
   }
 
   // Turnstile validation
-  if (turnstileEnabled.value && !turnstileToken.value && !(emailMode.value && codeSent.value)) {
+  if (turnstileEnabled.value && !turnstileToken.value) {
     errors.turnstile = t('auth.completeVerification')
     isValid = false
   }
@@ -597,7 +569,7 @@ async function handleLogin(): Promise<void> {
     return
   }
 
-  if (!(emailMode.value && codeSent.value) && !(await acquireActionProof())) {
+  if (!(await acquireActionProof())) {
     return
   }
 
@@ -609,19 +581,11 @@ async function handleLogin(): Promise<void> {
       tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
       tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined
     }
-    if (emailMode.value && !codeSent.value) {
-      await startEmailLogin(formData.email, proof)
-      codeSent.value = true
-      return
-    }
-    const response = emailMode.value
-      ? await authStore.loginWithEmailCode(formData.email, loginCode.value)
-      : await authStore.login({ email: formData.email, password: formData.password, ...proof })
+    const response = await authStore.login({ email: formData.email, password: formData.password, ...proof })
 
     // Check if 2FA is required
     if (isTotp2FARequired(response)) {
       const totpResponse = response as TotpLoginResponse
-      totpRequiresPassword.value = totpResponse.requires_password === true
       totpTempToken.value = totpResponse.temp_token || ''
       totpUserEmailMasked.value = totpResponse.user_email_masked || ''
       show2FAModal.value = true
@@ -634,7 +598,7 @@ async function handleLogin(): Promise<void> {
     appStore.showSuccess(t('auth.loginSuccess'))
 
     // Redirect to dashboard or intended route
-    const redirectTo = (router.currentRoute.value.query.redirect as string) || (emailMode.value ? '/glaud' : '/dashboard')
+    const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
     await router.push(redirectTo)
   } catch (error: unknown) {
     errorMessage.value = extractI18nErrorMessage(error, t, 'auth.errors', t('auth.loginFailed'))
@@ -730,13 +694,13 @@ async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
 
 // ==================== 2FA Handlers ====================
 
-async function handle2FAVerify(code: string, password?: string): Promise<void> {
+async function handle2FAVerify(code: string): Promise<void> {
   if (totpModalRef.value) {
     totpModalRef.value.setVerifying(true)
   }
 
   try {
-    await authStore.login2FA(totpTempToken.value, code, emailMode.value, password)
+    await authStore.login2FA(totpTempToken.value, code)
 
     // Close modal and show success
     show2FAModal.value = false
@@ -744,7 +708,7 @@ async function handle2FAVerify(code: string, password?: string): Promise<void> {
     appStore.showSuccess(t('auth.loginSuccess'))
 
     // Redirect to dashboard or intended route
-    const redirectTo = (router.currentRoute.value.query.redirect as string) || (emailMode.value ? '/glaud' : '/dashboard')
+    const redirectTo = (router.currentRoute.value.query.redirect as string) || '/dashboard'
     await router.push(redirectTo)
   } catch (error: unknown) {
     const err = error as { message?: string; response?: { data?: { message?: string } } }

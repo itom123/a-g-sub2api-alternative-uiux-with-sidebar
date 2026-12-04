@@ -13,7 +13,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/openclawgateway"
 )
 
-// An existing managed workspace is the entitlement. Its owner, linked billing
+// A current feature grant and an existing managed workspace are required. Its owner, linked billing
 // credential, and billing group must remain active. Managed Claw Hub groups in
 // the deployed system use ordinary metered billing, not user subscriptions.
 func (s *OpenClawService) gatewayTenantOwner(ctx context.Context, tenant string) (int64, error) {
@@ -21,6 +21,7 @@ func (s *OpenClawService) gatewayTenantOwner(ctx context.Context, tenant string)
 	err := s.db.QueryRowContext(ctx, `
 		SELECT i.user_id FROM openclaw_instances i
 		JOIN users u ON u.id = i.user_id AND u.deleted_at IS NULL AND u.status = 'active'
+		JOIN openclaw_user_policy access ON access.user_id = u.id AND access.self_service_enabled
 		JOIN openclaw_api_keys link ON link.instance_id = i.id
 		JOIN api_keys k ON k.id = link.api_key_id AND k.user_id = i.user_id
 		JOIN groups g ON g.id = k.group_id

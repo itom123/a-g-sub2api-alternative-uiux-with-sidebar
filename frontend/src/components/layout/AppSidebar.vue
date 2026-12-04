@@ -187,6 +187,8 @@ import { useDark, useMediaQuery } from '@vueuse/core'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import { glaudAPI } from '@/api/glaud'
+import { getOpenClawLifecycle } from '@/api/openclaw'
 import { useAdminSettingsStore, useAppStore, useAuthStore } from '@/stores'
 import VersionBadge from '@/components/common/VersionBadge.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -338,8 +340,21 @@ const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
+const extensionAccess = ref({glaud:false,clawhub:false})
+let extensionRevision=0
+let extensionTimer: ReturnType<typeof setInterval>
+async function refreshExtensionAccess() {
+  const id=authStore.user?.id,revision=++extensionRevision
+  if(!id){extensionAccess.value={glaud:false,clawhub:false};return}
+  const [glaud,claw]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle()])
+  if(revision!==extensionRevision || authStore.user?.id!==id)return
+  extensionAccess.value={glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
+}
+function extensionLabel(key:string,approved:boolean){return approved ? t(key) : t('glaud.applyForTool',{tool:key === 'glaud.navTitle' ? 'Glaud' : 'ClawHub'})}
+watch(()=>authStore.user?.id,()=>{extensionAccess.value={glaud:false,clawhub:false};void refreshExtensionAccess()},{immediate:true})
+onMounted(()=>{extensionTimer=setInterval(()=>{if(!document.hidden)void refreshExtensionAccess()},30000)})
+onBeforeUnmount(()=>{extensionRevision++;clearInterval(extensionTimer)})
 const flagTelegram = () => telegramAvailable.value
-const flagGlaud = () => appStore.cachedPublicSettings?.glaud_email_login_enabled === true
 
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
 // withDashboard=true 时包含「用量与余额」(/dashboard)；用户端主菜单与管理员的"我的账户"都包含它。
@@ -353,8 +368,8 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   }
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-    { path: '/connections', label: t('nav.openclawWorkspace'), icon: LinkIcon, section: 'tools' },
-    { path: '/glaud', label: t('glaud.navTitle'), icon: GlaudIcon, section: 'tools', featureFlag: flagGlaud },
+    { path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'tools' },
+    { path: '/glaud', label: extensionLabel('glaud.navTitle',extensionAccess.value.glaud), icon: GlaudIcon, section: 'tools' },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'tools' },
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels, section: 'usage' },
@@ -436,7 +451,7 @@ const customMenuItemsForAdmin = computed(() => {
 const adminNavItems = computed((): NavItem[] => {
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
-    { path: '/admin/glaud', label: t('glaud.adminTitle'), icon: GlaudIcon, featureFlag: flagGlaud },
+    { path: '/admin/glaud', label: t('glaud.adminTitle'), icon: GlaudIcon },
     { path: '/admin/openclaw', label: t('nav.openclawFleet'), icon: TenantsIcon },
     { path: '/admin/ops', label: t('nav.ops'), icon: OpsIcon, featureFlag: flagOpsMonitoring },
     { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true },

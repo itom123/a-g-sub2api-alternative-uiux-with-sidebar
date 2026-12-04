@@ -290,3 +290,68 @@ func TestGlaudPostgresUnlimitedMembersAndActionableLists(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "pending", state.Access)
 }
+
+// Use the existing historical policy/request schema without changing a migration
+// checksum. Feature access now fails closed when there is no explicit grant.
+func TestOpenClawPostgresFeatureApproval(t *testing.T) {
+	db := glaudTestDB(t)
+	s := NewOpenClawService(db, nil)
+	ctx := context.Background()
+	_, err := db.Exec(`CREATE TABLE openclaw_instances(id bigint PRIMARY KEY,user_id bigint);`)
+	require.NoError(t, err)
+	migration, err := os.ReadFile("../../migrations/251_openclaw_access_control.sql")
+	require.NoError(t, err)
+	_, err = db.Exec(string(migration))
+	require.NoError(t, err)
+	t.Setenv("OPENCLAW_GATEWAY_ENABLED", "1")
+	t.Setenv("OPENCLAW_GATEWAY_USER_IDS", "2")
+	_, err = db.Exec(`ALTER TABLE openclaw_instances ADD COLUMN tenant_slug text,ADD COLUMN status text,ADD COLUMN deletion_scheduled_at timestamptz;
+        CREATE TABLE groups(id bigint PRIMARY KEY,status text,deleted_at timestamptz);
+        CREATE TABLE api_keys(id bigint PRIMARY KEY,user_id bigint,group_id bigint,status text,deleted_at timestamptz,expires_at timestamptz);
+        CREATE TABLE openclaw_api_keys(instance_id bigint,api_key_id bigint);
+        INSERT INTO groups VALUES(1,'active',NULL);INSERT INTO api_keys VALUES(1,2,1,'active',NULL,NULL);
+        INSERT INTO openclaw_instances(id,user_id,tenant_slug,status) VALUES(10,2,'u2-0123456789ab','running');
+        INSERT INTO openclaw_api_keys VALUES(10,1);`)
+	require.NoError(t, err)
+
+	policy, err := s.GetAccessPolicy(ctx, 2)
+	require.NoError(t, err)
+	require.False(t, policy.SelfServiceEnabled)
+	require.ErrorIs(t, s.RequireFeatureAccess(ctx, 2), ErrOpenClawApprovalRequired)
+	lifecycle, err := s.GetLifecycle(ctx, 2)
+	require.NoError(t, err)
+	require.False(t, lifecycle.CanCreate)
+	require.Nil(t, lifecycle.Instance)
+	first, err := s.CreateAccessRequest(ctx, 2, "create", nil, "please review")
+	require.NoError(t, err)
+	_, err = s.ReviewAccessRequest(ctx, first.ID, 1, false, "")
+	require.NoError(t, err)
+	require.ErrorIs(t, s.RequireFeatureAccess(ctx, 2), ErrOpenClawApprovalRequired)
+	second, err := s.CreateAccessRequest(ctx, 2, "create", nil, "reapplying")
+	require.NoError(t, err)
+	require.NotEqual(t, first.ID, second.ID)
+	_, err = s.ReviewAccessRequest(ctx, second.ID, 1, true, "")
+	require.NoError(t, err)
+	require.NoError(t, s.RequireFeatureAccess(ctx, 2))
+	owner, err := s.gatewayTenantOwner(ctx, "u2-0123456789ab")
+	require.NoError(t, err)
+	require.Equal(t, int64(2), owner)
+
+	members, err := s.ListAccessMembers(ctx)
+	require.NoError(t, err)
+	require.Len(t, members, 1)
+	_, err = s.SetAccessPolicy(ctx, 2, 1, false)
+	require.NoError(t, err)
+	require.ErrorIs(t, s.RequireFeatureAccess(ctx, 2), ErrOpenClawApprovalRequired)
+	require.ErrorIs(t, s.authorizeLifecycleAction(ctx, 2, "create", nil), ErrOpenClawApprovalRequired)
+	_, err = s.gatewayTenantOwner(ctx, "u2-0123456789ab")
+	require.Error(t, err)
+	members, err = s.ListAccessMembers(ctx)
+	require.NoError(t, err)
+	require.Empty(t, members)
+	third, err := s.CreateAccessRequest(ctx, 2, "create", nil, "after removal")
+	require.NoError(t, err)
+	require.NotEqual(t, second.ID, third.ID)
+	_, err = s.ReviewAccessRequest(ctx, second.ID, 1, true, "")
+	require.ErrorIs(t, err, ErrOpenClawRequestNotFound)
+}
