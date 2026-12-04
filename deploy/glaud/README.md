@@ -59,3 +59,30 @@ Run `python3 -B deploy/glaud/test_adapter.py -v` with `PYTHONPATH` containing th
 From `backend/`, run `go test ./internal/handler -run TestGlaudMedia`. The PostgreSQL/adapter integration test also requires a local disposable database in `GLAUD_TEST_DATABASE_URL`, a loopback-forwarded disposable adapter in `GLAUD_TEST_WORKER_URL`, and its temporary key in `GLAUD_TEST_WORKER_KEY`. It creates a unique PostgreSQL schema, applies both migration files, checks raw media routes through the real Go transport, verifies reservation and job metadata, then tests grant enforcement and durable purge receipts.
 
 On 3 December 2026 the isolated UK-02 GPU accepted a 4,981,482-byte generated voice recording in two chunks, completed transcription in 18 seconds, and returned one utterance. The test renamed its speaker, retrieved text, Markdown and DOCX, enforced account isolation and expiry, and purged its temporary workspace. The separate Go-to-worker SSH test read real PostgreSQL receipts and both empty and busy purge states. These exercises used ephemeral ports, keys and synthetic data. Production activation, real owner login and inbox delivery, the public AG upload route, mainland client acceptance and legacy decommissioning require their respective rollout receipts.
+## Production rollout — 4 December 2026
+
+The native Glaud application is live at `https://getag.org/glaud`, which redirects
+into the AG panel. Migrations 901 and 902 were rehearsed on a fresh private
+production-database restore, then applied through the reviewed migration command.
+The controller subsequently completed its normal restored-copy canary and
+activation. Existing account, API-key and subscription counts were preserved.
+
+The dedicated UK-02 adapter, engine, hourly cleanup timer and private AG forward
+are running. The old personal-site pages and APIs are removed, and its legacy
+app, engine and reverse-tunnel intake are disabled. The original personal runner
+and archive remain separate. Deployment no longer requires a personal-site
+checkout: install the bundled AG worker sources above.
+
+A generated 4,992,078-byte recording completed the public AG upload in two chunks,
+real GPU transcription, speaker renaming, and TXT/Markdown/DOCX exports. The
+check verified account isolation, refusal of administrator routes to ordinary
+accounts, immediate access denial after revocation and preserved preferences
+after recording deletion. Its temporary accounts, sessions, recording and worker
+workspaces were removed; both account purges have worker confirmations. These
+were ordinary fixture sessions issued by the application's auth service;
+Turnstile and real-owner authentication were kept enabled. Owner password/TOTP,
+actual inbox delivery and a mainland client remain separate acceptance checks.
+
+The current privately reviewed membership inventory has capacity 10, one linked
+active owner and two inactive legacy identities. Keep future private mappings
+and secrets on the hosts. No real approval mail was sent by the rollout tests.
