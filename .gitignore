@@ -117,6 +117,7 @@ backend/.installed
 # 其他
 # ===================
 tests
+!deploy/glaud/worker/tests/
 !deploy/tests/
 !deploy/tests/**
 !deploy/production/tests/
