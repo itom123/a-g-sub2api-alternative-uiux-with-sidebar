@@ -98,6 +98,7 @@ export default {
   "saveCapacity": "保存名额设置",
   "requests": "申请与成员",
   "filter": "筛选",
+  "currentEntries": "当前申请与成员",
   "all": "全部",
   "emptyEntries": "没有符合条件的申请或成员。",
   "approve": "批准",

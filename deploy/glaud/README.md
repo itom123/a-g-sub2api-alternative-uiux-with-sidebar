@@ -4,9 +4,9 @@ AG owns accounts, access decisions, preferences and PostgreSQL recording receipt
 
 ## Operator prerequisites
 
-See the [membership import and restored-database rehearsal](MEMBERSHIP-IMPORT.md) for identity reconciliation. Use the AG branch containing both fork migrations and rehearse those migrations under the production deployment contract. Set up an isolated pilot workspace with a verified AG owner. Preserve the active and revoked states from the current legacy inventory when preparing any private import. Ordinary GitHub auto-deploy rejects new migration inventories. Keep the legacy service available through owner acceptance and the separately reviewed cutover.
+See the [membership import and restored-database rehearsal](MEMBERSHIP-IMPORT.md) for identity reconciliation. Use the AG branch containing both fork migrations and rehearse those migrations under the production deployment contract. Set up an isolated pilot workspace with a verified AG owner. Preserve the active and revoked states from the current legacy inventory when preparing any private import. Ordinary GitHub auto-deploy rejects new migration inventories. The legacy website integration is retired; preserve its private recordings and original retention timestamps until the reviewed account/data reconciliation is complete.
 
-The supported worker is 64-bit Linux, Python 3.11+ with `fcntl`, systemd user services, and the existing Glaud GPU runner under the worker account's home. Use the worker sources from `itom123/kuschonink.com` at commit `bf3e7fbf6f26a35f8359281cd0f4b43903c7c961`. The UK-02 baseline stage is `db2c86838503d118`. All nine deployed Python modules matched its manifest on 3 December 2026. The adapter imports the existing `app`, `botapi`, `engine`, `glaud_common`, `glaud_export`, `glaud_web`, `glaud_members`, `glaud_access` and `glaud_retention` modules. Keep their entire `services/glaud` tree together.
+The supported worker is 64-bit Linux, Python 3.11+ with `fcntl`, systemd user services, and the existing Glaud GPU runner under the worker account's home. All processing sources, prompts, assets and regression fixtures are bundled in `deploy/glaud/worker/` in this AG repository and ship with the reviewed AG release. The modules were transferred byte-for-byte from the previously tested worker baseline (`db2c86838503d118`); the adapter imports them from `worker/app`. No kuschonink repository clone or website authentication service is required. Only the private AG adapter, engine and retention units below run; do not launch the compatibility module's legacy HTTP server or Telegram polling.
 
 ## Install the UK-02 pilot
 
@@ -22,8 +22,8 @@ dest = Path.home() / '.config/glaud-ag/adapter.env'
 with dest.open('x') as stream:
     stream.write('GLAUD_WORKER_KEY=' + secrets.token_hex(32) + '\n')
 PY
-git clone https://github.com/itom123/kuschonink.com.git "$HOME/glaud-ag/engine-source"
-git -C "$HOME/glaud-ag/engine-source" checkout --detach bf3e7fbf6f26a35f8359281cd0f4b43903c7c961
+install -d -m 700 "$HOME/glaud-ag/worker"
+cp -R "$AG_SOURCE/deploy/glaud/worker/." "$HOME/glaud-ag/worker/"
 install -m 600 "$AG_SOURCE/deploy/glaud/adapter.py" "$HOME/glaud-ag/adapter.py"
 install -m 644 "$AG_SOURCE"/deploy/glaud/systemd/* "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload
@@ -54,7 +54,7 @@ Set `GLAUD_WORKER_URL=http://127.0.0.1:19220` and the protected key in the AG se
 
 ## Repeatable verification
 
-Run `python3 -B deploy/glaud/test_adapter.py -v` with `PYTHONPATH` containing the pinned `services/glaud/app` and `services/glaud/tests` directories. This creates separate temporary workspaces, signs requests, restarts the adapter mid-upload, checks cross-account denial, verifies the three exports and advances the retention clock. For a real GPU pass, set `GLAUD_TEST_GPU=1` and select `MediaTest.test_recording_pipeline`. That test requires `espeak-ng` and `ffmpeg`, and creates then deletes synthetic speech in a temporary directory under the worker account's home.
+Run `python3 -B deploy/glaud/test_adapter.py -v` with `PYTHONPATH` containing the pinned `deploy/glaud/worker/app` and `deploy/glaud/worker/tests` directories. This creates separate temporary workspaces, signs requests, restarts the adapter mid-upload, checks cross-account denial, verifies the three exports and advances the retention clock. For a real GPU pass, set `GLAUD_TEST_GPU=1` and select `MediaTest.test_recording_pipeline`. That test requires `espeak-ng` and `ffmpeg`, and creates then deletes synthetic speech in a temporary directory under the worker account's home.
 
 From `backend/`, run `go test ./internal/handler -run TestGlaudMedia`. The PostgreSQL/adapter integration test also requires a local disposable database in `GLAUD_TEST_DATABASE_URL`, a loopback-forwarded disposable adapter in `GLAUD_TEST_WORKER_URL`, and its temporary key in `GLAUD_TEST_WORKER_KEY`. It creates a unique PostgreSQL schema, applies both migration files, checks raw media routes through the real Go transport, verifies reservation and job metadata, then tests grant enforcement and durable purge receipts.
 

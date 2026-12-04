@@ -33,8 +33,8 @@
             <button class="btn btn-secondary" :disabled="busy" @click="refresh">{{ t('glaud.refresh') }}</button>
           </div>
           <label>{{ t('glaud.filter') }}
-            <select v-model="filter">
-              <option value="all">{{ t('glaud.all') }}</option>
+            <select v-model="filter" :aria-label="t('glaud.filter')">
+              <option value="current">{{ t('glaud.currentEntries') }}</option>
               <option v-for="f in filters" :key="f" :value="f">{{ t('glaud.states.' + f) }}</option>
             </select>
           </label>
@@ -98,8 +98,10 @@ const password = ref('')
 const code = ref('')
 const capacity = ref(3)
 const filters = ['pending', 'approved', 'rejected', 'revoked'] as const
-const filter = ref<string>('all')
-const entries = computed(() => (overview.value?.entries || []).filter(e => filter.value === 'all' || filter.value === e.access))
+const filter = ref<string>('current')
+const entries = computed(() => (overview.value?.entries || []).filter(e => filter.value === 'current'
+  ? e.access === 'pending' || e.access === 'approved'
+  : filter.value === e.access))
 const used = computed(() => (overview.value?.approved || 0) + (overview.value?.reserved || 0))
 const error = ref('')
 const notice = ref('')
