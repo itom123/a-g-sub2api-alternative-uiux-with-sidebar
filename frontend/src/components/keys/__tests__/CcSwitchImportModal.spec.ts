@@ -26,28 +26,36 @@ beforeEach(() => {
 afterEach(() => { mounted.forEach(wrapper => wrapper.unmount()); mounted.length = 0; vi.restoreAllMocks() })
 
 describe('CC Switch import workflow', () => {
-  it('lets users select Desktop, an existing route, primary and role models, and previews the exact handoff', async () => {
+  it('lets users select Desktop, an existing route and primary model without upstream default reordering', async () => {
     const wrapper = render()
     await flushPromises()
     await wrapper.get('[data-testid="ccs-client"]').setValue('claude-desktop')
     await wrapper.get('[data-testid="ccs-route"]').setValue('https://jp.example/api')
+    await flushPromises()
     await wrapper.get('[data-testid="ccs-model"]').setValue('claude-fable-test')
-    await wrapper.get('[data-testid="ccs-role-opus"]').setValue('claude-opus-test')
+    expect(wrapper.find('[data-testid="ccs-role-opus"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="ccs-preview"]').text()).toContain('https://jp.example/api')
     expect(wrapper.get('[data-testid="ccs-preview"]').text()).toContain('claude-fable-test')
     expect(wrapper.get('[data-testid="ccs-desktop-note"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('sk-private-secret-1')
     expect(wrapper.get('[data-testid="ccs-model"]').text()).not.toContain('non-claude-model')
     await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
-    expect(mocks.key).toHaveBeenCalledTimes(2)
-    expect(mocks.models).toHaveBeenCalledTimes(2)
+    expect(mocks.key).toHaveBeenCalledTimes(3)
+    expect(mocks.models).toHaveBeenCalledTimes(3)
+    expect(mocks.models).toHaveBeenLastCalledWith(key().key, 'anthropic', 'https://jp.example/api', expect.anything())
     const params = new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams
     expect(params.get('app')).toBe('claude-desktop')
     expect(params.get('endpoint')).toBe('https://jp.example/api')
     expect(params.get('model')).toBe('claude-fable-test')
-    expect(params.get('opusModel')).toBe('claude-opus-test')
+    expect(params.has('opusModel')).toBe(false)
     expect(params.get('apiKey')).toBe(key().key)
     expect(params.get('enabled')).toBe('false')
+  })
+  it('retains optional role mappings for Claude Code', async () => {
+    const wrapper = render(); await flushPromises()
+    await wrapper.get('[data-testid="ccs-role-opus"]').setValue('claude-opus-test')
+    await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
+    expect(new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams.get('opusModel')).toBe('claude-opus-test')
   })
   it.each(['route', 'group', 'model', 'permission'])('blocks a changed %s policy before exporting credentials', async condition => {
     const wrapper = render(); await flushPromises()

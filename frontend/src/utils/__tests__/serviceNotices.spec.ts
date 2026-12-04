@@ -43,6 +43,9 @@ describe('personalized service notice policy', () => {
     const server = (resetsAt: string) => [{ subscription, progress: { id: 1, weekly: { window_start: subscription.weekly_window_start, used_usd: 80, resets_at: resetsAt } } }] as SubscriptionProgressInfo[]
     expect(quotaServiceNotices([subscription], server('2026-12-08T00:00:00Z'), now, now)[0].resetsAt).toBe('2026-12-08T00:00:00Z')
     expect(quotaServiceNotices([subscription], server('2026-12-03T00:00:00Z'), now, now)).toEqual([])
+    const concurrent = server('2026-12-03T00:00:00Z')
+    concurrent[0].progress.weekly!.used_usd = 81
+    expect(quotaServiceNotices([subscription], concurrent, now, now)).toEqual([])
     expect(quotaServiceNotices([subscription], server('2027-02-01T00:00:00Z'), now, now)[0].resetsAt).toBeNull()
   })
   it('requires a positive recent charge belonging to this account, without claiming its billing reason', () => {

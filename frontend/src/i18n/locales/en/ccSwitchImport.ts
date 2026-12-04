@@ -1,4 +1,5 @@
 export default {
+  compositeNote: 'Automatic import for this composite group uses its verified Codex model catalog. Use the manual setup guide for other applications.',
   title: 'Import into CC Switch', description: 'Choose the application, configured route and a model available to this key.',
   client: 'Application', route: 'Region / route', model: 'Default model', chooseModel: 'Choose a model', defaultRoute: 'Default route',
   clients: { claude: 'Claude Code', 'claude-desktop': 'Claude Desktop (third-party inference)', codex: 'Codex', gemini: 'Gemini CLI', grokbuild: 'Grok Build' },
@@ -11,7 +12,7 @@ export default {
   inheritModel: 'Leave role unspecified', preview: 'Import preview', refresh: 'Refresh models', import: 'Open CC Switch',
   keyUnavailable: 'This key is inactive, expired, masked or has no verified group. Refresh the key before importing.',
   discoveryError: 'Could not verify the key’s models. Refresh to retry; automatic import stays disabled.',
-  policyChanged: 'The key, route or model policy changed. Refresh the catalog and review your choices again.',
+  policyChanged: 'The key, route or model policy changed. Reload the page and review your choices again.',
   importError: 'Could not recheck or open the import. Retry, and ensure a supported CC Switch version is installed.',
   handoff: 'Import link opened. Review and confirm in CC Switch; client configuration and connectivity still need verification.'
 }

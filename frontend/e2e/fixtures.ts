@@ -336,8 +336,8 @@ export function response(path: string): unknown {
   return empty
 }
 
-export async function prepare(page: Page, theme: 'light' | 'dark', authenticated = true, role: 'user' | 'admin' = 'user', locale: 'en' | 'zh' = 'en', subscriptions: UserSubscription[] = []) {
-  const currentUser = { ...user, role }
+export async function prepare(page: Page, theme: 'light' | 'dark', authenticated = true, role: 'user' | 'admin' = 'user', locale: 'en' | 'zh' = 'en', subscriptions: UserSubscription[] = [], profileOverrides: Record<string, unknown> = {}) {
+  const currentUser = { ...user, ...profileOverrides, role }
   await page.addInitScript(({ theme, authenticated, user, settings, locale }) => {
     // Init scripts can run while the document is still an about:blank-like shell.
     // Never dereference the DOM or storage until the relevant host is available.

@@ -41,9 +41,10 @@ export function quotaServiceNotices(subscriptions: UserSubscription[], progress:
     if (weekly.state !== 'finite' || weekly.usagePercentage! < QUOTA_NOTICE_PERCENT) return []
     const server = progress.find(item => item.subscription.id === subscription.id)?.progress.weekly
     const resetTime = server?.resets_at ? Date.parse(server.resets_at) : NaN
-    const resetMatches = server?.window_start === subscription.weekly_window_start && server?.used_usd === weekly.used
+    const sameWindow = Boolean(subscription.weekly_window_start) && server?.window_start === subscription.weekly_window_start
+    const resetMatches = sameWindow && server?.used_usd === weekly.used
     // A crossed reset is unknown until the normalized /active snapshot is refreshed.
-    if (resetMatches && Number.isFinite(resetTime) && resetTime <= now) return []
+    if (sameWindow && Number.isFinite(resetTime) && resetTime <= now) return []
     const expires = subscription.expires_at ? Date.parse(subscription.expires_at) : Infinity
     return [{ id: subscription.id, groupId: subscription.group_id, name: subscription.group?.name || '',
       percentage: Math.round(weekly.usagePercentage!), remaining: weekly.remaining!, exhausted: weekly.remaining === 0,

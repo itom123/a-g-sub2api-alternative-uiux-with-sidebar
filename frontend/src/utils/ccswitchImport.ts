@@ -1,6 +1,5 @@
 import type { Group, GroupPlatform, PublicSettings } from '@/types'
 import { getPlatformSpec } from '@/constants/platformCatalog'
-import { buildGatewayUrl } from '@/api/url'
 import { buildCodexApiKeyAuthConfig } from '@/utils/codexAuthConfig'
 
 export type CcSwitchClientType = 'claude' | 'claude-desktop' | 'codex' | 'gemini' | 'grokbuild'
@@ -53,6 +52,8 @@ export function ccSwitchClients(group: Pick<Group, 'platform' | 'claude_code_onl
   if (group.platform === 'antigravity') return group.claude_code_only ? ['claude'] : ['claude', 'claude-desktop', 'gemini']
   if (group.platform === 'gemini') return ['gemini']
   if (group.platform === 'grok') return ['grokbuild']
+  // The authenticated Codex manifest resolves composite Responses routes server-side.
+  if (group.platform === 'composite') return ['codex']
   if (getPlatformSpec(group.platform)?.gateway === 'openai') return ['codex']
   return [] // Composite per-model protocol is not exposed by the current user API.
 }
@@ -65,23 +66,29 @@ export function ccSwitchModelsForClient(models: string[], platform: GroupPlatfor
   return models
 }
 
-export function parseCcSwitchModels(payload: unknown): string[] {
-  const data = payload && typeof payload === 'object' ? (payload as { data?: unknown }).data : null
+export function parseCcSwitchModels(payload: unknown, codexManifest = false): string[] {
+  const data = payload && typeof payload === 'object'
+    ? codexManifest ? (payload as { models?: unknown }).models : (payload as { data?: unknown }).data : null
   if (!Array.isArray(data)) throw new Error('Invalid model catalog')
   return [...new Set(data.flatMap(entry => {
-    const id = entry && typeof entry === 'object' ? (entry as { id?: unknown }).id : null
+    const id = entry && typeof entry === 'object' ? codexManifest ? (entry as { slug?: unknown }).slug : (entry as { id?: unknown }).id : null
     return typeof id === 'string' && id.trim() && !/[\s*]/.test(id) && !Array.from(id).some(char => char.charCodeAt(0) < 32) && id !== '__other__' ? [id] : []
   }))]
 }
 
-/** Same authenticated gateway as the portal; never substitute a public pricing catalog. */
-export async function fetchCcSwitchModels(apiKey: string, platform: GroupPlatform, signal: AbortSignal): Promise<string[]> {
-  const path = platform === 'antigravity' ? '/antigravity/v1/models' : '/v1/models'
-  const response = await fetch(buildGatewayUrl(path), {
+/** Query the selected configured route, including its prefix; never use a public price catalog. */
+export async function fetchCcSwitchModels(apiKey: string, platform: GroupPlatform, baseUrl: string, signal: AbortSignal): Promise<string[]> {
+  const route = normalizeCcSwitchRoute(baseUrl)
+  if (!route) throw new Error('Invalid model discovery route')
+  let endpoint = route.replace(/\/v1$/, '')
+  if (platform === 'antigravity' && !endpoint.endsWith('/antigravity')) endpoint += '/antigravity'
+  endpoint += '/v1/models'
+  if (platform === 'composite') endpoint += '?client_version=ccswitch-import'
+  const response = await fetch(endpoint, {
     headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', credentials: 'omit', redirect: 'error', signal
   })
   if (!response.ok) throw new Error('Model discovery unavailable')
-  return parseCcSwitchModels(await response.json())
+  return parseCcSwitchModels(await response.json(), platform === 'composite')
 }
 
 export const CC_SWITCH_USAGE_SCRIPT = `({
@@ -115,6 +122,7 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
   if (!ccSwitchClients({ platform: input.platform, claude_code_only: false }).includes(input.clientType)) throw new Error('Unsupported client protocol')
   const eligible = ccSwitchModelsForClient(input.allowedModels, input.platform, input.clientType)
   const roles = Object.entries(input.roleModels || {}).filter(([, value]) => value)
+  if (input.clientType === 'claude-desktop' && roles.length) throw new Error('Desktop roles are not supported')
   if (!eligible.includes(input.model) || roles.some(([, model]) => !eligible.includes(model!))) throw new Error('Model no longer eligible')
   const config = resolveCcSwitchImportConfig(input.platform, input.clientType, input.baseUrl, input.model)
   const entries: [string, string][] = [

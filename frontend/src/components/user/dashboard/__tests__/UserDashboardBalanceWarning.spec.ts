@@ -77,4 +77,24 @@ describe('personal account service warnings', () => {
     expect(wrapper.get('[data-testid="service-notices-unavailable"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="wallet-evidence"]').exists()).toBe(false)
   })
+  it('finds an earlier positive wallet charge behind the newest zero-cost row', async () => {
+    mocks.usage.mockResolvedValue({ items: [
+      { id: 2, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 0, created_at: new Date().toISOString() },
+      { id: 1, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 2, created_at: new Date(Date.now() - 60_000).toISOString(), group_id: 5 }
+    ] })
+    const wrapper = render(); await flushPromises()
+    expect(wrapper.get('[data-testid="wallet-evidence"]').text()).toContain('serviceNotices.walletCharge')
+    expect(mocks.usage).toHaveBeenCalledWith(expect.objectContaining({ page_size: 100 }), expect.anything())
+  })
+  it('continues past a full zero-cost page and reports an incomplete bounded scan honestly', async () => {
+    const zeros = Array.from({ length: 100 }, (_, id) => ({ id, user_id: 7, billing_type: 0, subscription_id: null, actual_cost: 0, created_at: new Date().toISOString() }))
+    mocks.usage.mockResolvedValueOnce({ items: zeros }).mockResolvedValueOnce({ items: [{ ...zeros[0], actual_cost: 2 }] })
+    const wrapper = render(); await flushPromises()
+    expect(wrapper.find('[data-testid="wallet-evidence"]').exists()).toBe(true)
+    expect(mocks.usage).toHaveBeenNthCalledWith(2, expect.objectContaining({ page: 2 }), expect.anything())
+    mocks.usage.mockResolvedValue({ items: zeros })
+    await wrapper.setProps({ profile: user({ id: 8 }) }); await flushPromises()
+    expect(wrapper.find('[data-testid="wallet-evidence"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="service-notices-unavailable"]').exists()).toBe(true)
+  })
 })

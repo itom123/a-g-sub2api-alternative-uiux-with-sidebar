@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { CC_SWITCH_USAGE_SCRIPT, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchModelsForClient, configuredCcSwitchRoutes, isClaudeDesktopModel, normalizeCcSwitchRoute, parseCcSwitchModels } from '@/utils/ccswitchImport'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CC_SWITCH_USAGE_SCRIPT, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchModelsForClient, configuredCcSwitchRoutes, fetchCcSwitchModels, isClaudeDesktopModel, normalizeCcSwitchRoute, parseCcSwitchModels } from '@/utils/ccswitchImport'
 
 const base = { baseUrl: 'https://api.example.com', platform: 'openai', clientType: 'codex' as const, providerName: 'AG', apiKey: 'sk-test', model: 'permitted-model', allowedModels: ['permitted-model'] }
 const params = (input = base) => new URL(buildCcSwitchImportDeeplink(input)).searchParams
@@ -35,7 +35,7 @@ describe('CC Switch credential routing and model policy', () => {
   it.each(['http://example.com', 'https://user:secret@example.com', 'https://example.com/?key=x', 'https://example.com/#secret', '/relative', 'javascript:alert(1)'])('rejects unsafe endpoint %s', value => expect(normalizeCcSwitchRoute(value)).toBeNull())
   it('rejects unknown group protocols and does not default them to Claude', () => {
     expect(ccSwitchClients(null)).toEqual([])
-    expect(ccSwitchClients({ platform: 'composite', claude_code_only: false })).toEqual([])
+    expect(ccSwitchClients({ platform: 'composite', claude_code_only: false })).toEqual(['codex'])
     expect(ccSwitchClients({ platform: 'anthropic', claude_code_only: true })).toEqual(['claude'])
   })
   it('blocks removed models and role overrides absent from the key catalog', () => {
@@ -57,8 +57,31 @@ describe('CC Switch credential routing and model policy', () => {
     expect(parseCcSwitchModels({ data: [{ id: 'allowed' }, { id: 'allowed' }, { id: 'wild*' }, { id: '__other__' }, { id: 'bad model' }] })).toEqual(['allowed'])
     expect(() => parseCcSwitchModels({ models: ['x'] })).toThrow()
   })
+  it('rejects Desktop role parameters that upstream sorts into a different default model', () => {
+    expect(() => buildCcSwitchImportDeeplink({ ...base, platform: 'anthropic', clientType: 'claude-desktop', model: 'claude-opus-test', allowedModels: ['claude-opus-test', 'claude-sonnet-test'], roleModels: { sonnet: 'claude-sonnet-test' } })).toThrow('Desktop roles')
+  })
   it('excludes dedicated media endpoints from chat/code model choices', () => {
     expect(ccSwitchModelsForClient(['gpt-test', 'gpt-image-2', 'grok-imagine-video', 'gemini-flash-image', 'text-embedding-3', 'gpt-audio'], 'openai', 'codex')).toEqual(['gpt-test'])
+  })
+})
+
+describe('selected-route model discovery', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it.each([
+    ['anthropic', 'https://jp.example/gateway/v1/', 'https://jp.example/gateway/v1/models'],
+    ['antigravity', 'https://sg.example/prefix/antigravity', 'https://sg.example/prefix/antigravity/v1/models']
+  ])('queries the selected %s gateway including its prefix', async (platform, route, expected) => {
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [{ id: 'authorized' }] }) })
+    vi.stubGlobal('fetch', fetcher)
+    expect(await fetchCcSwitchModels('sk-test', platform, route, new AbortController().signal)).toEqual(['authorized'])
+    expect(fetcher).toHaveBeenCalledWith(expected, expect.objectContaining({ redirect: 'error', credentials: 'omit' }))
+  })
+  it('uses the scoped Codex manifest for composite groups, rather than guessing a protocol', async () => {
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ models: [{ slug: 'permitted-response-model' }] }) })
+    vi.stubGlobal('fetch', fetcher)
+    expect(await fetchCcSwitchModels('sk-test', 'composite', 'https://uk.example/prefix', new AbortController().signal)).toEqual(['permitted-response-model'])
+    expect(fetcher).toHaveBeenCalledWith('https://uk.example/prefix/v1/models?client_version=ccswitch-import', expect.anything())
+    expect(() => parseCcSwitchModels({ data: [{ id: 'ambiguous' }] }, true)).toThrow('Invalid model catalog')
   })
 })
 

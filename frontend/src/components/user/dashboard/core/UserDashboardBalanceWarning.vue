@@ -95,6 +95,22 @@ async function topUp() {
   const path = accountTopUpPath(appStore.cachedPublicSettings)
   try { await router.push(path) } catch { if (path !== '/redeem') await router.push('/redeem') }
 }
+async function fetchWalletEvidence(signal: AbortSignal) {
+  const accountId = props.profile.id
+  const checkedAt = now.value
+  for (let page = 1; page <= 5; page++) {
+    // Use absolute row timestamps for the rolling 24h bound, not calendar-day filters
+    // interpreted in a browser timezone by the shared API interceptor.
+    const result = await usageAPI.query({ page, page_size: 100, billing_type: 0,
+      sort_by: 'created_at', sort_order: 'desc' }, { signal })
+    const rows = result.items
+    const charge = recentWalletCharge(rows, accountId, checkedAt)
+    if (charge) return { rows: [charge], complete: true }
+    if (rows.length < 100 || rows.some(row => Date.parse(row.created_at) < checkedAt - 24 * 60 * 60_000)) return { rows: [], complete: true }
+  }
+  // A bounded scan cannot establish absence of spending beyond its checked pages.
+  return { rows: [], complete: false }
+}
 async function refreshEvidence() {
   const request = ++generation
   const id = props.profile.id
@@ -102,14 +118,13 @@ async function refreshEvidence() {
   controller?.abort(); controller = new AbortController()
   const signal = controller.signal
   const results = await Promise.allSettled([
-    // Latest wallet row in retained logs; recentWalletCharge bounds the notice to the past 24h.
-    usageAPI.query({ page: 1, page_size: 1, billing_type: 0, sort_by: 'created_at', sort_order: 'desc' }, { signal }),
+    fetchWalletEvidence(signal),
     subscriptionEnabled.value ? subscriptionsAPI.getSubscriptionsProgress({ signal }) : Promise.resolve([])
   ])
   if (request !== generation || id !== props.profile.id) return
-  walletRows.value = results[0].status === 'fulfilled' ? results[0].value.items : []
+  walletRows.value = results[0].status === 'fulfilled' ? results[0].value.rows : []
   progress.value = results[1].status === 'fulfilled' ? results[1].value : []
-  evidenceUnavailable.value = results.some(result => result.status === 'rejected')
+  evidenceUnavailable.value = results.some(result => result.status === 'rejected') || results[0].status === 'fulfilled' && !results[0].value.complete
 }
 watch(() => props.profile.id, () => {
   walletRows.value = []; progress.value = []; evidenceUnavailable.value = false

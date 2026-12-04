@@ -9,6 +9,7 @@
         </select>
       </label>
       <p v-if="!clients.length" role="status">{{ t('ccSwitchImport.unsupported') }}</p>
+      <p v-if="verifiedKey?.group?.platform === 'composite'" class="text-xs">{{ t('ccSwitchImport.compositeNote') }}</p>
       <p v-if="client === 'claude-desktop'" class="text-sm" data-testid="ccs-desktop-note">{{ t('ccSwitchImport.desktopNote') }}</p>
       <label class="block text-sm">{{ t('ccSwitchImport.route') }}
         <select v-model="route" class="input mt-1" data-testid="ccs-route" :disabled="busy">
@@ -26,7 +27,7 @@
       <p v-if="loading" role="status">{{ t('ccSwitchImport.loading') }}</p>
       <p v-else-if="!eligibleModels.length && !error" role="status">{{ t('ccSwitchImport.noModels') }}</p>
       <p class="text-xs">{{ t('ccSwitchImport.catalogNote') }}</p>
-      <details v-if="client === 'claude' || client === 'claude-desktop'">
+      <details v-if="client === 'claude'">
         <summary class="cursor-pointer text-sm">{{ t('ccSwitchImport.roles') }}</summary>
         <p class="mt-2 text-xs">{{ t('ccSwitchImport.rolesNote') }}</p>
         <label v-for="role in CLAUDE_MODEL_ROLES" :key="role" class="mt-2 block text-sm">{{ role }}
@@ -93,6 +94,7 @@ watch(eligibleModels, choices => {
   if (!choices.includes(model.value)) model.value = choices[0] || ''
   for (const role of CLAUDE_MODEL_ROLES) if (!choices.includes(roleModels[role])) roleModels[role] = ''
 })
+watch(client, value => { if (value === 'claude-desktop') for (const role of CLAUDE_MODEL_ROLES) roleModels[role] = '' })
 watch(routes, choices => { if (!choices.some(option => option.endpoint === route.value)) route.value = choices[0]?.endpoint || '' })
 async function loadModels() {
   const row = props.apiKey
@@ -100,6 +102,8 @@ async function loadModels() {
   controller?.abort()
   models.value = []; verifiedKey.value = null; error.value = ''
   if (!row) { loading.value = false; return }
+  if (!selectedRoute.value) { loading.value = false; error.value = 'noRoutes'; return }
+  const chosenRoute = route.value
   loading.value = true
   const requestController = new AbortController()
   controller = requestController
@@ -110,11 +114,12 @@ async function loadModels() {
     if (!usableKey(key)) { error.value = 'keyUnavailable'; return }
     verifiedKey.value = key
     if (!clients.value.includes(client.value)) client.value = clients.value[0] || 'claude'
-    const list = await fetchCcSwitchModels(key.key, key.group!.platform, requestController.signal)
+    const list = await fetchCcSwitchModels(key.key, key.group!.platform, chosenRoute, requestController.signal)
     if (request === generation) models.value = list
   } catch { if (request === generation) error.value = 'discoveryError' }
   finally { clearTimeout(timer); if (request === generation) loading.value = false }
 }
+watch(route, () => { if (verifiedKey.value) void loadModels() })
 watch(() => props.apiKey, () => {
   model.value = ''; for (const role of CLAUDE_MODEL_ROLES) roleModels[role] = ''
   route.value = routes.value[0]?.endpoint || ''
@@ -136,7 +141,7 @@ async function importProvider() {
       error.value = 'policyChanged'; models.value = []; return
     }
     if (!configuredCcSwitchRoutes(settings, '').some(option => option.endpoint === chosen.route)) { error.value = 'policyChanged'; return }
-    const currentModels = await fetchCcSwitchModels(key.key, key.group!.platform, signal)
+    const currentModels = await fetchCcSwitchModels(key.key, key.group!.platform, chosen.route, signal)
     if (request !== generation) return
     const eligible = ccSwitchModelsForClient(currentModels, key.group!.platform, chosen.client)
     if (!eligible.includes(chosen.model) || Object.values(chosen.roles).some(value => value && !eligible.includes(value))) {
