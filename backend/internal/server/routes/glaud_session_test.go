@@ -14,7 +14,6 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/repository"
-	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/gin-gonic/gin"
@@ -155,25 +154,4 @@ func TestGlaudAccountSessions(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 200, call(h.FinishLoginMFA, string(raw)).Code)
 
-	admin := func(method gin.HandlerFunc, sid, authMethod, body string) int {
-		rec := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(rec)
-		c.Request = httptest.NewRequest("POST", "/admin/glaud", strings.NewReader(body))
-		c.Request.Header.Set("Content-Type", "application/json")
-		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 29})
-		c.Set("auth_method", authMethod)
-		c.Set(middleware.ContextKeySessionID, sid)
-		method(c)
-		return rec.Code
-	}
-	proof := `{"password":"member-secret","code":"` + otpCode + `"}`
-	require.Equal(t, 403, admin(h.RequireAdminVerification, "session-a", "jwt", ""))
-	require.Equal(t, 403, admin(h.VerifyAdmin, "session-a", "admin_api_key", proof))
-	require.Equal(t, 403, admin(h.VerifyAdmin, "session-a", "jwt", strings.Replace(proof, "member-secret", "incorrect", 1)))
-	require.Equal(t, 200, admin(h.VerifyAdmin, "session-a", "jwt", proof))
-	require.Equal(t, 200, admin(h.RequireAdminVerification, "session-a", "jwt", ""))
-	require.Equal(t, 403, admin(h.RequireAdminVerification, "session-b", "jwt", ""))
-	require.Equal(t, 403, admin(h.VerifyAdmin, "session-b", "jwt", proof))
-	mr.FastForward(service.StepUpGrantTTL)
-	require.Equal(t, 403, admin(h.RequireAdminVerification, "session-a", "jwt", ""))
 }

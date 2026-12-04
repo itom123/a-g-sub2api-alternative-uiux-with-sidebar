@@ -92,11 +92,8 @@ func RegisterAdminRoutes(
 
 		if h.Glaud != nil {
 			glaud := admin.Group("/glaud", h.GlaudSession.RequireBrowserSession)
-			glaud.POST("/verify", h.GlaudSession.VerifyAdmin)
-			glaud.Use(h.GlaudSession.RequireAdminVerification)
 			glaud.GET("", h.Glaud.Admin)
 			glaud.GET("/health", h.GlaudMedia.Health)
-			glaud.PUT("/capacity", h.Glaud.Capacity)
 			members := glaud.Group("/members/:id")
 			members.POST("/approve", h.Glaud.Approve)
 			members.POST("/reject", h.Glaud.Reject)

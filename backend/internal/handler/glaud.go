@@ -81,24 +81,13 @@ func (h *GlaudHandler) Admin(c *gin.Context) {
 	if !ok {
 		return
 	}
-	data, err := h.svc.Admin(c.Request.Context(), id)
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	size, _ := strconv.Atoi(c.DefaultQuery("page_size", "20"))
+	data, err := h.svc.Admin(c.Request.Context(), id, service.GlaudAdminQuery{
+		View: c.DefaultQuery("view", "members"), Search: c.Query("search"), Page: page, PageSize: size,
+	})
 	if !response.ErrorFrom(c, err) {
 		response.Success(c, data)
-	}
-}
-func (h *GlaudHandler) Capacity(c *gin.Context) {
-	id, ok := glaudSubject(c)
-	if !ok {
-		return
-	}
-	var input struct {
-		Capacity int `json:"capacity"`
-	}
-	if !glaudBody(c, &input) {
-		return
-	}
-	if !response.ErrorFrom(c, h.svc.Capacity(c.Request.Context(), id, input.Capacity)) {
-		response.Success(c, gin.H{"success": true})
 	}
 }
 func (h *GlaudHandler) decide(c *gin.Context, run func(context.Context, int64, int64, string) error) {

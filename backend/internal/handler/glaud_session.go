@@ -19,7 +19,7 @@ import (
 )
 
 // GlaudSessionHandler shares AG's token issuer and account lifecycle. Its email
-// challenges and administrative grants have independent purposes and lifetimes.
+// challenges are separate from the ordinary administrator authorization.
 type GlaudSessionHandler struct {
 	grants glaudMembershipReader
 	auth   *AuthHandler
@@ -225,27 +225,6 @@ func (h *GlaudSessionHandler) RequireBrowserSession(c *gin.Context) {
 	c.Next()
 }
 
-// Always read current account state, require a revocable browser session and
-// bind assurance to the specific authenticator and password of this account.
-func (h *GlaudSessionHandler) adminSession(c *gin.Context) (*service.User, string) {
-	if !service.GlaudEnabled() {
-		middleware.AbortWithError(c, 503, "GLAUD_DISABLED", "Glaud is unavailable")
-		return nil, ""
-	}
-	subject, ok := middleware.GetAuthSubjectFromContext(c)
-	sid := c.GetString(middleware.ContextKeySessionID)
-	if !ok || sid == "" || c.GetString("auth_method") != service.AuditAuthMethodJWT {
-		middleware.AbortWithError(c, 403, "GLAUD_BROWSER_REQUIRED", "Use an administrator browser session")
-		return nil, ""
-	}
-	user, err := h.users.GetByID(c.Request.Context(), subject.UserID)
-	if err != nil || user == nil || !user.IsActive() || user.DeletedAt != nil || !user.IsAdmin() || !user.TotpEnabled || user.TotpSecretEncrypted == nil {
-		middleware.AbortWithError(c, 403, "GLAUD_ADMIN_REQUIRED", "An active administrator with an authenticator is required")
-		return nil, ""
-	}
-	return user, "glaud:admin:" + h.digest("assurance", fmt.Sprintf("%d\x00%s\x00%s\x00%s", user.ID, sid, user.PasswordHash, *user.TotpSecretEncrypted))
-}
-
 func (h *GlaudSessionHandler) verifyAdminPassword(c *gin.Context, user *service.User, password string) bool {
 	ctx := c.Request.Context()
 	attempts := fmt.Sprintf("glaud:admin-attempts:%d", user.ID)
@@ -263,59 +242,4 @@ func (h *GlaudSessionHandler) verifyAdminPassword(c *gin.Context, user *service.
 		return false
 	}
 	return true
-}
-
-func (h *GlaudSessionHandler) VerifyAdmin(c *gin.Context) {
-	user, key := h.adminSession(c)
-	if user == nil {
-		return
-	}
-	var req struct {
-		Password string `json:"password" binding:"required,max=256"`
-		Code     string `json:"code" binding:"required,len=6,numeric"`
-	}
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "Enter your password and authenticator code")
-		return
-	}
-	ctx := c.Request.Context()
-	if !h.verifyAdminPassword(c, user, req.Password) {
-		return
-	}
-	if err := h.auth.totpService.VerifyCode(ctx, user.ID, req.Code); err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	oneTime := "glaud:admin-code:" + h.digest("authenticator", fmt.Sprintf("%d:%s", user.ID, req.Code))
-	used, err := h.cache.Claim(ctx, oneTime, 2*time.Minute)
-	if err != nil {
-		response.Error(c, 503, "Verification unavailable")
-		return
-	}
-	if !used {
-		response.Forbidden(c, "Use the next authenticator code")
-		return
-	}
-	if err := h.cache.Set(ctx, key, "verified", service.StepUpGrantTTL); err != nil {
-		response.Error(c, 503, "Verification unavailable")
-		return
-	}
-	response.Success(c, gin.H{"expires_in": int(service.StepUpGrantTTL.Seconds())})
-}
-
-func (h *GlaudSessionHandler) RequireAdminVerification(c *gin.Context) {
-	user, key := h.adminSession(c)
-	if user == nil {
-		return
-	}
-	value, err := h.cache.Get(c.Request.Context(), key)
-	if err != nil {
-		middleware.AbortWithError(c, 503, "GLAUD_VERIFICATION_UNAVAILABLE", "Verification unavailable")
-		return
-	}
-	if value != "verified" {
-		middleware.AbortWithError(c, 403, "GLAUD_VERIFICATION_REQUIRED", "Verify your password and authenticator code")
-		return
-	}
-	c.Next()
 }

@@ -1,14 +1,22 @@
 <template>
-  <section class="glaud-block glaud-reader" :aria-label="t('glaud.transcript')">
+  <section ref="reader" class="glaud-reader" :aria-label="t('glaud.transcript')">
     <button type="button" class="btn btn-secondary btn-sm" @click="emit('close')">{{ t('glaud.back') }}</button>
     <div v-if="error" role="alert">{{ error }}</div>
     <button v-if="error && !job" class="btn btn-secondary" @click="load">{{ t('glaud.retry') }}</button>
     <p v-if="!job && !error" role="status">{{ t('glaud.loading') }}</p>
     <template v-if="job">
-      <header><h2 ref="heading" tabindex="-1">{{ job.name || t('glaud.untitled') }}</h2>
+      <header class="glaud-reader-heading"><p class="glaud-eyebrow">{{ t('glaud.transcript') }}</p><h2 ref="heading" tabindex="-1">{{ job.name || t('glaud.untitled') }}</h2>
         <p>{{ t('glaud.jobStates.' + job.status) }}</p>
         <p v-if="job.expires_at">{{ t('glaud.expiry', {date: new Date(job.expires_at).toLocaleString(locale)}) }}</p>
       </header>
+      <template v-if="job.status === 'done'">
+        <form class="glaud-actions glaud-export" @submit.prevent="download">
+          <label>{{ t('glaud.format') }}
+            <select v-model="format"><option v-for="f in formats" :key="f" :value="f">{{ t('glaud.' + f) }}</option></select>
+          </label>
+          <button class="btn btn-primary" :disabled="busy">{{ t('glaud.download') }}</button>
+        </form>
+      </template>
       <p v-if="job.status === 'failed'" role="alert">{{ t('glaud.jobFailed') }}</p>
       <p v-else-if="job.status !== 'done'" role="status">{{ t('glaud.processing') }}</p>
       <template v-else>
@@ -22,7 +30,6 @@
             <button class="btn btn-secondary" :disabled="busy">{{ t('glaud.saveSpeakers') }}</button>
           </form>
         </details>
-        <h3>{{ t('glaud.transcript') }}</h3>
         <label class="glaud-search">{{ t('glaud.search') }}<input v-model="search" type="search" /></label>
         <ol v-if="matches.length" class="glaud-passages">
           <li v-for="(line,i) in matches" :key="i">
@@ -31,12 +38,7 @@
           </li>
         </ol>
         <p v-else>{{ t(search.trim() ? 'glaud.noMatches' : 'glaud.noSpeech') }}</p>
-        <form class="glaud-actions" @submit.prevent="download">
-          <label>{{ t('glaud.format') }}
-            <select v-model="format"><option v-for="f in formats" :key="f" :value="f">{{ t('glaud.' + f) }}</option></select>
-          </label>
-          <button class="btn btn-primary" :disabled="busy">{{ t('glaud.download') }}</button>
-        </form>
+
       </template>
       <p v-if="notice" role="status">{{ notice }}</p>
       <div v-if="confirming" class="glaud-form">
@@ -76,6 +78,7 @@ const notice = ref('')
 const busy = ref(false)
 const confirming = ref(false)
 const heading = ref<HTMLElement>()
+const reader = ref<HTMLElement>()
 const abort = new AbortController()
 let poll: ReturnType<typeof setTimeout>
 
@@ -101,7 +104,11 @@ async function load() {
       if (line.speaker && !Object.prototype.hasOwnProperty.call(labels.value, line.speaker)) labels.value[line.speaker] = ''
     }
     error.value = ''
-    if (first) { await nextTick(); heading.value?.focus() }
+    if (first) {
+      await nextTick()
+      heading.value?.focus({ preventScroll: true })
+      if (window.matchMedia('(max-width: 767px)').matches) reader.value?.scrollIntoView({ block: 'start' })
+    }
     if (next.status === 'done' || next.status === 'failed') return
   } catch (e) {
     failed(e)

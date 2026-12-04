@@ -83,6 +83,27 @@ were ordinary fixture sessions issued by the application's auth service;
 Turnstile and real-owner authentication were kept enabled. Owner password/TOTP,
 actual inbox delivery and a mainland client remain separate acceptance checks.
 
-The current privately reviewed membership inventory has capacity 10, one linked
-active owner and two inactive legacy identities. Keep future private mappings
+The privately reviewed migration inventory recorded a historical capacity of
+10, one linked active owner and two inactive legacy identities. That capacity
+is provenance only; it no longer restricts membership. Keep private mappings
 and secrets on the hosts. No real approval mail was sent by the rollout tests.
+
+## Access management
+
+Glaud administration uses the ordinary AG administrator browser session. There
+is no additional Glaud password, authenticator prompt or verification timeout.
+The normal AG login and MFA policy remains in effect, and machine credentials
+cannot use these routes.
+
+Any existing AG account may apply. Pending retries preserve their place;
+declined or revoked users may submit a fresh application immediately. A new
+application has a new revision so an old administrator action cannot decide it.
+The admin API exposes only current members or pending applications, with
+server-side email/username search and pagination. Revoked and declined history
+is not a list option. Revocation removes the member from the list and denies
+workspace access, while retaining preferences until account deletion.
+
+There is no membership or waiting-list population cap. Processing queues,
+per-account and global storage limits, file limits and automatic retention
+remain independent. Approval is saved before attempting the approval email;
+failed delivery can be retried without another grant. Refusal sends no email.

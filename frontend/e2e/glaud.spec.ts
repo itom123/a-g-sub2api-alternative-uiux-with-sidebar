@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { glaudState, prepare } from './fixtures'
 
-test('legacy bookmark opens the native workspace and a lost chunk acknowledgement resumes at the confirmed offset', async ({ page }) => {
+test('legacy bookmark opens the native workspace and a lost chunk acknowledgement resumes at the confirmed offset', async ({ page },testInfo) => {
   await prepare(page, 'light')
   const chunk = 4194304
   const size = chunk + 17
@@ -64,6 +64,8 @@ test('legacy bookmark opens the native workspace and a lost chunk acknowledgemen
   await expect(page.getByText('No matching passages.')).toBeVisible()
   await page.getByLabel('Search transcript or speaker').fill('listening')
   await expect(page.getByText('A passage about listening.')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({path:testInfo.outputPath('recording-workspace.png'),fullPage:true})
   await page.getByText('Speaker labels', {exact: true}).click()
   await page.getByLabel('sp1', {exact: true}).fill('Reader')
   await page.getByRole('button', {name: 'Save labels'}).click()
@@ -76,72 +78,58 @@ test('legacy bookmark opens the native workspace and a lost chunk acknowledgemen
   await expect(page.getByText('Your uploaded recordings will appear here.')).toBeVisible()
 })
 
-test('administrator verification gates the queue and failed approval mail can be retried without approving again', async ({page}) => {
+test('administrator session manages applications directly and removed members disappear', async ({page},testInfo) => {
   await prepare(page, 'dark', true, 'admin')
-  let verified = false
-  let approved = false
-  let revoked = false
-  let sent = false
-  let reachable = true
+  let approved=false, revoked=false, sent=false, reachable=true
   await page.route('**/api/v1/admin/glaud**', async route => {
-    const path = new URL(route.request().url()).pathname
-    if (path.endsWith('/verify')) {
-      expect(route.request().postDataJSON()).toEqual({password:'fixture-password',code:'123456'})
-      verified = true
-      return route.fulfill({ json: {code:0,data:{expires_in:900}} })
-    }
-    if (!verified) return route.fulfill({status:403,json:{code:'GLAUD_VERIFICATION_REQUIRED',message:'Verification required'}})
+    const url=new URL(route.request().url()), path=url.pathname
+    expect(path.endsWith('/verify')).toBe(false)
     if (path.endsWith('/health')) return route.fulfill({json:{code:0,data:{
-      worker_configured:true, worker_reachable:reachable, engine_running:reachable ? true : null,
-      last_cleanup_at:reachable ? '2026-12-03T13:00:00Z' : null,
-      last_reconciled_at:'2026-12-03T12:00:00Z', pending_purges:0,
+      worker_configured:true,worker_reachable:reachable,engine_running:reachable ? true : null,
+      last_cleanup_at:'2026-12-03T13:00:00Z',last_reconciled_at:'2026-12-03T12:00:00Z',pending_purges:0,
       usage:reachable ? {used_bytes:1024,reserved_bytes:0,recordings:1} : null,
       limits:reachable ? {user_storage_bytes:2**32,total_storage_bytes:2**34,max_saved_jobs:200,
         max_file_bytes:2**31,chunk_bytes:2**22,max_unfinished_uploads:2,max_active_jobs:5,min_free_bytes:2**30,source_days:7,result_days:30} : null
     }}})
-    if (path.endsWith('/approve')) { expect(route.request().postDataJSON().revision).toBe('fixture-request'); approved = true }
-    if (path.endsWith('/retry-email')) { expect(route.request().postDataJSON().revision).toBe('fixture-grant'); sent = true }
-    if (path.endsWith('/revoke')) { expect(route.request().postDataJSON().revision).toBe('fixture-grant'); revoked = true }
-    if (path.endsWith('/glaud')) return route.fulfill({json:{code:0,data:{enabled:true,capacity:4,reserved:3,approved: +(approved && !revoked),entries:[{
-      user_id:9,revision: approved ? 'fixture-grant' : 'fixture-request',email:'applicant@example.invalid',reason:'Interviews',access: revoked?'revoked':approved?'approved':'pending',delivery: sent?'sent':approved?'failed':'none'
-    }]}}})
+    if (path.endsWith('/approve')) {expect(route.request().postDataJSON().revision).toBe('fixture-request');approved=true}
+    if (path.endsWith('/retry-email')) {expect(route.request().postDataJSON().revision).toBe('fixture-grant');sent=true}
+    if (path.endsWith('/revoke')) {expect(route.request().postDataJSON().revision).toBe('fixture-grant');revoked=true}
+    if (path.endsWith('/glaud')) {
+      const visible=!revoked && (url.searchParams.get('view') === 'members' ? approved : !approved)
+      return route.fulfill({json:{code:0,data:{enabled:true,approved:+(approved && !revoked),pending:+(!approved && !revoked),total:+visible,page:1,page_size:20,entries:visible ? [{
+        user_id:9,username:'Applicant',revision:approved ? 'fixture-grant' : 'fixture-request',email:'applicant@example.invalid',reason:'Interviews',access:approved ? 'approved' : 'pending',delivery:sent ? 'sent' : approved ? 'failed' : 'none'
+      }] : []}}})
+    }
     return route.fulfill({json:{code:0,data:{success:true}}})
   })
   await page.goto('/admin/glaud')
-  await expect(page.getByRole('heading', {name:'Verify administrator access'})).toBeVisible()
-  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
-  await page.getByLabel('Password',{exact:true}).fill('fixture-password')
-  await page.getByLabel('Authenticator code').fill('123456')
-  await page.getByRole('button',{name:'Verify',exact:true}).click()
+  await expect(page.getByLabel('Password',{exact:true})).toHaveCount(0)
+  await expect(page.getByRole('tab',{name:/Applications/})).toBeVisible()
+  await page.getByRole('tab',{name:/Applications/}).click()
+  await expect(page.getByText('applicant@example.invalid',{exact:true})).toBeVisible()
   await page.getByRole('button',{name:'Approve',exact:true}).click()
+  await expect(page.getByText('applicant@example.invalid',{exact:true})).toHaveCount(0)
+  await page.getByRole('tab',{name:/Members/}).click()
   await expect(page.getByText('Access granted. Approval email delivery failed.')).toBeVisible()
   await page.getByRole('button',{name:'Send approval email again'}).click()
   await expect(page.getByText('Approval email sent')).toBeVisible()
-  await expect(page.getByText('Worker adapter reachable', {exact:true})).toBeVisible()
+  await page.screenshot({path:testInfo.outputPath('access-management.png'),fullPage:true})
+  await page.locator('.glaud-service-details > summary').click()
+  await expect(page.getByText('Worker adapter reachable',{exact:true})).toBeVisible()
   await page.getByText('Configured limits',{exact:true}).click()
-  await expect(page.getByText('4 GiB', {exact:true})).toBeVisible()
-  reachable = false
+  await expect(page.getByText('4 GiB',{exact:true})).toBeVisible()
+  reachable=false
   await page.getByRole('button',{name:'Check service'}).click()
   await expect(page.getByText('Worker adapter unavailable')).toBeVisible()
-  await expect(page.getByText('Configured limits',{exact:true})).toHaveCount(0)
-  await expect(page.getByText('Running',{exact:true})).toHaveCount(0)
-  await expect(page.getByText('Last storage reconciliation')).toBeVisible()
-  await page.getByRole('button', {name:'Revoke access',exact:true}).click()
-  await page.getByRole('button', {name:'Confirm',exact:true}).click()
-  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
-  await expect(page.getByText('0 approved · 3 reserved for existing members · 4 total seats')).toBeVisible()
-  await page.getByRole('button', {name:'Refresh',exact:true}).click()
-  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
+  await page.getByRole('button',{name:'Revoke access',exact:true}).click()
+  await page.getByRole('button',{name:'Confirm',exact:true}).click()
+  await expect(page.getByText('applicant@example.invalid',{exact:true})).toHaveCount(0)
   await page.reload()
-  await expect(page.getByText('No matching requests or members.')).toBeVisible()
-  await page.getByLabel('Show', {exact:true}).selectOption('revoked')
-  await expect(page.getByText('applicant@example.invalid')).toBeVisible()
-  await page.getByLabel('Show', {exact:true}).selectOption('current')
-  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
-  verified = false
-  await page.getByRole('button', {name:'Refresh',exact:true}).click()
-  await expect(page.getByText('applicant@example.invalid')).toHaveCount(0)
-  await expect(page.getByRole('heading', {name:'Verify administrator access'})).toBeVisible()
+  await expect(page.getByText('applicant@example.invalid',{exact:true})).toHaveCount(0)
+  await expect(page.getByLabel('Password',{exact:true})).toHaveCount(0)
+  await expect(page.getByRole('tab')).toHaveCount(2)
+  await expect(page.getByText('Member capacity',{exact:true})).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
 test('a requested workspace stays private until approval and its saved language only changes Glaud', async ({page}) => {
@@ -182,3 +170,20 @@ test('a requested workspace stays private until approval and its saved language 
   await expect(page.getByRole('heading',{name:'我的录音'})).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang','en')
 })
+
+for (const previous of ['rejected','revoked']) {
+  test('an account can reapply immediately after '+previous,async({page})=>{
+    await prepare(page,'light')
+    let access=previous
+    await page.route('**/api/v1/glaud/**',async route=>{
+      const path=new URL(route.request().url()).pathname
+      if(path.endsWith('/request')) access='pending'
+      if(path.endsWith('/request') || path.endsWith('/state')) return route.fulfill({json:{code:0,data:{...glaudState,access}}})
+      throw new Error('Unapproved account requested media')
+    })
+    await page.goto('/glaud')
+    await page.getByLabel('What would you like to transcribe?').fill('Please review again')
+    await page.getByRole('button',{name:'Send request'}).click()
+    await expect(page.getByText('Your request is awaiting review.')).toBeVisible()
+  })
+}
