@@ -1,0 +1,89 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import CcSwitchImportModal from '../CcSwitchImportModal.vue'
+import type { ApiKey, PublicSettings } from '@/types'
+
+const mocks = vi.hoisted(() => ({ key: vi.fn(), settings: vi.fn(), models: vi.fn(), success: vi.fn() }))
+vi.mock('@/api', () => ({ keysAPI: { getById: mocks.key }, authAPI: { getPublicSettings: mocks.settings } }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showSuccess: mocks.success }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/utils/ccswitchImport', async original => ({ ...await original<typeof import('@/utils/ccswitchImport')>(), fetchCcSwitchModels: mocks.models }))
+const key = (id = 1, platform = 'anthropic') => ({ id, group_id: id, key: `sk-private-secret-${id}`, name: `Key ${id}`, status: 'active', group: { id, platform, claude_code_only: false } }) as ApiKey
+const settings = { api_base_url: 'https://default.example', custom_endpoints: [{ name: 'JP', endpoint: 'https://jp.example/api', description: 'Japan' }, { name: 'UK', endpoint: 'https://uk.example', description: '' }], site_name: 'AG' } as PublicSettings
+const mounted: ReturnType<typeof mount>[] = []
+function render(row = key(), config = settings) {
+  const wrapper = mount(CcSwitchImportModal, { props: { apiKey: row, settings: config }, global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot/><slot name="footer"/></div>' } } } })
+  mounted.push(wrapper)
+  return wrapper
+}
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.key.mockImplementation((id: number) => Promise.resolve(key(id)))
+  mocks.settings.mockResolvedValue(settings)
+  mocks.models.mockResolvedValue(['claude-sonnet-test', 'claude-opus-test', 'claude-fable-test', 'non-claude-model'])
+  vi.spyOn(window, 'open').mockImplementation(() => null)
+})
+afterEach(() => { mounted.forEach(wrapper => wrapper.unmount()); mounted.length = 0; vi.restoreAllMocks() })
+
+describe('CC Switch import workflow', () => {
+  it('lets users select Desktop, an existing route, primary and role models, and previews the exact handoff', async () => {
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-testid="ccs-client"]').setValue('claude-desktop')
+    await wrapper.get('[data-testid="ccs-route"]').setValue('https://jp.example/api')
+    await wrapper.get('[data-testid="ccs-model"]').setValue('claude-fable-test')
+    await wrapper.get('[data-testid="ccs-role-opus"]').setValue('claude-opus-test')
+    expect(wrapper.get('[data-testid="ccs-preview"]').text()).toContain('https://jp.example/api')
+    expect(wrapper.get('[data-testid="ccs-preview"]').text()).toContain('claude-fable-test')
+    expect(wrapper.get('[data-testid="ccs-desktop-note"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('sk-private-secret-1')
+    expect(wrapper.get('[data-testid="ccs-model"]').text()).not.toContain('non-claude-model')
+    await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
+    expect(mocks.key).toHaveBeenCalledTimes(2)
+    expect(mocks.models).toHaveBeenCalledTimes(2)
+    const params = new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams
+    expect(params.get('app')).toBe('claude-desktop')
+    expect(params.get('endpoint')).toBe('https://jp.example/api')
+    expect(params.get('model')).toBe('claude-fable-test')
+    expect(params.get('opusModel')).toBe('claude-opus-test')
+    expect(params.get('apiKey')).toBe(key().key)
+    expect(params.get('enabled')).toBe('false')
+  })
+  it.each(['route', 'group', 'model', 'permission'])('blocks a changed %s policy before exporting credentials', async condition => {
+    const wrapper = render(); await flushPromises()
+    if (condition === 'route') mocks.settings.mockResolvedValue({ ...settings, api_base_url: 'https://changed.example' })
+    if (condition === 'group') mocks.key.mockResolvedValue({ ...key(), group_id: 99 })
+    if (condition === 'model') mocks.models.mockResolvedValue(['claude-new-test'])
+    if (condition === 'permission') { await wrapper.get('[data-testid="ccs-client"]').setValue('claude-desktop'); mocks.key.mockResolvedValue({ ...key(), group: { ...key().group, claude_code_only: true } }) }
+    await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
+    expect(window.open).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="ccs-error"]').text()).toBe('ccSwitchImport.policyChanged')
+    expect(wrapper.get('[data-testid="ccs-submit"]').attributes('disabled')).toBeDefined()
+  })
+  it('does not fabricate a route from the browser address when settings are absent or unsafe', async () => {
+    const wrapper = render(key(), { ...settings, api_base_url: '', custom_endpoints: [{ name: 'unsafe', endpoint: 'http://example.test', description: '' }] })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="ccs-route"]').findAll('option')).toHaveLength(0)
+    expect(wrapper.get('[data-testid="ccs-submit"]').attributes('disabled')).toBeDefined()
+  })
+  it('blocks unknown model discovery and ignores a late response for a previous key', async () => {
+    let resolveOld!: (models: string[]) => void
+    mocks.models.mockImplementationOnce(() => new Promise<string[]>(resolve => { resolveOld = resolve }))
+    const wrapper = render(); await flushPromises()
+    mocks.models.mockResolvedValue(['claude-new-test'])
+    await wrapper.setProps({ apiKey: key(2) }); await flushPromises()
+    resolveOld(['claude-stale-test']); await flushPromises()
+    expect(wrapper.get('[data-testid="ccs-model"]').text()).toContain('claude-new-test')
+    expect(wrapper.get('[data-testid="ccs-model"]').text()).not.toContain('claude-stale-test')
+    mocks.models.mockRejectedValue(new Error('unavailable'))
+    await wrapper.get('[data-testid="ccs-reload"]').trigger('click'); await flushPromises()
+    expect(wrapper.get('[data-testid="ccs-submit"]').attributes('disabled')).toBeDefined()
+    expect(window.open).not.toHaveBeenCalled()
+  })
+  it('requires an active unmasked key and a known group', async () => {
+    mocks.key.mockResolvedValue({ ...key(), key: 'sk-****masked' })
+    const wrapper = render(); await flushPromises()
+    expect(mocks.models).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="ccs-error"]').text()).toBe('ccSwitchImport.keyUnavailable')
+  })
+})

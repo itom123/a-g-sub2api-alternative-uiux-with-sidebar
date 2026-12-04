@@ -1,3 +1,5 @@
+import serviceNotices from './serviceNotices'
+import ccSwitchImport from './ccSwitchImport'
 import glaud from './glaud'
 import arcade from './arcade'
 import adminAccessKeys from './adminAccessKeys'
@@ -14,6 +16,8 @@ import telegramBot from './telegramBot'
 import accountInsights from './accountInsights'
 
 export default {
+  serviceNotices,
+  ccSwitchImport,
   glaud,
   arcade,
   adminAccessKeys,

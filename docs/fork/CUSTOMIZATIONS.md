@@ -291,6 +291,36 @@ and admin settings frontend specs. Repository integration tests also exercise
 10 simultaneous accruals against each limit, lowered limits and separate
 invitees; those require the normal Docker/PostgreSQL integration harness.
 
+## 13. Verified CC Switch import and personalized service notices
+
+`CcSwitchImportModal.vue` replaces one-click exports with explicit application, configured HTTPS route and
+key-scoped model choices. The gateway's authenticated `/v1/models` (Antigravity: `/antigravity/v1/models`)
+is the source; discovery failure/unknown protocols disable import. Keys, models and routes are checked again
+before handoff. The exported endpoint never falls back to the browser origin. Primary and optional Claude
+role models must remain in the key's catalog; dedicated media models are excluded from chat/code defaults.
+Codex retains its provider authentication/header configuration without overriding global features.
+
+Claude Desktop is a separate `app=claude-desktop` target (CC Switch 4.0.26+), restricted to native Anthropic
+routes with IDs accepted by CC Switch's direct card validator, including Fable, excluding `[1m]` and fake
+Claude IDs. Claude-Code-only groups cannot export Desktop. Import does not default to activating the provider.
+The UI explains the separate third-party profile, local history and restart. Sources and runtime acceptance
+limits are in [SERVICE_DELIVERY.md](SERVICE_DELIVERY.md).
+
+The existing `UserDashboardBalanceWarning.vue`, shared by dashboard and subscriptions, displays independent
+weekly near/exhausted pools (80%), server-confirmed reset dates, the actual user's overflow permission,
+zero/low available wallet funds and recent positive wallet charges. A permission flag is never evidence that
+fallback occurred; the usage ledger does not store a fallback reason. `balance` already excludes frozen holds.
+The existing browser CNY threshold override wins; otherwise the account then site ledger threshold is converted
+using the existing currency rate, with the historical dashboard CNY default as last resort. Reset restores that
+inheritance; email preferences and billing permissions are not changed. Zero available funds cannot be hidden
+by a legacy low-balance dismissal. Stale or failed quota data is not presented as current exhaustion.
+
+Fork-owned logic: `frontend/src/utils/{ccswitchImport,serviceNotices}.ts`, the modal, service notice component,
+their zh/en locale modules and specs. Hooks: `KeysView.vue`, `UserDashboardStats.vue`, `DashboardView.vue`,
+`SubscriptionsView.vue`; `types/index.ts` and `api/subscriptions.ts` match the existing progress API envelope.
+`fork-guard` checks these hooks and runs the import/service notice behavioral specs. No migration or billing
+algorithm changes are needed.
+
 ## Native Glaud transcription workspace
 
 The customer and administration routes are `/glaud` and `/admin/glaud`. The former Career Concierge bookmark redirects to Glaud. Preserve the historical Career migration when syncing upstream.

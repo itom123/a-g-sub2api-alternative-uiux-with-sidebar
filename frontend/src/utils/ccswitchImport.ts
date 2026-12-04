@@ -1,34 +1,89 @@
-import type { GroupPlatform } from '@/types'
+import type { Group, GroupPlatform, PublicSettings } from '@/types'
+import { getPlatformSpec } from '@/constants/platformCatalog'
+import { buildGatewayUrl } from '@/api/url'
 import { buildCodexApiKeyAuthConfig } from '@/utils/codexAuthConfig'
 
-export const OPENAI_CC_SWITCH_CODEX_MODEL = 'gpt-6.1-sol'
-export const GROK_CC_SWITCH_MODEL = 'grok-4.5'
-
-export type CcSwitchClientType = 'claude' | 'gemini'
-
-export interface CcSwitchImportConfig {
-  app: string
-  endpoint: string
-  model?: string
-}
-
+export type CcSwitchClientType = 'claude' | 'claude-desktop' | 'codex' | 'gemini' | 'grokbuild'
+export type ClaudeModelRole = 'haiku' | 'sonnet' | 'opus'
+export const CLAUDE_MODEL_ROLES: ClaudeModelRole[] = ['haiku', 'sonnet', 'opus']
+export interface CcSwitchRoute { name: string; endpoint: string; description: string }
+export interface CcSwitchImportConfig { app: CcSwitchClientType; endpoint: string; model: string; apiFormat?: string }
 export interface CcSwitchImportDeeplinkInput {
   baseUrl: string
-  platform?: GroupPlatform | null
+  platform: GroupPlatform
   clientType: CcSwitchClientType
   providerName: string
   apiKey: string
-  usageScript: string
+  model: string
+  allowedModels: string[]
+  roleModels?: Partial<Record<ClaudeModelRole, string>>
+  usageScript?: string
 }
 
-/**
- * Balance query CC Switch runs against the imported provider. CC Switch fills
- * `{{baseUrl}}` with the provider's base URL as stored — Codex and Grok imports
- * carry a trailing `/v1` (see `withV1Endpoint`), Claude ones do not, and users
- * may edit it either way afterwards — then evaluates the script, so the URL
- * strips an existing `/v1` instead of blindly appending one (`/v1/v1/usage`
- * is a 404 and CC Switch shows "query failed").
- */
+/** Only administrator-configured HTTPS routes may receive exported credentials. */
+export function normalizeCcSwitchRoute(value: string): string | null {
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) return null
+    return url.href.replace(/\/+$/, '')
+  } catch { return null }
+}
+
+export function configuredCcSwitchRoutes(settings: Pick<PublicSettings, 'api_base_url' | 'custom_endpoints'> | null, defaultName: string): CcSwitchRoute[] {
+  const candidates = [
+    { name: defaultName, endpoint: settings?.api_base_url || '', description: '' },
+    ...(settings?.custom_endpoints || [])
+  ]
+  const routes: CcSwitchRoute[] = []
+  for (const candidate of candidates) {
+    const endpoint = normalizeCcSwitchRoute(candidate.endpoint)
+    if (endpoint && !routes.some(route => route.endpoint === endpoint)) routes.push({ ...candidate, endpoint })
+  }
+  return routes
+}
+
+/** Matches CC Switch 73ce411e's direct Desktop validator, including Fable, excluding [1m]. */
+export function isClaudeDesktopModel(model: string): boolean {
+  return !model.toLowerCase().includes('[1m]') && /^(?:anthropic\/)?claude-(?:sonnet|opus|haiku|fable)-.+$/i.test(model)
+}
+
+export function ccSwitchClients(group: Pick<Group, 'platform' | 'claude_code_only'> | null | undefined): CcSwitchClientType[] {
+  if (!group) return [] // Unknown group/protocol must never silently become Anthropic.
+  if (group.platform === 'anthropic') return group.claude_code_only ? ['claude'] : ['claude', 'claude-desktop']
+  if (group.platform === 'antigravity') return group.claude_code_only ? ['claude'] : ['claude', 'claude-desktop', 'gemini']
+  if (group.platform === 'gemini') return ['gemini']
+  if (group.platform === 'grok') return ['grokbuild']
+  if (getPlatformSpec(group.platform)?.gateway === 'openai') return ['codex']
+  return [] // Composite per-model protocol is not exposed by the current user API.
+}
+
+export function ccSwitchModelsForClient(models: string[], platform: GroupPlatform, client: CcSwitchClientType): string[] {
+  // /models also lists dedicated media/embedding endpoints; these are not coding/chat defaults.
+  models = models.filter(model => !/(?:^|[\/_-])(?:image|imagine|video|embedding|embeddings|whisper|tts|stt|audio|realtime|moderation)(?:$|[\/_-])/i.test(model))
+  if (client === 'claude-desktop') return models.filter(isClaudeDesktopModel)
+  if (platform === 'antigravity') return models.filter(model => client === 'gemini' ? /^(?:models\/)?gemini-/i.test(model) : /^(?:anthropic\/)?claude-/i.test(model))
+  return models
+}
+
+export function parseCcSwitchModels(payload: unknown): string[] {
+  const data = payload && typeof payload === 'object' ? (payload as { data?: unknown }).data : null
+  if (!Array.isArray(data)) throw new Error('Invalid model catalog')
+  return [...new Set(data.flatMap(entry => {
+    const id = entry && typeof entry === 'object' ? (entry as { id?: unknown }).id : null
+    return typeof id === 'string' && id.trim() && !/[\s*]/.test(id) && !Array.from(id).some(char => char.charCodeAt(0) < 32) && id !== '__other__' ? [id] : []
+  }))]
+}
+
+/** Same authenticated gateway as the portal; never substitute a public pricing catalog. */
+export async function fetchCcSwitchModels(apiKey: string, platform: GroupPlatform, signal: AbortSignal): Promise<string[]> {
+  const path = platform === 'antigravity' ? '/antigravity/v1/models' : '/v1/models'
+  const response = await fetch(buildGatewayUrl(path), {
+    headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', credentials: 'omit', redirect: 'error', signal
+  })
+  if (!response.ok) throw new Error('Model discovery unavailable')
+  return parseCcSwitchModels(await response.json())
+}
+
 export const CC_SWITCH_USAGE_SCRIPT = `({
     request: {
       url: "{{baseUrl}}".replace(/\\/+$/, "").replace(/\\/v1$/, "") + "/v1/usage",
@@ -38,97 +93,50 @@ export const CC_SWITCH_USAGE_SCRIPT = `({
     extractor: function(response) {
       const remaining = response?.remaining ?? response?.quota?.remaining ?? response?.balance;
       const unit = response?.unit ?? response?.quota?.unit ?? "USD";
-      return {
-        isValid: response?.is_active ?? response?.isValid ?? true,
-        remaining,
-        unit
-      };
+      return { isValid: response?.is_active ?? response?.isValid ?? true, remaining, unit };
     }
   })`
 
-function withV1Endpoint(baseUrl: string): string {
-  const normalizedBaseUrl = baseUrl.replace(/\/+$/, '')
-  return normalizedBaseUrl.endsWith('/v1') ? normalizedBaseUrl : `${normalizedBaseUrl}/v1`
+export function resolveCcSwitchImportConfig(platform: GroupPlatform, client: CcSwitchClientType, baseUrl: string, model: string): CcSwitchImportConfig {
+  const route = normalizeCcSwitchRoute(baseUrl)
+  if (!route || !model) throw new Error('Invalid import selection')
+  // Claude Desktop and Code append /v1/messages; the configured route may already end in /v1.
+  let endpoint = route.replace(/\/v1$/, '')
+  if (platform === 'antigravity' && !endpoint.endsWith('/antigravity')) endpoint += '/antigravity'
+  if (client === 'grokbuild') endpoint += '/v1'
+  return { app: client, endpoint, model, ...(['claude', 'claude-desktop'].includes(client) ? { apiFormat: 'anthropic' } : {}) }
 }
 
-function withoutTrailingSlashes(baseUrl: string): string {
-  return baseUrl.replace(/\/+$/, '')
-}
-
-export function resolveCcSwitchImportConfig(
-  platform: GroupPlatform | undefined | null,
-  clientType: CcSwitchClientType,
-  baseUrl: string
-): CcSwitchImportConfig {
-  switch (platform || 'anthropic') {
-    case 'antigravity':
-      return {
-        app: clientType === 'gemini' ? 'gemini' : 'claude',
-        endpoint: `${baseUrl.replace(/\/+$/, '')}/antigravity`
-      }
-    case 'openai':
-      return {
-        app: 'codex',
-        // CC Switch's Codex provider appends the OpenAI-compatible path itself.
-        // Passing /v1 here can make the client request /v1/v1/....
-        endpoint: withoutTrailingSlashes(baseUrl),
-        model: OPENAI_CC_SWITCH_CODEX_MODEL
-      }
-    case 'gemini':
-      return {
-        app: 'gemini',
-        endpoint: baseUrl
-      }
-    case 'grok':
-      return {
-        app: 'grokbuild',
-        endpoint: withV1Endpoint(baseUrl),
-        model: GROK_CC_SWITCH_MODEL
-      }
-    default:
-      return {
-        app: 'claude',
-        endpoint: baseUrl
-      }
-  }
+function base64Utf8(value: string): string {
+  return btoa(Array.from(new TextEncoder().encode(value), byte => String.fromCharCode(byte)).join(''))
 }
 
 export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput): string {
-  const config = resolveCcSwitchImportConfig(input.platform, input.clientType, input.baseUrl)
+  if (!ccSwitchClients({ platform: input.platform, claude_code_only: false }).includes(input.clientType)) throw new Error('Unsupported client protocol')
+  const eligible = ccSwitchModelsForClient(input.allowedModels, input.platform, input.clientType)
+  const roles = Object.entries(input.roleModels || {}).filter(([, value]) => value)
+  if (!eligible.includes(input.model) || roles.some(([, model]) => !eligible.includes(model!))) throw new Error('Model no longer eligible')
+  const config = resolveCcSwitchImportConfig(input.platform, input.clientType, input.baseUrl, input.model)
   const entries: [string, string][] = [
-    ['resource', 'provider'],
-    ['app', config.app],
-    ['name', input.providerName],
-    ['homepage', input.baseUrl],
-    ['endpoint', config.endpoint],
-    ['apiKey', input.apiKey],
-    ['configFormat', 'json'],
-    ['usageEnabled', 'true'],
-    ['usageScript', btoa(input.usageScript)],
-    ['usageAutoInterval', '30']
+    ['resource', 'provider'], ['app', config.app], ['name', input.providerName], ['model', config.model],
+    ['homepage', input.baseUrl], ['endpoint', config.endpoint], ['apiKey', input.apiKey],
+    ['enabled', 'false'], ['configFormat', 'json'], ['usageEnabled', 'true'],
+    ['usageScript', base64Utf8(input.usageScript || CC_SWITCH_USAGE_SCRIPT)], ['usageAutoInterval', '30']
   ]
-
-  if (config.model) {
-    entries.splice(2, 0, ['model', config.model])
-  }
-
+  if (config.apiFormat) entries.push(['apiFormat', config.apiFormat])
+  if (config.apiFormat === 'anthropic') for (const [role, model] of roles) entries.push([`${role}Model`, model!])
   if (config.app === 'codex') {
-    // CC Switch's embedded-config import preserves provider auth and headers.
-    // It deliberately leaves global [features] settings to the user.
     const codexConfig = `model_provider = "sub2api"
 model = ${JSON.stringify(config.model)}
 web_search = "live"
 
 [model_providers.sub2api]
-name = "Sub2API"
+name = "AG_>"
 base_url = ${JSON.stringify(config.endpoint)}
 wire_api = "responses"
 ${buildCodexApiKeyAuthConfig(input.apiKey)}
 `
-    const payload = JSON.stringify({ config: codexConfig })
-    const bytes = new TextEncoder().encode(payload)
-    entries.push(['config', btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))])
+    entries.push(['config', base64Utf8(JSON.stringify({ config: codexConfig }))])
   }
-
   return `ccswitch://v1/import?${new URLSearchParams(entries).toString()}`
 }
