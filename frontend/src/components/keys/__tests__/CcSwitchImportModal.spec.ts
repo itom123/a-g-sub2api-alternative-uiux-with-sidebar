@@ -26,6 +26,15 @@ beforeEach(() => {
 afterEach(() => { mounted.forEach(wrapper => wrapper.unmount()); mounted.length = 0; vi.restoreAllMocks() })
 
 describe('CC Switch import workflow', () => {
+  it('identifies an account key lookup failure before attempting gateway discovery', async () => {
+    mocks.key.mockRejectedValue({ status: 401, message: 'private account response' })
+    const wrapper = render(); await flushPromises()
+    expect(wrapper.get('[data-testid="ccs-error"]').text()).toBe('ccSwitchImport.keyLookupError')
+    expect(wrapper.get('[data-testid="ccs-submit"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).not.toContain('private account response')
+    expect(mocks.models).not.toHaveBeenCalled()
+    expect(mocks.key).toHaveBeenCalledWith(1, { signal: expect.any(AbortSignal) })
+  })
   it('lets users select Desktop, an existing route and primary model without upstream default reordering', async () => {
     const wrapper = render()
     await flushPromises()

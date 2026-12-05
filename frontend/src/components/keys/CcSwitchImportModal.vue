@@ -62,7 +62,7 @@ import type { ApiKey, PublicSettings } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { maskApiKey } from '@/utils/maskApiKey'
 import { DEFAULT_SITE_NAME } from '@/utils/branding'
-import { CLAUDE_MODEL_ROLES, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchModelsForClient, configuredCcSwitchRoutes, fetchCcSwitchModels, resolveCcSwitchImportConfig, type CcSwitchClientType, type ClaudeModelRole } from '@/utils/ccswitchImport'
+import { CLAUDE_MODEL_ROLES, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchDiscoveryErrorCode, ccSwitchModelsForClient, configuredCcSwitchRoutes, fetchCcSwitchModels, resolveCcSwitchImportConfig, type CcSwitchClientType, type ClaudeModelRole } from '@/utils/ccswitchImport'
 
 const props = defineProps<{ apiKey: ApiKey | null; settings: PublicSettings | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -108,15 +108,17 @@ async function loadModels() {
   const requestController = new AbortController()
   controller = requestController
   const timer = setTimeout(() => requestController.abort(), 15000)
+  let readingKey = true
   try {
-    const key = await keysAPI.getById(row.id)
+    const key = await keysAPI.getById(row.id, { signal: requestController.signal })
     if (request !== generation) return
     if (!usableKey(key)) { error.value = 'keyUnavailable'; return }
     verifiedKey.value = key
     if (!clients.value.includes(client.value)) client.value = clients.value[0] || 'claude'
+    readingKey = false
     const list = await fetchCcSwitchModels(key.key, key.group!.platform, chosenRoute, requestController.signal)
     if (request === generation) models.value = list
-  } catch { if (request === generation) error.value = 'discoveryError' }
+  } catch (failure) { if (request === generation) error.value = readingKey ? 'keyLookupError' : ccSwitchDiscoveryErrorCode(failure) }
   finally { clearTimeout(timer); if (request === generation) loading.value = false }
 }
 watch(route, () => { if (verifiedKey.value) void loadModels() })
@@ -135,7 +137,7 @@ async function importProvider() {
   const signal = AbortSignal.timeout(15000)
   try {
     // Recheck policy, key state and routes immediately before handing credentials to the client.
-    const [key, settings] = await Promise.all([keysAPI.getById(previous.id), authAPI.getPublicSettings()])
+    const [key, settings] = await Promise.all([keysAPI.getById(previous.id, { signal }), authAPI.getPublicSettings()])
     if (request !== generation) return
     if (!usableKey(key) || key.group_id !== previous.group_id || key.group?.platform !== previous.group?.platform || key.key !== previous.key || !ccSwitchClients(key.group).includes(chosen.client)) {
       error.value = 'policyChanged'; models.value = []; return
@@ -155,7 +157,12 @@ async function importProvider() {
     window.open(deeplink, '_self')
     appStore.showSuccess(t('ccSwitchImport.handoff'))
     emit('close')
-  } catch { if (request === generation) error.value = 'importError' }
+  } catch (failure) {
+    if (request === generation) {
+      const code = ccSwitchDiscoveryErrorCode(failure)
+      error.value = code === 'discoveryError' ? 'importError' : code
+    }
+  }
   finally { submitting.value = false }
 }
 onBeforeUnmount(() => { ++generation; controller?.abort() })

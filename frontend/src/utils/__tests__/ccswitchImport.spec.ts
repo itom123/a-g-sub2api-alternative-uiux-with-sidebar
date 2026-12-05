@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CC_SWITCH_USAGE_SCRIPT, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchModelsForClient, configuredCcSwitchRoutes, fetchCcSwitchModels, isClaudeDesktopModel, normalizeCcSwitchRoute, parseCcSwitchModels } from '@/utils/ccswitchImport'
+import { CC_SWITCH_USAGE_SCRIPT, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchDiscoveryErrorCode, ccSwitchModelsForClient, configuredCcSwitchRoutes, fetchCcSwitchModels, isClaudeDesktopModel, normalizeCcSwitchRoute, parseCcSwitchModels } from '@/utils/ccswitchImport'
 
 const base = { baseUrl: 'https://api.example.com', platform: 'openai', clientType: 'codex' as const, providerName: 'AG', apiKey: 'sk-test', model: 'permitted-model', allowedModels: ['permitted-model'] }
 const params = (input = base) => new URL(buildCcSwitchImportDeeplink(input)).searchParams
@@ -67,6 +67,32 @@ describe('CC Switch credential routing and model policy', () => {
 
 describe('selected-route model discovery', () => {
   afterEach(() => vi.unstubAllGlobals())
+  it.each([[401, 'discoveryUnauthorized'], [403, 'discoveryForbidden'], [429, 'discoveryRateLimited'], [503, 'discoveryError']])('preserves HTTP %s without displaying a gateway response body', async (status, expected) => {
+    const body = vi.fn().mockResolvedValue({ message: 'private gateway response' })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status, json: body }))
+    const failure = await fetchCcSwitchModels('sk-private-test', 'anthropic', 'https://route.example', new AbortController().signal).catch(error => error)
+    expect(ccSwitchDiscoveryErrorCode(failure)).toBe(expected)
+    expect(String(failure)).not.toContain('sk-private-test')
+    expect(String(failure)).not.toContain('private gateway response')
+    expect(body).toHaveBeenCalledTimes(status === 403 ? 1 : 0)
+  })
+  it('explains the live GROUP_NOT_ALLOWED denial without treating it as a catalog/network failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ code: 'GROUP_NOT_ALLOWED', message: 'private policy detail' }) }))
+    const failure = await fetchCcSwitchModels('sk-test', 'anthropic', 'https://route.example', new AbortController().signal).catch(error => error)
+    expect(ccSwitchDiscoveryErrorCode(failure)).toBe('discoveryGroupNotAllowed')
+    expect(String(failure)).not.toContain('private policy detail')
+  })
+  it('distinguishes a browser network denial, timeout and invalid catalog', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    let failure = await fetchCcSwitchModels('sk-test', 'openai', 'https://route.example', new AbortController().signal).catch(error => error)
+    expect(ccSwitchDiscoveryErrorCode(failure)).toBe('discoveryNetworkError')
+    const controller = new AbortController(); controller.abort()
+    failure = await fetchCcSwitchModels('sk-test', 'openai', 'https://route.example', controller.signal).catch(error => error)
+    expect(ccSwitchDiscoveryErrorCode(failure)).toBe('discoveryTimeout')
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ code: 0, data: {} }) }))
+    failure = await fetchCcSwitchModels('sk-test', 'openai', 'https://route.example', new AbortController().signal).catch(error => error)
+    expect(ccSwitchDiscoveryErrorCode(failure)).toBe('discoveryInvalidCatalog')
+  })
   it.each([
     ['anthropic', 'https://jp.example/gateway/v1/', 'https://jp.example/gateway/v1/models'],
     ['antigravity', 'https://sg.example/prefix/antigravity', 'https://sg.example/prefix/antigravity/v1/models']

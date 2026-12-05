@@ -7,6 +7,28 @@ const key = { id: 51, user_id: user.id, name: 'Synthetic import key', key: 'sk-f
 const publicSettings = { ...settings, api_base_url: 'https://default.example.invalid', custom_endpoints: [{ name: 'JP', endpoint: 'https://jp.example.invalid/gateway', description: 'Japan fixture' }] }
 const ok = (data: unknown) => ({ json: { code: 0, data } })
 
+test('group access denial explains the screenshot failure and refresh can recover after access is restored', async ({ page }) => {
+  await prepare(page, 'light', true, 'user', 'zh')
+  await page.route('**/setup/status', route => route.fulfill(ok({ needs_setup: false, step: 'complete' })))
+  await page.route('**/api/v1/settings/public*', route => route.fulfill(ok(publicSettings)))
+  await page.route('**/api/v1/keys**', route => route.fulfill(ok(new URL(route.request().url()).pathname === '/api/v1/keys/51'
+    ? key : { items: [key], total: 1, page: 1, page_size: 20, pages: 1, total_pages: 1 })))
+  let blocked = true
+  await page.route('**/v1/models', route => route.fulfill(blocked
+    ? { status: 403, json: { code: 'GROUP_NOT_ALLOWED', message: 'private policy response' } }
+    : { json: { data: [{ id: 'claude-sonnet-test' }] } }))
+  await page.goto('/keys', { waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: /导入.*CC/ }).first().click()
+  await expect(page.getByTestId('ccs-error')).toContainText('当前账户没有此 Key 所属分组的使用权限')
+  await expect(page.getByTestId('ccs-submit')).toBeDisabled()
+  await expect(page.getByTestId('ccs-import-dialog')).not.toContainText('private policy response')
+  blocked = false
+  await page.getByTestId('ccs-reload').click()
+  await expect(page.getByTestId('ccs-error')).toHaveCount(0)
+  await expect(page.getByTestId('ccs-model')).toHaveValue('claude-sonnet-test')
+  await expect(page.getByTestId('ccs-submit')).toBeEnabled()
+})
+
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} explicit Desktop import retains the chosen route and authorized models`, async ({ page }) => {
     await prepare(page, theme, true, 'user', 'zh')

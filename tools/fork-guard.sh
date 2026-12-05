@@ -181,6 +181,8 @@ else
 	echo "== Go guard tests"
 	# Every Test function in these files must exist and pass. Deleting a file or a test fails the guard.
 	GO_GUARD_FILES=(
+		# Browser model discovery keeps API-key authorization across regional routes.
+		backend/internal/server/middleware/cors_model_catalog_test.go
 		# 1. Subscription billing
 		backend/internal/service/balance_overflow_test.go
 		backend/internal/service/subscription_implicit_platform_test.go
