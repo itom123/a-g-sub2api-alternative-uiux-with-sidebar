@@ -336,8 +336,9 @@ export function response(path: string): unknown {
   return empty
 }
 
-export async function prepare(page: Page, theme: 'light' | 'dark', authenticated = true, role: 'user' | 'admin' = 'user', locale: 'en' | 'zh' = 'en', subscriptions: UserSubscription[] = [], profileOverrides: Record<string, unknown> = {}) {
+export async function prepare(page: Page, theme: 'light' | 'dark', authenticated = true, role: 'user' | 'admin' = 'user', locale: 'en' | 'zh' = 'en', subscriptions: UserSubscription[] = [], profileOverrides: Record<string, unknown> = {}, publicSettingsOverrides: Record<string, unknown> = {}) {
   const currentUser = { ...user, ...profileOverrides, role }
+  const currentSettings = { ...settings, ...publicSettingsOverrides }
   await page.addInitScript(({ theme, authenticated, user, settings, locale }) => {
     // Init scripts can run while the document is still an about:blank-like shell.
     // Never dereference the DOM or storage until the relevant host is available.
@@ -386,7 +387,7 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
         })
       }
     }
-  }, { theme, authenticated, user: currentUser, settings, locale })
+  }, { theme, authenticated, user: currentUser, settings: currentSettings, locale })
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '')
     if (path === '/pages/theme-example') {
@@ -395,7 +396,7 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
     }
     if (path === '/currency') return route.fulfill({ json: response(path) as object })
     if (path === '/subscriptions/active') return route.fulfill({ json: { code: 0, data: subscriptions } })
-    await route.fulfill({ json: { code: 0, data: path === '/auth/me' || path === '/user/profile' ? currentUser : response(path) } })
+    await route.fulfill({ json: { code: 0, data: path === '/auth/me' || path === '/user/profile' ? currentUser : path === '/settings/public' ? currentSettings : response(path) } })
   })
   await page.route('**/setup', async route => { const document = await route.fetch({ url: new URL('/index.html', route.request().url()).href }); await route.fulfill({ response: document }) })
   // Seed storage from a same-origin document to avoid opaque about:blank storage semantics.
