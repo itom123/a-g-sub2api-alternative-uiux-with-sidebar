@@ -1,8 +1,9 @@
 # Client imports and account service notices
 
-Local implementation candidate, 2026-12-04 (Europe/London), based on main
-`9994e3e85dd87b0e235ac47b09c5438ba4b21f61`. This document describes source behavior,
-not an assertion that this candidate has been deployed or tested on a customer device.
+Implementation reviewed 2026-12-04, published for review 2026-12-05 (Europe/London),
+based on main `9994e3e85dd87b0e235ac47b09c5438ba4b21f61`.
+[PR #52](https://github.com/itom123/a-g-sub2api-alternative-uiux-with-sidebar/pull/52)
+describes source behavior, not an assertion that it has been deployed or tested on a customer device.
 
 ## CC Switch
 
@@ -106,8 +107,12 @@ correction, with no backend API or database change.
 
 All dependency installation, tests, type checks, lint and build run through the shared
 Windows `scripts/video/tools/safe_run.py`, avoiding LP10/11 with the WHEA watchdog.
-Frozen dependency install succeeded after an offline attempt found a missing cached
-dompurify tarball. The lockfile and dependency versions were unchanged.
+The original frozen dependency install succeeded after an offline attempt found a missing
+cached dompurify tarball. Publication CI then identified
+[GHSA-9qc3-h48f-7h96](https://github.com/advisories/GHSA-9qc3-h48f-7h96) in Vue I18n.
+The PR upgrades vue-i18n and its explicit message compiler from 11.4.16 to 11.4.25,
+with matching locked @intlify packages. The upstream advisory identifies 11.4.19 as
+the first patched 11.x release. Existing audit exceptions are unchanged.
 
 Behavioral coverage includes route/model/role selections, correct Desktop target,
 stale/removed model/route/group permission, masked/inactive keys, stale discovery
@@ -129,9 +134,10 @@ those fixtures were corrected before the passing runs. All checks reported zero 
 
 Existing build warnings (large chunks, mixed dynamic/static app-store import,
 outdated Browserslist) and an unrelated existing unused `USAGE_KEYS` test variable
-remain visible. No browser preview, customer-device test, backend full-suite run,
-production write/restart, synthetic inference, external message, push, PR or merge
-was performed. Owner approval is still required before push under `DEV-FOLDER.md`.
+remain visible. Local validation does not replace GitHub's broader checks or actual
+client acceptance. No customer-device test, production write/restart, synthetic
+inference or merge was performed for this frontend delivery. PR #52 was opened
+with the owner's explicit push approval under `DEV-FOLDER.md`.
 
 Rollback is a normal revert of this frontend-only candidate followed by the ordinary
 reviewed release process. There is no data migration to reverse and no billing data
