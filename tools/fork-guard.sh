@@ -89,6 +89,15 @@ require_text frontend/src/views/admin/GroupsView.vue "subscription_source_any" "
 require_text frontend/src/views/admin/GroupsView.vue "subscription_source_group_ids" "admin group form has the subscription source picker"
 require_text frontend/src/components/admin/user/UserEditModal.vue "balance_overflow_admin_allowed" "admin user form has the overflow permission"
 
+# 13. Verified client imports and personalized account service notices.
+require_text frontend/src/views/user/KeysView.vue "CcSwitchImportModal" "key imports retain explicit route and model selection"
+require_text frontend/src/components/keys/CcSwitchImportModal.vue "fetchCcSwitchModels" "client imports recheck the key model catalog"
+require_text frontend/src/utils/ccswitchImport.ts "'claude-desktop'" "Desktop remains distinct from Claude Code"
+require_text frontend/src/utils/ccswitchImport.ts "configuredCcSwitchRoutes" "credential exports use configured HTTPS routes"
+require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "UserDashboardBalanceWarning" "dashboard retains personalized service notices"
+require_text frontend/src/views/user/SubscriptionsView.vue "UserDashboardBalanceWarning" "subscriptions retain personalized service notices"
+require_text frontend/src/utils/serviceNotices.ts "recentWalletCharge" "wallet notices retain actual spend evidence"
+
 # 11. One-time removal of existing subscription daily spending caps.
 daily_migration=backend/migrations/900_fork_remove_subscription_daily_limits.sql
 require_text "$daily_migration" "SET daily_limit_usd = NULL" "subscription pool daily caps are cleared"
@@ -251,6 +260,11 @@ else
 	echo
 	echo "== Frontend guard specs"
 	if (cd frontend && pnpm exec vitest run \
+		src/components/keys/__tests__/CcSwitchImportModal.spec.ts \
+		src/utils/__tests__/ccswitchImport.spec.ts \
+		src/utils/__tests__/ccswitchImport.antigravityUrl.spec.ts \
+		src/utils/__tests__/serviceNotices.spec.ts \
+		src/components/user/dashboard/__tests__/UserDashboardBalanceWarning.spec.ts \
 		src/views/user/__tests__/AffiliateView.spec.ts \
 		src/views/admin/__tests__/SettingsView.spec.ts \
 		src/i18n/__tests__/defaultLocale.spec.ts \

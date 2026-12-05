@@ -120,7 +120,7 @@ import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { usageAPI, type UserDashboardStats as DashboardStats } from '@/api/usage'
 import { getProfile, getMyPlatformQuotas } from '@/api/user'
-import { currencyRate, toCny } from '@/utils/currency'
+import { accountBalanceNotice, balanceWarningThreshold } from '@/utils/serviceNotices'
 import { formatDateTime } from '@/utils/format'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.vue'
@@ -252,11 +252,10 @@ function sortRows(rows: DashboardKeyUsageRow[]): DashboardKeyUsageRow[] {
 function setKeySort(value: typeof keySort.value) { keySort.value = value; if (snapshot.value) snapshot.value.keyRows = sortRows(snapshot.value.keyRows) }
 function exportCsv() { if (!snapshot.value) return; exportDashboardCsv({ range: snapshot.value.range, rangeStats: snapshot.value.rangeStats, models: snapshot.value.models, keys: snapshot.value.keyRows }) }
 function profileLowBalance(profile: User) {
-  const threshold = Number(localStorage.getItem(userStorage('warning-threshold')) ?? 210)
-  const thresholdCny = Number.isFinite(threshold) && threshold >= 0 ? threshold : 210
+  const thresholdCny = balanceWarningThreshold(profile, appStore.cachedPublicSettings, localStorage.getItem(userStorage('warning-threshold')))
   const dismissed = localStorage.getItem(userStorage('warning-dismissed')) === '1'
-  const visible = Boolean(currencyRate.value) && Number.isFinite(toCny(profile.balance)) && toCny(profile.balance) <= thresholdCny
-  return { visible, thresholdCny, dismissed }
+  const state = accountBalanceNotice(profile, thresholdCny)
+  return { visible: Boolean(state), thresholdCny: thresholdCny ?? 210, dismissed: state === 'empty' ? false : dismissed }
 }
 async function refreshAll(forceSubscription = false) {
   if (loading.value) {
@@ -396,10 +395,10 @@ function closeErrorDetail() {
   errorDetailBodyVisible.value = false
 }
 function onVisibilityChange() { documentHidden.value = document.hidden; if (!document.hidden && refreshSeconds.value > 0 && !loading.value) { countdown.value = refreshSeconds.value; void refreshAll() } }
-function onDismissed() { if (snapshot.value) snapshot.value.lowBalance.dismissed = true }
+function onDismissed() { if (snapshot.value) snapshot.value.lowBalance = profileLowBalance(snapshot.value.profile) }
 watch(() => authStore.user?.id, (id, previous) => { if (id === previous) return; ++requestSequence.value; abortController?.abort(); snapshot.value = null; selectedKeyId.value = null; if (id != null) { loadRefreshPreference(); restartTimer(); void refreshAll() } })
-onMounted(() => { loadRefreshPreference(); dismissedListener = onDismissed; window.addEventListener('account-insights-warning-dismissed', dismissedListener); document.addEventListener('visibilitychange', onVisibilityChange); restartTimer(); void refreshAll() })
-onBeforeUnmount(() => { ++requestSequence.value; abortController?.abort(); errorDetailRequestVersion += 1; if (timer) clearInterval(timer); timer = null; document.removeEventListener('visibilitychange', onVisibilityChange); if (dismissedListener) window.removeEventListener('account-insights-warning-dismissed', dismissedListener) })
+onMounted(() => { loadRefreshPreference(); dismissedListener = onDismissed; window.addEventListener('account-insights-warning-dismissed', dismissedListener); window.addEventListener('account-insights-warning-changed', dismissedListener); document.addEventListener('visibilitychange', onVisibilityChange); restartTimer(); void refreshAll() })
+onBeforeUnmount(() => { ++requestSequence.value; abortController?.abort(); errorDetailRequestVersion += 1; if (timer) clearInterval(timer); timer = null; document.removeEventListener('visibilitychange', onVisibilityChange); if (dismissedListener) { window.removeEventListener('account-insights-warning-dismissed', dismissedListener); window.removeEventListener('account-insights-warning-changed', dismissedListener) } })
 </script>
 
 <style scoped>

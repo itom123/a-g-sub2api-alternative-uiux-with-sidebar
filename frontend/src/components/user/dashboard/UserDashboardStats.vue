@@ -25,6 +25,7 @@
     </div>
 
     <template v-if="profile">
+    <UserDashboardBalanceWarning :profile="profile" />
     <slot name="after-overview" />
 
     <section class="space-y-4" data-testid="account-stat-grid">
@@ -59,7 +60,7 @@
       <p class="sr-only">{{ t('accountInsights.stats.includesSubscription') }}</p>
     </section>
 
-    <UserDashboardBalanceWarning :profile="profile" :visible="lowBalance.visible" :threshold-cny="lowBalance.thresholdCny" :dismissed="lowBalance.dismissed" />
+
     <UserDashboardRolling30d v-if="rolling30" :summary="rolling30" :loading="false" />
 
     <section v-if="!simpleMode" class="card p-4" data-testid="quota-bars" data-testid-legacy="platform-breakdown">
