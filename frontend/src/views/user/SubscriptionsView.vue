@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
     <div class="space-y-6">
+      <UserDashboardBalanceWarning v-if="authStore.user" :profile="authStore.user" />
       <!-- 额度用完后是否使用余额（用户开关，受管理员许可约束） -->
       <SubscriptionBalanceOverflowCard v-if="!loading && subscriptions.length > 0" />
 
@@ -144,6 +145,8 @@ import { useAppStore } from '@/stores/app'
 import subscriptionsAPI from '@/api/subscriptions'
 import type { UserSubscription } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import UserDashboardBalanceWarning from '@/components/user/dashboard/core/UserDashboardBalanceWarning.vue'
+import { useAuthStore } from '@/stores/auth'
 import Icon from '@/components/icons/Icon.vue'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
@@ -169,6 +172,7 @@ function platformAccentDotClass(p: string): string {
 const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
+const authStore = useAuthStore()
 
 const subscriptions = ref<UserSubscription[]>([])
 const loading = ref(true)

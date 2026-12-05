@@ -12,24 +12,39 @@ type Harness = {
   usePaymentFallback: () => void
 }
 
-async function harness(page: Page, theme: 'light' | 'dark', locale: 'en' | 'zh' = 'en', withSubscriptions = false): Promise<Harness> {
+function assertWalletEvidenceQuery(request: Request) {
+  const url = new URL(request.url())
+  expect(request.method()).toBe('GET')
+  expect(url.pathname).toBe('/api/v1/usage')
+  expect(url.searchParams.get('billing_type')).toBe('0')
+  expect(url.searchParams.get('page_size')).toBe('100')
+  expect(url.searchParams.get('sort_by')).toBe('created_at')
+  expect(url.searchParams.get('sort_order')).toBe('desc')
+  const page = Number(url.searchParams.get('page'))
+  expect(Number.isInteger(page) && page >= 1 && page <= 5).toBe(true)
+  expect(url.searchParams.get('timezone')).toBeTruthy()
+  const allowed = new Set(['page', 'page_size', 'billing_type', 'sort_by', 'sort_order', 'timezone'])
+  expect([...url.searchParams.keys()].every(key => allowed.has(key))).toBe(true)
+}
+
+async function harness(page: Page, theme: 'light' | 'dark', locale: 'en' | 'zh' = 'en', withSubscriptions = false, publicSettingsOverrides: Record<string, unknown> = {}): Promise<Harness> {
   const requests: Request[] = []
   let fail = false
   let lowBalance = false
   let paymentFallback = false
   page.on('request', request => requests.push(request))
-  await prepare(page, theme, true, 'user', locale, withSubscriptions ? subscriptionFixtures : [])
+  await prepare(page, theme, true, 'user', locale, withSubscriptions ? subscriptionFixtures : [], {}, publicSettingsOverrides)
 
   // These handlers intentionally only alter the shared fixture's state. All
   // normal dashboard payloads continue through prepare()'s populated fixture.
   await page.route('**/api/v1/user/profile**', async route => {
     if (fail) return route.fulfill({ status: 503, json: { code: 1, message: 'fixture unavailable' } })
-    if (lowBalance) return route.fulfill({ json: { code: 0, data: { ...user, balance: 20, frozen_balance: 10 } } })
+    if (lowBalance) return route.fulfill({ json: { code: 0, data: { ...user, balance: 20, frozen_balance: 10, balance_notify_threshold: 30 } } })
     return route.fallback()
   })
   await page.route('**/api/v1/auth/me**', async route => {
     if (fail) return route.fulfill({ status: 503, json: { code: 1, message: 'fixture unavailable' } })
-    if (lowBalance) return route.fulfill({ json: { code: 0, data: { ...user, balance: 20, frozen_balance: 10 } } })
+    if (lowBalance) return route.fulfill({ json: { code: 0, data: { ...user, balance: 20, frozen_balance: 10, balance_notify_threshold: 30 } } })
     return route.fallback()
   })
   await page.route('**/api/v1/settings/public**', async route => {
@@ -39,6 +54,12 @@ async function harness(page: Page, theme: 'light' | 'dark', locale: 'en' | 'zh' 
   await page.route('**/api/v1/currency', route => route.fulfill({ json: { cnyPerUsd: 7, source: 'fixture', rateDate: '2026-10-31', updatedAt: '2026-10-31T00:00:00Z', nextRefreshAt: '2026-12-31T00:00:00Z' } }))
   await page.route('**/api/v1/usage**', async route => {
     if (fail) return route.fulfill({ status: 503, json: { code: 1, message: 'fixture unavailable' } })
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/usage' && url.searchParams.get('billing_type') === '0') {
+      // Wallet evidence is independent of analytics. Empty ledger rows must not
+      // affect the populated server aggregates used by expenses and active windows.
+      return route.fulfill({ json: { code: 0, data: { items: [], total: 0, page: Number(url.searchParams.get('page')), page_size: 100, pages: 1, total_pages: 1 } } })
+    }
     return route.fallback()
   })
 
@@ -292,7 +313,9 @@ test('subscription allowances share header and dashboard values without adding q
   await expect(page.getByTestId('account-stat-grid')).toContainText('¥21.00')
   await expect(page.getByTestId('account-spending-trend')).toContainText('¥21.00')
   for (const request of fixture.requests.filter(request => new URL(request.url()).pathname.includes('/usage'))) {
-    expect(new URL(request.url()).searchParams.has('billing_type')).toBe(false)
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/usage') assertWalletEvidenceQuery(request)
+    else expect(url.searchParams.has('billing_type')).toBe(false)
   }
   await mini.getByRole('button').first().click()
   const details = page.locator('#header-subscription-details[role="dialog"]')
@@ -394,7 +417,9 @@ test('active windows use complete server aggregates without raw log scans', asyn
   await expect(page.getByTestId('account-key-ranking')).toContainText('6001')
   await expect(active).toContainText('6,001')
   await expect(page.getByTestId('account-usage-page')).not.toContainText('5,000')
-  expect(fixture.requests.filter(request => new URL(request.url()).pathname === '/api/v1/usage')).toHaveLength(0)
+  for (const request of fixture.requests.filter(request => new URL(request.url()).pathname === '/api/v1/usage')) {
+    assertWalletEvidenceQuery(request)
+  }
   expect(fixture.requests.filter(request => new URL(request.url()).pathname.endsWith('/api-keys-usage'))).toHaveLength(0)
   await assertRenderedBoundary(page)
   assertBoundary(page, fixture.requests)
@@ -449,11 +474,11 @@ test('low balance uses purchase and redeem fallback, with an independent screens
   await expect(page.getByTestId('balance-warning')).toBeVisible()
   await expect(page.getByTestId('account-balance')).toHaveText('¥140.00')
   if (info.project.name === 'desktop') await captureFullPage(page, `${SHOTS}/r9-low-balance.png`)
-  await page.getByTestId('balance-warning').getByRole('button', { name: 'Top up' }).click()
-  await expect(page).toHaveURL(/\/purchase$/)
+  await page.getByTestId('service-top-up').click()
+  await expect(page).toHaveURL(/\/purchase\?tab=recharge$/)
   await page.goBack({ waitUntil: 'domcontentloaded' })
   const fallbackPage = await browser.newPage()
-  const fallback = await harness(fallbackPage, 'light')
+  const fallback = await harness(fallbackPage, 'light', 'en', false, { payment_enabled: false })
   fallback.useLowBalance()
   await fallbackPage.route('**/api/v1/settings/public**', route => route.fulfill({ json: { code: 0, data: { ...settings, payment_enabled: false } } }))
   // Ordinary users use the non-admin payment config wrapper. Keep this route
@@ -463,8 +488,8 @@ test('low balance uses purchase and redeem fallback, with an independent screens
   await fallbackPage.evaluate(() => { if (window.__APP_CONFIG__) window.__APP_CONFIG__.payment_enabled = false })
   await fallbackPage.reload({ waitUntil: 'networkidle' })
   await fallbackPage.goto('/dashboard', { waitUntil: 'networkidle' })
-  await fallbackPage.getByTestId('balance-warning').getByRole('button', { name: 'Top up' }).click()
-  await expect(fallbackPage).toHaveURL(/\/(purchase|redeem)$/)
+  await fallbackPage.getByTestId('service-top-up').click()
+  await expect(fallbackPage).toHaveURL(/\/redeem$/)
   await assertRenderedBoundary(fallbackPage)
   assertBoundary(page, [...fixture.requests, ...fallback.requests])
   await fallbackPage.close()

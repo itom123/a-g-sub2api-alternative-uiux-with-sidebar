@@ -11,12 +11,12 @@ describe('Antigravity CC Switch endpoint', () => {
     for (const clientType of ['claude', 'gemini'] as const) {
       const url = new URL(buildCcSwitchImportDeeplink({
         baseUrl, clientType, platform: 'antigravity', providerName: 'Sub2API',
-        apiKey: 'sk-test', usageScript: 'return true'
+        apiKey: 'sk-test', usageScript: 'return true', model: clientType === 'claude' ? 'claude-sonnet-test' : 'gemini-test', allowedModels: ['claude-sonnet-test', 'gemini-test']
       }))
       expect(url.searchParams.get('endpoint')).toBe(endpoint)
       expect(url.searchParams.get('app')).toBe(clientType)
       expect(url.searchParams.get('homepage')).toBe(baseUrl)
-      expect(url.searchParams.has('model')).toBe(false)
+      expect(url.searchParams.get('model')).toBe(clientType === 'claude' ? 'claude-sonnet-test' : 'gemini-test')
     }
   })
 })
