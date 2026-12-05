@@ -573,6 +573,10 @@ const getRequestTypeLabel = (log: AdminUsageLog): string => {
   return t('usage.unknown')
 }
 
+const exportCnyCost = (usd: number | null | undefined): number | string => {
+  const value = cnyNumber(usd, 6)
+  return value === '-' ? value : Number(value)
+}
 const exportToExcel = async () => {
   if (exporting.value) return; exporting.value = true; exportProgress.show = true
   const c = new AbortController(); exportAbortController = c
@@ -587,6 +591,7 @@ const exportToExcel = async () => {
       t('admin.usage.inputTokens'), t('admin.usage.outputTokens'),
       t('admin.usage.cacheReadTokens'), t('admin.usage.cacheCreationTokens'),
       `${t('admin.usage.inputCost')} (CNY)`, `${t('admin.usage.outputCost')} (CNY)`,
+      `${t('usage.imageInputCost')} (CNY)`, `${t('usage.imageOutputCost')} (CNY)`,
       `${t('admin.usage.cacheReadCost')} (CNY)`, `${t('admin.usage.cacheCreationCost')} (CNY)`,
       t('usage.rate'), t('usage.accountMultiplier'), `${t('usage.original')} (CNY)`, `${t('usage.userBilled')} (CNY)`, `${t('usage.accountBilled')} (CNY)`,
       t('usage.firstToken'), t('usage.duration'),
@@ -604,8 +609,9 @@ const exportToExcel = async () => {
         log.upstream_model || log.model, log.upstream_response_model || '', log.upstream_model_mismatch == null ? '' : t(log.upstream_model_mismatch ? 'common.yes' : 'common.no'), formatReasoningEffort(log.reasoning_effort), formatReasoningEffort(log.upstream_reasoning_effort || log.reasoning_effort), log.group?.name || '',
         log.inbound_endpoint || '', log.upstream_endpoint || '', getRequestTypeLabel(log),
         log.input_tokens, log.output_tokens, log.cache_read_tokens, log.cache_creation_tokens,
-        cnyNumber(log.input_cost, 6), cnyNumber(log.output_cost, 6),
-        cnyNumber(log.cache_read_cost, 6), cnyNumber(log.cache_creation_cost, 6),
+        exportCnyCost(log.input_cost), exportCnyCost(log.output_cost),
+        exportCnyCost(log.image_input_cost), exportCnyCost(log.image_output_cost),
+        exportCnyCost(log.cache_read_cost), exportCnyCost(log.cache_creation_cost),
         log.rate_multiplier?.toPrecision(4) || '1.00', (log.account_rate_multiplier ?? 1).toPrecision(4),
         cnyNumber(log.total_cost, 6), cnyNumber(log.actual_cost, 6),
         cnyNumber((log.account_stats_cost ?? log.total_cost) * (log.account_rate_multiplier ?? 1), 6), log.first_token_ms ?? '', log.duration_ms,

@@ -66,3 +66,22 @@ lock waits, then resume the unchanged automatic deployment policy. Its standard
 restored-copy canary must now see no pending migrations and pass before activation.
 Application rollback restores the previous binary/frontend while retaining the
 backward-compatible additions; do not restore a stale database over live writes.
+
+## v0.2.27 integration
+
+The exact stable tag resolves to `4f41f253f4422753ce7ba16f7ad7ab5d0bdf05e5`.
+Its migration inventory, Ent schema and Wire providers match v0.2.26; no
+regeneration or production SQL is required. Retain the fork's applied migrations
+and require the normal restored-copy canary and ledger checks before activation.
+
+Preserve CNY conversion when adopting numeric image/text cost exports, and show
+unavailable key usage without fabricating a zero. Keep the AG security-audit
+domain while adopting upstream's sanitized client errors. Subscription sharing,
+wallet overflow, dashboards/Ops, CC Switch, Glaud and OpenClaw hooks remain in
+place and continue to use their existing guards and business canaries.
+
+Upstream changes include a 300-second default cap for Retry-After, one same-account
+retry for an OpenAI connection reset before output, opt-in hidden Codex modes and
+account exemptions from moderation. The latter defaults remain off/empty.
+Gemini 4 Argon/Carbon reference and fallback prices move from introductory to
+standard rates; explicit configured channel pricing retains precedence.
