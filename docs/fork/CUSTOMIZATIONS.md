@@ -300,6 +300,12 @@ before handoff. The exported endpoint never falls back to the browser origin. Pr
 role models must remain in the key's catalog; dedicated media models are excluded from chat/code defaults.
 Codex retains its provider authentication/header configuration without overriding global features.
 
+The exact GET catalog routes `/v1/models` and `/antigravity/v1/models` allow non-credentialed browser
+CORS with an explicit bearer key, so a regional route can be checked from either portal. This does not
+exempt gateway authentication, IP restrictions or billing admission, or grant CORS to account/admin or
+generation APIs. Catalog errors distinguish account-key lookup, HTTP rejection, browser connectivity,
+timeout and invalid response shape without exposing response bodies or credentials.
+
 Claude Desktop is a separate `app=claude-desktop` target (CC Switch 4.0.26+), restricted to native Anthropic
 routes with IDs accepted by CC Switch's direct card validator, including Fable, excluding `[1m]` and fake
 Claude IDs. Claude-Code-only groups cannot export Desktop. Import does not default to activating the provider.

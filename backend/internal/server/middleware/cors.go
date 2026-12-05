@@ -66,6 +66,31 @@ func CORS(cfg config.CORSConfig) gin.HandlerFunc {
 	allowHeadersValue := strings.Join(allowHeaders, ", ")
 
 	return func(c *gin.Context) {
+		// The importer reads its selected gateway directly, which may have a
+		// different origin from the account portal. These exact catalog routes
+		// use API-key authentication, never browser session credentials. Keep
+		// the normal gateway authentication and billing middleware on GET.
+		if isBrowserModelCatalogPath(c.Request.URL.EscapedPath()) &&
+			(c.Request.Method == http.MethodGet || c.Request.Method == http.MethodOptions) {
+			if c.Request.Method == http.MethodOptions {
+				if requested := c.GetHeader("Access-Control-Request-Method"); requested != http.MethodGet {
+					c.AbortWithStatus(http.StatusForbidden)
+					return
+				}
+			}
+			c.Header("Access-Control-Allow-Origin", "*")
+			c.Writer.Header().Del("Access-Control-Allow-Credentials")
+			c.Header("Access-Control-Allow-Headers", "Authorization, Cache-Control, Pragma")
+			c.Header("Access-Control-Allow-Methods", "GET, OPTIONS")
+			c.Header("Access-Control-Expose-Headers", "ETag, WWW-Authenticate")
+			c.Header("Access-Control-Max-Age", "86400")
+			if c.Request.Method == http.MethodOptions {
+				c.AbortWithStatus(http.StatusNoContent)
+				return
+			}
+			c.Next()
+			return
+		}
 		// OAuth discovery and public-client protocol endpoints use no browser
 		// session credentials. Keep this exception exact so consent and account
 		// management APIs retain the configured origin policy.
@@ -121,6 +146,10 @@ func CORS(cfg config.CORSConfig) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+func isBrowserModelCatalogPath(path string) bool {
+	return path == "/v1/models" || path == "/antigravity/v1/models"
 }
 
 func publicMCPOAuthMethod(path string) string {

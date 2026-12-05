@@ -76,6 +76,16 @@ export function parseCcSwitchModels(payload: unknown, codexManifest = false): st
   }))]
 }
 
+type CcSwitchDiscoveryErrorCode = 'discoveryUnauthorized' | 'discoveryForbidden' | 'discoveryGroupNotAllowed' | 'discoveryRateLimited' | 'discoveryNetworkError' | 'discoveryInvalidCatalog' | 'discoveryTimeout' | 'discoveryError'
+class CcSwitchDiscoveryError extends Error {
+  constructor(readonly code: CcSwitchDiscoveryErrorCode) { super(code) }
+}
+
+/** Return only fixed translation keys; never display response bodies or credentials. */
+export function ccSwitchDiscoveryErrorCode(error: unknown): CcSwitchDiscoveryErrorCode {
+  return error instanceof CcSwitchDiscoveryError ? error.code : 'discoveryError'
+}
+
 /** Query the selected configured route, including its prefix; never use a public price catalog. */
 export async function fetchCcSwitchModels(apiKey: string, platform: GroupPlatform, baseUrl: string, signal: AbortSignal): Promise<string[]> {
   const route = normalizeCcSwitchRoute(baseUrl)
@@ -84,11 +94,27 @@ export async function fetchCcSwitchModels(apiKey: string, platform: GroupPlatfor
   if (platform === 'antigravity' && !endpoint.endsWith('/antigravity')) endpoint += '/antigravity'
   endpoint += '/v1/models'
   if (platform === 'composite') endpoint += '?client_version=ccswitch-import'
-  const response = await fetch(endpoint, {
-    headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', credentials: 'omit', redirect: 'error', signal
-  })
-  if (!response.ok) throw new Error('Model discovery unavailable')
-  return parseCcSwitchModels(await response.json(), platform === 'composite')
+  let response: Response
+  try {
+    response = await fetch(endpoint, {
+      headers: { Authorization: `Bearer ${apiKey}` }, cache: 'no-store', credentials: 'omit', redirect: 'error', signal
+    })
+  } catch {
+    throw new CcSwitchDiscoveryError(signal.aborted ? 'discoveryTimeout' : 'discoveryNetworkError')
+  }
+  if (!response.ok) {
+    if (response.status === 403) {
+      let denial: unknown
+      try { denial = await response.json() } catch { /* Keep the status classification for non-JSON errors. */ }
+      if (denial && typeof denial === 'object' && (denial as { code?: unknown }).code === 'GROUP_NOT_ALLOWED') {
+        throw new CcSwitchDiscoveryError('discoveryGroupNotAllowed')
+      }
+    }
+    throw new CcSwitchDiscoveryError(response.status === 401 ? 'discoveryUnauthorized'
+      : response.status === 403 ? 'discoveryForbidden' : response.status === 429 ? 'discoveryRateLimited' : 'discoveryError')
+  }
+  try { return parseCcSwitchModels(await response.json(), platform === 'composite') }
+  catch (failure) { throw new CcSwitchDiscoveryError(signal.aborted ? 'discoveryTimeout' : failure instanceof TypeError ? 'discoveryNetworkError' : 'discoveryInvalidCatalog') }
 }
 
 export const CC_SWITCH_USAGE_SCRIPT = `({
