@@ -106,6 +106,7 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		nil, // pluginManager
 		nil, // telegramBot
 		nil, // glaudMedia
+		nil, // townService
 	)
 
 	require.NotPanics(t, func() {
