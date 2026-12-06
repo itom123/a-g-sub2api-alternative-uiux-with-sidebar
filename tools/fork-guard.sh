@@ -175,11 +175,13 @@ require_text frontend/src/components/user/dashboard/core/UserDashboardRunway.vue
 
 # 18. The glitching AG mark, the terminal sign-in and terminal notifications (docs/fork/CUSTOMIZATIONS.md, section 18).
 if [[ -f frontend/src/components/brand/AgGlitchMark.vue ]]; then ok "present: frontend/src/components/brand/AgGlitchMark.vue"; else fail "fork-owned file present: frontend/src/components/brand/AgGlitchMark.vue"; fi
-require_text frontend/src/components/layout/AppSidebar.vue '<AgGlitchMark size="100%"' "the sidebar shows the glitching AG mark"
+require_text frontend/src/components/layout/AppSidebar.vue '<AgGlitchMark :size="36"' "the sidebar shows the glitching AG mark"
 require_text frontend/src/components/layout/AppSidebar.vue '<GlitchText :text="siteName" />' "the sidebar wordmark glitches with the mark"
 require_text frontend/src/components/layout/AuthLayout.vue 'class="ag-auth-terminal"' "auth pages are the terminal and paper layout"
 require_text frontend/src/components/common/Toast.vue "const TAGS: Record<string, string> = { success: '[ok]', error: '[x]', warning: '[!]', info: '[i]' }" "notifications are terminal strips with ASCII tags"
-if [[ -f frontend/public/ag-glitch.gif ]]; then ok "present: frontend/public/ag-glitch.gif"; else fail "the animated AG mark GIF is present"; fi
+for gif in frontend/public/ag-glitch.gif frontend/public/ag-glitch-dark.gif; do if [[ -f "$gif" ]]; then ok "present: $gif"; else fail "the animated AG mark GIF is present ($gif)"; fi; done
+require_text frontend/src/components/brand/agMark.ts "AG STUDIO - LOGO / LOGO - 图形" "the mark is the owner's AG STUDIO master, glyphs only"
+if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fail "the sign-in shows the AG mark without a repeated AG_> wordmark"; else ok "the sign-in shows the AG mark without a repeated AG_> wordmark"; fi
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 

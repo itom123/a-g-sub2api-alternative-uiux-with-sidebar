@@ -11,7 +11,7 @@
         :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
         aria-controls="app-sidebar"
       >
-        <AgGlitchMark size="100%" :label="appStore.siteName || 'AG'" />
+        <AgGlitchMark :size="36" :label="appStore.siteName || 'AG'" />
       </button>
 
       <!-- Location: zone / page. Below 1024px it wraps onto its own row under the actions. -->

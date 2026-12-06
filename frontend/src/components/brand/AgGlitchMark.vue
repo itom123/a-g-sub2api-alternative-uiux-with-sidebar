@@ -2,54 +2,60 @@
   <svg
     class="ag-mark"
     :data-phase="frame.phase"
-    viewBox="0 0 512 512"
-    :width="size"
-    :height="size"
+    :viewBox="`${-PAD} ${-PAD} ${AG_MARK_WIDTH + PAD * 2} ${AG_MARK_HEIGHT + PAD * 2}`"
+    :width="width"
+    :height="height"
     role="img"
     :aria-label="label"
   >
-    <!-- The AG mark, drawn from the logo's own paths (public/logo.svg), that glitches on the shared clock: bands of the
-       glyphs slip sideways with teal and coral channel ghosts, one frame blinks inverted, and A and G turn into ASCII
-       signs (~!@#$%^) before snapping back (owner, 6 December 2026). Ink square, paper glyphs; dark mode swaps them. -->
+    <!-- The AG STUDIO mark (the owner's master, components/brand/agMark.ts) on the shared glitch clock (owner, 6 December
+         2026). No tile: the glyphs take the ink of whatever they sit on. A burst slips bands of the glyphs sideways with
+         coral and teal ghosts, blinks them to outlines for a frame, and turns A and g into ASCII signs (~!@#$%^) under a
+         scanline before they snap back. -->
     <title>{{ label }}</title>
     <defs>
       <clipPath v-for="(band, index) in BANDS" :id="`${uid}-band-${index}`" :key="index">
-        <rect x="0" :y="band.y" width="512" :height="band.h" />
+        <rect :x="-PAD" :y="band.y" :width="AG_MARK_WIDTH + PAD * 2" :height="band.h" />
       </clipPath>
     </defs>
-    <rect class="ag-mark-ground" width="512" height="512" />
     <template v-if="frame.phase === 'ascii'">
-      <text class="ag-mark-sign" x="161" y="262">{{ glitchSign(frame.tick, 0) }}</text>
-      <text class="ag-mark-sign" x="371" y="262">{{ glitchSign(frame.tick, 1) }}</text>
-      <rect class="ag-mark-scan" x="0" :y="160 + (frame.tick % 5) * 40" width="512" height="10" />
+      <text v-for="(seat, index) in AG_MARK_SEATS" :key="index" class="ag-mark-sign" :x="seat.x" :y="seat.y">{{ glitchSign(frame.tick, index) }}</text>
+      <rect class="ag-mark-scan" :x="-PAD" :y="10 + (frame.tick % 5) * 18" :width="AG_MARK_WIDTH + PAD * 2" height="4" />
     </template>
     <template v-else-if="sliced">
       <g v-for="(_band, index) in BANDS" :key="index" :clip-path="`url(#${uid}-band-${index})`">
-        <g :transform="`translate(${offsets[index]! - 14} 0)`" class="ag-mark-ghost ag-mark-ghost-a"><path :d="A" /><path :d="G" /></g>
-        <g :transform="`translate(${offsets[index]! + 14} 0)`" class="ag-mark-ghost ag-mark-ghost-b"><path :d="A" /><path :d="G" /></g>
-        <g :transform="`translate(${offsets[index]} 0)`" class="ag-mark-glyph"><path :d="A" /><path :d="G" /></g>
+        <g :transform="`translate(${offsets[index]! - 6} 0)`" class="ag-mark-ghost ag-mark-ghost-a"><path :d="AG_MARK_A" /><path :d="AG_MARK_G" /></g>
+        <g :transform="`translate(${offsets[index]! + 6} 0)`" class="ag-mark-ghost ag-mark-ghost-b"><path :d="AG_MARK_A" /><path :d="AG_MARK_G" /></g>
+        <g :transform="`translate(${offsets[index]} 0)`" class="ag-mark-glyph"><path :d="AG_MARK_A" /><path :d="AG_MARK_G" /></g>
       </g>
     </template>
-    <g v-else class="ag-mark-glyph"><path :d="A" /><path :d="G" /></g>
+    <g v-else class="ag-mark-glyph" :data-outline="frame.phase === 'invert' || undefined"><path :d="AG_MARK_A" /><path :d="AG_MARK_G" /></g>
   </svg>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { AG_MARK_A, AG_MARK_G, AG_MARK_HEIGHT, AG_MARK_SEATS, AG_MARK_WIDTH } from './agMark'
 import { glitchSign, useGlitchClock } from './glitchClock'
 
-withDefaults(defineProps<{ size?: number | string; label?: string }>(), { size: 36, label: 'AG' })
+/** `size` is the mark's width; its height follows the mark's own proportions. */
+const props = withDefaults(defineProps<{ size?: number | string; label?: string }>(), { size: 40, label: 'AG' })
 
-// The logo's glyphs (public/logo.svg).
-const A = 'M58 356L96 164H224L264 356H186L176 342H144L138 356Z'
-const G = 'M288 164H454V223H349V297H396V274H375V239H454V356H288Z'
-// Three bands across the glyphs (y 164–356), cut at uneven heights like a torn scanline.
-const BANDS = [{ y: 0, h: 236 }, { y: 236, h: 54 }, { y: 290, h: 222 }]
-const SLICE = [22, -34, 12]
-const SLICE_BACK = [-16, 26, -8]
+// Room for the slip and its ghosts, so nothing is clipped by the svg's own box.
+const PAD = 12
+// Three bands across the glyphs, cut at uneven heights like a torn scanline.
+const BANDS = [{ y: -PAD, h: 46 }, { y: 34, h: 22 }, { y: 56, h: 56 }]
+const SLICE = [9, -14, 5]
+const SLICE_BACK = [-7, 11, -3]
 
 const uid = `ag-mark-${Math.random().toString(36).slice(2, 9)}`
 const frame = useGlitchClock()
 const sliced = computed(() => frame.value.phase === 'slice' || frame.value.phase === 'slice-back')
 const offsets = computed(() => (frame.value.phase === 'slice-back' ? SLICE_BACK : SLICE))
+const width = computed(() => props.size)
+const height = computed(() => {
+  const size = props.size
+  if (typeof size === 'number') return Math.round((size * (AG_MARK_HEIGHT + PAD * 2)) / (AG_MARK_WIDTH + PAD * 2))
+  return size === '100%' ? undefined : size
+})
 </script>

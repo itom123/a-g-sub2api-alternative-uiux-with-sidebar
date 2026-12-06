@@ -21,8 +21,9 @@
     <header class="ag-public-header sticky top-0 z-30 border-y border-gray-200 py-4 dark:border-dark-800">
       <nav class="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6">
         <div class="flex min-w-0 flex-1 items-center gap-3">
-          <AgGlitchMark class="h-9 w-9 shrink-0" size="100%" :label="siteName" />
-          <span class="min-w-0 truncate text-base font-semibold">{{ siteName }}</span>
+          <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
+          <AgGlitchMark class="shrink-0" :size="48" :label="siteName" />
+          <span class="sr-only">{{ siteName }}</span>
         </div>
         <div class="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
           <CurrencyMenu />

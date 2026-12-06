@@ -373,16 +373,19 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
 notifications … an animated icon of AG logo … glitching effect that blinks with ASCII effect that shifts the logo into
 ~!@#$%^ signs but shifts back … implemented into the top left bar … throughout").**
 
-- `components/brand/AgGlitchMark.vue` draws the AG mark from `public/logo.svg`'s paths (ink square, paper glyphs; dark mode
-  swaps them). `glitchClock.ts` is one shared clock: every 4–7 s a burst of fixed frames like a GIF — bands of the glyphs
+- `components/brand/AgGlitchMark.vue` draws the owner's AG STUDIO mark (`agMark.ts`, extracted from the master
+  `AG STUDIO - LOGO / LOGO - 图形 / 黑（图形）.pdf`; `public/logo.svg` is the same paths). Glyphs only, no tile (owner:
+  "图标的背景应该融入背景"): they take the ink of whatever they sit on; the blink frame shows them as outlines. Beside the
+  mark there is no repeated AG_> wordmark (it is the letters AG), except in the expanded sidebar, which shows both as
+  before; elsewhere the name is screen-reader text only. `glitchClock.ts` is one shared clock: every 4–7 s a burst of fixed frames like a GIF — bands of the glyphs
   slip sideways with Showa coral and teal ghosts, one inverted blink, ASCII frames where A and G become ~!@#$%^ under a
   teal scanline, a slip back, rest. `GlitchText.vue` scrambles the wordmark on the same frames (its accessible text stays
   whole). Reduced motion and hidden tabs rest; a remount (page change) keeps the rhythm instead of glitching anew. The
   mark replaces the logo image in the sidebar, the mobile header, the auth pages, the model plaza bar, home, key usage and
   legal pages; the configured `site_logo` stays the favicon.
-- `tools/brand/ag_glitch_gif.py` renders the same frames as `public/ag-glitch.gif` (256 px, looping, one shared palette).
-- `AuthLayout.vue`: a terminal panel (61.8%, one fixed dark surface in both themes) with the large mark, the glitching
-  wordmark, a session log that types itself once and an ASCII field drawn on a canvas (texture, not text); the form on
+- `tools/brand/ag_glitch_gif.py` reads `agMark.ts` and renders the same frames, on a transparent background, as
+  `public/ag-glitch.gif` (dark glyphs, for light backgrounds) and `public/ag-glitch-dark.gif` (light glyphs, for dark ones).
+- `AuthLayout.vue`: a terminal panel (61.8%, one fixed dark surface in both themes) with the large mark, a session log that types itself once and an ASCII field drawn on a canvas (texture, not text); the form on
   paper (38.2%) under a mono `> path`. Phones stack them. Auth notices (`role="alert"`, the red and amber boxes) get a
   hairline frame, a signal bar and `[x]` / `[!]` markers; the login agreement and 2FA dialogs get a terminal title strip
   (`.ag-term-window`, `data-term`).

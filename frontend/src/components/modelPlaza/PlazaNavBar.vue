@@ -6,10 +6,9 @@
       <!-- 左:站点 logo + 名称 -->
       <RouterLink to="/home" class="flex min-w-0 items-center gap-3">
         <template v-if="settings">
-          <AgGlitchMark class="h-9 w-9 flex-shrink-0" size="100%" :label="siteName" />
-          <span class="truncate text-base font-semibold text-gray-950 dark:text-white">
-            {{ siteName }}
-          </span>
+          <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
+          <AgGlitchMark class="flex-shrink-0" :size="48" :label="siteName" />
+          <span class="sr-only">{{ siteName }}</span>
         </template>
         <template v-else>
           <span class="h-9 w-9 flex-shrink-0 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>

@@ -2137,17 +2137,16 @@ html.dark {
 :root body .ag-signal[data-aspect='caution'] .ag-signal-shape:not(#ag) { fill: none !important; stroke: var(--ag-warn) !important; }
 
 /* ===================================================================== The glitching AG mark
-   components/brand (owner, 6 December 2026): the AG square that slips, blinks inverted and turns into ASCII signs on
-   one shared clock. Ink square and paper glyphs (dark mode swaps them); the slip's ghosts are the Showa coral and teal. */
-.ag-mark { display: block; flex: none; overflow: visible; --ag-mark-bg: var(--ag-ink); --ag-mark-fg: var(--ag-paper); }
-.ag-mark .ag-mark-ground { fill: var(--ag-mark-bg); }
-.ag-mark .ag-mark-glyph, .ag-mark .ag-mark-sign { fill: var(--ag-mark-fg); }
-.ag-mark[data-phase='invert'] { --ag-mark-bg: var(--ag-paper); --ag-mark-fg: var(--ag-ink); }
-.ag-mark[data-phase='invert'] .ag-mark-ground { stroke: var(--ag-ink); stroke-width: 24; }
+   components/brand (owner, 6 December 2026): the AG STUDIO mark, glyphs only (it blends into whatever is behind it:
+   ink on paper, paper in dark mode and on the auth terminal), slipping, blinking to outlines and turning into ASCII
+   signs on one shared clock. The slip's ghosts are the Showa coral and teal. */
+.ag-mark { display: block; flex: none; overflow: visible; color: inherit; }
+:root body .ag-mark .ag-mark-glyph:not(#ag), :root body .ag-mark .ag-mark-sign:not(#ag) { fill: currentColor; }
+:root body .ag-mark .ag-mark-glyph[data-outline]:not(#ag) { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: miter; }
 .ag-mark .ag-mark-ghost-a { fill: var(--ag-zone-money); }
 .ag-mark .ag-mark-ghost-b { fill: var(--ag-zone-connect); }
-.ag-mark .ag-mark-sign { font-family: var(--ag-font-mono); font-size: 250px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
-.ag-mark .ag-mark-scan { fill: var(--ag-zone-connect); opacity: 0.6; }
+.ag-mark .ag-mark-sign { font-family: var(--ag-font-mono); font-size: 104px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.ag-mark .ag-mark-scan { fill: var(--ag-zone-connect); opacity: 0.7; }
 .ag-glitch-text { display: inline-block; white-space: nowrap; }
 .ag-glitch-text-face { display: inline-block; }
 :root body .ag-glitch-text[data-phase='slice'] .ag-glitch-text-face:not(#ag) { transform: translateX(2px); text-shadow: -2px 0 var(--ag-zone-money), 2px 0 var(--ag-zone-connect) !important; }
@@ -2162,19 +2161,15 @@ html.dark {
 @media (min-width: 1024px) { .ag-auth { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
 :root body .ag-auth-terminal:not(#ag) { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: var(--ag-g-24); min-width: 0; overflow: hidden; padding: var(--ag-g-31) var(--ag-g-39); background: var(--ag-term) !important; color: var(--ag-term-ink) !important; }
 html.dark .ag-auth-terminal { border-right: 1px solid #262626; }
-.ag-auth-terminal .ag-mark { --ag-mark-bg: var(--ag-term-ink); --ag-mark-fg: var(--ag-term); }
-.ag-auth-terminal .ag-mark[data-phase='invert'] { --ag-mark-bg: var(--ag-term); --ag-mark-fg: var(--ag-term-ink); }
-.ag-auth-terminal .ag-mark[data-phase='invert'] .ag-mark-ground { stroke: var(--ag-term-ink); }
+:root body .ag-auth-terminal .ag-mark:not(#ag) { color: var(--ag-term-ink) !important; }
 .ag-auth-noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ag-auth-terminal-top, .ag-auth-terminal-body, .ag-auth-terminal-foot { position: relative; }
 .ag-auth-terminal-top { display: flex; justify-content: space-between; gap: var(--ag-g-15); }
 :root body .ag-auth-host:not(#ag) { font: 12px/1.6 var(--ag-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ag-term-faint) !important; }
 .ag-auth-terminal-body { display: grid; justify-items: start; gap: var(--ag-g-24); }
-.ag-auth-mark { width: clamp(88px, 9vw, 144px); height: clamp(88px, 9vw, 144px); }
-:root body .ag-auth-word:not(#ag) { margin: 0; font-size: clamp(3rem, 6.5vw, 6rem); font-weight: 700; line-height: 0.95; letter-spacing: -0.02em; color: var(--ag-term-ink) !important; }
+.ag-auth-mark { width: clamp(180px, 20vw, 300px); height: auto; }
 :root body .ag-auth-log:not(#ag) { display: grid; gap: var(--ag-g-4); min-height: calc(3 * 1.7em); margin: 0; padding: 0; list-style: none; font: 14px/1.7 var(--ag-font-mono); color: var(--ag-term-dim) !important; }
 :root body .ag-auth-prompt:not(#ag) { color: var(--ag-zone-connect) !important; }
-:root body .ag-auth-word .ag-brand-cursor:not(#ag) { color: var(--ag-zone-connect) !important; }
 :root body .ag-auth-caret:not(#ag) { color: var(--ag-term-ink) !important; animation: ag-caret 1s steps(1) infinite; }
 @keyframes ag-caret { 50% { opacity: 0; } }
 :root body .ag-auth-terminal-foot:not(#ag) { font: 12px/1.6 var(--ag-font-mono); color: var(--ag-term-faint) !important; }
@@ -2192,8 +2187,7 @@ html.dark .ag-auth-terminal { border-right: 1px solid #262626; }
 @media (max-width: 1023px) {
   :root body .ag-auth-terminal:not(#ag) { gap: var(--ag-g-15); padding: var(--ag-g-19) var(--ag-g-19) var(--ag-g-15); }
   .ag-auth-terminal-body { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--ag-g-15); row-gap: var(--ag-g-9); }
-  .ag-auth-mark { width: 56px; height: 56px; }
-  :root body .ag-auth-word:not(#ag) { font-size: 2.5rem; }
+  .ag-auth-mark { width: 120px; height: auto; }
   .ag-auth-log { grid-column: 1 / -1; }
   :root body .ag-auth-log:not(#ag) { font-size: 12px; min-height: 0; }
   .ag-auth-terminal-foot { display: none; }

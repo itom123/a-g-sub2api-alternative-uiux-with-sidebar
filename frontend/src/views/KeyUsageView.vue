@@ -4,8 +4,9 @@
     <header class="ag-public-header sticky top-0 z-30 border-y border-gray-200 px-6 py-4 dark:border-dark-800">
       <nav class="mx-auto flex max-w-6xl items-center justify-between">
         <router-link to="/home" class="flex items-center gap-3">
-          <AgGlitchMark class="h-10 w-10 shrink-0" size="100%" :label="siteName" />
-          <span class="text-lg font-semibold tracking-tight text-gray-900 dark:text-white">{{ siteName }}</span>
+          <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
+          <AgGlitchMark class="shrink-0" :size="52" :label="siteName" />
+          <span class="sr-only">{{ siteName }}</span>
         </router-link>
         <div class="flex items-center gap-3">
           <LocaleSwitcher />

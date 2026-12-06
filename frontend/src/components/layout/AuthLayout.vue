@@ -2,7 +2,7 @@
   <div class="ag-auth" data-testid="auth-layout">
     <!-- Sign-in, sign-up and every other auth page (owner, 6 December 2026: "completely redesign log-in page … make it
        cooler and shift away from the original design"). Two fields on the golden section: a terminal panel (61.8%) that
-       carries the glitching AG mark, the wordmark and a short session log over a field of ASCII noise, and the form on
+       carries the glitching AG mark and a short session log over a field of ASCII noise, and the form on
        paper (38.2%) under a mono path. On phones the terminal is a band above the form. Patterns taken from the design
        references: the brand as its own ASCII art and bracket markers (opencode.ai), mono eyebrows (x.ai), one dark
        terminal surface as the page's only picture; the rest is AG's ink, paper, square and golden-section system. -->
@@ -13,8 +13,8 @@
         <span class="ag-auth-host">{{ path }}</span>
       </header>
       <div class="ag-auth-terminal-body">
+        <!-- The mark alone: it is the letters AG, so no wordmark repeats it here (owner, 6 December 2026). -->
         <AgGlitchMark class="ag-auth-mark" size="100%" :label="siteName" />
-        <p class="ag-auth-word"><GlitchText :text="siteName" /></p>
         <ol class="ag-auth-log" aria-hidden="true">
           <li v-for="(line, index) in typedLines" :key="index"><span class="ag-auth-prompt">{{ line.prompt }}</span>{{ line.text }}<span v-if="index === typedLines.length - 1" class="ag-auth-caret">_</span></li>
         </ol>
@@ -44,7 +44,6 @@ import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
-import GlitchText from '@/components/brand/GlitchText.vue'
 import { GLITCH_SIGNS, useGlitchClock } from '@/components/brand/glitchClock'
 import { useAppStore } from '@/stores'
 import { DEFAULT_SITE_NAME } from '@/utils/branding'
