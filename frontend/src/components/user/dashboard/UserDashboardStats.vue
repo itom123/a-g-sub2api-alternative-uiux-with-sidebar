@@ -12,7 +12,7 @@
       <section class="card account-hero" data-testid="balance-card">
         <div>
           <p class="account-caption">{{ t('accountInsights.balance.title') }}</p>
-          <p class="account-hero-figure" data-testid="account-balance">{{ profile ? formatUsageMoney(profile.balance) : '—' }}</p>
+          <p class="account-hero-figure" data-testid="account-balance"><FlipText :value="profile ? formatUsageMoney(profile.balance) : '—'" /></p>
         </div>
         <UserDashboardRunway
           v-if="profile"
@@ -60,7 +60,7 @@
           <div class="account-composition-legend">
             <dl v-for="metric in tokenMetrics" :key="metric.key" class="account-metric" :data-metric="metric.key">
               <dt class="account-metric-label"><i class="account-composition-key" :data-series="metric.series" aria-hidden="true" />{{ metric.label }}</dt>
-              <dd class="account-metric-value" :title="`${metric.label}: ${metric.exact}`" :aria-label="`${metric.label}: ${metric.exact}`">{{ metric.value }}</dd>
+              <dd class="account-metric-value" :title="`${metric.label}: ${metric.exact}`" :aria-label="`${metric.label}: ${metric.exact}`"><FlipText :value="metric.value" /></dd>
               <dd class="account-metric-support">{{ metric.shareText }}</dd>
             </dl>
           </div>
@@ -132,6 +132,7 @@ import { paletteEntries } from '@/navigation/palette'
 import UserDashboardBalanceWarning from './core/UserDashboardBalanceWarning.vue'
 import UserDashboardRolling30d from './core/UserDashboardRolling30d.vue'
 import UserDashboardRunway from './core/UserDashboardRunway.vue'
+import FlipText from '@/components/common/FlipText.vue'
 import ModelShareMeter from '@/components/charts/ModelShareMeter.vue'
 
 interface PlatformCard extends PlatformDashboardStats { isOther?: boolean; quota?: PlatformQuotaItem }
@@ -274,7 +275,7 @@ const Stat = defineComponent({
   setup(p) {
     return () => h('dl', { class: ['account-metric', p.variant === 'tile' ? 'card account-metric-tile' : 'account-metric-plain'] }, [
       h('dt', { class: 'account-metric-label' }, p.label),
-      h('dd', { class: 'account-metric-value', title: `${p.label}: ${p.exact}`, 'aria-label': `${p.label}: ${p.exact}` }, p.value),
+      h('dd', { class: 'account-metric-value', title: `${p.label}: ${p.exact}`, 'aria-label': `${p.label}: ${p.exact}` }, [h(FlipText, { value: p.value })]),
       h('dd', { class: 'account-metric-support' }, [h('span', p.support), p.supportValue == null ? null : h('span', { class: 'whitespace-nowrap' }, p.supportValue)]),
     ])
   },

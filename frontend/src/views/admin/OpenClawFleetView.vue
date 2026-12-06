@@ -376,9 +376,10 @@ onMounted(load)
 .fleet-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-15); margin-bottom: var(--ag-g-9); }
 .fleet-section-head h4 { margin: 0; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
 .fleet-caption { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
-.fleet-model-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: var(--ag-g-7) var(--ag-g-24); margin: 0 0 var(--ag-g-12); padding: 0; list-style: none; }
+.fleet-model-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--ag-g-7) var(--ag-g-24); margin: 0 0 var(--ag-g-12); padding: 0; list-style: none; }
 .fleet-model { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); min-height: var(--ag-control-sm); padding: var(--ag-g-4) 0; border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
-.fleet-model .ag-switch-label { overflow-wrap: anywhere; }
+.fleet-model > .ag-switch { flex: 1 1 auto; min-width: 0; }
+.fleet-model .ag-switch-label { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .fleet-model:not([data-on]) .ag-switch-label { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .fleet-default { display: inline-flex; flex: none; align-items: center; gap: var(--ag-g-5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; }
 .fleet-default[data-active] { font-weight: 700; }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
+import FlipText from '@/components/common/FlipText.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
@@ -1501,7 +1502,7 @@ function handleToolbarRefresh() {
             </button>
           </div>
           <p class="ag-ops-figure">
-            <span class="ag-ops-figure-value" data-testid="ops-sla-value">{{ slaGauge.text }}</span>
+            <span class="ag-ops-figure-value" data-testid="ops-sla-value"><FlipText :value="slaGauge.text" /></span>
             <span v-if="slaGauge.state" class="ag-ops-state" :data-tone="slaGauge.tone">
               <Icon :name="slaGauge.state.icon" size="sm" />
               {{ slaGauge.state.label }}
@@ -1530,14 +1531,14 @@ function handleToolbarRefresh() {
             </button>
           </div>
           <p class="ag-ops-figure">
-            <span class="ag-ops-figure-value">{{ formatMs(durationP99Ms) }}</span>
+            <span class="ag-ops-figure-value"><FlipText :value="formatMs(durationP99Ms)" /></span>
             <span class="ag-ops-figure-unit">ms · P99</span>
           </p>
           <ol class="ag-ladder" :aria-label="t('admin.ops.latencyDuration')">
             <li v-for="row in durationLadder.rows" :key="row.key" class="ag-ladder-row">
               <span class="ag-ladder-label">{{ row.label }}</span>
               <OpsMeter decorative size="sm" :value="row.share" :tone="row.tone" :ticks="durationLadder.ticks" />
-              <span class="ag-ladder-value">{{ row.text }}</span>
+              <span class="ag-ladder-value"><FlipText :value="row.text" /></span>
             </li>
           </ol>
           <p class="ag-ops-note">
@@ -1556,7 +1557,7 @@ function handleToolbarRefresh() {
             </button>
           </div>
           <p class="ag-ops-figure">
-            <span class="ag-ops-figure-value" data-testid="ops-error-rate">{{ requestErrorGauge.text }}</span>
+            <span class="ag-ops-figure-value" data-testid="ops-error-rate"><FlipText :value="requestErrorGauge.text" /></span>
             <span v-if="requestErrorGauge.state" class="ag-ops-state" :data-tone="requestErrorGauge.tone">
               <Icon :name="requestErrorGauge.state.icon" size="sm" />
               {{ requestErrorGauge.state.label }}
@@ -1588,7 +1589,7 @@ function handleToolbarRefresh() {
                keeps the same height as the other ladders in the wide column. -->
           <div class="ag-ops-figure-row">
             <p class="ag-ops-figure">
-              <span class="ag-ops-figure-value">{{ formatMs(ttftP99Ms) }}</span>
+              <span class="ag-ops-figure-value"><FlipText :value="formatMs(ttftP99Ms)" /></span>
               <span class="ag-ops-figure-unit">ms · P99</span>
               <span v-if="ttftHeadlineState" class="ag-ops-state" :data-tone="ttftTone(ttftP99Ms)">
                 <Icon :name="ttftHeadlineState.icon" size="sm" />
@@ -1624,7 +1625,7 @@ function handleToolbarRefresh() {
             <li v-for="row in ttftLadder.rows" :key="row.key" class="ag-ladder-row">
               <span class="ag-ladder-label">{{ row.label }}</span>
               <OpsMeter decorative size="sm" :value="row.share" :tone="row.tone" :ticks="ttftLadder.ticks" />
-              <span class="ag-ladder-value" :data-tone="row.tone">{{ row.text }}</span>
+              <span class="ag-ladder-value" :data-tone="row.tone"><FlipText :value="row.text" /></span>
             </li>
           </ol>
           <p class="ag-ops-note">
@@ -1644,7 +1645,7 @@ function handleToolbarRefresh() {
             </button>
           </div>
           <p class="ag-ops-figure">
-            <span class="ag-ops-figure-value" data-testid="ops-upstream-rate">{{ upstreamErrorGauge.text }}</span>
+            <span class="ag-ops-figure-value" data-testid="ops-upstream-rate"><FlipText :value="upstreamErrorGauge.text" /></span>
             <span v-if="upstreamErrorGauge.state" class="ag-ops-state" :data-tone="upstreamErrorGauge.tone">
               <Icon :name="upstreamErrorGauge.state.icon" size="sm" />
               {{ upstreamErrorGauge.state.label }}
@@ -1666,14 +1667,14 @@ function handleToolbarRefresh() {
             </h3>
           </div>
           <p class="ag-ops-figure">
-            <span class="ag-ops-figure-value" data-testid="output-tps-p50">{{ overview.output_tps?.p50?.toFixed(1) ?? '—' }}</span>
+            <span class="ag-ops-figure-value" data-testid="output-tps-p50"><FlipText :value="overview.output_tps?.p50?.toFixed(1) ?? '—'" /></span>
             <span class="ag-ops-figure-unit">tok/s (P50)</span>
           </p>
           <ol class="ag-ladder" :aria-label="t('admin.ops.outputTps')">
             <li v-for="row in outputTpsLadder.rows" :key="row.key" class="ag-ladder-row">
               <span class="ag-ladder-label">{{ row.label }}</span>
               <OpsMeter decorative size="sm" :value="row.share" :tone="row.tone" />
-              <span class="ag-ladder-value" :data-testid="row.key === 'p50' ? undefined : `output-tps-${row.key}`">{{ row.text }}</span>
+              <span class="ag-ladder-value" :data-testid="row.key === 'p50' ? undefined : `output-tps-${row.key}`"><FlipText :value="row.text" /></span>
             </li>
           </ol>
           <p class="ag-ops-note" data-testid="output-tps-samples">

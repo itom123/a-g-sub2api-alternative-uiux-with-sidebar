@@ -308,15 +308,24 @@
           @sort="handleSort"
           @update:selected-keys="handleSelectedKeysUpdate"
         >
-          <template #cell-email="{ value }">
+          <template #cell-email="{ value, row }">
             <div class="flex items-center gap-2">
               <div
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
+                class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
               >
                 <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
                   {{ value.charAt(0).toUpperCase() }}
                 </span>
+                <!-- Using AG_> now: a call in the last five minutes (owner, 6 December: "a green icon if they are using
+                     AG_>"); it breathes like the dashboard's live markers. -->
+                <span
+                  v-if="activeUsers.has(row.id)"
+                  class="ag-live-dot ag-avatar-presence"
+                  data-testid="user-live"
+                  :title="t('admin.dashboard.activeNow')"
+                />
               </div>
+              <span v-if="activeUsers.has(row.id)" class="sr-only">{{ t('admin.dashboard.activeNow') }}</span>
               <span class="ag-user-email font-medium text-gray-900 dark:text-white" :title="value">{{ value }}</span>
             </div>
           </template>
@@ -804,11 +813,13 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { useActiveUsers } from '@/composables/useActiveUsers'
 import { useTableSelection } from '@/composables/useTableSelection'
 import { formatDateTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
+const { active: activeUsers } = useActiveUsers()
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, AdminGroup, UserAttributeDefinition } from '@/types'
 import type { BatchUserUsageStats } from '@/api/admin/dashboard'

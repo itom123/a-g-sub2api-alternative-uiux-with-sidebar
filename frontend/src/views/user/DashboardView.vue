@@ -43,12 +43,12 @@
           :models="snapshot.models"
           :groups="snapshot.groups"
           :range-stats="snapshot.rangeStats"
-          :loading="loading"
+          :loading="sectionLoading"
           @select-key="openKeyFromExplorer"
         />
         <TownCard />
         <UserDashboardCharts
-          :loading="loading"
+          :loading="sectionLoading"
           :range="snapshot.range"
           :trend="snapshot.trend"
           :models="snapshot.models"
@@ -168,6 +168,8 @@ const subscriptionStore = useSubscriptionStore()
 const appStore = useAppStore()
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const loading = ref(false)
+/** Loading as the sections see it: only while there is no snapshot to show. */
+const sectionLoading = computed(() => loading.value && !snapshot.value)
 const keyLoading = ref(false)
 const activeNowLoading = ref(false)
 const rollingLoading = ref(false)
@@ -294,7 +296,10 @@ async function refreshAll(forceSubscription = false) {
   abortController?.abort(); abortController = new AbortController()
   const signal = abortController.signal
   const sequence = ++requestSequence.value
-  loading.value = true; keyLoading.value = true; activeNowLoading.value = true; rollingLoading.value = true; errorsLoading.value = true
+  // Sections show a loading state only before their first data (or for another account); a refresh keeps them on screen
+  // and replaces their figures in place (owner, 6 December: no whole-page refresh snapshot).
+  const firstLoad = !snapshot.value || snapshot.value.profile.id !== accountId
+  loading.value = true; keyLoading.value = firstLoad; activeNowLoading.value = firstLoad; rollingLoading.value = firstLoad; errorsLoading.value = firstLoad
   const selected = { start_date: range.value.startDate, end_date: range.value.endDate, timezone: range.value.timezone }
   const rolling = last30Range()
   const results = await Promise.allSettled([

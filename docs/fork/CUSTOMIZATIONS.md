@@ -367,6 +367,43 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 15. Live figures and presence
+
+**What it does (owner, 6 December 2026).** Refreshes never repaint a page as a new snapshot. Figures change in place
+like a split-flap board (`components/common/FlipText.vue`, `flipText.ts`): only the characters that changed flip, the
+old top half falling and the new bottom half landing in 280 ms, staggered from the right, with a 1px paper hinge while
+they move; the first render, a hidden tab and reduced motion show the value at once, and the element's text is always
+exactly the value (the flaps are drawn from data attributes). Used by the admin dashboard figures, the customer
+dashboard (balance, figure rows, rolling 30 days, activity now, consistency) and the ops monitor figures.
+
+Charts glide to new data (`composables/useLiveChartMotion.ts`): the first draw is instant, later data changes animate
+for 480 ms, hovers stay instant (`updateMode: 'none'`). Sections show a loading state only before their first data:
+the admin dashboard keeps its charts and ranking on screen while loading, and the customer dashboard sets its section
+loading flags only on the first load or for another account (`firstLoad`), so a refresh no longer swaps sections for
+spinners or dims the charts.
+
+The admin dashboard refreshes itself every 30 s in the background behind a bare clock icon beside 刷新 (on by default;
+off is remembered in `localStorage` `ag.admin.dashboard.autoRefresh`; paused while the tab is hidden, caught up on
+return). Its order is Token trend, recent users, then 模型分布 at the bottom.
+
+Presence: `GET /admin/dashboard/active-users` (dashboard.read) lists users with a usage log in the last five minutes
+(`ListActiveUsersSince` over `idx_usage_logs_created_at`; an optional repository interface, so test doubles need not
+implement it). `composables/useActiveUsers.ts` polls it every 30 s for all pages showing presence. Users calling now
+get a green dot (`--ag-live`) that breathes (an animated glow) beside their name in the dashboard's user list, a
+breathing marker in their line colour at the end of their line, and a dot on their avatar in the users list.
+
+**Fork-owned files:** `frontend/src/components/common/FlipText.vue`, `flipText.ts`, `composables/useLiveChartMotion.ts`,
+`composables/useActiveUsers.ts`, `backend/internal/service/dashboard_active_users.go`,
+`backend/internal/repository/usage_log_repo_active_users.go`, `backend/internal/handler/admin/dashboard_active_users.go`
+and their tests.
+
+**Hook points:** `views/admin/DashboardView.vue`, `views/user/DashboardView.vue`, `views/admin/UsersView.vue`,
+`components/admin/dashboard/AdminUserTrendPanel.vue`, `components/charts/TokenUsageTrend.vue`,
+`components/user/dashboard/*` figures, `views/admin/ops/components/OpsDashboardHeader.vue`, `server/routes/admin.go`,
+`pkg/adminaccess/catalog.go`, `styles/ag-system.css` (live figures and presence).
+
+---
+
 ## Native Glaud transcription workspace
 
 The customer and administration routes are `/glaud` and `/admin/glaud`. The former Career Concierge bookmark redirects to Glaud. Preserve the historical Career migration when syncing upstream.

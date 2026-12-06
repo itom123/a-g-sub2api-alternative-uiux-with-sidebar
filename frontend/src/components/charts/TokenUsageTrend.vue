@@ -12,7 +12,7 @@
     <div v-if="loading && !trendData.length" class="ag-user-trend-state"><LoadingSpinner /></div>
     <div v-else-if="!chartData" class="ag-user-trend-state"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
     <div v-else class="ag-golden-split ag-user-trend-body">
-      <div ref="plotRoot" class="ag-user-trend-plot"><Line :data="chartData" :options="lineOptions" /></div>
+      <div ref="plotRoot" class="ag-user-trend-plot"><Line :data="chartData" :options="lineOptions" :update-mode="updateMode" /></div>
       <div class="ag-user-trend-list" data-testid="dashboard-token-trend-list">
         <div class="ag-user-trend-panel">
           <div class="ag-user-trend-row ag-user-trend-columns" aria-hidden="true">
@@ -46,7 +46,7 @@
       <LoadingSpinner />
     </div>
     <div v-else-if="trendData.length > 0 && chartData" class="ag-token-canvas">
-      <Line :data="chartData" :options="lineOptions" :plugins="comparison?.plugins || []" />
+      <Line :data="chartData" :options="lineOptions" :plugins="comparison?.plugins || []" :update-mode="updateMode" />
     </div>
     <div v-else class="ag-token-canvas">
       <EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" />
@@ -79,6 +79,7 @@ import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import type { TrendDataPoint } from '@/types'
 import { comparisonDashes, comparisonScales, type TrendComparisonLayout } from './trendComparison'
 import { useAgChartPalette } from '@/composables/useAgChartPalette'
+import { useLiveChartMotion } from '@/composables/useLiveChartMotion'
 
 ChartJS.register(
   CategoryScale,
@@ -110,6 +111,8 @@ const TOKEN_SERIES = [
   { key: 'cache_creation_tokens', name: 'admin.dashboard.tokenTrend.cacheCreation' },
   { key: 'cache_read_tokens', name: 'admin.dashboard.tokenTrend.cacheRead' },
 ] as const
+// A refresh moves the lines to their new values instead of redrawing them (owner, 6 December).
+const { updateMode, animation } = useLiveChartMotion(() => props.trendData)
 const chartLabels = computed(() => props.labels?.length ? props.labels : props.trendData.map((d) => d.date))
 const focusLabel = ref<string | null>(null)
 const focusIndex = computed(() => focusLabel.value === null ? -1 : chartLabels.value.indexOf(focusLabel.value))
@@ -218,7 +221,7 @@ const chartData = computed(() => {
 const lineOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
-  animation: false as const,
+  animation: animation(),
   ...(props.comparison ? { layout: { padding: { top: 8, right: 18, bottom: 0, left: 0 } } } : {}),
   interaction: {
     intersect: false,

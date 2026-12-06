@@ -44,6 +44,9 @@
   --ag-good: #21978a;
   --ag-good-ink: #017469;
   --ag-good-soft: #ddefed;
+  /* live: someone is using AG_> right now (owner, 6 December: "a green icon if they are using AG_>"). A presence mark
+     only (a dot and its breathing ring), never text or a meter. */
+  --ag-live: #1e9e4a;
 
   /* ink ladder: a share of the local ink, so it also reads correctly on inverted surfaces */
   --ag-ink-2-share: 72%;
@@ -157,6 +160,7 @@ html.dark {
   --ag-good: #2a9d8f;
   --ag-good-ink: #2a9d8f;
   --ag-good-soft: #09231f;
+  --ag-live: #3cc46a;
 }
 
 [data-zone='connect'] { --ag-zone: var(--ag-zone-connect); --ag-zone-tint: var(--ag-tint-connect); }
@@ -995,6 +999,13 @@ html.dark {
 .ag-chart-head-copy { min-width: 0; flex: 1 1 15rem; }
 :root body .ag-chart-toolbar:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-gap-group); }
 :root body .ag-chart-toolbar-refresh:not(#ag) { margin-left: auto; }
+/* Refresh and the quiet auto-refresh clock: the clock is a bare icon, ink when on and faint when off. */
+.ag-dashboard-refresh { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
+:root body .ag-auto-refresh-toggle:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); padding: 0; border: 1px solid transparent !important; border-radius: 0; background: transparent !important; box-shadow: none !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* Not the segmented controls' inverted 'pressed' look: on is simply full ink. */
+:root body .ag-auto-refresh-toggle[aria-pressed='true']:not(#ag) { color: var(--ag-ink) !important; }
+:root body .ag-auto-refresh-toggle:hover:not(#ag) { border-color: var(--ag-ink) !important; color: var(--ag-ink) !important; }
+:root body .ag-auto-refresh-toggle:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 1px; }
 
 /* Ops charts on the golden columns: the two charts on the selected range (throughput, errors) stack in the wide
    column as one time group; concurrency and the error mix beside them; latency, then account switching, last. */
@@ -1068,7 +1079,7 @@ html.dark {
   text-align: left;
 }
 :root body .ag-user-trend-row[aria-pressed]:not(#ag) { background: transparent !important; color: var(--ag-ink) !important; }
-:root body .ag-user-trend-row[aria-pressed] :not(.ag-user-trend-key):not(#ag) { background: transparent !important; }
+:root body .ag-user-trend-row[aria-pressed] :not(.ag-user-trend-key):not(.ag-live-dot):not(#ag) { background: transparent !important; }
 :root body .ag-user-trend-row:hover:not(#ag),
 :root body .ag-user-trend-row[data-active='true']:not(#ag) { background: var(--ag-paper-2) !important; }
 :root body .ag-user-trend-row:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
@@ -1091,7 +1102,8 @@ html.dark {
   font-size: var(--ag-type-caption);
   color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important;
 }
-.ag-user-trend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-user-trend-name { display: flex; align-items: center; gap: var(--ag-g-7); min-width: 0; }
+.ag-user-trend-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root body .ag-user-trend-row[data-active='true'] .ag-user-trend-name:not(#ag) { font-weight: 650; }
 .ag-user-trend-value, .ag-user-trend-share { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root body .ag-user-trend-foot:not(#ag) {
@@ -2041,3 +2053,38 @@ html.dark {
    frozen email and actions columns stay visible and reachable (a 70-character address hid all of them at 1024px).
    Phone cards are not tables and keep the whole address. */
 :root body td .ag-user-email:not(#ag) { display: inline-block; max-width: min(18rem, 33vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+
+/* ===================================================================== Live figures and presence
+   Split-flap figures (components/common/FlipText.vue; owner, 6 December: refreshes change the digits like a split-flap
+   board, small and in our own ink, never a whole-page refresh). Each changed character drops its old top half and lands
+   its new bottom half; a 1px paper hinge shows only while it moves. */
+.ag-flip { white-space: pre; }
+.ag-flip-cell { position: relative; display: inline-block; perspective: 2.4em; }
+.ag-flip-half::before { content: attr(data-char); }
+.ag-flip-cell[data-flip] > .ag-flip-face { visibility: hidden; }
+.ag-flip-half { position: absolute; inset: 0; backface-visibility: hidden; pointer-events: none; }
+.ag-flip-top, .ag-flip-fall { clip-path: inset(0 0 50% 0); }
+.ag-flip-bottom, .ag-flip-land { clip-path: inset(50% 0 0 0); }
+.ag-flip-fall { transform-origin: 50% 50%; animation: ag-flip-fall 140ms cubic-bezier(0.55, 0, 1, 0.45) var(--ag-flip-delay, 0ms) both; }
+.ag-flip-land { transform-origin: 50% 50%; animation: ag-flip-land 140ms cubic-bezier(0, 0.55, 0.45, 1) calc(var(--ag-flip-delay, 0ms) + 140ms) both; }
+.ag-flip-cell[data-flip]::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--ag-paper); pointer-events: none; }
+@keyframes ag-flip-fall { from { transform: rotateX(0deg); } to { transform: rotateX(-90deg); } }
+@keyframes ag-flip-land { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
+
+/* Presence: a green dot with a breathing ring (呼吸闪烁) for someone calling AG_> in the last five minutes. */
+.ag-live-dot { position: relative; display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ag-live); vertical-align: middle; --ag-live-base: 0 0 0 0 transparent; animation: ag-breathe 2.4s ease-in-out infinite; }
+/* The breath is a soft glow that swells and fades around the dot (a shadow, so it never reads as a mark of its own). */
+@keyframes ag-breathe {
+  0% { box-shadow: var(--ag-live-base), 0 0 0 0 color-mix(in srgb, var(--ag-live) 55%, transparent); }
+  70% { box-shadow: var(--ag-live-base), 0 0 0 7px color-mix(in srgb, var(--ag-live) 0%, transparent); }
+  100% { box-shadow: var(--ag-live-base), 0 0 0 7px color-mix(in srgb, var(--ag-live) 0%, transparent); }
+}
+/* On an avatar the dot sits on its lower right edge, ringed in paper so it reads on any avatar colour. */
+:root body .ag-avatar-presence:not(#ag) { position: absolute; right: -1px; bottom: -1px; --ag-live-base: 0 0 0 2px var(--ag-paper); box-shadow: var(--ag-live-base); background: var(--ag-live) !important; }
+/* A chart's live marker: the user's line colour inside the same breathing ring. */
+.ag-live-marker { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--ag-key, var(--ag-live)); pointer-events: none; --ag-live-base: 0 0 0 2px var(--ag-paper); box-shadow: var(--ag-live-base); animation: ag-breathe 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ag-flip-fall, .ag-flip-land, .ag-live-dot, .ag-live-marker { animation: none; }
+}
+/* Presence marks are the one round shape: they beat the system's square corners. */
+:root body :is(.ag-live-dot, .ag-live-marker):not(#ag) { border-radius: 50% !important; }

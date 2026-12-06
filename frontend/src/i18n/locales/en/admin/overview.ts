@@ -97,6 +97,9 @@ export default {
       systemSettings: 'System Settings',
       configureSystem: 'Configure system settings',
       chartControls: 'Chart settings',
+      autoRefreshOn: 'Auto refresh on (updates in the background every {seconds} s). Click to turn off',
+      autoRefreshOff: 'Auto refresh off. Click to turn on',
+      activeNow: 'Using AG_> now (a call in the last 5 minutes)',
       userTrend: {
         hint: 'Up to {limit} users ranked by the selected metric. Hover a name to highlight its line; click to hide or show it.',
         metric: 'Metric',

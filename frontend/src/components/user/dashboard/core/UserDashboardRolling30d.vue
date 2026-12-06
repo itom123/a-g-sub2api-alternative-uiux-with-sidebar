@@ -6,11 +6,12 @@ import { computed, defineComponent, h } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatCny } from '@/utils/currency'
 import { formatUsageCount, formatUsageInteger } from '@/utils/usageDisplay'
+import FlipText from '@/components/common/FlipText.vue'
 import type { DashboardRolling30d } from '../insights/types'
 const props = defineProps<{ summary: DashboardRolling30d; loading: boolean }>()
 const callsPerActiveDay = computed(() => props.summary.requests == null || props.summary.activeDays == null ? null : props.summary.activeDays > 0 ? Math.round(props.summary.requests / props.summary.activeDays) : 0)
 const { t } = useI18n()
 function money(v: number | null): string { if (v == null || !Number.isFinite(Number(v))) return '—'; const value = formatCny(v, 2); return value === '-' ? '—' : value }
 // A shortened figure carries its exact value on hover and for screen readers.
-const Stat = defineComponent({ props: { label: String, value: String, exact: String }, setup(p) { return () => { const exact = p.exact && p.exact !== p.value ? `${p.label}: ${p.exact}` : undefined; return h('div', { class: 'account-metric account-metric-plain' }, [h('p', { class: 'account-metric-label' }, p.label), h('p', { class: 'account-metric-value', title: exact, 'aria-label': exact }, p.value)]) } } })
+const Stat = defineComponent({ props: { label: String, value: String, exact: String }, setup(p) { return () => { const exact = p.exact && p.exact !== p.value ? `${p.label}: ${p.exact}` : undefined; return h('div', { class: 'account-metric account-metric-plain' }, [h('p', { class: 'account-metric-label' }, p.label), h('p', { class: 'account-metric-value', title: exact, 'aria-label': exact }, [h(FlipText, { value: p.value })])]) } } })
 </script>

@@ -15,6 +15,7 @@ import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import type { ActiveNowWindow } from './types'
 import { formatUsageCount, formatUsageInteger } from '@/utils/usageDisplay'
+import FlipText from '@/components/common/FlipText.vue'
 const props = defineProps<{ windows: ActiveNowWindow[]; selectedWindow: ActiveNowWindow['id']; loading: boolean; unavailable?: boolean }>()
 const emit = defineEmits<{ 'update:selectedWindow': [value: ActiveNowWindow['id']] }>()
 const { t } = useI18n()
@@ -31,5 +32,5 @@ const format = (value: number | null) => {
 }
 const exact = (value: number | null) => value === null || !Number.isFinite(value) || Math.abs(value) < 1e4 ? undefined : formatUsageInteger(value)
 const relative = (value: string) => { const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000)); return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h` }
-const Metric = (props: { label: string; value: string; exact?: string }) => { const exact = props.exact ? `${props.label}: ${props.exact}` : undefined; return h('dl', { class: 'account-metric account-metric-plain' }, [h('dt', { class: 'account-metric-label' }, props.label), h('dd', { class: 'account-metric-value', title: exact, 'aria-label': exact }, props.value)]) }
+const Metric = (props: { label: string; value: string; exact?: string }) => { const exact = props.exact ? `${props.label}: ${props.exact}` : undefined; return h('dl', { class: 'account-metric account-metric-plain' }, [h('dt', { class: 'account-metric-label' }, props.label), h('dd', { class: 'account-metric-value', title: exact, 'aria-label': exact }, [h(FlipText, { value: props.value })])]) }
 </script>

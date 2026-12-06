@@ -166,6 +166,16 @@ require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-platfor
 require_text frontend/src/views/admin/GroupsView.vue ':data-tone="accountTone(row)"' "group accounts read available/total in the state's colour"
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
+
+# 15. Live figures and presence (docs/fork/CUSTOMIZATIONS.md, section 15).
+if [[ -f frontend/src/components/common/FlipText.vue ]]; then ok "present: frontend/src/components/common/FlipText.vue"; else fail "fork-owned file present: frontend/src/components/common/FlipText.vue"; fi
+require_text frontend/src/views/admin/DashboardView.vue '<FlipText :value="stats.today_requests" />' "dashboard figures change in place with a split-flap"
+require_text frontend/src/views/admin/DashboardView.vue 'data-testid="dashboard-auto-refresh"' "the dashboard keeps itself current in the background behind a quiet clock"
+require_text frontend/src/views/user/DashboardView.vue "const firstLoad = !snapshot.value" "a customer dashboard refresh keeps every section on screen"
+require_text frontend/src/composables/useLiveChartMotion.ts "export function useLiveChartMotion(" "charts move to new data instead of redrawing"
+require_text frontend/src/components/admin/dashboard/AdminUserTrendPanel.vue 'data-testid="dashboard-user-live-marker"' "users calling now breathe at the end of their lines"
+require_text frontend/src/views/admin/UsersView.vue 'data-testid="user-live"' "the users list marks who is using AG_> now"
+require_text backend/internal/server/routes/admin.go 'dashboard.GET("/active-users", h.Admin.Dashboard.GetActiveUsers)' "the controller lists users with a call in the last five minutes"
 require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-region-readout"' "a town's details show under the county map, never over its seals"
 require_text frontend/src/views/user/DashboardView.vue "<RefreshButton" "the account page refreshes through the shared button"
 require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue "<RefreshButton" "the ops toolbar refreshes through the shared button"
@@ -322,6 +332,9 @@ else
 		# 10. OpenClaw models follow the billing group
 		backend/internal/service/openclaw_models_test.go
 		backend/internal/service/openclaw_reconcile_test.go
+		# 15. Live figures and presence
+		backend/internal/service/dashboard_active_users_test.go
+		backend/internal/repository/usage_log_repo_active_users_test.go
 		# 8. Referral codes as invitations
 		backend/internal/service/auth_service_referral_invitation_test.go
 		# 12. Finite affiliate rebate allowance
@@ -392,7 +405,7 @@ else
 		src/components/user/dashboard/insights/__tests__/aggregate.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardSubscriptions.spec.ts \
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
-		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts \
+		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts \
