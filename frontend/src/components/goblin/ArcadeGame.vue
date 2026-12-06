@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
 .playfield:focus { touch-action:none; }
 .playfield canvas { width:100%; display:block; }
 .board-action {
-  /* The maze stays black in both themes. */
+  /* The maze stays black in both themes; its light colour is white, like the paper. */
   --ag-action:#fff; --ag-action-text:#000; --ag-rule:#000; --ag-ink:#fff;
   position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
   min-height:48px; padding:8px 28px; border:2px solid #000;

@@ -48,8 +48,7 @@
         <Line :data="chartData" :options="chartOptions" />
       </div>
       <div v-else class="flex h-[280px] items-center justify-center sm:h-[300px]">
-        <EmptyState
-          :title="t('channelMonitorV2.chart.emptyTitle')"
+        <EmptyState shape="plot" :title="t('channelMonitorV2.chart.emptyTitle')"
           :description="t('channelMonitorV2.empty.description')"
         />
       </div>

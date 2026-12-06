@@ -10,6 +10,7 @@ export default {
   catalogNote: '目录反映当前 Key 的分组策略，不代表上游此刻一定有可用容量。导入前将再次核实权限。',
   roles: 'Claude 模型角色（可选）', rolesNote: '仅可选择此 Key 可访问的模型。未指定的角色沿用客户端默认行为；后台任务可能使用不同角色。',
   inheritModel: '不指定此角色', preview: '导入预览', refresh: '刷新模型', import: '打开 CC Switch',
+  previewProtocol: '应用 · 协议', previewEndpoint: '接入地址', previewRole: '{role} 角色', previewPending: '选好应用、线路和模型后，这里列出将交给 CC Switch 的应用、协议、地址和模型。',
   keyUnavailable: '此 Key 已停用、过期、被遮盖或缺少已核实的分组，请刷新 Key 后重试。',
   discoveryError: '无法核实此 Key 的模型，请刷新重试；自动导入暂不可用。',
   keyLookupError: '无法从您的账户读取此 Key。请刷新页面或重新登录后重试。',

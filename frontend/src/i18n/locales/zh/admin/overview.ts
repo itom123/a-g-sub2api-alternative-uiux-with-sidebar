@@ -1,7 +1,7 @@
 export default {
     // Dashboard
     dashboard: {
-      title: '管理控制台',
+      title: '仪表盘',
       description: '系统概览与统计数据',
       apiKeys: 'API 密钥',
       totalApiKeys: 'API 密钥总数',
@@ -43,6 +43,16 @@ export default {
       metricActualCost: '按实际消费',
       tokenUsageTrend: 'Token 使用趋势',
       tokenUsageTrendHint: '所有 Token 共用一个刻度；缓存命中率见悬浮提示',
+      tokenTrend: {
+        hint: '四类 Token 共用一个刻度。悬停任一趋势图，两张图在同一时间对齐标记，右侧列出该时间的数值。',
+        range: '范围合计',
+        listLabel: 'Token 构成',
+        input: '输入',
+        output: '输出',
+        cacheCreation: '缓存创建',
+        cacheRead: '缓存读取',
+        summary: '缓存命中率 {rate} · 合计 {total}'
+      },
       cacheReadAxis: '缓存读取 Token',
       promptTokensAxis: '输入 / 输出 Token',
       hitRateAxis: '命中率',
@@ -86,6 +96,33 @@ export default {
       groupPricingDesc: '设置批量折扣和冻结比例',
       systemSettings: '系统设置',
       configureSystem: '配置系统设置',
+      chartControls: '图表设置',
+      userTrend: {
+        hint: '按所选指标排序，最多 {limit} 位用户。悬停名单高亮折线，点击隐藏或显示。',
+        metric: '指标',
+        chartLabel: '{count} 位用户的使用趋势',
+        user: '用户',
+        share: '占比',
+        listLabel: '用户排名',
+        toggle: '点击隐藏或显示这条折线',
+        summary: '共 {count} 位 · 合计 {total}',
+        showAll: '全部显示（{count} 条已隐藏）',
+        others: '其他 {count} 位 · 合计 {total}'
+      },
+      quickDesc: {
+        ops: '实时错误率、延迟和上游健康',
+        usage: '按用户、模型和时间查找调用',
+        accounts: '添加、测试或修复上游账号',
+        groups: '分组定价、批量折扣和冻结比例',
+        users: '查找用户，调整余额和权限',
+        codes: '生成兑换码和优惠码',
+        orders: '收款、订单和套餐',
+        announcements: '向用户发布通知',
+        batchImage: '提交任务、复制 Agent 调用说明',
+        channelPricing: '按渠道设置模型价格',
+        subscriptions: '管理用户订阅和额度',
+        settings: '站点、支付、邮件和安全'
+      },
       failedToLoad: '加载仪表盘数据失败'
     },
 

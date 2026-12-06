@@ -12,7 +12,7 @@ export default {
     userDisabled: '您已关闭余额兜底。没有符合条件的订阅额度时，订阅请求会停止；如需使用钱包余额，请到我的订阅检查开关。',
     unknown: '尚未确认余额兜底权限，请先到我的订阅核实，再决定是否依赖钱包余额。'
   },
-  manageOverflow: '检查订阅与余额兜底设置', walletTitle: '近期钱包扣款',
+  policyTitle: '额度池与余额兜底', manageOverflow: '检查订阅与余额兜底设置', walletTitle: '近期钱包扣款',
   walletCharge: '用量记录显示：{date} 有一笔 {amount} 从钱包扣除（{group}）。',
   walletEvidenceNote: '此记录确认过去 24 小时内发生过钱包扣款，但未记录原因为订阅兜底还是仅使用钱包的请求。',
   groupFallback: '分组 #{id}', viewUsage: '查看用量与资金来源', plans: '查看订阅方案',

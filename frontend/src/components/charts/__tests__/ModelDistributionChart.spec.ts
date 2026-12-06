@@ -204,8 +204,9 @@ describe('ModelDistributionChart', () => {
       'Others',
     ])
     expect(chartData.datasets[0].data).toEqual([12, 8, 0, 10])
-    expect(chartData.datasets[0].backgroundColor[0]).toBe('#3b82f6')
-    expect(chartData.datasets[0].backgroundColor[3]).toBe('#94a3b8')
+    // AG palette: first series is the observe ink; Others is ink at reduced strength.
+    expect(chartData.datasets[0].backgroundColor[0]).toBe('#6a4c93')
+    expect(chartData.datasets[0].backgroundColor[3]).toBe('#8f8f8f')
     expect(chartData.datasets[0].backgroundColor[3]).not.toBe(chartData.datasets[0].backgroundColor[0])
 
     const rows = wrapper.findAll('tbody tr')

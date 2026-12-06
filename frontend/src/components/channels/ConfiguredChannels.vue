@@ -1,9 +1,9 @@
 <template>
   <div data-testid="configured-channels">
     <p class="mb-4 leading-relaxed">管理视图展示服务器已配置的渠道、分组和模型映射。它不代表管理员个人密钥拥有这些组的权限；员工看到的是各自获授权的分组。</p>
-    <p v-if="error" role="alert" class="ag-empty">配置读取失败。请刷新重试。</p>
+    <EmptyState v-if="error" role="alert" title="配置读取失败。" description="请刷新重试。" />
     <p v-else-if="loading && !channels.length">正在读取渠道配置…</p>
-    <p v-else-if="!filtered.length" class="ag-empty">{{ channels.length ? '没有符合搜索条件的渠道。' : '尚未配置渠道。' }}</p>
+    <EmptyState v-else-if="!filtered.length" :title="channels.length ? '没有符合搜索条件的渠道。' : '尚未配置渠道。'" />
     <section v-for="channel in filtered" :key="channel.id" class="ag-channel card mb-4 p-4 md:p-6">
       <header class="flex flex-wrap items-baseline justify-between gap-3 border-b pb-4">
         <h2 class="text-2xl font-bold">{{ channel.name }}</h2>
@@ -31,6 +31,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { list, type Channel } from '@/api/admin/channels'
 import { getAllIncludingInactive } from '@/api/admin/groups'

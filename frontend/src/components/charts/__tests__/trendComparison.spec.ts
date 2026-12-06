@@ -30,7 +30,7 @@ describe('paired trend geometry contract', () => {
   it('uses positive independent maxima and six equally spaced y ticks', () => {
     expect(comparisonMaximum([0, NaN])).toBe(1)
     expect(comparisonMaximum([100, 450])).toBe(450)
-    const scales = comparisonScales({ labels: ['a', 'b'], tickIndices: [0, 1], gutter: 80, maximum: 500 }, 'CNY', String) as any
+    const scales = comparisonScales({ labels: ['a', 'b'], tickIndices: [0, 1], gutter: 80, maximum: 500 }, value => `¥${value}`) as any
     const y = { width: 23 }
     const x = { height: 45, ticks: [] }
     scales.y.afterFit(y); scales.x.afterFit(x); scales.x.afterBuildTicks(x)
@@ -38,6 +38,7 @@ describe('paired trend geometry contract', () => {
     expect(x.height).toBe(32)
     expect(x.ticks).toEqual([{ value: 0 }, { value: 1 }])
     expect(scales.y.ticks.count).toBe(6)
-    expect(scales.y.title.text).toBe('CNY')
+    expect(scales.y.title).toBeUndefined()
+    expect(scales.y.ticks.callback(500)).toBe('¥500')
   })
 })

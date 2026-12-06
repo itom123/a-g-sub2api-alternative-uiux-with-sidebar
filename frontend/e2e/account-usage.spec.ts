@@ -228,7 +228,9 @@ async function openDashboard(page: Page, theme: 'light' | 'dark') {
 
 async function assertPrecisionLayout(page: Page, desktop: boolean) {
   const overview = page.getByTestId('account-overview')
-  await expect(overview.locator(':scope > .card')).toHaveCount(5)
+  await expect(overview.getByTestId('balance-card')).toHaveCount(1)
+  await expect(overview.locator('.account-figures .account-metric')).toHaveCount(4)
+  await expect(page.getByTestId('account-controls').locator('[data-testid="date-range-card"], [data-testid="refresh-settings-card"]')).toHaveCount(2)
   await expect(page.getByTestId('account-usage-page').locator('h1')).toHaveCount(0)
   await expect(page.getByTestId('balance-card').locator('meter')).toHaveCount(0)
   await expect(page.getByTestId('balance-card')).not.toContainText('Frozen')
@@ -241,11 +243,18 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
   await expect(trends.locator('.card')).toHaveCount(0)
   await assertPairedGeometry(page)
   if (desktop) {
-    const positions = await overview.locator(':scope > .card').filter({ has: page.locator('.account-overview-value') }).evaluateAll(cards => cards.map(card => ({ label: card.querySelector('p')!.getBoundingClientRect().top, value: card.querySelectorAll('p')[1].getBoundingClientRect().top })))
-    for (const position of positions) {
-      expect(Math.abs(position.label - positions[0].label)).toBeLessThanOrEqual(1)
-      expect(Math.abs(position.value - positions[0].value)).toBeLessThanOrEqual(1)
+    // The four live figures share one label line and one value line, two by two.
+    const positions = await overview.locator('.account-figures .account-metric').evaluateAll(cards => cards.map(card => ({ label: card.querySelector('.account-metric-label')!.getBoundingClientRect().top, value: card.querySelector('.account-metric-value')!.getBoundingClientRect().top })))
+    for (const pair of [[0, 1], [2, 3]]) {
+      expect(Math.abs(positions[pair[0]].label - positions[pair[1]].label)).toBeLessThanOrEqual(1)
+      expect(Math.abs(positions[pair[0]].value - positions[pair[1]].value)).toBeLessThanOrEqual(1)
     }
+    // Golden section: the balance takes about 61.8% of the overview and matches the figures' height.
+    const hero = (await page.getByTestId('balance-card').boundingBox())!
+    const figures = (await overview.locator('.account-figures').boundingBox())!
+    expect(hero.width / (hero.width + figures.width)).toBeGreaterThan(0.59)
+    expect(hero.width / (hero.width + figures.width)).toBeLessThan(0.64)
+    expect(Math.abs(hero.height - figures.height)).toBeLessThanOrEqual(1)
     const left = (await trends.boundingBox())!
     const right = (await page.locator('.account-models').boundingBox())!
     expect(right.x).toBeGreaterThan(left.x + left.width)
@@ -255,12 +264,8 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
     for (const column of alignment) expect(column).toEqual({ header: 'right', cell: 'right' })
     const a = (await page.getByTestId('active-keys-card').boundingBox())!
     const b = (await page.getByTestId('total-keys-card').boundingBox())!
-    const c = (await page.getByTestId('date-range-card').boundingBox())!
-    const d = (await page.getByTestId('refresh-settings-card').boundingBox())!
-    expect(Math.abs(a.x - c.x)).toBeLessThanOrEqual(1)
-    expect(Math.abs(b.x - d.x)).toBeLessThanOrEqual(1)
     expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1)
-    expect(Math.abs(c.y - d.y)).toBeLessThanOrEqual(1)
+    // Both segmented controls sit on one line of the control bar.
     const controls = await page.locator('#account-range-preset, #account-refresh-interval').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
     expect(Math.abs(controls[0] - controls[1])).toBeLessThanOrEqual(1)
   }
@@ -281,13 +286,15 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('account-errors')).toContainText('Rate limit example')
     if (info.project.name === 'desktop') await assertRecentErrorsLayout(page)
     await assertPrecisionLayout(page, info.project.name === 'desktop')
-    await expect(page.locator('#account-range-preset')).toHaveValue('7d')
+    const presets = page.locator('#account-range-preset')
+    await expect(presets).toHaveAttribute('data-value', '7d')
     const presetValues = ['today', '7d', 'thisWeek', 'lastWeek', 'thisMonth', '30d']
     for (const value of presetValues) {
-      await page.locator('#account-range-preset').selectOption(value)
-      await expect(page.locator('#account-range-preset')).toHaveValue(value)
+      await presets.locator(`[data-preset="${value}"]`).click()
+      await expect(presets).toHaveAttribute('data-value', value)
+      await expect(presets.locator(`[data-preset="${value}"]`)).toHaveAttribute('aria-pressed', 'true')
     }
-    await expect(page.locator('#account-range-preset')).toHaveValue('30d')
+    await expect(presets).toHaveAttribute('data-value', '30d')
     await expect(page.locator('html')).toHaveClass(/dark/).catch(() => { if (theme === 'dark') throw new Error('dark theme was not applied') })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
     await assertRenderedBoundary(page)
@@ -359,10 +366,10 @@ test('refresh selector persists all five values and pauses while hidden', async 
   const fixture = await openDashboard(page, 'light')
   const refresh = page.locator('#account-refresh-interval')
   for (const value of ['0', '30', '60', '300', '900']) {
-    await refresh.selectOption(value)
-    await expect(refresh).toHaveValue(value)
+    await refresh.locator(`[data-seconds="${value}"]`).click()
+    await expect(refresh).toHaveAttribute('data-value', value)
   }
-  await refresh.selectOption('300')
+  await refresh.locator('[data-seconds="300"]').click()
   await expect(page.locator('[data-testid="refresh-control"]')).toContainText('Next refresh')
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: true })
@@ -375,7 +382,7 @@ test('refresh selector persists all five values and pauses while hidden', async 
   })
   await expect(page.locator('[data-testid="refresh-control"]')).toContainText('Next refresh')
   await page.reload({ waitUntil: 'networkidle' })
-  await expect(refresh).toHaveValue('300')
+  await expect(refresh).toHaveAttribute('data-value', '300')
   await assertRenderedBoundary(page)
   assertBoundary(page, fixture.requests)
 })

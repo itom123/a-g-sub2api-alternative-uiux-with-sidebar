@@ -1,0 +1,1824 @@
+/*
+ * AG ink-and-zones system (fork-owned, 2026-12-04). Loads after goblin.css. Spec: /DESIGN.md.
+ *
+ *   Ink acts. Zone inks guide. Signals alert.
+ *
+ * goblin.css styles everything under `:root body` with !important and erases colour utilities
+ * through attribute selectors such as [class*="text-"]. Rules here that must win add `:not(#ag)`
+ * (no element has that id), which lifts them above goblin without touching upstream markup.
+ * New class names never contain the substrings "text-", "bg-" or "border-".
+ */
+
+/* ===================================================================== 1. Tokens */
+:root {
+  /* zone inks: marks, rails, underlines and chart series only, never text. The four accents of the 1960s Showa
+     palette (60年代：サイケデリック; owner, 5 December 2026), exact on white; tints are 12% of each over white. The
+     palette's cream is not used: paper stays white and black (owner, 5 December). */
+  --ag-zone-connect: #2a9d8f;
+  --ag-zone-observe: #6a4c93;
+  --ag-zone-apps: #f9a03f;
+  --ag-zone-money: #e84a5f;
+  --ag-tint-connect: #e5f3f2;
+  --ag-tint-observe: #edeaf2;
+  --ag-tint-apps: #fef4e8;
+  --ag-tint-money: #fce9ec;
+  --ag-paper-2: #f5f5f5;
+
+  /* signals: state only, always with an icon and a word. The guide's own 60s hues (owner, 5 December: "see japanese
+     color guide again"; the palette has no green, and the guide's FAQ files mustard under the 70s): warning is its
+     orange, alert its coral, good its teal. On white the orange and teal are deepened in OKLCH (same hue and
+     chroma) until a fill holds 3.4:1, so a fill, its tick and its icon stay visible; the coral's deep step is the
+     crimson already in use (within 8° of its hue). -ink is the text step (5.6:1), -soft 16-18% of the swatch over
+     white. Dataviz validator: every pair ΔE ≥ 20.3, and ≥ 12.8 under colour-blind simulation (the old leaf green and
+     crimson were 4.1 for deuteranopes; the coral swatch itself would sit 14.2 from the orange, below the floor). */
+  --ag-warn: #c97704;
+  --ag-warn-ink: #975904;
+  --ag-warn-soft: #feeedc;
+  --ag-warn-on: #000000;
+  --ag-crit: #b3001b;
+  --ag-crit-ink: #9c0018;
+  --ag-crit-soft: #fbe2e5;
+  --ag-crit-on: #ffffff;
+  /* good: the healthy end of a meter only (the ops health bar, its gauges and system rows; owner, 5 December: "a
+     colour-reflective health bar"), never text, a badge or a series; -ink colours the healthy state's icon. */
+  --ag-good: #21978a;
+  --ag-good-ink: #017469;
+  --ag-good-soft: #ddefed;
+
+  /* ink ladder: a share of the local ink, so it also reads correctly on inverted surfaces */
+  --ag-ink-2-share: 72%;
+  --ag-ink-3-share: 58%;
+  --ag-rule-soft-share: 18%;
+
+  /* spacing scale (4px base) */
+  --ag-space-1: 4px;
+  --ag-space-2: 8px;
+  --ag-space-3: 12px;
+  --ag-space-4: 16px;
+  --ag-space-5: 20px;
+  --ag-space-6: 24px;
+  --ag-space-8: 32px;
+  --ag-space-12: 48px;
+
+  /* Golden ladder (DESIGN.md, "Golden ratio"): 15px × √φⁿ rounded, so every second step is ×1.618.
+     4 · 5 · 6 · 7 · 9 · 12 · 15 · 19 · 24 · 31 · 39 · 50 · 64. The main interface takes every size from it;
+     the sidebar keeps its own measures (36px rows, 18px icons), which already sit beside it. */
+  --ag-g-4: 4px;
+  --ag-g-5: 5px;
+  --ag-g-7: 7px;
+  --ag-g-9: 9px;
+  --ag-g-12: 12px;
+  --ag-g-15: 15px;
+  --ag-g-19: 19px;
+  --ag-g-24: 24px;
+  --ag-g-31: 31px;
+  --ag-g-39: 39px;
+  --ag-g-50: 50px;
+  --ag-g-64: 64px;
+
+  /* type: size and line height both on the ladder (text leads by φ, titles by √φ) */
+  --ag-type-caption: 12px;  --ag-lead-caption: 19px;
+  --ag-type-body: 15px;     --ag-lead-body: 24px;
+  --ag-type-title: 19px;    --ag-lead-title: 24px;
+  --ag-type-heading: 24px;  --ag-lead-heading: 31px;
+  --ag-type-figure: 31px;   --ag-lead-figure: 39px;
+  --ag-type-hero: 39px;     --ag-lead-hero: 50px;
+  --ag-type-display: 50px;  --ag-lead-display: 64px;
+
+  /* controls: height = text × φ², side padding = text, icon = text × √φ, icon gap = text × 0.618 */
+  --ag-control: 39px;
+  --ag-control-sm: 31px;
+  --ag-control-lg: 50px;
+  --ag-control-header: 39px;
+  --ag-pad-x: 15px;
+  --ag-pad-x-sm: 12px;
+  --ag-pad-x-lg: 19px;
+  --ag-gap-icon: 9px;     /* icon and label inside one control */
+  --ag-gap-icon-sm: 7px;
+  --ag-gap-icon-lg: 12px;
+  --ag-gap-nav: 12px;     /* icon and label in a navigation row (sidebar, palette) */
+  --ag-gap-group: 12px;   /* neighbouring controls in a toolbar or action row */
+  --ag-gap-tight: 9px;    /* clustered icon actions */
+  --ag-icon-control: 19px;
+  --ag-icon-control-sm: 15px;
+  --ag-icon-control-lg: 24px;
+  --ag-icon-nav: 18px;    /* sidebar and palette rows */
+  --ag-icon-header: 19px;
+
+  /* boxes: block padding = inline padding × 0.618 */
+  --ag-box-y: 15px;
+  --ag-box-x: 24px;
+  --ag-box-y-phone: 12px;
+  --ag-box-x-phone: 19px;
+
+
+  /* chart series, fixed order purple, orange, teal, coral (observe, apps, connect, money): validated with the dataviz
+     checks on white and on black; orange and coral are never neighbours, so no adjacent pair is hard to tell apart. */
+  --ag-series-1: var(--ag-zone-observe);
+  --ag-series-2: var(--ag-zone-apps);
+  --ag-series-3: var(--ag-zone-connect);
+  --ag-series-4: var(--ag-zone-money);
+
+  /* the current page's zone (set by [data-zone] below) */
+  --ag-zone: var(--ag-ink);
+  --ag-zone-tint: var(--ag-paper-2);
+}
+
+html.dark {
+  /* dark steps of the same four hues: teal and coral exact; purple lighter and orange deeper for the dark band */
+  --ag-zone-connect: #2a9d8f;
+  --ag-zone-observe: #8a6cbb;
+  --ag-zone-apps: #dc8227;
+  --ag-zone-money: #e84a5f;
+  --ag-tint-connect: #071917;
+  --ag-tint-observe: #16111e;
+  --ag-tint-apps: #231506;
+  --ag-tint-money: #250c0f;
+  --ag-paper-2: #0f0f0f;
+  /* signals on black are the guide's swatches as printed (orange 10.1:1, coral 5.6:1, teal 6.3:1); the coral's text
+     step is lightened in OKLCH to 7.4:1, and each -soft is 22% of the swatch over black. Every pair ΔE ≥ 20.2, and
+     ≥ 8.9 under colour-blind simulation (the old salmon and mustard were 13.2 apart even for full colour vision). */
+  --ag-warn: #f9a03f;
+  --ag-warn-ink: #f9a03f;
+  --ag-warn-soft: #37230e;
+  --ag-warn-on: #000000;
+  --ag-crit: #e84a5f;
+  --ag-crit-ink: #ff6575;
+  --ag-crit-soft: #331015;
+  --ag-crit-on: #000000;
+  --ag-good: #2a9d8f;
+  --ag-good-ink: #2a9d8f;
+  --ag-good-soft: #09231f;
+}
+
+[data-zone='connect'] { --ag-zone: var(--ag-zone-connect); --ag-zone-tint: var(--ag-tint-connect); }
+[data-zone='observe'] { --ag-zone: var(--ag-zone-observe); --ag-zone-tint: var(--ag-tint-observe); }
+[data-zone='apps'] { --ag-zone: var(--ag-zone-apps); --ag-zone-tint: var(--ag-tint-apps); }
+[data-zone='money'] { --ag-zone: var(--ag-zone-money); --ag-zone-tint: var(--ag-tint-money); }
+[data-zone='core'] { --ag-zone: var(--ag-ink); --ag-zone-tint: var(--ag-paper-2); }
+
+/* ===================================================================== 2. Zone marks and the brand cursor */
+:root body .ag-zone-mark:not(#ag) {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--ag-zone) !important;
+}
+:root body .ag-brand-cursor:not(#ag) { color: var(--ag-zone) !important; }
+
+/* ===================================================================== 3. Sidebar */
+:root body .sidebar .sidebar-nav:not(#ag) { padding: var(--ag-space-3) var(--ag-space-3) var(--ag-space-4); }
+:root body .sidebar .sidebar-section:not(#ag) { margin: 0; }
+:root body .sidebar .ag-nav-zone-label:not(#ag) {
+  display: flex;
+  align-items: center;
+  gap: var(--ag-space-2);
+  min-height: 16px;
+  margin: var(--ag-space-4) 0 var(--ag-space-1);
+  padding: 0 var(--ag-space-3);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+}
+:root body .sidebar .sidebar-section:first-child .ag-nav-zone-label:not(#ag) { margin-top: var(--ag-space-1); }
+:root body .sidebar .sidebar-section:not(:first-child):not(:has(.ag-nav-zone-label)):not(#ag) { margin-top: var(--ag-space-3); }
+
+:root body .sidebar .sidebar-link:not(#ag) {
+  position: relative;
+  gap: var(--ag-gap-nav);
+  min-height: 36px;
+  margin: 0 0 2px;
+  padding: var(--ag-space-2) var(--ag-space-3);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+:root body .sidebar .sidebar-link > :is(svg, .sidebar-svg-icon):not(#ag) {
+  width: var(--ag-icon-nav);
+  height: var(--ag-icon-nav);
+  margin: 0;
+}
+:root body .sidebar .sidebar-link > .sidebar-label-flex:not(#ag) { flex: 1 1 auto; }
+:root body .sidebar .sidebar-link.sidebar-link-active:not(#ag) {
+  background: var(--ag-zone-tint) !important;
+  font-weight: 700;
+}
+:root body .sidebar .sidebar-link.sidebar-link-active:not(#ag)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--ag-zone);
+}
+/* The current row's icon stays ink: the zone shows in the bar and the tint. A zone-ink icon on its own tint fell to
+   2.6:1 (teal) and 1.6:1 (orange) (owner, 5 December: a highlight never fades what it highlights). */
+:root body .sidebar .sidebar-link.sidebar-link-active > svg:not(#ag) { color: var(--ag-ink) !important; }
+:root body .sidebar .sidebar-link:focus-visible:not(#ag) { outline-offset: -2px; }
+@media (min-width: 1024px) and (max-height: 960px) {
+  :root body .sidebar .sidebar-link:not(#ag) { min-height: 32px; padding-block: 6px; }
+}
+@media (min-width: 1024px) and (max-height: 820px) {
+  :root body .sidebar .sidebar-link:not(#ag) { min-height: 28px; padding-block: 4px; }
+  :root body .sidebar .ag-nav-zone-label:not(#ag) { margin-top: var(--ag-space-3); }
+}
+
+/* admin console switch: two choices, the chosen one carries the ink fill */
+.ag-console-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: var(--ag-space-3) var(--ag-space-3) 0;
+  border: 1px solid var(--ag-rule);
+}
+:root body .ag-console-switch > button:not(#ag) {
+  min-height: var(--ag-control-sm);
+  padding: 0 var(--ag-space-2);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+:root body .ag-console-switch > button + button:not(#ag) { border-left: 1px solid var(--ag-rule) !important; }
+:root body .ag-console-switch > button[aria-pressed='false']:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+
+/* ===================================================================== 4. Header */
+/* The header's bottom edge is its own 1px ink rule, continuous with the sidebar head; the zone shows in the breadcrumb. */
+:root body .ag-header-actions:not(#ag) { gap: var(--ag-gap-tight); }
+.ag-breadcrumb { display: flex; align-items: center; gap: var(--ag-g-9); min-width: 0; }
+.ag-breadcrumb-zone { display: inline-flex; flex: none; align-items: center; gap: var(--ag-g-9); font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); white-space: nowrap; }
+:root body .ag-breadcrumb-sep:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-breadcrumb-page:not(#ag) { min-width: 0; overflow: hidden; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); text-overflow: ellipsis; white-space: nowrap; }
+:root body .ag-header-description:not(#ag) {
+  margin-top: 0;
+  overflow: hidden;
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important;
+}
+/* display comes from the markup's responsive utilities (hidden sm:inline-flex …), never from here */
+:root body .ag-header-action:not(#ag) {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ag-gap-icon);
+  min-width: var(--ag-control-header);
+  height: var(--ag-control-header);
+  padding: 0 var(--ag-g-12);
+  font-size: var(--ag-type-body);
+  font-weight: 600;
+  white-space: nowrap;
+  border: 0 !important;
+}
+:root body .ag-header-action > svg:not(#ag) { width: var(--ag-icon-header); height: var(--ag-icon-header); }
+:root body .ag-header-action:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+/* Header controls share one height: palette, notices, docs, currency, language, plan, balance and account are all 40px,
+   and the icon-only ones are 40px squares. vertical-align keeps inline buttons off the text baseline.
+   .ag-app-header lifts the icon-button lines above the general icon-button rule further down. */
+:root body .ag-sidebar-toggle:not(#ag),
+:root body .ag-header-actions .ag-header-control:not(#ag),
+:root body .ag-header-actions .ag-header-menu > button:not(#ag),
+:root body .ag-app-header .ag-header-actions .btn-icon:not(#ag),
+:root body .ag-header-actions .subscription-mini-trigger:not(#ag),
+:root body .ag-header-actions .ag-header-cash:not(#ag) {
+  box-sizing: border-box;
+  height: var(--ag-control-header);
+  min-height: var(--ag-control-header);
+  padding-block: 0;
+  vertical-align: top;
+}
+:root body .ag-sidebar-toggle:not(#ag),
+:root body .ag-header-actions .ag-header-menu-icon > button:not(#ag),
+:root body .ag-app-header .ag-header-actions .btn-icon:not(#ag) { width: var(--ag-control-header); min-width: var(--ag-control-header); }
+:root body .ag-sidebar-toggle:not(#ag) { padding: 2px; }
+:root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-cash):not(#ag) { justify-content: center; }
+:root body .ag-header-actions :is(.btn-icon, .ag-header-menu-icon > button) > svg:not(#ag) { width: var(--ag-icon-header); height: var(--ag-icon-header); }
+:root body .ag-kbd:not(#ag) {
+  padding: 0 var(--ag-space-1);
+  font-family: var(--ag-font) !important;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  border: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important;
+}
+
+/* No boxes in the header (owner, 5 December: "in the top bar I'm not too sure if you really need those boxes"). Search,
+   notices, docs, currency and language are bare icons and words, the shortcut hint a muted caption. The plan and the
+   cash are two-line readouts, a 12px caption over a 15px figure, and one 1px rule, 24px tall, parts the tools from the
+   account. Hover keeps the inset outline every control uses, so each one still shows it can be pressed. */
+:root body .ag-header-action .ag-kbd:not(#ag) {
+  padding: 0;
+  border: 0 !important;
+  font-size: var(--ag-type-caption);
+  font-weight: 600;
+  line-height: var(--ag-lead-caption);
+  color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important;
+}
+/* The rule stands 15px clear of its neighbours (the 9px action gap plus 6px), a step up the ladder from the 9px between tools. */
+:root body .ag-header-divider:not(#ag) { flex: none; width: 1px; height: var(--ag-g-24); margin-inline: calc(var(--ag-g-15) - var(--ag-gap-tight)); background: var(--ag-rule) !important; }
+:root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-readout):not(#ag) {
+  display: inline-grid;
+  align-content: center;
+  justify-items: start;
+  min-width: 0;
+  padding-inline: var(--ag-g-9);
+  border: 0 !important;
+  background: transparent !important;
+  text-align: left;
+}
+:root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-readout):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .ag-header-actions :is(.subscription-mini-name, .ag-header-readout-caption):not(#ag) {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--ag-type-caption);
+  font-weight: 500;
+  line-height: var(--ag-g-15);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important;
+}
+:root body .ag-header-actions :is(.subscription-mini-value, .ag-header-readout-value):not(#ag) {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--ag-type-body);
+  font-weight: 700;
+  line-height: var(--ag-g-19);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+:root body .ag-header-actions .subscription-mini-more:not(#ag) { margin-inline-start: var(--ag-g-5); }
+/* Phones keep the logo, both readouts and the account on one row: both lines at the 12px floor, the extra-plans note
+   left to the plan popover. */
+@media (max-width: 639px) {
+  :root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-readout):not(#ag) { padding-inline: var(--ag-g-5); }
+  :root body .ag-header-actions :is(.subscription-mini-value, .ag-header-readout-value):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-g-15); }
+  :root body .ag-header-actions .subscription-mini-more:not(#ag) { display: none; }
+}
+
+/* Below 1024px the header wraps: actions on the first row, the zone / page location on its own row. */
+@media (max-width: 1023px) {
+  :root body .ag-app-header:not(#ag) { height: auto; min-height: 64px; }
+  :root body .ag-header-content:not(#ag) { flex-wrap: wrap; row-gap: var(--ag-space-2); height: auto; padding-top: var(--ag-space-3); padding-bottom: var(--ag-space-3); }
+  :root body .ag-header-actions:not(#ag) { flex: 1 1 auto; }
+  :root body .ag-header-location:not(#ag) { order: 3; flex: 1 0 100%; }
+  :root body .ag-breadcrumb-page:not(#ag) { font-size: 15px; }
+}
+
+/* ===================================================================== 5. Hub tabs (page-level navigation) */
+.ag-hub-tabs {
+  display: flex;
+  gap: var(--ag-space-6);
+  margin: 0 0 var(--ag-space-6);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+:root body .ag-hub-tabs:not(#ag) { border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+.ag-hub-tabs::-webkit-scrollbar { display: none; }
+:root body .ag-hub-tab:not(#ag) {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--ag-control-header);
+  font-size: var(--ag-type-body);
+  line-height: var(--ag-lead-body);
+  white-space: nowrap;
+  text-decoration: none;
+  color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important;
+}
+:root body .ag-hub-tab:hover:not(#ag) { text-decoration: underline; text-underline-offset: 4px; }
+:root body .ag-hub-tab[aria-current='page']:not(#ag) { font-weight: 700; color: var(--ag-ink) !important; }
+:root body .ag-hub-tab[aria-current='page']:not(#ag)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  background: var(--ag-zone);
+}
+:root body .ag-hub-tab:focus-visible:not(#ag) { outline-offset: 2px; }
+
+/* In-page navigation tabs (underline tabs) follow the hub tabs: zone underline, not an ink fill. */
+:root body .ag-underline-tabs [role='tab'][aria-selected='true']:not(#ag) {
+  background: var(--ag-paper) !important;
+  color: var(--ag-ink) !important;
+  font-weight: 700;
+}
+:root body .ag-underline-tabs [role='tab'][aria-selected='true']:not(#ag)::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--ag-zone);
+}
+:root body .ag-underline-tabs [role='tab'][aria-selected='true']:focus-visible:not(#ag) { outline-color: var(--ag-ink) !important; }
+
+/* A selected option is an ink row; a tinted pill inside it (a group's rate or peak rate) drops its fill and takes the
+   row's paper text, so it never shows paper-on-tint. More specific than the amber-tint remap in section 6. */
+:root body .select-option.select-option-selected span[class~='rounded-full'][class*='bg-']:not(#ag) { background: transparent !important; border-color: currentColor !important; color: inherit !important; }
+
+/* ===================================================================== 6. Signals */
+/* Badges and AG status chips */
+:root body :is(.badge-warning, .ag-status-warning):not(#ag) {
+  background: var(--ag-warn-soft) !important;
+  color: var(--ag-warn-ink) !important;
+  border: 1px solid var(--ag-warn) !important;
+}
+:root body :is(.badge-danger, .ag-status-critical):not(#ag) {
+  background: var(--ag-crit-soft) !important;
+  color: var(--ag-crit-ink) !important;
+  border: 1px solid var(--ag-crit) !important;
+}
+:root body :is(.badge-warning, .badge-danger, .ag-status-warning, .ag-status-critical) *:not(#ag) { color: inherit !important; }
+
+/* Status dots: ok stays solid ink (goblin.css); warning and critical take their signal. */
+:root body :is(span, div, i)[class~='rounded-full']:is([class~='h-1'][class~='w-1'], [class~='h-1.5'][class~='w-1.5'], [class~='h-2'][class~='w-2'], [class~='h-2.5'][class~='w-2.5'], [class~='h-3'][class~='w-3'], [class~='w-1'][class~='shrink-0']):is([class~='bg-red-400'], [class~='bg-red-500'], [class~='bg-red-600'], [class~='bg-rose-400'], [class~='bg-rose-500'], [class~='bg-rose-600']):not(#ag) {
+  background: var(--ag-crit) !important;
+  border-color: var(--ag-crit) !important;
+}
+:root body :is(span, div, i)[class~='rounded-full']:is([class~='h-1'][class~='w-1'], [class~='h-1.5'][class~='w-1.5'], [class~='h-2'][class~='w-2'], [class~='h-2.5'][class~='w-2.5'], [class~='h-3'][class~='w-3'], [class~='w-1'][class~='shrink-0']):is([class~='bg-amber-400'], [class~='bg-amber-500'], [class~='bg-amber-600'], [class~='bg-yellow-400'], [class~='bg-yellow-500'], [class~='bg-yellow-600'], [class~='bg-orange-400'], [class~='bg-orange-500'], [class~='bg-orange-600']):not(#ag) {
+  background: var(--ag-warn) !important;
+  border-color: var(--ag-warn) !important;
+}
+
+/* Meters: a fill that turned red or amber upstream keeps that meaning. */
+:root body [class~='h-full']:is([class~='bg-red-400'], [class~='bg-red-500'], [class~='bg-red-600'], [class~='bg-rose-400'], [class~='bg-rose-500'], [class~='bg-rose-600']):not(#ag) { background: var(--ag-crit) !important; }
+:root body [class~='h-full']:is([class~='bg-amber-400'], [class~='bg-amber-500'], [class~='bg-amber-600'], [class~='bg-yellow-400'], [class~='bg-yellow-500'], [class~='bg-yellow-600'], [class~='bg-orange-400'], [class~='bg-orange-500'], [class~='bg-orange-600']):not(#ag) { background: var(--ag-warn) !important; }
+
+/* Red text is state (errors, validation, required marks). Amber is state only on block messages;
+   inline amber values (costs, bonuses) are decoration and stay ink. Icons, and text inside buttons,
+   links and inverted controls, stay ink. Exact class tokens only, so hover:/dark: variants never match. */
+:root body :is(p, span, div, td, th, dd, dt, li, small, strong, em, b, label, h3, h4, h5):is([class~='text-red-400'], [class~='text-red-500'], [class~='text-red-600'], [class~='text-red-700'], [class~='text-red-800'], [class~='text-red-900'], [class~='text-rose-400'], [class~='text-rose-500'], [class~='text-rose-600'], [class~='text-rose-700'], [class~='text-rose-800'], [class~='text-rose-900']):not(:is(button, a, [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], .select-option-selected, .tab-active, .chip-tinted-active) *):not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body :is(p, div, li, dd, section, aside):is([class~='text-amber-500'], [class~='text-amber-600'], [class~='text-amber-700'], [class~='text-amber-800'], [class~='text-amber-900'], [class~='text-yellow-500'], [class~='text-yellow-600'], [class~='text-yellow-700'], [class~='text-yellow-800'], [class~='text-yellow-900'], [class~='text-orange-500'], [class~='text-orange-600'], [class~='text-orange-700'], [class~='text-orange-800'], [class~='text-orange-900']):not(:is(button, a, [aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], .select-option-selected, .tab-active, .chip-tinted-active) *):not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body :is([class~='text-red-400'], [class~='text-red-500'], [class~='text-red-600'], [class~='text-red-700'], [class~='text-red-800'], [class~='text-red-900'], [class~='text-rose-400'], [class~='text-rose-500'], [class~='text-rose-600'], [class~='text-rose-700'], [class~='text-rose-800'], [class~='text-rose-900'], [class~='text-amber-500'], [class~='text-amber-600'], [class~='text-amber-700'], [class~='text-amber-800'], [class~='text-amber-900'], [class~='text-yellow-500'], [class~='text-yellow-600'], [class~='text-yellow-700'], [class~='text-yellow-800'], [class~='text-yellow-900'], [class~='text-orange-500'], [class~='text-orange-600'], [class~='text-orange-700'], [class~='text-orange-800'], [class~='text-orange-900']) *:not(svg):not(#ag) { color: inherit !important; }
+
+/* Soft state panels and pills */
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-red-50']:not(#ag),
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-red-100']:not(#ag),
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-rose-50']:not(#ag),
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-rose-100']:not(#ag) {
+  background: var(--ag-crit-soft) !important;
+  border-color: var(--ag-crit) !important;
+  color: var(--ag-crit-ink) !important;
+}
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-amber-50']:not(#ag),
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-amber-100']:not(#ag),
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-yellow-50']:not(#ag),
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-yellow-100']:not(#ag),
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-orange-50']:not(#ag),
+:root body :is(span, :is(div, p, section, li, td, aside):not([class~='justify-center']):not([class~='rounded-full']))[class~='bg-orange-100']:not(#ag) {
+  background: var(--ag-warn-soft) !important;
+  border-color: var(--ag-warn) !important;
+  color: var(--ag-warn-ink) !important;
+}
+
+/* Forms */
+:root body :is(.input, select, textarea).input-error:not(#ag),
+:root body :is(input, select, textarea)[aria-invalid='true']:not(#ag) { border-color: var(--ag-crit) !important; }
+:root body .input-error-text:not(#ag) { color: var(--ag-crit-ink) !important; }
+
+/* Destructive confirmation */
+:root body .btn-danger:not(#ag) {
+  background: var(--ag-crit) !important;
+  color: var(--ag-crit-on) !important;
+  border-color: var(--ag-crit) !important;
+}
+:root body .btn-danger *:not(#ag) { color: inherit !important; }
+
+/* Toasts carry their state on the left edge and on the icon */
+:root body .ag-toast[data-type='error']:not(#ag) { border-left: 3px solid var(--ag-crit) !important; }
+:root body .ag-toast[data-type='warning']:not(#ag) { border-left: 3px solid var(--ag-warn) !important; }
+:root body .ag-toast[data-type='error'] .toast-progress:not(#ag) { background: var(--ag-crit) !important; }
+:root body .ag-toast[data-type='error'] svg:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .ag-toast[data-type='warning'] svg:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-toast[data-type='warning'] .toast-progress:not(#ag) { background: var(--ag-warn) !important; }
+
+/* Share meters follow the chart series order; their patterns stay as the second channel. */
+:root body .ag-share-fill[data-series='0']:not(#ag) { color: var(--ag-series-1) !important; }
+:root body .ag-share-fill[data-series='1']:not(#ag) { color: var(--ag-series-2) !important; }
+:root body .ag-share-fill[data-series='2']:not(#ag) { color: var(--ag-series-3) !important; }
+:root body .ag-share-fill[data-series='3']:not(#ag) { color: var(--ag-series-4) !important; }
+:root body .ag-share-fill[data-series] svg:not(#ag) { color: inherit !important; }
+
+/* Tooltips are ink with paper text. Inside them goblin.css's bg- reset still painted any child with a bg- utility
+   paper (it outranks the tooltip's own transparent rule), so the close button of a click-open help tooltip showed a
+   paper icon on a paper button: an invisible ×, in both themes. Children keep the tooltip's fill. */
+:root body :is(.ag-help-tooltip, .ag-chart-tooltip) [class*='bg-']:not(#ag) { background-color: transparent !important; }
+
+/* The same inside every inverted surface (a primary button, a selected tab, segment, chip or option): its children
+   follow its paper text, so a child with a bg- utility keeps the surface's fill instead of becoming a paper box with
+   paper text. Badges (framed paper chips with ink text), status dots and switch knobs are drawn on purpose and keep
+   theirs; selected tabs already did this in goblin.css. */
+:root body :is(.btn-primary, .btn-danger, .btn-success, .btn-warning, .tab-active, .tabs .active, .chip-tinted-active, [aria-pressed='true']:not(.ag-theme-toggle), .select-option-selected, [role='radio'][aria-checked='true'], .date-picker-preset-active) [class*='bg-']:not(.badge):not([class*='badge-']):not([class~='rounded-full']):not(#ag) { background-color: transparent !important; }
+
+/* Icons never rest faded. An opacity utility on an icon (a hint meant to brighten on hover) left the keys table's group
+   chevron at 2.4:1 and a menu's swap arrow fainter still; icons that only appear on hover (opacity-0) keep that. */
+:root body svg[class*='opacity-']:not([class~='opacity-0']):not(#ag) { opacity: 1 !important; }
+
+/* Thin separators and connectors drawn with a grey utility background (toolbar dividers, the "or" rules on the sign-in
+   screens, the step connectors in the setup wizard and the account wizard) take the rule colour. goblin.css resets every
+   bg- utility to paper, which painted them paper on paper, invisible in both themes (owner, 5 December: no highlight or
+   toggle may white out or black out what was there). Only empty elements: a thin track holding a fill keeps paper. */
+:root body :is([class~='w-px'], [class~='w-[1px]'], [class~='h-px'], [class~='h-[1px]'], [class~='w-0.5'], [class~='h-0.5'])[class*='bg-']:empty:not(#ag) { background-color: var(--ag-rule) !important; }
+
+/* ===================================================================== 7. Ink ladder and soft dividers */
+:root body :is([class~='text-gray-600'], [class~='text-slate-600'], [class~='text-neutral-600'], .page-description, .input-hint, .empty-state-description, .stat-label):not(#ag) {
+  color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important;
+}
+:root body :is([class~='text-gray-400'], [class~='text-gray-500'], [class~='text-slate-400'], [class~='text-slate-500'], [class~='text-neutral-400'], [class~='text-neutral-500'], [class~='text-zinc-500']):not(#ag) {
+  color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important;
+}
+/* A secondary tone never fades twice: nested secondary text inherits the outer tone. */
+:root body :is([class~='text-gray-600'], [class~='text-slate-600'], [class~='text-neutral-600'], .page-description, .input-hint, .empty-state-description, .stat-label, [class~='text-gray-400'], [class~='text-gray-500'], [class~='text-slate-400'], [class~='text-slate-500'], [class~='text-neutral-400'], [class~='text-neutral-500'], [class~='text-zinc-500']) :is([class~='text-gray-600'], [class~='text-slate-600'], [class~='text-neutral-600'], .page-description, .input-hint, .empty-state-description, .stat-label, [class~='text-gray-400'], [class~='text-gray-500'], [class~='text-slate-400'], [class~='text-slate-500'], [class~='text-neutral-400'], [class~='text-neutral-500'], [class~='text-zinc-500']):not(#ag) { color: inherit !important; }
+/* Inside a signal panel, badge or toast, secondary text keeps the full signal ink (contrast ≥ 5.4:1). */
+:root body :is([class~='bg-red-50'], [class~='bg-red-100'], [class~='bg-rose-50'], [class~='bg-rose-100'], [class~='bg-amber-50'], [class~='bg-amber-100'], [class~='bg-yellow-50'], [class~='bg-yellow-100'], [class~='bg-orange-50'], [class~='bg-orange-100'], .badge-warning, .badge-danger, .ag-status-warning, .ag-status-critical, .ag-toast[data-type='error'], .ag-toast[data-type='warning']) :is([class~='text-gray-600'], [class~='text-slate-600'], [class~='text-neutral-600'], .page-description, .input-hint, .empty-state-description, .stat-label, [class~='text-gray-400'], [class~='text-gray-500'], [class~='text-slate-400'], [class~='text-slate-500'], [class~='text-neutral-400'], [class~='text-neutral-500'], [class~='text-zinc-500']):not(#ag) { color: inherit !important; }
+
+/* Frames, controls and focus stay ink; dividers inside a framed container soften. */
+:root body table > tbody > tr > td:not(#ag) { border-bottom-color: color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body table > tbody > tr:last-child > td:not(#ag) { border-bottom-color: transparent !important; }
+:root body [class~='divide-y'] > * + *:not(#ag) { border-top-color: color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body :is(.card-header, .modal-header, .dialog-header):not(#ag) { border-bottom-color: color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+/* Touching lines share one pixel: a card header with nothing visible under it keeps goblin's transparent rule, so its
+   line does not stack on the card's bottom edge (the rule above would otherwise bring it back). */
+:root body .card > .card-header:not(:has(~ :not([style*="display: none"]):not(:empty))):not(#ag) { border-bottom-color: transparent !important; }
+:root body :is(.card-footer, .modal-footer, .dialog-footer):not(#ag) { border-top-color: color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .dropdown :is([class~='border-b'], [class~='border-t']):not(#ag) { border-color: color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+
+/* Loading placeholders read as an inset surface, not as invisible paper. */
+:root body :is(.skeleton, [class~='animate-pulse'][class*='bg-']):not(#ag) { background: var(--ag-paper-2) !important; }
+
+/* ===================================================================== 8. Spacing: controls, icons, rows */
+/* Golden controls: each size class follows its text size t. Height t × φ² (39 / 31 / 50), side padding t
+   (15 / 12 / 19), icon t × √φ (19 / 15 / 24), icon gap t × 0.618 (9 / 7 / 12). Icon margins give way to the gap.
+   !important outranks Tailwind's important utilities (!px-2), so no button escapes the scale. */
+:root body .btn:not(#ag) { gap: var(--ag-gap-icon); padding-inline: var(--ag-pad-x) !important; font-size: var(--ag-type-body); }
+:root body .btn:not(.btn-sm):not(.btn-xs):not(.btn-lg):not(.btn-icon):not([class~='text-xs']):not([class*='py-0']):not([class*='py-1']):not([class*='h-']):not(#ag) { min-height: var(--ag-control); padding-block: 0 !important; line-height: var(--ag-lead-body); }
+:root body .btn:is(.btn-sm, .btn-xs, [class~='text-xs'], [class*='py-0'], [class*='py-1']):not(.btn-lg):not(#ag) { min-height: var(--ag-control-sm); padding-block: 0 !important; padding-inline: var(--ag-pad-x-sm) !important; gap: var(--ag-gap-icon-sm); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .btn.btn-lg:not(#ag) { min-height: var(--ag-control-lg); padding-block: 0 !important; padding-inline: var(--ag-pad-x-lg) !important; gap: var(--ag-gap-icon-lg); font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+:root body .btn > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0; }
+:root body .btn:is(.btn-sm, .btn-xs, [class~='text-xs'], [class*='py-0'], [class*='py-1']):not(.btn-lg) > svg:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+:root body .btn.btn-lg > svg:not(#ag) { width: var(--ag-icon-control-lg); height: var(--ag-icon-control-lg); }
+/* Icon-only buttons are squares at their size class: 39px, 31px when small, 39px in the header.
+   They are marked by btn-icon, or by data-ag-icon-only (utils/iconOnlyButtons.ts) where upstream markup is unmarked. */
+:root body :is(.btn-icon, .btn[data-ag-icon-only]):not(#ag) { flex: none; justify-content: center; width: var(--ag-control); min-width: var(--ag-control); height: var(--ag-control); min-height: var(--ag-control); padding: 0 !important; }
+:root body :is(.btn-icon, .btn[data-ag-icon-only]):is(.btn-sm, .btn-xs, [class~='text-xs'], [class*='py-0'], [class*='py-1'], [class~='h-8']):not(#ag) { width: var(--ag-control-sm); min-width: var(--ag-control-sm); height: var(--ag-control-sm); min-height: var(--ag-control-sm); }
+:root body :is(.btn-icon, .btn[data-ag-icon-only]) > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0; }
+:root body :is(.btn-icon, .btn[data-ag-icon-only]):is(.btn-sm, .btn-xs, [class~='text-xs'], [class*='py-0'], [class*='py-1'], [class~='h-8']) > svg:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+
+/* Button rows: neighbouring buttons sit 12px apart (toolbars, action rows, footers); tight clusters that upstream
+   spaces at 2-6px, such as table-row actions, sit 9px apart. Grids, margin-spaced rows (space-x-*) and joined
+   groups (gap-0) keep their own spacing. A button may sit directly in the row, inside a dropdown wrapper, or in a
+   wrapper that becomes display: contents at a breakpoint (md:contents), whose buttons then flow in this row. */
+:root body :has(> .btn ~ .btn):not([class*='grid']):not([class*='space-x-']):not([class~='gap-0']):not([class~='gap-px']):not(#ag),
+:root body :has(> .btn ~ * > .btn):not([class*='grid']):not([class*='space-x-']):not([class~='gap-0']):not([class~='gap-px']):not(#ag),
+:root body :has(> [class*='contents'] > .btn):not([class*='grid']):not([class*='space-x-']):not([class~='gap-0']):not([class~='gap-px']):not(#ag) { column-gap: var(--ag-gap-group); }
+:root body :has(> .btn ~ .btn):is([class~='gap-0.5'], [class~='gap-1'], [class~='gap-1.5'], [class~='gap-x-1']):not([class*='grid']):not([class*='space-x-']):not([class~='gap-0']):not([class~='gap-px']):not(#ag),
+:root body :has(> .btn ~ * > .btn):is([class~='gap-0.5'], [class~='gap-1'], [class~='gap-1.5'], [class~='gap-x-1']):not([class*='grid']):not([class*='space-x-']):not([class~='gap-0']):not([class~='gap-px']):not(#ag) { column-gap: var(--ag-gap-tight); }
+
+/* The model-status toolbar is a compact row (ChannelStatusV2View): every control in it takes the small control size,
+   so its tabs, filters and reset button line up at 31px with caption text. */
+:root body .monitor-toolbar :is(.select-trigger, .tabs, .btn):not(#ag) { height: var(--ag-control-sm); min-height: var(--ag-control-sm); }
+:root body .monitor-toolbar .select-trigger:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .monitor-toolbar .tabs > .tab:not(#ag) { min-height: 0; }
+
+/* Row actions in phone cards wrap onto another line instead of breaking each label per character. */
+:root body .data-card-actions > div:not(#ag) { flex-wrap: wrap; row-gap: var(--ag-g-9); }
+:root body .data-card-actions > div > :is(button, a):not(#ag) { flex: none; white-space: nowrap; }
+
+/* Menus: rows are controls */
+:root body .dropdown-item:not(#ag) {
+  gap: var(--ag-gap-icon);
+  min-height: var(--ag-control);
+  padding: 0 var(--ag-pad-x);
+  font-size: var(--ag-type-body);
+  line-height: var(--ag-lead-body);
+}
+:root body .dropdown-item > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0; }
+
+/* Badges: caption text in a 24px box */
+:root body .badge:not(#ag) {
+  gap: var(--ag-g-4);
+  min-height: var(--ag-g-24);
+  padding: 0 var(--ag-g-7);
+  font-size: var(--ag-type-caption);
+  line-height: 22px;
+}
+:root body .badge > svg:not(#ag) { width: var(--ag-type-caption); height: var(--ag-type-caption); flex: none; }
+
+/* Forms: fields are controls (39px, body text); labels lead by 9px, hints follow at 5px. Side padding stays with
+   the markup, which leaves room for leading icons (pl-10 search fields). */
+:root body .input-label:not(#ag) { margin-bottom: var(--ag-g-9); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .input-hint:not(#ag) { margin-top: var(--ag-g-5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* Separate selectors, so each keeps its own weight and compact variants below can override them. */
+:root body input.input:not([type='checkbox']):not([type='radio']):not(#ag),
+:root body select.input:not(#ag),
+:root body .select-trigger:not(#ag),
+:root body .date-picker-trigger:not(#ag) { min-height: var(--ag-control); height: var(--ag-control); padding-block: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* Compact select triggers (h-8 in upstream markup) are small controls. */
+:root body .select-trigger[class~='h-8']:not(#ag) { min-height: var(--ag-control-sm); height: var(--ag-control-sm); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body textarea.input:not(#ag) { padding-block: var(--ag-g-7); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+
+/* Boxes: cards and dialogs pad 15 × 24 (block = inline × 0.618), 12 × 19 on phones. Tables pad rows by 12. */
+:root body :is(.card-header, .card-footer, .card-body):not(#ag),
+:root body .card:is(.p-3, .p-4, .p-5, .p-6):not(#ag) { padding: var(--ag-box-y) var(--ag-box-x); }
+:root body :is(.modal-header, .modal-footer, .dialog-header, .dialog-footer, .modal-body, .dialog-body):not(#ag) { padding: var(--ag-box-y) var(--ag-box-x); }
+:root body :is(.modal-footer, .dialog-footer):not(#ag) { gap: var(--ag-gap-group); }
+:root body .table :is(th, td):not(#ag) { padding: var(--ag-g-12) var(--ag-g-15); }
+:root body .table-wrapper :is(th, td):not(#ag) { padding-block: var(--ag-g-12); }
+:root body :is(.table th, .table-wrapper th):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); }
+:root body .ag-toolbar:not(#ag) { gap: var(--ag-gap-group); }
+@media (max-width: 639px) {
+  :root body :is(.card-header, .card-footer, .card-body, .modal-header, .modal-footer, .modal-body, .dialog-header, .dialog-footer, .dialog-body):not(#ag),
+  :root body .card:is(.p-3, .p-4, .p-5, .p-6):not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+}
+
+/* Page rhythm: 15px gutter on phones, 24px from 768px; 24px between sections. */
+:root body main.ag-workspace:not(#ag) { padding: var(--ag-g-15); }
+@media (min-width: 768px) { :root body main.ag-workspace:not(#ag) { padding: var(--ag-g-24); } }
+:root body .page-header:not(#ag) { margin-bottom: var(--ag-g-24); }
+:root body .page-description:not(#ag) { margin-top: var(--ag-g-9); }
+
+/* ===================================================================== 9. Interaction states */
+/* Hover: an inset line, the same idiom goblin.css uses for choices. Press: a 1px nudge. */
+:root body :is(.btn-primary, .btn-danger):not(:disabled):hover:not(#ag) { outline: 1px solid var(--ag-paper); outline-offset: -4px; }
+:root body :is(.btn-secondary, .btn-ghost):not(:disabled):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .btn:not(:disabled):active:not(#ag) { transform: translateY(1px); }
+:root body .dropdown-item:hover:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body [aria-busy='true']:not(#ag) { cursor: progress; }
+
+/* ===================================================================== 10. One family */
+/* Code, API keys and key hints use the interface font like everything else (tailwind.config.js maps font-mono to it). */
+
+/* ===================================================================== 11. Command palette */
+.ag-palette-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(15vh, 120px) var(--ag-space-4) var(--ag-space-4);
+}
+:root body .ag-palette-scrim:not(#ag) { background: rgb(var(--ag-paper-rgb) / 0.8) !important; }
+:root body .ag-palette:not(#ag) {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(560px, calc(100dvh - 32px));
+  background: var(--ag-paper) !important;
+  border: 1px solid var(--ag-rule) !important;
+}
+.ag-palette-search { display: flex; align-items: center; gap: var(--ag-gap-icon); padding: 0 var(--ag-space-4); }
+:root body .ag-palette-search:not(#ag) { border-bottom: 1px solid var(--ag-rule) !important; }
+.ag-palette-search > svg { flex: none; width: var(--ag-icon-nav); height: var(--ag-icon-nav); }
+:root body .ag-palette-input:not(#ag) {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  padding: 0;
+  font-size: 16px;
+  border: 0 !important;
+  outline: none !important;
+  background: transparent !important;
+}
+.ag-palette-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--ag-space-2) 0; }
+:root body .ag-palette-group:not(#ag) { display: flex; align-items: center; gap: var(--ag-space-2); padding: var(--ag-space-3) var(--ag-space-4) var(--ag-space-1); font-size: 12px; font-weight: 600; }
+:root body .ag-palette-item:not(#ag) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ag-gap-nav);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--ag-space-2) var(--ag-space-4);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+:root body .ag-palette-item > svg:not(#ag) { flex: none; width: var(--ag-icon-nav); height: var(--ag-icon-nav); }
+:root body .ag-palette-item[aria-selected='true']:not(#ag) { background: var(--ag-zone-tint) !important; font-weight: 700; }
+:root body .ag-palette-item[aria-selected='true']:not(#ag)::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: var(--ag-zone); }
+:root body .ag-palette-item[aria-selected='true'] > svg:not(#ag) { color: var(--ag-ink) !important; }
+:root body .ag-palette-path:not(#ag) { margin-left: auto; overflow: hidden; font-family: var(--ag-font) !important; font-size: 12px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-palette-empty:not(#ag) { padding: var(--ag-space-8) var(--ag-space-4); font-size: 14px; text-align: center; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-palette-footer:not(#ag) { padding: var(--ag-space-2) var(--ag-space-4); font-size: 12px; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+
+/* ===================================================================== 13. Golden type (main interface and dialogs) */
+/* One type scale on the golden ladder: caption 12/19, body 15/24, title 19/24, heading 24/31, figure 31/39, hero 39/50.
+   Tailwind sizes in upstream markup map to the nearest role (responsive variants at their breakpoints); explicit
+   leading-* keeps its own line height. Section and card titles marked text-sm or text-base read as titles. */
+:root body :is(main.ag-workspace, .modal-content):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-xs'], [class~='text-[10px]'], [class~='text-[11px]'], [class~='text-[12px]'], [class~='text-[13px]']):not(#ag) { font-size: var(--ag-type-caption); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-xs'], [class~='text-[10px]'], [class~='text-[11px]'], [class~='text-[12px]'], [class~='text-[13px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-caption); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-sm'], [class~='text-base'], [class~='text-[14px]'], [class~='text-[15px]'], [class~='text-[16px]']):not(#ag) { font-size: var(--ag-type-body); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-sm'], [class~='text-base'], [class~='text-[14px]'], [class~='text-[15px]'], [class~='text-[16px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-body); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-lg'], [class~='text-[17px]'], [class~='text-[18px]'], [class~='text-[19px]']):not(#ag) { font-size: var(--ag-type-title); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-lg'], [class~='text-[17px]'], [class~='text-[18px]'], [class~='text-[19px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-title); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-xl'], [class~='text-2xl'], [class~='text-[20px]'], [class~='text-[22px]'], [class~='text-[24px]']):not(#ag) { font-size: var(--ag-type-heading); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-xl'], [class~='text-2xl'], [class~='text-[20px]'], [class~='text-[22px]'], [class~='text-[24px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-heading); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-3xl'], [class~='text-[28px]'], [class~='text-[30px]'], [class~='text-[32px]']):not(#ag) { font-size: var(--ag-type-figure); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-3xl'], [class~='text-[28px]'], [class~='text-[30px]'], [class~='text-[32px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-figure); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-4xl'], [class~='text-[36px]'], [class~='text-[40px]']):not(#ag) { font-size: var(--ag-type-hero); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-4xl'], [class~='text-[36px]'], [class~='text-[40px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-hero); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-5xl'], [class~='text-6xl']):not(#ag) { font-size: var(--ag-type-display); }
+:root body :is(main.ag-workspace, .modal-content) :is([class~='text-5xl'], [class~='text-6xl']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-display); }
+@media (min-width: 640px) {
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-xs'], [class~='sm:text-[10px]'], [class~='sm:text-[11px]'], [class~='sm:text-[12px]'], [class~='sm:text-[13px]']):not(#ag) { font-size: var(--ag-type-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-xs'], [class~='sm:text-[10px]'], [class~='sm:text-[11px]'], [class~='sm:text-[12px]'], [class~='sm:text-[13px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-sm'], [class~='sm:text-base'], [class~='sm:text-[14px]'], [class~='sm:text-[15px]'], [class~='sm:text-[16px]']):not(#ag) { font-size: var(--ag-type-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-sm'], [class~='sm:text-base'], [class~='sm:text-[14px]'], [class~='sm:text-[15px]'], [class~='sm:text-[16px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-lg'], [class~='sm:text-[17px]'], [class~='sm:text-[18px]'], [class~='sm:text-[19px]']):not(#ag) { font-size: var(--ag-type-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-lg'], [class~='sm:text-[17px]'], [class~='sm:text-[18px]'], [class~='sm:text-[19px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-xl'], [class~='sm:text-2xl'], [class~='sm:text-[20px]'], [class~='sm:text-[22px]'], [class~='sm:text-[24px]']):not(#ag) { font-size: var(--ag-type-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-xl'], [class~='sm:text-2xl'], [class~='sm:text-[20px]'], [class~='sm:text-[22px]'], [class~='sm:text-[24px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-3xl'], [class~='sm:text-[28px]'], [class~='sm:text-[30px]'], [class~='sm:text-[32px]']):not(#ag) { font-size: var(--ag-type-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-3xl'], [class~='sm:text-[28px]'], [class~='sm:text-[30px]'], [class~='sm:text-[32px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-4xl'], [class~='sm:text-[36px]'], [class~='sm:text-[40px]']):not(#ag) { font-size: var(--ag-type-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-4xl'], [class~='sm:text-[36px]'], [class~='sm:text-[40px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-5xl'], [class~='sm:text-6xl']):not(#ag) { font-size: var(--ag-type-display); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='sm:text-5xl'], [class~='sm:text-6xl']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-display); }
+}
+@media (min-width: 768px) {
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-xs'], [class~='md:text-[10px]'], [class~='md:text-[11px]'], [class~='md:text-[12px]'], [class~='md:text-[13px]']):not(#ag) { font-size: var(--ag-type-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-xs'], [class~='md:text-[10px]'], [class~='md:text-[11px]'], [class~='md:text-[12px]'], [class~='md:text-[13px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-sm'], [class~='md:text-base'], [class~='md:text-[14px]'], [class~='md:text-[15px]'], [class~='md:text-[16px]']):not(#ag) { font-size: var(--ag-type-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-sm'], [class~='md:text-base'], [class~='md:text-[14px]'], [class~='md:text-[15px]'], [class~='md:text-[16px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-lg'], [class~='md:text-[17px]'], [class~='md:text-[18px]'], [class~='md:text-[19px]']):not(#ag) { font-size: var(--ag-type-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-lg'], [class~='md:text-[17px]'], [class~='md:text-[18px]'], [class~='md:text-[19px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-xl'], [class~='md:text-2xl'], [class~='md:text-[20px]'], [class~='md:text-[22px]'], [class~='md:text-[24px]']):not(#ag) { font-size: var(--ag-type-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-xl'], [class~='md:text-2xl'], [class~='md:text-[20px]'], [class~='md:text-[22px]'], [class~='md:text-[24px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-3xl'], [class~='md:text-[28px]'], [class~='md:text-[30px]'], [class~='md:text-[32px]']):not(#ag) { font-size: var(--ag-type-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-3xl'], [class~='md:text-[28px]'], [class~='md:text-[30px]'], [class~='md:text-[32px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-4xl'], [class~='md:text-[36px]'], [class~='md:text-[40px]']):not(#ag) { font-size: var(--ag-type-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-4xl'], [class~='md:text-[36px]'], [class~='md:text-[40px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-5xl'], [class~='md:text-6xl']):not(#ag) { font-size: var(--ag-type-display); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='md:text-5xl'], [class~='md:text-6xl']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-display); }
+}
+@media (min-width: 1024px) {
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-xs'], [class~='lg:text-[10px]'], [class~='lg:text-[11px]'], [class~='lg:text-[12px]'], [class~='lg:text-[13px]']):not(#ag) { font-size: var(--ag-type-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-xs'], [class~='lg:text-[10px]'], [class~='lg:text-[11px]'], [class~='lg:text-[12px]'], [class~='lg:text-[13px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-sm'], [class~='lg:text-base'], [class~='lg:text-[14px]'], [class~='lg:text-[15px]'], [class~='lg:text-[16px]']):not(#ag) { font-size: var(--ag-type-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-sm'], [class~='lg:text-base'], [class~='lg:text-[14px]'], [class~='lg:text-[15px]'], [class~='lg:text-[16px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-lg'], [class~='lg:text-[17px]'], [class~='lg:text-[18px]'], [class~='lg:text-[19px]']):not(#ag) { font-size: var(--ag-type-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-lg'], [class~='lg:text-[17px]'], [class~='lg:text-[18px]'], [class~='lg:text-[19px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-xl'], [class~='lg:text-2xl'], [class~='lg:text-[20px]'], [class~='lg:text-[22px]'], [class~='lg:text-[24px]']):not(#ag) { font-size: var(--ag-type-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-xl'], [class~='lg:text-2xl'], [class~='lg:text-[20px]'], [class~='lg:text-[22px]'], [class~='lg:text-[24px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-3xl'], [class~='lg:text-[28px]'], [class~='lg:text-[30px]'], [class~='lg:text-[32px]']):not(#ag) { font-size: var(--ag-type-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-3xl'], [class~='lg:text-[28px]'], [class~='lg:text-[30px]'], [class~='lg:text-[32px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-4xl'], [class~='lg:text-[36px]'], [class~='lg:text-[40px]']):not(#ag) { font-size: var(--ag-type-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-4xl'], [class~='lg:text-[36px]'], [class~='lg:text-[40px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-5xl'], [class~='lg:text-6xl']):not(#ag) { font-size: var(--ag-type-display); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='lg:text-5xl'], [class~='lg:text-6xl']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-display); }
+}
+@media (min-width: 1280px) {
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-xs'], [class~='xl:text-[10px]'], [class~='xl:text-[11px]'], [class~='xl:text-[12px]'], [class~='xl:text-[13px]']):not(#ag) { font-size: var(--ag-type-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-xs'], [class~='xl:text-[10px]'], [class~='xl:text-[11px]'], [class~='xl:text-[12px]'], [class~='xl:text-[13px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-sm'], [class~='xl:text-base'], [class~='xl:text-[14px]'], [class~='xl:text-[15px]'], [class~='xl:text-[16px]']):not(#ag) { font-size: var(--ag-type-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-sm'], [class~='xl:text-base'], [class~='xl:text-[14px]'], [class~='xl:text-[15px]'], [class~='xl:text-[16px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-lg'], [class~='xl:text-[17px]'], [class~='xl:text-[18px]'], [class~='xl:text-[19px]']):not(#ag) { font-size: var(--ag-type-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-lg'], [class~='xl:text-[17px]'], [class~='xl:text-[18px]'], [class~='xl:text-[19px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-xl'], [class~='xl:text-2xl'], [class~='xl:text-[20px]'], [class~='xl:text-[22px]'], [class~='xl:text-[24px]']):not(#ag) { font-size: var(--ag-type-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-xl'], [class~='xl:text-2xl'], [class~='xl:text-[20px]'], [class~='xl:text-[22px]'], [class~='xl:text-[24px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-3xl'], [class~='xl:text-[28px]'], [class~='xl:text-[30px]'], [class~='xl:text-[32px]']):not(#ag) { font-size: var(--ag-type-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-3xl'], [class~='xl:text-[28px]'], [class~='xl:text-[30px]'], [class~='xl:text-[32px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-4xl'], [class~='xl:text-[36px]'], [class~='xl:text-[40px]']):not(#ag) { font-size: var(--ag-type-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-4xl'], [class~='xl:text-[36px]'], [class~='xl:text-[40px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-5xl'], [class~='xl:text-6xl']):not(#ag) { font-size: var(--ag-type-display); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='xl:text-5xl'], [class~='xl:text-6xl']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-display); }
+}
+@media (min-width: 1536px) {
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-xs'], [class~='2xl:text-[10px]'], [class~='2xl:text-[11px]'], [class~='2xl:text-[12px]'], [class~='2xl:text-[13px]']):not(#ag) { font-size: var(--ag-type-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-xs'], [class~='2xl:text-[10px]'], [class~='2xl:text-[11px]'], [class~='2xl:text-[12px]'], [class~='2xl:text-[13px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-caption); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-sm'], [class~='2xl:text-base'], [class~='2xl:text-[14px]'], [class~='2xl:text-[15px]'], [class~='2xl:text-[16px]']):not(#ag) { font-size: var(--ag-type-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-sm'], [class~='2xl:text-base'], [class~='2xl:text-[14px]'], [class~='2xl:text-[15px]'], [class~='2xl:text-[16px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-body); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-lg'], [class~='2xl:text-[17px]'], [class~='2xl:text-[18px]'], [class~='2xl:text-[19px]']):not(#ag) { font-size: var(--ag-type-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-lg'], [class~='2xl:text-[17px]'], [class~='2xl:text-[18px]'], [class~='2xl:text-[19px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-title); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-xl'], [class~='2xl:text-2xl'], [class~='2xl:text-[20px]'], [class~='2xl:text-[22px]'], [class~='2xl:text-[24px]']):not(#ag) { font-size: var(--ag-type-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-xl'], [class~='2xl:text-2xl'], [class~='2xl:text-[20px]'], [class~='2xl:text-[22px]'], [class~='2xl:text-[24px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-heading); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-3xl'], [class~='2xl:text-[28px]'], [class~='2xl:text-[30px]'], [class~='2xl:text-[32px]']):not(#ag) { font-size: var(--ag-type-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-3xl'], [class~='2xl:text-[28px]'], [class~='2xl:text-[30px]'], [class~='2xl:text-[32px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-figure); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-4xl'], [class~='2xl:text-[36px]'], [class~='2xl:text-[40px]']):not(#ag) { font-size: var(--ag-type-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-4xl'], [class~='2xl:text-[36px]'], [class~='2xl:text-[40px]']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-hero); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-5xl'], [class~='2xl:text-6xl']):not(#ag) { font-size: var(--ag-type-display); }
+  :root body :is(main.ag-workspace, .modal-content) :is([class~='2xl:text-5xl'], [class~='2xl:text-6xl']):not([class*='leading-']):not(#ag) { line-height: var(--ag-lead-display); }
+}
+:root body :is(main.ag-workspace, .modal-content) :is(h2, h3):is([class~='text-sm'], [class~='text-base']):not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+:root body .page-title:not(#ag) { font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); }
+:root body .ag-page-heading h1:not(#ag) { font-size: var(--ag-type-hero); line-height: var(--ag-lead-hero); }
+@media (max-width: 639px) {
+  :root body .ag-page-heading h1:not(#ag) { font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); }
+}
+/* Component styles written before the golden scale snap to its nearest role (goblin.css, glaud.css, dashboard cards,
+   announcement markdown). !important where the original rule used it. */
+:root body :is(.ag-badge-label, .glaud-count, .ag-ops-diagnosis summary, .ag-announcement-meta, .ag-account-usage, .ag-usage-stats dd, .ag-usage-section-label, .ag-group-account-counts):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body :is(.ag-usage-action, [data-testid='reset-credit-expiry-toggle']):not(#ag) { font-size: var(--ag-type-caption) !important; line-height: var(--ag-lead-caption); }
+:root body :is(.ag-links, .account-chart-empty, .subscription-plan h4, .markdown-body, .markdown-body h4):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-switch-indicator:not(#ag) { font-size: var(--ag-type-body); }
+:root body :is(.account-trend-heading h3, .dashboard-subscriptions-heading h2, .dashboard-subscription-plan-heading h3, .glaud-page h2, .empty-state-title, .markdown-body h3):not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
+:root body :is(.dashboard-subscription-remaining strong, .markdown-body h2):not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); }
+:root body .glaud-heading h1:not(#ag) { font-size: var(--ag-type-hero); line-height: var(--ag-lead-hero); }
+@media (max-width: 639px) {
+  :root body .glaud-heading h1:not(#ag) { font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); }
+}
+:root body :is(.glaud-record time, .glaud-timestamp, .glaud-upload-form input[type='file'], .glaud-reader-heading > p:not(.glaud-eyebrow), .glaud-reader > button:last-child, .glaud-passages strong, .glaud-tabs span, .glaud-muted):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body :is(.glaud-page h3, .glaud-page summary, .glaud-page .glaud-library-pane h2, .glaud-empty, .glaud-record strong, .glaud-reader-placeholder p, .settings-tab-label, .empty-state-description, .tab):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .glaud-page .glaud-reader-heading h2:not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); }
+
+/* Upstream tab groups (.tabs) are segmented controls on the ladder: 39px, or 31px when their tabs are compact (text-xs).
+   The group's 4px padding and 1px border leave 29px (21px compact) for the tabs, which fill it. */
+:root body .tabs:not(#ag) { min-height: var(--ag-control); align-items: stretch; }
+:root body .tabs > .tab:not(#ag) { display: inline-flex; min-height: calc(var(--ag-control) - 2px); padding-block: 0 !important; }
+:root body .tabs:has(> .tab[class~='text-xs']):not(#ag) { min-height: var(--ag-control-sm); }
+:root body .tabs > .tab[class~='text-xs']:not(#ag) { min-height: calc(var(--ag-control-sm) - 2px); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-chart-tooltip:not(#ag) { padding: var(--ag-g-9) var(--ag-g-15); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-chart-tooltip strong:not(#ag) { display: block; margin-bottom: var(--ag-g-4); }
+:root body .ag-chart-tooltip-key:not(#ag) { display: inline-block; width: var(--ag-g-15); margin-right: var(--ag-g-7); vertical-align: middle; border-top: 2px solid var(--ag-key) !important; }
+
+
+/* ===================================================================== 14. Dashboard: quick actions, chart toolbar, multi-user chart */
+:root body :is(.ag-quick-actions, .ag-chart-toolbar, .ag-user-trend):not(#ag) { padding: var(--ag-box-y) var(--ag-box-x); }
+@media (max-width: 639px) { :root body :is(.ag-quick-actions, .ag-chart-toolbar, .ag-user-trend):not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); } }
+:root body :is(.ag-card-title, .ag-chart-title):not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
+:root body .ag-chart-hint:not(#ag) { margin: var(--ag-g-5) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+
+/* The golden section: 61.8% and 38.2% of the width from 1024px; stacked below. */
+.ag-golden-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); }
+@media (min-width: 1024px) { .ag-golden-split { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+
+
+/* Chart cards: title block and its controls on one line, wrapping as a unit on narrow cards. */
+.ag-chart-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ag-g-15) var(--ag-g-24); margin-bottom: var(--ag-g-15); }
+.ag-chart-head-copy { min-width: 0; flex: 1 1 15rem; }
+:root body .ag-chart-toolbar:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-gap-group); }
+:root body .ag-chart-toolbar-refresh:not(#ag) { margin-left: auto; }
+
+/* Ops charts on the golden columns: the two charts on the selected range (throughput, errors) stack in the wide
+   column as one time group; concurrency and the error mix beside them; latency, then account switching, last. */
+.ag-ops-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); }
+@media (min-width: 1280px) {
+  .ag-ops-charts { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); }
+  .ag-ops-charts > :nth-child(1) { grid-area: 1 / 1; }
+  .ag-ops-charts > :nth-child(2) { grid-area: 2 / 1; }
+  .ag-ops-charts > :nth-child(3) { grid-area: 1 / 2; }
+  .ag-ops-charts > :nth-child(4) { grid-area: 2 / 2; }
+  .ag-ops-charts > :nth-child(5) { grid-area: 3 / 1; }
+  .ag-ops-charts > :nth-child(6) { grid-area: 3 / 2; }
+}
+
+/* Quick actions: whole rows of tiles, each one golden ladder box (64px), zone rail on the leading edge. */
+.ag-quick-grid { display: grid; gap: var(--ag-g-15); margin: var(--ag-g-15) 0 0; padding: 0; list-style: none; }
+/* Phones: two columns of name-only tiles (50px), so eight actions take four short rows. */
+.ag-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 639px) {
+  :root body .ag-quick-tile:not(#ag) { min-height: var(--ag-g-50); gap: var(--ag-g-9); padding: var(--ag-g-7) var(--ag-g-9) var(--ag-g-7) var(--ag-g-12); }
+  :root body :is(.ag-quick-desc, .ag-quick-arrow):not(#ag) { display: none; }
+  .ag-quick-icon { width: var(--ag-g-24); height: var(--ag-g-24); }
+}
+@media (min-width: 1280px) {
+  .ag-quick-grid:is([data-count='8'], [data-count='4']) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ag-quick-grid:is([data-count='6'], [data-count='3']) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+:root body .ag-quick-tile:not(#ag) {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ag-g-12);
+  min-height: var(--ag-g-64);
+  height: 100%;
+  padding: var(--ag-g-9) var(--ag-g-15) var(--ag-g-9) var(--ag-g-19);
+  border: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important;
+  color: var(--ag-ink) !important;
+  text-decoration: none;
+}
+:root body .ag-quick-tile:not(#ag)::before { content: ''; position: absolute; top: -1px; bottom: -1px; left: -1px; width: 3px; background: var(--ag-zone); }
+:root body .ag-quick-tile:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .ag-quick-tile:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
+.ag-quick-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); }
+:root body .ag-quick-icon > svg:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
+.ag-quick-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+:root body .ag-quick-name:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-caption); }
+:root body .ag-quick-desc:not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-quick-arrow:not(#ag) { flex: none; width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+
+/* Multi-user activity: chart and ranked list in the golden section; the list never makes the row taller than the
+   chart (it scrolls inside), and on narrow screens it sits below the chart showing eight rows at a time. */
+.ag-user-trend-state { display: flex; align-items: center; justify-content: center; aspect-ratio: 2.618 / 1; max-height: 480px; }
+:root body .ag-user-trend-state:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+/* width: 100% keeps the grid item from widening itself to honour min-height through the ratio. */
+.ag-user-trend-plot { position: relative; width: 100%; min-width: 0; aspect-ratio: 1.618 / 1; min-height: 240px; max-height: 480px; }
+.ag-user-trend-list { position: relative; min-width: 0; }
+:root body .ag-user-trend-panel:not(#ag) { display: flex; flex-direction: column; border: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+@media (min-width: 1024px) { .ag-user-trend-panel { position: absolute; inset: 0; } }
+.ag-user-trend-rows { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 1023px) { .ag-user-trend-rows { max-height: calc(var(--ag-g-31) * 8); } }
+:root body .ag-user-trend-row:not(#ag) {
+  display: grid;
+  grid-template-columns: var(--ag-g-19) var(--ag-g-19) minmax(0, 1fr) auto 3.25rem;
+  align-items: center;
+  column-gap: var(--ag-g-9);
+  width: 100%;
+  min-height: var(--ag-g-31);
+  padding: 0 var(--ag-g-9);
+  font-size: var(--ag-type-body);
+  line-height: var(--ag-lead-body);
+  text-align: left;
+}
+:root body .ag-user-trend-row[aria-pressed]:not(#ag) { background: transparent !important; color: var(--ag-ink) !important; }
+:root body .ag-user-trend-row[aria-pressed] :not(.ag-user-trend-key):not(#ag) { background: transparent !important; }
+:root body .ag-user-trend-row:hover:not(#ag),
+:root body .ag-user-trend-row[data-active='true']:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body .ag-user-trend-row:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+:root body .ag-user-trend-row[aria-pressed='false']:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-user-trend-columns:not(#ag) {
+  flex: none;
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
+  border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important;
+  color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important;
+}
+.ag-user-trend-key { display: block; width: var(--ag-g-19); height: 0; }
+/* The token list keys show each series' ink and dash, like the lines; its rows are a readout, not buttons. */
+.ag-trend-key { display: block; width: var(--ag-g-19); height: var(--ag-g-12); }
+:root body .ag-user-trend-row.ag-trend-static:hover:not(#ag) { background: transparent !important; }
+:root body .ag-user-trend-key:not(#ag) { border-top: 2px solid var(--ag-key) !important; }
+:root body .ag-user-trend-row[data-slot='context'] .ag-user-trend-key:not(#ag) { border-top-width: 1px !important; }
+:root body .ag-user-trend-row[aria-pressed='false'] .ag-user-trend-key:not(#ag) { border-top-style: dashed !important; }
+:root body .ag-user-trend-row[aria-pressed] :is(.ag-user-trend-rank, .ag-user-trend-share):not(#ag) {
+  font-size: var(--ag-type-caption);
+  color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important;
+}
+.ag-user-trend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root body .ag-user-trend-row[data-active='true'] .ag-user-trend-name:not(#ag) { font-weight: 650; }
+.ag-user-trend-value, .ag-user-trend-share { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-user-trend-foot:not(#ag) {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ag-g-4) var(--ag-g-9);
+  min-height: var(--ag-g-31);
+  padding: 0 var(--ag-g-9);
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
+  border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important;
+}
+:root body .ag-user-trend-reset:not(#ag) { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ===================================================================== 15. Toggles */
+/* One family for every toggle (owner, 4 December: "all the toggles redesigned entirely").
+   Switch: a golden rectangle (39 × 24) with a 15px knob (24 × 0.618); off is paper with the knob left, on is ink with
+   the knob right; the state word follows in body text. Segmented controls (.ag-segmented, upstream .tabs): flush
+   segments with 1px separators drawn by a 1px gap over the rule colour, so wrapped rows keep their lines; the choice
+   takes the ink fill, and every segment in a control has one width. On phones every segmented control spans the row;
+   when it needs more than one row, the rows share one column grid. Disclosures: a 39px row with a chevron. */
+:root body .ag-switch:not(#ag),
+:root body .ag-switch[aria-checked='true']:not(#ag) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ag-g-9);
+  min-width: 0;
+  min-height: var(--ag-control-sm);
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--ag-ink) !important;
+  font-size: var(--ag-type-body);
+  line-height: var(--ag-lead-body);
+  white-space: nowrap;
+}
+:root body .ag-switch > .ag-switch-track:not(#ag) {
+  position: relative;
+  flex: none;
+  width: var(--ag-g-39);
+  height: var(--ag-g-24);
+  border: 1px solid var(--ag-ink) !important;
+  background: var(--ag-paper) !important;
+}
+:root body .ag-switch > .ag-switch-track > .ag-switch-knob:not(#ag) {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: var(--ag-g-15);
+  height: var(--ag-g-15);
+  transform: translateY(-50%);
+  background: var(--ag-ink) !important;
+}
+:root body .ag-switch[aria-checked='true'] > .ag-switch-track:not(#ag) { background: var(--ag-ink) !important; }
+:root body .ag-switch[aria-checked='true'] > .ag-switch-track > .ag-switch-knob:not(#ag) { left: auto; right: 3px; background: var(--ag-paper) !important; }
+:root body .ag-switch > .ag-switch-label:not(#ag) { color: var(--ag-ink) !important; }
+:root body .ag-switch:hover > .ag-switch-track:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 2px; }
+:root body .ag-switch:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 3px; }
+:root body .ag-switch:disabled:not(#ag) { opacity: 0.55; }
+
+/* Older upstream switches (a button holding a white thumb) take the same track; translate-x-3/4/5 marks "on". */
+:root body button:has(> span.pointer-events-none.inline-block.bg-white):not(#ag) {
+  position: relative;
+  flex: none;
+  width: var(--ag-g-39) !important;
+  min-width: var(--ag-g-39);
+  height: var(--ag-g-24) !important;
+  min-height: var(--ag-g-24);
+  padding: 0 !important;
+  border: 1px solid var(--ag-ink) !important;
+  background: var(--ag-paper) !important;
+}
+:root body button:has(> span.pointer-events-none.inline-block.bg-white):not(#ag)::after { content: none; }
+:root body button > span.pointer-events-none.inline-block.bg-white:not(#ag) {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: var(--ag-g-15);
+  height: var(--ag-g-15);
+  transform: translateY(-50%) !important;
+  border: 0;
+  border-radius: 0;
+  background: var(--ag-ink) !important;
+  box-shadow: none;
+}
+:root body button:has(> span.pointer-events-none.inline-block.bg-white:is(.translate-x-3, .translate-x-4, .translate-x-5, .translate-x-6)):not(#ag) { background: var(--ag-ink) !important; }
+:root body button > span.pointer-events-none.inline-block.bg-white:is(.translate-x-3, .translate-x-4, .translate-x-5, .translate-x-6):not(#ag) { left: auto; right: 3px; background: var(--ag-paper) !important; }
+
+/* Segmented controls. Every segment in one control has the same width (owner, 5 December: box widths must be
+   consistent). Left to its own size, a control makes every segment as wide as its longest label; given a width (a
+   card slot, a phone row), the segments share it equally. A label that cannot fit wraps inside its segment instead
+   of widening it. */
+:root body :is(.ag-segmented, .tabs):not(#ag) {
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  max-width: 100%;
+  gap: 1px;
+  padding: 0;
+  border: 1px solid var(--ag-rule) !important;
+  border-radius: 0;
+  background: var(--ag-rule) !important;
+}
+:root body :is(.ag-segmented, .tabs) > :is(button, a):not(#ag) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: calc(var(--ag-control) - 2px);
+  padding: 0 var(--ag-pad-x) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--ag-paper) !important;
+  color: var(--ag-ink) !important;
+  font-size: var(--ag-type-body);
+  line-height: var(--ag-lead-body);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: none !important;
+}
+:root body :is(.ag-segmented, .tabs) > :is(button, a):is([aria-pressed='true'], [aria-selected='true'], .tab-active):not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
+:root body :is(.ag-segmented, .tabs) > :is(button, a):not([aria-pressed='true']):not([aria-selected='true']):not(.tab-active):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body :is(.ag-segmented, .tabs) > :is(button, a):focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; z-index: 1; }
+:root body .ag-segmented.ag-segmented-sm > :is(button, a):not(#ag),
+:root body .tabs > .tab[class~='text-xs']:not(#ag) { min-height: calc(var(--ag-control-sm) - 2px); padding: 0 var(--ag-pad-x-sm) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* Segments that share a width they were given centre their label; side padding only shapes a control that sizes
+   itself, so a filled control keeps just enough to stop labels touching the rules. */
+:root body .account-control .ag-segmented > :is(button, a):not(#ag) { padding: 0 var(--ag-g-5) !important; }
+@media (max-width: 639px) {
+  /* On phones a control spans the row. Up to five segments share one row; six sit in rows of three; seven or eight in
+     rows of four, where a seventh spans the last two columns so every column line continues and no row changes width. */
+  :root body :is(.ag-segmented, .tabs):not(#ag) { display: grid; width: 100%; }
+  :root body :is(.ag-segmented, .tabs) > :is(button, a):not(#ag) { padding: 0 var(--ag-g-5) !important; }
+  :root body :is(.ag-segmented, .tabs):has(> :nth-child(6)):not(#ag) { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :root body :is(.ag-segmented, .tabs):has(> :nth-child(7)):not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :root body :is(.ag-segmented, .tabs):has(> :nth-child(7)):not(:has(> :nth-child(8))) > :last-child:not(#ag) { grid-column: span 2; }
+  /* A head holding a title and a segmented control keeps the title on its own line and gives the control the next
+     one at full width, as the model distribution card already does, instead of squeezing the title onto two lines. */
+  :root body :has(> :is(h2, h3, h4)):has(> :is(.ag-segmented, .tabs)):not(#ag) { flex-wrap: wrap; }
+  :root body :has(> :is(h2, h3, h4)) > :is(.ag-segmented, .tabs):not(#ag) { flex: 1 1 100%; }
+  /* A wrapper that holds a segmented control takes the whole row, so the control can fill it. */
+  :root body :has(> :is(.ag-segmented, .tabs)):not(.ag-chart-toolbar):not(#ag) { flex-basis: 100%; }
+  /* The chart toolbar on phones: the date range fills one row; the bucket switch and refresh share the next. */
+  :root body .ag-chart-toolbar > :first-child:not(#ag),
+  :root body .ag-chart-toolbar > :first-child .date-picker-trigger:not(#ag) { flex: 1 1 100%; width: 100%; }
+  :root body .ag-chart-toolbar > .ag-segmented:not(#ag) { flex: 1 1 0; width: auto; }
+  :root body .ag-chart-toolbar-refresh:not(#ag) { margin-left: 0; }
+}
+
+/* Disclosures */
+:root body :is(main, .modal-content) details > summary:not(#ag) {
+  display: flex;
+  align-items: center;
+  gap: var(--ag-g-9);
+  min-height: var(--ag-control);
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--ag-type-body);
+  font-weight: 600;
+  line-height: var(--ag-lead-body);
+}
+:root body :is(main, .modal-content) details > summary::-webkit-details-marker { display: none; }
+:root body :is(main, .modal-content) details > summary:not(#ag)::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 3px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+:root body :is(main, .modal-content) details[open] > summary:not(#ag)::before { transform: rotate(45deg); }
+
+/* ===================================================================== 16. Account page (用量与余额) */
+/* Golden fill (owner, 4 December): content takes about 61.8% of the box it sits in; the rest is breathing room.
+   One control row drives the page; the overview is the golden section (balance 61.8%, four live figures 38.2%);
+   every card after it uses the same head (title, caption) and ruled metrics, never boxes inside boxes.
+   One column grid (owner, 5 December: consistent box widths): every split row puts its wide card (61.8%) on the left
+   and its narrow card (38.2%) on the right, so the gutter falls at the same place in every row; peers in a row or a
+   list share one width, and bars in one card share one length. */
+.account-layout { display: grid; gap: var(--ag-g-24); min-width: 0; }
+/* The controls sit on the golden grid that the overview, charts and activity rows share: date range (61.8%) beside
+   auto refresh (38.2%), each in its own card, so every column line runs down the page. Each control fills its card
+   and its segments share the width; the manual refresh is an icon in the refresh card's head. */
+.account-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); min-width: 0; }
+@media (min-width: 1280px) { .account-controls { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+.account-control-slot { min-width: 0; }
+.account-control { display: grid; gap: var(--ag-g-5); min-width: 0; }
+.account-control-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); min-height: var(--ag-control-sm); }
+:root body .account-control .ag-segmented:not(#ag) { display: grid; width: 100%; }
+:root body .account-control-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .account-control-label:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
+.account-custom-range { display: flex; flex-wrap: wrap; gap: var(--ag-gap-group); }
+:root body .account-custom-range label:not(#ag) { display: grid; gap: var(--ag-g-5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+
+.account-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); }
+@media (min-width: 1024px) { .account-overview { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+:root body .account-hero:not(#ag) { display: flex; flex-direction: column; justify-content: space-between; gap: var(--ag-g-15); min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
+:root body .account-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-hero-figure:not(#ag) { margin: var(--ag-g-5) 0 0; font-size: var(--ag-type-display); font-weight: 700; line-height: var(--ag-lead-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.account-hero-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--ag-g-12) var(--ag-g-24); }
+.account-hero-facts { display: flex; flex-wrap: wrap; gap: var(--ag-g-12) var(--ag-g-31); margin: 0; }
+.account-hero-facts > div { display: grid; }
+:root body .account-hero-facts dd:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); font-variant-numeric: tabular-nums; }
+:root body .account-hint:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+@media (max-width: 639px) { :root body .account-hero-figure:not(#ag) { font-size: var(--ag-type-hero); line-height: var(--ag-lead-hero); } }
+.account-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: stretch; }
+/* Touching frames share one line (owner, 5 December): the grid draws a 1px rule between and around the four tiles,
+   which carry no frame of their own. (goblin.css collapses card grids with negative margins only when every child is
+   a card; the rates wrapper here is not, so the tiles used to double their edges.) */
+:root body .account-figures:not(#ag) { gap: 1px; border: 1px solid var(--ag-rule) !important; background: var(--ag-rule) !important; }
+:root body .account-figures .account-metric-tile:not(#ag) { margin: 0 !important; border: 0 !important; background: var(--ag-paper) !important; }
+.account-figures > .account-rates { display: contents; }
+
+/* Card heads and ruled metrics */
+:root body .account-card:not(#ag) { min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
+@media (max-width: 639px) { :root body .account-card:not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); } }
+.account-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-24); margin-bottom: var(--ag-g-15); }
+:root body .account-section-title:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
+:root body .account-section-meta:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .account-metric:not(#ag) { display: flex; flex-direction: column; min-width: 0; margin: 0; color: var(--ag-ink); }
+:root body .account-metric.account-metric-plain:not(#ag) { padding: var(--ag-g-9) 0 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .account-metric.account-metric-tile:not(#ag) { justify-content: center; padding: var(--ag-box-y) var(--ag-box-x); }
+:root body .account-metric-label:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-metric-value:not(#ag) { margin: var(--ag-g-4) 0 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .account-metric-support:not(#ag) { display: flex; flex-wrap: wrap; column-gap: var(--ag-g-7); min-height: var(--ag-lead-caption); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+@media (max-width: 639px) { :root body .account-metric-value:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); } }
+.account-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-15) var(--ag-g-24); }
+@media (min-width: 768px) { .account-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* Token composition: one stacked bar in the series inks (colour follows the bucket, as in the token chart) */
+.account-composition { margin-top: var(--ag-g-24); }
+.account-composition-bar { display: flex; gap: 2px; height: var(--ag-g-12); margin: var(--ag-g-9) 0 var(--ag-g-15); }
+.account-composition-bar > span { min-width: 2px; }
+:root body .account-composition-bar > [data-series='0']:not(#ag), :root body .account-composition-legend [data-series='0']:not(#ag) { background: var(--ag-series-1) !important; }
+:root body .account-composition-bar > [data-series='1']:not(#ag), :root body .account-composition-legend [data-series='1']:not(#ag) { background: var(--ag-series-2) !important; }
+:root body .account-composition-bar > [data-series='2']:not(#ag), :root body .account-composition-legend [data-series='2']:not(#ag) { background: var(--ag-series-3) !important; }
+:root body .account-composition-bar > [data-series='3']:not(#ag), :root body .account-composition-legend [data-series='3']:not(#ag) { background: var(--ag-series-4) !important; }
+.account-composition-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-15) var(--ag-g-24); margin: 0; }
+@media (min-width: 768px) { .account-composition-legend { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.account-composition-key { display: inline-block; flex: none; width: var(--ag-g-9); height: var(--ag-g-9); margin-right: var(--ag-g-7); }
+:root body .account-composition-legend .account-metric-label:not(#ag) { display: flex; align-items: center; }
+
+/* Exact values: a disclosure inside the range card */
+:root body .account-exact:not(#ag) { margin-top: var(--ag-g-15); padding: 0; border: 0 !important; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; background: transparent !important; }
+.account-exact-grid { display: grid; gap: 0 var(--ag-g-24); margin: 0; }
+@media (min-width: 768px) { .account-exact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.account-exact-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-4) var(--ag-g-12); padding: var(--ag-g-9) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
+:root body .account-exact-row dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .account-exact-row dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Platforms: one row each, identity and usage (38.2%) beside the quota windows (61.8%) */
+.account-platform-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.account-platform-row { display: grid; gap: var(--ag-g-15) var(--ag-g-31); padding: var(--ag-g-15) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
+.account-platform-row:first-child { border-top: 0; padding-top: 0; }
+@media (min-width: 1024px) { .account-platform-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr); align-items: start; } }
+.account-platform-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .account-platform-name h4:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
+:root body .account-platform-name strong:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
+.account-platform-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-12); margin: var(--ag-g-9) 0 0; }
+.account-platform-facts > div { display: grid; }
+:root body .account-platform-facts dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+/* Quota windows share one row in equal columns; on phones each takes the full width, so no window sits alone. */
+.account-platform-quota { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--ag-g-15) var(--ag-g-24); align-content: start; }
+@media (max-width: 639px) { .account-platform-quota { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); } }
+.account-quota { display: grid; gap: var(--ag-g-5); }
+.account-quota-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-9); }
+:root body .account-quota-head strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+:root body .account-quota-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .account-quota-unlimited:not(#ag) { display: block; height: 8px; border: 1px solid var(--ag-rule); background: repeating-linear-gradient(135deg, var(--ag-ink) 0 1px, transparent 1px 6px) !important; }
+
+/* Keys, then stability (61.8%) beside activity (38.2%): the same golden columns as the overview and charts. */
+.account-activity-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); }
+@media (min-width: 1280px) { .account-activity-split { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+.account-metric-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-15) var(--ag-g-24); }
+@media (min-width: 768px) { .account-metric-strip { grid-template-columns: repeat(var(--account-strip-columns, 4), minmax(0, 1fr)); } }
+
+/* Activity now: two-column ruled metrics in the narrow column, then model share rows (name, meter, share). */
+.account-active-metrics { --account-strip-columns: 2; }
+.account-share { margin-top: var(--ag-g-24); }
+.account-share-rows { display: grid; gap: var(--ag-g-9); margin-top: var(--ag-g-9); }
+.account-share-row { display: grid; grid-template-columns: minmax(0, 0.618fr) minmax(0, 1fr) 2.75rem; align-items: center; gap: var(--ag-g-12); }
+/* Stability ends with the same rows for the last 7 days against the 7 before; counts can outgrow a percentage. */
+.account-share-row-count { grid-template-columns: minmax(0, 0.618fr) minmax(0, 1fr) minmax(2.75rem, auto); }
+:root body .account-share-name:not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; }
+:root body .account-share-value:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; font-variant-numeric: tabular-nums; }
+.account-consistency-metrics { --account-strip-columns: 4; }
+:root body .account-consistency-metrics .account-metric-value:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
+
+/* Profile summary on phones: balance, concurrency and join date sit three across instead of stacking with gaps. */
+@media (max-width: 639px) {
+  :root body .grid:has(> [data-testid='profile-overview-metric-balance']):not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-9); }
+  :root body [data-testid^='profile-overview-metric']:not(#ag) { padding: var(--ag-g-9) var(--ag-g-9); }
+  :root body [data-testid^='profile-overview-metric'] p:last-child:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+}
+
+/* Balance runway, in the balance card (owner, 5 December: users should see their own balance and analysis, and twist
+   it to manage their money). How many days the balance lasts at the daily spend chosen in the switch, as a bar from 0
+   to 90 days with lines at a week and a month: under a week fills in the alert colour, under a month in the warning
+   colour, longer in good. The note says which pace it used. */
+.account-runway { display: grid; gap: var(--ag-g-9); min-width: 0; padding-top: var(--ag-g-15); }
+:root body .account-runway:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+.account-runway-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-15); }
+:root body .account-runway-figure:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; }
+:root body .account-runway-figure > strong:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
+:root body .account-runway-figure > span:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-runway-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+@media (max-width: 639px) {
+  :root body .account-runway-basis:not(#ag) { width: 100%; }
+}
+
+/* Where the money goes: one ranked list for the selected range, pivoted by key, model or group and measured by spend,
+   calls or tokens (owner, 5 December: "more velocity to twist" the analysis). Each row is a name (a key opens its
+   details), a bar of its share in the first series ink, the share, the figure, cost per call and what the account
+   price saved against the standard price. Rows past eight fold into one. */
+:root body .account-explorer-totals:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-24); margin: 0; }
+.account-explorer-totals > div { display: grid; }
+:root body .account-explorer-totals dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .account-explorer-totals dd:not(#ag) { display: flex; align-items: baseline; gap: var(--ag-g-5); margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); font-variant-numeric: tabular-nums; }
+:root body .account-explorer-totals dd > small:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.account-explorer-controls { display: flex; flex-wrap: wrap; gap: var(--ag-g-12) var(--ag-g-24); margin-bottom: var(--ag-g-15); }
+.account-explorer-head, .account-explorer-row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(6rem, 1fr) 3.5rem 7rem 6rem 6rem; align-items: center; gap: var(--ag-g-4) var(--ag-g-15); }
+:root body .account-explorer-head:not(#ag) { padding-bottom: var(--ag-g-7); border-bottom: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.account-explorer-head > .account-explorer-head-share { grid-column: span 2; }
+.account-explorer-head > :nth-child(n + 3) { text-align: right; }
+.account-explorer-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.account-explorer-row { min-height: var(--ag-g-39); padding: var(--ag-g-5) 0; }
+:root body .account-explorer-row + .account-explorer-row:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .account-explorer-name:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-5); min-width: 0; max-width: 100%; padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-align: left; }
+.account-explorer-name > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root body .account-explorer-name > svg:not(#ag) { flex: none; width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+:root body button.account-explorer-name:hover > span:not(#ag) { text-decoration: underline; text-underline-offset: 3px; }
+:root body button.account-explorer-name:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
+:root body .account-explorer-bar:not(#ag) { position: relative; display: block; height: var(--ag-g-12); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
+:root body .account-explorer-bar > i:not(#ag) { position: absolute; top: 0; bottom: 0; left: 0; background: var(--ag-series-1) !important; }
+:root body .account-explorer-row[data-other] .account-explorer-bar > i:not(#ag) { background: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)) !important; }
+:root body :is(.account-explorer-share, .account-explorer-value, .account-explorer-cell):not(#ag) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .account-explorer-share:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
+:root body .account-explorer-value:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
+:root body .account-explorer-cell:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-explorer-foot:not(#ag) { margin: var(--ag-g-9) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+@media (max-width: 1023px) {
+  .account-explorer-head { display: none; }
+  .account-explorer-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'name share value' 'bar bar bar' 'call saved saved'; }
+  .account-explorer-row > .account-explorer-name { grid-area: name; }
+  .account-explorer-row > .account-explorer-bar { grid-area: bar; }
+  .account-explorer-row > .account-explorer-share { grid-area: share; }
+  .account-explorer-row > .account-explorer-value { grid-area: value; }
+  .account-explorer-row > .account-explorer-call { grid-area: call; text-align: left; }
+  .account-explorer-row > .account-explorer-saved { grid-area: saved; }
+  .account-explorer-cell::before { content: attr(data-label) ' '; }
+}
+
+/* ===================================================================== 12. Forced colours */
+@media (forced-colors: active) {
+  :root body .ag-zone-mark:not(#ag) { forced-color-adjust: none; background: CanvasText !important; }
+  :root body :is(.sidebar-link.sidebar-link-active, .ag-hub-tab[aria-current='page'], .ag-palette-item[aria-selected='true']):not(#ag)::before,
+  :root body .ag-hub-tab[aria-current='page']:not(#ag)::after { background: Highlight; forced-color-adjust: none; }
+}
+
+/* ===================================================================== 17. Empty states */
+/* Golden fill for boxes with no data (owner, 5 December: "too empty … breaks our rule of the golden ratio"). The box
+   keeps its populated height and shows the shape of what belongs there, faintly: a resting plot (four faint rules and
+   an ink baseline) for charts, ruled rows for tables and lists. The message sits on paper in the middle, at most
+   61.8% of the width: a framed mark (39px), the title (19px), a caption and, when there is something to do, one
+   action. components/common/EmptyState.vue; `shape` picks plot or rows, `compact` drops the mark in small boxes. */
+:root body .ag-nodata:not(#ag) { position: relative; isolation: isolate; display: grid; place-items: center; width: 100%; height: 100%; min-height: 12rem; padding: var(--ag-g-15) 0; }
+:root body .ag-nodata[data-compact]:not(#ag) { min-height: 0; padding: var(--ag-g-9) 0; }
+:root body .ag-nodata:not(#ag)::before { content: ''; position: absolute; z-index: -1; inset: 0 0 2px; pointer-events: none; }
+:root body .ag-nodata[data-shape='plot']:not(#ag)::before {
+  inset: 0;
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(25% - 1px), color-mix(in srgb, currentColor 10%, transparent) calc(25% - 1px) 25%) !important;
+  border-bottom: 1px solid currentColor;
+}
+:root body .ag-nodata[data-shape='rows']:not(#ag)::before {
+  background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--ag-g-50) - 1px), color-mix(in srgb, currentColor 10%, transparent) calc(var(--ag-g-50) - 1px) var(--ag-g-50)) !important;
+}
+:root body .ag-nodata > .ag-nodata-body:not(#ag) {
+  display: grid;
+  justify-items: center;
+  gap: var(--ag-g-7);
+  width: min(61.8%, 28rem);
+  min-width: min(15rem, 100%);
+  padding: var(--ag-g-15) var(--ag-g-24);
+  background: var(--ag-paper) !important;
+  text-align: center;
+}
+:root body .ag-nodata[data-compact] > .ag-nodata-body:not(#ag) { gap: var(--ag-g-4); padding: var(--ag-g-9) var(--ag-g-15); }
+:root body .ag-nodata .ag-nodata-mark:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-g-39); height: var(--ag-g-39); margin-bottom: var(--ag-g-5); border: 1px solid currentColor; }
+:root body .ag-nodata .ag-nodata-mark > :is(svg, .empty-state-icon):not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
+:root body .ag-nodata .ag-nodata-body > h3.ag-nodata-title:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
+:root body .ag-nodata[data-compact] .ag-nodata-body > h3.ag-nodata-title:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-nodata .ag-nodata-body > p.ag-nodata-note:not(#ag) { max-width: 30em; margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-nodata .ag-nodata-action:not(#ag) { margin-top: var(--ag-g-5); }
+/* Older empty panels (.ag-empty, e.g. the Connections page) take the same look without new markup: no dashed frame
+   (dashed means "unknown" here), ruled rows at the sides and a paper band in the middle 61.8% that holds the content. */
+:root body .ag-empty:not(#ag) {
+  --ag-nodata-band: min(61.8%, 32rem);
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: var(--ag-g-9);
+  min-height: 12rem;
+  padding: var(--ag-g-24) calc((100% - var(--ag-nodata-band)) / 2);
+  border: 0 !important;
+  text-align: center;
+  background:
+    linear-gradient(to right, transparent calc((100% - var(--ag-nodata-band)) / 2), var(--ag-paper) 0 calc((100% + var(--ag-nodata-band)) / 2), transparent 0),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--ag-g-50) - 1px), color-mix(in srgb, currentColor 10%, transparent) calc(var(--ag-g-50) - 1px) var(--ag-g-50)) !important;
+}
+
+/* ===================================================================== 18. Ops health, metrics and system rows */
+/* The owner, 5 December: the square health status becomes "a colour-reflective health bar from 0 to 100" read across,
+   and the ops figures were "way too small" with "too much blank space everywhere, like TTFT or SLA P95, P90". Every
+   reading is now a horizontal bar (OpsMeter.vue) on its own scale. A judged reading (health, SLA, error rates, system
+   rows) fills in the state colour: good, warning or alert, with a tick at each threshold and a state word with its
+   icon, so no state rests on colour alone. A plain measure (the percentile ladders) fills in the first series ink. */
+.ag-meter { display: grid; gap: var(--ag-g-4); min-width: 0; }
+:root body .ag-meter-track:not(#ag) { position: relative; height: var(--ag-g-12); overflow: hidden; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
+:root body .ag-meter[data-size='sm'] .ag-meter-track:not(#ag) { height: var(--ag-g-9); }
+:root body .ag-meter[data-size='lg'] .ag-meter-track:not(#ag) { height: var(--ag-g-24); }
+/* Only the reading is coloured (owner, 5 December). The track holds the reading alone: the solid fill is the value, the
+   paper after it is what is left. Where a state begins is a tick with its number under the track, never a coloured
+   range: tinted ranges inside the track read as part of the reading, and a coloured strip under it leaked colour past
+   the reading (orange under the empty part of the health bar). The health bar names its ranges in ink below the scale,
+   the range the score is in bold. */
+:root body .ag-health-legend:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-12); margin: calc(var(--ag-g-7) - var(--ag-g-15)) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-health-legend > span[data-current='true']:not(#ag) { color: var(--ag-ink) !important; font-weight: 700; }
+:root body .ag-meter-fill:not(#ag) { position: absolute; top: 0; bottom: 0; left: 0; background: var(--ag-series-1) !important; }
+:root body .ag-meter[data-tone='good'] .ag-meter-fill:not(#ag) { background: var(--ag-good) !important; }
+:root body .ag-meter[data-tone='warn'] .ag-meter-fill:not(#ag) { background: var(--ag-warn) !important; }
+:root body .ag-meter[data-tone='crit'] .ag-meter-fill:not(#ag) { background: var(--ag-crit) !important; }
+:root body .ag-meter-tick:not(#ag) { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: var(--ag-ink) !important; }
+/* Over the fill a tick takes the paper colour: ink would vanish on the dark-mode fills (white on the guide's orange
+   2.1:1) and run low on crimson (2.9:1); paper keeps 3.4:1 or more on every state and series fill in both themes. */
+:root body .ag-meter-tick[data-over='fill']:not(#ag) { background: var(--ag-paper) !important; }
+:root body .ag-meter-scale:not(#ag) { position: relative; height: var(--ag-lead-caption); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.ag-meter-scale > span { position: absolute; top: 0; transform: translateX(-50%); }
+.ag-meter-scale > span[data-edge='start'] { transform: none; }
+.ag-meter-scale > span[data-edge='end'] { transform: translateX(-100%); }
+
+/* The band, the cards and the system rows sit on the golden columns from 1280px, like the ops charts below, so one
+   column line runs from the health band to the last chart. Frames that touch share one line. */
+:root body .ag-ops-header:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); }
+:root body .ag-ops-health:not(#ag) { padding: 0; background: var(--ag-paper) !important; }
+.ag-health { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ag-health-main, .ag-health-findings { display: flex; flex-direction: column; gap: var(--ag-g-15); min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
+:root body .ag-health-findings:not(#ag) { border-top: 1px solid var(--ag-rule) !important; }
+:root body .ag-ops-health > .ag-ops-diagnosis:not(#ag) { margin: 0; padding: 0 var(--ag-box-x); border-top: 1px solid var(--ag-rule) !important; }
+.ag-health-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; }
+:root body .ag-health-score:not(#ag) { font-size: var(--ag-type-display); font-weight: 700; line-height: var(--ag-lead-display); font-variant-numeric: tabular-nums; }
+:root body .ag-health-outof:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+.ag-health-figure > .ag-ops-state { align-self: center; }
+.ag-health-list { display: grid; gap: var(--ag-g-12); margin: 0; padding: 0; list-style: none; }
+.ag-health-item { display: grid; grid-template-columns: var(--ag-g-15) minmax(0, 1fr); align-items: start; gap: var(--ag-g-9); }
+:root body .ag-health-item > svg:not(#ag) { width: var(--ag-g-15); height: var(--ag-g-15); margin-top: var(--ag-g-5); }
+:root body .ag-health-item[data-type='warning'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-health-item[data-type='critical'] > svg:not(#ag) { color: var(--ag-crit) !important; }
+.ag-health-item-copy { display: grid; min-width: 0; }
+:root body .ag-health-item-message:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+:root body .ag-health-item-impact:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-health-item-action:not(#ag) { margin: var(--ag-g-4) 0 0; padding-left: var(--ag-g-9); border-left: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* Under the bar, what the score is made of: one ruled row per part of the backend formula, its name and weight, its own
+   0-100 bar in the state colour, the part score and the reading it comes from. It fills the column the findings set
+   beside it, so the band no longer ends in blank space under the bar. */
+/* With little to fix, the findings column lists what to watch next: each reading nearest its limit, a small bar of the
+   way there in the state colour, and the share in words. It keeps the two columns of the band about the same height. */
+.ag-health-watch { display: grid; gap: var(--ag-g-9); margin-top: auto; }
+.ag-health-watch-list { display: grid; gap: var(--ag-g-12); margin: 0; padding: 0; list-style: none; }
+.ag-health-watch-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-4) var(--ag-g-12); }
+.ag-health-watch-item > .ag-health-watch-text { grid-column: 1 / -1; }
+:root body .ag-health-watch-text:not(#ag) { min-width: 0; overflow: hidden; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root body .ag-health-watch-used:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.ag-health-parts { display: grid; gap: var(--ag-g-9); margin-top: auto; }
+.ag-health-part-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.ag-health-part { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr) 2.5rem minmax(0, 12rem); align-items: center; gap: var(--ag-g-4) var(--ag-g-15); padding: var(--ag-g-7) 0; }
+:root body .ag-health-part + .ag-health-part:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-health-part-name:not(#ag) { display: flex; align-items: baseline; gap: var(--ag-g-7); min-width: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); white-space: nowrap; }
+:root body .ag-health-part-name > small:not(#ag) { font-size: var(--ag-type-caption); font-weight: 500; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-health-part-score:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); text-align: right; font-variant-numeric: tabular-nums; }
+/* Scores stay ink, like the score above them: the part's bar carries its state colour, and colour on a number alone,
+   without the icon, would be a signal that leans on colour. */
+:root body .ag-health-part-detail:not(#ag) { min-width: 0; overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+@media (max-width: 639px) {
+  .ag-health-part { grid-template-columns: minmax(0, 1fr) 2.5rem; }
+  .ag-health-part > .ag-meter, .ag-health-part > .ag-health-part-detail { grid-column: 1 / -1; }
+}
+
+/* Metric cards: a 15px head, a 39px figure, then the bar or ladder and the ruled figures. The last block rests on the
+   card's foot, so a shorter card in a row spreads its content instead of ending in blank space. */
+:root body .ag-ops-metrics:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); }
+:root body .ag-ops-card:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-15); padding: var(--ag-box-y) var(--ag-box-x); }
+.ag-ops-card > :last-child { margin-top: auto; }
+.ag-ops-card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-15); min-height: var(--ag-control-sm); }
+:root body .ag-ops-card-title:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); margin: 0; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
+:root body .ag-ops-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.ag-ops-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-9); margin: 0; }
+:root body .ag-ops-figure-value:not(#ag) { font-size: var(--ag-type-hero); font-weight: 700; line-height: var(--ag-lead-hero); font-variant-numeric: tabular-nums; }
+:root body .ag-ops-figure-unit:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.ag-ops-figure > .ag-ops-state { align-self: center; }
+:root body .ag-ops-state:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-5); min-height: var(--ag-g-24); padding: 0 var(--ag-g-7); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); white-space: nowrap; }
+:root body .ag-ops-state > svg:not(#ag) { width: var(--ag-g-15); height: var(--ag-g-15); }
+:root body .ag-ops-state[data-tone='good']:not(#ag) { border-color: var(--ag-good) !important; background: var(--ag-good-soft) !important; }
+:root body .ag-ops-state[data-tone='good'] > svg:not(#ag) { color: var(--ag-good-ink) !important; }
+:root body .ag-ops-state[data-tone='warn']:not(#ag) { border-color: var(--ag-warn) !important; background: var(--ag-warn-soft) !important; color: var(--ag-warn-ink) !important; }
+:root body .ag-ops-state[data-tone='crit']:not(#ag) { border-color: var(--ag-crit) !important; background: var(--ag-crit-soft) !important; color: var(--ag-crit-ink) !important; }
+:root body .ag-ops-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-ops-note > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; color: var(--ag-ink) !important; }
+.ag-live-mark { flex: none; width: var(--ag-g-7); height: var(--ag-g-7); }
+:root body .ag-live-mark:not(#ag) { background: var(--ag-zone) !important; }
+
+/* Ruled figures: a soft rule over each, label above value (the account page's metrics). */
+.ag-ops-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-12) var(--ag-g-24); margin: 0; }
+.ag-ops-figures > div { display: grid; align-content: start; min-width: 0; }
+:root body .ag-ops-figures > div:not(#ag) { padding-top: var(--ag-g-9); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-ops-figures dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-ops-figures dd:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (min-width: 640px) {
+  .ag-ops-figures[data-count='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :root body .ag-ops-figures[data-count='4'] dd:not(#ag) { font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); }
+}
+/* Four figures go two by two in a card narrower than 600px (the wide column at 1280px), which also matches the height
+   of the live traffic card beside it once its window switch takes its own line. */
+.ag-ops-card { container-type: inline-size; }
+@container (max-width: 600px) { .ag-ops-figures[data-count='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* A switch in a card head fills the rest of the head; when it wraps under the title it spans the card. */
+:root body .ag-ops-card-head > .ag-segmented:not(#ag) { flex: 1 1 13rem; max-width: 100%; }
+
+/* Percentile ladders: label, bar, value; one template in every ladder, so the bars of the duration, TTFT and output
+   speed cards start and end on the same lines down the wide column. */
+.ag-ladder { display: grid; gap: var(--ag-g-7); margin: 0; padding: 0; list-style: none; }
+.ag-ladder-row { display: grid; grid-template-columns: var(--ag-g-39) minmax(0, 1fr) 5.5rem; align-items: center; gap: var(--ag-g-12); }
+:root body .ag-ladder-label:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-ladder-value:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Ladder values stay ink: the row's bar carries the state colour and the card's badge names the state with its icon. */
+/* TTFT: the gateway's own share sits beside the figure, or under it when the card is too narrow for both. */
+.ag-ops-figure-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-24); }
+.ag-ops-gateway { display: grid; gap: var(--ag-g-4); min-width: 0; }
+:root body .ag-ops-pair:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-5); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-ops-pair > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; font-variant-numeric: tabular-nums; }
+:root body .ag-ops-pair > strong[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-ops-pair-scope:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+
+/* Live traffic: QPS and TPS against now, peak and average; now in the heading size, the others one step down. */
+.ag-realtime { width: 100%; border-collapse: collapse; }
+:root body .ag-realtime :is(th, td):not(#ag) { padding: var(--ag-g-4) 0 var(--ag-g-4) var(--ag-g-12); border: 0 !important; background: transparent !important; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-realtime :is(th, td):first-child:not(#ag) { padding-left: 0; text-align: left; }
+:root body .ag-realtime thead th:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-realtime tbody th:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
+:root body .ag-realtime tbody td:not(#ag) { font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
+:root body .ag-realtime tbody td.ag-realtime-now:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); }
+:root body .ag-realtime tbody tr > :is(th, td):not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+
+/* System rows: label, bar and reading in the wide column, the detail in the narrow one. */
+:root body .ag-ops-system:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ag-system-head { display: flex; align-items: center; min-height: var(--ag-control); padding: 0 var(--ag-box-x); }
+.ag-system-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ag-system-main { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) 6.5rem; align-items: center; gap: var(--ag-g-15); min-width: 0; padding: var(--ag-g-9) var(--ag-box-x); }
+:root body .ag-system-label:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-5); min-width: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); }
+:root body .ag-system-value:not(#ag) { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--ag-g-5); font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-system-value > svg:not(#ag) { width: var(--ag-g-15); height: var(--ag-g-15); }
+:root body .ag-system-value[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-system-value[data-tone='crit']:not(#ag) { color: var(--ag-crit-ink) !important; }
+:root body .ag-system-note:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-12); min-width: 0; padding: 0 var(--ag-box-x) var(--ag-g-9); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-system-note > .ag-details-action:not(#ag) { color: var(--ag-ink) !important; }
+
+@media (min-width: 1280px) {
+  .ag-health { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); }
+  :root body .ag-health-findings:not(#ag) { border-top: 0 !important; border-left: 1px solid var(--ag-rule) !important; }
+  :root body .ag-ops-metrics:not(#ag) {
+    grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr);
+    grid-template-areas: 'requests realtime' 'duration sla' 'ttft errors' 'output upstream';
+  }
+  .ag-ops-card[data-ops-card='requests'] { grid-area: requests; }
+  .ag-ops-card[data-ops-card='realtime'] { grid-area: realtime; }
+  .ag-ops-card[data-ops-card='duration'] { grid-area: duration; }
+  .ag-ops-card[data-ops-card='sla'] { grid-area: sla; }
+  .ag-ops-card[data-ops-card='ttft'] { grid-area: ttft; }
+  .ag-ops-card[data-ops-card='errors'] { grid-area: errors; }
+  .ag-ops-card[data-ops-card='output'] { grid-area: output; }
+  .ag-ops-card[data-ops-card='upstream'] { grid-area: upstream; }
+  .ag-system-row { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); }
+  :root body .ag-system-note:not(#ag) { padding: var(--ag-g-9) var(--ag-box-x); border-left: 1px solid var(--ag-rule) !important; }
+}
+@media (max-width: 639px) {
+  :root body :is(.ag-ops-card, .ag-health-main, .ag-health-findings):not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+  :root body .ag-ops-health > .ag-ops-diagnosis:not(#ag) { padding: 0 var(--ag-box-x-phone); }
+  :root body .ag-health-score:not(#ag) { font-size: var(--ag-type-hero); line-height: var(--ag-lead-hero); }
+  :root body .ag-ops-figure-value:not(#ag) { font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); }
+  .ag-system-head { padding: 0 var(--ag-box-x-phone); }
+  .ag-system-main { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'label value' 'meter meter'; row-gap: var(--ag-g-5); padding: var(--ag-g-9) var(--ag-box-x-phone) var(--ag-g-7); }
+  .ag-system-main > .ag-system-label { grid-area: label; }
+  .ag-system-main > .ag-meter { grid-area: meter; }
+  .ag-system-main > .ag-system-value { grid-area: value; }
+  :root body .ag-system-note:not(#ag) { padding: 0 var(--ag-box-x-phone) var(--ag-g-9); }
+}
+
+/* ===================================================================== 19. Refresh button */
+/* The owner, 5 December: "redesign the refresh button". One component (components/common/RefreshButton.vue) for the
+   pages that reload their own data: the account page, its plans card and the ops toolbar. No frame: the word says what
+   it does and the icon turns while it loads. When the page refreshes itself, a 2px ink line under the word runs down
+   to the next refresh; the caption or status beside it keeps the seconds. Hover takes the inset outline every control
+   uses, and nothing fades while loading. */
+:root body .ag-refresh:not(#ag) {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--ag-gap-icon-sm);
+  height: var(--ag-control-sm);
+  min-height: var(--ag-control-sm);
+  padding: 0 var(--ag-pad-x-sm);
+  border: 0 !important;
+  background: transparent !important;
+  font-size: var(--ag-type-body);
+  font-weight: 600;
+  line-height: var(--ag-lead-body);
+  white-space: nowrap;
+  opacity: 1 !important;
+}
+:root body .ag-refresh[data-size='md']:not(#ag) { gap: var(--ag-gap-icon); height: var(--ag-control); min-height: var(--ag-control); padding: 0 var(--ag-pad-x); }
+:root body .ag-refresh > svg:not(#ag) { flex: none; width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+:root body .ag-refresh[data-size='md'] > svg:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
+:root body .ag-refresh:hover:not(:disabled):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .ag-refresh:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
+:root body .ag-refresh:is([data-state='loading'], :disabled):not(#ag) { cursor: progress; }
+:root body .ag-refresh[data-state='loading'] > svg:not(#ag) { animation: ag-refresh-turn 0.9s linear infinite; }
+.ag-refresh-fuse { position: absolute; right: var(--ag-pad-x-sm); bottom: var(--ag-g-5); left: var(--ag-pad-x-sm); height: 2px; transform: scaleX(var(--ag-refresh-left, 1)); transform-origin: left center; }
+:root body .ag-refresh-fuse:not(#ag) { background: var(--ag-ink) !important; }
+:root body .ag-refresh[data-size='md'] .ag-refresh-fuse:not(#ag) { right: var(--ag-pad-x); left: var(--ag-pad-x); }
+@keyframes ag-refresh-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  :root body .ag-refresh[data-state='loading'] > svg:not(#ag) { animation: none; }
+}
+
+/* ===================================================================== 20. Account notices and the import dialog */
+/* PR 52's surfaces (CC Switch import, personal service notices) in the design system, their rules unchanged.
+   Notices: one row per notice, a 19px signal icon beside a 15px title and the facts in the notice's own words, the notes
+   and the threshold setting in captions; rows are ruled apart inside the card. A warning or an alert colours only the
+   icon (text stays ink); "unknown" is the dashed frame; the actions close the card, 充值 first. */
+:root body .ag-notices:not(#ag) { display: grid; padding: 0; }
+.ag-notice { display: grid; grid-template-columns: var(--ag-icon-control) minmax(0, 1fr); gap: var(--ag-g-12); padding: var(--ag-box-y) var(--ag-box-x); }
+:root body .ag-notice + .ag-notice:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-notice-icon:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); margin-top: 2px; }
+:root body .ag-notice[data-tone='warn'] > .ag-notice-icon:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-notice[data-tone='crit'] > .ag-notice-icon:not(#ag) { color: var(--ag-crit) !important; }
+.ag-notice-body { display: grid; gap: var(--ag-g-5); min-width: 0; }
+:root body .ag-notice-title:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
+:root body .ag-notice-fact:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-notice-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-notice-link:not(#ag) { justify-self: start; padding: 0; border: 0 !important; background: transparent !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); text-decoration: underline; text-underline-offset: 3px; }
+:root body .ag-notice-link:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
+:root body .ag-notice-threshold:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-7) var(--ag-g-12); margin-top: var(--ag-g-4); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-notice-threshold > input:not(#ag) { width: 7rem; height: var(--ag-control-sm); min-height: var(--ag-control-sm); }
+:root body .ag-notice-unknown:not(#ag) { display: flex; align-items: flex-start; gap: var(--ag-g-9); margin: var(--ag-g-12) var(--ag-box-x); padding: var(--ag-g-9) var(--ag-g-12); border: 1px dashed var(--ag-rule) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-notice-unknown > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin-top: 2px; }
+:root body .ag-notice-actions:not(#ag) { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ag-gap-group); padding: var(--ag-box-y) var(--ag-box-x); border-top: 1px solid var(--ag-rule) !important; }
+@media (max-width: 639px) {
+  .ag-notice { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+  :root body .ag-notice-actions:not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+  .ag-notice-actions > * { flex: 1 1 100%; }
+  :root body .ag-notice-unknown:not(#ag) { margin-inline: var(--ag-box-x-phone); }
+}
+
+/* The import dialog: the key it imports on top, then four numbered steps in the order they decide each other (app,
+   route, the key's models, preview), each a 15px label over its field with its notes in captions under it. What an
+   app can't do (Claude Desktop's scope, a composite group's Codex-only import) is body text behind a 3px ink rule, the
+   toasts' callout without a signal colour. The preview is a ruled list of exactly what will be handed over, roles
+   included, and a dashed frame until it is complete. A failure is an alert in the footer, above the button it
+   disables, so the reason can't scroll away. On a phone the actions take two rows: 取消 and 刷新模型, then the import.
+   Choices stay native selects, like every other form. */
+.ag-import { display: grid; gap: var(--ag-g-15); }
+:root body .ag-import-lede:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-import-key:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-4) var(--ag-g-9); margin: 0; padding: var(--ag-g-9) var(--ag-g-12); background: var(--ag-paper-2) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .ag-import-key > svg:not(#ag) { flex: none; width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+:root body .ag-import-key > span:not(#ag) { font-size: var(--ag-type-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.ag-import-steps { display: grid; gap: var(--ag-g-19); margin: 0; padding: 0; list-style: none; counter-reset: ag-import-step; }
+.ag-import-step { position: relative; display: grid; gap: var(--ag-g-7); min-width: 0; padding-left: var(--ag-g-31); counter-increment: ag-import-step; }
+:root body .ag-import-step:not(#ag)::before { content: counter(ag-import-step); position: absolute; top: 0; left: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-import-label:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
+:root body :is(.ag-import-note, .ag-import-status):not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-import-note:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-import-status:not(#ag) { font-weight: 600; }
+:root body .ag-import-caution:not(#ag) { margin: 0; padding: var(--ag-g-4) 0 var(--ag-g-4) var(--ag-g-12); border-left: 3px solid var(--ag-ink) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-import-roles > summary:not(#ag) { cursor: pointer; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
+.ag-import-roles { display: grid; gap: var(--ag-g-7); }
+.ag-import-role { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); align-items: center; gap: var(--ag-g-12); margin-top: var(--ag-g-7); font-size: var(--ag-type-body); }
+:root body .ag-import-preview:not(#ag) { display: grid; margin: 0; border: 1px solid var(--ag-rule) !important; }
+.ag-import-preview > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: baseline; gap: var(--ag-g-12); padding: var(--ag-g-7) var(--ag-g-12); }
+:root body .ag-import-preview > div + div:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-import-preview dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-import-preview dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 600; line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+:root body .ag-import-pending:not(#ag) { margin: 0; padding: var(--ag-g-9) var(--ag-g-12); border: 1px dashed var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-import-error:not(#ag) { display: flex; align-items: flex-start; gap: var(--ag-g-9); margin: 0; padding: var(--ag-g-9) var(--ag-g-12); border: 1px solid var(--ag-crit) !important; background: var(--ag-crit-soft) !important; color: var(--ag-crit-ink) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-import-error > svg:not(#ag) { flex: none; width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); margin-top: 4px; }
+.ag-import-foot { display: grid; flex: 1 1 100%; gap: var(--ag-g-12); min-width: 0; }
+.ag-import-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ag-gap-group); }
+@media (max-width: 639px) {
+  .ag-import-preview > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ag-import-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ag-import-actions > * { min-width: 0; justify-content: center; }
+  .ag-import-actions > .btn-primary { grid-column: 1 / -1; }
+  :root body .ag-import-actions > .ag-refresh:not(#ag) { width: 100%; justify-content: center; }
+}
+
+/* ===================================================================== 21. Usage Town (用量小镇) */
+/* The owner, 5 December: "users are visually identifiable to themselves but anonymous to each other (no personal
+   info or names are shown)". A town's face is its seal (印): its generated name's stem, read top to bottom, in a
+   square frame. The customer's own seal is solid ink with paper characters, everywhere it appears (page head, map,
+   dashboard card); every other seal is an outline. The frame grows with the tier: 屯 one rule, 村 a double rule,
+   镇 and 市 a heavy one. A ruined or abandoned town's frame breaks into dashes and its ink greys (never faded).
+   The page sits on the golden columns: the town in 3D (61.8) beside its rank, granary and vault (38.2), then the
+   dealings and the chronicle (61.8) beside the region map (38.2). Signals only for the condition and the granary. */
+.ag-seal { display: block; flex: none; overflow: visible; }
+:root body .ag-seal-frame:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: 2; }
+:root body .ag-seal[data-tier='2'] .ag-seal-frame:not(#ag), :root body .ag-seal[data-tier='3'] .ag-seal-frame:not(#ag) { stroke-width: 3.5; }
+:root body .ag-seal-inner:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 1; }
+:root body .ag-seal[data-tier='3'] .ag-seal-inner:not(#ag) { stroke-width: 2; }
+:root body .ag-seal-char:not(#ag) { fill: var(--ag-ink); font-weight: 700; }
+:root body .ag-seal[data-mine] .ag-seal-frame:not(#ag) { fill: var(--ag-ink); }
+:root body .ag-seal[data-mine] .ag-seal-inner:not(#ag) { stroke: var(--ag-paper); }
+:root body .ag-seal[data-mine] .ag-seal-char:not(#ag) { fill: var(--ag-paper); }
+:root body .ag-seal[data-fade] .ag-seal-frame:not(#ag) { stroke-dasharray: 3 2.5; stroke: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); }
+:root body .ag-seal[data-fade]:not([data-mine]) .ag-seal-char:not(#ag) { fill: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); }
+
+.ag-town-page { display: grid; gap: var(--ag-g-24); min-width: 0; }
+.ag-town-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); }
+@media (min-width: 1024px) { .ag-town-row { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+:root body .ag-town-message:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-12); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-town-message p:not(#ag) { margin: 0; }
+
+/* Head: the solid seal, then whose town it is, its name, and its rank line; the condition and the actions close it. */
+:root body .ag-town-head:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-12) var(--ag-g-19); }
+.ag-town-identity { display: grid; gap: var(--ag-g-4); min-width: 0; flex: 1 1 15rem; }
+:root body .ag-town-identity p:not(#ag) { margin: 0; }
+:root body .ag-town-name:not(#ag) { margin: 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); }
+:root body .ag-town-rank:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-state:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
+:root body .ag-town-state[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-town-state[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-town-state[data-tone='unknown']:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+.ag-town-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-gap-group); margin-left: auto; }
+
+/* The town in 3D: the stage fills its card at 16:10 (4:3 on a phone); the viewer follows its size. */
+:root body .ag-town-stage-card:not(#ag) { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; padding: 0; overflow: hidden; }
+:root body .ag-town-stage:not(#ag) { position: relative; min-height: 22rem; aspect-ratio: 16 / 10; overflow: hidden; background: var(--ag-paper) !important; }
+/* A box with an aspect ratio does not stretch in a grid by default: when the side column is taller, the stage
+   fills its card anyway, and the viewer follows its size. Its width stays the card's: with a stretched height, an
+   automatic width would follow the ratio instead (771px tall made it 1,234px wide, clipped by the card, so the
+   viewer framed the town for a canvas twice the width the visitor sees). */
+:root body .ag-town-stage-card:not(#ag) { grid-template-columns: minmax(0, 1fr); }
+:root body .ag-town-stage-card > .ag-town-stage:not(#ag) { align-self: stretch; width: 100%; min-width: 0; }
+.ag-town-canvas { position: absolute; inset: 0; }
+:root body .ag-town-overlay:not(#ag) { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ag-g-12); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; pointer-events: none; }
+:root body .ag-town-overlay .btn:not(#ag) { pointer-events: auto; }
+/* The camera: AG's own controls in the stage's corner (the viewer adds none). One frame and no inner lines; the
+   zoom reads between its buttons, the turns and the whole-town fit make a second group, and a button at its
+   limit is disabled, not hidden. Touch screens get the full control size. */
+:root body .ag-town-camera:not(#ag) { position: absolute; left: var(--ag-g-12); bottom: var(--ag-g-12); z-index: 1; display: inline-flex; align-items: stretch; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
+:root body .ag-town-camera > button:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-control-sm); height: var(--ag-control-sm); padding: 0; border: 0 !important; background: transparent !important; color: var(--ag-ink) !important; cursor: pointer; }
+:root body .ag-town-camera > button:hover:not(:disabled):not(#ag) { background: var(--ag-paper-2) !important; }
+:root body .ag-town-camera > button:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+:root body .ag-town-camera > button:disabled:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; cursor: default; }
+:root body .ag-town-camera > .ag-town-camera-split:not(#ag) { margin-left: var(--ag-g-7); }
+:root body .ag-town-zoom:not(#ag) { display: inline-flex; align-items: center; justify-content: center; min-width: 3.25em; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { :root body .ag-town-camera > button:not(#ag) { width: var(--ag-control); height: var(--ag-control); } }
+:root body .ag-town-stage[data-state='founding']:not(#ag) { display: grid; place-items: stretch; }
+:root body .ag-town-stage-foot:not(#ag) { display: grid; gap: var(--ag-g-7); padding: var(--ag-box-y) var(--ag-box-x); border-top: 1px solid var(--ag-rule) !important; }
+:root body .ag-town-stats:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-7) var(--ag-g-24); margin: 0; }
+:root body .ag-town-stats > div:not(#ag) { display: flex; align-items: baseline; gap: var(--ag-g-7); }
+:root body .ag-town-stats dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-stats dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+:root body .ag-town-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+/* Weather, chalked like a village blackboard: today and tomorrow in ink; a drought, flooding or typhoon is a warning
+   chip with its icon (only the icon takes the signal colour). */
+:root body .ag-town-weather:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-weight: 500; }
+:root body .ag-town-spell:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); font-weight: 650; }
+:root body .ag-town-spell[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+/* The neighbours and how the officials get on, in a line under 邻里往来. */
+:root body .ag-town-neighbours:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-15); margin: 0 0 var(--ag-g-9); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-town-neighbours em:not(#ag) { font-style: normal; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-neighbours [data-level='twinned'] em:not(#ag), :root body .ag-town-neighbours [data-level='friendly'] em:not(#ag) { font-weight: 650; color: inherit !important; }
+:root body .ag-town-line:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-4) var(--ag-g-7); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-town-line[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-town-line[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
+
+/* Rank, granary, vault: one card each, a caption over a figure, its bar (colour only on the reading), a line. */
+.ag-town-legend { display: grid; gap: var(--ag-g-24); align-content: start; min-width: 0; }
+:root body .ag-town-fact:not(#ag) { display: grid; gap: var(--ag-g-7); }
+:root body .ag-town-fact > p:not(#ag) { margin: 0; }
+:root body .ag-town-figure:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
+/* The one idea the town page carries (owner, 5 December: "as long as they run it and use it, the village will grow"):
+   the growth card's first line, a title in ink, with every number under it. */
+:root body .ag-town-message:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }
+:root body .ag-town-pair:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-12); margin: 0; }
+:root body .ag-town-pair dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-pair dd:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); font-variant-numeric: tabular-nums; }
+
+/* Dealings and the chronicle: ruled logs, the date in a caption column; the customer's own town in bold. */
+:root body .ag-town-lists:not(#ag) { display: grid; gap: var(--ag-g-24); align-content: start; }
+:root body .ag-town-lists > section:not(#ag) { display: grid; gap: var(--ag-g-9); }
+:root body .ag-town-log:not(#ag) { display: grid; margin: 0; padding: 0; list-style: none; }
+:root body .ag-town-log > li:not(#ag) { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: var(--ag-g-12); padding: var(--ag-g-7) 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-town-log > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-town-log time:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-mine:not(#ag) { font-weight: 700; }
+:root body .ag-town-credit:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+
+/* The region map: a square field, a faint grid at every eighth, neighbours joined by thin lines (the customer's own
+   links in ink), seals at their cells. Names for the customer's town and its neighbours sit under their seals. */
+:root body .ag-town-region:not(#ag) { display: grid; gap: var(--ag-g-12); align-content: start; }
+.ag-region { display: grid; gap: var(--ag-g-9); margin: 0; min-width: 0; }
+.ag-region-board { position: relative; width: 100%; aspect-ratio: 1; }
+.ag-region-map { display: block; width: 100%; height: 100%; overflow: visible; }
+:root body .ag-region-field:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-rule); stroke-width: 0.12; }
+:root body .ag-region-grid:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper)); stroke-width: 0.06; }
+:root body .ag-region-link:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); stroke-width: 0.14; }
+:root body .ag-region-link[data-mine]:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.22; }
+/* The customer's links by how the officials get on: dashed when strained, a double line when twinned; ink only. */
+:root body .ag-region-link[data-mine][data-relation='strained']:not(#ag) { stroke-dasharray: 0.55 0.4; }
+:root body .ag-region-link[data-mine][data-relation='twinned']:not(#ag) { stroke-width: 0.56; }
+:root body .ag-region-link-gap:not(#ag) { stroke: var(--ag-paper); stroke-width: 0.2; }
+.ag-region-town { cursor: default; outline: none; }
+:root body .ag-region-ring:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.22; }
+/* A name hangs off its anchor on the side placeLabels() chose (town.ts): it covers no other seal or name and stays
+   on the map; a neighbour's name with no room is left to its tooltip. */
+:root body .ag-region-label:not(#ag) { position: absolute; transform: translateX(-50%); padding: 0 var(--ag-g-4); background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; pointer-events: none; }
+:root body .ag-region-label[data-place='above']:not(#ag) { transform: translate(-50%, -100%); }
+:root body .ag-region-label[data-place='right']:not(#ag) { transform: translateY(-50%); }
+:root body .ag-region-label[data-place='left']:not(#ag) { transform: translate(-100%, -50%); }
+:root body .ag-region-label[data-mine]:not(#ag) { font-weight: 700; }
+:root body .ag-region-tip:not(#ag) { position: absolute; z-index: 2; display: grid; gap: var(--ag-g-4); min-width: 8rem; padding: var(--ag-g-9) var(--ag-g-12); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); transform: translate(var(--ag-g-15), var(--ag-tip-rise, -50%)); pointer-events: none; }
+:root body .ag-region-tip[data-side='left']:not(#ag) { transform: translate(calc(-100% - var(--ag-g-15)), var(--ag-tip-rise, -50%)); }
+/* Near the top or bottom of the map the tooltip hangs down or rises, so it stays over the map. */
+:root body .ag-region-tip[data-rise='up']:not(#ag) { --ag-tip-rise: calc(var(--ag-g-15) - 100%); }
+:root body .ag-region-tip[data-rise='down']:not(#ag) { --ag-tip-rise: calc(-1 * var(--ag-g-15)); }
+:root body .ag-region-tip strong:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-region-tip em:not(#ag) { font-style: normal; font-weight: 700; }
+:root body .ag-region-tip-state:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
+:root body .ag-region-tip-state[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-region-tip-state[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-region-key:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-region-key > span:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); }
+:root body .ag-region-key-line:not(#ag) { display: inline-block; width: var(--ag-g-15); height: 0; border-top: 2px solid var(--ag-ink) !important; }
+
+/* The dashboard card: the town's last picture (61.8) beside its seal, name, rank and granary (38.2). */
+:root body .ag-town-card:not(#ag) { display: grid; gap: var(--ag-g-15); }
+:root body .ag-town-enter:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); text-decoration: underline; text-underline-offset: 3px; }
+.ag-town-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-19); }
+@media (min-width: 1024px) { .ag-town-card-body { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); align-items: start; } }
+:root body .ag-town-card-picture:not(#ag) { display: block; aspect-ratio: 1200 / 630; overflow: hidden; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
+:root body .ag-town-card-picture img:not(#ag) { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ag-town-card-facts { display: grid; gap: var(--ag-g-9); align-content: start; min-width: 0; }
+.ag-town-card-identity { display: flex; align-items: center; gap: var(--ag-g-12); }
+:root body .ag-town-card-identity p:not(#ag) { margin: 0; }
+:root body .ag-town-card-name:not(#ag) { font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }
+
+@media (max-width: 639px) {
+  :root body .ag-town-stage:not(#ag) { min-height: 16rem; aspect-ratio: 4 / 3; }
+  :root body .ag-town-stage-foot:not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+  .ag-town-actions { width: 100%; margin-left: 0; }
+  :root body .ag-town-log > li:not(#ag) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

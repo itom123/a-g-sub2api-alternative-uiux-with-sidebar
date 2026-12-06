@@ -1,0 +1,79 @@
+[
+  {
+    "at": "2026-12-06T05:20:22.872617Z",
+    "kind": "reliefSent",
+    "data": {
+      "to": "桑湖屯",
+      "good": "planks",
+      "kind": "reliefSent",
+      "toId": "dae3f373-28c3-4be8-b202-31b84a7b1a98",
+      "amount": 8
+    }
+  },
+  {
+    "at": "2026-12-06T05:20:22.86135Z",
+    "kind": "relationChanged",
+    "data": {
+      "was": "distant",
+      "kind": "relationChanged",
+      "with": "桑湖屯",
+      "level": "acquainted",
+      "score": 22,
+      "reason": "barter",
+      "withId": "dae3f373-28c3-4be8-b202-31b84a7b1a98"
+    }
+  },
+  {
+    "at": "2026-12-06T05:20:22.86135Z",
+    "kind": "barter",
+    "data": {
+      "got": {
+        "good": "tools",
+        "amount": 10
+      },
+      "gave": {
+        "good": "wool",
+        "amount": 10
+      },
+      "kind": "barter",
+      "with": "桑湖屯",
+      "withId": "dae3f373-28c3-4be8-b202-31b84a7b1a98",
+      "initiator": true
+    }
+  },
+  {
+    "at": "2026-12-06T05:20:22.86135Z",
+    "kind": "tradeSent",
+    "data": {
+      "to": "碧川屯",
+      "good": "wool",
+      "kind": "tradeSent",
+      "toId": "0ef31644-5408-4ef0-ab9f-8e19b08c8dc2",
+      "amount": 10
+    }
+  },
+  {
+    "at": "2026-12-06T05:20:22.844887Z",
+    "kind": "aidSent",
+    "data": {
+      "to": "银山屯",
+      "days": 0.25,
+      "kind": "aidSent",
+      "toId": "2d71276d-71ae-4d7a-ae80-67f647b7a4ef",
+      "points": 0.0022
+    }
+  },
+  {
+    "at": "2026-12-06T05:20:17.380086Z",
+    "kind": "termBegan",
+    "data": {
+      "en": "Hasty",
+      "zh": "急性子",
+      "kind": "termBegan",
+      "term": 229,
+      "tier": 0,
+      "since": "2026-11-27",
+      "temperament": "hasty"
+    }
+  }
+]

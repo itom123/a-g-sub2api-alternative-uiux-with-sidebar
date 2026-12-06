@@ -18,16 +18,35 @@
           :quotas="snapshot?.quotas"
           :health="snapshot?.health"
           :low-balance="snapshot?.lowBalance"
+          :range="snapshot?.range ?? null"
         >
           <template #date-control><UserDashboardDatePresets :range="range" @update:range="setRange" /></template>
           <template #refresh-control>
             <UserDashboardRefreshControl :seconds="refreshControlSeconds" :countdown="countdown" :hidden="documentHidden" @update:seconds="setRefreshInterval">
-              <template #action><button type="button" class="btn btn-secondary shrink-0" :aria-busy="loading" @click="refreshAll(true)">{{ loading ? t('accountInsights.refreshing') : t('accountInsights.refresh') }}</button></template>
+              <template #action>
+                <RefreshButton
+                  :loading="loading"
+                  :countdown="refreshSeconds > 0 ? countdown : null"
+                  :interval="refreshSeconds"
+                  :paused="documentHidden"
+                  :label="t('accountInsights.refresh')"
+                  @refresh="refreshAll(true)"
+                />
+              </template>
             </UserDashboardRefreshControl>
           </template>
           <template #after-overview><UserDashboardSubscriptions /></template>
         </UserDashboardStats>
       <template v-if="snapshot">
+        <UserDashboardSpendExplorer
+          :keys="snapshot.keyRows"
+          :models="snapshot.models"
+          :groups="snapshot.groups"
+          :range-stats="snapshot.rangeStats"
+          :loading="loading"
+          @select-key="openKeyFromExplorer"
+        />
+        <TownCard />
         <UserDashboardCharts
           :loading="loading"
           :range="snapshot.range"
@@ -36,24 +55,15 @@
           :groups="snapshot.groups"
           :range-stats="snapshot.rangeStats"
         />
-        <div class="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <UserDashboardKeyRanking
-            :rows="snapshot.keyRows"
-            :loading="keyLoading"
-            :selected-key-id="selectedKeyId"
-            :unavailable="snapshot.keyActivityUnavailable"
-            @select-key="openKeyDrilldown"
-            @sort-change="setKeySort"
-            @export-csv="exportCsv"
-          />
-          <UserDashboardActiveNow
-            :windows="snapshot.activeNow"
-            :selected-window="activeWindow"
-            :loading="activeNowLoading"
-            :unavailable="snapshot.keyActivityUnavailable"
-            @update:selected-window="activeWindow = $event"
-          />
-        </div>
+        <UserDashboardKeyRanking
+          :rows="snapshot.keyRows"
+          :loading="keyLoading"
+          :selected-key-id="selectedKeyId"
+          :unavailable="snapshot.keyActivityUnavailable"
+          @select-key="openKeyDrilldown"
+          @sort-change="setKeySort"
+          @export-csv="exportCsv"
+        />
         <UserDashboardKeyDrilldown
           v-if="selectedKeyId !== null"
           :key-info="selectedKeyInfo"
@@ -66,9 +76,20 @@
           :models-error="keyDrilldown.modelsError"
           @close="closeKeyDrilldown"
         />
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <UserDashboardConsistency class="lg:col-span-2" :summary="snapshot.consistency" :loading="rollingLoading" />
-          <div data-testid="account-errors-row" class="lg:col-span-2">
+        <!-- Golden section, on the same columns as the overview and charts: how steady use has been (61.8%) beside
+             what is happening now (38.2%). -->
+        <div class="account-activity-split">
+          <UserDashboardConsistency :summary="snapshot.consistency" :loading="rollingLoading" />
+          <UserDashboardActiveNow
+            :windows="snapshot.activeNow"
+            :selected-window="activeWindow"
+            :loading="activeNowLoading"
+            :unavailable="snapshot.keyActivityUnavailable"
+            @update:selected-window="activeWindow = $event"
+          />
+        </div>
+        <div>
+          <div data-testid="account-errors-row">
             <UserDashboardErrors
               :items="snapshot.errors"
               :loading="errorsLoading"
@@ -112,7 +133,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useSubscriptionStore } from '@/stores/subscriptions'
@@ -123,12 +144,15 @@ import { getProfile, getMyPlatformQuotas } from '@/api/user'
 import { accountBalanceNotice, balanceWarningThreshold } from '@/utils/serviceNotices'
 import { formatDateTime } from '@/utils/format'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import UserDashboardStats from '@/components/user/dashboard/UserDashboardStats.vue'
 import UserDashboardSubscriptions from '@/components/user/dashboard/UserDashboardSubscriptions.vue'
 import UserDashboardCharts from '@/components/user/dashboard/UserDashboardCharts.vue'
 import UserDashboardDatePresets from '@/components/user/dashboard/core/UserDashboardDatePresets.vue'
 import UserDashboardRefreshControl from '@/components/user/dashboard/core/UserDashboardRefreshControl.vue'
 import UserDashboardKeyRanking from '@/components/user/dashboard/insights/UserDashboardKeyRanking.vue'
+import UserDashboardSpendExplorer from '@/components/user/dashboard/insights/UserDashboardSpendExplorer.vue'
+import TownCard from '@/components/town/TownCard.vue'
 import UserDashboardKeyDrilldown from '@/components/user/dashboard/insights/UserDashboardKeyDrilldown.vue'
 import UserDashboardActiveNow from '@/components/user/dashboard/insights/UserDashboardActiveNow.vue'
 import UserDashboardConsistency from '@/components/user/dashboard/insights/UserDashboardConsistency.vue'
@@ -334,6 +358,12 @@ async function refreshAll(forceSubscription = false) {
   authStore.user = profile; updatedAt.value = new Date().toISOString(); lastGoodAt.value = updatedAt.value; error.value = failedOptional
   loading.value = false; keyLoading.value = false; activeNowLoading.value = false; rollingLoading.value = false; errorsLoading.value = false; countdown.value = refreshSeconds.value
   if (refreshQueued) { refreshQueued = false; void refreshAll() }
+}
+// A key picked in the spend explorer opens the same details as the key list, which sit further down the page,
+// so the details are brought into view.
+function openKeyFromExplorer(apiKeyId: number) {
+  void openKeyDrilldown(apiKeyId)
+  void nextTick(() => document.querySelector('[data-testid="account-key-drilldown"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
 }
 async function openKeyDrilldown(apiKeyId: number) {
   if (snapshot.value?.keyRows.find(key => key.apiKeyId === apiKeyId)?.deleted) return

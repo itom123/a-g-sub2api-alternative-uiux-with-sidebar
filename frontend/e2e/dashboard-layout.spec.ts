@@ -150,11 +150,65 @@ test('token trend renders within the viewport with a single scale', async ({ pag
   await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
   const chart = page.getByTestId('dashboard-token-trend')
   await expect(chart.locator('canvas')).toBeVisible()
-  await expect(chart).toContainText('All token series share one scale')
+  await expect(chart).toContainText('The four token types share one scale')
   await chart.scrollIntoViewIfNeeded()
   const bounds = (await chart.locator('canvas').boundingBox())!
   expect(bounds.x).toBeGreaterThanOrEqual(0)
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   await chart.screenshot({ path: info.outputPath('token-single-axis.png') })
+  await noOverflow(page)
+})
+
+test('admin time charts line up vertically and mark the same time together', async ({ page }) => {
+  await prepare(page, 'light', true, 'admin')
+  await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
+  const token = page.getByTestId('dashboard-token-trend')
+  const users = page.getByTestId('dashboard-user-trend')
+  await users.scrollIntoViewIfNeeded()
+  await expect(token.locator('canvas')).toBeVisible()
+  await expect(users.locator('canvas')).toBeVisible()
+  // One plot width for both, so a time sits at the same x in each (owner, 5 December).
+  const a = (await token.locator('canvas').boundingBox())!
+  const b = (await users.locator('canvas').boundingBox())!
+  expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1)
+  await expect(token.getByTestId('token-trend-focus')).toHaveText('Range total')
+  await users.locator('canvas').evaluate(element => element.scrollIntoView({ block: 'center' }))
+  const box = (await users.locator('canvas').boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5)
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5, { steps: 3 })
+  // Hovering the users' chart switches the token list to that time.
+  await expect(token.getByTestId('token-trend-focus')).not.toHaveText('Range total')
+  await page.mouse.move(2, 2)
+  await expect(token.getByTestId('token-trend-focus')).toHaveText('Range total')
+})
+
+test('admin dashboard fills quick actions in whole rows and lists many users beside their chart', async ({ page }, info) => {
+  await prepare(page, 'light', true, 'admin')
+  await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
+  await expect(page.getByTestId('dashboard-quick-actions').locator('.ag-quick-tile')).toHaveCount(8)
+
+  const panel = page.getByTestId('dashboard-user-trend')
+  await panel.scrollIntoViewIfNeeded()
+  await expect(panel.locator('canvas')).toBeVisible()
+  const rows = panel.locator('.ag-user-trend-rows > li')
+  await expect(rows).toHaveCount(14)
+  await expect(rows.first()).toContainText('studio-alpha')
+  if (info.project.name === 'desktop') {
+    // Golden section: the plot is a golden rectangle and the list never makes the row taller than the plot.
+    const plot = (await panel.locator('.ag-user-trend-plot').boundingBox())!
+    const list = (await panel.getByTestId('dashboard-user-trend-list').boundingBox())!
+    expect(Math.abs(list.height - plot.height)).toBeLessThanOrEqual(1)
+    expect(plot.width / plot.height).toBeCloseTo(1.618, 1)
+    expect(plot.width / (plot.width + list.width)).toBeGreaterThan(0.6)
+  }
+
+  // Hiding a user keeps everyone else and offers the way back.
+  const first = rows.first().getByRole('button')
+  await first.click()
+  await expect(first).toHaveAttribute('aria-pressed', 'false')
+  await panel.getByRole('button', { name: /Show all/ }).click()
+  await expect(first).toHaveAttribute('aria-pressed', 'true')
+  await panel.screenshot({ path: info.outputPath('multi-user-panel.png') })
   await noOverflow(page)
 })

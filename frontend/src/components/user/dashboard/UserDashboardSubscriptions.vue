@@ -1,19 +1,23 @@
 <template>
   <section
     v-if="featureEnabled && visible"
-    class="dashboard-subscriptions"
+    class="card account-card dashboard-subscriptions"
     data-testid="dashboard-subscriptions"
     :aria-label="t('subscriptionProgress.title')"
     :aria-busy="subscriptionStore.loading"
   >
-    <header class="dashboard-subscriptions-heading">
-      <h2>{{ t('subscriptionProgress.title') }}</h2>
-      <button type="button" :disabled="subscriptionStore.loading" @click="refresh">{{ t('subscriptionProgress.refresh') }}</button>
+    <!-- One row per plan: name and expiry (38.2%) beside the weekly pool (61.8%), whose bar fills the width. An uncapped
+         pool shows a hatched bar, so every row reads the same and no row is left blank (ag-system.css §16). -->
+    <header class="account-section-head dashboard-subscriptions-heading">
+      <div>
+        <h2 class="account-section-title">{{ t('subscriptionProgress.title') }}</h2>
+        <p class="account-section-meta dashboard-subscriptions-note">{{ t('subscriptionProgress.independentQuotas') }}</p>
+      </div>
+      <RefreshButton :loading="subscriptionStore.loading" :disabled="subscriptionStore.loading" :label="t('subscriptionProgress.refresh')" @refresh="refresh" />
     </header>
-    <p class="dashboard-subscriptions-note">{{ t('subscriptionProgress.independentQuotas') }}</p>
     <p v-if="subscriptionStore.error" role="status" class="dashboard-subscriptions-status" data-testid="subscription-refresh-error">
       {{ t(`subscriptionProgress.${subscriptionStore.loaded ? 'refreshError' : 'loadError'}`) }}
-      <button type="button" :disabled="subscriptionStore.loading" @click="refresh">{{ t('subscriptionProgress.retry') }}</button>
+      <button type="button" class="dashboard-subscriptions-refresh" :disabled="subscriptionStore.loading" @click="refresh">{{ t('subscriptionProgress.retry') }}</button>
     </p>
     <p v-else-if="!subscriptionStore.loaded" role="status" class="dashboard-subscriptions-status">{{ t('subscriptionProgress.loading') }}</p>
     <div class="dashboard-subscription-plans">
@@ -24,17 +28,23 @@
         </div>
         <dl class="dashboard-subscription-windows">
           <div v-for="window in plan.windows" :key="window.period" class="dashboard-subscription-window" :data-period="window.period">
-            <dt>{{ t(`subscriptionProgress.${window.oneTime ? 'oneTime' : window.period}`) }}</dt>
+            <dt class="sr-only">{{ t(`subscriptionProgress.${window.oneTime ? 'oneTime' : window.period}`) }}</dt>
             <dd>
+              <!-- The period reads on the head line (the term above stays for screen readers), so the bar below spans the
+                   whole column and starts on the same line as the platform quota bars further down the page. -->
               <span class="dashboard-subscription-remaining">
+                <span aria-hidden="true">{{ t(`subscriptionProgress.${window.oneTime ? 'oneTime' : window.period}`) }}</span>
                 <span>{{ t('subscriptionProgress.remaining') }}</span>
                 <strong>{{ window.state === 'finite' ? money(window.remaining!) : t(`subscriptionProgress.${window.state}`) }}</strong>
+                <!-- The share used sits on this line, so the bar below runs the full width like an uncapped plan's. -->
+                <span v-if="usedPercent(window)" class="dashboard-subscription-percent" aria-hidden="true">{{ usedPercent(window) }}</span>
               </span>
+              <SubscriptionQuotaProgress v-if="window.state === 'finite'" :window="window" />
+              <span v-else-if="window.state === 'unlimited'" class="dashboard-subscription-unlimited" aria-hidden="true" />
               <span class="dashboard-subscription-usage">
                 {{ t('subscriptionProgress.used') }} {{ window.used === null ? t('subscriptionProgress.unknown') : money(window.used) }}
                 / {{ t('subscriptionProgress.limit') }} {{ window.state === 'finite' ? money(window.limit!) : t(`subscriptionProgress.${window.state}`) }}
               </span>
-              <SubscriptionQuotaProgress :window="window" />
             </dd>
           </div>
         </dl>
@@ -49,11 +59,12 @@
 <script setup lang="ts">
 import { weeklySubscriptionAllowances } from '@/utils/subscriptionDisplay'
 import SubscriptionQuotaProgress from '@/components/common/SubscriptionQuotaProgress.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSubscriptionStore } from '@/stores'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
-import { formatSubscriptionMoney as money, getExpirationDateRelation } from '@/utils/subscriptionQuota'
+import { formatSubscriptionMoney as money, getExpirationDateRelation, type SubscriptionQuotaWindow } from '@/utils/subscriptionQuota'
 
 const { t, locale } = useI18n()
 const subscriptionStore = useSubscriptionStore()
@@ -75,6 +86,12 @@ function expiryLabel(expiresAt: string | null) {
 function refresh() {
   if (featureEnabled.value) subscriptionStore.fetchActiveSubscriptions(true).catch(() => {})
 }
+// Same wording and rounding as the bar's own label (SubscriptionQuotaProgress), which this card moves onto the head line.
+function usedPercent(window: SubscriptionQuotaWindow) {
+  const { state, used, limit } = window
+  if (state !== 'finite' || used === null || limit === null || !Number.isFinite(used) || !Number.isFinite(limit) || used < 0 || limit <= 0) return ''
+  return t('subscriptionProgress.usedPercent', { percent: new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(used / limit * 100) })
+}
 watch(featureEnabled, (enabled) => {
   if (enabled) subscriptionStore.fetchActiveSubscriptions().catch(() => {})
 })
@@ -84,31 +101,30 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.dashboard-subscriptions { min-width: 0; border: 1px solid var(--ag-rule, currentColor); padding: 1rem; color: var(--ag-ink, #000); background: var(--ag-paper, #fff); font-family: var(--ag-font, inherit); }
-.dashboard-subscriptions-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.dashboard-subscriptions-heading h2 { font-size: 0.875rem; font-weight: 600; }
-.dashboard-subscriptions button { font-size: 0.75rem; text-decoration: underline; text-underline-offset: 3px; }
-.dashboard-subscriptions button:disabled { opacity: 0.5; cursor: wait; }
-.dashboard-subscriptions button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
-.dashboard-subscriptions-note, .dashboard-subscriptions-status, .dashboard-subscriptions-updated { margin-top: 0.65rem; font-size: 0.75rem; line-height: 1.5; }
-.dashboard-subscriptions-status { border-top: 1px solid var(--ag-rule, currentColor); padding-top: 0.65rem; }
+.dashboard-subscriptions { color: var(--ag-ink, #000); }
+.dashboard-subscriptions-heading { align-items: flex-start; }
+.dashboard-subscriptions-refresh { font-size: 12px; line-height: 19px; text-decoration: underline; text-underline-offset: 3px; }
+.dashboard-subscriptions-refresh:disabled { opacity: 0.5; cursor: wait; }
+.dashboard-subscriptions-refresh:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.dashboard-subscriptions-status, .dashboard-subscriptions-updated { margin: 15px 0 0; font-size: 12px; line-height: 19px; }
+.dashboard-subscriptions-status { padding-top: 9px; border-top: 1px solid var(--ag-rule, currentColor); }
 .dashboard-subscription-plans { display: grid; }
-.dashboard-subscription-plan { min-width: 0; margin-top: 1rem; border-top: 1px solid var(--ag-rule, currentColor); padding-top: 1rem; }
-.dashboard-subscription-plan-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
-.dashboard-subscription-plan-heading h3 { font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
-.dashboard-subscription-plan-heading p { font-size: 0.75rem; }
-.dashboard-subscription-windows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1rem; }
-.dashboard-subscription-window { min-width: 0; }
-.dashboard-subscription-window dt { font-size: 0.75rem; line-height: 1.5; }
-.dashboard-subscription-window dd { display: flex; flex-direction: column; gap: 0.35rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.dashboard-subscription-remaining { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.35rem; }
-.dashboard-subscription-remaining > span { font-size: 0.75rem; }
-.dashboard-subscription-remaining strong { font-size: 1.25rem; font-weight: 600; line-height: 1.5; }
-.dashboard-subscription-usage { font-size: 0.75rem; line-height: 1.5; }
-@media (max-width: 639px) {
-  .dashboard-subscription-windows { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
-  .dashboard-subscription-window { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 0.75rem; }
-  .dashboard-subscription-window dd { text-align: right; }
-  .dashboard-subscription-remaining { justify-content: flex-end; }
+.dashboard-subscription-plan { display: grid; gap: 12px 31px; min-width: 0; padding: 15px 0; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.dashboard-subscription-plan:first-child { padding-top: 0; border-top: 0; }
+.dashboard-subscription-plan-heading { display: grid; align-content: start; gap: 5px; min-width: 0; }
+.dashboard-subscription-plan-heading h3 { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.dashboard-subscription-plan-heading p { margin: 0; font-size: 12px; line-height: 19px; color: color-mix(in srgb, currentColor 58%, transparent); }
+.dashboard-subscription-windows { display: grid; gap: 15px; margin: 0; }
+.dashboard-subscription-window { display: grid; min-width: 0; }
+.dashboard-subscription-window dd { display: grid; gap: 7px; margin: 0; min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dashboard-subscription-remaining { display: flex; align-items: baseline; flex-wrap: wrap; gap: 9px; }
+.dashboard-subscription-remaining > span { font-size: 12px; line-height: 19px; color: color-mix(in srgb, currentColor 72%, transparent); }
+.dashboard-subscription-remaining > .dashboard-subscription-percent { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* Every bar in the card runs the full width: the finite bar's own label moves to the head line above it. */
+.dashboard-subscription-window :deep(.subscription-quota-progress__label) { display: none; }
+.dashboard-subscription-usage { font-size: 12px; line-height: 19px; color: color-mix(in srgb, currentColor 58%, transparent); }
+.dashboard-subscription-unlimited { display: block; height: 8px; border: 1px solid var(--ag-rule, currentColor); background: repeating-linear-gradient(135deg, var(--ag-ink, #000) 0 1px, transparent 1px 6px); }
+@media (min-width: 768px) {
+  .dashboard-subscription-plan { grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr); align-items: center; }
 }
 </style>

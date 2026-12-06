@@ -1,6 +1,8 @@
 import { expect } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
 import axe from 'axe-core'
+import { doubledRules } from './singleRules'
+import { glyphContrast } from './glyphContrast'
 
 export async function audit(page: Page, info: TestInfo, name = 'page') {
   await page.evaluate(() => document.fonts.ready)
@@ -23,4 +25,8 @@ export async function audit(page: Page, info: TestInfo, name = 'page') {
   await page.screenshot({ path: info.outputPath(`${name}.png`), fullPage: true, scale: 'css' })
   await info.attach(name, { path: info.outputPath(`${name}.png`), contentType: 'image/png' })
   expect(contrast, 'Text contrast').toEqual([])
+  expect(await doubledRules(page), 'Touching frames share one line (no doubled borders)').toEqual([])
+  // Owner, 5 December 2026: no highlight or toggle may turn an arrow, an icon or a piece of information white on white
+  // or black on black. axe checks text; this also checks icons, drawn arrows and marks against what is behind them.
+  expect(await glyphContrast(page), 'Every glyph stays visible on what is behind it').toEqual([])
 }

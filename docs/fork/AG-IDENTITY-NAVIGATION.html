@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AG zones proposal</title>
+<style>
+  :root {
+    --fg: var(--foreground, #111111);
+    --mute: var(--muted-foreground, #666666);
+    --line: var(--border, #d9d9d9);
+    --r: var(--radius, 8px);
+    --sans: var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+    --mono: var(--font-mono, ui-monospace, Consolas, monospace);
+  }
+  body { margin: 0; color: var(--fg); font-family: var(--sans); }
+  .wrap { max-width: 1000px; display: grid; gap: 28px; }
+  h2 { font-size: 15px; margin: 0 0 4px; font-weight: 650; }
+  .sub { font-size: 13px; color: var(--mute); margin: 0 0 12px; line-height: 1.5; }
+  .rule-line { font-size: 17px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  .rule-line span { white-space: nowrap; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .cap { font-size: 12px; color: var(--mute); margin: 6px 2px 0; }
+
+  /* ---------- AG mock-ups: real AG colours, square inside ---------- */
+  .mock { border-radius: var(--r); padding: 16px; font-family: Futura, Jost, "Century Gothic", Avenir, "PingFang SC", "Microsoft YaHei", var(--sans); font-variant-numeric: tabular-nums; }
+  .ag-light { --paper: #ffffff; --ink: #000000; --ink2: #484848; --ink3: #696969; --soft: #d7d7d7; --paper2: #f5f5f5;
+    --z-connect: #029393; --z-observe: #0143bf; --z-apps: #a95af1; --z-money: #95015d;
+    --t-connect: #e8fbfb; --t-observe: #f1f7ff; --t-apps: #f9f4ff; --t-money: #fff3f8;
+    --warn: #efa810; --warn-text: #8d5406; --warn-soft: #fff0d3; --warn-on: #000; --crit: #d61d22; --crit-text: #b7191c; --crit-soft: #fee9e6; --crit-on: #fff;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+  .ag-dark { --paper: #000000; --ink: #ffffff; --ink2: #bebebe; --ink3: #989898; --soft: #2e2e2e; --paper2: #0f0f0f;
+    --z-connect: #05a7a7; --z-observe: #2a66db; --z-apps: #ba7afb; --z-money: #ba2c7a;
+    --t-connect: #001616; --t-observe: #091121; --t-apps: #150d1e; --t-money: #1d0b13;
+    --warn: #f8bd40; --warn-text: #f8ca65; --warn-soft: #362607; --warn-on: #000; --crit: #f75d59; --crit-text: #fe8b83; --crit-soft: #3c1715; --crit-on: #000;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line); }
+  .z-connect { --z: var(--z-connect); --t: var(--t-connect); }
+  .z-observe { --z: var(--z-observe); --t: var(--t-observe); }
+  .z-apps { --z: var(--z-apps); --t: var(--t-apps); }
+  .z-money { --z: var(--z-money); --t: var(--t-money); }
+  .z-core { --z: var(--ink); --t: var(--paper2); }
+
+  .sw { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; font-size: 13px; padding: 5px 0; border-bottom: 1px solid var(--soft); }
+  .sw:last-child { border-bottom: 0; }
+  .sw i { width: 18px; height: 18px; display: block; background: var(--z); }
+  .sw code { font-family: var(--mono); font-size: 11px; color: var(--ink3); }
+  .sw small { color: var(--ink2); }
+  .group-h { font-size: 11px; font-weight: 600; color: var(--ink2); margin: 12px 0 2px; }
+  .group-h:first-child { margin-top: 0; }
+
+  /* sidebar */
+  .side { font-size: 13px; }
+  .brand { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; padding: 0 0 10px; border-bottom: 1px solid var(--ink); margin-bottom: 10px; display: flex; align-items: baseline; }
+  .brand .cur { display: inline-block; width: 11px; height: 3px; background: var(--z, var(--ink)); margin: 0 1px; transform: translateY(1px); }
+  .zl { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; margin: 10px 0 3px; }
+  .zl i { width: 8px; height: 8px; background: var(--z); display: block; }
+  .zl.core i { background: var(--ink); }
+  .ln { display: flex; align-items: center; gap: 9px; padding: 5px 8px 5px 11px; position: relative; }
+  .ln svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: square; }
+  .ln.on { background: var(--t); font-weight: 700; }
+  .ln.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--z); }
+  .ln.on svg { stroke: var(--z); }
+  .ln.old-on { font-weight: 700; }
+  .sec-old { font-size: 12px; font-weight: 600; margin: 10px 0 3px; }
+  .switch { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--ink); font-size: 12px; margin-bottom: 6px; }
+  .switch span { text-align: center; padding: 6px 0; }
+  .switch .sel { background: var(--ink); color: var(--paper); font-weight: 600; }
+
+  /* header + content */
+  .hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 3px solid var(--z); font-size: 13px; }
+  .crumb { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .crumb i { width: 8px; height: 8px; background: var(--z); display: block; flex: none; }
+  .crumb b { font-weight: 700; }
+  .crumb .sep { color: var(--ink3); }
+  .acct { display: flex; gap: 8px; align-items: center; }
+  .acct .av { width: 26px; height: 26px; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+  .tabs { display: flex; gap: 18px; font-size: 13px; margin: 14px 0 12px; border-bottom: 1px solid var(--soft); }
+  .tabs span { padding: 0 0 7px; color: var(--ink2); }
+  .tabs .sel { color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--z); }
+  .seg { display: inline-grid; grid-auto-flow: column; border: 1px solid var(--ink); font-size: 12px; }
+  .seg span { padding: 4px 10px; }
+  .seg .sel { background: var(--ink); color: var(--paper); }
+  .btn { display: inline-block; font-size: 12px; padding: 6px 12px; border: 1px solid var(--ink); }
+  .btn.primary { background: var(--ink); color: var(--paper); font-weight: 600; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* status */
+  .cards { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--ink); border-left: 1px solid var(--ink); margin-top: 12px; }
+  .cards > div { border-right: 1px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 10px; min-width: 0; }
+  .k { font-size: 11px; color: var(--ink2); }
+  .v { font-size: 22px; font-weight: 700; line-height: 1.2; }
+  .m { font-size: 12px; margin-top: 2px; }
+  .crit-t { color: var(--crit-text); font-weight: 600; }
+  .warn-t { color: var(--warn-text); font-weight: 600; }
+  .ink3 { color: var(--ink3); }
+  .meter { height: 8px; border: 1px solid var(--ink); margin-top: 6px; background: var(--paper); }
+  .meter > span { display: block; height: 100%; background: var(--ink); }
+  .meter.warn > span { background: var(--warn); }
+  .badge { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; padding: 1px 6px; border: 1px solid var(--ink); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn-text); border-color: var(--warn); }
+  .badge.crit { background: var(--crit-soft); color: var(--crit-text); border-color: var(--crit); }
+  .badge.inv { background: var(--ink); color: var(--paper); }
+  .alert { margin-top: 12px; display: flex; gap: 8px; align-items: flex-start; font-size: 12px; padding: 8px 10px; background: var(--crit-soft); border-left: 3px solid var(--crit); line-height: 1.5; }
+  .alert b { color: var(--crit-text); }
+  .label-before { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--ink3); margin-bottom: 6px; }
+
+  /* chart */
+  .chart text { font-family: inherit; font-size: 10px; fill: var(--ink2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11px; margin-top: 6px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend svg { width: 22px; height: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section>
+    <p class="rule-line"><span>Ink acts.</span> <span>Zone inks guide.</span> <span>Signals alert.</span></p>
+    <p class="sub">Black and white keep every current job: text, frames, actions and selected controls. Four zone inks mark places; amber and red mark problems; healthy states stay ink.</p>
+    <div class="cols">
+      <div class="mock ag-light">
+        <div class="group-h">Zone inks · light, on #fff</div>
+        <div class="sw z-connect"><i></i><span>Connect <small>接入 / 上游</small></span><code>#029393 · 3.75</code></div>
+        <div class="sw z-observe"><i></i><span>Observe <small>用量 / 监控</small></span><code>#0143bf · 8.21</code></div>
+        <div class="sw z-apps"><i></i><span>Apps <small>应用</small></span><code>#a95af1 · 3.87</code></div>
+        <div class="sw z-money"><i></i><span>Money <small>钱包 / 营收</small></span><code>#95015d · 8.61</code></div>
+        <div class="group-h">Signals</div>
+        <div class="sw" style="--z:#efa810"><i></i><span>Warning <small>▲ text #8d5406</small></span><code>#efa810</code></div>
+        <div class="sw" style="--z:#d61d22"><i></i><span>Critical <small>✕ text #b7191c</small></span><code>#d61d22</code></div>
+        <div class="sw" style="--z:#000"><i></i><span>OK <small>✓ stays ink</small></span><code>#000000</code></div>
+      </div>
+      <div class="mock ag-dark">
+        <div class="group-h">Zone inks · dark, on #000</div>
+        <div class="sw z-connect"><i></i><span>Connect <small>接入 / 上游</small></span><code>#05a7a7 · 7.09</code></div>
+        <div class="sw z-observe"><i></i><span>Observe <small>用量 / 监控</small></span><code>#2a66db · 4.02</code></div>
+        <div class="sw z-apps"><i></i><span>Apps <small>应用</small></span><code>#ba7afb · 7.26</code></div>
+        <div class="sw z-money"><i></i><span>Money <small>钱包 / 营收</small></span><code>#ba2c7a · 3.73</code></div>
+        <div class="group-h">Signals</div>
+        <div class="sw" style="--z:#f8bd40"><i></i><span>Warning <small>▲ text #f8ca65</small></span><code>#f8bd40</code></div>
+        <div class="sw" style="--z:#f75d59"><i></i><span>Critical <small>✕ label black</small></span><code>#f75d59</code></div>
+        <div class="sw" style="--z:#fff"><i></i><span>OK <small>✓ stays ink</small></span><code>#ffffff</code></div>
+      </div>
+    </div>
+    <p class="cap">Every pair passes the dataviz validator in both themes: full-colour ΔE ≥ 24.6 light / 21.1 dark, colour-blind ΔE ≥ 12.5 / 11.1, every ink ≥ 3:1 on its page. Zone inks mark; they never colour text.</p>
+  </section>
+
+  <section>
+    <h2>Customer sidebar: today and proposed</h2>
+    <p class="sub">Same pages, regrouped by zone. The active page gets its zone's tint, edge bar and icon; the cursor in AG_&gt; follows the zone.</p>
+    <div class="cols">
+      <div class="mock ag-light side">
+        <div class="label-before">TODAY</div>
+        <div class="brand">AG_&gt;</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>用量与余额</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><circle cx="5" cy="8" r="3"/><path d="M8 8h6M12 8v3"/></svg>API 密钥</div>
+        <div class="sec-old">工具</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M6 10l4-4M5 7l-2 2a2 2 0 003 3l2-2M11 9l2-2a2 2 0 00-3-3L8 6"/></svg>OpenClaw 工作区</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 8h2M5 5v6M8 3v10M11 6v4M14 8h0"/></svg>Glaud 录音转写</div>
+        <div class="sec-old">用量与模型</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 13h12M4 10v3M8 6v7M12 3v10"/></svg>使用记录</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 10h3l2-5 2 8 2-5h3"/></svg>可用分组</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 10h3l2-5 2 8 2-5h3"/></svg>模型状态</div>
+        <div class="sec-old">账单</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 4h12v8H2zM2 7h12"/></svg>订阅</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 4h12v8H2zM2 7h12"/></svg>我的订阅</div>
+        <div class="ln old-on"><svg viewBox="0 0 16 16"><path d="M2 4h12v8H2zM2 7h12"/></svg>充值/订阅</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M4 2h8v12H4zM6 6h4M6 9h4"/></svg>我的订单</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 6h12v8H2zM8 6v8M5 6C3 4 5 2 8 6c3-4 5-2 3 0"/></svg>兑换</div>
+        <div class="sec-old">账户</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><circle cx="8" cy="5" r="3"/><path d="M3 14c1-3 9-3 10 0"/></svg>个人资料</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M8 2v8M8 2l-3 3M8 2l3 3M3 14h10"/></svg>MCP 接入</div>
+        <p class="cap" style="margin-top:10px">Active state is bold only; three billing items share one icon; 订阅 and 充值/订阅 open the same page.</p>
+      </div>
+      <div class="mock ag-light side z-money">
+        <div class="label-before">PROPOSED</div>
+        <div class="brand">AG<span class="cur"></span>&gt;</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>用量与余额</div>
+        <div class="zl z-connect"><i></i>接入 Connect</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><circle cx="5" cy="8" r="3"/><path d="M8 8h6M12 8v3"/></svg>API 密钥</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M3 3h10v10H3zM3 8h10M8 3v10"/></svg>模型与分组</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M8 2v8M8 2l-3 3M8 2l3 3M3 14h10"/></svg>MCP 接入</div>
+        <div class="zl z-apps"><i></i>应用 Apps</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M6 10l4-4M5 7l-2 2a2 2 0 003 3l2-2M11 9l2-2a2 2 0 00-3-3L8 6"/></svg>OpenClaw 工作区</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 8h2M5 5v6M8 3v10M11 6v4M14 8h0"/></svg>Glaud 录音转写</div>
+        <div class="zl z-observe"><i></i>用量 Usage</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 13h12M4 10v3M8 6v7M12 3v10"/></svg>使用记录</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 10h3l2-5 2 8 2-5h3"/></svg>模型状态</div>
+        <div class="zl z-money"><i></i>钱包 Wallet</div>
+        <div class="ln on"><svg viewBox="0 0 16 16"><path d="M8 2v12M11 4H6.5a2 2 0 000 4h3a2 2 0 010 4H5"/></svg>充值与套餐</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M3 3h10v6l-5 5-5-5z"/></svg>我的订阅</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M4 2h8v12H4zM6 6h4M6 9h4"/></svg>我的订单</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 5h12v2a1 1 0 000 2v2H2V9a1 1 0 000-2z"/></svg>兑换码</div>
+        <div class="zl core"><i></i>账户 Account</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><circle cx="8" cy="5" r="3"/><path d="M3 14c1-3 9-3 10 0"/></svg>个人资料</div>
+        <p class="cap" style="margin-top:10px">Zone squares name each group; one icon per page; the two purchase entries merge into 充值与套餐.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Admin console and page header</h2>
+    <p class="sub">Admins switch between the console and their own account instead of scrolling one 38-item list. Every page header carries the zone breadcrumb and a 3px zone rule.</p>
+    <div class="cols">
+      <div class="mock ag-dark side z-observe">
+        <div class="brand">AG<span class="cur"></span>&gt;</div>
+        <div class="switch"><span class="sel">管理控制台</span><span>我的账户</span></div>
+        <div class="zl z-observe"><i></i>监控 Monitor</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>仪表盘</div>
+        <div class="ln on z-observe"><svg viewBox="0 0 16 16"><path d="M2 10h3l2-5 2 8 2-5h3"/></svg>运维监控</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M3 12a7 7 0 0110 0M5 10a4 4 0 016 0M8 8v0"/></svg>渠道监控</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 13h12M4 10v3M8 6v7M12 3v10"/></svg>使用记录</div>
+        <div class="zl z-connect"><i></i>上游 Upstream</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 1 2 2 5 2s5-1 5-2V4"/></svg>上游账号</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 3h5v10H2zM9 3h5v10H9z"/></svg>分组</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 2h6l6 6-6 6-6-6z"/></svg>渠道定价</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 3h12v4H2zM2 9h12v4H2z"/></svg>代理 IP</div>
+        <div class="zl z-apps"><i></i>应用 Apps</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 3h12v10H2zM5 7l2 2-2 2M9 11h3"/></svg>OpenClaw 租户</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 8h2M5 5v6M8 3v10M11 6v4M14 8h0"/></svg>Glaud 访问</div>
+        <div class="zl z-money"><i></i>营收 Revenue</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M4 2h8v12H4zM6 6h4M6 9h4"/></svg>订单与套餐</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M2 5h12v2a1 1 0 000 2v2H2V9a1 1 0 000-2z"/></svg>兑换码与优惠码</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><circle cx="6" cy="5" r="3"/><path d="M1 14c1-3 9-3 10 0M13 4v4M11 6h4"/></svg>邀请返利</div>
+        <div class="zl core"><i></i>客户 Customers</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><circle cx="6" cy="5" r="3"/><path d="M1 14c1-3 9-3 10 0M11 3a2 2 0 010 4M13 14c0-2-1-3-2-3"/></svg>用户</div>
+        <div class="zl core"><i></i>系统 System</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><path d="M8 2l5 2v4c0 3-2 5-5 6-3-1-5-3-5-6V4z"/></svg>内容安全</div>
+        <div class="ln"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg>系统设置</div>
+      </div>
+      <div style="display:grid; gap:16px; align-content:start">
+        <div class="mock ag-light z-money">
+          <div class="hdr"><div class="crumb"><i></i><b>钱包</b><span class="sep">/</span><span>我的订单</span></div><div class="acct"><span>¥700.00</span><span class="av">AC</span></div></div>
+          <div class="tabs"><span class="sel">全部订单</span><span>待支付</span><span>已完成</span></div>
+          <div class="row"><span class="seg"><span class="sel">7天</span><span>30天</span><span>90天</span></span><span class="btn primary">充值</span></div>
+          <p class="cap" style="margin-top:10px; color:#696969">Breadcrumb at every width. Page tabs are places, so the zone underline marks them. Time ranges are choices and keep the ink fill.</p>
+        </div>
+        <div class="mock ag-dark z-observe">
+          <div class="hdr"><div class="crumb"><i></i><b>监控</b><span class="sep">/</span><span>运维监控</span></div><div class="acct"><span class="seg"><span class="sel">1min</span><span>5min</span><span>1h</span></span></div></div>
+          <div class="cards">
+            <div><div class="k">账号</div><div class="v">7</div><div class="m">6 启用 · <span class="crit-t">✕ 1 错误</span></div></div>
+            <div><div class="k">请求错误率</div><div class="v">2.41%</div><div class="m"><span class="badge warn">▲ 高于 1% 阈值</span></div></div>
+            <div><div class="k">健康度</div><div class="v">96</div><div class="m"><span class="badge">✓ 正常</span></div></div>
+            <div><div class="k">本周额度</div><div class="v">92%</div><div class="meter warn"><span style="width:92%"></span></div></div>
+          </div>
+          <div class="alert"><span>✕</span><span><b>上游账号 openai-03 认证失败</b> · 已暂停调度，请重新授权。</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Status: today and proposed</h2>
+    <p class="sub">Today warning and critical both invert to black, so an error reads like a selected tab. Proposed: only the thing in trouble takes a signal, always with an icon and a word.</p>
+    <div class="cols">
+      <div class="mock ag-light">
+        <div class="label-before">TODAY</div>
+        <div class="cards" style="margin-top:0">
+          <div><div class="k">账号</div><div class="v">7</div><div class="m">6 启用 1 错误</div></div>
+          <div><div class="k">请求错误率</div><div class="v">2.41%</div><div class="m"><span class="badge inv">警告</span></div></div>
+          <div><div class="k">健康度</div><div class="v">96</div><div class="m"><span class="badge inv">严重</span> <span class="badge inv">已选择</span></div></div>
+          <div><div class="k">本周额度</div><div class="v">92%</div><div class="meter"><span style="width:92%"></span></div></div>
+        </div>
+      </div>
+      <div class="mock ag-light">
+        <div class="label-before">PROPOSED</div>
+        <div class="cards" style="margin-top:0">
+          <div><div class="k">账号</div><div class="v">7</div><div class="m">6 启用 · <span class="crit-t">✕ 1 错误</span></div></div>
+          <div><div class="k">请求错误率</div><div class="v">2.41%</div><div class="m"><span class="badge warn">▲ 警告</span></div></div>
+          <div><div class="k">健康度</div><div class="v">96</div><div class="m"><span class="badge crit">✕ 严重</span> <span class="badge">✓ 正常</span></div></div>
+          <div><div class="k">本周额度</div><div class="v">92%</div><div class="meter warn"><span style="width:92%"></span></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Charts</h2>
+    <p class="sub">Series take the zone inks in a fixed order and keep today's dash patterns as the second channel; a fifth series folds into "Other" in ink.</p>
+    <div class="cols">
+      <div class="mock ag-light">
+        <svg class="chart" viewBox="0 0 320 130" width="100%" height="130" role="img" aria-label="Token usage by type, four series">
+          <g stroke="#d7d7d7" stroke-width="1"><path d="M28 12H316M28 44H316M28 76H316"/></g>
+          <path d="M28 108H316" stroke="#000" stroke-width="1"/>
+          <text x="0" y="15">1.2K</text><text x="0" y="47">800</text><text x="0" y="79">400</text><text x="10" y="111">0</text>
+          <g fill="none" stroke-width="2" stroke-linecap="square">
+            <path d="M28 92 L76 84 L124 70 L172 60 L220 44 L268 30 L316 22" stroke="var(--z-observe)"/>
+            <path d="M28 100 L76 96 L124 90 L172 82 L220 78 L268 70 L316 64" stroke="var(--z-connect)" stroke-dasharray="8 4"/>
+            <path d="M28 104 L76 101 L124 99 L172 94 L220 92 L268 88 L316 86" stroke="var(--z-apps)" stroke-dasharray="2 4"/>
+            <path d="M28 106 L76 105 L124 104 L172 101 L220 100 L268 98 L316 97" stroke="var(--z-money)" stroke-dasharray="12 4 2 4"/>
+          </g>
+        </svg>
+        <div class="legend">
+          <span><svg viewBox="0 0 22 8"><path d="M0 4h22" stroke="var(--z-observe)" stroke-width="2"/></svg>Input</span>
+          <span><svg viewBox="0 0 22 8"><path d="M0 4h22" stroke="var(--z-connect)" stroke-width="2" stroke-dasharray="8 4"/></svg>Output</span>
+          <span><svg viewBox="0 0 22 8"><path d="M0 4h22" stroke="var(--z-apps)" stroke-width="2" stroke-dasharray="2 4"/></svg>Cache creation</span>
+          <span><svg viewBox="0 0 22 8"><path d="M0 4h22" stroke="var(--z-money)" stroke-width="2" stroke-dasharray="12 4 2 4"/></svg>Cache read</span>
+        </div>
+      </div>
+      <div class="mock ag-dark">
+        <svg class="chart" viewBox="0 0 320 130" width="100%" height="130" role="img" aria-label="Token usage by type, four series, dark theme">
+          <g stroke="#2e2e2e" stroke-width="1"><path d="M28 12H316M28 44H316M28 76H316"/></g>
+          <path d="M28 108H316" stroke="#fff" stroke-width="1"/>
+          <text x="0" y="15">1.2K</text><text x="0" y="47">800</text><text x="0" y="79">400</text><text x="10" y="111">0</text>
+          <g fill="none" stroke-width="2" stroke-linecap="square">
+            <path d="M28 92 L76 84 L124 70 L172 60 L220 44 L268 30 L316 22" stroke="var(--z-observe)"/>
+            <path d="M28 100 L76 96 L124 90 L172 82 L220 78 L268 70 L316 64" stroke="var(--z-connect)" stroke-dasharray="8 4"/>
+            <path d="M28 104 L76 101 L124 99 L172 94 L220 92 L268 88 L316 86" stroke="var(--z-apps)" stroke-dasharray="2 4"/>
+            <path d="M28 106 L76 105 L124 104 L172 101 L220 100 L268 98 L316 97" stroke="var(--z-money)" stroke-dasharray="12 4 2 4"/>
+          </g>
+        </svg>
+        <div class="legend">
+          <span><svg viewBox="0 0 22 8"><path d="M0 4h22" stroke="var(--z-observe)" stroke-width="2"/></svg>Input</span>
+          <span><svg viewBox="0 0 22 8"><path d="M0 4h22" stroke="var(--z-connect)" stroke-width="2" stroke-dasharray="8 4"/></svg>Output</span>
+          <span><svg viewBox="0 0 22 8"><path d="M0 4h22" stroke="var(--z-apps)" stroke-width="2" stroke-dasharray="2 4"/></svg>Cache creation</span>
+          <span><svg viewBox="0 0 22 8"><path d="M0 4h22" stroke="var(--z-money)" stroke-width="2" stroke-dasharray="12 4 2 4"/></svg>Cache read</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

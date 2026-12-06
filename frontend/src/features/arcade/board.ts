@@ -5,7 +5,8 @@ const pad = 7
 export const boardWidth = width * cell + pad * 2
 export const boardHeight = course.maze.length * cell + pad * 2
 const ink = '#000'
-const paper = '#fff'
+// The maze is black in both themes; its light colour is white, like the paper.
+const paper = '#ffffff'
 const center = (index: number) => (index + .5) * cell + pad
 
 // Draw the connected wall skeleton twice to form the rounded, hollow maze rails.

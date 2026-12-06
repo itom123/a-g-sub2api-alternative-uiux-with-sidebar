@@ -111,6 +111,67 @@ require_text frontend/src/utils/subscriptionDisplay.ts "return { daily: false, w
 require_text frontend/src/views/admin/SubscriptionsView.vue "weeklySubscriptionQuotaReset()" "single subscription resets use the weekly-only payload"
 require_text frontend/src/components/admin/subscription/BulkSubscriptionActionDialog.vue "weeklySubscriptionQuotaReset()" "bulk subscription resets use the weekly-only payload"
 
+# AG ink-and-zones interface (docs/fork/AG-IDENTITY-NAVIGATION.md, DESIGN.md)
+require_text frontend/src/main.ts "./styles/ag-system.css" "the AG zone, signal and spacing stylesheet loads after goblin.css"
+require_text frontend/src/components/layout/AppLayout.vue ':data-zone="zone"' "the layout publishes the page zone"
+require_text frontend/src/components/layout/AppSidebar.vue "@/navigation/zones" "the sidebar groups pages through the zone registry"
+require_text frontend/src/components/layout/AppHeader.vue 'data-testid="header-breadcrumb"' "the header shows the zone breadcrumb"
+require_text frontend/src/utils/chartTheme.ts "agSeriesColors(" "charts take the AG series inks"
+require_text frontend/src/main.ts "observeIconOnlyButtons()" "icon-only buttons are marked so they draw as squares"
+require_text frontend/src/styles/ag-system.css "--ag-control: 39px" "controls sit on the golden ladder"
+require_text frontend/src/main.ts "@fontsource-variable/noto-sans-sc" "Chinese text uses the self-hosted Noto Sans SC"
+require_text frontend/src/components/common/Toggle.vue "ag-switch-track" "switches use the golden track and knob"
+require_text frontend/src/components/user/dashboard/UserDashboardStats.vue 'data-testid="account-controls"' "the account page keeps one control row"
+require_text frontend/src/styles/ag-system.css "grid-auto-columns: minmax(0, 1fr)" "segments in a choice group share one width"
+require_text frontend/e2e/audit.ts "doubledRules" "every audited route fails on doubled borders"
+require_text frontend/src/styles/goblin.css "--ag-paper: #ffffff" "paper stays white; the Showa palette supplies accents only"
+require_text frontend/src/components/common/EmptyState.vue "ag-nodata" "empty boxes keep their height and show the shape of their data"
+require_text frontend/src/styles/ag-system.css "--ag-zone-observe: #6a4c93" "zone inks are the Showa palette accents"
+require_text frontend/src/utils/chartTheme.ts "ag-time-link" "charts on one time axis share gutters and a hover line"
+require_text frontend/src/views/admin/DashboardView.vue 'data-ag-time-group="admin-trends"' "the admin time charts read vertically"
+require_text frontend/src/views/admin/ops/OpsDashboard.vue 'data-ag-time-group="ops-trends"' "the ops time charts read vertically"
+require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue 'data-testid="ops-health-meter"' "the ops health score is a 0-100 bar read across"
+require_text frontend/src/styles/ag-system.css "--ag-good: #21978a" "the healthy end of the ops meters is the Showa palette teal"
+require_text frontend/src/styles/ag-system.css "--ag-warn: #c97704" "warnings are the Showa palette orange, deepened on white"
+require_text frontend/src/utils/chartTheme.ts "title: { ...cartesian.title, display: false }" "charts draw no axis titles"
+require_text frontend/e2e/audit.ts "glyphContrast(page)" "every audited route fails on a glyph that vanishes into what is behind it"
+require_text frontend/e2e/highlight-contrast.spec.ts "hoverEveryControl" "hovered and opened controls keep their arrows, icons and text"
+require_text frontend/src/styles/ag-system.css "ag-meter-tick[data-over='fill']" "a meter tick over the fill takes the paper colour"
+require_text frontend/src/components/common/RefreshButton.vue "ag-refresh-fuse" "one refresh button: a word, no frame, and a line that runs down to the next refresh"
+require_text frontend/src/views/user/DashboardView.vue "<RefreshButton" "the account page refreshes through the shared button"
+require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue "<RefreshButton" "the ops toolbar refreshes through the shared button"
+require_text frontend/src/views/admin/DashboardView.vue "<RefreshButton" "the admin chart toolbar refreshes through the shared button"
+require_text frontend/src/components/layout/AppHeader.vue "ag-header-divider" "the header has no boxes: one rule parts the tools from the account"
+require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue 'data-testid="ops-health-legend"' "the health bar colours only its reading and names its ranges in ink"
+require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue 'data-testid="ops-health-parts"' "the health score is broken down under its bar"
+require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "<UserDashboardRunway" "the balance card says how long the balance lasts"
+require_text frontend/src/views/user/DashboardView.vue "<UserDashboardSpendExplorer" "the account page shows where the money goes, by key, model or group"
+require_text frontend/src/components/keys/CcSwitchImportModal.vue 'class="ag-import-foot"' "an import failure stays in the dialog footer, above the button it disables"
+require_text frontend/src/components/keys/CcSwitchImportModal.vue "previewRole" "the import preview lists the Claude roles it hands over"
+if grep -qF '<VersionBadge' frontend/src/components/layout/AppSidebar.vue; then fail "the sidebar header carries no version badge or 'i' icon under the AG logo (owner, 6 December)"; else ok "the sidebar header carries no version badge or 'i' icon under the AG logo"; fi
+# Usage Town engine and backend (engine session, 6 December; ag-town-7).
+require_text backend/internal/town/service.go 'os.Getenv("TOWN_ENABLED")' "the town is off unless TOWN_ENABLED=true"
+require_text backend/migrations/903_fork_usage_town.sql "CREATE TABLE IF NOT EXISTS town_relations" "migration 903 only adds town tables"
+require_text backend/internal/town/http.go "sha256.Sum256(save)" "the town save's ETag is its own content, never shared between customers"
+require_text backend/internal/town/engine.go "--max-old-space-size" "the town engine's Node heap stays capped"
+require_text town/inkline/src/game/content/kinds/kind.ts "level === 2 ? kind.upgrade?.next : undefined" "no upgrade past the second, so cities can save"
+require_text frontend/public/town-viewer/NOTICE "Inkline" "the town viewer ships Inkline's NOTICE"
+require_text town/inkline/LICENSE "Apache License" "the vendored town code keeps its licence"
+# Usage Town pages (design session).
+require_text frontend/src/components/town/town.ts "town-viewer/viewer.js" "the town page loads its viewer from /town-viewer/, never a /town/ folder that would hide the page"
+require_text frontend/src/components/layout/AppSidebar.vue "const flagTown = () => townEnabled.value === true" "the 用量小镇 entry shows only while the town state says the town is on"
+require_text frontend/src/components/town/TownRegionMap.vue "t('town.region.yoursName'" "only the customer's own town is named as theirs on the region map"
+require_text frontend/src/views/user/TownView.vue "0.8, 'overview')" "the dashboard card always pictures the whole town"
+require_text frontend/src/components/town/TownViewer.vue 'data-testid="town-camera"' "the town camera controls are AG's own, inside the stage"
+require_text frontend/src/views/user/TownView.vue 'data-testid="town-message"' "the town page leads with its one message: keep using AG and your town grows"
+require_text frontend/src/components/town/town.ts "{ theme: 'dark' }" "dark pages draw the town at the viewer's dusk, never on AG's black paper"
+if grep -qF '¥' frontend/src/views/user/TownView.vue frontend/src/components/town/TownCard.vue frontend/src/i18n/locales/zh/town.ts frontend/src/i18n/locales/en/town.ts; then fail "the town shows no money: points, never yuan (owner, 5 December; 金库 dropped)"; else ok "the town shows no money: points, never yuan"; fi
+if [[ -e frontend/public/town ]]; then fail "frontend/public/town must not exist: it would be served instead of the /town page"; else ok "no public folder shadows the /town page"; fi
+require_text frontend/src/views/user/KeysView.vue "\${t('keys.importToCcSwitch')} · \${row.name}" "the import entry names the key it imports"
+require_text frontend/src/components/user/dashboard/core/UserDashboardBalanceWarning.vue "serviceNotices.policyTitle" "every account notice row has a title"
+require_text frontend/src/views/admin/DashboardView.vue "<AdminUserTrendPanel" "the admin dashboard lists many users beside their chart"
+require_text frontend/src/components/admin/dashboard/AdminQuickActions.vue "pickQuickActions(paletteEntries.value)" "quick actions reuse the sidebar gates"
+
 # Fork-owned source files of the features restored on 2026-11-04 (docs/fork/CUSTOMIZATIONS.md, sections 2-6).
 for f in deploy/production/retention.py deploy/production/tests/test_retention.py; do
 	if [[ -f "$f" ]]; then ok "present: $f"; else fail "fork-owned file present: $f"; fi
@@ -285,7 +346,24 @@ else
 		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
-		src/views/auth/__tests__/RegisterView.spec.ts); then
+		src/views/auth/__tests__/RegisterView.spec.ts \
+		src/navigation/__tests__/zones.spec.ts \
+		src/components/layout/__tests__/CommandPalette.spec.ts \
+		src/utils/__tests__/chartTheme.spec.ts \
+		src/utils/__tests__/iconOnlyButtons.spec.ts \
+		src/components/admin/dashboard/__tests__/userTrend.spec.ts \
+		src/components/admin/dashboard/__tests__/quickActions.spec.ts \
+		src/components/common/__tests__/RefreshButton.spec.ts \
+		src/views/admin/ops/components/__tests__/OpsMeter.spec.ts \
+		src/components/user/dashboard/core/__tests__/UserDashboardRunway.spec.ts \
+		src/components/user/dashboard/insights/__tests__/UserDashboardSpendExplorer.spec.ts \
+		src/components/keys/__tests__/CcSwitchImportModal.layout.spec.ts \
+		src/components/town/__tests__/town.spec.ts \
+		src/components/town/__tests__/TownSeal.spec.ts \
+		src/components/town/__tests__/TownRegionMap.spec.ts \
+		src/components/town/__tests__/TownCard.spec.ts \
+		src/views/user/__tests__/TownView.spec.ts \
+		src/components/user/dashboard/__tests__/UserDashboardBalanceWarning.layout.spec.ts); then
 		ok "frontend guard specs"
 	else
 		fail "frontend guard specs pass"

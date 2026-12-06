@@ -1,0 +1,100 @@
+import type { Page } from '@playwright/test'
+
+export interface DoubledRule { kind: string; outer: string; inner: string }
+
+/**
+ * Touching frames share one line (DESIGN.md "Layout"; owner, 5 December 2026: "whenever the edges of boxes converge,
+ * the thickness doubles"). Finds every place where two drawn edges sit within a few pixels of each other, so the
+ * line reads twice as thick: two framed boxes side by side or stacked, or a framed box flush inside a framed parent.
+ * Lines drawn by a spread box-shadow or a resting outline count as frames; focus rings do not.
+ */
+export async function doubledRules(page: Page): Promise<DoubledRule[]> {
+  return page.evaluate(() => {
+    const visible = (el: Element) => {
+      const rect = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && style.display !== 'contents'
+        // false inside a closed <details>, which keeps its content laid out with content-visibility: hidden
+        && ((el as Element & { checkVisibility?: (o: object) => boolean }).checkVisibility?.({ checkVisibilityCSS: true }) ?? true)
+    }
+    type Side = 'Top' | 'Right' | 'Bottom' | 'Left'
+    const drawn = (style: CSSStyleDeclaration, side: Side) => parseFloat(style.getPropertyValue(`border-${side.toLowerCase()}-width`)) >= 0.5
+      && !['none', 'hidden'].includes(style.getPropertyValue(`border-${side.toLowerCase()}-style`))
+      && !/rgba\([^)]*,\s*0\)$|transparent/.test(style.getPropertyValue(`border-${side.toLowerCase()}-color`))
+    const name = (el: Element) => {
+      const id = el.getAttribute('data-testid')
+      const classes = [...el.classList].filter(c => !c.includes(':')).slice(0, 3).join('.')
+      return `${el.tagName.toLowerCase()}${id ? `[${id}]` : ''}${classes ? `.${classes}` : ''}`
+    }
+    // An edge that a scrolling or clipping ancestor cuts off is not drawn, so it cannot double anything.
+    const clipOf = (el: Element) => {
+      const clip = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity }
+      for (let node = el.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+        const style = getComputedStyle(node)
+        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue
+        const rect = node.getBoundingClientRect()
+        if (style.overflowX !== 'visible') { clip.left = Math.max(clip.left, rect.left + parseFloat(style.borderLeftWidth)); clip.right = Math.min(clip.right, rect.right - parseFloat(style.borderRightWidth)) }
+        if (style.overflowY !== 'visible') { clip.top = Math.max(clip.top, rect.top + parseFloat(style.borderTopWidth)); clip.bottom = Math.min(clip.bottom, rect.bottom - parseFloat(style.borderBottomWidth)) }
+      }
+      return clip
+    }
+    // Lines only double within one layer: an open dropdown, dialog or tooltip floats over the page and covers what
+    // is under it, so its edges are never compared with the page's.
+    const layerOf = (el: Element) => {
+      for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+        const position = getComputedStyle(node).position
+        if (position === 'fixed' || (position === 'absolute' && node.matches('[role="dialog"], [role="listbox"], [role="tooltip"], [class*="dropdown"], [class*="popover"], [class*="portal"], [class*="tooltip"]'))) return node
+      }
+      return document.body
+    }
+    const collapsedTable = (el: Element) => { const table = el.closest('table'); return table && getComputedStyle(table).borderCollapse === 'collapse' ? table : null }
+    const boxes: { el: Element; rect: DOMRect; style: CSSStyleDeclaration; sides: Record<Side, boolean>; layer: Element }[] = []
+    for (const el of document.querySelectorAll('body *')) {
+      if (!visible(el)) continue
+      const style = getComputedStyle(el)
+      const ring = (/\b0px 0px 0px [1-3]px/.test(style.boxShadow) && !style.boxShadow.includes('inset'))
+        // Tailwind's outline-none is a transparent 2px outline: not a line.
+        || (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1 && !/rgba\([^)]*,\s*0\)$|transparent/.test(style.outlineColor) && !el.matches(':focus, :focus-visible'))
+      const rect = el.getBoundingClientRect()
+      const clip = clipOf(el)
+      const sides = {
+        Top: (drawn(style, 'Top') || ring) && rect.top >= clip.top - 0.5,
+        Right: (drawn(style, 'Right') || ring) && rect.right <= clip.right + 0.5,
+        Bottom: (drawn(style, 'Bottom') || ring) && rect.bottom <= clip.bottom + 0.5,
+        Left: (drawn(style, 'Left') || ring) && rect.left >= clip.left - 0.5,
+      }
+      if (sides.Top || sides.Right || sides.Bottom || sides.Left) boxes.push({ el, rect, style, sides, layer: layerOf(el) })
+    }
+    // Edges 0–3px apart read as one thick line; a 1px overlap (shared pixel) is the intended join.
+    const near = (a: number, b: number) => b - a >= -0.6 && b - a <= 3.4
+    const overlap = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) - Math.max(a0, b0)
+    const found = new Map<string, { kind: string; outer: string; inner: string }>()
+    const add = (kind: string, a: Element, b: Element) => { const item = { kind, outer: name(a), inner: name(b) }; found.set(`${item.kind}|${item.outer}|${item.inner}`, item) }
+    for (const a of boxes) {
+      for (const b of boxes) {
+        if (a === b || a.layer !== b.layer || a.el.contains(b.el) || b.el.contains(a.el)) continue
+        const table = collapsedTable(a.el)
+        if (table && table === collapsedTable(b.el)) continue
+        if (a.sides.Right && b.sides.Left && near(a.rect.right, b.rect.left) && overlap(a.rect.top, a.rect.bottom, b.rect.top, b.rect.bottom) > 2) add('side by side', a.el, b.el)
+        if (a.sides.Bottom && b.sides.Top && near(a.rect.bottom, b.rect.top) && overlap(a.rect.left, a.rect.right, b.rect.left, b.rect.right) > 2) add('stacked', a.el, b.el)
+      }
+    }
+    const byElement = new Map(boxes.map(box => [box.el, box]))
+    for (const child of boxes) {
+      let parent = child.el.parentElement
+      while (parent && parent !== document.body && !byElement.has(parent)) parent = parent.parentElement
+      const frame = parent ? byElement.get(parent) : undefined
+      if (!frame) continue
+      const inset: Record<Side, number> = {
+        Left: child.rect.left - (frame.rect.left + parseFloat(frame.style.borderLeftWidth)),
+        Right: (frame.rect.right - parseFloat(frame.style.borderRightWidth)) - child.rect.right,
+        Top: child.rect.top - (frame.rect.top + parseFloat(frame.style.borderTopWidth)),
+        Bottom: (frame.rect.bottom - parseFloat(frame.style.borderBottomWidth)) - child.rect.bottom,
+      }
+      for (const side of ['Left', 'Right', 'Top', 'Bottom'] as Side[]) {
+        if (child.sides[side] && frame.sides[side] && inset[side] >= -0.6 && inset[side] <= 3.4) add(`flush ${side.toLowerCase()}`, frame.el, child.el)
+      }
+    }
+    return [...found.values()]
+  })
+}

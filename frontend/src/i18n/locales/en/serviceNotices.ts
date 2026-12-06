@@ -12,7 +12,7 @@ export default {
     userDisabled: 'You have turned wallet fallback off. Subscription-funded requests stop when no eligible allowance remains. Review the switch in My subscriptions if you want to use wallet funds.',
     unknown: 'Wallet fallback permission is not confirmed. Review My subscriptions before relying on wallet funds.'
   },
-  manageOverflow: 'Review subscription and fallback settings', walletTitle: 'Recent wallet usage',
+  policyTitle: 'Allowance pools and balance fallback', manageOverflow: 'Review subscription and fallback settings', walletTitle: 'Recent wallet usage',
   walletCharge: 'A usage record charged {amount} to your wallet at {date} ({group}).',
   walletEvidenceNote: 'This confirms a wallet charge in the past 24 hours. The record does not identify whether it came from subscription fallback or a wallet-only request.',
   groupFallback: 'Group #{id}', viewUsage: 'Review usage and funding sources', plans: 'View subscription plans',

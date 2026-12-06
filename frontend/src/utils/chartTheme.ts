@@ -1,4 +1,5 @@
 import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type TooltipModel } from 'chart.js'
+import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
 
 const dashes = [[], [6, 4], [2, 3], [10, 3, 2, 3], [10, 3, 2, 3, 2, 3], [14, 4], [4, 3, 4, 8], [1, 3]]
 const tooltipElements = new Map<Chart, HTMLDivElement>()
@@ -21,11 +22,25 @@ function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipMod
   const title = document.createElement('strong')
   title.textContent = tooltip.title.join(' · ')
   element.appendChild(title)
-  for (const line of [...tooltip.beforeBody, ...tooltip.body.flatMap(b => [...b.before, ...b.lines, ...b.after]), ...tooltip.afterBody, ...tooltip.footer]) {
+  const addLine = (line: string, key?: unknown) => {
     const paragraph = document.createElement('p')
-    paragraph.textContent = line
-    element.appendChild(paragraph)
+    // Series rows carry a short line in the series colour (a key, never a filled box); patterns have no key.
+    if (typeof key === 'string' && key) {
+      const swatch = document.createElement('i')
+      swatch.className = 'ag-chart-tooltip-key'
+      swatch.style.setProperty('--ag-key', key)
+      paragraph.appendChild(swatch)
+    }
+    paragraph.appendChild(document.createTextNode(line))
+    element!.appendChild(paragraph)
   }
+  tooltip.beforeBody.forEach((line) => addLine(line))
+  tooltip.body.forEach((body, index) => {
+    body.before.forEach((line) => addLine(line))
+    body.lines.forEach((line) => addLine(line, tooltip.labelColors[index]?.borderColor))
+    body.after.forEach((line) => addLine(line))
+  })
+  for (const line of [...tooltip.afterBody, ...tooltip.footer]) addLine(line)
   element.hidden = false
   element.style.maxWidth = `${Math.min(440, window.innerWidth - 24)}px`
   const canvas = chart.canvas.getBoundingClientRect()
@@ -39,7 +54,7 @@ function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipMod
   element.style.top = `${Math.max(12, Math.min(preferredTop, window.innerHeight - bounds.height - 12))}px`
 }
 
-/** Pure paper/ink patterns distinguish areas without changing their values. */
+/** Patterns in the series ink distinguish areas without changing their values (the second channel). */
 function pattern(ink: string, paper: string, index: number): CanvasPattern | string {
   const tile = document.createElement('canvas')
   tile.width = tile.height = 8
@@ -62,22 +77,47 @@ function pattern(ink: string, paper: string, index: number): CanvasPattern | str
   return ctx.createPattern(tile, 'repeat') || ink
 }
 
+/**
+ * The page's zone ink for single-series charts (DESIGN.md: one series takes the zone ink on a
+ * zone page and plain ink on core pages).
+ */
+function zoneInk(chart: Chart, ink: string): string {
+  const host = chart.canvas?.closest?.('[data-zone]') as HTMLElement | null
+  if (!host || host.dataset.zone === 'core') return ink
+  return getComputedStyle(host).getPropertyValue('--ag-zone').trim() || ink
+}
+
+/** 'x' or 'y' for a cartesian scale option, from its axis, position or id. */
+function axisOf(id: string, scale: { axis?: string; position?: unknown }): 'x' | 'y' | 'r' {
+  if (scale.axis === 'x' || scale.axis === 'y' || scale.axis === 'r') return scale.axis
+  if (scale.position === 'left' || scale.position === 'right') return 'y'
+  if (scale.position === 'top' || scale.position === 'bottom') return 'x'
+  return id.startsWith('y') ? 'y' : id.startsWith('r') ? 'r' : 'x'
+}
+
 export function applyChartTheme(chart: Chart) {
   const styles = getComputedStyle(document.documentElement)
   const ink = styles.getPropertyValue('--ag-ink').trim() || '#000000'
   const paper = styles.getPropertyValue('--ag-paper').trim() || '#ffffff'
   const family = styles.getPropertyValue('--ag-font').trim() || 'Arial, sans-serif'
+  const palette = readAgChartPalette()
   const type = 'type' in chart.config ? chart.config.type : undefined
   const options = chart.config.options ||= {}
   options.color = ink
   options.font = { ...options.font, family, size: 12 }
-  for (const scale of Object.values(options.scales || {})) {
+  // Recessive grid (owner, 5 December): a faint line for the value axis only; the category axis draws no lines
+  // across the plot, so reading runs along the values rather than through a mesh.
+  const valueAxis = (options as { indexAxis?: string }).indexAxis === 'y' ? 'x' : 'y'
+  for (const [id, scale] of Object.entries(options.scales || {})) {
     if (!scale) continue
+    const axis = axisOf(id, scale as { axis?: string; position?: unknown })
     scale.ticks = { ...scale.ticks, color: ink, font: { family, size: 12 } }
-    scale.grid = { ...scale.grid, color: ink, lineWidth: .25 }
+    scale.grid = { ...scale.grid, color: palette.grid, lineWidth: 1, ...(axis !== 'r' && axis !== valueAxis ? { drawOnChartArea: false } : {}) }
     if (scale.type !== 'radialLinear') {
-      const axis = scale as unknown as CartesianScaleOptions
-      Object.assign(scale, { border: { ...axis.border, color: ink, dash: [2, 4] }, title: { ...axis.title, color: ink, font: { family, size: 12 } } })
+      const cartesian = scale as unknown as CartesianScaleOptions
+      // No axis titles (owner, 5 December: "轴标题 ... taking too much space"): a rotated title costs the plot a
+      // column at every width. The unit rides on the tick labels (¥, %, ms) or in the chart's heading and legend.
+      Object.assign(scale, { border: { ...cartesian.border, color: ink, dash: [] }, title: { ...cartesian.title, display: false } })
     }
   }
   const plugins = options.plugins ||= {}
@@ -89,29 +129,39 @@ export function applyChartTheme(chart: Chart) {
   {
     plugins.tooltip = { ...plugins.tooltip, enabled: false, external: externalTooltip, backgroundColor: ink, titleColor: paper, bodyColor: paper,
       footerColor: paper, borderColor: paper, borderWidth: 1, cornerRadius: 0,
-      titleFont: { family, size: 13 }, bodyFont: { family, size: 12 }, footerFont: { family, size: 12 } }
+      titleFont: { family, size: 12 }, bodyFont: { family, size: 12 }, footerFont: { family, size: 12 } }
   }
   if (plugins.title) plugins.title = { ...plugins.title, color: ink, font: { family, size: 14 } }
+  const datasets = chart.data.datasets
+  const single = datasets.length === 1
   chart.data.datasets.forEach((dataset, index) => {
     const kind = dataset.type || type
     // Mixed chart dataset styling; leave callbacks, labels and data untouched.
     const style = dataset as unknown as Record<string, unknown>
-    style.borderColor = ink
-    style.borderWidth = kind === 'line' ? 1.5 : 1
-    style.hoverBorderColor = ink
+    // A chart that encodes identity itself (agStyled, e.g. the multi-user activity chart) keeps its own strokes.
+    if (style.agStyled) return
+    const perItem = kind === 'doughnut' || kind === 'pie' || kind === 'polarArea'
+    // A dataset may opt into a signal (agTone: 'crit' | 'warn') when its values mean a problem.
+    const tone = style.agTone
+    const series = agSeriesColors(palette, Math.max(datasets.length, perItem ? dataset.data.length : 0, 4))
+    const colour = tone === 'crit' ? palette.crit : tone === 'warn' ? palette.warn : single && !perItem ? zoneInk(chart, ink) : series[index]!
+    style.borderColor = perItem ? paper : colour
+    style.borderWidth = kind === 'line' ? 2 : perItem ? 2 : 1
+    style.hoverBorderColor = perItem ? paper : colour
     if (kind === 'line') {
       style.backgroundColor = paper
       style.borderDash = dashes[index % dashes.length]
       style.pointBackgroundColor = paper
-      style.pointBorderColor = ink
+      style.pointBorderColor = colour
       style.pointStyle = ['circle', 'rect', 'triangle', 'cross'][index % 4]
       style.pointRadius = dataset.data.length === 1 ? 3 : 0
       style.pointHoverRadius = 4
       style.fill = false
       style.tension = .15
     } else {
-      const perItem = kind === 'doughnut' || kind === 'pie' || kind === 'polarArea'
-      style.backgroundColor = perItem ? dataset.data.map((_, i) => pattern(ink, paper, i)) : pattern(ink, paper, index)
+      style.backgroundColor = perItem
+        ? dataset.data.map((_, i) => (i < 4 ? series[i]! : pattern(series[i]!, paper, i)))
+        : pattern(colour, paper, single ? 0 : index)
       style.hoverBackgroundColor = style.backgroundColor
       style.borderRadius = 0
       style.borderSkipped = false
@@ -120,7 +170,7 @@ export function applyChartTheme(chart: Chart) {
 }
 
 const monochrome: Plugin = {
-  id: 'ag-monochrome',
+  id: 'ag-chart-theme',
   beforeInit: applyChartTheme,
   beforeUpdate: applyChartTheme,
   afterDestroy(chart) {
@@ -141,8 +191,115 @@ const monochrome: Plugin = {
   }
 }
 
+/**
+ * Linked time charts (owner, 5 December: charts that share a time axis read vertically, cross-referencing each
+ * other). Charts inside one `[data-ag-time-group]` element get the same axis gutters, so a bucket sits at the same x
+ * in every chart of the column, and hovering one chart marks that bucket in all of them: a dashed line, and the
+ * points at that bucket lit. The gutters come from `data-ag-time-gutter` (left) and `data-ag-time-gutter-right`.
+ */
+interface TimeGroup { charts: Set<Chart>; label: string | null }
+const timeGroups = new Map<string, TimeGroup>()
+const timeGroupListeners = new Map<string, Set<(label: string | null) => void>>()
+// Only charts along a time axis join a group; a doughnut in the same section is left alone.
+const timeGroupHost = (chart: Chart) => {
+  const type = 'type' in chart.config ? chart.config.type : undefined
+  return type === 'line' || type === 'bar' ? chart.canvas?.closest?.('[data-ag-time-group]') as HTMLElement | null : null
+}
+
+function setTimeGroupLabel(name: string, group: TimeGroup, label: string | null, source?: Chart) {
+  if (group.label === label) return
+  group.label = label
+  timeGroupListeners.get(name)?.forEach((listener) => listener(label))
+  for (const member of group.charts) {
+    // The hovered chart keeps its own hover state and tooltip; the others light the same bucket.
+    if (member === source) { member.draw(); continue }
+    const index = label === null ? -1 : (member.data.labels || []).findIndex((value) => String(value) === label)
+    const active = index < 0 ? [] : member.data.datasets
+      .map((_, datasetIndex) => ({ datasetIndex, index }))
+      .filter(({ datasetIndex }) => member.isDatasetVisible(datasetIndex) && member.data.datasets[datasetIndex]?.data[index] != null)
+    member.setActiveElements(active)
+    member.draw()
+  }
+}
+
+const timeLink: Plugin = {
+  id: 'ag-time-link',
+  beforeUpdate(chart) {
+    const host = timeGroupHost(chart)
+    if (!host) return
+    const left = Number(host.dataset.agTimeGutter || 56)
+    const right = Number(host.dataset.agTimeGutterRight || 0)
+    const options = chart.config.options ||= {}
+    let hasRight = false
+    for (const [id, scale] of Object.entries(options.scales || {})) {
+      if (!scale || axisOf(id, scale as { axis?: string; position?: unknown }) !== 'y' || (scale as { display?: unknown }).display === false) continue
+      const onRight = (scale as { position?: unknown }).position === 'right'
+      hasRight ||= onRight
+      Object.assign(scale, { afterFit: (axis: { width: number }) => { axis.width = onRight ? right : left } })
+    }
+    const layout = (options.layout ||= {}) as { padding?: unknown }
+    const padding = typeof layout.padding === 'object' && layout.padding ? layout.padding as Record<string, number> : { top: Number(layout.padding) || 0, bottom: Number(layout.padding) || 0 }
+    layout.padding = { ...padding, left: 0, right: hasRight ? 0 : right }
+  },
+  afterInit(chart) {
+    const name = timeGroupHost(chart)?.dataset.agTimeGroup
+    if (!name) return
+    const group = timeGroups.get(name) || { charts: new Set<Chart>(), label: null }
+    group.charts.add(chart)
+    timeGroups.set(name, group)
+  },
+  afterEvent(chart, args) {
+    const name = timeGroupHost(chart)?.dataset.agTimeGroup
+    const group = name ? timeGroups.get(name) : undefined
+    if (!group) return
+    const { event } = args
+    if (event.type === 'mouseout' || !args.inChartArea || event.x == null) { if (event.type === 'mouseout' || event.type === 'mousemove') setTimeGroupLabel(name!, group, null, chart); return }
+    if (event.type !== 'mousemove') return
+    const index = Math.round(Number(chart.scales.x?.getValueForPixel(event.x)))
+    const label = chart.data.labels?.[index]
+    setTimeGroupLabel(name!, group, label === undefined ? null : String(label), chart)
+  },
+  afterDatasetsDraw(chart) {
+    const name = timeGroupHost(chart)?.dataset.agTimeGroup
+    const group = name ? timeGroups.get(name) : undefined
+    if (!group || group.label === null) return
+    const index = (chart.data.labels || []).findIndex((value) => String(value) === group.label)
+    if (index < 0 || !chart.scales.x) return
+    const x = chart.scales.x.getPixelForValue(index)
+    const { ctx, chartArea } = chart
+    ctx.save()
+    ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--ag-ink').trim() || '#000000'
+    ctx.lineWidth = 1
+    ctx.setLineDash([3, 3])
+    ctx.beginPath(); ctx.moveTo(Math.round(x) + 0.5, chartArea.top); ctx.lineTo(Math.round(x) + 0.5, chartArea.bottom); ctx.stroke()
+    ctx.restore()
+  },
+  afterDestroy(chart) {
+    for (const [name, group] of timeGroups) {
+      if (!group.charts.delete(chart)) continue
+      if (!group.charts.size) timeGroups.delete(name)
+    }
+  },
+}
+
+/** Follow the bucket a time group marks (null when the pointer leaves); returns the unsubscribe. */
+export function onTimeGroupLabel(name: string, listener: (label: string | null) => void): () => void {
+  const listeners = timeGroupListeners.get(name) || new Set()
+  listeners.add(listener)
+  timeGroupListeners.set(name, listeners)
+  return () => {
+    listeners.delete(listener)
+    if (!listeners.size) timeGroupListeners.delete(name)
+  }
+}
+
+/** Test hook: the linked groups and the bucket each one marks. */
+export function timeGroupState(): Record<string, { charts: number; label: string | null }> {
+  return Object.fromEntries([...timeGroups].map(([name, group]) => [name, { charts: group.charts.size, label: group.label }]))
+}
+
 export function installChartTheme() {
-  Chart.register(Tooltip, monochrome)
+  Chart.register(Tooltip, monochrome, timeLink)
   Chart.defaults.plugins.tooltip.enabled = false
   Chart.defaults.plugins.tooltip.external = externalTooltip
   window.addEventListener('scroll', () => {

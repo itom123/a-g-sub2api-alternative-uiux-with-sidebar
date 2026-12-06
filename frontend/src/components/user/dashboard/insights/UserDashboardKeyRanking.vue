@@ -1,12 +1,12 @@
 <template>
-  <section class="card min-w-0 overflow-hidden p-4 xl:col-span-2" data-testid="account-key-ranking">
+  <section class="card account-card min-w-0 overflow-hidden" data-testid="account-key-ranking">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('accountInsights.keys.title') }}</h3>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <span v-if="unavailable" role="status" class="text-xs">{{ t('accountInsights.common.dataUnavailable') }}</span>
-        <button type="button" class="btn btn-secondary whitespace-normal px-2 py-1 text-xs" @click="emit('export-csv')">{{ t('accountInsights.csv.export') }}</button>
+        <button type="button" class="btn btn-secondary whitespace-nowrap px-2 py-1 text-xs" @click="emit('export-csv')">{{ t('accountInsights.csv.export') }}</button>
       </div>
     </div>
     <LoadingSpinner v-if="loading" class="mx-auto" />
@@ -33,7 +33,7 @@
             <td :data-label="t('accountInsights.keys.tokens')" class="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 px-2 py-2 text-right before:min-w-0 before:text-left before:font-medium before:text-gray-500 before:content-[attr(data-label)] dark:before:text-gray-400 xl:table-cell xl:before:content-none"><span class="min-w-0 break-words">{{ row.totalTokens ?? '—' }}</span></td>
             <td :data-label="t('accountInsights.keys.favouriteModel')" class="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 px-2 py-2 before:min-w-0 before:text-left before:font-medium before:text-gray-500 before:content-[attr(data-label)] dark:before:text-gray-400 xl:table-cell xl:before:content-none"><span class="min-w-0 break-words text-right xl:text-left">{{ row.favouriteModel || t('accountInsights.keys.noFavouriteModel') }}</span></td>
             <td :data-label="t('accountInsights.keys.lastUse')" class="grid min-w-0 grid-cols-[7rem_minmax(0,1fr)] items-start gap-3 px-2 py-2 before:min-w-0 before:text-left before:font-medium before:text-gray-500 before:content-[attr(data-label)] dark:before:text-gray-400 xl:table-cell xl:before:content-none"><span class="break-words text-right xl:text-left">{{ row.lastUsedAt ? formatDate(row.lastUsedAt) : t('accountInsights.keys.neverUsed') }}</span></td>
-            <td data-label="" class="flex min-w-0 justify-end px-2 py-2 xl:table-cell"><span v-if="row.deleted" class="text-xs">{{ t('accountInsights.keys.deleted') }}</span><button v-else type="button" class="btn btn-secondary whitespace-normal px-2 py-1 text-xs" @click="emit('select-key', row.apiKeyId)">{{ t('accountInsights.keys.openDetails') }}</button></td>
+            <td data-label="" class="flex min-w-0 justify-end px-2 py-2 xl:table-cell"><span v-if="row.deleted" class="text-xs">{{ t('accountInsights.keys.deleted') }}</span><button v-else type="button" class="btn btn-secondary whitespace-nowrap px-2 py-1 text-xs" @click="emit('select-key', row.apiKeyId)">{{ t('accountInsights.keys.openDetails') }}</button></td>
           </tr>
         </tbody>
       </table>
@@ -52,19 +52,26 @@ defineProps<{ rows: DashboardKeyUsageRow[]; loading: boolean; selectedKeyId: num
 const emit = defineEmits<{ 'select-key': [apiKeyId: number]; 'sort-change': [key: 'cost' | 'calls' | 'tokens' | 'favouriteModel' | 'lastUsedAt']; 'export-csv': [] }>()
 const { t } = useI18n()
 const columns = [
-  { key: 'name', label: t('accountInsights.keys.name'), width: '16%' },
+  { key: 'name', label: t('accountInsights.keys.name'), width: '14%' },
   { key: 'status', label: t('accountInsights.keys.status'), width: '9%' },
   { key: 'cost', label: t('accountInsights.keys.rangeCost'), width: '11%', numeric: true, sort: 'cost' as const },
   { key: 'lifetime', label: t('accountInsights.keys.lifetimeCost'), width: '11%', numeric: true },
   { key: 'calls', label: t('accountInsights.keys.calls'), width: '9%', numeric: true, sort: 'calls' as const },
-  { key: 'tokens', label: t('accountInsights.keys.tokens'), width: '10%', numeric: true, sort: 'tokens' as const },
-  { key: 'model', label: t('accountInsights.keys.favouriteModel'), width: '14%', sort: 'favouriteModel' as const },
-  { key: 'last', label: t('accountInsights.keys.lastUse'), width: '12%', sort: 'lastUsedAt' as const },
-  { key: 'open', label: '', width: '8%' },
+  { key: 'tokens', label: t('accountInsights.keys.tokens'), width: '9%', numeric: true, sort: 'tokens' as const },
+  { key: 'model', label: t('accountInsights.keys.favouriteModel'), width: '13%', sort: 'favouriteModel' as const },
+  { key: 'last', label: t('accountInsights.keys.lastUse'), width: '11%', sort: 'lastUsedAt' as const },
+  // Wide enough for the one-line action label in both languages from the 1280px table layout up.
+  { key: 'open', label: '', width: '13%' },
 ]
 const money = (value: number | null) => value === null ? '—' : `¥${cnyNumber(value)}`
 const formatDate = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 </script>
 <style scoped>
 th.text-right, th.text-right > button { text-align: right; }
+/* Below the table breakpoint each key is a ruled block across the card's full width, not a box inside the card. */
+@media (max-width: 1279px) {
+  tbody > tr { margin: 0 !important; padding: 15px 0 !important; border-width: 1px 0 0 !important; border-radius: 0 !important; }
+  tbody > tr:first-child { padding-top: 0 !important; border-top-width: 0 !important; }
+  tbody > tr > td { padding-left: 0 !important; padding-right: 0 !important; }
+}
 </style>

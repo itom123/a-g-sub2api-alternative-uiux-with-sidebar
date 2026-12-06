@@ -1,5 +1,5 @@
 <template>
-  <section class="card min-w-0 overflow-hidden p-4" data-testid="account-errors">
+  <section class="card account-card min-w-0 overflow-hidden" data-testid="account-errors">
     <div class="mb-4"><h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('accountInsights.errors.title') }}</h3></div>
     <LoadingSpinner v-if="loading" class="mx-auto" />
     <p v-else-if="unavailable" class="py-6 text-sm text-amber-700 dark:text-amber-300">{{ t('accountInsights.errors.unavailable') }}</p>

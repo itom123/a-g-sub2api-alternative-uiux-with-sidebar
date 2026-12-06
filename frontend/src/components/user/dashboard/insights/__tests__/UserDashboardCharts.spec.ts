@@ -49,12 +49,16 @@ describe('UserDashboardCharts', () => {
     expect(trends.find('[data-testid="account-spending-trend"]').exists()).toBe(true)
     expect(trends.get('[data-testid="token-trend"]').attributes('data-props')).toContain('"embedded":true')
     expect(trends.find('[data-testid="model-chart"]').exists()).toBe(false)
-    expect(trends.element.nextElementSibling?.getAttribute('data-testid')).toBe('model-chart')
+    // Golden section: the column beside the trends holds the model chart, then the group chart.
+    const side = trends.element.nextElementSibling as HTMLElement
+    expect(side.classList.contains('account-models')).toBe(true)
+    expect([...side.children].map((child) => child.getAttribute('data-testid'))).toEqual(['model-chart', 'group-chart'])
     wrapper.unmount()
   })
 
   it('assigns explicit dark-mode fills and borders to every group arc', () => {
     document.documentElement.classList.add('dark')
+    document.documentElement.style.setProperty('--ag-paper', '#000000')
     const dataset = { data: [10, 20, 30], backgroundColor: ['#000'], borderWidth: 0 } as any
     const canvas = document.createElement('canvas')
     const wrapper = document.createElement('div')
@@ -66,11 +70,14 @@ describe('UserDashboardCharts', () => {
     accountGroupContrastPlugin.beforeDatasetUpdate?.(chart, {} as any, {} as any)
     contextSpy.mockRestore()
     expect(dataset.backgroundColor).toHaveLength(3)
-    expect(dataset.backgroundColor[0]).toBe('#000000')
+    // Group arcs take the dark series inks with paper gaps between segments.
+    expect(dataset.backgroundColor[0]).toBe('#8a6cbb')
+    expect(dataset.backgroundColor[1]).toBe('#dc8227')
     expect(dataset.borderColor).toEqual(['#000000', '#000000', '#000000'])
     expect(dataset.borderWidth).toBe(2)
     wrapper.remove()
     document.documentElement.classList.remove('dark')
+    document.documentElement.style.removeProperty('--ag-paper')
   })
 
   it('uses USD fallback formatting when currency is unavailable', () => {
@@ -106,10 +113,13 @@ describe('UserDashboardCharts', () => {
     expect((line.props('data') as any).datasets[0].data).toEqual([1.5])
     const options = line.props('options') as any
     expect(options.plugins.tooltip.callbacks.label({ dataset: { label: 'Actual' }, raw: 1.5 })).toBe('Actual: ¥10.50')
-    expect(options.scales.y.title.text).toBe('CNY')
+    // No axis title: the currency rides on each tick.
+    expect(options.scales.y.title).toBeUndefined()
+    expect(options.scales.y.ticks.callback(1.5)).toBe('¥10.5')
     currencyRate.value = null
     await wrapper.vm.$nextTick()
-    expect((line.props('options') as any).scales.y.title.text).toBe('USD')
+    expect((line.props('options') as any).scales.y.ticks.callback(1.5)).toBe('$1.5')
+    expect((line.props('options') as any).scales.y.ticks.callback(2000)).toBe('$2.0K')
     await wrapper.get('[data-testid="account-trends"]').trigger('keydown', { key: 'Home' })
     expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('2026-10-01')
     expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('$1.5000')

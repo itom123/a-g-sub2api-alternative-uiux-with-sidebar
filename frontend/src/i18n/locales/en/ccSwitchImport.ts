@@ -10,6 +10,7 @@ export default {
   catalogNote: 'The catalog reflects this key’s group policy; it does not guarantee current upstream capacity. Eligibility is checked again before import.',
   roles: 'Claude model roles (optional)', rolesNote: 'Choose only models this key can access. An omitted role keeps the client’s default behavior; background tasks can use different roles.',
   inheritModel: 'Leave role unspecified', preview: 'Import preview', refresh: 'Refresh models', import: 'Open CC Switch',
+  previewProtocol: 'Application · protocol', previewEndpoint: 'Endpoint', previewRole: '{role} role', previewPending: 'Once the application, route and model are chosen, this lists the application, protocol, endpoint and model handed to CC Switch.',
   keyUnavailable: 'This key is inactive, expired, masked or has no verified group. Refresh the key before importing.',
   discoveryError: 'Could not verify the key’s models. Refresh to retry; automatic import stays disabled.',
   keyLookupError: 'Could not read this key from your account. Refresh the page or sign in again, then retry.',

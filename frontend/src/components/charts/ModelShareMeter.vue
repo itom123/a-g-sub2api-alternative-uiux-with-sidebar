@@ -4,6 +4,7 @@
       class="ag-share-fill"
       :data-positive="share > 0"
       :data-pattern="patternName"
+      :data-series="index % 8"
       :style="{ width: `${share}%` }"
     >
       <svg width="100%" height="100%" aria-hidden="true">

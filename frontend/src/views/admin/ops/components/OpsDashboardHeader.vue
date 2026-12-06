@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
@@ -6,6 +7,8 @@ import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
+import OpsMeter, { type MeterTone } from './OpsMeter.vue'
 import { adminAPI } from '@/api'
 import { opsAPI, type OpsDashboardOverview, type OpsMetricThresholds, type OpsRealtimeTrafficSummary } from '@/api/admin/ops'
 import type { OpsRequestDetailsPreset } from './OpsRequestDetailsModal.vue'
@@ -26,6 +29,8 @@ interface Props {
   thresholds?: OpsMetricThresholds | null // 阈值配置
   autoRefreshEnabled?: boolean
   autoRefreshCountdown?: number
+  /** The automatic interval, so the refresh button's line can show how much of it is left. */
+  autoRefreshIntervalSeconds?: number
   fullscreen?: boolean
   customStartTime?: string | null
   customEndTime?: string | null
@@ -272,6 +277,156 @@ function getThresholdColorClass(level: ThresholdLevel): string {
   }
 }
 
+// --- Meters: every reading is a horizontal bar on one scale (owner, 5 December 2026) ---
+
+function clampPercent(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.max(0, Math.min(100, value))
+}
+
+// A scale end rounded up to 1, 2, 2.5 or 5 times a power of ten, so its label reads as a plain number.
+function niceCeil(value: number): number {
+  if (!(value > 0)) return 1
+  const power = 10 ** Math.floor(Math.log10(value))
+  const step = [1, 2, 2.5, 5, 10].find((candidate) => candidate * power >= value - 1e-9) ?? 10
+  return step * power
+}
+
+const trimNumber = (value: number) => String(Number(value.toFixed(3)))
+const groupedNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const groupedRate = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const isFiniteNumber = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
+const formatMs = (value: number | null | undefined) => (isFiniteNumber(value) ? groupedNumber.format(Math.round(value)) : '—')
+// Rates keep one decimal below 100 (0.1 QPS matters); above it the decimal is noise and only widens the column.
+const formatRate = (value: number | null | undefined) => {
+  if (!isFiniteNumber(value)) return '—'
+  return Math.abs(value) >= 100 ? groupedNumber.format(Math.round(value)) : groupedRate.format(value)
+}
+// Some labels carry their own colon from the old "label: value" rows; captions above a value drop it.
+const bareLabel = (label: string) => label.replace(/[:：]\s*$/, '')
+
+// A threshold that is not configured leaves the bar in the neutral ink, never in the "good" colour.
+function toneOf(level: ThresholdLevel, configured: boolean): MeterTone {
+  if (!configured) return 'neutral'
+  if (level === 'critical') return 'crit'
+  if (level === 'warning') return 'warn'
+  return 'good'
+}
+
+interface GaugeState {
+  icon: 'exclamationTriangle' | 'xCircle'
+  label: string
+}
+
+interface Gauge {
+  value: number
+  tone: MeterTone
+  text: string
+  ticks: number[]
+  scale: Array<{ at: number; label: string }>
+  state: GaugeState | null
+}
+
+// Scale labels: both ends, and the threshold label at its tick. An end label that the threshold label would run
+// into gives way to it.
+function gaugeScale(start: string, end: string, tick: { at: number; label: string } | null) {
+  const marks = [{ at: 0, label: start }, { at: 100, label: end }].filter((mark) => tick == null || Math.abs(mark.at - tick.at) >= 18)
+  return tick == null ? marks : [...marks, tick].sort((a, b) => a.at - b.at)
+}
+
+// SLA: the scale starts at the highest of 99.9, 99, 95 and 90 that leaves both the reading and the target on it.
+const slaGauge = computed<Gauge>(() => {
+  const sla = slaPercent.value
+  const target = props.thresholds?.sla_percent_min ?? null
+  const low = Math.min(sla ?? 100, target ?? 100)
+  const floor = [99.9, 99, 95, 90].find((candidate) => candidate < low) ?? 0
+  const at = (value: number) => clampPercent(((value - floor) / (100 - floor)) * 100)
+  const tick = target == null ? null : { at: at(target), label: t('admin.ops.metricGauge.target', { value: `${trimNumber(target)}%` }) }
+  const tone: MeterTone = sla == null ? 'unknown' : toneOf(getSLAThresholdLevel(sla), target != null)
+  return {
+    value: sla == null ? 0 : at(sla),
+    tone,
+    text: sla == null ? '—' : `${sla.toFixed(3)}%`,
+    ticks: tick == null ? [] : [tick.at],
+    scale: gaugeScale(`${trimNumber(floor)}%`, '100%', tick),
+    state: gaugeState(tone, true)
+  }
+})
+
+// Error rates: the scale runs to twice the limit (the limit tick sits in the middle) or past the reading.
+function errorGauge(rate: number | null, limit: number | null | undefined, level: ThresholdLevel): Gauge {
+  const configured = limit != null && limit > 0
+  const reach = (rate ?? 0) * 1.25
+  const top = configured && reach <= limit * 2 ? limit * 2 : niceCeil(Math.max(configured ? limit * 2 : 1, reach))
+  const at = (value: number) => clampPercent((value / top) * 100)
+  const tick = configured ? { at: at(limit), label: t('admin.ops.metricGauge.limit', { value: `${trimNumber(limit)}%` }) } : null
+  const tone: MeterTone = rate == null ? 'unknown' : toneOf(level, configured)
+  return {
+    value: rate == null ? 0 : at(rate),
+    tone,
+    text: rate == null ? '—' : `${rate.toFixed(2)}%`,
+    ticks: tick == null ? [] : [tick.at],
+    scale: gaugeScale('0%', `${trimNumber(top)}%`, tick),
+    state: gaugeState(tone, false)
+  }
+}
+
+const requestErrorGauge = computed(() => errorGauge(errorRatePercent.value, props.thresholds?.request_error_rate_percent_max, getRequestErrorRateThresholdLevel(errorRatePercent.value)))
+const upstreamErrorGauge = computed(() => errorGauge(upstreamErrorRatePercent.value, props.thresholds?.upstream_error_rate_percent_max, getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent.value)))
+
+// A state word with its icon for a gauge that is near or past its threshold; nothing while it is within it.
+function gaugeState(tone: MeterTone, higherIsBetter: boolean): GaugeState | null {
+  if (tone === 'warn') return { icon: 'exclamationTriangle', label: t(higherIsBetter ? 'admin.ops.metricGauge.nearTarget' : 'admin.ops.metricGauge.nearLimit') }
+  if (tone === 'crit') return { icon: 'xCircle', label: t(higherIsBetter ? 'admin.ops.metricGauge.belowTarget' : 'admin.ops.metricGauge.overLimit') }
+  return null
+}
+
+interface LadderRow {
+  key: string
+  label: string
+  text: string
+  share: number
+  tone: MeterTone
+}
+
+interface Ladder {
+  rows: LadderRow[]
+  ticks: number[]
+}
+
+// Percentile ladders: one bar per percentile on one scale, so the tail reads as the bars grow. A limit within reach
+// (up to φ times the longest bar) shows as a tick; the scale runs a tenth past it, so the tick never sits on the frame.
+function buildLadder(
+  entries: Array<{ key: string; label: string; value: number | null | undefined; tone?: MeterTone }>,
+  format: (value: number | null | undefined) => string,
+  limit?: number | null
+): Ladder {
+  const values = entries.map((entry) => (isFiniteNumber(entry.value) ? entry.value : null))
+  const peak = Math.max(0, ...values.filter((value): value is number => value != null))
+  const limitShown = isFiniteNumber(limit) && limit > 0 && peak > 0 && limit <= peak * 1.618
+  const top = limitShown ? Math.max(peak, limit * 1.1) : peak
+  return {
+    rows: entries.map((entry, index) => {
+      const value = values[index]
+      return {
+        key: entry.key,
+        label: entry.label,
+        text: format(value),
+        share: value != null && top > 0 ? clampPercent((value / top) * 100) : 0,
+        tone: value == null ? 'unknown' : entry.tone ?? 'neutral'
+      }
+    }),
+    ticks: limitShown ? [Math.round(clampPercent((limit / top) * 100) * 10) / 10] : []
+  }
+}
+
+// TTFT rows take the warning or alert colour only when they pass the configured limit; others stay neutral.
+function ttftTone(value: number | null | undefined): MeterTone {
+  if (!isFiniteNumber(value) || props.thresholds?.ttft_p99_ms_max == null) return 'neutral'
+  const level = getTTFTThresholdLevel(value)
+  return level === 'critical' ? 'crit' : level === 'warning' ? 'warn' : 'neutral'
+}
+
 // --- Realtime / Overview labels ---
 
 const totalRequestsLabel = computed(() => formatNumber(overview.value?.request_count_total ?? 0))
@@ -360,34 +515,17 @@ const displayRealTimeTps = computed(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0
 })
 
-const realtimeQpsPeakLabel = computed(() => {
-  const v = realtimeTrafficSummary.value?.qps?.peak
-  return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '-'
-})
-const realtimeTpsPeakLabel = computed(() => {
-  const v = realtimeTrafficSummary.value?.tps?.peak
-  return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '-'
-})
-const realtimeQpsAvgLabel = computed(() => {
-  const v = realtimeTrafficSummary.value?.qps?.avg
-  return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '-'
-})
-const realtimeTpsAvgLabel = computed(() => {
-  const v = realtimeTrafficSummary.value?.tps?.avg
-  return typeof v === 'number' && Number.isFinite(v) ? v.toFixed(1) : '-'
+// Realtime traffic as a small table: QPS and TPS against now, peak and average for the chosen window.
+const realtimeRows = computed(() => {
+  const summary = realtimeTrafficSummary.value
+  return [
+    { key: 'qps', label: 'QPS', now: formatRate(displayRealTimeQps.value), peak: formatRate(summary?.qps?.peak), avg: formatRate(summary?.qps?.avg) },
+    { key: 'tps', label: bareLabel(t('admin.ops.tps')), now: formatRate(displayRealTimeTps.value), peak: formatRate(summary?.tps?.peak), avg: formatRate(summary?.tps?.avg) }
+  ]
 })
 
-const qpsAvgLabel = computed(() => {
-  const v = overview.value?.qps?.avg
-  if (typeof v !== 'number') return '-'
-  return v.toFixed(1)
-})
-
-const tpsAvgLabel = computed(() => {
-  const v = overview.value?.tps?.avg
-  if (typeof v !== 'number') return '-'
-  return v.toFixed(1)
-})
+const qpsAvgLabel = computed(() => formatRate(overview.value?.qps?.avg))
+const tpsAvgLabel = computed(() => formatRate(overview.value?.tps?.avg))
 
 const slaPercent = computed(() => {
   const v = overview.value?.sla
@@ -436,6 +574,33 @@ const gatewayOverheadLevel = computed<ThresholdLevel>(() => {
   return p90 != null && p90 > GATEWAY_OVERHEAD_P90_WARN_MS ? 'warning' : 'normal'
 })
 
+const durationLadder = computed(() => buildLadder([
+  { key: 'p50', label: 'P50', value: durationP50Ms.value },
+  { key: 'p90', label: 'P90', value: durationP90Ms.value },
+  { key: 'p95', label: 'P95', value: durationP95Ms.value },
+  { key: 'p99', label: 'P99', value: durationP99Ms.value }
+], formatMs))
+
+const ttftLimitMs = computed(() => props.thresholds?.ttft_p99_ms_max ?? null)
+const ttftLadder = computed(() => buildLadder([
+  { key: 'p50', label: 'P50', value: ttftP50Ms.value, tone: ttftTone(ttftP50Ms.value) },
+  { key: 'p90', label: 'P90', value: ttftP90Ms.value, tone: ttftTone(ttftP90Ms.value) },
+  { key: 'p95', label: 'P95', value: ttftP95Ms.value, tone: ttftTone(ttftP95Ms.value) },
+  { key: 'p99', label: 'P99', value: ttftP99Ms.value, tone: ttftTone(ttftP99Ms.value) }
+], formatMs, ttftLimitMs.value))
+const ttftHeadlineState = computed(() => gaugeState(ttftTone(ttftP99Ms.value), false))
+
+// Per-request output speed, slowest first: P5 and P10 are the slow tail, so they sit at the top of the ladder.
+const outputTpsLadder = computed(() => {
+  const tps = overview.value?.output_tps
+  return buildLadder([
+    { key: 'p5', label: 'P5', value: tps?.p5 },
+    { key: 'p10', label: 'P10', value: tps?.p10 },
+    { key: 'p50', label: 'P50', value: tps?.p50 },
+    { key: 'avg', label: 'Avg', value: tps?.avg }
+  ], (value) => (isFiniteNumber(value) ? value.toFixed(1) : '—'))
+})
+
 // --- Health Score & Diagnosis (primary) ---
 
 const isSystemIdle = computed(() => {
@@ -451,34 +616,139 @@ const healthScoreValue = computed<number | null>(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 })
 
-const healthScoreColor = 'var(--ag-ink)'
+// The score on one 0–100 bar read left to right (owner, 5 December 2026: "a colour-reflective health bar from 0 to
+// 100 … instead of reading a small square or a circle"). The bands match the backend's reading of the score and the
+// diagnosis below: under 60 is critical, under 90 needs attention.
+type HealthLevel = 'idle' | 'unknown' | 'good' | 'warn' | 'crit'
+const HEALTH_CRIT_BELOW = 60
+const HEALTH_WARN_BELOW = 90
+const healthTicks = [HEALTH_CRIT_BELOW, HEALTH_WARN_BELOW]
+const healthScale = [0, HEALTH_CRIT_BELOW, HEALTH_WARN_BELOW, 100].map((at) => ({ at, label: String(at) }))
+// What each range of the bar means, in words under its scale (owner, 5 December: the coloured strip that showed the
+// ranges leaked colour past the reading). Ink only; the range the score is in is bold. Only the fill is coloured.
+const healthRanges = computed(() => [
+  { level: 'crit' as const, label: t('admin.ops.healthMeter.critical'), span: `0–${HEALTH_CRIT_BELOW - 1}` },
+  { level: 'warn' as const, label: t('admin.ops.riskyStatus'), span: `${HEALTH_CRIT_BELOW}–${HEALTH_WARN_BELOW - 1}` },
+  { level: 'good' as const, label: t('admin.ops.healthyStatus'), span: `${HEALTH_WARN_BELOW}–100` }
+])
 
-const healthScoreClass = computed(() => {
-  if (isSystemIdle.value) return 'text-gray-400'
+const healthLevel = computed<HealthLevel>(() => {
+  if (isSystemIdle.value) return 'idle'
   const score = healthScoreValue.value
-  if (score == null) return 'text-gray-400'
-  if (score >= 90) return 'text-green-500'
-  if (score >= 60) return 'text-yellow-500'
-  return 'text-red-500'
+  if (score == null) return 'unknown'
+  if (score >= HEALTH_WARN_BELOW) return 'good'
+  if (score >= HEALTH_CRIT_BELOW) return 'warn'
+  return 'crit'
 })
 
-const circleSize = computed(() => props.fullscreen ? 140 : 100)
-const strokeWidth = computed(() => props.fullscreen ? 10 : 8)
-// Square health frame: the stroke is centred on the path, so inset by half its width.
-const ringPath = computed(() => {
-  const inset = strokeWidth.value / 2
-  const far = circleSize.value - inset
-  const mid = circleSize.value / 2
-  // Start at 12 o'clock and run clockwise so progress reads like a gauge.
-  return `M${mid} ${inset}H${far}V${far}H${inset}V${inset}Z`
+// Idle traffic scores 100 by design; the bar stays empty then rather than claiming full health.
+const healthHasScore = computed(() => healthLevel.value !== 'idle' && healthLevel.value !== 'unknown')
+const healthMeterValue = computed(() => (healthHasScore.value ? clampPercent(healthScoreValue.value ?? 0) : 0))
+const healthFigure = computed(() => (healthHasScore.value ? String(Math.round(healthMeterValue.value)) : '—'))
+const healthTone = computed<MeterTone>(() => {
+  switch (healthLevel.value) {
+    case 'good':
+    case 'warn':
+    case 'crit':
+      return healthLevel.value
+    default:
+      return 'unknown'
+  }
 })
-const ringPerimeter = computed(() => 4 * (circleSize.value - strokeWidth.value))
-const dashOffset = computed(() => {
-  if (isSystemIdle.value) return 0
-  if (healthScoreValue.value == null) return 0
-  const score = Math.max(0, Math.min(100, healthScoreValue.value))
-  return ringPerimeter.value - (score / 100) * ringPerimeter.value
+
+const healthStateLabel = computed(() => {
+  switch (healthLevel.value) {
+    case 'idle':
+      return t('admin.ops.idleStatus')
+    case 'unknown':
+      return t('admin.ops.healthMeter.unknown')
+    case 'good':
+      return t('admin.ops.healthyStatus')
+    case 'warn':
+      return t('admin.ops.riskyStatus')
+    default:
+      return t('admin.ops.healthMeter.critical')
+  }
 })
+
+// What the score is made of, under the bar (owner, 5 December: the space under the health bar was "too blank"). The
+// backend's own formula (backend/internal/service/ops_health_score.go), recomputed from the readings on this page:
+// business 70% (client-visible error rate, TTFT P90) and infrastructure 30% (storage 40%, CPU and memory 30%,
+// background jobs 30% of it). Each part is its own 0–100 score; the weight says how much of the total it carries.
+interface HealthPart {
+  key: 'errors' | 'ttft' | 'storage' | 'compute' | 'jobs'
+  label: string
+  weight: number
+  score: number
+  tone: MeterTone
+  detail: string
+}
+/** 100 at or below `good`, 0 at or beyond `bad`, linear between (the backend's shape for every part). */
+function partScore(value: number, good: number, bad: number): number {
+  if (value <= good) return 100
+  if (value >= bad) return 0
+  return ((bad - value) / (bad - good)) * 100
+}
+function partTone(score: number): MeterTone {
+  if (score >= HEALTH_WARN_BELOW) return 'good'
+  if (score >= HEALTH_CRIT_BELOW) return 'warn'
+  return 'crit'
+}
+const healthParts = computed<HealthPart[]>(() => {
+  const ov = overview.value
+  if (!ov || !healthHasScore.value) return []
+  const errorPct = clampPercent((ov.error_rate ?? 0) * 100)
+  const p90 = ov.ttft?.p90_ms
+  const sm = ov.system_metrics
+  const cpu = sm?.cpu_usage_percent
+  const mem = sm?.memory_usage_percent
+  const cpuScore = isFiniteNumber(cpu) ? partScore(cpu, 80, 100) : 100
+  const memScore = isFiniteNumber(mem) ? partScore(mem, 85, 100) : 100
+  const jobsTotal = jobHeartbeats.value.length
+  const storage = sm?.db_ok === false ? 0 : sm?.redis_ok === false ? 50 : 100
+  const parts: Array<Omit<HealthPart, 'tone'>> = [
+    { key: 'errors', label: t('admin.ops.healthParts.errors'), weight: 35, score: partScore(errorPct, 1, 10), detail: t('admin.ops.healthParts.errorRate', { value: `${trimNumber(errorPct)}%` }) },
+    {
+      key: 'ttft',
+      label: t('admin.ops.healthParts.ttft'),
+      weight: 35,
+      score: isFiniteNumber(p90) ? partScore(p90, 5000, 20000) : 100,
+      detail: isFiniteNumber(p90) ? t('admin.ops.healthParts.ttftP90', { value: `${formatMs(p90)} ms` }) : t('admin.ops.noData')
+    },
+    {
+      key: 'storage',
+      label: t('admin.ops.healthParts.storage'),
+      weight: 12,
+      score: storage,
+      detail: sm?.db_ok === false ? t('admin.ops.healthParts.dbDown') : sm?.redis_ok === false ? t('admin.ops.healthParts.redisDown') : t('admin.ops.healthParts.storageOk')
+    },
+    {
+      key: 'compute',
+      label: t('admin.ops.healthParts.compute'),
+      weight: 9,
+      score: (cpuScore + memScore) / 2,
+      detail: t('admin.ops.healthParts.computeDetail', { cpu: isFiniteNumber(cpu) ? `${cpu.toFixed(1)}%` : '—', mem: isFiniteNumber(mem) ? `${mem.toFixed(1)}%` : '—' })
+    },
+    {
+      key: 'jobs',
+      label: t('admin.ops.healthParts.jobs'),
+      weight: 9,
+      score: jobsTotal && jobsWarnCount.value ? (1 - jobsWarnCount.value / jobsTotal) * 100 : 100,
+      detail: jobsTotal ? t('admin.ops.healthParts.jobsDetail', { failed: jobsWarnCount.value, total: jobsTotal }) : t('admin.ops.noData')
+    }
+  ]
+  return parts.map((part) => ({ ...part, score: clampPercent(part.score), tone: partTone(part.score) }))
+})
+
+const HEALTH_ICONS = {
+  idle: 'infoCircle',
+  unknown: 'infoCircle',
+  good: 'checkCircle',
+  warn: 'exclamationTriangle',
+  crit: 'xCircle'
+} as const
+const healthIcon = computed(() => HEALTH_ICONS[healthLevel.value])
+const healthValueText = computed(() => `${healthFigure.value} / 100 · ${healthStateLabel.value}`)
 
 interface DiagnosisItem {
   type: 'critical' | 'warning' | 'info'
@@ -663,6 +933,45 @@ const diagnosisReport = computed<DiagnosisItem[]>(() => {
   return report
 })
 
+// Beside the bar: the first findings in priority order (the report lists resources first, the score itself last), so
+// the band says why the score is what it is; the full report with its actions opens below.
+// Four findings beside the score and its breakdown keep the two columns of the band about the same height.
+const DIAGNOSIS_SUMMARY_LIMIT = 4
+
+// With little to fix, the findings column says what to watch next: the readings closest to their configured limits,
+// as the share of the way there (SLA: the share of its error budget used). Only readings with a limit are ranked.
+interface WatchItem { key: string; label: string; text: string; used: number; tone: MeterTone }
+const watchNext = computed<WatchItem[]>(() => {
+  const thresholds = props.thresholds
+  const items: WatchItem[] = []
+  const add = (key: string, label: string, text: string, used: number) => {
+    if (!Number.isFinite(used)) return
+    items.push({ key, label, text, used: Math.max(0, used), tone: used >= 1 ? 'crit' : used >= 0.8 ? 'warn' : 'good' })
+  }
+  const sla = slaPercent.value
+  const target = thresholds?.sla_percent_min
+  if (sla != null && target != null && target < 100) add('sla', t('admin.ops.sla'), t('admin.ops.healthWatch.sla', { value: `${trimNumber(sla)}%`, target: `${trimNumber(target)}%` }), (100 - sla) / (100 - target))
+  const errors = errorRatePercent.value
+  const errorLimit = thresholds?.request_error_rate_percent_max
+  if (errors != null && errorLimit) add('errors', t('admin.ops.requestErrors'), t('admin.ops.healthWatch.errors', { value: `${trimNumber(errors)}%`, limit: `${trimNumber(errorLimit)}%` }), errors / errorLimit)
+  const upstream = upstreamErrorRatePercent.value
+  const upstreamLimit = thresholds?.upstream_error_rate_percent_max
+  if (upstream != null && upstreamLimit) add('upstream', t('admin.ops.upstreamErrors'), t('admin.ops.healthWatch.upstream', { value: `${trimNumber(upstream)}%`, limit: `${trimNumber(upstreamLimit)}%` }), upstream / upstreamLimit)
+  const p99 = overview.value?.ttft?.p99_ms
+  const ttftLimit = thresholds?.ttft_p99_ms_max
+  if (isFiniteNumber(p99) && ttftLimit) add('ttft', 'TTFT P99', t('admin.ops.healthWatch.ttft', { value: `${formatMs(p99)} ms`, limit: `${formatMs(ttftLimit)} ms` }), p99 / ttftLimit)
+  const cpu = overview.value?.system_metrics?.cpu_usage_percent
+  if (isFiniteNumber(cpu)) add('cpu', 'CPU', t('admin.ops.healthWatch.cpu', { value: `${cpu.toFixed(1)}%` }), cpu / 80)
+  const mem = overview.value?.system_metrics?.memory_usage_percent
+  if (isFiniteNumber(mem)) add('memory', t('admin.ops.memory'), t('admin.ops.healthWatch.memory', { value: `${mem.toFixed(1)}%` }), mem / 85)
+  return items.sort((a, b) => b.used - a.used)
+})
+const watchShown = computed(() => (diagnosisFindingCount.value >= 3 ? [] : watchNext.value.slice(0, Math.max(0, DIAGNOSIS_SUMMARY_LIMIT - diagnosisSummary.value.length + 2))))
+const diagnosisSummary = computed(() => diagnosisReport.value.slice(0, DIAGNOSIS_SUMMARY_LIMIT))
+const diagnosisMore = computed(() => Math.max(0, diagnosisReport.value.length - DIAGNOSIS_SUMMARY_LIMIT))
+const diagnosisFindingCount = computed(() => diagnosisReport.value.filter((item) => item.type !== 'info').length)
+const DIAGNOSIS_ICONS = { critical: 'xCircle', warning: 'exclamationTriangle', info: 'infoCircle' } as const
+
 // --- System health (secondary) ---
 
 function formatTimeShort(ts?: string | null): string {
@@ -677,25 +986,9 @@ const cpuPercentValue = computed<number | null>(() => {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
 })
 
-const cpuPercentClass = computed(() => {
-  const v = cpuPercentValue.value
-  if (v == null) return 'text-gray-900 dark:text-white'
-  if (v >= 95) return 'text-rose-600 dark:text-rose-400'
-  if (v >= 80) return 'text-yellow-600 dark:text-yellow-400'
-  return 'text-emerald-600 dark:text-emerald-400'
-})
-
 const memPercentValue = computed<number | null>(() => {
   const v = systemMetrics.value?.memory_usage_percent
   return typeof v === 'number' && Number.isFinite(v) ? v : null
-})
-
-const memPercentClass = computed(() => {
-  const v = memPercentValue.value
-  if (v == null) return 'text-gray-900 dark:text-white'
-  if (v >= 95) return 'text-rose-600 dark:text-rose-400'
-  if (v >= 85) return 'text-yellow-600 dark:text-yellow-400'
-  return 'text-emerald-600 dark:text-emerald-400'
 })
 
 const dbConnActiveValue = computed<number | null>(() => {
@@ -728,24 +1021,6 @@ const dbUsagePercent = computed<number | null>(() => {
   return Math.min(100, Math.max(0, (dbConnOpenValue.value / dbMaxOpenConnsValue.value) * 100))
 })
 
-const dbMiddleLabel = computed(() => {
-  if (systemMetrics.value?.db_ok === false) return 'FAIL'
-  if (dbUsagePercent.value != null) return `${dbUsagePercent.value.toFixed(0)}%`
-  if (systemMetrics.value?.db_ok === true) return t('admin.ops.ok')
-  return t('admin.ops.noData')
-})
-
-const dbMiddleClass = computed(() => {
-  if (systemMetrics.value?.db_ok === false) return 'text-rose-600 dark:text-rose-400'
-  if (dbUsagePercent.value != null) {
-    if (dbUsagePercent.value >= 90) return 'text-rose-600 dark:text-rose-400'
-    if (dbUsagePercent.value >= 70) return 'text-yellow-600 dark:text-yellow-400'
-    return 'text-emerald-600 dark:text-emerald-400'
-  }
-  if (systemMetrics.value?.db_ok === true) return 'text-emerald-600 dark:text-emerald-400'
-  return 'text-gray-900 dark:text-white'
-})
-
 const redisConnTotalValue = computed<number | null>(() => {
   const v = systemMetrics.value?.redis_conn_total
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -771,24 +1046,6 @@ const redisUsagePercent = computed<number | null>(() => {
   return Math.min(100, Math.max(0, (redisConnTotalValue.value / redisPoolSizeValue.value) * 100))
 })
 
-const redisMiddleLabel = computed(() => {
-  if (systemMetrics.value?.redis_ok === false) return 'FAIL'
-  if (redisUsagePercent.value != null) return `${redisUsagePercent.value.toFixed(0)}%`
-  if (systemMetrics.value?.redis_ok === true) return t('admin.ops.ok')
-  return t('admin.ops.noData')
-})
-
-const redisMiddleClass = computed(() => {
-  if (systemMetrics.value?.redis_ok === false) return 'text-rose-600 dark:text-rose-400'
-  if (redisUsagePercent.value != null) {
-    if (redisUsagePercent.value >= 90) return 'text-rose-600 dark:text-rose-400'
-    if (redisUsagePercent.value >= 70) return 'text-yellow-600 dark:text-yellow-400'
-    return 'text-emerald-600 dark:text-emerald-400'
-  }
-  if (systemMetrics.value?.redis_ok === true) return 'text-emerald-600 dark:text-emerald-400'
-  return 'text-gray-900 dark:text-white'
-})
-
 const goroutineCountValue = computed<number | null>(() => {
   const v = systemMetrics.value?.goroutine_count
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -805,43 +1062,7 @@ const goroutineStatus = computed<'ok' | 'warning' | 'critical' | 'unknown'>(() =
   return 'ok'
 })
 
-const goroutineStatusLabel = computed(() => {
-  switch (goroutineStatus.value) {
-    case 'ok':
-      return t('admin.ops.ok')
-    case 'warning':
-      return t('common.warning')
-    case 'critical':
-      return t('common.critical')
-    default:
-      return t('admin.ops.noData')
-  }
-})
-
-const goroutineStatusClass = computed(() => {
-  switch (goroutineStatus.value) {
-    case 'ok':
-      return 'text-emerald-600 dark:text-emerald-400'
-    case 'warning':
-      return 'text-yellow-600 dark:text-yellow-400'
-    case 'critical':
-      return 'text-rose-600 dark:text-rose-400'
-    default:
-      return 'text-gray-900 dark:text-white'
-  }
-})
-
 const jobHeartbeats = computed(() => overview.value?.job_heartbeats ?? [])
-
-const jobsStatus = computed<'ok' | 'warn' | 'unknown'>(() => {
-  const list = jobHeartbeats.value
-  if (!list.length) return 'unknown'
-  for (const hb of list) {
-    if (!hb) continue
-    if (hb.last_error_at && (!hb.last_success_at || hb.last_error_at > hb.last_success_at)) return 'warn'
-  }
-  return 'ok'
-})
 
 const jobsWarnCount = computed(() => {
   let warn = 0
@@ -852,26 +1073,126 @@ const jobsWarnCount = computed(() => {
   return warn
 })
 
-const jobsStatusLabel = computed(() => {
-  switch (jobsStatus.value) {
-    case 'ok':
-      return t('admin.ops.ok')
-    case 'warn':
-      return t('common.warning')
-    default:
-      return t('admin.ops.noData')
-  }
-})
+// The system rows that feed the infrastructure part of the score: one bar each on one scale, with the warning and
+// alert lines as ticks, the reading beside it and the detail on the right, so the bars line up and compare.
+function usageTone(value: number | null, warnAt: number, critAt: number): MeterTone {
+  if (value == null) return 'unknown'
+  if (value >= critAt) return 'crit'
+  if (value >= warnAt) return 'warn'
+  return 'good'
+}
 
-const jobsStatusClass = computed(() => {
-  switch (jobsStatus.value) {
-    case 'ok':
-      return 'text-emerald-600 dark:text-emerald-400'
-    case 'warn':
-      return 'text-yellow-600 dark:text-yellow-400'
-    default:
-      return 'text-gray-900 dark:text-white'
-  }
+function poolReading(ok: boolean | null | undefined, usage: number | null): { value: string; share: number; tone: MeterTone } {
+  if (ok === false) return { value: t('admin.ops.systemDown'), share: 100, tone: 'crit' }
+  if (usage != null) return { value: `${usage.toFixed(0)}%`, share: usage, tone: usageTone(usage, 70, 90) }
+  if (ok === true) return { value: t('admin.ops.ok'), share: 0, tone: 'good' }
+  return { value: t('admin.ops.noData'), share: 0, tone: 'unknown' }
+}
+
+const dash = (value: number | null | undefined) => (value == null ? '—' : String(value))
+const joinNote = (parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' · ')
+const GOROUTINE_SCALE = niceCeil(goroutinesCriticalThreshold * 1.25)
+
+interface SystemRow {
+  key: 'cpu' | 'memory' | 'db' | 'redis' | 'goroutines' | 'jobs'
+  label: string
+  help: string
+  value: string
+  share: number
+  tone: MeterTone
+  ticks: number[]
+  note: string
+}
+
+const STATE_ICONS = { warn: 'exclamationTriangle', crit: 'xCircle' } as const
+const stateIcon = (tone: MeterTone) => (tone === 'warn' || tone === 'crit' ? STATE_ICONS[tone] : null)
+
+const systemRows = computed(() => {
+  const sm = systemMetrics.value
+  const warnWord = t('common.warning')
+  const critWord = t('common.critical')
+  const cpu = cpuPercentValue.value
+  const mem = memPercentValue.value
+  const goroutines = goroutineCountValue.value
+  const goroutineTop = Math.max(GOROUTINE_SCALE, niceCeil((goroutines ?? 0) * 1.1))
+  const goroutineTone: MeterTone = goroutineStatus.value === 'ok' ? 'good' : goroutineStatus.value === 'warning' ? 'warn' : goroutineStatus.value === 'critical' ? 'crit' : 'unknown'
+  const jobsTotal = jobHeartbeats.value.length
+  const jobsOk = jobsTotal - jobsWarnCount.value
+  const rows: SystemRow[] = [
+    {
+      key: 'cpu',
+      label: 'CPU',
+      help: t('admin.ops.tooltips.cpu'),
+      value: cpu == null ? '—' : `${cpu.toFixed(1)}%`,
+      share: cpu ?? 0,
+      tone: usageTone(cpu, 80, 95),
+      ticks: [80, 95],
+      note: joinNote([`${warnWord} 80%`, `${critWord} 95%`])
+    },
+    {
+      key: 'memory',
+      label: t('admin.ops.memory'),
+      help: t('admin.ops.tooltips.memory'),
+      value: mem == null ? '—' : `${mem.toFixed(1)}%`,
+      share: mem ?? 0,
+      tone: usageTone(mem, 85, 95),
+      ticks: [85, 95],
+      note: sm?.memory_used_mb == null || sm?.memory_total_mb == null
+        ? '—'
+        : `${formatMemorySizeMB(sm.memory_used_mb)} / ${formatMemorySizeMB(sm.memory_total_mb)}`
+    },
+    {
+      key: 'db',
+      label: t('admin.ops.db'),
+      help: t('admin.ops.tooltips.db'),
+      ...poolReading(sm?.db_ok, dbUsagePercent.value),
+      ticks: [70, 90],
+      note: joinNote([
+        `${t('admin.ops.conns')} ${dash(dbConnOpenValue.value)} / ${dash(dbMaxOpenConnsValue.value)}`,
+        `${t('admin.ops.active')} ${dash(dbConnActiveValue.value)}`,
+        `${t('admin.ops.idle')} ${dash(dbConnIdleValue.value)}`,
+        dbConnWaitingValue.value != null && `${t('admin.ops.waiting')} ${dbConnWaitingValue.value}`
+      ])
+    },
+    {
+      key: 'redis',
+      label: 'Redis',
+      help: t('admin.ops.tooltips.redis'),
+      ...poolReading(sm?.redis_ok, redisUsagePercent.value),
+      ticks: [70, 90],
+      note: joinNote([
+        `${t('admin.ops.conns')} ${dash(redisConnTotalValue.value)} / ${dash(redisPoolSizeValue.value)}`,
+        redisConnActiveValue.value != null && `${t('admin.ops.active')} ${redisConnActiveValue.value}`,
+        redisConnIdleValue.value != null && `${t('admin.ops.idle')} ${redisConnIdleValue.value}`
+      ])
+    },
+    {
+      key: 'goroutines',
+      label: t('admin.ops.goroutines'),
+      help: t('admin.ops.tooltips.goroutines'),
+      value: goroutines == null ? '—' : groupedNumber.format(goroutines),
+      share: goroutines == null ? 0 : clampPercent((goroutines / goroutineTop) * 100),
+      tone: goroutineTone,
+      ticks: [goroutinesWarnThreshold, goroutinesCriticalThreshold].map((count) => clampPercent((count / goroutineTop) * 100)),
+      note: joinNote([
+        `${warnWord} ${groupedNumber.format(goroutinesWarnThreshold)}`,
+        `${critWord} ${groupedNumber.format(goroutinesCriticalThreshold)}`,
+        sm?.concurrency_queue_depth != null && `${t('admin.ops.queue')} ${sm.concurrency_queue_depth}`
+      ])
+    },
+    {
+      key: 'jobs',
+      label: t('admin.ops.jobs'),
+      help: t('admin.ops.tooltips.jobs'),
+      value: jobsTotal ? `${jobsOk} / ${jobsTotal}` : t('admin.ops.noData'),
+      share: jobsTotal ? (jobsOk / jobsTotal) * 100 : 0,
+      tone: !jobsTotal ? 'unknown' : jobsWarnCount.value ? 'warn' : 'good',
+      ticks: [],
+      note: joinNote([`${t('common.total')} ${jobsTotal}`, `${warnWord} ${jobsWarnCount.value}`])
+    }
+  ]
+  // A row past its warning or alert line also carries the icon, so its state never rests on colour alone.
+  return rows.map((row) => ({ ...row, icon: stateIcon(row.tone) }))
 })
 
 const showJobsDetails = ref(false)
@@ -945,16 +1266,14 @@ function handleToolbarRefresh() {
           @update:model-value="handleQueryModeChange"
         />
 
-        <button
+        <RefreshButton
           v-if="!props.fullscreen"
-          type="button"
-          class="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-500 transition-colors hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
+          :loading="loading"
           :disabled="loading"
-          :title="t('common.refresh')"
-          @click="handleToolbarRefresh"
-        >
-          <Icon name="refresh" size="sm" :class="{ 'animate-spin': loading }" />
-        </button>
+          :countdown="props.autoRefreshEnabled ? (props.autoRefreshCountdown ?? null) : null"
+          :interval="props.autoRefreshIntervalSeconds ?? null"
+          @refresh="handleToolbarRefresh"
+        />
 
         <div v-if="!props.fullscreen" class="mx-1 hidden h-4 w-[1px] bg-gray-200 dark:bg-dark-700 sm:block"></div>
 
@@ -995,142 +1314,76 @@ function handleToolbarRefresh() {
       </div>
     </div>
 
-    <div v-if="overview" class="ag-ops-header grid grid-cols-1 gap-4">
-      <!-- Left: Health + Realtime -->
-      <div :class="['ag-ops-health rounded-2xl bg-gray-50 dark:bg-dark-900 ', props.fullscreen ? 'p-6' : 'p-4']">
-        <div class="ag-ops-health-layout">
-          <!-- 1) Health Score -->
-          <div
-            class="ag-ops-score flex flex-col items-center justify-center py-2"
-          >
-            <button type="button" class="ag-ops-ring relative flex items-center justify-center" :aria-expanded="diagnosisOpen" aria-controls="ops-diagnosis" @click="diagnosisOpen = !diagnosisOpen">
-              <svg :width="circleSize" :height="circleSize" :viewBox="`0 0 ${circleSize} ${circleSize}`" class="ag-ops-ring-frame">
-                <path
-                  :d="ringPath"
-                  :stroke-width="strokeWidth"
-                  fill="none"
-                  class="ag-ops-ring-track"
-                  stroke="currentColor"
-                  stroke-linejoin="miter"
-                />
-                <path
-                  :d="ringPath"
-                  :stroke-width="strokeWidth"
-                  fill="none"
-                  :stroke="healthScoreColor"
-                  stroke-linecap="butt"
-                  stroke-linejoin="miter"
-                  :stroke-dasharray="ringPerimeter"
-                  :stroke-dashoffset="dashOffset"
-                  class="ag-ops-ring-progress transition-all duration-1000 ease-out"
-                />
-              </svg>
-
-              <div class="absolute flex flex-col items-center">
-                <span :class="[props.fullscreen ? 'text-5xl' : 'text-3xl', 'font-black', healthScoreClass]">
-                  {{ isSystemIdle ? t('admin.ops.idleStatus') : (overview.health_score ?? '--') }}
-                </span>
-                <span :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase tracking-wider text-gray-400']">{{ t('admin.ops.health') }}</span>
-              </div>
-            </button>
-
-            <div class="mt-4 text-center" v-if="!props.fullscreen">
-              <div class="flex items-center justify-center gap-1 text-xs font-medium text-gray-500">
+    <div v-if="overview" class="ag-ops-header" :data-fullscreen="props.fullscreen || undefined">
+      <!-- Health: the score on one 0–100 bar coloured by its state, and the findings that explain it beside it. -->
+      <section class="ag-ops-health" data-testid="ops-health" :data-level="healthLevel">
+        <div class="ag-health">
+          <div class="ag-health-main">
+            <div class="ag-ops-card-head">
+              <h3 class="ag-ops-card-title">
                 {{ t('admin.ops.healthCondition') }}
-                <HelpTooltip :content="t('admin.ops.healthHelp')" />
-              </div>
-              <div class="mt-1 text-xs font-bold" :class="healthScoreClass">
-                {{
-                  isSystemIdle
-                    ? t('admin.ops.idleStatus')
-                    : typeof overview.health_score === 'number' && overview.health_score >= 90
-                      ? t('admin.ops.healthyStatus')
-                      : t('admin.ops.riskyStatus')
-                }}
-              </div>
+                <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.healthHelp')" />
+              </h3>
             </div>
+            <p class="ag-health-figure">
+              <span class="ag-health-score" data-testid="ops-health-score">{{ healthFigure }}</span>
+              <span class="ag-health-outof">/ 100</span>
+              <span class="ag-ops-state" :data-tone="healthTone" data-testid="ops-health-state">
+                <Icon :name="healthIcon" size="sm" />
+                {{ healthStateLabel }}
+              </span>
+            </p>
+            <OpsMeter
+              size="lg"
+              :value="healthMeterValue"
+              :tone="healthTone"
+              :ticks="healthTicks"
+              :scale="healthScale"
+              :label="t('admin.ops.healthCondition')"
+              :value-text="healthValueText"
+              data-testid="ops-health-meter"
+            />
+            <p class="ag-health-legend" data-testid="ops-health-legend">
+              <span v-for="range in healthRanges" :key="range.level" :data-level="range.level" :data-current="range.level === healthLevel ? 'true' : undefined">{{ range.label }} {{ range.span }}</span>
+            </p>
+            <div v-if="healthParts.length" class="ag-health-parts" data-testid="ops-health-parts">
+              <p class="ag-ops-caption">{{ t('admin.ops.healthParts.title') }}</p>
+              <ul class="ag-health-part-list">
+                <li v-for="part in healthParts" :key="part.key" class="ag-health-part" :data-part="part.key" :data-tone="part.tone">
+                  <span class="ag-health-part-name">{{ part.label }}<small>{{ t('admin.ops.healthParts.weight', { weight: part.weight }) }}</small></span>
+                  <OpsMeter size="sm" :value="part.score" :tone="part.tone" :label="part.label" :value-text="`${Math.round(part.score)} / 100 · ${part.detail}`" />
+                  <strong class="ag-health-part-score">{{ Math.round(part.score) }}</strong>
+                  <span class="ag-health-part-detail">{{ part.detail }}</span>
+                </li>
+              </ul>
+              <p class="ag-ops-note">{{ t('admin.ops.healthParts.note') }}</p>
+            </div>
+            <p v-else class="ag-ops-note" data-testid="ops-health-parts-idle">{{ t('admin.ops.healthParts.idle') }}</p>
           </div>
-
-          <!-- 2) Realtime Traffic -->
-          <div class="ag-ops-realtime flex flex-col py-2">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <div class="relative flex h-3 w-3 shrink-0">
-                  <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-blue-400 opacity-75"></span>
-                  <span class="relative inline-flex h-3 w-3 rounded-full bg-blue-500"></span>
+          <div class="ag-health-findings">
+            <p class="ag-ops-caption">
+              {{ diagnosisFindingCount ? t('admin.ops.healthMeter.findings', { count: diagnosisFindingCount }) : t('admin.ops.diagnosis.title') }}
+            </p>
+            <ul class="ag-health-list">
+              <li v-for="(item, idx) in diagnosisSummary" :key="idx" class="ag-health-item" :data-type="item.type">
+                <Icon :name="DIAGNOSIS_ICONS[item.type]" size="sm" />
+                <div class="ag-health-item-copy">
+                  <p class="ag-health-item-message">{{ item.message }}</p>
+                  <p class="ag-health-item-impact">{{ item.impact }}</p>
+                  <p v-if="item.action" class="ag-health-item-action">{{ item.action }}</p>
                 </div>
-                <h3 class="text-xs font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.realtime.title') }}</h3>
-                <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.qps')" />
-              </div>
-
-              <!-- Time Window Selector -->
-              <div class="flex flex-wrap gap-1">
-                <button
-                  v-for="window in availableRealtimeWindows"
-                  :key="window"
-                  type="button"
-                  class="rounded px-1.5 py-0.5 text-[9px] font-bold transition-colors sm:px-2 sm:text-[10px]"
-                  :aria-pressed="realtimeWindow === window"
-                  :class="realtimeWindow === window
-                    ? 'bg-blue-500 text-white'
-                    : 'bg-gray-200 text-gray-600 hover:bg-gray-300 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600'"
-                  @click="realtimeWindow = window"
-                >
-                  {{ window }}
-                </button>
-              </div>
-            </div>
-
-            <div :class="['ag-ops-traffic-values', props.fullscreen ? 'gap-6' : 'gap-4']">
-              <!-- Row 1: Current -->
-              <div>
-                <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.current') }}</div>
-                <div class="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-2">
-                  <div class="flex items-baseline gap-1.5">
-                    <span :class="[props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white']">{{ displayRealTimeQps.toFixed(1) }}</span>
-                    <span :class="[props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold text-gray-500']">QPS</span>
-                  </div>
-                  <div class="flex items-baseline gap-1.5">
-                    <span :class="[props.fullscreen ? 'text-4xl' : 'text-xl sm:text-2xl', 'font-black text-gray-900 dark:text-white']">{{ displayRealTimeTps.toFixed(1) }}</span>
-                    <span :class="[props.fullscreen ? 'text-sm' : 'text-xs', 'font-bold text-gray-500']">{{ t('admin.ops.tps') }}</span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Row 2: Peak + Average -->
-              <div class="contents">
-                <!-- Peak -->
-                <div>
-                  <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.peak') }}</div>
-                  <div :class="[props.fullscreen ? 'text-base' : 'text-sm', 'mt-1 space-y-0.5 font-medium text-gray-600 dark:text-gray-400']">
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="font-black text-gray-900 dark:text-white">{{ realtimeQpsPeakLabel }}</span>
-                      <span class="text-xs">QPS</span>
-                    </div>
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="font-black text-gray-900 dark:text-white">{{ realtimeTpsPeakLabel }}</span>
-                      <span class="text-xs">{{ t('admin.ops.tps') }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Average -->
-                <div>
-                  <div :class="[props.fullscreen ? 'text-xs' : 'text-[10px]', 'font-bold uppercase text-gray-400']">{{ t('admin.ops.average') }}</div>
-                  <div :class="[props.fullscreen ? 'text-base' : 'text-sm', 'mt-1 space-y-0.5 font-medium text-gray-600 dark:text-gray-400']">
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="font-black text-gray-900 dark:text-white">{{ realtimeQpsAvgLabel }}</span>
-                      <span class="text-xs">QPS</span>
-                    </div>
-                    <div class="flex items-baseline gap-1.5">
-                      <span class="font-black text-gray-900 dark:text-white">{{ realtimeTpsAvgLabel }}</span>
-                      <span class="text-xs">{{ t('admin.ops.tps') }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-
+              </li>
+            </ul>
+            <p v-if="diagnosisMore" class="ag-ops-caption">{{ t('admin.ops.healthMeter.more', { count: diagnosisMore }) }}</p>
+            <div v-if="watchShown.length" class="ag-health-watch" data-testid="ops-health-watch">
+              <p class="ag-ops-caption">{{ t('admin.ops.healthWatch.title') }}</p>
+              <ul class="ag-health-watch-list">
+                <li v-for="item in watchShown" :key="item.key" class="ag-health-watch-item" :data-watch="item.key">
+                  <span class="ag-health-watch-text">{{ item.text }}</span>
+                  <OpsMeter size="sm" :value="Math.min(item.used, 1) * 100" :tone="item.tone" :label="item.label" :value-text="t('admin.ops.healthWatch.used', { share: `${Math.round(item.used * 100)}%` })" />
+                  <small class="ag-health-watch-used">{{ t('admin.ops.healthWatch.used', { share: `${Math.round(item.used * 100)}%` }) }}</small>
+                </li>
+              </ul>
             </div>
           </div>
         </div>
@@ -1165,17 +1418,17 @@ function handleToolbarRefresh() {
                 </div>
               </div>
         </details>
-      </div>
+      </section>
 
-      <!-- Right: 6 cards (3 cols x 2 rows) -->
-      <div class="ag-ops-metrics grid grid-cols-1 gap-4 sm:grid-cols-2  lg:grid-cols-3">
-        <!-- Card 1: Requests -->
-        <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-900" style="order: 1;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.requestsTitle') }}</span>
+      <!-- Metrics on the golden columns: volume and speed in the wide column (requests, then the duration, TTFT and
+           output-speed ladders, whose bars line up down the page); live traffic and reliability in the narrow one. -->
+      <div class="ag-ops-metrics" data-testid="ops-metrics">
+        <div class="ag-ops-card" data-ops-card="requests">
+          <div class="ag-ops-card-head">
+            <h3 class="ag-ops-card-title">
+              {{ t('admin.ops.requestsTitle') }}
               <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.totalRequests')" />
-            </div>
+            </h3>
             <button
               v-if="!props.fullscreen"
               class="ag-details-action" aria-haspopup="dialog"
@@ -1185,34 +1438,59 @@ function handleToolbarRefresh() {
               {{ t('admin.ops.requestDetails.details') }}
             </button>
           </div>
-          <div class="mt-2 space-y-2 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.requests') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ totalRequestsLabel }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.tokens') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ totalTokensLabel }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.avgQps') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ qpsAvgLabel }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.avgTps') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ tpsAvgLabel }}</span>
-            </div>
-          </div>
+          <dl class="ag-ops-figures" data-count="4">
+            <div><dt>{{ t('admin.ops.requests') }}</dt><dd>{{ totalRequestsLabel }}</dd></div>
+            <div><dt>{{ bareLabel(t('admin.ops.tokens')) }}</dt><dd>{{ totalTokensLabel }}</dd></div>
+            <div><dt>{{ t('admin.ops.avgQps') }}</dt><dd>{{ qpsAvgLabel }}</dd></div>
+            <div><dt>{{ t('admin.ops.avgTps') }}</dt><dd>{{ tpsAvgLabel }}</dd></div>
+          </dl>
         </div>
 
-        <!-- Card 2: SLA -->
-        <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-900" style="order: 2;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.sla') }}</span>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.sla')" />
-              <span class="h-1.5 w-1.5 rounded-full" :class="getSLAThresholdLevel(slaPercent) === 'critical' ? 'bg-red-500' : getSLAThresholdLevel(slaPercent) === 'warning' ? 'bg-yellow-500' : 'bg-green-500'"></span>
+        <div class="ag-ops-card" data-ops-card="realtime">
+          <div class="ag-ops-card-head">
+            <h3 class="ag-ops-card-title">
+              <span class="ag-live-mark" aria-hidden="true"></span>
+              {{ t('admin.ops.realtime.title') }}
+              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.qps')" />
+            </h3>
+            <div class="ag-segmented ag-segmented-sm" role="group" :aria-label="t('admin.ops.realtime.title')">
+              <button
+                v-for="window in availableRealtimeWindows"
+                :key="window"
+                type="button"
+                :aria-pressed="realtimeWindow === window"
+                @click="realtimeWindow = window"
+              >
+                {{ window }}
+              </button>
             </div>
+          </div>
+          <table class="ag-realtime" data-testid="ops-realtime">
+            <thead>
+              <tr>
+                <td></td>
+                <th scope="col">{{ t('admin.ops.current') }}</th>
+                <th scope="col">{{ t('admin.ops.peak') }}</th>
+                <th scope="col">{{ t('admin.ops.average') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in realtimeRows" :key="row.key">
+                <th scope="row">{{ row.label }}</th>
+                <td class="ag-realtime-now">{{ row.now }}</td>
+                <td>{{ row.peak }}</td>
+                <td>{{ row.avg }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="ag-ops-card" data-ops-card="sla">
+          <div class="ag-ops-card-head">
+            <h3 class="ag-ops-card-title">
+              {{ t('admin.ops.sla') }}
+              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.sla')" />
+            </h3>
             <button
               v-if="!props.fullscreen"
               class="ag-details-action" aria-haspopup="dialog"
@@ -1222,27 +1500,26 @@ function handleToolbarRefresh() {
               {{ t('admin.ops.requestDetails.details') }}
             </button>
           </div>
-          <div class="mt-2 text-3xl font-black" :class="getThresholdColorClass(getSLAThresholdLevel(slaPercent))">
-            {{ slaPercent == null ? '-' : `${slaPercent.toFixed(3)}%` }}
-          </div>
-          <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-700">
-            <div class="h-full transition-all" :class="getSLAThresholdLevel(slaPercent) === 'critical' ? 'bg-red-500' : getSLAThresholdLevel(slaPercent) === 'warning' ? 'bg-yellow-500' : 'bg-green-500'" :style="{ width: `${Math.max((slaPercent ?? 0) - 90, 0) * 10}%` }"></div>
-          </div>
-          <div class="mt-3 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.exceptions') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber((overview.request_count_sla ?? 0) - (overview.success_count ?? 0)) }}</span>
-            </div>
-          </div>
+          <p class="ag-ops-figure">
+            <span class="ag-ops-figure-value" data-testid="ops-sla-value">{{ slaGauge.text }}</span>
+            <span v-if="slaGauge.state" class="ag-ops-state" :data-tone="slaGauge.tone">
+              <Icon :name="slaGauge.state.icon" size="sm" />
+              {{ slaGauge.state.label }}
+            </span>
+          </p>
+          <OpsMeter :value="slaGauge.value" :tone="slaGauge.tone" :ticks="slaGauge.ticks" :scale="slaGauge.scale" :label="t('admin.ops.sla')" :value-text="slaGauge.text" />
+          <dl class="ag-ops-figures" data-count="2">
+            <div><dt>{{ t('admin.ops.exceptions') }}</dt><dd>{{ formatNumber((overview.request_count_sla ?? 0) - (overview.success_count ?? 0)) }}</dd></div>
+            <div><dt>{{ t('admin.ops.successCount') }}</dt><dd>{{ formatNumber(overview.success_count ?? 0) }}</dd></div>
+          </dl>
         </div>
 
-        <!-- Card 4: Request Duration -->
-        <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-900" style="order: 4;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.latencyDuration') }}</span>
+        <div class="ag-ops-card" data-ops-card="duration">
+          <div class="ag-ops-card-head">
+            <h3 class="ag-ops-card-title">
+              {{ t('admin.ops.latencyDuration') }}
               <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.latency')" />
-            </div>
+            </h3>
             <button
               v-if="!props.fullscreen"
               class="ag-details-action" aria-haspopup="dialog"
@@ -1252,48 +1529,52 @@ function handleToolbarRefresh() {
               {{ t('admin.ops.requestDetails.details') }}
             </button>
           </div>
-          <div class="mt-2 flex flex-wrap items-baseline gap-2">
-            <div class="text-3xl font-black text-gray-900 dark:text-white">
-              {{ durationP99Ms ?? '-' }}
-            </div>
-            <span class="text-xs font-bold text-gray-400">ms (P99)</span>
-          </div>
-          <div class="mt-3 grid grid-cols-1 gap-x-3 gap-y-1 text-xs 2xl:grid-cols-2">
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P95:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationP95Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P90:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationP90Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P50:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationP50Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">Avg:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationAvgMs ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">Max:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ durationMaxMs ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-          </div>
+          <p class="ag-ops-figure">
+            <span class="ag-ops-figure-value">{{ formatMs(durationP99Ms) }}</span>
+            <span class="ag-ops-figure-unit">ms · P99</span>
+          </p>
+          <ol class="ag-ladder" :aria-label="t('admin.ops.latencyDuration')">
+            <li v-for="row in durationLadder.rows" :key="row.key" class="ag-ladder-row">
+              <span class="ag-ladder-label">{{ row.label }}</span>
+              <OpsMeter decorative size="sm" :value="row.share" :tone="row.tone" :ticks="durationLadder.ticks" />
+              <span class="ag-ladder-value">{{ row.text }}</span>
+            </li>
+          </ol>
+          <p class="ag-ops-note">
+            Avg <strong>{{ formatMs(durationAvgMs) }}</strong> ms · Max <strong>{{ formatMs(durationMaxMs) }}</strong> ms
+          </p>
         </div>
 
-        <!-- Card 5: TTFT -->
-        <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-900" style="order: 5;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">TTFT</span>
+        <div class="ag-ops-card" data-ops-card="errors">
+          <div class="ag-ops-card-head">
+            <h3 class="ag-ops-card-title">
+              {{ t('admin.ops.requestErrors') }}
+              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.errors')" />
+            </h3>
+            <button v-if="!props.fullscreen" class="ag-details-action" aria-haspopup="dialog" type="button" @click="openErrorDetails('request')">
+              {{ t('admin.ops.requestDetails.details') }}
+            </button>
+          </div>
+          <p class="ag-ops-figure">
+            <span class="ag-ops-figure-value" data-testid="ops-error-rate">{{ requestErrorGauge.text }}</span>
+            <span v-if="requestErrorGauge.state" class="ag-ops-state" :data-tone="requestErrorGauge.tone">
+              <Icon :name="requestErrorGauge.state.icon" size="sm" />
+              {{ requestErrorGauge.state.label }}
+            </span>
+          </p>
+          <OpsMeter :value="requestErrorGauge.value" :tone="requestErrorGauge.tone" :ticks="requestErrorGauge.ticks" :scale="requestErrorGauge.scale" :label="t('admin.ops.requestErrors')" :value-text="requestErrorGauge.text" />
+          <dl class="ag-ops-figures" data-count="2">
+            <div><dt>{{ t('admin.ops.errorCount') }}</dt><dd>{{ formatNumber(overview.error_count_sla ?? 0) }}</dd></div>
+            <div><dt>{{ bareLabel(t('admin.ops.businessLimited')) }}</dt><dd>{{ formatNumber(overview.business_limited_count ?? 0) }}</dd></div>
+          </dl>
+        </div>
+
+        <div class="ag-ops-card" data-ops-card="ttft">
+          <div class="ag-ops-card-head">
+            <h3 class="ag-ops-card-title">
+              TTFT
               <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.ttft')" />
-            </div>
+            </h3>
             <button
               v-if="!props.fullscreen"
               class="ag-details-action" aria-haspopup="dialog"
@@ -1303,256 +1584,134 @@ function handleToolbarRefresh() {
               {{ t('admin.ops.requestDetails.details') }}
             </button>
           </div>
-          <div class="mt-2 flex flex-wrap items-baseline gap-2">
-            <div class="text-3xl font-black" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP99Ms))">
-              {{ ttftP99Ms ?? '-' }}
-            </div>
-            <span class="text-xs font-bold text-gray-400">ms (P99)</span>
-          </div>
-          <div class="mt-3 grid grid-cols-1 gap-x-3 gap-y-1 text-xs 2xl:grid-cols-2">
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P95:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP95Ms))">{{ ttftP95Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P90:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP90Ms))">{{ ttftP90Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">P50:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftP50Ms))">{{ ttftP50Ms ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">Avg:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftAvgMs))">{{ ttftAvgMs ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-            <div class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">Max:</span>
-              <span class="font-bold" :class="getThresholdColorClass(getTTFTThresholdLevel(ttftMaxMs))">{{ ttftMaxMs ?? '-' }}</span>
-              <span class="text-gray-400">ms</span>
-            </div>
-          </div>
-          <div
-            v-if="gatewayOverhead"
-            class="mt-2 space-y-1 border-t border-gray-200 pt-2 text-xs dark:border-dark-700"
-            data-testid="gateway-overhead"
-          >
-            <div class="flex flex-wrap items-baseline gap-1">
-              <span class="text-gray-500">{{ t('admin.ops.gatewayOverheadLabel') }}</span>
-              <span
-                class="font-bold"
-                :class="getThresholdColorClass(gatewayOverheadLevel)"
-                data-testid="gateway-overhead-p90"
-              >{{ gatewayOverheadP90Ms ?? '—' }}</span>
-              <span class="text-gray-400">ms</span>
-              <span class="text-gray-400" data-testid="gateway-overhead-scope">
-                ({{ t('admin.ops.gatewayOverheadScope', { minutes: gatewayOverhead.window_minutes }) }})
+          <!-- The gateway's own share of TTFT sits beside the figure (below it when the card is narrow), so the card
+               keeps the same height as the other ladders in the wide column. -->
+          <div class="ag-ops-figure-row">
+            <p class="ag-ops-figure">
+              <span class="ag-ops-figure-value">{{ formatMs(ttftP99Ms) }}</span>
+              <span class="ag-ops-figure-unit">ms · P99</span>
+              <span v-if="ttftHeadlineState" class="ag-ops-state" :data-tone="ttftTone(ttftP99Ms)">
+                <Icon :name="ttftHeadlineState.icon" size="sm" />
+                {{ ttftHeadlineState.label }}
               </span>
-            </div>
-            <div v-if="gatewayUploadP90Ms != null" class="flex flex-wrap items-baseline gap-1" data-testid="gateway-upload">
-              <span class="text-gray-500">{{ t('admin.ops.gatewayUploadLabel') }}</span>
-              <span class="font-bold text-gray-700 dark:text-gray-200" data-testid="gateway-upload-p90">{{ gatewayUploadP90Ms }}</span>
-              <span class="text-gray-400">ms</span>
-              <span class="text-gray-400">({{ t('admin.ops.gatewayUploadScope') }})</span>
+            </p>
+            <div
+              v-if="gatewayOverhead"
+              class="ag-ops-gateway"
+              data-testid="gateway-overhead"
+            >
+              <p class="ag-ops-pair">
+                <span>{{ bareLabel(t('admin.ops.gatewayOverheadLabel')) }}</span>
+                <strong
+                  :class="getThresholdColorClass(gatewayOverheadLevel)"
+                  :data-tone="gatewayOverheadLevel === 'warning' ? 'warn' : undefined"
+                  data-testid="gateway-overhead-p90"
+                >{{ gatewayOverheadP90Ms ?? '—' }}</strong>
+                <span>ms</span>
+                <span class="ag-ops-pair-scope" data-testid="gateway-overhead-scope">
+                  ({{ t('admin.ops.gatewayOverheadScope', { minutes: gatewayOverhead.window_minutes }) }})
+                </span>
+              </p>
+              <p v-if="gatewayUploadP90Ms != null" class="ag-ops-pair" data-testid="gateway-upload">
+                <span>{{ bareLabel(t('admin.ops.gatewayUploadLabel')) }}</span>
+                <strong data-testid="gateway-upload-p90">{{ gatewayUploadP90Ms }}</strong>
+                <span>ms</span>
+                <span class="ag-ops-pair-scope">({{ t('admin.ops.gatewayUploadScope') }})</span>
+              </p>
             </div>
           </div>
+          <ol class="ag-ladder" aria-label="TTFT">
+            <li v-for="row in ttftLadder.rows" :key="row.key" class="ag-ladder-row">
+              <span class="ag-ladder-label">{{ row.label }}</span>
+              <OpsMeter decorative size="sm" :value="row.share" :tone="row.tone" :ticks="ttftLadder.ticks" />
+              <span class="ag-ladder-value" :data-tone="row.tone">{{ row.text }}</span>
+            </li>
+          </ol>
+          <p class="ag-ops-note">
+            Avg <strong>{{ formatMs(ttftAvgMs) }}</strong> ms · Max <strong>{{ formatMs(ttftMaxMs) }}</strong> ms
+            <template v-if="ttftLimitMs != null"> · {{ t('admin.ops.metricGauge.limit', { value: `${formatMs(ttftLimitMs)} ms` }) }}</template>
+          </p>
         </div>
 
-        <!-- Card 3: Request Errors -->
-        <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-900" style="order: 3;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.requestErrors') }}</span>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.errors')" />
-            </div>
-            <button v-if="!props.fullscreen" class="ag-details-action" aria-haspopup="dialog" type="button" @click="openErrorDetails('request')">
-              {{ t('admin.ops.requestDetails.details') }}
-            </button>
-          </div>
-          <div class="mt-2 text-3xl font-black" :class="getThresholdColorClass(getRequestErrorRateThresholdLevel(errorRatePercent))">
-            {{ errorRatePercent == null ? '-' : `${errorRatePercent.toFixed(2)}%` }}
-          </div>
-          <div class="mt-3 space-y-1 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.errorCount') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber(overview.error_count_sla ?? 0) }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.businessLimited') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber(overview.business_limited_count ?? 0) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Card 6: Upstream Errors -->
-        <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-900" style="order: 6;">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1">
-              <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.upstreamErrors') }}</span>
+        <div class="ag-ops-card" data-ops-card="upstream">
+          <div class="ag-ops-card-head">
+            <h3 class="ag-ops-card-title">
+              {{ t('admin.ops.upstreamErrors') }}
               <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.upstreamErrors')" />
-            </div>
+            </h3>
             <button v-if="!props.fullscreen" class="ag-details-action" aria-haspopup="dialog" type="button" @click="openErrorDetails('upstream')">
               {{ t('admin.ops.requestDetails.details') }}
             </button>
           </div>
-          <div class="mt-2 text-3xl font-black" :class="getThresholdColorClass(getUpstreamErrorRateThresholdLevel(upstreamErrorRatePercent))">
-            {{ upstreamErrorRatePercent == null ? '-' : `${upstreamErrorRatePercent.toFixed(2)}%` }}
-          </div>
-          <div class="mt-3 space-y-1 text-xs">
-            <div class="flex justify-between">
-              <span class="text-gray-500">{{ t('admin.ops.errorCountExcl429529') }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber(overview.upstream_error_count_excl_429_529 ?? 0) }}</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-gray-500">429/529:</span>
-              <span class="font-bold text-gray-900 dark:text-white">{{ formatNumber((overview.upstream_429_count ?? 0) + (overview.upstream_529_count ?? 0)) }}</span>
-            </div>
-          </div>
+          <p class="ag-ops-figure">
+            <span class="ag-ops-figure-value" data-testid="ops-upstream-rate">{{ upstreamErrorGauge.text }}</span>
+            <span v-if="upstreamErrorGauge.state" class="ag-ops-state" :data-tone="upstreamErrorGauge.tone">
+              <Icon :name="upstreamErrorGauge.state.icon" size="sm" />
+              {{ upstreamErrorGauge.state.label }}
+            </span>
+          </p>
+          <OpsMeter :value="upstreamErrorGauge.value" :tone="upstreamErrorGauge.tone" :ticks="upstreamErrorGauge.ticks" :scale="upstreamErrorGauge.scale" :label="t('admin.ops.upstreamErrors')" :value-text="upstreamErrorGauge.text" />
+          <dl class="ag-ops-figures" data-count="2">
+            <div><dt>{{ t('admin.ops.errorCountExcl429529') }}</dt><dd>{{ formatNumber(overview.upstream_error_count_excl_429_529 ?? 0) }}</dd></div>
+            <div><dt>429/529</dt><dd>{{ formatNumber((overview.upstream_429_count ?? 0) + (overview.upstream_529_count ?? 0)) }}</dd></div>
+          </dl>
         </div>
 
         <!-- Per-request output speed, separate from system throughput. -->
-        <div class="ag-output-speed rounded-2xl bg-gray-50 p-4 dark:bg-dark-900 sm:col-span-2 lg:col-span-3" data-testid="output-tps-card" style="order: 7;">
-          <div class="flex items-center gap-1">
-            <span class="text-[10px] font-bold uppercase text-gray-400">{{ t('admin.ops.outputTps') }}</span>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.outputTps')" />
+        <div class="ag-ops-card" data-ops-card="output" data-testid="output-tps-card">
+          <div class="ag-ops-card-head">
+            <h3 class="ag-ops-card-title">
+              {{ t('admin.ops.outputTps') }}
+              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.outputTps')" />
+            </h3>
           </div>
-          <div class="mt-2 flex flex-wrap items-baseline gap-2">
-            <div class="text-3xl font-black text-gray-900 dark:text-white" data-testid="output-tps-p50">{{ overview.output_tps?.p50?.toFixed(1) ?? '—' }}</div>
-            <span class="text-xs font-bold text-gray-400">tok/s (P50)</span>
-          </div>
-          <div class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-            <div v-for="metric in ['p5', 'p10', 'avg'] as const" :key="metric" class="flex items-baseline gap-1 whitespace-nowrap">
-              <span class="text-gray-500">{{ metric === 'avg' ? 'Avg' : metric.toUpperCase() }}:</span>
-              <span class="font-bold text-gray-900 dark:text-white" :data-testid="`output-tps-${metric}`">{{ overview.output_tps?.[metric]?.toFixed(1) ?? '—' }}</span>
-              <span class="text-gray-400">tok/s</span>
-            </div>
-          </div>
-          <div class="mt-2 text-xs text-gray-500" data-testid="output-tps-samples">
+          <p class="ag-ops-figure">
+            <span class="ag-ops-figure-value" data-testid="output-tps-p50">{{ overview.output_tps?.p50?.toFixed(1) ?? '—' }}</span>
+            <span class="ag-ops-figure-unit">tok/s (P50)</span>
+          </p>
+          <ol class="ag-ladder" :aria-label="t('admin.ops.outputTps')">
+            <li v-for="row in outputTpsLadder.rows" :key="row.key" class="ag-ladder-row">
+              <span class="ag-ladder-label">{{ row.label }}</span>
+              <OpsMeter decorative size="sm" :value="row.share" :tone="row.tone" />
+              <span class="ag-ladder-value" :data-testid="row.key === 'p50' ? undefined : `output-tps-${row.key}`">{{ row.text }}</span>
+            </li>
+          </ol>
+          <p class="ag-ops-note" data-testid="output-tps-samples">
             {{ t('admin.ops.outputTpsSamples', { count: overview.output_tps == null ? '—' : formatNumber(overview.output_tps.sample_count) }) }}
-          </div>
+          </p>
         </div>
       </div>
-    </div>
 
-    <!-- Integrated: System health (cards) -->
-    <div v-if="overview" class="mt-2 border-t border-gray-100 pt-4 dark:border-dark-700">
-      <div class="ag-ops-system grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-        <!-- CPU -->
-        <div class="rounded-xl bg-gray-50 p-3 dark:bg-dark-900">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">CPU</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.cpu')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="cpuPercentClass">
-            {{ cpuPercentValue == null ? '-' : `${cpuPercentValue.toFixed(1)}%` }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('common.warning') }} 80% · {{ t('common.critical') }} 95%
-          </div>
+      <!-- System: the readings behind the infrastructure part of the score, one bar each on one scale. The bars sit in
+           the wide column and their detail in the narrow one, on the same column line as the cards above. -->
+      <section class="ag-ops-system" data-testid="ops-system">
+        <div class="ag-system-head">
+          <h3 class="ag-ops-card-title">{{ t('admin.ops.systemHealth') }}</h3>
         </div>
-
-        <!-- MEM -->
-        <div class="rounded-xl bg-gray-50 p-3 dark:bg-dark-900">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.memory') }}</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.memory')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="memPercentClass">
-            {{ memPercentValue == null ? '-' : `${memPercentValue.toFixed(1)}%` }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{
-              systemMetrics?.memory_used_mb == null || systemMetrics?.memory_total_mb == null
-                ? '-'
-                : `${formatMemorySizeMB(systemMetrics.memory_used_mb)} / ${formatMemorySizeMB(systemMetrics.memory_total_mb)}`
-            }}
-          </div>
-        </div>
-
-        <!-- DB -->
-        <div class="rounded-xl bg-gray-50 p-3 dark:bg-dark-900">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.db') }}</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.db')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="dbMiddleClass">
-            {{ dbMiddleLabel }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.conns') }} {{ dbConnOpenValue ?? '-' }} / {{ dbMaxOpenConnsValue ?? '-' }}
-            · {{ t('admin.ops.active') }} {{ dbConnActiveValue ?? '-' }}
-            · {{ t('admin.ops.idle') }} {{ dbConnIdleValue ?? '-' }}
-            <span v-if="dbConnWaitingValue != null"> · {{ t('admin.ops.waiting') }} {{ dbConnWaitingValue }} </span>
-          </div>
-        </div>
-
-        <!-- Redis -->
-        <div class="rounded-xl bg-gray-50 p-3 dark:bg-dark-900">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Redis</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.redis')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="redisMiddleClass">
-            {{ redisMiddleLabel }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.conns') }} {{ redisConnTotalValue ?? '-' }} / {{ redisPoolSizeValue ?? '-' }}
-            <span v-if="redisConnActiveValue != null"> · {{ t('admin.ops.active') }} {{ redisConnActiveValue }} </span>
-            <span v-if="redisConnIdleValue != null"> · {{ t('admin.ops.idle') }} {{ redisConnIdleValue }} </span>
-          </div>
-        </div>
-
-        <!-- Goroutines -->
-        <div class="rounded-xl bg-gray-50 p-3 dark:bg-dark-900">
-          <div class="flex items-center gap-1">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.goroutines') }}</div>
-            <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.goroutines')" />
-          </div>
-          <div class="mt-1 text-lg font-black" :class="goroutineStatusClass">
-            {{ goroutineStatusLabel }}
-          </div>
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('admin.ops.current') }} <span class="font-mono">{{ goroutineCountValue ?? '-' }}</span>
-            · {{ t('common.warning') }} <span class="font-mono">{{ goroutinesWarnThreshold }}</span>
-            · {{ t('common.critical') }} <span class="font-mono">{{ goroutinesCriticalThreshold }}</span>
-            <span v-if="systemMetrics?.concurrency_queue_depth != null">
-              · {{ t('admin.ops.queue') }} <span class="font-mono">{{ systemMetrics.concurrency_queue_depth }}</span>
+        <div v-for="row in systemRows" :key="row.key" class="ag-system-row" :data-system="row.key">
+          <div class="ag-system-main">
+            <span class="ag-system-label">
+              {{ row.label }}
+              <HelpTooltip v-if="!props.fullscreen" :content="row.help" />
+            </span>
+            <OpsMeter :value="row.share" :tone="row.tone" :ticks="row.ticks" :label="row.label" :value-text="row.value" />
+            <span class="ag-system-value" :data-tone="row.tone">
+              <Icon v-if="row.icon" :name="row.icon" size="sm" />
+              {{ row.value }}
             </span>
           </div>
-        </div>
-
-        <!-- Jobs -->
-        <div class="rounded-xl bg-gray-50 p-3 dark:bg-dark-900">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">{{ t('admin.ops.jobs') }}</div>
-              <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.jobs')" />
-            </div>
-            <button v-if="!props.fullscreen" class="ag-details-action" aria-haspopup="dialog" type="button" @click="openJobsDetails">
+          <div class="ag-system-note">
+            <span>{{ row.note }}</span>
+            <button v-if="row.key === 'jobs' && !props.fullscreen" class="ag-details-action" aria-haspopup="dialog" type="button" @click="openJobsDetails">
               {{ t('admin.ops.requestDetails.details') }}
             </button>
           </div>
-
-          <div class="mt-1 text-lg font-black" :class="jobsStatusClass">
-            {{ jobsStatusLabel }}
-          </div>
-
-          <div v-if="!props.fullscreen" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-            {{ t('common.total') }} <span class="font-mono">{{ jobHeartbeats.length }}</span>
-            · {{ t('common.warning') }} <span class="font-mono">{{ jobsWarnCount }}</span>
-          </div>
         </div>
-      </div>
+      </section>
     </div>
 
     <BaseDialog :show="showJobsDetails" :title="t('admin.ops.jobs')" width="wide" @close="showJobsDetails = false">
-      <div v-if="!jobHeartbeats.length" class="text-sm text-gray-500 dark:text-gray-400">
-        {{ t('admin.ops.noData') }}
-      </div>
+      <EmptyState v-if="!jobHeartbeats.length" compact :title="t('admin.ops.noData')" />
       <div v-else class="space-y-3">
         <div
           v-for="hb in jobHeartbeats"

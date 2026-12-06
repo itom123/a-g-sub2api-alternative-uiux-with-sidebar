@@ -8,8 +8,8 @@
       <template v-else>
       <p v-if="live.channelsError" role="alert">分组获取失败。{{ live.channelsUpdatedAt ? `保留上次数据（${live.channelsUpdatedAt}），请刷新重试。` : '请刷新重试或重新登录。' }}</p>
       <p v-if="live.loading && !live.channelsUpdatedAt">正在读取账户权限…</p>
-      <div v-else-if="!live.channels.length && !live.channelsError" class="ag-empty">当前账户没有可用渠道或分组权限。请联系管理员确认授权；<RouterLink to="/profile">查看账户信息</RouterLink>。</div>
-      <div v-else-if="!filtered.length && live.channels.length" class="ag-empty">没有符合搜索条件的分组。<button class="btn btn-secondary" @click="searchQuery = ''">清除搜索</button></div>
+      <EmptyState v-else-if="!live.channels.length && !live.channelsError" title="当前账户没有可用渠道或分组权限。" description="请联系管理员确认授权。"><template #action><RouterLink to="/profile" class="btn btn-secondary btn-sm">查看账户信息</RouterLink></template></EmptyState>
+      <EmptyState v-else-if="!filtered.length && live.channels.length" title="没有符合搜索条件的分组。"><template #action><button class="btn btn-secondary btn-sm" @click="searchQuery = ''">清除搜索</button></template></EmptyState>
       <section v-for="(channel, index) in filtered" :key="`${channel.name}:${index}`" class="ag-channel">
         <header><h2>{{ channel.name }}</h2><p>{{ channel.description || '暂无任务说明' }}</p></header>
         <div v-for="section in channel.platforms" :key="section.platform" class="ag-channel-section">
@@ -17,7 +17,7 @@
           <div class="ag-channel-groups"><div v-for="group in section.groups" :key="group.id"><strong>{{ groupDisplayName(group.name, group.platform) }}</strong><span>适用倍率 {{ live.rates[group.id] ?? group.rate_multiplier }}×{{ live.rates[group.id] != null ? '（个人倍率）' : '' }}</span><span v-if="group.peak_rate_enabled">高峰 {{ formatPeakRateWindow(group, serverTimezoneLabel(app.cachedPublicSettings?.server_utc_offset)) }} · {{ group.peak_rate_multiplier }}×</span><RouterLink :to="{ path: '/model-plaza', query: { group: group.id } }">查看本组完整计价</RouterLink></div></div>
           <p class="ag-note">模型单价可点击或聚焦名称查看；该单价尚未乘分组／个人倍率。实付、分时及长上下文规则以模型广场为准。</p>
           <div v-if="section.supported_models.length" class="ag-channel-models"><article v-for="model in section.supported_models.filter(m => m.name !== '__other__')" :key="`${model.platform}:${model.name}`"><SupportedModelChip :model="model" pricing-key-prefix="availableChannels.pricing" no-pricing-label="暂未提供定价" :show-platform="false" :platform-hint="section.platform" /><ModelHealth :platform="model.platform || section.platform" :model="model.name" /><RouterLink :to="{ path: '/monitor', query: { platform: model.platform || section.platform, model: model.name } }">查看此模型观测</RouterLink></article></div>
-          <div v-else class="ag-empty">此渠道尚未配置可用模型。请联系管理员补充模型映射。</div>
+          <EmptyState v-else compact title="此渠道尚未配置可用模型。" description="请联系管理员补充模型映射。" />
         </div>
       </section>
       </template>
@@ -26,6 +26,7 @@
   </AppLayout>
 </template>
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { groupDisplayName } from '@/utils/groupDisplayName'
 import { computed, ref } from 'vue'
 import ConfiguredChannels from '@/components/channels/ConfiguredChannels.vue'

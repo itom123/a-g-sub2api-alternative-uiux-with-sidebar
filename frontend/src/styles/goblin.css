@@ -1,5 +1,7 @@
 @font-face { font-family: Jost; src: url('/fonts/jost-latin.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
-/* A.G. design roles: only paper and ink, including legacy shared controls. */
+/* A.G. design roles: paper and ink, including legacy shared controls. Paper is white and ink black, swapped in dark
+   mode. The 1960s Showa palette (ag-system.css) supplies accents only, never the background (owner, 5 December 2026:
+   "the basic background color however should stay either black or white"). */
 :root {
   --ag-paper: #ffffff;
   --ag-paper-rgb: 255 255 255;
@@ -9,7 +11,9 @@
   --ag-rule: var(--ag-ink);
   --ag-action: var(--ag-ink);
   --ag-action-text: var(--ag-paper);
-  --ag-font: Futura, Jost, 'Century Gothic', MiSans, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif;
+  /* One family: Futura (Jost, self-hosted, where Futura is not installed) for Latin and numbers; Noto Sans SC,
+     self-hosted, for Chinese, so every visitor sees the same sharp glyphs. No monospace anywhere. */
+  --ag-font: Futura, Jost, 'Noto Sans SC Variable', 'Century Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif;
 }
 html { scrollbar-gutter: stable; color-scheme: light; scroll-behavior: auto; }
 html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-ink-rgb: 255 255 255; color-scheme: dark; }
@@ -29,7 +33,9 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body :is(.btn-secondary, .btn-ghost, .input, .select-trigger, .filter-dropdown) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
 /* Native fields also appear without utility classes, including teleported options. */
 :root body :is(input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"])), textarea, select, option, optgroup) { background: var(--ag-paper); color: var(--ag-ink) !important; }
-:root body :is(.badge, [class*="badge-"]) { border: 1px solid var(--ag-rule); background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
+/* [class*="badge-"] also matches .ag-badge-label, the separator inside a group badge; framing it drew a box inside
+   the badge (owner, 5 December: touching frames never double). :where() keeps the specificity unchanged. */
+:root body :is(.badge, [class*="badge-"]):where(:not(.ag-badge-label)) { border: 1px solid var(--ag-rule); background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
 /* Tinted pills (a small rounded span with a pale background) are badges too: the tint becomes paper, so the same
    1px rule keeps their box visible and lines them up with other values by their edge, not by invisible padding. */
 :root body span:is([class~="rounded"], [class~="rounded-md"], [class~="rounded-full"])[class*="px-"]:is([class*="py-0.5"], [class*="py-px"], [class*="py-1"]):is([class^="bg-"], [class*=" bg-"]):is([class*="-50 "], [class*="-100"], [class*="-200"]) { border: 1px solid var(--ag-rule); }
@@ -83,12 +89,11 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .spinner { border-radius: 50% !important; border-right-color: transparent !important; }
 :root body .ag-theme-toggle { width: 40px; height: 40px; min-width: 40px; flex-shrink: 0; padding: 0; gap: 0; justify-content: center; }
 .ag-theme-toggle svg { width: 20px; height: 20px; flex-shrink: 0; }
-:root body .ag-brand-image { background: #ffffff; }
+:root body .ag-brand-image { background: var(--ag-paper); }
 :root body .ag-details-action { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px; border: 1px solid var(--ag-rule); padding: 4px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; text-decoration: none; }
 :root body .ag-ops-health { align-self: start; border: 1px solid var(--ag-rule); }
 :root body .ag-ops-metrics > div, :root body .ag-ops-system > div { border: 1px solid var(--ag-rule); min-width: 0; }
 :root body .ag-ops-header :is(.text-\[9px\], .text-\[10px\]) { font-size: 12px; line-height: 1.5; letter-spacing: 0; }
-:root body .ag-ops-ring-track { stroke: var(--ag-ink); opacity: .25; }
 :root body .ag-ops-header svg [stroke]:not([stroke="none"]):not([stroke="currentColor"]) { stroke: var(--ag-ink); }
 :root body .ag-ops-header svg [fill]:not([fill="none"]):not([fill="transparent"]):not([fill="currentColor"]) { fill: var(--ag-ink); }
 :root body .page-title { font-size: clamp(26px, 3vw, 32px); line-height: 1.2; }
@@ -168,11 +173,6 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .chip-tinted-active { color: var(--ag-paper) !important; background: var(--ag-ink) !important; }
 :root body .chip-tinted-active * { color: inherit !important; }
 :root body [class~="h-full"]:is([class~="bg-green-500"], [class~="bg-red-500"], [class~="bg-amber-500"], [class~="bg-blue-500"]) { background: var(--ag-ink) !important; }
-:root body .ag-output-speed { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px 24px; }
-@media (min-width: 640px) {
-  :root body .ag-output-speed { grid-template-columns: minmax(0,1fr) minmax(0,2fr); }
-  .ag-output-speed > :first-child, .ag-output-speed > :last-child { grid-column: 1 / -1; }
-}
 /* Square switch thumbs retain a visible on/off position in both themes. */
 :root body [role="switch"] > span { background: var(--ag-ink) !important; border: 1px solid var(--ag-ink); }
 :root body [role="switch"][aria-checked="true"] > span { background: var(--ag-paper) !important; border-color: var(--ag-paper) !important; }
@@ -257,9 +257,6 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 .ag-chart-tooltip strong { display: block; margin-bottom: 6px; }
 .ag-chart-tooltip p { margin: 0; }
 .ag-help-tooltip { max-height: calc(100dvh - 16px); overflow: auto; }
-.ag-ops-health-layout { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 24px; align-items: center; }
-.ag-ops-score { min-width: 0; border-right: 1px solid var(--ag-rule); padding-right: 24px; }
-.ag-ops-traffic-values { display: grid; grid-template-columns: repeat(3, minmax(0, 240px)); gap: 24px; }
 .ag-ops-diagnosis { border-top: 1px solid var(--ag-rule); margin-top: 16px; padding-top: 12px; }
 .ag-ops-diagnosis summary { cursor: pointer; font-size: 13px; }
 .ag-ops-diagnosis > div { padding: 16px 0; }
@@ -280,7 +277,6 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .ag-priority:is(:hover, :focus-within, .ag-priority-active) .ag-priority-step:disabled { opacity: .55 !important; }
 @media (hover: none) { :root body .ag-priority-step:disabled { opacity: .55 !important; } }
 :root body .model-icon-fallback { background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
-@media (max-width: 700px) { .ag-ops-health-layout { grid-template-columns: 1fr; gap: 16px; } .ag-ops-score { border-right: 0; border-bottom: 1px solid var(--ag-rule); padding: 0 0 16px; } .ag-ops-traffic-values { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
 /* Dense data remains readable as the content area expands with the viewport. */
 :root body main .text-xs, :root body .plaza-pricing-table .text-xs { font-size: 13px; line-height: 1.5; }
 

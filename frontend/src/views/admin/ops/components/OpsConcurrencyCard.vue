@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -379,12 +380,7 @@ watch(
     </div>
 
     <!-- 禁用状态 -->
-    <div
-      v-if="!realtimeEnabled"
-      class="flex flex-1 items-center justify-center rounded-xl border border-dashed border-gray-200 text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400"
-    >
-      {{ t('admin.ops.concurrency.disabledHint') }}
-    </div>
+    <EmptyState v-if="!realtimeEnabled" class="flex-1" :title="t('admin.ops.concurrency.disabledHint')" />
 
     <!-- 数据展示区域 -->
     <div v-else class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-gray-200 dark:border-dark-700">
@@ -399,9 +395,7 @@ watch(
       </div>
 
       <!-- 空状态 -->
-      <div v-if="displayRows.length === 0" class="flex flex-1 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-        {{ t('admin.ops.concurrency.empty') }}
-      </div>
+      <EmptyState v-if="displayRows.length === 0" class="flex-1" :title="t('admin.ops.concurrency.empty')" />
 
       <!-- 用户视图 -->
       <div v-else-if="displayDimension === 'user'" class="custom-scrollbar max-h-[360px] flex-1 space-y-2 overflow-y-auto p-3">

@@ -31,13 +31,14 @@
         <LoadingSpinner v-if="modelsLoadingState" class="mx-auto" />
         <p v-else-if="modelsError" role="alert" class="py-6 text-sm text-red-600 dark:text-red-400">{{ t('accountInsights.drilldown.unavailable') }}</p>
         <div v-else-if="models.length" class="space-y-2"><div v-for="model in models" :key="model.model" class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 text-xs"><span class="min-w-0 break-words text-gray-700 dark:text-gray-300">{{ model.model }}</span><span class="shrink-0 whitespace-nowrap tabular-nums text-gray-500">{{ model.requests }} · {{ money(model.actual_cost) }}</span></div></div>
-        <p v-else class="py-6 text-sm text-gray-500 dark:text-gray-400">{{ t('accountInsights.common.noData') }}</p>
+        <EmptyState v-else compact :title="t('accountInsights.common.noData')" />
       </div>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
