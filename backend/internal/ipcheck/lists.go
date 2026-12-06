@@ -117,14 +117,14 @@ func (l *Lists) Refresh(ctx context.Context) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	next := l.snapshot
-	if torErr == nil {
-		next.Tor, next.TorReady = tor.(map[netip.Addr]bool), true
+	if addrs, ok := tor.(map[netip.Addr]bool); torErr == nil && ok {
+		next.Tor, next.TorReady = addrs, true
 	}
-	if dcErr == nil {
-		next.Datacenter, next.DatacenterReady = dc.([]netip.Prefix), true
+	if prefixes, ok := dc.([]netip.Prefix); dcErr == nil && ok {
+		next.Datacenter, next.DatacenterReady = prefixes, true
 	}
-	if vpnErr == nil {
-		next.VPN, next.VPNReady = vpn.([]netip.Prefix), true
+	if prefixes, ok := vpn.([]netip.Prefix); vpnErr == nil && ok {
+		next.VPN, next.VPNReady = prefixes, true
 	}
 	l.snapshot = next
 	if torErr != nil || dcErr != nil || vpnErr != nil {
@@ -140,7 +140,7 @@ func (l *Lists) download(ctx context.Context, url string, parse func(io.Reader) 
 	if err != nil {
 		return nil, err
 	}
-	defer body.Close()
+	defer func() { _ = body.Close() }()
 	return parse(io.LimitReader(body, listMaxBytes))
 }
 

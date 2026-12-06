@@ -304,14 +304,14 @@ func gradeOf(score int) string {
 }
 
 func checkOrder(id string) int {
-	switch {
-	case id == "tor":
+	switch id {
+	case "tor":
 		return 0
-	case id == "vpn":
+	case "vpn":
 		return 1
-	case id == "relay":
+	case "relay":
 		return 2
-	case id == "datacenter":
+	case "datacenter":
 		return 3
 	default:
 		return 10

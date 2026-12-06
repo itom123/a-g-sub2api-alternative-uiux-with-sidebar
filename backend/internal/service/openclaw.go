@@ -189,16 +189,16 @@ type OpenClawAdminInstance struct {
 	APIKeyStatus string  `json:"api_key_status"`
 	// The models come from the billing group's live model allowlist (see
 	// openClawSupportedModels), the same set the gateway admits for the key.
-	AllowedModels  []string `json:"allowed_models"`
-	DefaultModel   string   `json:"default_model"`
+	AllowedModels []string `json:"allowed_models"`
+	DefaultModel  string   `json:"default_model"`
 	// AvailableModels is everything the billing group lets a workspace offer; AllowedModels is what this one offers,
 	// narrowed when an administrator chose its models (ModelsCustomized). GroupDefaultModel is the group's default.
 	AvailableModels   []string `json:"available_models"`
 	GroupDefaultModel string   `json:"group_default_model"`
 	ModelsCustomized  bool     `json:"models_customized"`
-	ModelsSource   string   `json:"models_source"`
-	MappingEnabled bool     `json:"mapping_enabled"`
-	MappingError   string   `json:"mapping_error,omitempty"`
+	ModelsSource      string   `json:"models_source"`
+	MappingEnabled    bool     `json:"mapping_enabled"`
+	MappingError      string   `json:"mapping_error,omitempty"`
 	// ModelSync says whether the cell already holds this model list.
 	ModelSync     string     `json:"model_sync,omitempty"`
 	ModelSyncedAt *time.Time `json:"model_synced_at,omitempty"`
