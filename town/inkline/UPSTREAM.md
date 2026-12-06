@@ -1,0 +1,55 @@
+# Vendored Inkline Town
+
+Source: https://github.com/SandroMaglione/inkline-town at
+`e2b02f4357765cfd9feb051a7a19713bbd311acd` (2026-12-05, Ritmo 0.28.0).
+
+Copied (with the few changes listed below): `src/game`, `src/view`, `src/render`, `src/i18n`, `src/platform`, `LICENSE`,
+`NOTICE`. Not copied: the page UI (`src/ui`), start-up (`src/app`), labs, the share server,
+scripts, tests, tools, docs and media.
+
+Licence: Apache License 2.0 (`LICENSE`). Under its section 4(d) every copy or derivative that is
+passed on must carry `NOTICE`; AG shows it on the town page's credit. The Typeonce name and logo
+are not licensed and are not used anywhere in AG.
+
+Changes inside this folder (each marked `AG change:` in the code):
+
+- `src/render/pixi3d/assets/primitives.ts`: the shared `palette` gains `land`, `landFrost`, `sea`
+  and `seaFrost`, so the viewer can recolour the ground and water (its `palette` option).
+- `src/render/pixi3d/models.ts`: the land cells read `palette.land` / `palette.landFrost`.
+- `src/render/pixi3d/scene.ts`: the background (water) reads `palette.sea` / `palette.seaFrost`;
+  `minZoom` and `resize()` open to the viewer's framing.
+- The ground's other greys and a ruin's masonry read palette tones (`primitives.ts`, `models.ts`,
+  `town-props.ts`), so a dark theme recolours them.
+- The period look (六七十年代的中国村镇, 2026-12-05):
+  - `src/render/pixi3d/assets/period.ts` is new: materials by building and home, the repaint of
+    bright accents, and the viewer's hints (willows by water, frost from the day's weather).
+  - `primitives.ts`: the palette gains the period's tones; every gable and pyramid roof is tile.
+  - `workshops.ts`: workshop roofs are tile; the shared masonry is grey brick (set by `period.ts`).
+  - `models.ts`: buildings and homes are made in their material; homes stand at most two storeys;
+    the tree set follows the period (with willows by water).
+  - `buildings.ts`: the accents are work blue or door green, the 供销社's awning is blue, no flags.
+  - `homes.ts`: lacquered doors under a tile hood.
+  - `land.ts`: willows and bamboo join the trees; greens, soil, young crops and wheat from the palette.
+  - `views.ts`: no flags wave.
+  - `draw/land.ts`: the town is frosted by the day's weather when the viewer gives it.
+  - `assets/period-pieces.ts` (new): the period's homes (earth and brick houses, two-storey brick,
+    the city's 苏式 blocks) and street and park pieces (lamp poles, wells with hand pumps, blank
+    blackboards, stone tables).
+  - `assets/period-civic.ts` (new): the seat by level (队部, 大队部, 镇委, 市委), the 礼堂, the 碾坊,
+    the 粮站 and the 供销社.
+  - `models.ts`: those models in place of Inkline's; factory chimneys in a city; power lines along
+    straight roads; the city's tree mix.
+  - `assets/town-props.ts`: parks' lamps, statue and fountain become a lamp pole, a blackboard and
+    a well; benches become stone tables.
+  - `assets/buildings.ts`: the farm's silo lime under tile, a threshing floor and haystacks.
+  - `views.ts`: no flags or sails move.
+- `src/game/content/kinds/kind.ts`: `upgradeAt` stops at the second upgrade (upstream returned the
+  second again for a third level, which a save cannot hold; big towns and cities crashed).
+
+AG's own code lives in `../src` and builds on these files:
+`../src/mayor.ts` is derived from upstream `scripts/balance.ts` (the "sensible" bot) and says so in
+its header. Any further change here is marked the same way and listed above.
+
+Upgrading: replace this folder from a newer upstream commit, update the commit above, run
+`pnpm typecheck` and `pnpm test` in `town/`, and keep stored towns loading (the engine re-saves
+every town in the current save version on its next advance).
