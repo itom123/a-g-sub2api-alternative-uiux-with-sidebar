@@ -13,7 +13,7 @@
       <div class="account-consistency-metrics account-metric-strip">
         <div v-for="metric in metrics" :key="metric.key" class="account-metric account-metric-plain" :data-testid="`consistency-${metric.key}`">
           <p class="account-metric-label">{{ metric.label }}</p>
-          <p class="account-metric-value" :title="metric.exact" :aria-label="metric.exact"><FlipText :value="metric.value" /></p>
+          <p class="account-metric-value" :title="metric.exact" :aria-label="metric.exact"><GlitchValue :value="metric.value" /></p>
         </div>
       </div>
       <!-- The last 7 days against the 7 before, as bars on one scale: the card ends in information, not blank space. -->
@@ -23,7 +23,7 @@
           <div v-for="row in rhythm" :key="row.key" class="account-share-row account-share-row-count" :data-rhythm="row.key">
             <span class="account-share-name" :title="row.label">{{ row.label }}</span>
             <div class="ag-usage-meter" style="margin: 0" aria-hidden="true"><span :style="{ width: `${row.share * 100}%` }" /></div>
-            <span class="account-share-value" :title="row.exact"><FlipText :value="row.value" /></span>
+            <span class="account-share-value" :title="row.exact"><GlitchValue :value="row.value" /></span>
           </div>
         </div>
       </div>
@@ -38,7 +38,7 @@ import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import type { DashboardConsistency } from './types'
 import { formatUsageCount, formatUsageInteger } from '@/utils/usageDisplay'
-import FlipText from '@/components/common/FlipText.vue'
+import GlitchValue from '@/components/common/GlitchValue.vue'
 const props = defineProps<{ summary: DashboardConsistency | null; loading: boolean }>()
 const { t } = useI18n()
 const display = (value: number | null | undefined) => formatUsageCount(value)

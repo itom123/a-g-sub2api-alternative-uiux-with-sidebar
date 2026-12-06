@@ -21,7 +21,7 @@
       </div>
     </div>
     <p class="account-runway-figure" data-testid="runway-days">
-      <strong><FlipText :value="headline" /></strong>
+      <strong><GlitchValue :value="headline" /></strong>
       <span v-if="untilText">{{ untilText }}</span>
     </p>
     <OpsMeter
@@ -42,7 +42,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import OpsMeter from '@/views/admin/ops/components/OpsMeter.vue'
-import FlipText from '@/components/common/FlipText.vue'
+import GlitchValue from '@/components/common/GlitchValue.vue'
 import SpendPulse from './SpendPulse.vue'
 import { formatUsageMoney } from '@/utils/usageDisplay'
 import { RUNWAY_CRIT, RUNWAY_WARN, rememberPeak, runwayModel, spanParts, type DaySpend, type RunwayBasis, type TopUp } from './runwayModel'

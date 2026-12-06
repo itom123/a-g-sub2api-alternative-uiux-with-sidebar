@@ -440,8 +440,12 @@ notifications … an animated icon of AG logo … glitching effect that blinks w
   them so an arriving toast never widens the page.
 - **The header (owner, 6 December 2026: the hover frames were cut and spilled past the avatar, "不能喧宾夺主"; panels
   should "完美契合着拓展到下方" on every screen; one-press language; the rate as a hover panel; Ctrl K "距离太远").**
-  Header controls hover with a quiet 6% ink wash inside their own 39px box, nothing drawn outside it; an open control
-  keeps a deeper wash and a 2px ink foot; keyboard focus alone draws a 1px inset outline. The tools (palette, notices,
+  Header controls hover with a halo, never a box (owner, the same evening: the rectangular wash's "crop zone is also
+  off … use halo effect and highlight the icons or fonts alone alongside their edges"): `filter: var(--ag-halo)`, a
+  drop-shadow that follows the painted icon, letters or avatar tile; an open control keeps `--ag-halo-strong`; keyboard
+  focus alone draws a 1px inset outline. The language glyph (中 / EN) is set in the interface face, not the mono one;
+  every tool is a centred 39px square 2px from the next, so the glyphs stand 41px apart (the rate's icon had sat at the
+  left edge of its square, crowding 中). The tools (palette, notices,
   docs, language, rate) sit 2px apart in `.ag-header-tools`, then the rule, the plan and cash readouts and the account,
   a square ink tile with the initials. `composables/useHeaderPanel.ts` hangs a panel (`.ag-hang-panel`) from the
   header's bottom rule, so that rule is its top edge: right-aligned to its control on desktop, full width under the
@@ -499,10 +503,14 @@ no switch drawn outside its box or over text; the 模型白名单 row is a grid 
 ## 15. Live figures and presence
 
 **What it does (owner, 6 December 2026).** Refreshes never repaint a page as a new snapshot. Figures change in place
-like a split-flap board (`components/common/FlipText.vue`, `flipText.ts`): only the characters that changed flip, the
-old top half falling and the new bottom half landing in 280 ms, staggered from the right, with a 1px paper hinge while
-they move; the first render, a hidden tab and reduced motion show the value at once, and the element's text is always
-exactly the value (the flaps are drawn from data attributes). Used by the admin dashboard figures, the customer
+with the AG glitch (`components/common/GlitchValue.vue`, `glitchValue.ts`; the owner replaced the first split-flap the
+same day: "use glitch effect and ASCII view in the stead … the key is smoothness", the flaps having nudged text up and
+down when, for example, the balance runway switched from 近30天 to 所选范围). The new value takes its place at once and
+never moves: it is the first item of an inline grid, so it sets the box and the baseline; a noise layer in the same cell
+adds no width, clips to it and is drawn from data attributes (the element's text is always exactly the value). For about
+a quarter of a second the layer slips the old value right in coral, turns the changed characters (lined up from the
+right) into teal ~!@#$%^ signs, resolves them from the left and slips the new value back; nothing moves vertically. The
+first render, a hidden tab and reduced motion show the value at once. Used by the admin dashboard figures, the customer
 dashboard (balance, figure rows, rolling 30 days, activity now, consistency) and the ops monitor figures.
 
 Charts glide to new data (`composables/useLiveChartMotion.ts`): the first draw is instant, later data changes animate
@@ -526,7 +534,7 @@ base reset in goblin.css forces `box-shadow: none` and the rule colour on every 
 animation (an earlier pseudo-element ring was repainted grey and grew off-centre). On the users list the square sits on
 a frameless wrapper of the avatar's size (`.ag-avatar-wrap`), flush on its outer lower right corner at any zoom.
 
-**Fork-owned files:** `frontend/src/components/common/FlipText.vue`, `flipText.ts`, `composables/useLiveChartMotion.ts`,
+**Fork-owned files:** `frontend/src/components/common/GlitchValue.vue`, `glitchValue.ts`, `composables/useLiveChartMotion.ts`,
 `composables/useActiveUsers.ts`, `backend/internal/service/dashboard_active_users.go`,
 `backend/internal/repository/usage_log_repo_active_users.go`, `backend/internal/handler/admin/dashboard_active_users.go`
 and their tests.
@@ -586,13 +594,17 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   ticks and scale labels; `ag-system.css` §18). `OpsDashboardHeader.vue` uses it for the 0–100 health bar, the SLA and
   error gauges, the percentile ladders and the system rows, on the golden columns from 1280px. The old square health
   frame is gone.
-- **Refresh button:** `components/common/RefreshButton.vue` (fork-owned): the word 刷新 with its icon, no frame, a turning
-  icon while loading; the seconds to the next automatic refresh are in its tooltip only, and nothing is drawn under the
-  word (owner, 6 December: the old countdown line ended as a black dot; `ag-system.css` §19). The `refresh` glyph in
+- **Refresh button:** `components/common/RefreshButton.vue` (fork-owned): the refresh icon alone (owner, 6 December:
+  "all refresh icons should be standalone and text such as 刷新 or refresh should no longer sit aside them,
+  excessive"), a square at its size, named by aria-label, a turning icon while loading, the halo on hover; the seconds
+  to the next automatic refresh are in its tooltip only (`ag-system.css` §19). Upstream refresh buttons follow through
+  `utils/refreshButtons.ts`, run by the icon-only observer: a button whose whole label is a refresh word (刷新, 刷新中,
+  刷新状态, 立即刷新, 更新中…, Refresh …) gets `data-ag-refresh-only`, its word as aria-label and title, and the icon drawn
+  for it when it has none; the word is kept in the DOM but not drawn. Buttons that borrow the icon for another action
+  (重试, 主动查询, 刷新令牌) keep their words. The `refresh` glyph in
   `components/icons/iconPaths.ts` is one open circle with a square arrowhead, used by every refresh control. Used by
   `views/user/DashboardView.vue`, `UserDashboardSubscriptions.vue`, `views/admin/DashboardView.vue` (chart toolbar) and
-  `OpsDashboardHeader.vue` (new prop `autoRefreshIntervalSeconds`, passed by `OpsDashboard.vue`). Upstream list pages keep
-  their own refresh buttons.
+  `OpsDashboardHeader.vue` (new prop `autoRefreshIntervalSeconds`, passed by `OpsDashboard.vue`).
 - **Polish, 6 December (owner's screenshots):** accounts-table status chips (a model's rate limit, credits, 429, 529)
   share `.ag-status-chip`: one 24px height, one minimum width, name at the start and countdown at the end
   (`AccountStatusIndicator.vue`, `ag-system.css`). `HelpTooltip.vue` opens 9px off its trigger and 16px inside the

@@ -109,6 +109,10 @@
   --ag-icon-control-lg: 24px;
   --ag-icon-nav: 18px;    /* sidebar and palette rows */
   --ag-icon-header: 19px;
+  /* Hover halo: a tight edge glow plus a soft spread in the ink colour, following the painted shape (filter, since
+     goblin.css removes shadows). */
+  --ag-halo: drop-shadow(0 0 0.6px color-mix(in srgb, var(--ag-ink) 55%, transparent)) drop-shadow(0 0 4px color-mix(in srgb, var(--ag-ink) 38%, transparent));
+  --ag-halo-strong: drop-shadow(0 0 0.8px color-mix(in srgb, var(--ag-ink) 70%, transparent)) drop-shadow(0 0 6px color-mix(in srgb, var(--ag-ink) 50%, transparent));
 
   /* boxes: block padding = inline padding × 0.618 */
   --ag-box-y: 15px;
@@ -312,36 +316,36 @@ html.dark {
 :root body .ag-app-header .ag-header-actions .btn-icon:not(#ag) { border: 0 !important; background: transparent !important; box-shadow: none !important; }
 /* The notices bell came with a grey wash and a 5% grow on hover (it then stood 41px in a 39px row): no movement. */
 :root body .ag-header-actions :is(.ag-header-menu > button, .ag-header-control):not(#ag) { transform: none !important; }
-/* Hover is a quiet wash inside the control's own box (owner, 6 December 2026: the inset outline frames were "cut" and
-   ran past the avatar, "不能喧宾夺主"). Nothing is drawn outside the 39px box, so neighbours 2px apart never overlap.
-   A control whose panel is open keeps a deeper wash and a 2px ink foot, the tab its panel hangs from. Keyboard focus
-   alone shows a 1px outline, inside the box. */
-:root body .ag-app-header .ag-header-actions :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle):not(#ag) {
+/* Hover is a halo, not a box (owner, 6 December 2026: the rectangular wash "crop zone is also off … instead of using
+   rectangular highlighting, try to use halo effect and highlight the icons or fonts alone alongside their edges"). The
+   control's own box stays transparent; a drop-shadow follows the painted edges of the icon, the letters or the avatar
+   tile, so the glow hugs each shape and nothing rectangular is drawn. An open control keeps a stronger halo. Keyboard
+   focus alone draws a 1px outline inside the box. (The base reset in goblin.css removes box- and text-shadows; filter
+   is the one glow it leaves.) */
+:root body .ag-app-header :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle, .ag-sidebar-toggle):not(#ag) {
   outline: 0;
   background-color: transparent !important;
-  transition: background-color 120ms linear;
+  background-image: none !important;
+  transition: filter 140ms linear;
 }
-:root body .ag-app-header .ag-header-actions :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle):hover:not(#ag) {
+:root body .ag-app-header :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle, .ag-sidebar-toggle):hover:not(#ag) {
   outline: 0;
-  background-color: color-mix(in srgb, var(--ag-ink) 6%, transparent) !important;
+  background-color: transparent !important;
+  filter: var(--ag-halo);
 }
 :root body .ag-app-header .ag-header-actions :is(.ag-header-action, .btn-icon, .ag-header-control, .subscription-mini-trigger, .ag-header-readout)[aria-expanded='true']:not(#ag) {
-  background-color: color-mix(in srgb, var(--ag-ink) 9%, transparent) !important;
-  background-image: linear-gradient(var(--ag-ink), var(--ag-ink)) !important;
-  background-position: bottom left !important;
-  background-size: 100% 2px !important;
-  background-repeat: no-repeat !important;
+  filter: var(--ag-halo-strong);
 }
 :root body .ag-app-header :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle, .ag-sidebar-toggle):focus-visible:not(#ag) {
   outline: 1px solid var(--ag-ink);
   outline-offset: -1px;
 }
-:root body .ag-sidebar-toggle:hover:not(#ag) { background-color: color-mix(in srgb, var(--ag-ink) 6%, transparent) !important; }
 /* The tools sit in one tight cluster, 2px apart (owner: Ctrl K was "距离太远" from the icons beside it); the account
    readouts keep the 9px step. The palette button is narrower than a labelled action: icon, then the shortcut hint. */
 :root body .ag-header-tools:not(#ag) { display: flex; flex: none; align-items: center; gap: 2px; }
 :root body .ag-header-tools > .ag-header-action[data-testid='palette-trigger']:not(#ag) { padding-inline: var(--ag-g-9); }
-/* The language toggle: one press switches, and the glyph is the language in use (中 / EN), set in the mono face. */
+/* The language toggle: one press switches, and the glyph is the language in use (中 / EN), in the interface's own face at
+   the body size, so it sits with the icons beside it (owner, 6 December 2026: the mono glyph's "font is just wrong"). */
 :root body .ag-locale-toggle:not(#ag) {
   display: inline-flex;
   flex: none;
@@ -353,9 +357,10 @@ html.dark {
   padding: 0;
   border: 0 !important;
   background: transparent;
-  font-family: var(--ag-font-mono) !important;
-  font-size: 13px;
-  font-weight: 700;
+  font-family: var(--ag-font) !important;
+  font-size: var(--ag-type-body);
+  font-weight: 600;
+  line-height: 1;
   letter-spacing: 0;
 }
 :root body .ag-locale-toggle[data-switching='true']:not(#ag) { opacity: 0.5; }
@@ -449,7 +454,7 @@ html.dark {
 :root body .ag-hang-menu .ag-hang-menu-tools:not(#ag) { display: flex; align-items: center; gap: 2px; padding: var(--ag-g-4) var(--ag-g-9); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
 :root body .ag-hang-menu .dropdown-item:not(#ag) { display: flex; align-items: center; width: 100%; }
 :root body .ag-hang-menu .dropdown-item[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
-:root body .ag-hang-menu .ag-hang-menu-tools :is(button, a):hover:not(#ag) { outline: 0; background-color: color-mix(in srgb, var(--ag-ink) 6%, transparent) !important; }
+:root body .ag-hang-menu .ag-hang-menu-tools :is(button, a):hover:not(#ag) { outline: 0; background-color: transparent !important; filter: var(--ag-halo); }
 /* A window without a limit fills its track with a green hatch: open-ended, not empty. */
 :root body .ag-meter[data-state='unlimited'] .ag-meter-track:not(#ag) {
   background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ag-live) 60%, transparent) 0 2px, transparent 2px 6px), var(--ag-paper) !important;
@@ -1911,39 +1916,75 @@ html.dark {
 }
 
 /* ===================================================================== 19. Refresh button */
-/* The owner, 5 December: "redesign the refresh button". One component (components/common/RefreshButton.vue) for the
-   pages that reload their own data: the account page, its plans card and the ops toolbar. No frame: the word says what
-   it does and the icon turns while it loads. When the page refreshes itself, the seconds are in the tooltip and the
-   caption or status beside it; nothing is drawn under the word (owner, 6 December: the old countdown line ended as
-   "a small black dot" under the icon). Hover takes the inset outline every control
-   uses, and nothing fades while loading. */
+/* The owner, 5 December: "redesign the refresh button"; 6 December: "all refresh icons should be standalone and text such
+   as 刷新 or refresh should no longer sit aside them, excessive". Refresh is the turning-arrows icon alone, a square at
+   its size class (31px, 39px for size md), named by aria-label; the icon turns while loading and the automatic
+   countdown lives in the tooltip. Hover is the halo the header uses, never a box. RefreshButton.vue draws it; buttons
+   elsewhere whose whole label is a refresh word are marked by utils/refreshButtons.ts and drawn the same way below. */
 :root body .ag-refresh:not(#ag) {
   position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--ag-gap-icon-sm);
+  justify-content: center;
+  width: var(--ag-control-sm);
+  min-width: var(--ag-control-sm);
   height: var(--ag-control-sm);
   min-height: var(--ag-control-sm);
-  padding: 0 var(--ag-pad-x-sm);
+  padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
-  font-size: var(--ag-type-body);
-  font-weight: 600;
-  line-height: var(--ag-lead-body);
-  white-space: nowrap;
   opacity: 1 !important;
+  transition: filter 140ms linear;
 }
-:root body .ag-refresh[data-size='md']:not(#ag) { gap: var(--ag-gap-icon); height: var(--ag-control); min-height: var(--ag-control); padding: 0 var(--ag-pad-x); }
+:root body .ag-refresh[data-size='md']:not(#ag) { width: var(--ag-control); min-width: var(--ag-control); height: var(--ag-control); min-height: var(--ag-control); }
 :root body .ag-refresh > svg:not(#ag) { flex: none; width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
 :root body .ag-refresh[data-size='md'] > svg:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
-:root body .ag-refresh:hover:not(:disabled):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
-:root body .ag-refresh:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
+:root body .ag-refresh:hover:not(:disabled):not(#ag) { outline: 0; filter: var(--ag-halo); }
+:root body .ag-refresh:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
 :root body .ag-refresh:is([data-state='loading'], :disabled):not(#ag) { cursor: progress; }
 :root body .ag-refresh[data-state='loading'] > svg:not(#ag) { animation: ag-refresh-turn 0.9s linear infinite; }
 @keyframes ag-refresh-turn { to { transform: rotate(360deg); } }
+
+/* Refresh buttons from upstream markup (utils/refreshButtons.ts sets the attribute): the word stays in the DOM and is the
+   accessible name (aria-label), but is not drawn (font-size 0); a button without its own icon gets the refresh glyph as
+   a mask in the text colour. The attribute is doubled to outrank each button family's own hover. */
+:root body [data-ag-refresh-only][data-ag-refresh-only]:not(#ag) {
+  display: inline-flex !important;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0 !important;
+  width: var(--ag-control) !important;
+  min-width: var(--ag-control) !important;
+  height: var(--ag-control) !important;
+  min-height: var(--ag-control) !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  outline: 0;
+  transition: filter 140ms linear;
+}
+:root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-only='sm']:not(#ag) { width: var(--ag-control-sm) !important; min-width: var(--ag-control-sm) !important; height: var(--ag-control-sm) !important; min-height: var(--ag-control-sm) !important; }
+:root body [data-ag-refresh-only][data-ag-refresh-only] > svg:not(#ag) { width: var(--ag-icon-control) !important; height: var(--ag-icon-control) !important; margin: 0 !important; }
+:root body [data-ag-refresh-only][data-ag-refresh-only] > :not(svg):not(#ag) { display: none !important; }
+:root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-mask]:not(#ag)::before {
+  content: '';
+  display: block;
+  width: var(--ag-icon-control);
+  height: var(--ag-icon-control);
+  background: currentColor !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+:root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-mask]:disabled:not(#ag)::before { animation: ag-refresh-turn 0.9s linear infinite; }
+:root body [data-ag-refresh-only][data-ag-refresh-only]:hover:not(:disabled):not(#ag) { outline: 0; background: transparent !important; filter: var(--ag-halo); }
+:root body [data-ag-refresh-only][data-ag-refresh-only]:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
 @media (prefers-reduced-motion: reduce) {
-  :root body .ag-refresh[data-state='loading'] > svg:not(#ag) { animation: none; }
+  :root body .ag-refresh[data-state='loading'] > svg:not(#ag),
+  :root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-mask]:disabled:not(#ag)::before { animation: none; }
 }
 
 /* ===================================================================== 20. Account notices and the import dialog */
@@ -2020,7 +2061,7 @@ html.dark {
   .ag-import-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ag-import-actions > * { min-width: 0; justify-content: center; }
   .ag-import-actions > .btn-primary { grid-column: 1 / -1; }
-  :root body .ag-import-actions > .ag-refresh:not(#ag) { width: 100%; justify-content: center; }
+  :root body .ag-import-actions > .ag-refresh:not(#ag) { align-self: flex-start; }
 }
 
 /* ===================================================================== 21. Usage Town (用量小镇) */
@@ -2221,23 +2262,21 @@ html.dark {
 :root body td .ag-user-email:not(#ag) { display: inline-block; max-width: min(18rem, 33vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 
 /* ===================================================================== Live figures and presence
-   Split-flap figures (components/common/FlipText.vue; owner, 6 December: refreshes change the digits like a split-flap
-   board, small and in our own ink, never a whole-page refresh). Each changed character drops its old top half and lands
-   its new bottom half; a 1px paper hinge shows only while it moves. */
-.ag-flip { white-space: pre; }
-.ag-flip-cell { position: relative; display: inline-block; perspective: 2.4em; }
-.ag-flip-half::before { content: attr(data-char); }
-.ag-flip-cell[data-flip] > .ag-flip-face { visibility: hidden; }
-/* A wider old glyph flips inside its cell, never past it (a figure at the page edge must not widen the page). */
-.ag-flip-cell[data-flip] { overflow: hidden; }
-.ag-flip-half { position: absolute; inset: 0; backface-visibility: hidden; pointer-events: none; }
-.ag-flip-top, .ag-flip-fall { clip-path: inset(0 0 50% 0); }
-.ag-flip-bottom, .ag-flip-land { clip-path: inset(50% 0 0 0); }
-.ag-flip-fall { transform-origin: 50% 50%; animation: ag-flip-fall 140ms cubic-bezier(0.55, 0, 1, 0.45) var(--ag-flip-delay, 0ms) both; }
-.ag-flip-land { transform-origin: 50% 50%; animation: ag-flip-land 140ms cubic-bezier(0, 0.55, 0.45, 1) calc(var(--ag-flip-delay, 0ms) + 140ms) both; }
-.ag-flip-cell[data-flip]::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--ag-paper); pointer-events: none; }
-@keyframes ag-flip-fall { from { transform: rotateX(0deg); } to { transform: rotateX(-90deg); } }
-@keyframes ag-flip-land { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
+   Live figures change with the AG glitch (components/common/GlitchValue.vue; owner, 6 December: no whole-page refresh,
+   then "use glitch effect and ASCII view in the stead" of the split-flap, which also nudged text up and down; "the key is
+   smoothness"). The real value is the first grid item and sets the box and the baseline from the first frame; the noise
+   layer shares its cell, adds no width (width 0, min-width 100%), clips to it, and draws its characters from data
+   attributes. The run inside slips sideways only: the old value tinted coral, then teal signs for the changed
+   characters, then the new value. */
+:root body .ag-gv:not(#ag) { display: inline-grid; white-space: pre; }
+.ag-gv > * { grid-area: 1 / 1; }
+.ag-gv[data-frame] > .ag-gv-value { opacity: 0; }
+.ag-gv-noise { width: 0; min-width: 100%; overflow: hidden; white-space: pre; pointer-events: none; }
+.ag-gv-run { display: block; }
+.ag-gv-run > span::before { content: attr(data-c); }
+:root body .ag-gv[data-frame='slice'] .ag-gv-run:not(#ag) { transform: translateX(0.14em); color: var(--ag-zone-money) !important; }
+:root body .ag-gv[data-frame='slice-back'] .ag-gv-run:not(#ag) { transform: translateX(-0.08em); }
+:root body .ag-gv-run > span[data-noise]:not(#ag) { color: var(--ag-zone-connect) !important; }
 
 /* Presence: a green dot with a breathing ring (呼吸闪烁) for someone calling AG_> in the last five minutes. */
 /* The breath is a square ripple (水波) that grows out of the square and fades (owner, 6 December: squares, not circles,
@@ -2258,7 +2297,7 @@ html.dark {
 .ag-live-marker { --ag-ripple-colour: var(--ag-live); position: absolute; box-sizing: border-box; width: 10px; height: 10px; background: var(--ag-key, var(--ag-live)); pointer-events: none; transform: translate(-50%, -50%); outline: 2px solid transparent; outline-offset: 0; animation: ag-ripple 2.4s ease-out infinite; }
 :root body .ag-live-marker:not(#ag) { border: 2px solid var(--ag-paper) !important; }
 @media (prefers-reduced-motion: reduce) {
-  .ag-flip-fall, .ag-flip-land, .ag-live-dot, .ag-live-marker { animation: none; }
+  .ag-live-dot, .ag-live-marker { animation: none; }
 }
 /* Presence marks are squares, like every mark in the system. */
 :root body :is(.ag-live-dot, .ag-live-marker, .ag-spend-pulse):not(#ag) { border-radius: 0 !important; }

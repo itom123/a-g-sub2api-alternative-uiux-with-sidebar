@@ -15,10 +15,10 @@
                   {{ t('admin.dashboard.apiKeys') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <FlipText :value="stats.total_api_keys" />
+                  <GlitchValue :value="stats.total_api_keys" />
                 </p>
                 <p class="text-xs text-green-600 dark:text-green-400">
-                  <FlipText :value="stats.active_api_keys" /> {{ t('common.active') }}
+                  <GlitchValue :value="stats.active_api_keys" /> {{ t('common.active') }}
                 </p>
               </div>
             </div>
@@ -32,14 +32,14 @@
                   {{ t('admin.dashboard.accounts') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <FlipText :value="stats.total_accounts" />
+                  <GlitchValue :value="stats.total_accounts" />
                 </p>
                 <p class="text-xs">
                   <span class="text-green-600 dark:text-green-400"
-                    ><FlipText :value="stats.normal_accounts" /> {{ t('common.active') }}</span
+                    ><GlitchValue :value="stats.normal_accounts" /> {{ t('common.active') }}</span
                   >
                   <span v-if="stats.error_accounts > 0" class="ml-1 text-red-500"
-                    ><FlipText :value="stats.error_accounts" /> {{ t('common.error') }}</span
+                    ><GlitchValue :value="stats.error_accounts" /> {{ t('common.error') }}</span
                   >
                 </p>
               </div>
@@ -54,10 +54,10 @@
                   {{ t('admin.dashboard.todayRequests') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <FlipText :value="stats.today_requests" />
+                  <GlitchValue :value="stats.today_requests" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('common.total') }}: <FlipText :value="formatNumber(stats.total_requests)" />
+                  {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_requests)" />
                 </p>
               </div>
             </div>
@@ -71,10 +71,10 @@
                   {{ t('admin.dashboard.users') }}
                 </p>
                 <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                  +<FlipText :value="stats.today_new_users" />
+                  +<GlitchValue :value="stats.today_new_users" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('common.total') }}: <FlipText :value="formatNumber(stats.total_users)" />
+                  {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_users)" />
                 </p>
               </div>
             </div>
@@ -91,25 +91,25 @@
                   {{ t('admin.dashboard.todayTokens') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <FlipText :value="formatTokens(stats.today_tokens)" />
+                  <GlitchValue :value="formatTokens(stats.today_tokens)" />
                 </p>
                 <p class="text-xs">
                   <span
                     class="text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actual')"
-                    >¥<FlipText :value="formatCost(stats.today_actual_cost)" /></span
+                    >¥<GlitchValue :value="formatCost(stats.today_actual_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-orange-500 dark:text-orange-400"
                     :title="t('admin.dashboard.accountCost')"
-                    >¥<FlipText :value="formatCost(stats.today_account_cost)" /></span
+                    >¥<GlitchValue :value="formatCost(stats.today_account_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standard')"
-                    >¥<FlipText :value="formatCost(stats.today_cost)" /></span
+                    >¥<GlitchValue :value="formatCost(stats.today_cost)" /></span
                   >
                 </p>
               </div>
@@ -124,25 +124,25 @@
                   {{ t('admin.dashboard.totalTokens') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <FlipText :value="formatTokens(stats.total_tokens)" />
+                  <GlitchValue :value="formatTokens(stats.total_tokens)" />
                 </p>
                 <p class="text-xs">
                   <span
                     class="text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actual')"
-                    >¥<FlipText :value="formatCost(stats.total_actual_cost)" /></span
+                    >¥<GlitchValue :value="formatCost(stats.total_actual_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-orange-500 dark:text-orange-400"
                     :title="t('admin.dashboard.accountCost')"
-                    >¥<FlipText :value="formatCost(stats.total_account_cost)" /></span
+                    >¥<GlitchValue :value="formatCost(stats.total_account_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standard')"
-                    >¥<FlipText :value="formatCost(stats.total_cost)" /></span
+                    >¥<GlitchValue :value="formatCost(stats.total_cost)" /></span
                   >
                 </p>
               </div>
@@ -158,13 +158,13 @@
                 </p>
                 <div class="flex items-baseline gap-2">
                   <p class="text-xl font-bold text-gray-900 dark:text-white">
-                    <FlipText :value="formatTokens(stats.rpm)" />
+                    <GlitchValue :value="formatTokens(stats.rpm)" />
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
                 </div>
                 <div class="flex items-baseline gap-2">
                   <p class="text-sm font-semibold text-violet-600 dark:text-violet-400">
-                    <FlipText :value="formatTokens(stats.tpm)" />
+                    <GlitchValue :value="formatTokens(stats.tpm)" />
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">TPM</span>
                 </div>
@@ -180,10 +180,10 @@
                   {{ t('admin.dashboard.avgResponse') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <FlipText :value="formatDuration(stats.average_duration_ms)" />
+                  <GlitchValue :value="formatDuration(stats.average_duration_ms)" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  <FlipText :value="stats.active_users" /> {{ t('admin.dashboard.activeUsers') }}
+                  <GlitchValue :value="stats.active_users" /> {{ t('admin.dashboard.activeUsers') }}
                 </p>
               </div>
             </div>
@@ -300,7 +300,7 @@ import type {
 } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
-import FlipText from '@/components/common/FlipText.vue'
+import GlitchValue from '@/components/common/GlitchValue.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'

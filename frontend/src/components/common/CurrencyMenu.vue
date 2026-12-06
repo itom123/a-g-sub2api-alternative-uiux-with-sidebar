@@ -4,7 +4,7 @@
          press pins it, for touch screens and keyboards. -->
     <button
       type="button"
-      class="btn-ghost btn-icon ag-header-control"
+      class="btn-ghost btn-icon ag-header-control inline-flex items-center justify-center"
       :title="t('common.currency.title')"
       :aria-label="t('common.currency.title')"
       :aria-expanded="panel.open.value"

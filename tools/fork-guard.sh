@@ -137,7 +137,8 @@ require_text frontend/src/utils/chartTheme.ts "title: { ...cartesian.title, disp
 require_text frontend/e2e/audit.ts "glyphContrast(page)" "every audited route fails on a glyph that vanishes into what is behind it"
 require_text frontend/e2e/highlight-contrast.spec.ts "hoverEveryControl" "hovered and opened controls keep their arrows, icons and text"
 require_text frontend/src/styles/ag-system.css "ag-meter-tick[data-over='fill']" "a meter tick over the fill takes the paper colour"
-require_text frontend/src/components/common/RefreshButton.vue "ag-refresh-word" "one refresh button: a word beside the icon, no frame"
+if grep -qF 'ag-refresh-word' frontend/src/components/common/RefreshButton.vue; then fail "the refresh button is the icon alone, no word beside it (owner, 6 December)"; else ok "the refresh button is the icon alone, no word beside it"; fi
+require_text frontend/src/utils/iconOnlyButtons.ts "markRefreshButtons(root)" "upstream refresh buttons are drawn as the icon alone"
 if grep -qF 'ag-refresh-fuse' frontend/src/components/common/RefreshButton.vue frontend/src/styles/ag-system.css; then fail "nothing is drawn under the refresh word (owner, 6 December: the countdown line ended as a black dot)"; else ok "nothing is drawn under the refresh word"; fi
 require_text frontend/src/components/icons/iconPaths.ts "refresh: 'M18.5 12A6.5 6.5 0 1 1 16.6 7.4" "the refresh icon is one open circle with an arrowhead, site-wide (owner, 6 December)"
 require_text frontend/src/components/charts/GroupDistributionChart.vue "data-testid=\"group-share-bars\"" "group distribution on the usage pages: framed share bars over a full-width table, never a scroll box"
@@ -196,12 +197,13 @@ for logo in frontend/public/logo.svg assets/logo.svg; do if grep -qF "M58 356L96
 require_text frontend/src/components/common/CurrencyMenu.vue "useHeaderPanel(container)" "the exchange rate is a hover panel hanging from the header"
 require_text frontend/src/components/common/SubscriptionProgressMini.vue 'class="ag-meter" data-size="sm"' "the plan panel draws each window on the design system's meter"
 require_text frontend/src/components/common/LocaleSwitcher.vue 'data-testid="locale-toggle"' "the language switches with one press, no dropdown"
-require_text frontend/src/styles/ag-system.css "Hover is a quiet wash inside the control's own box" "header hovers stay inside their control"
 if grep -qF 'transition-[margin]' frontend/src/components/layout/AppLayout.vue; then fail "the sidebar snaps open and shut, no animated main-column margin"; else ok "the sidebar snaps open and shut, no animated main-column margin"; fi
 
 # 15. Live figures and presence (docs/fork/CUSTOMIZATIONS.md, section 15).
-if [[ -f frontend/src/components/common/FlipText.vue ]]; then ok "present: frontend/src/components/common/FlipText.vue"; else fail "fork-owned file present: frontend/src/components/common/FlipText.vue"; fi
-require_text frontend/src/views/admin/DashboardView.vue '<FlipText :value="stats.today_requests" />' "dashboard figures change in place with a split-flap"
+if [[ -f frontend/src/components/common/GlitchValue.vue ]]; then ok "present: frontend/src/components/common/GlitchValue.vue"; else fail "fork-owned file present: frontend/src/components/common/GlitchValue.vue"; fi
+if [[ -e frontend/src/components/common/FlipText.vue ]]; then fail "figures glitch instead of flipping (owner, 6 December: the split-flap moved text up and down)"; else ok "figures glitch instead of flipping"; fi
+require_text frontend/src/views/admin/DashboardView.vue '<GlitchValue :value="stats.today_requests" />' "dashboard figures change in place with the AG glitch"
+require_text frontend/src/styles/ag-system.css "filter: var(--ag-halo);" "header controls hover with a halo along their edges, never a box"
 require_text frontend/src/views/admin/DashboardView.vue 'data-testid="dashboard-auto-refresh"' "the dashboard keeps itself current in the background behind a quiet clock"
 require_text frontend/src/views/user/DashboardView.vue "const firstLoad = !snapshot.value" "a customer dashboard refresh keeps every section on screen"
 require_text frontend/src/composables/useLiveChartMotion.ts "export function useLiveChartMotion(" "charts move to new data instead of redrawing"
@@ -439,7 +441,7 @@ else
 		src/components/user/dashboard/insights/__tests__/aggregate.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardSubscriptions.spec.ts \
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
-		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts src/components/brand/__tests__/brandSource.spec.ts src/components/home/__tests__/IpCheckTerminal.spec.ts src/views/auth/__tests__/RegisterView.spec.ts \
+		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/glitchValue.spec.ts src/utils/__tests__/refreshButtons.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts src/components/brand/__tests__/brandSource.spec.ts src/components/home/__tests__/IpCheckTerminal.spec.ts src/views/auth/__tests__/RegisterView.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts \

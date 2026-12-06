@@ -161,7 +161,7 @@ test('token trend renders within the viewport with a single scale', async ({ pag
   await noOverflow(page)
 })
 
-test('admin dashboard refreshes in place: figures flip, charts stay, and who is using AG_> now breathes', async ({ page }) => {
+test('admin dashboard refreshes in place: figures glitch, charts stay, and who is using AG_> now breathes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await prepare(page, 'light', true, 'admin')
   // Each snapshot moves today's requests on, so a refresh changes a figure.
@@ -187,14 +187,18 @@ test('admin dashboard refreshes in place: figures flip, charts stay, and who is 
   await expect(page.getByTestId('dashboard-auto-refresh')).toHaveAttribute('aria-pressed', 'false')
   await page.getByTestId('dashboard-auto-refresh').click()
 
-  // A refresh changes the figure in place with a split-flap, and never blanks a chart.
-  const figure = page.locator('.card').filter({ hasText: 'Today Requests' }).locator('.ag-flip').first()
+  // A refresh changes the figure in place with the AG glitch (owner, 6 December: glitch and ASCII instead of the
+  // split-flap, which nudged text up and down), never moves it vertically, and never blanks a chart.
+  const figure = page.locator('.card').filter({ hasText: 'Today Requests' }).locator('.ag-gv').first()
   const before = await figure.textContent()
+  const top = (await figure.boundingBox())!.y
   await page.locator('.ag-dashboard-refresh button').last().click()
-  await expect(page.locator('.ag-flip-cell[data-flip]').first()).toBeAttached()
+  await expect(page.locator('.ag-gv[data-frame]').first()).toBeAttached()
+  expect((await figure.boundingBox())!.y).toBe(top)
   await expect(page.getByTestId('dashboard-token-trend').locator('canvas')).toBeVisible()
-  await expect(page.locator('.ag-flip-cell[data-flip]')).toHaveCount(0)
+  await expect(page.locator('.ag-gv[data-frame]')).toHaveCount(0)
   expect(await figure.textContent()).not.toBe(before)
+  expect((await figure.boundingBox())!.y).toBe(top)
 
   // Users calling in the last five minutes (fixture 101 and 103) breathe at the end of their lines and in the list.
   const users = page.getByTestId('dashboard-user-trend')
