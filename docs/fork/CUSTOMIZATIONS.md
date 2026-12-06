@@ -382,19 +382,34 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
     such as a fake-IP proxy resolver's 198.18.x.x, = unverified);
   - the Tor Project exit list and X4BNet's datacenter and VPN range lists, downloaded by the server every 12 hours (15
     minutes after a failure, keeping the last good copy) and matched locally;
-  - a short list of hosting ASNs and AS-name words for networks off the range list.
-  Score: 100 minus each hit's weight (Tor 60, VPN 35, datacenter 30, blocklists together at most 40); clean from 80,
-  caution from 50, risky below; "unverified" when half or more of the scored checks could not be asked. Results live in
-  memory for 10 minutes; nothing is written to the database or tied to an account. Private and loopback addresses are not
-  checked at all.
-- **Page (`components/home/IpCheckTerminal.vue`).** On both home variants, above the arcade: a fixed dark terminal with
-  the glitching mark and `$ agctl ip-check --self`. Nothing is asked until the visitor presses run (the blocklist and
+  - a short list of hosting ASNs and AS-name words for networks off the range list, and the private-relay networks
+    (iCloud Private Relay through Akamai 36183 and Fastly 54113, Cloudflare WARP 13335).
+  Score, on the rules of the owner's other IP check (kuschonink.com, 17 November 2026): the strongest network sign counts
+  once, not their sum (Tor 80, VPN 45, server network 45, private relay 25, which replaces the server-network sign),
+  blocklist listings together take at most 25; grades A+ from 95, A from 85, B from 70, C from 55, D from 25, F below;
+  clean from 85, caution from 55, risky below; "unverified" when half or more of the scored checks could not be asked.
+  Nothing is kept (owner, 6 December: "no data is collected … purely for their own knowledge"): no result cache, no
+  database, no account, and `middleware.Logger` leaves `/api/v1/ip-check` out of the access log; the response is
+  `no-store`, `noindex`, `no-referrer`. The 10-a-minute limit counts per IP in Redis for one minute. Private and loopback
+  addresses are not checked at all. (The ag-sg edge Caddy still writes every request, this one included, to its access
+  log; skipping the path there is a production change for the owner to approve.)
+- **Page (`components/home/IpCheckTerminal.vue`).** The public home is this check and nothing else (owner, 6 December:
+  "remove the pacman game … home page should no longer show anything else … model plaza, pricing, anything that indicates
+  our business nature"): `GoblinLanding.vue` keeps the mark, language, theme and the sign-in (or dashboard) entry in its
+  header and © in its footer; the game (`ArcadeGame.vue`, its tests), the model plaza, channels, monitor and docs links,
+  the exchange rate and the signed-in live-models list are gone, and `HomeView.vue` shows the same page whatever the
+  compact-home setting says (an administrator's own home content still replaces it). The `/api/v1/arcade` routes remain
+  but nothing links to them. The terminal: a fixed dark surface with the glitching mark and `$ agctl ip-check --self`;
+  under the lead an always-visible promise, "我们不收集你的数据 …", in kind words with nothing about the business. The
+  fetch is a plain `fetch` with `credentials: 'omit'`, no Authorization header, `no-referrer`, `no-store`, so a member's
+  check is never tied to their account. Nothing is asked until the visitor presses run (the blocklist and
   Cymru lookups send the IP to those operators as DNS names, so the visit alone never does). Then the checks type out one
   per line with ASCII tags (`[hit]` `[ok]` `[??]` `[--]`), the score on a meter with the signal form, and the facts. The
   browser's time zone and language are compared with the IP's country on the device only (`ipCheckLocal.ts`). Under the
-  terminal, "检测怎么做，不做什么" says exactly where the IP goes and what is kept, including that ordinary access logs
-  record the connecting IP like any page. Inside the terminal the state tokens take their dark-surface values in both
-  themes.
+  terminal, "关于你的隐私" says that only the visitor's own network is checked, that blocklists are asked the way mail
+  servers ask, that nothing is uploaded from the browser, the one-minute limit, and that the score is only for their own
+  reference. The score carries its grade letter. Inside the terminal the state tokens take their dark-surface values in
+  both themes.
 - **Registration notice (`RegisterView.vue`).** Above the form, whether registration is on or off: "{site} 不对外开放注册，也
   不是面向公众提供的服务；本站仅供受邀成员内部调试与学习使用" and a request not to register uninvited, as an amber-rail note.
   In the form, a required confirmation ("我是受邀成员，已知悉 … 不对外开放，仅供内部调试与学习使用"): neither the email

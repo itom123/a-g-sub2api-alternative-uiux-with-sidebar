@@ -1,28 +1,31 @@
-// The home page's IP check (owner, 6 December 2026: cleanip.io's logic, kept in the glitch and hacker-CLI look,
-// non-intrusive and explained on the page).
+// The home page's network check (owner, 6 December 2026: the home page keeps only this check, in kind words, with nothing
+// sensitive, clear that no data is collected and that it is purely for the visitor's own knowledge).
 export default {
-  title: 'IP check',
-  lead: 'See how the IP you are connecting from looks on public lists and in network records.',
+  siteNav: 'Site',
+  title: 'Network check',
+  lead: 'See how the IP you are online with right now looks on public lists. The result shows only on your own screen, for your own knowledge.',
   command: 'agctl ip-check --self',
-  run: 'Run check',
+  run: 'Start check',
   rerun: 'Check again',
   running: 'Checking…',
-  idle: 'Nothing is looked up until you press “Run check”.',
-  querying: 'Querying lists and network records',
+  idle: 'Press “Start check” when you are ready. Nothing happens until you do.',
+  querying: 'Reading the public lists',
   score: 'Cleanliness',
-  scoreNote: 'Out of 100, with points taken off for the evidence below. It is a reference, not a prediction of whether any service will accept this IP.',
-  verdicts: { clean: 'Clean', caution: 'Worth a look', risky: 'High risk', unverified: 'Not enough evidence', local: 'Local address' },
+  scoreNote: 'Out of 100: the higher the score, the fewer marks on public lists. It is only a reference, not how any website will see your network.',
+  verdicts: { clean: 'Clean', caution: 'A few marks', risky: 'Several marks', unverified: 'Not fully checked', local: 'Local network' },
   verdictNotes: {
-    clean: 'No anonymous exit or blocklist record was found.',
-    caution: 'One or more items are worth a look; see the hits below.',
-    risky: 'Several anonymity or abuse records; many services restrict IPs like this.',
-    unverified: 'Half or more of the checks could not be completed, so cleanliness cannot be judged.',
-    local: 'You are connecting from a private or local address; there is no public IP to check.'
+    clean: 'Nothing worth noting on the public lists.',
+    caution: 'One or two marks, listed below. This is common, for example with a cloud server, an accelerator or a privacy relay.',
+    risky: 'This IP has several marks on public lists; some websites may ask you to verify a few more times.',
+    unverified: 'Some lists could not be reached this time, so there is no full answer yet. Try again in a little while.',
+    local: 'You are on a local or internal network; there is no public IP to check.'
   },
-  groups: { anonymity: 'Anonymous exits', lists: 'Blocklists', network: 'Network', browser: 'This browser · compared on your device only' },
+  partialScore: 'The figure above counts only what could be checked this time.',
+  groups: { anonymity: 'Relays and anonymity networks', lists: 'Public blocklists', network: 'Network', browser: 'This browser · compared on your device only' },
   checks: {
-    tor: 'Tor exit node',
+    tor: 'Tor exit',
     vpn: 'VPN / proxy range',
+    relay: 'Privacy relay (such as iCloud Private Relay)',
     datacenter: 'Datacenter / cloud range',
     dronebl: 'DroneBL · hijacked hosts and open proxies',
     spamcop: 'SpamCop · spam sources',
@@ -30,21 +33,19 @@ export default {
     timezone: 'Browser time zone / IP location',
     language: 'Browser language'
   },
-  states: { hit: 'hit', clear: 'clear', unverified: 'unverified', na: 'n/a', match: 'match', mismatch: 'mismatch', info: 'info' },
-  partialScore: 'The figure above counts only the checks that finished.',
+  states: { hit: 'marked', clear: 'clear', unverified: 'not reached', na: 'n/a', match: 'match', mismatch: 'differs', info: 'for reference' },
   facts: { ip: 'IP', network: 'Network', prefix: 'Prefix', country: 'Country', ptr: 'Reverse DNS', type: 'Type' },
-  types: { datacenter: 'Datacenter / cloud', mobile: 'Mobile network', isp: 'Broadband ISP', unknown: 'Unknown' },
+  types: { datacenter: 'Datacenter / cloud', mobile: 'Mobile network', isp: 'Broadband provider', relay: 'Privacy relay', unknown: 'Unknown' },
   none: 'none',
-  cached: 'Result from the last 10 minutes, cached',
-  failed: 'The check failed. Please try again later.',
-  rateLimited: 'Too many checks. Please try again in a minute.',
-  privacyTitle: 'What the check does and does not do',
+  failed: 'The check could not finish. Please try again later.',
+  rateLimited: 'That was a lot of checks. Please try again in a minute.',
+  privacyTitle: 'About your privacy',
   privacy: {
-    self: 'It checks only the IP you are connecting to this site from; no other IP can be looked up.',
-    dns: 'The network is looked up through Team Cymru’s public DNS service, and the blocklists DroneBL, SpamCop and s5h are queried the standard DNS way. These two steps send this IP, as a DNS query, to the operators of those services.',
-    lists: 'The Tor exit, datacenter and VPN range lists are downloaded by the server from the Tor Project and X4BNet and matched here, so your IP is not sent to anyone for them.',
-    storage: 'The result is kept in server memory for 10 minutes, never written to a database and never tied to an account; the rate-limit count is kept per IP for 1 minute. As with any page on this site, the server’s ordinary access logs record the connecting IP.',
-    browser: 'Time zone and language are compared in your browser and never uploaded; no fingerprinting, cookies or tracking scripts.',
-    evidence: 'A check that could not be completed never counts as clean. The score is only a reference.'
+    nothing: 'We do not collect your data. The result of this check shows only on your screen; it is not written to any record, not tied to any account, and gone when you close the page.',
+    self: 'It only checks your own current network; there is no way to check anyone else.',
+    dns: 'For the public blocklists it asks each list’s public lookup service whether this address is listed, the way mail servers check incoming mail; the Tor, datacenter and VPN lists are compared here directly.',
+    browser: 'Time zone and language are compared in your browser and never uploaded. No cookies, no tracking, no sign-in needed.',
+    fair: 'To prevent abuse, one network can run the check up to ten times a minute.',
+    knowledge: 'This check is purely for your own reference; the score is not any website’s judgement.'
   }
 }

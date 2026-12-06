@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -98,6 +97,7 @@ func TestCleanResidentialAddressScoresFullMarks(t *testing.T) {
 	require.Equal(t, StateClear, stateOf(report, "tor"))
 	require.Equal(t, StateClear, stateOf(report, "dnsbl:dronebl"))
 	require.Equal(t, 100, report.Score)
+	require.Equal(t, "A+", report.Grade)
 	require.Equal(t, VerdictClean, report.Verdict)
 }
 
@@ -117,8 +117,9 @@ func TestHitsTakeTheirWeightAndListsAreCapped(t *testing.T) {
 
 	require.Equal(t, StateHit, stateOf(report, "tor"))
 	require.Equal(t, StateHit, stateOf(report, "dnsbl:spamcop"))
-	// 100 - 60 (Tor) - 40 (three blocklists, 50 points, capped at 40) = 0
+	// 100 - 80 (Tor, the strongest network sign) - 25 (three listings, 35 points, capped at 25) = 0
 	require.Equal(t, 0, report.Score)
+	require.Equal(t, "F", report.Grade)
 	require.Equal(t, VerdictRisky, report.Verdict)
 	require.Equal(t, "tor", report.Checks[0].ID, "anonymity first")
 }
@@ -131,8 +132,35 @@ func TestHostingNetworkIsADatacenterEvenOffTheRangeList(t *testing.T) {
 	report := New(resolver, readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n")).Check(context.Background(), "13.0.0.10")
 	require.Equal(t, "datacenter", report.Type)
 	require.Equal(t, StateHit, stateOf(report, "datacenter"))
-	require.Equal(t, 70, report.Score)
+	require.Equal(t, 55, report.Score)
+	require.Equal(t, "C", report.Grade)
 	require.Equal(t, VerdictCaution, report.Verdict)
+}
+
+// A private relay (here iCloud Private Relay through Akamai) is a lighter sign than a server network and replaces it.
+func TestPrivateRelayIsLighterThanAServerNetwork(t *testing.T) {
+	resolver := &fakeResolver{txt: map[string][]string{
+		"10.0.0.172.origin.asn.cymru.com": {"36183 | 172.224.0.0/12 | US | arin | 2020-11-11"},
+		"AS36183.asn.cymru.com":           {"36183 | US | arin | 2015-06-23 | AKAMAI-AS - Akamai Technologies, Inc., US"},
+	}}
+	report := New(resolver, readyLists(t, "185.220.101.1\n", "172.224.0.0/12\n", "45.83.0.0/22\n")).Check(context.Background(), "172.0.0.10")
+	require.Equal(t, "relay", report.Type)
+	require.Equal(t, StateHit, stateOf(report, "relay"))
+	require.Equal(t, StateClear, stateOf(report, "datacenter"))
+	require.Equal(t, 75, report.Score)
+	require.Equal(t, "B", report.Grade)
+}
+
+func TestNetworkSignsDoNotAddUp(t *testing.T) {
+	// On the VPN list and in a server network: the stronger sign (45) counts once.
+	resolver := &fakeResolver{txt: map[string][]string{
+		"9.1.83.45.origin.asn.cymru.com": {"9009 | 45.83.0.0/22 | GB | ripencc | 2019-01-01"},
+		"AS9009.asn.cymru.com":           {"9009 | GB | ripencc | 2001-01-01 | M247 - M247 Europe SRL, RO"},
+	}}
+	report := New(resolver, readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n")).Check(context.Background(), "45.83.1.9")
+	require.Equal(t, StateHit, stateOf(report, "vpn"))
+	require.Equal(t, StateHit, stateOf(report, "datacenter"))
+	require.Equal(t, 55, report.Score)
 }
 
 // A list that could not be asked is never evidence of a clean address.
@@ -145,7 +173,7 @@ func TestUnansweredChecksAreUnverifiedNotClean(t *testing.T) {
 	require.Equal(t, StateUnverified, stateOf(report, "tor"))
 	require.Equal(t, StateUnverified, stateOf(report, "datacenter"))
 	require.Equal(t, VerdictUnverified, report.Verdict)
-	require.Equal(t, 6, report.Unverified)
+	require.Equal(t, 7, report.Unverified)
 }
 
 func TestIPv6SkipsIPv4OnlyListsAndUsesNibbles(t *testing.T) {
@@ -165,19 +193,15 @@ func TestPrivateAddressesAreNotChecked(t *testing.T) {
 	require.Zero(t, resolver.asked.Load(), "nothing is asked about a private address")
 }
 
-func TestResultsAreCachedForTenMinutes(t *testing.T) {
+// Nothing is kept: a second check asks the sources again.
+func TestNothingIsKeptBetweenChecks(t *testing.T) {
 	resolver := &fakeResolver{}
 	checker := New(resolver, readyLists(t, "185.220.101.1\n", "3.5.0.0/19\n", "45.83.0.0/22\n"))
-	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
-	checker.now = func() time.Time { return now }
-	first := checker.Check(context.Background(), "81.0.113.4")
+	checker.Check(context.Background(), "81.0.113.4")
 	asked := resolver.asked.Load()
-	second := checker.Check(context.Background(), "81.0.113.4")
-	require.False(t, first.Cached)
-	require.True(t, second.Cached)
-	require.Equal(t, asked, resolver.asked.Load())
-	now = now.Add(11 * time.Minute)
-	require.False(t, checker.Check(context.Background(), "81.0.113.4").Cached)
+	require.Positive(t, asked)
+	checker.Check(context.Background(), "81.0.113.4")
+	require.Equal(t, 2*asked, resolver.asked.Load())
 }
 
 func TestListsKeepThePreviousCopyWhenARefreshFails(t *testing.T) {

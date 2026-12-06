@@ -5,14 +5,16 @@
          glitching mark, a command line, and — only after the visitor presses run — the checks typed out one per line with
          ASCII tags ([hit] [ok] [??] [--]), the score on the design meter and the facts the lists found. Every check is
          evidence: a list that could not be asked is "unverified", never clean. What is looked up, and where the IP goes,
-         is spelled out under the terminal. -->
+         is spelled out under the terminal. On the public home it is the only thing (owner, 6 December 2026): kind words,
+         nothing about the site's business, and a plain promise, always visible, that nothing is collected — which the
+         backend keeps (no cache, no record, no access-log line; the fetch carries no credentials). -->
     <div class="ag-ipcheck-term">
       <header class="ag-ipcheck-bar">
         <AgGlitchMark :size="44" :label="t('ipCheck.title')" />
         <h2 id="ag-ipcheck-title" class="ag-ipcheck-title">{{ t('ipCheck.title') }}</h2>
-        <span class="ag-ipcheck-host" aria-hidden="true">{{ host }}</span>
       </header>
       <p class="ag-ipcheck-lead">{{ t('ipCheck.lead') }}</p>
+      <p class="ag-ipcheck-promise" data-testid="ip-check-promise"><span aria-hidden="true">[ok]</span> {{ t('ipCheck.privacy.nothing') }}</p>
 
       <div class="ag-ipcheck-screen">
         <p class="ag-ipcheck-cmd"><span class="ag-ipcheck-prompt" aria-hidden="true">$</span> {{ t('ipCheck.command') }}<span v-if="phase === 'idle'" class="ag-ipcheck-cursor" aria-hidden="true" /></p>
@@ -26,14 +28,13 @@
           <div class="ag-ipcheck-result" data-testid="ip-check-result">
             <div class="ag-ipcheck-score" :data-verdict="report.verdict">
               <p class="ag-ipcheck-score-label">{{ t('ipCheck.score') }}</p>
-              <p class="ag-ipcheck-score-figure"><span data-testid="ip-check-score">{{ report.public ? report.score : '—' }}</span><small>/100</small></p>
+              <p class="ag-ipcheck-score-figure"><span data-testid="ip-check-score">{{ report.public ? report.score : '—' }}</span><small>/100</small><b v-if="report.public && report.grade" class="ag-ipcheck-grade" data-testid="ip-check-grade">{{ report.grade }}</b></p>
               <p class="ag-ipcheck-verdict">
                 <SignalIcon v-if="signal" :aspect="signal" :label="t(`ipCheck.verdicts.${report.verdict}`)" />
                 <strong data-testid="ip-check-verdict">{{ t(`ipCheck.verdicts.${report.verdict}`) }}</strong>
               </p>
               <div class="ag-ipcheck-meter" :data-verdict="report.verdict" aria-hidden="true"><span :style="{ width: `${report.public ? report.score : 0}%` }" /></div>
               <p class="ag-ipcheck-muted">{{ t(`ipCheck.verdictNotes.${report.verdict}`) }}<template v-if="report.verdict === 'unverified' && report.public"> {{ t('ipCheck.partialScore') }}</template></p>
-              <p v-if="report.cached" class="ag-ipcheck-muted">{{ t('ipCheck.cached') }}</p>
             </div>
             <dl class="ag-ipcheck-facts">
               <div><dt>{{ t('ipCheck.facts.ip') }}</dt><dd class="ag-ipcheck-ip">{{ report.ip }}</dd></div>
@@ -87,7 +88,7 @@ import { useI18n } from 'vue-i18n'
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import SignalIcon from '@/components/common/SignalIcon.vue'
 import { glitchNow } from '@/components/brand/glitchClock'
-import { checkMyIp, type IpCheckReport } from '@/api/ipCheck'
+import { checkMyIp, IpCheckError, type IpCheckReport } from '@/api/ipCheck'
 import { localSignals } from './ipCheckLocal'
 
 type Phase = 'idle' | 'running' | 'done' | 'error'
@@ -97,7 +98,7 @@ interface Line { id: string; label: string; detail?: string; state: LineState; i
 const { t, locale } = useI18n()
 const SPINNER = ['|', '/', '-', '\\']
 const TAGS: Record<LineState, string> = { hit: '[hit]', clear: '[ok]', unverified: '[??]', na: '[--]', match: '[ok]', mismatch: '[!]', info: '[i]' }
-const PRIVACY = ['self', 'dns', 'lists', 'storage', 'browser', 'evidence'] as const
+const PRIVACY = ['self', 'dns', 'browser', 'fair', 'knowledge'] as const
 const GROUP_ORDER = ['anonymity', 'lists', 'network', 'browser'] as const
 
 const phase = ref<Phase>('idle')
@@ -105,7 +106,6 @@ const report = ref<IpCheckReport | null>(null)
 const errorText = ref('')
 const revealed = ref(0)
 const spin = ref(0)
-const host = typeof window !== 'undefined' ? window.location.host : ''
 let spinTimer: ReturnType<typeof setInterval> | undefined
 let revealTimer: ReturnType<typeof setInterval> | undefined
 
@@ -182,7 +182,7 @@ async function run() {
       }, 90)
     }
   } catch (error) {
-    const status = (error as { status?: number })?.status
+    const status = error instanceof IpCheckError ? error.status : 0
     errorText.value = status === 429 ? t('ipCheck.rateLimited') : t('ipCheck.failed')
     phase.value = 'error'
   } finally {
@@ -204,8 +204,9 @@ onBeforeUnmount(stopTimers)
 .ag-ipcheck-bar { display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--term-rule) !important; }
 .ag-ipcheck-bar :deep(.ag-mark) { color: var(--term-ink) !important; }
 .ag-ipcheck-title { margin: 0; font-size: 19px; font-weight: 700; line-height: 24px; letter-spacing: 0.02em; }
-.ag-ipcheck-host { margin-left: auto; font-size: 12px; color: var(--term-muted) !important; overflow-wrap: anywhere; text-align: right; }
 .ag-ipcheck-lead { margin: 12px 0 0; font-size: 13px; line-height: 21px; color: var(--term-muted) !important; }
+.ag-ipcheck-promise { margin: 8px 0 0; font-size: 13px; line-height: 21px; }
+.ag-ipcheck-promise > span { color: var(--term-ok) !important; font-weight: 700; }
 .ag-ipcheck-screen { margin-top: 16px; font-size: 13px; line-height: 21px; }
 .ag-ipcheck-screen p { margin: 0; }
 .ag-ipcheck-prompt { color: var(--term-teal) !important; }
@@ -219,6 +220,8 @@ onBeforeUnmount(stopTimers)
 .ag-ipcheck-score-label { font-size: 12px; color: var(--term-muted) !important; }
 .ag-ipcheck-score-figure { font-size: 56px; font-weight: 700; line-height: 64px; font-variant-numeric: tabular-nums; }
 .ag-ipcheck-score-figure small { margin-left: 4px; font-size: 15px; color: var(--term-muted) !important; }
+/* The grade (A+ to F, the bands of the owner's other IP check) as a framed letter beside the figure. */
+.ag-ipcheck-grade { display: inline-block; margin-left: 16px; padding: 0 8px; border: 1px solid var(--term-ink) !important; font-size: 24px; line-height: 36px; vertical-align: 10px; }
 .ag-ipcheck-verdict { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px !important; font-size: 15px; }
 .ag-ipcheck-verdict :deep(.ag-signal) { width: 18px; height: 18px; }
 .ag-ipcheck-meter { position: relative; height: 9px; margin-bottom: 8px; border: 1px solid var(--term-rule) !important; }
@@ -263,7 +266,6 @@ onBeforeUnmount(stopTimers)
 @media (max-width: 720px) {
   .ag-ipcheck-result { grid-template-columns: minmax(0, 1fr); }
   .ag-ipcheck-score-figure { font-size: 44px; line-height: 52px; }
-  .ag-ipcheck-host { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ag-ipcheck-cursor, .ag-ipcheck-line { animation: none; }

@@ -12,7 +12,8 @@ const surfaces = {
   AppSidebar: read('../AppSidebar.vue'),
   AppHeader: read('../AppHeader.vue'),
   AuthLayout: read('../AuthLayout.vue'),
-  HomeView: read('../../../views/HomeView.vue'),
+  // The public home is GoblinLanding (HomeView only chooses it or the administrator's own content).
+  GoblinLanding: read('../../goblin/GoblinLanding.vue'),
   KeyUsageView: read('../../../views/KeyUsageView.vue'),
   LegalDocumentView: read('../../../views/public/LegalDocumentView.vue'),
   PlazaNavBar: read('../../modelPlaza/PlazaNavBar.vue'),

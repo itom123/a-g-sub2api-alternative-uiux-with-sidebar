@@ -63,14 +63,10 @@ async function monitorFixtures(page: Page) {
   await page.route('**/api/v1/model-plaza*', route => route.fulfill(fulfill({ groups: [{ id: 1, name: 'Standard', platform: 'openai', models: rows.map(row => ({ name: row.model, platform: row.platform })) }] })))
   await page.route('**/api/v1/channels/available*', route => route.fulfill(fulfill([{ name: 'Standard', platforms: [{ platform: 'openai', groups: [{ id: 1 }] }] }])))
 }
-test('home and monitor preserve redacted and error-only traffic', async ({ page }) => {
+// The home page no longer lists models (owner, 6 December 2026: the public home is the IP check only); the monitor keeps
+// the redacted and error-only traffic.
+test('the monitor preserves redacted and error-only traffic', async ({ page }) => {
   await monitorFixtures(page)
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.locator('.ag-live-groups')).toContainText('observed-low-sample')
-  await expect(page.locator('.ag-live-groups')).toContainText('observed-errors-only')
-  await expect(page.locator('.ag-live-groups')).not.toContainText('unobserved-model')
-  await page.getByRole('checkbox', { name: /显示待观测模型/ }).check()
-  await expect(page.locator('.ag-live-groups')).toContainText('unobserved-model')
   await page.goto('/monitor', { waitUntil: 'networkidle' })
   await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(2)
   await page.getByRole('checkbox', { name: /Show models awaiting observation/ }).check()
@@ -79,13 +75,6 @@ test('home and monitor preserve redacted and error-only traffic', async ({ page 
   await expect(emptyRow.locator('td').nth(1)).toContainText('—')
   await expect(emptyRow).not.toContainText('100.0%')
   await noOverflow(page)
-})
-test('home distinguishes channel errors from empty permissions', async ({ page }) => {
-  await monitorFixtures(page)
-  await page.route('**/api/v1/channels/available*', route => route.fulfill({ status: 503, json: { message: 'Fixture unavailable' } }))
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.getByRole('alert')).toContainText('可用分组刷新失败')
-  await expect(page.getByText('暂无可用模型，请联系管理员确认分组权限。')).toHaveCount(0)
 })
 for (const lastUsed of [undefined, '2026-10-18T15:42:00Z']) {
   test(`workspace activity timestamp ${lastUsed || 'absent'}`, async ({ page }) => {
@@ -110,36 +99,12 @@ test('empty observation windows stay compact and can reveal the catalog', async 
   await page.route('**/api/v1/channel-monitor-v2/models*', route => route.fulfill(fulfill({ items: rows.map(row => ({ ...row, metrics: baseMetric })), coverage })))
   await page.route('**/api/v1/channel-monitor-v2/snapshot*', route => route.fulfill(fulfill({ config: { refresh_interval_seconds: 60 }, coverage, metrics: baseMetric, health, trend: [] })))
   await page.route('**/api/v1/channel-monitor-v2/matrix*', route => route.fulfill(fulfill({ items: [], coverage, group_by: 'platform_group' })))
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.locator('.ag-home-live')).toContainText('当前暂无近期观测')
-  await expect(page.locator('.ag-live-groups article')).toHaveCount(0)
-  await page.getByRole('checkbox', { name: /显示待观测模型/ }).check()
-  await expect(page.locator('.ag-live-groups')).toContainText('unobserved-model')
   await page.goto('/monitor', { waitUntil: 'networkidle' })
   await expect(page.getByText('No recent observations. Include models awaiting observation to see all rows.')).toBeVisible()
   await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(0)
   await page.getByRole('checkbox', { name: /Show models awaiting observation/ }).check()
   await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(3)
   await expect(page.locator('.ag-monitor-models')).not.toContainText('100.0%')
-})
-
-test('home retains the permitted catalog during a failed refresh', async ({ page }) => {
-  await monitorFixtures(page)
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.locator('.ag-live-groups')).toContainText('observed-low-sample')
-  await page.route('**/api/v1/channels/available*', route => route.fulfill({ status: 503, json: { message: 'Fixture unavailable' } }))
-  await page.locator('.ag-home-live button').click()
-  await expect(page.getByRole('alert')).toContainText('可用分组刷新失败')
-  await expect(page.locator('.ag-live-groups')).toContainText('observed-low-sample')
-})
-
-test('home distinguishes empty permissions from unobserved models', async ({ page }) => {
-  await monitorFixtures(page)
-  await page.route('**/api/v1/channels/available*', route => route.fulfill(fulfill([])))
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.getByText('暂无可用模型，请联系管理员确认分组权限。')).toBeVisible()
-  await page.getByRole('checkbox', { name: /显示待观测模型/ }).check()
-  await expect(page.locator('.ag-live-groups article')).toHaveCount(0)
 })
 
 test('token trend renders within the viewport with a single scale', async ({ page }, info) => {

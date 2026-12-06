@@ -10,10 +10,16 @@
 //     DNS name;
 //   - the Tor Project's exit list and X4BNet's datacenter and VPN range lists, downloaded by the server and matched
 //     locally, so the visitor's IP is not sent anywhere for them;
-//   - a short list of hosting networks and their AS names.
+//   - a short list of hosting networks and their AS names, and the networks of private relays (iCloud Private Relay,
+//     Cloudflare WARP).
 //
-// Results are kept in memory for ten minutes so a reload does not ask the lists again; nothing is written to the
-// database or tied to an account.
+// Nothing is kept (owner, 6 December 2026: the check must be "purely for their own knowledge" with "no data
+// collected"): the report is computed for the request and returned; no result is cached, written to the database,
+// tied to an account or written to the access log (middleware.Logger skips this path).
+//
+// The score follows the owner's other IP check (kuschonink.com, 17 November 2026): the strongest network sign counts,
+// not their sum (Tor 80, VPN 45, server network 45, private relay 25), blocklist listings together take at most 25, and
+// the grades are A+ from 95, A from 85, B from 70, C from 55, D from 25, F below.
 package ipcheck
 
 import (
@@ -70,10 +76,10 @@ type Report struct {
 	Type       string    `json:"type"`
 	Checks     []Check   `json:"checks"`
 	Score      int       `json:"score"`
+	Grade      string    `json:"grade,omitempty"`
 	Verdict    string    `json:"verdict"`
 	Unverified int       `json:"unverified"`
 	CheckedAt  time.Time `json:"checked_at"`
-	Cached     bool      `json:"cached"`
 }
 
 // Resolver is the part of net.Resolver the checks use.
@@ -91,34 +97,29 @@ type dnsbl struct {
 
 // The blocklists asked over DNS: free to query at low volume, and each lists abused or spamming hosts.
 var blocklists = []dnsbl{
-	{id: "dnsbl:dronebl", zone: "dnsbl.dronebl.org", ipv6: true, weight: 20},
-	{id: "dnsbl:spamcop", zone: "bl.spamcop.net", weight: 15},
-	{id: "dnsbl:s5h", zone: "all.s5h.net", weight: 15},
+	{id: "dnsbl:dronebl", zone: "dnsbl.dronebl.org", ipv6: true, weight: 15},
+	{id: "dnsbl:spamcop", zone: "bl.spamcop.net", weight: 10},
+	{id: "dnsbl:s5h", zone: "all.s5h.net", weight: 10},
 }
 
 const (
-	weightTor        = 60
-	weightVPN        = 35
-	weightDatacenter = 30
-	dnsblCap         = 40
-	cacheTTL         = 10 * time.Minute
-	cacheMax         = 4096
+	weightTor        = 80
+	weightVPN        = 45
+	weightDatacenter = 45
+	weightRelay      = 25
+	dnsblCap         = 25
 	lookupTimeout    = 2500 * time.Millisecond
 )
+
+// Private relays that hide the address for privacy (iCloud Private Relay egress through Akamai and Fastly, Cloudflare
+// WARP): a lighter sign than a server network, and it takes the place of one.
+var relayASNs = map[int]bool{13335: true, 36183: true, 54113: true}
 
 // Checker runs the checks. The zero value is not usable; use New.
 type Checker struct {
 	resolver Resolver
 	lists    *Lists
 	now      func() time.Time
-
-	mu    sync.Mutex
-	cache map[string]cacheEntry
-}
-
-type cacheEntry struct {
-	report Report
-	until  time.Time
 }
 
 // New returns a Checker that resolves with resolver (net.DefaultResolver when nil) and matches against lists.
@@ -126,44 +127,16 @@ func New(resolver Resolver, lists *Lists) *Checker {
 	if resolver == nil {
 		resolver = net.DefaultResolver
 	}
-	return &Checker{resolver: resolver, lists: lists, now: time.Now, cache: map[string]cacheEntry{}}
+	return &Checker{resolver: resolver, lists: lists, now: time.Now}
 }
 
-// Check reports on ip, from the cache when it was checked in the last ten minutes.
+// Check reports on ip. Nothing about it is kept once the report is returned.
 func (c *Checker) Check(ctx context.Context, raw string) Report {
 	addr, err := netip.ParseAddr(strings.TrimSpace(raw))
 	if err != nil {
 		return Report{IP: raw, Type: "unknown", Verdict: VerdictUnverified, Checks: []Check{}, CheckedAt: c.now()}
 	}
-	addr = addr.Unmap()
-	key := addr.String()
-	now := c.now()
-	c.mu.Lock()
-	if entry, ok := c.cache[key]; ok && now.Before(entry.until) {
-		c.mu.Unlock()
-		report := entry.report
-		report.Cached = true
-		return report
-	}
-	c.mu.Unlock()
-
-	report := c.run(ctx, addr)
-	if report.Public {
-		c.mu.Lock()
-		if len(c.cache) >= cacheMax {
-			for k, entry := range c.cache {
-				if !now.Before(entry.until) {
-					delete(c.cache, k)
-				}
-			}
-			if len(c.cache) >= cacheMax {
-				c.cache = map[string]cacheEntry{}
-			}
-		}
-		c.cache[key] = cacheEntry{report: report, until: now.Add(cacheTTL)}
-		c.mu.Unlock()
-	}
-	return report
+	return c.run(ctx, addr.Unmap())
 }
 
 func isPublic(addr netip.Addr) bool {
@@ -227,10 +200,16 @@ func (c *Checker) run(parent context.Context, addr netip.Addr) Report {
 	vpnHit, vpnRange := snapshot.matchVPN(addr)
 	add(matchCheck("vpn", "anonymity", weightVPN, snapshot.VPNReady, vpnHit, vpnRange))
 
+	relay := relayASNs[report.ASN]
+	add(matchCheck("relay", "anonymity", weightRelay, report.ASN != 0, relay, fmt.Sprintf("AS%d", report.ASN)))
+
 	dcHit, dcDetail := snapshot.matchDatacenter(addr)
 	byNetwork := hostingNetwork(report.ASN, report.ASName)
 	datacenter := Check{ID: "datacenter", Group: "network", Weight: weightDatacenter}
 	switch {
+	case relay:
+		// A private relay's egress sits in a server network by design; the relay line already says so.
+		datacenter.State = StateClear
 	case dcHit:
 		datacenter.State, datacenter.Detail = StateHit, dcDetail
 	case byNetwork:
@@ -243,6 +222,8 @@ func (c *Checker) run(parent context.Context, addr netip.Addr) Report {
 	add(datacenter)
 
 	switch {
+	case relay:
+		report.Type = "relay"
 	case datacenter.State == StateHit:
 		report.Type = "datacenter"
 	case report.ASN != 0 && mobileNetwork(report.ASName):
@@ -267,12 +248,13 @@ func matchCheck(id, group string, weight int, ready, hit bool, detail string) Ch
 	return check
 }
 
-// score fills the score, the verdict and the unverified count. Hits take their weight off 100 (blocklists together at
-// most dnsblCap); when half or more of the scored checks could not be asked, the verdict is "unverified" instead of a
-// clean bill the evidence does not support.
+// score fills the score, the grade, the verdict and the unverified count. The strongest network sign (Tor, VPN, server
+// network, private relay) takes its weight off 100 — they describe one connection, so they do not add up — and the
+// blocklist listings together take at most dnsblCap. When half or more of the scored checks could not be asked, the
+// verdict is "unverified" instead of a clean bill the evidence does not support.
 func score(report *Report) {
 	sort.SliceStable(report.Checks, func(i, j int) bool { return checkOrder(report.Checks[i].ID) < checkOrder(report.Checks[j].ID) })
-	points, listed, scored := 100, 0, 0
+	network, listed, scored := 0, 0, 0
 	for _, check := range report.Checks {
 		if check.State == StateNA {
 			continue
@@ -285,21 +267,39 @@ func score(report *Report) {
 			if strings.HasPrefix(check.ID, "dnsbl:") {
 				listed += check.Weight
 			} else {
-				points -= check.Weight
+				network = max(network, check.Weight)
 			}
 		}
 	}
-	points -= min(listed, dnsblCap)
-	report.Score = max(points, 0)
+	report.Score = max(100-network-min(listed, dnsblCap), 0)
+	report.Grade = gradeOf(report.Score)
 	switch {
 	case scored == 0 || report.Unverified*2 >= scored:
 		report.Verdict = VerdictUnverified
-	case report.Score >= 80:
+	case report.Score >= 85:
 		report.Verdict = VerdictClean
-	case report.Score >= 50:
+	case report.Score >= 55:
 		report.Verdict = VerdictCaution
 	default:
 		report.Verdict = VerdictRisky
+	}
+}
+
+// gradeOf is the letter for a score, on the bands of the owner's other IP check (kuschonink.com).
+func gradeOf(score int) string {
+	switch {
+	case score >= 95:
+		return "A+"
+	case score >= 85:
+		return "A"
+	case score >= 70:
+		return "B"
+	case score >= 55:
+		return "C"
+	case score >= 25:
+		return "D"
+	default:
+		return "F"
 	}
 }
 
@@ -309,8 +309,10 @@ func checkOrder(id string) int {
 		return 0
 	case id == "vpn":
 		return 1
-	case id == "datacenter":
+	case id == "relay":
 		return 2
+	case id == "datacenter":
+		return 3
 	default:
 		return 10
 	}

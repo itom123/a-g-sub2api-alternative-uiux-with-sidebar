@@ -3,12 +3,12 @@ import { createI18n } from 'vue-i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import zh from '@/i18n/locales/zh/ipCheck'
 import en from '@/i18n/locales/en/ipCheck'
-import type { IpCheckReport } from '@/api/ipCheck'
+import { IpCheckError, type IpCheckReport } from '@/api/ipCheck'
 import IpCheckTerminal from '../IpCheckTerminal.vue'
 import { localSignals } from '../ipCheckLocal'
 
 const api = vi.hoisted(() => ({ check: vi.fn() }))
-vi.mock('@/api/ipCheck', () => ({ checkMyIp: api.check }))
+vi.mock('@/api/ipCheck', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/ipCheck')>()), checkMyIp: api.check }))
 vi.mock('@/components/brand/glitchClock', () => ({ glitchNow: vi.fn() }))
 
 const report = (over: Partial<IpCheckReport> = {}): IpCheckReport => ({
@@ -21,7 +21,7 @@ const report = (over: Partial<IpCheckReport> = {}): IpCheckReport => ({
     { id: 'dnsbl:dronebl', group: 'lists', state: 'unverified', detail: 'dnsbl.dronebl.org', weight: 20 },
     { id: 'dnsbl:spamcop', group: 'lists', state: 'na', detail: 'bl.spamcop.net', weight: 15 },
   ],
-  score: 70, verdict: 'caution', unverified: 1, checked_at: '2026-12-06T18:00:00Z', cached: false, ...over,
+  score: 55, grade: 'C', verdict: 'caution', unverified: 1, checked_at: '2026-12-06T18:00:00Z', ...over,
 })
 
 function render(locale = 'en') {
@@ -40,10 +40,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('IpCheckTerminal', () => {
-  it('asks nothing until the visitor presses run, and says so', () => {
+  it('asks nothing until the visitor presses run, and says plainly that nothing is collected', () => {
     const wrapper = render()
     expect(api.check).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('Nothing is looked up until you press')
+    expect(wrapper.text()).toContain('Nothing happens until you do')
+    // The promise is always on screen, not folded away.
+    expect(wrapper.get('[data-testid="ip-check-promise"]').text()).toContain('We do not collect your data')
     expect(wrapper.find('[data-testid="ip-check-result"]').exists()).toBe(false)
   })
 
@@ -52,8 +54,9 @@ describe('IpCheckTerminal', () => {
     const wrapper = render()
     await wrapper.get('[data-testid="ip-check-run"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="ip-check-score"]').text()).toBe('70')
-    expect(wrapper.get('[data-testid="ip-check-verdict"]').text()).toBe('Worth a look')
+    expect(wrapper.get('[data-testid="ip-check-score"]').text()).toBe('55')
+    expect(wrapper.get('[data-testid="ip-check-grade"]').text()).toBe('C')
+    expect(wrapper.get('[data-testid="ip-check-verdict"]').text()).toBe('A few marks')
     expect(wrapper.find('i[data-aspect="caution"]').exists()).toBe(true)
     const line = (id: string) => wrapper.get(`[data-check="${id}"]`)
     expect(line('datacenter').text()).toContain('[hit]')
@@ -61,7 +64,7 @@ describe('IpCheckTerminal', () => {
     expect(line('tor').text()).toContain('[ok]')
     // A list that could not be asked is shown as unverified, never as clear.
     expect(line('dnsbl:dronebl').text()).toContain('[??]')
-    expect(line('dnsbl:dronebl').text()).toContain('unverified')
+    expect(line('dnsbl:dronebl').text()).toContain('not reached')
     expect(line('dnsbl:spamcop').text()).toContain('[--]')
     expect(wrapper.text()).toContain('AS16509 · AMAZON-02')
     expect(wrapper.find('[data-check="timezone"]').exists()).toBe(true)
@@ -69,11 +72,11 @@ describe('IpCheckTerminal', () => {
   })
 
   it('explains a rate limit instead of a bare failure', async () => {
-    api.check.mockRejectedValue({ status: 429 })
+    api.check.mockRejectedValue(new IpCheckError(429))
     const wrapper = render('zh')
     await wrapper.get('[data-testid="ip-check-run"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[role="alert"]').text()).toContain('检测太频繁了')
+    expect(wrapper.get('[role="alert"]').text()).toContain('查得有点频繁啦')
   })
 
   it('shows no score for a private address', async () => {
@@ -82,14 +85,18 @@ describe('IpCheckTerminal', () => {
     await wrapper.get('[data-testid="ip-check-run"]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid="ip-check-score"]').text()).toBe('—')
-    expect(wrapper.get('[data-testid="ip-check-verdict"]').text()).toBe('Local address')
+    expect(wrapper.get('[data-testid="ip-check-verdict"]').text()).toBe('Local network')
   })
 
-  it('spells out where the IP goes and what is kept', () => {
-    const text = render('zh').get('details').text()
-    expect(text).toContain('Team Cymru')
-    expect(text).toContain('10 分钟')
-    expect(text).toContain('不使用指纹')
+  // Kind words, nothing about the site's business, and an honest account of how the lists are asked.
+  it('explains privacy in plain words without naming the business', () => {
+    const wrapper = render('zh')
+    expect(wrapper.get('[data-testid="ip-check-promise"]').text()).toContain('我们不收集你的数据')
+    const details = wrapper.get('details').text()
+    expect(details).toContain('只会检查你自己当前的网络')
+    expect(details).toContain('不需要登录')
+    expect(details).toContain('向名单公开的查询服务问一句')
+    for (const word of ['API', '模型', '价格', '充值', '订阅', 'AG_>']) expect(wrapper.text()).not.toContain(word)
   })
 })
 
