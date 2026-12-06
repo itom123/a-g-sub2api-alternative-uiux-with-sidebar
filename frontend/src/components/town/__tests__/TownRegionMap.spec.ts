@@ -52,12 +52,24 @@ describe('TownRegionMap', () => {
     const mineId = base.towns.find((town) => town.mine)!.id
     const twinned = { ...base, relations: base.relations!.map((r) => (r.a === mineId || r.b === mineId ? { ...r, relation: { score: 90, level: 'twinned' } } : r)) }
     const both = render(twinned)
-    expect(both.findAll('.ag-region-link-gap')).toHaveLength(3)
+    // Twinned: two fine lines per link, never one heavy bar.
+    expect(both.findAll('.ag-region-link-twin')).toHaveLength(6)
+    expect(both.findAll('.ag-region-link[data-relation="twinned"]')).toHaveLength(0)
     both.unmount()
     const neighbour = wrapper.findAll('[data-testid="town-region-town"]').find((node) => node.attributes('aria-label')?.includes('邻居'))!
     expect(neighbour.attributes('aria-label')).toMatch(/邻居 · (疏远|相识)$/)
     await neighbour.trigger('focus')
     expect(wrapper.get('[data-testid="town-region-tip"]').text()).toMatch(/邻居 · (疏远|相识)/)
+    wrapper.unmount()
+  })
+
+  it('describes your own town under the map until another is pointed at, and never covers the map', async () => {
+    const wrapper = render(regionThriving)
+    const readout = wrapper.get('[data-testid="town-region-tip"]')
+    expect(readout.text()).toContain('你的')
+    expect(wrapper.find('.ag-region-board [data-testid="town-region-tip"]').exists()).toBe(false)
+    await wrapper.findAll('[data-testid="town-region-town"]')[0].trigger('mouseenter')
+    expect(wrapper.get('[data-testid="town-region-tip"]').text()).not.toContain('你的')
     wrapper.unmount()
   })
 

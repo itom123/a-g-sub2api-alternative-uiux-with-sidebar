@@ -9,7 +9,7 @@ import weatherJournal from './fixtures/journal-weather.json'
 import community1 from './fixtures/journal-community-1.json'
 import community4 from './fixtures/journal-community-4.json'
 import {
-  conditionIcon, conditionTone, journalLine, neighbourIds, newsParts, placeLabels, provisionsTone, sealChars, sizeOf, stemOf,
+  conditionIcon, conditionTone, journalLine, neighbourIds, newsParts, placeLabels, spreadTowns, provisionsTone, sealChars, sizeOf, stemOf,
   pointsAmount, pointsText, pointsToNext, sustainTone, townLook, townPalette, viewerUrl, vitalityTone, wordsIn,
 } from '../town'
 
@@ -218,5 +218,27 @@ describe('region names', () => {
 
   it('loads the viewer from its own folder, never from /town/, which is the page', () => {
     expect(viewerUrl()).toMatch(/\/town-viewer\/viewer\.js$/)
+  })
+})
+
+describe('spreadTowns', () => {
+  const spot = (id: string, cx: number, cy: number, seal = 2) => ({ id, cx, cy, seal })
+  const clearance = (a: { cx: number; cy: number; seal: number }, b: { cx: number; cy: number; seal: number }) => Math.hypot(a.cx - b.cx, a.cy - b.cy) - (a.seal + b.seal) / 2
+
+  it('parts crowded seals until each pair stands the gap clear, inside the field', () => {
+    const crowd = [spot('mine', 31, 27, 3.4), spot('a', 28, 31), spot('b', 30, 33), spot('c', 34, 30), spot('d', 31, 27)]
+    const spread = spreadTowns(crowd, 48, 2.8)
+    for (let i = 0; i < spread.length; i++) {
+      expect(spread[i].cx - spread[i].seal / 2).toBeGreaterThanOrEqual(0)
+      expect(spread[i].cy + spread[i].seal / 2).toBeLessThanOrEqual(48)
+      for (let j = i + 1; j < spread.length; j++) expect(clearance(spread[i], spread[j])).toBeGreaterThan(2.7)
+    }
+  })
+
+  it('leaves a county that already has room where the engine put it, and draws the same map every time', () => {
+    const open = [spot('a', 5, 5), spot('b', 40, 8), spot('c', 20, 40)]
+    expect(spreadTowns(open, 48, 2.8)).toEqual(open)
+    const crowd = [spot('a', 24, 24), spot('b', 24, 24), spot('c', 25, 24)]
+    expect(spreadTowns(crowd, 48, 2.8)).toEqual(spreadTowns(crowd, 48, 2.8))
   })
 })

@@ -396,10 +396,19 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   error gauges, the percentile ladders and the system rows, on the golden columns from 1280px. The old square health
   frame is gone.
 - **Refresh button:** `components/common/RefreshButton.vue` (fork-owned): the word 刷新 with its icon, no frame, a turning
-  icon while loading and a 2px line that runs down to the next automatic refresh (`ag-system.css` §19). Used by
+  icon while loading; the seconds to the next automatic refresh are in its tooltip only, and nothing is drawn under the
+  word (owner, 6 December: the old countdown line ended as a black dot; `ag-system.css` §19). The `refresh` glyph in
+  `components/icons/iconPaths.ts` is one open circle with a square arrowhead, used by every refresh control. Used by
   `views/user/DashboardView.vue`, `UserDashboardSubscriptions.vue`, `views/admin/DashboardView.vue` (chart toolbar) and
   `OpsDashboardHeader.vue` (new prop `autoRefreshIntervalSeconds`, passed by `OpsDashboard.vue`). Upstream list pages keep
   their own refresh buttons.
+- **Polish, 6 December (owner's screenshots):** accounts-table status chips (a model's rate limit, credits, 429, 529)
+  share `.ag-status-chip`: one 24px height, one minimum width, name at the start and countdown at the end
+  (`AccountStatusIndicator.vue`, `ag-system.css`). `HelpTooltip.vue` opens 9px off its trigger and 16px inside the
+  window, with 12/19px padding. In the header, the currency button, the notices bell and the language menu hover with
+  the same inset outline as search and docs, with no grey wash or grow. The county map (`TownRegionMap.vue`) parts
+  crowded seals with `spreadTowns()` (`town.ts`), draws twinned links as two fine lines, and shows a town's details in
+  one readout line under the map instead of a card over it.
 - **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
   at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
   (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),

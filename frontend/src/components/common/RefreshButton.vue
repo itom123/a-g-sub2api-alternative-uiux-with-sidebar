@@ -1,7 +1,8 @@
 <template>
   <!-- One refresh button for every page that reloads its own data (owner, 5 December: "redesign the refresh button").
-       A word beside the icon, no frame: the icon turns while loading, and when the page refreshes itself a 2px line
-       under the word runs down to the next refresh. Never disabled by default, so a parent can queue a click made
+       A word beside the icon, no frame: the icon turns while loading. When the page refreshes itself, the seconds to
+       the next refresh are in the tooltip only; nothing is drawn under the word (owner, 6 December: the countdown
+       line had shrunk to "a small black dot" under the icon). Never disabled by default, so a parent can queue a click made
        during a load (pass `disabled` to opt out). Its name is the visible word (刷新, or 刷新中 while loading); the
        seconds go only in the tooltip, so a screen reader isn't told a new name every second. Styles: ag-system.css §19. -->
   <button
@@ -16,7 +17,6 @@
   >
     <Icon name="refresh" size="sm" aria-hidden="true" />
     <span class="ag-refresh-word">{{ loading ? t('common.refreshButton.refreshing') : (label || t('common.refresh')) }}</span>
-    <span v-if="fuse !== null" class="ag-refresh-fuse" aria-hidden="true" :style="{ '--ag-refresh-left': fuse }" />
   </button>
 </template>
 
@@ -29,9 +29,9 @@ const props = withDefaults(defineProps<{
   loading?: boolean
   /** Seconds until the page refreshes itself; leave out (or null) when it doesn't. */
   countdown?: number | null
-  /** The automatic interval in seconds, so the line can show how much of it is left. */
+  /** The automatic interval in seconds; with `countdown`, marks the button as counting (data-state). */
   interval?: number | null
-  /** Automatic refresh is paused (the page is hidden): the line steps aside. */
+  /** Automatic refresh is paused (the page is hidden). */
   paused?: boolean
   label?: string
   size?: 'sm' | 'md'
@@ -41,8 +41,6 @@ const { t } = useI18n()
 
 const counting = computed(() => !props.loading && !props.paused && props.countdown !== null && props.countdown >= 0 && !!props.interval && props.interval > 0)
 const state = computed(() => (props.loading ? 'loading' : counting.value ? 'counting' : 'idle'))
-/** Share of the interval still to run, 0–1, rounded so the line moves in visible steps. */
-const fuse = computed(() => counting.value ? String(Math.round(Math.min(1, Math.max(0, props.countdown! / props.interval!)) * 1000) / 1000) : null)
 const title = computed(() => {
   if (props.loading) return t('common.refreshButton.refreshing')
   const word = props.label || t('common.refresh')

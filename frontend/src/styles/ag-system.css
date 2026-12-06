@@ -295,6 +295,14 @@ html.dark {
 :root body .ag-sidebar-toggle:not(#ag) { padding: 2px; }
 :root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-cash):not(#ag) { justify-content: center; }
 :root body .ag-header-actions :is(.btn-icon, .ag-header-menu-icon > button) > svg:not(#ag) { width: var(--ag-icon-header); height: var(--ag-icon-header); }
+/* Icon buttons from shared components (the currency rates) are .btn-ghost elsewhere; in the header they are bare like
+   their neighbours and hover with the same inset outline (owner, 6 December: that one hover frame "不匹配"). */
+:root body .ag-app-header .ag-header-actions .btn-icon:not(#ag) { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+:root body .ag-app-header .ag-header-actions .btn-icon:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+/* The notices bell and the language menu came with a grey wash and a 5% grow on hover (the bell then stood 41px in a
+   39px row). Every header control hovers the same way: the inset outline, no fill, no movement. */
+:root body .ag-header-actions :is(.ag-header-menu > button, .ag-header-control):not(#ag) { transform: none !important; }
+:root body .ag-header-actions :is(.ag-header-menu > button, .ag-header-control):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; background: transparent !important; }
 :root body .ag-kbd:not(#ag) {
   padding: 0 var(--ag-space-1);
   font-family: var(--ag-font) !important;
@@ -505,6 +513,34 @@ html.dark {
 :root body .ag-share-fill[data-series='2']:not(#ag) { color: var(--ag-series-3) !important; }
 :root body .ag-share-fill[data-series='3']:not(#ag) { color: var(--ag-series-4) !important; }
 :root body .ag-share-fill[data-series] svg:not(#ag) { color: inherit !important; }
+
+/* Help tooltips breathe (owner, 6 December: the hover was "过于紧密", its text close to the right edge): 12px above and
+   below, 19px each side, on the 19px caption line, so a one-line note sits centred in its box. HelpTooltip.vue keeps
+   it 9px off its trigger and 16px inside the window. */
+:root body .ag-help-tooltip:not(#ag) { padding: var(--ag-g-12) var(--ag-g-19); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+
+/* Status chips (accounts table: a model's rate limit, credits, 429, 529). One size whatever they say (owner, 6 December:
+   the Fable and other error boxes should be "统一尺寸"): 24px tall, one minimum width, the name at the start and the
+   countdown at the end; chips stacked in one cell stretch to the widest, so their edges line up. */
+:root body .ag-status-chip:not(#ag) {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--ag-g-5);
+  min-width: 9.75rem;
+  height: var(--ag-g-24);
+  padding: 0 var(--ag-g-9);
+  border: 1px solid var(--ag-rule) !important;
+  border-radius: 0;
+  font-size: var(--ag-type-caption);
+  font-weight: 600;
+  line-height: calc(var(--ag-g-24) - 2px);
+  white-space: nowrap;
+}
+:root body .ag-status-chip > svg:not(#ag) { flex: none; }
+:root body .ag-status-chip-name:not(#ag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root body .ag-status-chip-time:not(#ag) { margin-inline-start: auto; padding-inline-start: var(--ag-g-9); font-size: var(--ag-type-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* Tooltips are ink with paper text. Inside them goblin.css's bg- reset still painted any child with a bg- utility
    paper (it outranks the tooltip's own transparent rule), so the close button of a click-open help tooltip showed a
@@ -1559,8 +1595,9 @@ html.dark {
 /* ===================================================================== 19. Refresh button */
 /* The owner, 5 December: "redesign the refresh button". One component (components/common/RefreshButton.vue) for the
    pages that reload their own data: the account page, its plans card and the ops toolbar. No frame: the word says what
-   it does and the icon turns while it loads. When the page refreshes itself, a 2px ink line under the word runs down
-   to the next refresh; the caption or status beside it keeps the seconds. Hover takes the inset outline every control
+   it does and the icon turns while it loads. When the page refreshes itself, the seconds are in the tooltip and the
+   caption or status beside it; nothing is drawn under the word (owner, 6 December: the old countdown line ended as
+   "a small black dot" under the icon). Hover takes the inset outline every control
    uses, and nothing fades while loading. */
 :root body .ag-refresh:not(#ag) {
   position: relative;
@@ -1586,9 +1623,6 @@ html.dark {
 :root body .ag-refresh:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
 :root body .ag-refresh:is([data-state='loading'], :disabled):not(#ag) { cursor: progress; }
 :root body .ag-refresh[data-state='loading'] > svg:not(#ag) { animation: ag-refresh-turn 0.9s linear infinite; }
-.ag-refresh-fuse { position: absolute; right: var(--ag-pad-x-sm); bottom: var(--ag-g-5); left: var(--ag-pad-x-sm); height: 2px; transform: scaleX(var(--ag-refresh-left, 1)); transform-origin: left center; }
-:root body .ag-refresh-fuse:not(#ag) { background: var(--ag-ink) !important; }
-:root body .ag-refresh[data-size='md'] .ag-refresh-fuse:not(#ag) { right: var(--ag-pad-x); left: var(--ag-pad-x); }
 @keyframes ag-refresh-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   :root body .ag-refresh[data-state='loading'] > svg:not(#ag) { animation: none; }
@@ -1776,27 +1810,26 @@ html.dark {
 :root body .ag-region-field:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-rule); stroke-width: 0.12; }
 :root body .ag-region-grid:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper)); stroke-width: 0.06; }
 :root body .ag-region-link:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); stroke-width: 0.14; }
-:root body .ag-region-link[data-mine]:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.22; }
-/* The customer's links by how the officials get on: dashed when strained, a double line when twinned; ink only. */
+/* Lines stay fine so a crowded county never knots into a black block (owner, 6 December: "糊成一团"). The customer's
+   own links are ink, the rest grey; dashed when strained; twinned is two fine parallel lines, not one heavy bar. */
+:root body .ag-region-link[data-mine]:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.18; }
 :root body .ag-region-link[data-mine][data-relation='strained']:not(#ag) { stroke-dasharray: 0.55 0.4; }
-:root body .ag-region-link[data-mine][data-relation='twinned']:not(#ag) { stroke-width: 0.56; }
-:root body .ag-region-link-gap:not(#ag) { stroke: var(--ag-paper); stroke-width: 0.2; }
+:root body .ag-region-link-twin:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.14; }
 .ag-region-town { cursor: default; outline: none; }
 :root body .ag-region-ring:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.22; }
 /* A name hangs off its anchor on the side placeLabels() chose (town.ts): it covers no other seal or name and stays
-   on the map; a neighbour's name with no room is left to its tooltip. */
+   on the map; a neighbour's name with no room is left to the readout under the map. */
 :root body .ag-region-label:not(#ag) { position: absolute; transform: translateX(-50%); padding: 0 var(--ag-g-4); background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; pointer-events: none; }
 :root body .ag-region-label[data-place='above']:not(#ag) { transform: translate(-50%, -100%); }
 :root body .ag-region-label[data-place='right']:not(#ag) { transform: translateY(-50%); }
 :root body .ag-region-label[data-place='left']:not(#ag) { transform: translate(-100%, -50%); }
 :root body .ag-region-label[data-mine]:not(#ag) { font-weight: 700; }
-:root body .ag-region-tip:not(#ag) { position: absolute; z-index: 2; display: grid; gap: var(--ag-g-4); min-width: 8rem; padding: var(--ag-g-9) var(--ag-g-12); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); transform: translate(var(--ag-g-15), var(--ag-tip-rise, -50%)); pointer-events: none; }
-:root body .ag-region-tip[data-side='left']:not(#ag) { transform: translate(calc(-100% - var(--ag-g-15)), var(--ag-tip-rise, -50%)); }
-/* Near the top or bottom of the map the tooltip hangs down or rises, so it stays over the map. */
-:root body .ag-region-tip[data-rise='up']:not(#ag) { --ag-tip-rise: calc(var(--ag-g-15) - 100%); }
-:root body .ag-region-tip[data-rise='down']:not(#ag) { --ag-tip-rise: calc(-1 * var(--ag-g-15)); }
-:root body .ag-region-tip strong:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .ag-region-tip em:not(#ag) { font-style: normal; font-weight: 700; }
+:root body .ag-region-label[data-active]:not(#ag) { text-decoration: underline; text-underline-offset: 3px; }
+/* What a town is: one line under the map for the town under the pointer or focus, your own when none is. It sits
+   outside the field, so it never covers a seal, and it keeps one height, so nothing below it moves. */
+:root body .ag-region-readout:not(#ag) { display: flex; flex-wrap: nowrap; align-items: baseline; gap: var(--ag-g-12); min-width: 0; min-height: var(--ag-g-24); margin: 0; padding-block: var(--ag-g-4) 0; overflow: hidden; border-top: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; }
+:root body .ag-region-readout strong:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-region-readout em:not(#ag) { font-style: normal; font-weight: 700; }
 :root body .ag-region-tip-state:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
 :root body .ag-region-tip-state[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
 :root body .ag-region-tip-state[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
