@@ -37,8 +37,9 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Futura', 'Jost', 'Noto Sans SC Variable', 'Century Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Arial', 'sans-serif'],
-        mono: ['Futura', 'Jost', 'Noto Sans SC Variable', 'Century Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Arial', 'sans-serif']
+        // One family everywhere, monospace (owner, 6 December 2026: a hacker industry-standard font): JetBrains Mono.
+        sans: ['JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'ui-monospace', 'SF Mono', 'Menlo', 'Consolas', 'monospace'],
+        mono: ['JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'ui-monospace', 'SF Mono', 'Menlo', 'Consolas', 'monospace']
       },
       boxShadow: {
         glass: '0 8px 32px rgba(0, 0, 0, 0.08)',

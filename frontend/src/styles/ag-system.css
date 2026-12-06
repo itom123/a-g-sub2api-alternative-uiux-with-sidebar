@@ -15,7 +15,7 @@
      palette (60年代：サイケデリック; owner, 5 December 2026), exact on white; tints are 12% of each over white. The
      palette's cream is not used: paper stays white and black (owner, 5 December). */
   /* The system's monospace voice: the auth terminal, ASCII markers and the glitch signs (no web font is loaded). */
-  --ag-font-mono: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --ag-font-mono: 'JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --ag-zone-connect: #2a9d8f;
   --ag-zone-observe: #6a4c93;
   --ag-zone-apps: #f9a03f;
@@ -1460,8 +1460,12 @@ html.dark {
    and its segments share the width; the manual refresh is an icon in the refresh card's head. */
 .account-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); min-width: 0; }
 @media (min-width: 1280px) { .account-controls { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
-.account-control-slot { min-width: 0; }
-.account-control { display: grid; gap: var(--ag-g-5); min-width: 0; }
+/* The two control cards share a row; when the date ranges take a second row (English in the monospace face from
+   1280px, where seven labels outgrow 61.8% of the row), the refresh card stretches to match. Its caption then sits on
+   the card's foot, on the same line as the date card's, instead of leaving the stretch as a blank strip under it. */
+.account-control-slot { display: flex; flex-direction: column; min-width: 0; }
+.account-control { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--ag-g-5); min-width: 0; }
+:root body .account-control > .account-control-caption:not(.account-control-caption ~ .account-control-caption):not(#ag) { margin-top: auto; }
 .account-control-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); min-height: var(--ag-control-sm); }
 :root body .account-control .ag-segmented:not(#ag) { display: grid; width: 100%; }
 :root body .account-control-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
@@ -2366,7 +2370,7 @@ html.dark .ag-auth-terminal { border-right: 1px solid #262626; }
 .ag-auth-noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .ag-auth-terminal-top, .ag-auth-terminal-body, .ag-auth-terminal-foot { position: relative; }
 .ag-auth-terminal-top { display: flex; justify-content: space-between; gap: var(--ag-g-15); }
-:root body .ag-auth-host:not(#ag) { font: 12px/1.6 var(--ag-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ag-term-faint) !important; }
+:root body .ag-auth-host:not(#ag) { font: 12px/1.6 var(--ag-font-mono); letter-spacing: 0; color: var(--ag-term-faint) !important; }
 .ag-auth-terminal-body { display: grid; justify-items: start; gap: var(--ag-g-24); }
 .ag-auth-mark { width: clamp(180px, 20vw, 300px); height: auto; }
 :root body .ag-auth-log:not(#ag) { display: grid; gap: var(--ag-g-4); min-height: calc(3 * 1.7em); margin: 0; padding: 0; list-style: none; font: 14px/1.7 var(--ag-font-mono); color: var(--ag-term-dim) !important; }

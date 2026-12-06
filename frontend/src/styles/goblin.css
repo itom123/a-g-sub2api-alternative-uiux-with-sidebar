@@ -1,4 +1,10 @@
-@font-face { font-family: Jost; src: url('/fonts/jost-latin.woff2') format('woff2'); font-weight: 100 900; font-style: normal; font-display: swap; }
+/* The interface face (owner, 6 December 2026: "universally throughout the whole website from now on we should use hacker vibe
+   chinese or english fonts … hacker industry standard font"): JetBrains Mono, self-hosted (SIL OFL 1.1, public/fonts),
+   variable 100–800, Latin and Latin Extended subsets as the font's own unicode ranges. Chinese has no web-weight
+   monospace face; its characters are full-width already, so they come from Noto Sans SC and the system's CJK fonts and
+   sit on the mono grid. */
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2-variations'), url('/fonts/jetbrains-mono-latin.woff2') format('woff2'); font-weight: 100 800; font-style: normal; font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'JetBrains Mono'; src: url('/fonts/jetbrains-mono-latin-ext.woff2') format('woff2-variations'), url('/fonts/jetbrains-mono-latin-ext.woff2') format('woff2'); font-weight: 100 800; font-style: normal; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 /* A.G. design roles: paper and ink, including legacy shared controls. Paper is white and ink black, swapped in dark
    mode. The 1960s Showa palette (ag-system.css) supplies accents only, never the background (owner, 5 December 2026:
    "the basic background color however should stay either black or white"). */
@@ -11,15 +17,18 @@
   --ag-rule: var(--ag-ink);
   --ag-action: var(--ag-ink);
   --ag-action-text: var(--ag-paper);
-  /* One family: Futura (Jost, self-hosted, where Futura is not installed) for Latin and numbers; Noto Sans SC,
-     self-hosted, for Chinese, so every visitor sees the same sharp glyphs. No monospace anywhere. */
-  --ag-font: Futura, Jost, 'Noto Sans SC Variable', 'Century Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif;
+  /* One family, monospace: JetBrains Mono for Latin and figures; Noto Sans SC (self-hosted), then PingFang / YaHei /
+     Noto CJK for Chinese; the system monospace if the web font has not arrived. */
+  --ag-font: 'JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 html { scrollbar-gutter: stable; color-scheme: light; scroll-behavior: auto; }
 html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-ink-rgb: 255 255 255; color-scheme: dark; }
 :root body { background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-family: var(--ag-font); font-variant-numeric: tabular-nums; }
 :root body *, :root body *::before, :root body *::after { color: inherit !important; border-color: var(--ag-rule) !important; border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important; backdrop-filter: none !important; }
 :root body :is(button, input, select, textarea, code, pre, .font-mono, .font-sans) { font-family: var(--ag-font); }
+/* A monospace face is spaced by its own grid: tight tracking from upstream utilities would run letters together (the
+   all-monospace systems this follows, such as opencode.ai's, keep letter-spacing at 0 throughout). */
+:root body :is([class~='tracking-tight'], [class~='tracking-tighter']):not(#ag) { letter-spacing: 0 !important; }
 /* Neutralize legacy utility palettes, including their scoped dark variants. */
 :root body [class*="text-"], :root body svg { color: inherit !important; }
 :root body [class*="bg-"]:not([class~="bg-transparent"]) { background-color: var(--ag-paper) !important; background-image: none !important; }

@@ -8,9 +8,10 @@
        terminal surface as the page's only picture; the rest is AG's ink, paper, square and golden-section system. -->
     <section class="ag-auth-terminal" :aria-label="siteName">
       <canvas ref="noiseCanvas" class="ag-auth-noise" aria-hidden="true" />
+      <!-- The host alone: the page's path already heads the form on the paper side (> login), so the terminal does not
+           repeat it as an all-caps label. -->
       <header class="ag-auth-terminal-top">
         <span class="ag-auth-host">{{ host }}</span>
-        <span class="ag-auth-host">{{ path }}</span>
       </header>
       <div class="ag-auth-terminal-body">
         <!-- The mark alone: it is the letters AG, so no wordmark repeats it here (owner, 6 December 2026). -->

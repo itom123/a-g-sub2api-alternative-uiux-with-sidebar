@@ -41,6 +41,9 @@ const year = new Date().getFullYear()
 .ag-brand { display: inline-flex; align-items: center; }
 nav { display: flex; align-items: center; gap: clamp(8px, 1.5vw, 16px); font-size: 14px; }
 nav .btn { min-height: 39px; }
-.ag-landing-main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: clamp(12px, 4vh, 48px) 0; }
+/* The check sits on the golden section of the free height: 38.2% of it above, 61.8% below, not dead centre. */
+.ag-landing-main { flex: 1; display: flex; flex-direction: column; padding: clamp(12px, 4vh, 48px) 0; }
+.ag-landing-main::before { content: ''; flex: 382 1 0; }
+.ag-landing-main::after { content: ''; flex: 618 1 0; }
 footer { border-top: 1px solid; padding: 18px 0; font-size: 13px; }
 </style>

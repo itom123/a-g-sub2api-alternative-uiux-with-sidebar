@@ -2,7 +2,7 @@
 version: alpha
 name: AG-ink-and-zones
 status: "Implemented on branch design/ag-identity-navigation-20261204 (2026-12-04), golden-ratio scale added the same evening; awaiting owner review before merge. Reasoning and validation: docs/fork/AG-IDENTITY-NAVIGATION.md"
-description: "AG_> is an ink-and-paper interface: black ink on white paper (white on black in dark mode), one geometric sans (Futura → Jost), square corners, 1px rules and inverted panels, with its accents from the 1960s Showa palette (paletadecolores.org, 60年代：サイケデリック). Colour follows one rule — ink acts, zone inks guide, signals alert. The palette's four accents (purple, orange, teal, coral) say where you are; signals in the same orange, coral and teal say what needs attention; everything else stays ink."
+description: "AG_> is an ink-and-paper interface: black ink on white paper (white on black in dark mode), one monospace family (JetBrains Mono, with Noto Sans SC for Chinese), square corners, 1px rules and inverted panels, with its accents from the 1960s Showa palette (paletadecolores.org, 60年代：サイケデリック). Colour follows one rule — ink acts, zone inks guide, signals alert. The palette's four accents (purple, orange, teal, coral) say where you are; signals in the same orange, coral and teal say what needs attention; everything else stays ink."
 
 colors:
   # Accents: the 1960s Showa palette (owner, 5 December 2026): orange #F9A03F, coral #E84A5F, purple #6A4C93, teal #2A9D8F.
@@ -63,8 +63,8 @@ colors-dark:
   signal-good-soft: "#09231f"
 
 typography:
-  family: "Futura, Jost, 'Noto Sans SC Variable', 'Century Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif"
-  family-note: "One family, no monospace. Latin and numbers: Futura, or self-hosted Jost where Futura is not installed. Chinese: Noto Sans SC, self-hosted in unicode-range slices (@fontsource-variable/noto-sans-sc, OFL-1.1)."
+  family: "'JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', ui-monospace, 'SF Mono', Menlo, Consolas, monospace"
+  family-note: "One family, monospace (owner, 6 December 2026: 'hacker vibe … hacker industry standard font'). Latin and numbers: JetBrains Mono, self-hosted (public/fonts, OFL-1.1, variable 100–800, Latin and Latin Extended). Chinese: Noto Sans SC, self-hosted in unicode-range slices (@fontsource-variable/noto-sans-sc, OFL-1.1); its full-width characters sit on the mono grid."
   # Golden ladder: 15px × √φⁿ, rounded; text leads by φ, titles by √φ. Every size below sits on it.
   hero:         { fontSize: 39px, fontWeight: 700, lineHeight: 50px }
   figure:       { fontSize: 31px, fontWeight: 700, lineHeight: 39px, numeric: tabular }
@@ -186,7 +186,7 @@ About 95% of any screen stays ink on paper.
 - **Golden scale:** caption 12/19, body 15/24, title 19/24, heading 24/31, figure 31/39, hero 39/50 (size/line height). Each step is ×1.272 (√φ), every second step ×1.618 (φ), and every line height is itself on the ladder. Chinese text never goes below 12px.
 - Upstream Tailwind sizes map to the nearest role inside the main interface and dialogs (`text-xs` → caption, `text-sm`/`text-base` → body, `text-lg` → title, `text-xl`/`text-2xl` → heading, `text-3xl` → figure, `text-4xl` → hero), with responsive variants at their breakpoints; component stylesheets written before the scale snap to it in `ag-system.css` §13. Section and card titles marked `text-sm` read as titles.
 - The sidebar keeps its 14px rows and 12px zone labels.
-- **One family, everywhere** (owner, 4 December): Futura for Latin and numbers (self-hosted Jost where Futura is not installed) and Noto Sans SC for Chinese, self-hosted in unicode-range slices so every visitor gets the same sharp glyphs whatever fonts their computer has. No monospace: API keys, code, key hints and palette paths use the same family (`tailwind.config.js` maps `font-mono` to it).
+- **One family, everywhere, monospace** (owner, 4 December: one family; 6 December: "universally throughout the whole website … hacker vibe chinese or english fonts … hacker industry standard font"): JetBrains Mono for Latin and numbers, self-hosted, and Noto Sans SC for Chinese, self-hosted in unicode-range slices, so every visitor gets the same glyphs whatever fonts their computer has. The terminal voice (`--ag-font-mono`) is the same family. `tailwind.config.js` maps both `font-sans` and `font-mono` to it; charts read `--ag-font`.
 
 ## Golden ratio
 

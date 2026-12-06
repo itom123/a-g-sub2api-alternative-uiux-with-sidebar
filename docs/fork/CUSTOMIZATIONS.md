@@ -367,6 +367,29 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 20. One monospace face everywhere
+
+**What it does (owner, 6 December 2026: "universally throughout the whole website from now on we should use hacker vibe
+chinese or english fonts … make it hacker industry standard font whilst check again for every layout and design if this
+change will influence").**
+
+- `--ag-font` and `--ag-font-mono` are JetBrains Mono (self-hosted in `public/fonts`, SIL OFL 1.1, variable 100–800,
+  Latin and Latin Extended subsets on the font's own unicode ranges), then Noto Sans SC (self-hosted, `@fontsource`)
+  and the system CJK fonts for Chinese, whose full-width characters sit on the mono grid, then the system monospace.
+  `tailwind.config.js` maps `font-sans` and `font-mono` to the same stack; charts read `--ag-font` (`chartTheme.ts`,
+  `MonitorTrendChart.vue`). Jost and its licence are removed, with the dead arcade module (`features/arcade`).
+- Tight tracking is reset to 0 (`tracking-tight`, `tracking-tighter` and one scoped style), as all-monospace systems
+  keep it (opencode.ai's guide in awesome-design-md). The sign-in terminal's host is lowercase at 0 tracking and no
+  longer repeats the page name as an all-caps label (the paper side already reads `> login`).
+- Layout check: `docs-local/redesign-review/font-probe.mjs` loads every review page in the old and the new build, both
+  themes, at 1440, 1024, 768 and 390px, and reports page overflow, text spilling out of its box, clipped labels and
+  wrapped button labels that the new face introduced: none. The one effect is English at 1280px and up, where the seven
+  date ranges take two rows (`segmentedFit`); the refresh card beside them then keeps its caption on the card's foot,
+  level with the date card's.
+- The public home's check sits on the golden section of the free height (38.2% above, 61.8% below).
+
+---
+
 ## 19. The home page IP check and the non-public registration notice
 
 **What it does (owner, 6 December 2026: "首页可以模拟 cleanip.io 的逻辑，不仅有美观性可以保留我们现有的 glitch effect + 黑客
