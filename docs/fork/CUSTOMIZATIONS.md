@@ -568,9 +568,11 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   公开 … lock / unlocked lock … the same applies to 状态 … tube-station professional indicator signaling system icons"):
   visibility is a padlock (`lock` for 专属, the new `lockOpen` with its shackle lifted for 公开) and status one pure form
   (`components/common/SignalIcon.vue`, replacing a two-lamp signal head the owner found too busy: "simpler pure form
-  logos to use green or red"): in the icon line (24 grid, 1.5 stroke, square caps, mitre joins), running is a solid
-  `--ag-live` square, stopped the same square empty in `--ag-crit` with one diagonal stroke (so it reads without colour),
-  caution an `--ag-warn` triangle; each named by its tooltip and accessible name, with no box or text. Colours sit on the
+  logos to use green or red", then "直角∟边缘有溢出，需修复"): drawn on an 18-unit grid at its 18px size so every edge
+  sits on a whole pixel and all forms share one 12px box: running is a solid `--ag-live` square, stopped the same box as a
+  1px `--ag-crit` outline struck corner to corner (the stroke's ends pulled in by its square cap's 0.707 overhang, so the
+  tips end inside the outline instead of poking past the corners), caution an `--ag-warn` diamond (a triangle's sharp
+  apex makes its mitre shoot out); squares use `shape-rendering: crispEdges`; each named by its tooltip and accessible name, with no box or text. Colours sit on the
   shape's stroke and fill with `!important`, since the base reset forces `color: inherit`. A warn account fraction is text, so it takes
   `--ag-warn-ink` (4.5:1) while its icon keeps `--ag-warn`.
 - **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,

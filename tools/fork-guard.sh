@@ -166,7 +166,7 @@ require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-platfor
 require_text frontend/src/views/admin/GroupsView.vue ':data-tone="accountTone(row)"' "group accounts read available/total in the state's colour"
 require_text frontend/src/views/admin/GroupsView.vue ":name=\"value ? 'lock' : 'lockOpen'\"" "group visibility is a padlock, locked for 专属 and open for 公开"
 require_text frontend/src/views/admin/GroupsView.vue '<SignalIcon :aspect=' "group status is a pure status form, not a badge"
-require_text frontend/src/components/common/SignalIcon.vue 'd="M6.5 17.5L17.5 6.5"' "a stopped status is struck through, so it reads without colour"
+require_text frontend/src/components/common/SignalIcon.vue 'd="M3.707 14.293L14.293 3.707"' "a stopped status is struck through inside its outline, so it reads without colour and never pokes past its corners"
 require_text frontend/src/styles/ag-system.css "min-width: max-content;" "a switch keeps its own width and never draws over the text beside it"
 require_text frontend/src/styles/ag-system.css "(:has() cannot nest, so the row is" "setting rows put title and switch on one line and the hint underneath"
 require_text frontend/src/navigation/zones.ts "{ prefix: '/dashboard', section: 'usage', exact: true }" "用量与余额 sits in the purple 用量 section"

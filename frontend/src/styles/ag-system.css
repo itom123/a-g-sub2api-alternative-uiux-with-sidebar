@@ -2128,10 +2128,11 @@ html.dark {
 :root body :is(.ag-live-dot, .ag-live-marker, .ag-spend-pulse):not(#ag) { border-radius: 0 !important; }
 
 /* Status forms (components/common/SignalIcon.vue): one pure form in the icon line, coloured by the state it names.
-   Running fills its square green; stopped leaves it empty, red and struck through; caution is an amber triangle. */
+   Running fills its square green; stopped leaves it empty, red and struck through; caution is an amber diamond. All
+   three share one 12px box on whole pixels at their 18px size. */
 .ag-signal { flex: none; color: var(--ag-ink); }
 /* Colours go on the strokes and fill themselves: the base reset forces color: inherit on every element. */
-:root body .ag-signal[data-aspect='go'] .ag-signal-shape:not(#ag) { fill: var(--ag-live) !important; stroke: var(--ag-live) !important; }
+:root body .ag-signal[data-aspect='go'] .ag-signal-shape:not(#ag) { fill: var(--ag-live) !important; stroke: none !important; }
 :root body .ag-signal[data-aspect='stop'] :is(.ag-signal-shape, .ag-signal-mark):not(#ag) { fill: none !important; stroke: var(--ag-crit) !important; }
 :root body .ag-signal[data-aspect='caution'] .ag-signal-shape:not(#ag) { fill: none !important; stroke: var(--ag-warn) !important; }
 
