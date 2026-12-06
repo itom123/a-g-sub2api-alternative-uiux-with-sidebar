@@ -103,8 +103,8 @@
               </div>
               <dl class="account-platform-facts">
                 <div><dt class="account-caption">{{ t('dashboard.todayCost') }}</dt><dd>{{ cost(item.today_actual_cost) }}</dd></div>
-                <div><dt class="account-caption">{{ t('dashboard.requests') }}</dt><dd>{{ item.total_requests > 0 ? number(item.total_requests) : '-' }}</dd></div>
-                <div><dt class="account-caption">{{ t('dashboard.tokens') }}</dt><dd>{{ item.total_tokens > 0 ? number(item.total_tokens) : '-' }}</dd></div>
+                <div><dt class="account-caption">{{ t('dashboard.requests') }}</dt><dd :title="item.total_requests >= 1e4 ? number(item.total_requests) : undefined">{{ item.total_requests > 0 ? formatUsageCount(item.total_requests) : '-' }}</dd></div>
+                <div><dt class="account-caption">{{ t('dashboard.tokens') }}</dt><dd :title="item.total_tokens >= 1e4 ? number(item.total_tokens) : undefined">{{ item.total_tokens > 0 ? formatUsageCount(item.total_tokens) : '-' }}</dd></div>
               </dl>
               <div v-if="item.quota && !item.isOther && hasAnyLimit(item.quota)" class="account-platform-quota" :aria-label="t('dashboard.platformQuota.title')" role="group">
                 <QuotaBar v-for="window in quotaWindows" :key="window" :quota="item.quota" :window="window" />
@@ -127,7 +127,7 @@ import type { UserDashboardStats as DashboardStats, PlatformDashboardStats } fro
 import type { DashboardHealth, DashboardRolling30d } from './insights/types'
 import type { UsageStatsResponse } from '@/types'
 import { currencyRate, formatCny } from '@/utils/currency'
-import { formatUsageTokens, formatUsageDuration, formatUsageInteger, formatUsageMoney } from '@/utils/usageDisplay'
+import { formatUsageCount, formatUsageTokens, formatUsageDuration, formatUsageInteger, formatUsageMoney } from '@/utils/usageDisplay'
 import { paletteEntries } from '@/navigation/palette'
 import UserDashboardBalanceWarning from './core/UserDashboardBalanceWarning.vue'
 import UserDashboardRolling30d from './core/UserDashboardRolling30d.vue'

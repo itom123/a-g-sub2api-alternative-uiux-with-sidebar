@@ -1310,7 +1310,9 @@ html.dark {
 :root body .account-metric.account-metric-plain:not(#ag) { padding: var(--ag-g-9) 0 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
 :root body .account-metric.account-metric-tile:not(#ag) { justify-content: center; padding: var(--ag-box-y) var(--ag-box-x); }
 :root body .account-metric-label:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .account-metric-value:not(#ag) { margin: var(--ag-g-4) 0 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A figure never runs into the next column: values are shortened (formatUsageCount), and anything still too wide is
+   clipped inside its own column, never drawn over its neighbour. */
+:root body .account-metric-value:not(#ag) { min-width: 0; max-width: 100%; margin: var(--ag-g-4) 0 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root body .account-metric-support:not(#ag) { display: flex; flex-wrap: wrap; column-gap: var(--ag-g-7); min-height: var(--ag-lead-caption); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 @media (max-width: 639px) { :root body .account-metric-value:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); } }
 .account-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-15) var(--ag-g-24); }
@@ -1386,7 +1388,8 @@ html.dark {
   :root body .account-consistency .account-share-row-count > .ag-usage-meter:not(#ag) { grid-column: 2 / span 2; }
   :root body .account-consistency .account-share-row-count > .account-share-value:not(#ag) { text-align: left; }
 }
-:root body .account-consistency-metrics .account-metric-value:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
+/* The 7-day trend word may wrap; figures are shortened and never break between digits. */
+:root body .account-consistency-metrics .account-metric-value:not(#ag) { white-space: normal; }
 
 /* Profile summary on phones: balance, concurrency and join date sit three across instead of stacking with gaps. */
 @media (max-width: 639px) {

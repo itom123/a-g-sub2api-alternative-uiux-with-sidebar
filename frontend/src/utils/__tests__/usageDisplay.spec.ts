@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { currencyRate } from '@/utils/currency'
-import { formatUsageDuration, formatUsageInteger, formatUsageMoney, formatUsageTokens } from '../usageDisplay'
+import { formatUsageCount, formatUsageDuration, formatUsageInteger, formatUsageMoney, formatUsageTokens } from '../usageDisplay'
 
 const { language } = vi.hoisted(() => ({ language: { value: 'en' } }))
 vi.mock('@/i18n', () => ({ getLocale: () => language.value }))
@@ -9,6 +9,12 @@ afterEach(() => { currencyRate.value = null; language.value = 'en' })
 describe('usage display formatters', () => {
   it.each([[0, '0'], [999, '999'], [1000, '1.00K'], [487190000, '487.19M'], [6893947355, '6.89B']])('formats %s tokens as %s', (value, expected) => {
     expect(formatUsageTokens(value)).toBe(expected)
+  })
+  it.each([[999_999, '1.00M'], [999_994_999, '999.99M'], [999_999_999, '1.00B']])('rolls %s up to the next unit instead of 1000.00', (value, expected) => {
+    expect(formatUsageTokens(value)).toBe(expected)
+  })
+  it.each([[30, '30'], [634, '634'], [9_999, '9,999'], [19_026, '19.03K'], [62_119, '62.12K'], [1_181_869_809, '1.18B'], [null, '—']])('shortens the figure %s to %s', (value, expected) => {
+    expect(formatUsageCount(value)).toBe(expected)
   })
   it.each([[0, '0ms'], [250.4, '250ms'], [999.9, '1000ms'], [1000, '1.00s'], [13206.111, '13.21s']])('formats %s milliseconds as %s', (value, expected) => {
     expect(formatUsageDuration(value)).toBe(expected)

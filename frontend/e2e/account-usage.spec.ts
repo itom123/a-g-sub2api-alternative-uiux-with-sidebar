@@ -280,6 +280,9 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
     const controls = await page.locator('#account-range-preset, #account-refresh-interval').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
     expect(Math.abs(controls[0] - controls[1])).toBeLessThanOrEqual(1)
   }
+  // Every figure fits its own column (owner, 6 December: "1,181,869,809 30" read as one number).
+  const clipped = await page.locator('.account-metric-value').evaluateAll(values => values.filter(value => value.scrollWidth > value.clientWidth + 1).map(value => value.textContent))
+  expect(clipped).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
 }
 
@@ -371,6 +374,34 @@ test('Chinese dashboard removes redundant copy and fits intermediate widths', as
     }
   }
   assertBoundary(page, fixture.requests)
+})
+
+test('figures at production scale are shortened and stay apart', async ({ page }, info) => {
+  // Owner, 6 December 2026: "1,181,869,809" ran into the next figure ("30") in the rolling 30-day summary.
+  await harness(page, 'light')
+  await page.route('**/api/v1/usage/stats**', route => route.fulfill({ json: { code: 0, data: {
+    total_requests: 19026, total_input_tokens: 180000000, total_output_tokens: 21869809, total_cache_tokens: 980000000,
+    total_cache_creation_tokens: 30000000, total_cache_read_tokens: 950000000, total_tokens: 1181869809,
+    total_cost: 160.5, total_actual_cost: 139.27, average_duration_ms: 4200,
+  } } }))
+  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  const rolling = page.getByTestId('rolling-30d')
+  await expect(rolling).toContainText('19.03K')
+  await expect(rolling).toContainText('1.18B')
+  await expect(rolling).not.toContainText('1,181,869,809')
+  await expect(rolling.locator('.account-metric-value', { hasText: '1.18B' })).toHaveAttribute('title', /1,181,869,809/)
+  const boxes = await rolling.locator('.account-metric-value').evaluateAll(values => values.map(value => {
+    const range = document.createRange()
+    range.selectNodeContents(value)
+    const text = range.getBoundingClientRect()
+    return { left: text.left, right: text.right, top: text.top, clipped: value.scrollWidth > value.clientWidth + 1 }
+  }))
+  for (const box of boxes) expect(box.clipped).toBe(false)
+  // Figures on one line keep at least the column gap between them.
+  for (let index = 1; index < boxes.length; index++) {
+    if (Math.abs(boxes[index].top - boxes[index - 1].top) < 2) expect(boxes[index].left - boxes[index - 1].right).toBeGreaterThanOrEqual(16)
+  }
+  await rolling.screenshot({ path: `${SHOTS}/figures-scale-${info.project.name}.png` })
 })
 
 test('refresh selector persists all five values and pauses while hidden', async ({ page }) => {
