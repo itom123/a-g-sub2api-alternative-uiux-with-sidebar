@@ -15,6 +15,7 @@ import connections from './connections'
 import telegramBot from './telegramBot'
 import accountInsights from './accountInsights'
 import town from './town'
+import ipCheck from './ipCheck'
 
 export default {
   serviceNotices,
@@ -34,4 +35,5 @@ export default {
   ...telegramBot,
   accountInsights,
   town,
+  ipCheck,
 }

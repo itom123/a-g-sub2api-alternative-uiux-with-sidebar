@@ -65,7 +65,7 @@
       </nav>
     </header>
 
-    <main class="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6"><ArcadeGame /></main>
+    <main class="mx-auto w-full max-w-[1440px] flex-1 px-4 sm:px-6"><IpCheckTerminal /><ArcadeGame /></main>
 
     <footer class="min-w-0 border-t border-gray-200 px-4 py-5 text-center text-sm text-gray-500 [overflow-wrap:anywhere] sm:px-6 dark:border-dark-800 dark:text-dark-400">
       &copy; {{ currentYear }} {{ siteName }}
@@ -81,6 +81,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'
 import ArcadeGame from '@/components/goblin/ArcadeGame.vue'
+import IpCheckTerminal from '@/components/home/IpCheckTerminal.vue'
 import GoblinLanding from '@/components/goblin/GoblinLanding.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import CurrencyMenu from '@/components/common/CurrencyMenu.vue'

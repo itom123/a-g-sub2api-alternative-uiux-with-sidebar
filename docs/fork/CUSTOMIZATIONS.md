@@ -367,6 +367,46 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 19. The home page IP check and the non-public registration notice
+
+**What it does (owner, 6 December 2026: "首页可以模拟 cleanip.io 的逻辑，不仅有美观性可以保留我们现有的 glitch effect + 黑客
+CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，界面内可以说明）"; "注册页面要改，尤其是声明不对外开放注册，仅供内部调试学习
+使用").**
+
+- **IP check (`backend/internal/ipcheck`, `GET /api/v1/ip-check`).** Reports on the address the request came from and no
+  other (there is no parameter for another IP). Public, no account; the panel's public-IP limit plus 10 checks a minute per
+  IP (fail-closed). Evidence, never guesses: each check is `hit`, `clear`, `unverified` (could not be asked; never counts
+  as clean) or `na` (an IPv4-only list and an IPv6 address). Sources are free and keyless:
+  - Team Cymru's IP-to-ASN DNS (network, prefix, country, AS name);
+  - DNS blocklists DroneBL, SpamCop and s5h, asked the standard way (127.0.0.x = listed; 127.255.255.x or any other answer,
+    such as a fake-IP proxy resolver's 198.18.x.x, = unverified);
+  - the Tor Project exit list and X4BNet's datacenter and VPN range lists, downloaded by the server every 12 hours (15
+    minutes after a failure, keeping the last good copy) and matched locally;
+  - a short list of hosting ASNs and AS-name words for networks off the range list.
+  Score: 100 minus each hit's weight (Tor 60, VPN 35, datacenter 30, blocklists together at most 40); clean from 80,
+  caution from 50, risky below; "unverified" when half or more of the scored checks could not be asked. Results live in
+  memory for 10 minutes; nothing is written to the database or tied to an account. Private and loopback addresses are not
+  checked at all.
+- **Page (`components/home/IpCheckTerminal.vue`).** On both home variants, above the arcade: a fixed dark terminal with
+  the glitching mark and `$ agctl ip-check --self`. Nothing is asked until the visitor presses run (the blocklist and
+  Cymru lookups send the IP to those operators as DNS names, so the visit alone never does). Then the checks type out one
+  per line with ASCII tags (`[hit]` `[ok]` `[??]` `[--]`), the score on a meter with the signal form, and the facts. The
+  browser's time zone and language are compared with the IP's country on the device only (`ipCheckLocal.ts`). Under the
+  terminal, "检测怎么做，不做什么" says exactly where the IP goes and what is kept, including that ordinary access logs
+  record the connecting IP like any page. Inside the terminal the state tokens take their dark-surface values in both
+  themes.
+- **Registration notice (`RegisterView.vue`).** Above the form, whether registration is on or off: "{site} 不对外开放注册，也
+  不是面向公众提供的服务；本站仅供受邀成员内部调试与学习使用" and a request not to register uninvited, as an amber-rail note.
+  In the form, a required confirmation ("我是受邀成员，已知悉 … 不对外开放，仅供内部调试与学习使用"): neither the email
+  sign-up nor any third-party sign-up starts until it is ticked. The wording states only what the owner stated; it makes no
+  claim about payments or commercial terms.
+
+Guard tests: `backend/internal/ipcheck/check_test.go`, `components/home/__tests__/IpCheckTerminal.spec.ts`,
+`views/auth/__tests__/RegisterView.spec.ts`. The review server serves `/__ipcheck/<clean|caution|risky|unverified>`; the
+glyph probe checks the signed-out home, register and login pages and every IP-check outcome.
+
+---
+
 ## 18. The glitching AG mark, the terminal sign-in and terminal notifications
 
 **What it does (owner, 6 December 2026: "completely redesign log-in page, including all warning window boxes and

@@ -1,7 +1,8 @@
 <template>
   <div class="ag-landing">
     <header class="ag-landing-nav">
-      <RouterLink class="ag-brand" to="/home">{{ app.siteName }}</RouterLink>
+      <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
+      <RouterLink class="ag-brand" to="/home" :aria-label="app.siteName"><AgGlitchMark :size="56" :label="app.siteName" /></RouterLink>
       <nav :aria-label="t('arcade.navigation')">
         <RouterLink v-if="settings?.model_plaza_enabled" class="directory" :to="plazaTarget">{{ t('nav.modelPlaza') }}</RouterLink>
         <RouterLink v-if="settings?.available_channels_enabled" class="directory" to="/available-channels">{{ t('nav.availableChannels') }}</RouterLink>
@@ -11,6 +12,7 @@
       </nav>
     </header>
     <main>
+      <IpCheckTerminal />
       <ArcadeGame />
       <section v-if="auth.isAuthenticated" class="ag-home-live">
         <div class="ag-page-heading"><h2>当前可用数据</h2><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新' }}</button></div>
@@ -39,6 +41,8 @@
 </template>
 <script setup lang="ts">
 import ArcadeGame from './ArcadeGame.vue'
+import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
+import IpCheckTerminal from '@/components/home/IpCheckTerminal.vue'
 import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
 import { useI18n } from 'vue-i18n'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
@@ -76,7 +80,7 @@ live.filter = { range: '24h', platforms: [], groupIds: [], models: [] }
 <style scoped>
 .ag-landing { max-width:1440px; margin:auto; padding:0 clamp(14px,3vw,32px); line-height:1.6; }
 .ag-landing-nav { position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 0; border-block:1px solid; background:var(--ag-paper); }
-.ag-brand { font-size:28px; line-height:1; font-weight:700; letter-spacing:-.055em; }
+.ag-brand { display:inline-flex; align-items:center; }
 nav { display:flex; align-items:center; gap:clamp(8px,1.5vw,22px); font-size:14px; }
 nav .btn { min-height:40px; }
 .ag-home-live { border-top:1px solid; padding:24px 0; }

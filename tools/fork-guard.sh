@@ -185,6 +185,13 @@ if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fa
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
+# 19. The home page IP check and the non-public registration notice (docs/fork/CUSTOMIZATIONS.md, section 19).
+require_text backend/internal/server/router.go "routes.RegisterIPCheckRoutes(v1, redisClient, panelRateLimiter)" "the IP check endpoint is registered"
+require_text backend/internal/ipcheck/check.go "StateUnverified = \"unverified\"" "an IP check that could not be asked is unverified, never clean"
+require_text frontend/src/components/goblin/GoblinLanding.vue "<IpCheckTerminal />" "the landing page offers the IP check"
+require_text frontend/src/views/HomeView.vue "<IpCheckTerminal />" "the compact home page offers the IP check"
+require_text frontend/src/views/auth/RegisterView.vue 'data-testid="register-private-notice"' "registration states that AG_> is not open to the public"
+require_text frontend/src/views/auth/RegisterView.vue "if (!requirePrivateAck()) return" "no sign-up starts before the non-public confirmation"
 for logo in frontend/public/logo.svg assets/logo.svg; do if grep -qF "M58 356L96 164H224" "$logo"; then fail "$logo is the owner's AG STUDIO mark, not the old blocky AG"; else ok "$logo is the owner's AG STUDIO mark, not the old blocky AG"; fi; done
 require_text frontend/src/components/common/CurrencyMenu.vue "useHeaderPanel(container)" "the exchange rate is a hover panel hanging from the header"
 require_text frontend/src/components/common/SubscriptionProgressMini.vue 'class="ag-meter" data-size="sm"' "the plan panel draws each window on the design system's meter"
@@ -366,6 +373,8 @@ else
 		backend/internal/service/affiliate_recharge_limit_test.go
 		backend/internal/repository/affiliate_recharge_limit_test.go
 		backend/internal/handler/admin/setting_handler_affiliate_limit_test.go
+		# 19. Home page IP check
+		backend/internal/ipcheck/check_test.go
 		# 9. OpenClaw worker cell status and WeChat login
 		backend/internal/openclawworker/worker_status_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
@@ -430,7 +439,7 @@ else
 		src/components/user/dashboard/insights/__tests__/aggregate.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardSubscriptions.spec.ts \
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
-		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts src/components/brand/__tests__/brandSource.spec.ts \
+		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts src/components/brand/__tests__/brandSource.spec.ts src/components/home/__tests__/IpCheckTerminal.spec.ts src/views/auth/__tests__/RegisterView.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts \
