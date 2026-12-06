@@ -367,6 +367,23 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 16. Switches and setting rows in dialogs
+
+**What it does (owner, 6 December 2026: "toggling system such as 模型白名单 is blocking texts, such ui issues exist
+across 击入画面 here and there").** A switch (`.ag-switch`, the `Toggle` component and its 161 uses) keeps its own width
+(`flex: none; min-width: max-content`): squeezed beside a long hint it used to paint its track and word over the text
+and past the dialog edge. A switch whose label is data (a model id on the fleet page) opts in to wrapping with
+`.ag-switch-fluid`. A setting row (a text block whose first element is the title and the rest paragraphs, beside one
+switch, nothing else) becomes a two-column grid: title and switch on the first line, the hints underneath at full width.
+The endpoint tooltips on /keys are hidden (`invisible`, `role="tooltip"`) until hovered or focused, instead of only
+faded, so they no longer lie over the next endpoint's badge on phones.
+
+**Checks:** `e2e/dialog-switches.spec.ts` (create-group and edit-user dialogs at 1146, 768 and 390px with every switch on:
+no switch drawn outside its box or over text; the 模型白名单 row is a grid with its hint below). The local
+`docs-local/redesign-review/dialog-probe.mjs` sweeps create, edit and row-action dialogs on twelve pages.
+
+---
+
 ## 15. Live figures and presence
 
 **What it does (owner, 6 December 2026).** Refreshes never repaint a page as a new snapshot. Figures change in place

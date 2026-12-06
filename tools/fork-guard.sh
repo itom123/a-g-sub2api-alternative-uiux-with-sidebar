@@ -166,6 +166,8 @@ require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-platfor
 require_text frontend/src/views/admin/GroupsView.vue ':data-tone="accountTone(row)"' "group accounts read available/total in the state's colour"
 require_text frontend/src/views/admin/GroupsView.vue ":name=\"value ? 'lock' : 'lockOpen'\"" "group visibility is a padlock, locked for 专属 and open for 公开"
 require_text frontend/src/views/admin/GroupsView.vue '<SignalIcon :aspect=' "group status is a signal head, not a badge"
+require_text frontend/src/styles/ag-system.css "min-width: max-content;" "a switch keeps its own width and never draws over the text beside it"
+require_text frontend/src/styles/ag-system.css "(:has() cannot nest, so the row is" "setting rows put title and switch on one line and the hint underneath"
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 

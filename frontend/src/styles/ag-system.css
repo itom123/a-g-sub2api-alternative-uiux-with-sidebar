@@ -1132,9 +1132,12 @@ html.dark {
 :root body .ag-switch:not(#ag),
 :root body .ag-switch[aria-checked='true']:not(#ag) {
   display: inline-flex;
+  /* A switch keeps its own width: squeezed beside a long hint, its track and word spilled over the text (owner,
+     6 December: "toggling system such as 模型白名单 is blocking texts"). */
+  flex: none;
   align-items: center;
   gap: var(--ag-g-9);
-  min-width: 0;
+  min-width: max-content;
   min-height: var(--ag-control-sm);
   padding: 0;
   border: 0 !important;
@@ -1167,6 +1170,27 @@ html.dark {
 :root body .ag-switch:hover > .ag-switch-track:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 2px; }
 :root body .ag-switch:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 3px; }
 :root body .ag-switch:disabled:not(#ag) { opacity: 0.55; }
+/* A switch whose label is data (a model id) may wrap its label instead. */
+:root body .ag-switch.ag-switch-fluid:not(#ag) { flex: 1 1 auto; min-width: 0; white-space: normal; }
+:root body .ag-switch.ag-switch-fluid > .ag-switch-label:not(#ag) { min-width: 0; overflow-wrap: anywhere; text-align: left; }
+
+/* Setting rows: a title with its hints beside a switch (161 of them, mostly in dialogs). The title and the switch share
+   the first line and the hints run underneath at full width, so a long hint reads as a paragraph instead of a narrow
+   column squeezed by the switch. Matched narrowly: the row holds exactly the text block and the switch, and after its
+   title the text block holds only paragraphs. */
+/* (:has() cannot nest, so the row is: a switch child, a text child holding a paragraph, nothing but paragraphs after
+   that text child's first element, and no third child.) */
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))):not(#ag) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--ag-g-15);
+  row-gap: var(--ag-g-4);
+}
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))) > :not(.ag-switch):not(#ag) { display: contents !important; }
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))) > :not(.ag-switch) > :first-child:not(#ag) { grid-column: 1; grid-row: 1; margin: 0; min-width: 0; }
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))) > :not(.ag-switch) > :not(:first-child):not(#ag) { grid-column: 1 / -1; min-width: 0; margin-top: 0; }
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))) > .ag-switch:not(#ag) { grid-column: 2; grid-row: 1; justify-self: end; }
 
 /* Older upstream switches (a button holding a white thumb) take the same track; translate-x-3/4/5 marks "on". */
 :root body button:has(> span.pointer-events-none.inline-block.bg-white):not(#ag) {
