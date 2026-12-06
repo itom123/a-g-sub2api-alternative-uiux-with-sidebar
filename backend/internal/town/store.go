@@ -94,8 +94,24 @@ func (s Store) CNYRate(ctx context.Context) (float64, error) {
 	return last, nil
 }
 
-// Ingest adds up to `limit` usage rows past the ledger's watermark (only rows two minutes old or
-// more, so transactions still in flight are not skipped) and returns how many it read.
+// Ingest adds up to `limit` usage rows past the ledger's watermark and returns how many it read.
+//
+// The watermark is a barrier: rows are taken in id order, and only the unbroken run of rows that
+// are ready counts, up to the first that is not, which waits (with every row after it) for a later
+// tick. A row is ready when it is two minutes old (created_at, by the database's clock) and the
+// transaction that wrote it is older than every transaction still open (its xmin precedes the
+// statement snapshot's xmin). So a fresh row is never jumped by an older-dated row after it (async
+// or reordered inserts), and a row still being written, invisible now, is never jumped by a row
+// written after it: the writer of any later row is then younger than the open one. Each row is
+// counted once, when the watermark passes it.
+//
+// What it relies on: ids come from usage_logs' sequence, so a row's id is taken when its insert
+// runs; and an insert's transaction takes its id (xid) as it writes that row. A writer that drew
+// an id, then wrote nothing until a younger transaction had written and committed a later row,
+// could still be passed; for single-statement inserts (the gateway's) the two moments are
+// microseconds apart, and the two-minute rule covers them unless the later row is dated two minutes
+// in the past. A transaction left open (idle in transaction) holds the ledger back, never
+// forward, until it ends.
 func (s Store) Ingest(ctx context.Context, limit int, rate float64) (int, error) {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
@@ -109,12 +125,19 @@ func (s Store) Ingest(ctx context.Context, limit int, rate float64) (int, error)
 	var next int64
 	var n int
 	err = tx.QueryRowContext(ctx, `
-WITH batch AS (
-	SELECT id, user_id, created_at, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, actual_cost
+WITH horizon AS (
+	-- How long ago (in transactions) the oldest transaction still open began.
+	SELECT age((pg_snapshot_xmin(pg_current_snapshot())::text::bigint % 4294967296)::text::xid) AS open_age
+), candidates AS (
+	SELECT id, user_id, created_at, input_tokens, output_tokens, cache_creation_tokens, cache_read_tokens, actual_cost,
+		created_at < NOW() - INTERVAL '2 minutes' AND age(xmin) > (SELECT open_age FROM horizon) AS ready
 	FROM usage_logs
-	WHERE id > $1 AND created_at < NOW() - INTERVAL '2 minutes'
+	WHERE id > $1
 	ORDER BY id
 	LIMIT $2
+), batch AS (
+	SELECT * FROM candidates
+	WHERE id < COALESCE((SELECT MIN(id) FROM candidates WHERE NOT ready), 9223372036854775807)
 ), daily AS (
 	SELECT user_id, (created_at AT TIME ZONE 'Asia/Shanghai')::date AS day, COUNT(*) AS requests,
 		SUM(input_tokens) AS input, SUM(output_tokens) AS output,

@@ -35,8 +35,10 @@ panel's global and heavy rate limits.
 | `GET /api/v1/town/picture` | The kept picture, only to its owner, `private, max-age=60`. `404` when none |
 
 Polling: `GET /api/v1/town` every 60 s, every 10 s while `catchingUp` or not `ready`. When
-`version` changes, fetch the save and call the viewer's `setSave`. Usage reaches the ledger after
-two minutes and the town within the next minute's tick; opening the page asks for a tick at once.
+`version` changes, fetch the save and call the viewer's `setSave`. Usage reaches the ledger about
+two minutes after it is recorded, in id order (a row waits for any earlier row still fresh or still
+being written, so none is ever skipped or counted twice), and the town within the next minute's
+tick; opening the page asks for a tick at once.
 
 ## StateView
 
