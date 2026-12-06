@@ -221,7 +221,9 @@ func (l Ladder) DisasterOn(seed int64, w Weather) *Strike {
 	for _, d := range l.Weather.Disasters {
 		acc += odds[d]
 		if r < acc {
-			return &Strike{Disaster: d, Severity: 0.3 + 0.7*chance(purposeSeverity, w.Day, seed)}
+			// JavaScript rounds the product before the addition. The explicit
+			// conversion preserves that rounding on architectures that fuse them.
+			return &Strike{Disaster: d, Severity: 0.3 + float64(0.7*chance(purposeSeverity, w.Day, seed))}
 		}
 	}
 	return nil
