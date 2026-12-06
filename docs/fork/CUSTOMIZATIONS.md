@@ -383,6 +383,12 @@ notifications … an animated icon of AG logo … glitching effect that blinks w
   whole). Reduced motion and hidden tabs rest; a remount (page change) keeps the rhythm instead of glitching anew. The
   mark replaces the logo image in the sidebar, the mobile header, the auth pages, the model plaza bar, home, key usage and
   legal pages; the configured `site_logo` stays the favicon.
+- **Brand source (owner, 6 December 2026: "我的logo就是我上面说的指定库", "任何repo或者本地记忆都别记错了").** The mark
+  comes only from the owner's `AG STUDIO - LOGO` master, `LOGO - 图形 / AG SRUDIO - LOGO - 黑（图形）.pdf` (sha256
+  `bb2f0fa03b63c82a20d60e94c011c0be7fd18d54c97c220da29e9e40ec34947f`). `frontend/public/logo.svg` and the README's
+  `assets/logo.svg` draw its paths; `public/ag-icon.png` (the favicon) is the same mark in a dark square. The blocky AG
+  in a black square that shipped with the fork is not the mark and must not return; `brandSource.spec.ts` fails if any
+  logo file loses the master's paths.
 - `tools/brand/ag_glitch_gif.py` reads `agMark.ts` and renders the same frames, on a transparent background, as
   `public/ag-glitch.gif` (dark glyphs, for light backgrounds) and `public/ag-glitch-dark.gif` (light glyphs, for dark ones).
 - `AuthLayout.vue`: a terminal panel (61.8%, one fixed dark surface in both themes) with the large mark, a session log that types itself once and an ASCII field drawn on a canvas (texture, not text); the form on

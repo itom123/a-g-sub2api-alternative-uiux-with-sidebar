@@ -1,6 +1,9 @@
 /**
  * The AG STUDIO mark (owner's master: AG STUDIO - LOGO / LOGO - 图形 / 黑（图形）.pdf), extracted as vector paths and
  * normalised to a height of 100 units. Glyphs only: the mark has no tile and takes the ink of whatever it sits on.
+ * The master PDF's sha256 is bb2f0fa03b63c82a20d60e94c011c0be7fd18d54c97c220da29e9e40ec34947f; take the mark from it
+ * and nowhere else (never the blocky AG in a black square that shipped with the fork). brandSource.spec.ts checks that
+ * every logo file in the repository draws these paths.
  */
 export const AG_MARK_WIDTH = 197.53
 export const AG_MARK_HEIGHT = 100

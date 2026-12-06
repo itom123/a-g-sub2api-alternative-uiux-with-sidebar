@@ -185,6 +185,7 @@ if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fa
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
+for logo in frontend/public/logo.svg assets/logo.svg; do if grep -qF "M58 356L96 164H224" "$logo"; then fail "$logo is the owner's AG STUDIO mark, not the old blocky AG"; else ok "$logo is the owner's AG STUDIO mark, not the old blocky AG"; fi; done
 require_text frontend/src/components/common/CurrencyMenu.vue "useHeaderPanel(container)" "the exchange rate is a hover panel hanging from the header"
 require_text frontend/src/components/common/SubscriptionProgressMini.vue 'class="ag-meter" data-size="sm"' "the plan panel draws each window on the design system's meter"
 require_text frontend/src/components/common/LocaleSwitcher.vue 'data-testid="locale-toggle"' "the language switches with one press, no dropdown"
@@ -429,7 +430,7 @@ else
 		src/components/user/dashboard/insights/__tests__/aggregate.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardSubscriptions.spec.ts \
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
-		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts \
+		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts src/components/brand/__tests__/brandSource.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts \
