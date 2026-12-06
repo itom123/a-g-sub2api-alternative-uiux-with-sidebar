@@ -37,6 +37,17 @@ describe('weekly subscription progress', () => {
     expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('0')
     expect(wrapper.text()).toBe('0% used')
   })
+  it.each([[50, undefined], [79.9, undefined], [80, 'warn'], [99, 'warn'], [100, 'crit'], [125, 'crit']] as const)(
+    'colours only the fill by how much is used: %s%% reads %s', (used, tone) => {
+      expect(render(quota({ used })).get('[role="progressbar"]').attributes('data-tone')).toBe(tone)
+    })
+  it('can leave its label to the row around it', () => {
+    const wrapper = mount(SubscriptionQuotaProgress, { props: { window: quota(), hideLabel: true }, global: {
+      plugins: [createI18n({ legacy: false, locale: 'en', messages: { en, zh } })]
+    } })
+    expect(wrapper.find('.subscription-quota-progress__label').exists()).toBe(false)
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuetext')).toContain('50% used')
+  })
   it('uses the current locale and retains useful fractional usage', () => {
     const wrapper = render(quota({ used: 1, limit: 3 }), 'zh')
     expect(wrapper.text()).toBe('已用 33.3%')

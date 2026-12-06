@@ -8,11 +8,12 @@ vi.mock('vue-i18n', async () => ({
   ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'),
   useI18n: () => ({
     locale: { value: 'en' },
-    t: (key: string) => {
+    t: (key: string, params?: unknown) => {
       const messages: Record<string, string> = {
         'common.notAvailable': 'N/A',
         'admin.subscriptions.unlimited': 'Unlimited'
       }
+      if (key === 'subscriptionProgress.usedPercent') return `${(params as { percent: string }).percent}% used`
       return messages[key] ?? key
     }
   })
@@ -43,6 +44,18 @@ describe('SubscriptionUsageCell', () => {
       expect(wrapper.text()).not.toMatch(/Daily|Weekly|Monthly/)
       wrapper.unmount()
     }
+  })
+
+  it('puts the share used on the amount line and the bar under it, both starting at the column edge', () => {
+    currencyRate.value = null
+    const wrapper = mount(SubscriptionUsageCell, { props: { window: quota({ period: 'weekly', used: 5.8, limit: 100 }), resetText: 'Resets in 6d 3h' } })
+    const children = wrapper.element.children
+    expect(children[0].classList.contains('subscription-usage-cell__amount')).toBe(true)
+    expect(wrapper.get('[data-test="usage-percent"]').text()).toBe('5.8% used')
+    expect(children[1].getAttribute('role')).toBe('progressbar')
+    expect(wrapper.find('.subscription-quota-progress__label').exists()).toBe(false)
+    expect(children[2].classList.contains('subscription-usage-cell__window')).toBe(true)
+    wrapper.unmount()
   })
 
   it('keeps the subline container but omits text when no reset is supplied', () => {

@@ -221,9 +221,11 @@
           @update:selected-keys="handleSelectedKeysUpdate"
         >
           <template #cell-user="{ row }">
-            <div class="flex items-center gap-2">
+            <!-- The initial is a fixed square however long the address (owner, 6 December: long emails squeezed it
+                 into narrow boxes); the address shortens with an ellipsis and keeps its full text in the title. -->
+            <div class="flex min-w-0 items-center gap-2">
               <div
-                class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
               >
                 <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
                   {{ userColumnMode === 'email'
@@ -234,7 +236,8 @@
               </div>
               <RouterLink
                 :to="{ path: '/admin/usage', query: { user_id: row.user_id } }"
-                class="rounded font-medium text-gray-900 hover:text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:text-white dark:hover:text-primary-400 dark:focus-visible:ring-offset-dark-800"
+                :title="userColumnMode === 'email' ? (row.user?.email || undefined) : (row.user?.username || undefined)"
+                class="min-w-0 truncate rounded font-medium text-gray-900 hover:text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:text-white dark:hover:text-primary-400 dark:focus-visible:ring-offset-dark-800"
               >
                 {{ userColumnMode === 'email'
                   ? (row.user?.email || t('admin.redeem.userPrefix', { id: row.user_id }))
@@ -833,7 +836,6 @@ const allColumns = computed<Column[]>(() => [
     sortable: false,
     width: 300,
     minWidth: 260,
-    class: 'text-right',
     mobileLayout: 'stacked'
   })),
   { key: 'expires_at', label: t('admin.subscriptions.columns.expires'), sortable: true, width: 180 },

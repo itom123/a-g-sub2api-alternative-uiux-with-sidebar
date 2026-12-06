@@ -1,10 +1,10 @@
 <template>
-  <!-- Payment overview figures, built like the admin dashboard's stat cards (owner, 6 December: the icons sat at
-       different heights in different tinted squares, and the cards ignored the 0.618 layout). Every card has the
-       same three rows on one start line: an ink icon with its label (12px), the figure (24px) and a caption (12px),
-       inside the 15 × 24px card padding, so the figures and captions of all four line up. A card never goes blank:
-       with no income today it reads ¥0.00. Styles: ag-system.css, payment overview cards. -->
   <DashboardStatGrid>
+    <!-- Payment overview figures, built like the admin dashboard's stat cards (owner, 6 December: the icons sat at
+         different heights in different tinted squares, and the cards ignored the 0.618 layout). Every card has the
+         same three rows on one start line: an ink icon with its label (12px), the figure (24px) and a caption (12px),
+         inside the 15 × 24px card padding, so the figures and captions of all four line up. A card never goes blank:
+         with no income today it reads ¥0.00. Styles: ag-system.css, payment overview cards. -->
     <div v-for="card in cards" :key="card.key" class="card ag-pay-stat p-4" :data-testid="`payment-stat-${card.key}`">
       <p class="ag-pay-stat-label text-xs font-medium text-gray-500 dark:text-gray-400">
         <Icon :name="card.icon" size="sm" class="ag-pay-stat-icon" aria-hidden="true" />

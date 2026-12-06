@@ -424,6 +424,13 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   horizontally"): the action group carries `.ag-table-actions` and takes its own full, right-aligned row above the
   filters (`ag-system.css`, after `.ag-toolbar`), as on the accounts page. Before, wrapped actions left the filters
   centred between two button rows.
+- **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,
+  the account page and the customer subscriptions page; owner 6 December): the design meter, a framed paper track with a
+  fill in the reading colour (`--ag-series-1`), `--ag-warn` from 80% used and `--ag-crit` once the quota is spent; only
+  the fill is coloured. The admin cell (`SubscriptionUsageCell.vue`) is one left-aligned block: used / limit with the
+  share at the line's end (`hide-label` keeps the bar's own label out), the bar across the column, then the reset. The
+  subscriber's initial never shrinks (`shrink-0`, also on the users list and promo-code usage) and a long address ends
+  in an ellipsis with its full text in the title.
 - **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
   at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
   (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),

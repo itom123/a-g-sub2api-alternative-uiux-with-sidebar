@@ -145,6 +145,9 @@ require_text frontend/src/styles/ag-system.css "--ag-series-2-line: #c97704" "or
 for view in frontend/src/views/admin/ProxiesView.vue frontend/src/views/admin/AnnouncementsView.vue frontend/src/views/admin/PromoCodesView.vue frontend/src/views/admin/RedeemView.vue; do
 	require_text "$view" "ag-table-actions" "$(basename "$view" .vue): its actions take their own row above the filters, never straddling them"
 done
+require_text frontend/src/components/common/SubscriptionQuotaProgress.vue "var(--ag-series-1" "the weekly quota bar is the design meter: reading colour, orange from 80%, coral when spent"
+require_text frontend/src/components/admin/subscription/SubscriptionUsageCell.vue "hide-label" "the admin usage cell reads amount and share, then the bar, then the reset, from the column edge"
+require_text frontend/src/views/admin/SubscriptionsView.vue "flex h-8 w-8 shrink-0" "a long address never squeezes the subscriber's initial"
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-region-readout"' "a town's details show under the county map, never over its seals"
