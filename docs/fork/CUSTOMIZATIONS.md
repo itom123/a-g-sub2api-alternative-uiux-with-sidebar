@@ -481,6 +481,22 @@ A breathing pulse (`SpendPulse.vue`, `spendPulse()`) beside the runway title and
 when slow, and rests as a still grey dot ten minutes after the last call. Its colour is the runway's state (green, orange,
 red) or, on a plan, the plan's most-used window (orange from 80%, red when spent).
 
+**Phone layout and the golden figures (owner, 6 December 2026, on 用量与余额 at phone width: "THIS MONTH which takes two
+lines, which is a very ugly move"; the balance card "crowded … around OVER 1000 days it is almost un-breathable"; the
+four figures' "empty space to actual content ratio is again not 0.618", as raised before for the wide view):**
+- A segmented label never wraps (`white-space: nowrap`). `utils/segmentedFit.ts`, run by the icon-only observer and a
+  ResizeObserver on each control, lays out any control whose labels do not fit on columns of its widest label: as many
+  as fit, balanced, a shorter last row spanning the width (`data-ag-seg-cols`, `--ag-seg-cols`, `--ag-seg-span`).
+  A control sized by its own labels is left alone. At 360px the seven date ranges are 3 + 3 + 1 and the runway basis
+  2 + 2.
+- The balance card on phones uses 19px vertical padding and gaps and the phone side padding; the runway head stands
+  15px above the figure and the section 19px under the rule.
+- The four live figures are ruled rows at every width (label and note left, figure right; an empty note takes no
+  line). On phones a row is 12px above and below a 39px line (24 / 39 = 0.615). Beside the balance (from 1024px) each
+  row is a quarter of the card and the figure's line is 61.8% of the row through container query units
+  (`container-type: size`, `clamp(…, 61.8cqh, …)`), so content to row stays golden whatever the card's height. The
+  label and its note meet at the figure's middle.
+
 ---
 
 ## 16. Switches and setting rows in dialogs

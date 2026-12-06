@@ -1358,8 +1358,9 @@ html.dark {
 
 /* Segmented controls. Every segment in one control has the same width (owner, 5 December: box widths must be
    consistent). Left to its own size, a control makes every segment as wide as its longest label; given a width (a
-   card slot, a phone row), the segments share it equally. A label that cannot fit wraps inside its segment instead
-   of widening it. */
+   card slot, a phone row), the segments share it equally. A label never wraps (owner, 6 December 2026: "THIS MONTH
+   which takes two lines, which is a very ugly move"): a control that fills a width is laid out on columns of its
+   widest label by utils/segmentedFit.ts (data-ag-seg-cols, below the phone rules). */
 :root body :is(.ag-segmented, .tabs):not(#ag) {
   display: inline-grid;
   grid-auto-flow: column;
@@ -1385,8 +1386,8 @@ html.dark {
   font-size: var(--ag-type-body);
   line-height: var(--ag-lead-body);
   text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
   box-shadow: none !important;
 }
 :root body :is(.ag-segmented, .tabs) > :is(button, a):is([aria-pressed='true'], [aria-selected='true'], .tab-active):not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
@@ -1417,6 +1418,9 @@ html.dark {
   :root body .ag-chart-toolbar > .ag-segmented:not(#ag) { flex: 1 1 0; width: auto; }
   :root body .ag-chart-toolbar-refresh:not(#ag) { margin-left: 0; }
 }
+/* Columns of the widest label (utils/segmentedFit.ts): as many as fit, balanced, a shorter last row sharing the width. */
+:root body :is(.ag-segmented, .tabs)[data-ag-seg-cols]:not(#ag) { grid-auto-flow: row !important; grid-template-columns: repeat(var(--ag-seg-cols), minmax(0, 1fr)) !important; }
+:root body :is(.ag-segmented, .tabs)[data-ag-seg-cols] > *:not(#ag) { grid-column: span var(--ag-seg-span, 1) !important; }
 
 /* Disclosures */
 :root body :is(main, .modal-content) details > summary:not(#ag) {
@@ -1468,6 +1472,7 @@ html.dark {
 .account-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); }
 @media (min-width: 1024px) { .account-overview { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
 :root body .account-hero:not(#ag) { display: flex; flex-direction: column; justify-content: space-between; gap: var(--ag-g-15); min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
+@media (max-width: 639px) { :root body .account-hero:not(#ag) { gap: var(--ag-g-19); padding: var(--ag-g-19) var(--ag-box-x-phone); } }
 :root body .account-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 :root body .account-hero-figure:not(#ag) { margin: var(--ag-g-5) 0 0; font-size: var(--ag-type-display); font-weight: 700; line-height: var(--ag-lead-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .account-hero-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--ag-g-12) var(--ag-g-24); }
@@ -1483,24 +1488,41 @@ html.dark {
 :root body .account-figures:not(#ag) { gap: 1px; border: 1px solid var(--ag-rule) !important; background: var(--ag-rule) !important; }
 :root body .account-figures .account-metric-tile:not(#ag) { margin: 0 !important; border: 0 !important; background: var(--ag-paper) !important; }
 .account-figures > .account-rates { display: contents; }
-/* Beside the balance (from 1024px) the four live figures are four ruled rows, not a 2 × 2 grid of mostly empty
-   tiles (owner, 6 December: "排版严重失衡，再度大量浪费空间"): the label and its note on the left, the figure at
-   figure size on the right, each row centred in a quarter of the balance card's height. */
-@media (min-width: 1024px) {
-  .account-figures { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); }
-  :root body .account-figures .account-metric-tile:not(#ag) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'label value' 'support value';
-    align-content: center;
-    align-items: center;
-    column-gap: var(--ag-g-24);
-    padding-block: var(--ag-g-9);
-  }
-  :root body .account-figures .account-metric-tile > .account-metric-label:not(#ag) { grid-area: label; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: var(--ag-ink) !important; }
-  :root body .account-figures .account-metric-tile > .account-metric-support:not(#ag) { grid-area: support; min-height: 0; }
-  :root body .account-figures .account-metric-tile > .account-metric-value:not(#ag) { grid-area: value; grid-row: 1 / span 2; margin: 0; font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); text-align: right; }
+/* The four live figures are four ruled rows at every width, not a 2 x 2 grid of mostly empty tiles (owner, 6 December:
+   "排版严重失衡，再度大量浪费空间" beside the balance, then on the phone "the empty space to actual content ratio is again
+   not 0.618"): the label and its note on the left, the figure on the right. A row's padding is 12px above and below a
+   39px line, so the empty height is 24 / 39 = 0.615 of the content; beside the balance (from 1024px) each row instead
+   centres in a quarter of the balance card's height. An empty note takes no line. */
+.account-figures { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .account-figures { grid-auto-rows: minmax(0, 1fr); } }
+:root body .account-figures .account-metric.account-metric-tile:not(#ag) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'label value' 'support value';
+  align-content: center;
+  align-items: center;
+  column-gap: var(--ag-g-24);
+  padding-block: var(--ag-g-12);
 }
+/* Beside the balance each row takes a quarter of the card's height, whatever that is; the figure's line is 61.8% of the
+   row (container query units), so content to row stays on the golden section instead of a 39px figure floating in a
+   tall empty row. */
+@media (min-width: 1024px) {
+  :root body .account-figures .account-metric.account-metric-tile:not(#ag) { container-type: size; padding-block: 0; }
+  :root body .account-figures .account-metric.account-metric-tile > .account-metric-value:not(#ag) { font-size: clamp(var(--ag-type-figure), 49cqh, 64px); line-height: clamp(var(--ag-lead-figure), 61.8cqh, 78px); }
+}
+@media (max-width: 639px) { :root body .account-figures .account-metric.account-metric-tile:not(#ag) { padding-inline: var(--ag-box-x-phone); } }
+:root body .account-figures .account-metric-tile > .account-metric-label:not(#ag) { grid-area: label; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: var(--ag-ink) !important; }
+:root body .account-figures .account-metric-tile > .account-metric-support:not(#ag) { grid-area: support; min-height: 0; }
+:root body .account-figures .account-metric-tile > .account-metric-support:empty:not(#ag) { display: none; }
+/* The label and its note meet at the figure's middle: the label sits on the row line, the note hangs from it; without a
+   note the row is one line and the label centres on the figure. */
+:root body .account-figures .account-metric-tile > .account-metric-label:not(#ag) { align-self: end; }
+:root body .account-figures .account-metric-tile > .account-metric-support:not(#ag) { align-self: start; }
+:root body .account-figures .account-metric.account-metric-tile:has(> .account-metric-support:empty):not(#ag) { grid-template-areas: 'label value'; }
+:root body .account-figures .account-metric.account-metric-tile:has(> .account-metric-support:empty) > .account-metric-label:not(#ag) { align-self: center; }
+:root body .account-figures .account-metric.account-metric-tile:has(> .account-metric-support:empty) > .account-metric-value:not(#ag) { grid-row: 1; }
+:root body .account-figures .account-metric-tile > .account-metric-value:not(#ag) { grid-area: value; grid-row: 1 / span 2; margin: 0; font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); text-align: right; }
 
 /* Card heads and ruled metrics */
 :root body .account-card:not(#ag) { min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
@@ -1604,9 +1626,13 @@ html.dark {
    it to manage their money). How many days the balance lasts at the daily spend chosen in the switch, as a bar from 0
    to 90 days with lines at a week and a month: under a week fills in the alert colour, under a month in the warning
    colour, longer in good. The note says which pace it used. */
-.account-runway { display: grid; gap: var(--ag-g-9); min-width: 0; padding-top: var(--ag-g-15); }
+/* The runway on the golden steps: the head (title and basis switch) 15px above the figure, the figure 9px above its
+   meter, the note 12px under the scale; the figure is the section's one large line, so it gets the room around it. */
+.account-runway { display: grid; gap: var(--ag-g-9); min-width: 0; padding-top: var(--ag-g-19); }
+.account-runway-head { margin-bottom: var(--ag-g-15); }
+.account-runway-note { margin-top: var(--ag-g-4) !important; }
 :root body .account-runway:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
-.account-runway-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-15); }
+.account-runway-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-12) var(--ag-g-15); }
 :root body .account-runway-figure:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; }
 :root body .account-runway-figure > strong:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
 :root body .account-runway-figure > span:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }

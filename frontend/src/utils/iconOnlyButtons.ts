@@ -8,6 +8,7 @@
  * hidden when it is not displayed or is `sr-only`. Stretched buttons (w-full, flex-1, grow) are never squared.
  */
 import { markRefreshButtons } from './refreshButtons'
+import { fitSegmentedControls } from './segmentedFit'
 
 export const ICON_ONLY_ATTRIBUTE = 'data-ag-icon-only'
 
@@ -46,6 +47,8 @@ export function observeIconOnlyButtons(root: HTMLElement = document.body): () =>
     markIconOnlyButtons(root)
     // Refresh buttons become the icon alone (utils/refreshButtons.ts); attribute writes only, as above.
     markRefreshButtons(root)
+    // Segmented controls lay out on columns of their widest label, never breaking one (utils/segmentedFit.ts).
+    fitSegmentedControls(root)
   }
   const schedule = () => {
     if (scheduled) return

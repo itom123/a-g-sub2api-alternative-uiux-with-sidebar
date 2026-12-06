@@ -186,6 +186,9 @@ if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fa
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
+require_text frontend/src/utils/iconOnlyButtons.ts "fitSegmentedControls(root)" "segmented controls lay out on columns of their widest label"
+if awk '/:root body :is\(.ag-segmented, .tabs\) > :is\(button, a\):not\(#ag\) \{/,/^\}/' frontend/src/styles/ag-system.css | grep -q "white-space: nowrap"; then ok "a segmented label never wraps"; else fail "a segmented label never wraps (owner, 6 December: THIS MONTH on two lines)"; fi
+require_text frontend/src/styles/ag-system.css "clamp(var(--ag-lead-figure), 61.8cqh, 78px)" "the live figures beside the balance keep content to row on the golden section"
 # 19. The home page IP check and the non-public registration notice (docs/fork/CUSTOMIZATIONS.md, section 19).
 require_text backend/internal/server/router.go "routes.RegisterIPCheckRoutes(v1, redisClient, panelRateLimiter)" "the IP check endpoint is registered"
 require_text backend/internal/ipcheck/check.go "StateUnverified = \"unverified\"" "an IP check that could not be asked is unverified, never clean"
@@ -441,7 +444,7 @@ else
 		src/components/user/dashboard/insights/__tests__/aggregate.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardSubscriptions.spec.ts \
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
-		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/glitchValue.spec.ts src/utils/__tests__/refreshButtons.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts src/components/brand/__tests__/brandSource.spec.ts src/components/home/__tests__/IpCheckTerminal.spec.ts src/views/auth/__tests__/RegisterView.spec.ts \
+		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/glitchValue.spec.ts src/utils/__tests__/refreshButtons.spec.ts src/utils/__tests__/segmentedFit.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts src/components/brand/__tests__/brandSource.spec.ts src/components/home/__tests__/IpCheckTerminal.spec.ts src/views/auth/__tests__/RegisterView.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts \
