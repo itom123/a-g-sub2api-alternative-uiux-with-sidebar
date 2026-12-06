@@ -277,6 +277,7 @@ export default {
   // Auth
   auth: {
     welcomeBack: 'Welcome Back',
+    terminal: { awaiting: 'awaiting credentials', connect: 'connect', rights: 'All rights reserved' },
     signInToAccount: 'Sign in to your account to continue',
     signIn: 'Sign In',
     signingIn: 'Signing in...',

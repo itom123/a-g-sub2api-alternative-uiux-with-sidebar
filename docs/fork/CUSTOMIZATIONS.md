@@ -367,6 +367,35 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 18. The glitching AG mark, the terminal sign-in and terminal notifications
+
+**What it does (owner, 6 December 2026: "completely redesign log-in page, including all warning window boxes and
+notifications … an animated icon of AG logo … glitching effect that blinks with ASCII effect that shifts the logo into
+~!@#$%^ signs but shifts back … implemented into the top left bar … throughout").**
+
+- `components/brand/AgGlitchMark.vue` draws the AG mark from `public/logo.svg`'s paths (ink square, paper glyphs; dark mode
+  swaps them). `glitchClock.ts` is one shared clock: every 4–7 s a burst of fixed frames like a GIF — bands of the glyphs
+  slip sideways with Showa coral and teal ghosts, one inverted blink, ASCII frames where A and G become ~!@#$%^ under a
+  teal scanline, a slip back, rest. `GlitchText.vue` scrambles the wordmark on the same frames (its accessible text stays
+  whole). Reduced motion and hidden tabs rest; a remount (page change) keeps the rhythm instead of glitching anew. The
+  mark replaces the logo image in the sidebar, the mobile header, the auth pages, the model plaza bar, home, key usage and
+  legal pages; the configured `site_logo` stays the favicon.
+- `tools/brand/ag_glitch_gif.py` renders the same frames as `public/ag-glitch.gif` (256 px, looping, one shared palette).
+- `AuthLayout.vue`: a terminal panel (61.8%, one fixed dark surface in both themes) with the large mark, the glitching
+  wordmark, a session log that types itself once and an ASCII field drawn on a canvas (texture, not text); the form on
+  paper (38.2%) under a mono `> path`. Phones stack them. Auth notices (`role="alert"`, the red and amber boxes) get a
+  hairline frame, a signal bar and `[x]` / `[!]` markers; the login agreement and 2FA dialogs get a terminal title strip
+  (`.ag-term-window`, `data-term`).
+- `Toast.vue`: notifications are dark terminal strips in both themes with an ASCII tag in the state's colour (`[ok]`,
+  `[x]`, `[!]`, `[i]`), a close control and a 2px timer line; they glitch in and fold away, inside a region that clips
+  them so an arriving toast never widens the page.
+
+Design references (awesome-design-md): opencode.ai (the brand as its own ASCII art, bracket markers), x.ai (mono
+eyebrows), Warp (notifications sharing the auth panel's chrome); everything else is AG's ink, paper, square and golden
+section. A mono token `--ag-font-mono` (system stack) carries the terminal voice.
+
+---
+
 ## 17. A runway that learns the user's habits
 
 **What it does (owner, 6 December 2026).** 用量与余额 opens the purple 用量 section (`navigation/zones.ts`, the sidebar's

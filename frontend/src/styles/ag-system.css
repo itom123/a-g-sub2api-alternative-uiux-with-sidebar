@@ -14,6 +14,8 @@
   /* zone inks: marks, rails, underlines and chart series only, never text. The four accents of the 1960s Showa
      palette (60年代：サイケデリック; owner, 5 December 2026), exact on white; tints are 12% of each over white. The
      palette's cream is not used: paper stays white and black (owner, 5 December). */
+  /* The system's monospace voice: the auth terminal, ASCII markers and the glitch signs (no web font is loaded). */
+  --ag-font-mono: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   --ag-zone-connect: #2a9d8f;
   --ag-zone-observe: #6a4c93;
   --ag-zone-apps: #f9a03f;
@@ -517,12 +519,6 @@ html.dark {
 :root body .btn-danger *:not(#ag) { color: inherit !important; }
 
 /* Toasts carry their state on the left edge and on the icon */
-:root body .ag-toast[data-type='error']:not(#ag) { border-left: 3px solid var(--ag-crit) !important; }
-:root body .ag-toast[data-type='warning']:not(#ag) { border-left: 3px solid var(--ag-warn) !important; }
-:root body .ag-toast[data-type='error'] .toast-progress:not(#ag) { background: var(--ag-crit) !important; }
-:root body .ag-toast[data-type='error'] svg:not(#ag) { color: var(--ag-crit-ink) !important; }
-:root body .ag-toast[data-type='warning'] svg:not(#ag) { color: var(--ag-warn-ink) !important; }
-:root body .ag-toast[data-type='warning'] .toast-progress:not(#ag) { background: var(--ag-warn) !important; }
 
 /* Share meters follow the chart series order; their patterns stay as the second channel. */
 :root body .ag-share-fill[data-series='0']:not(#ag) { color: var(--ag-series-1) !important; }
@@ -2096,6 +2092,8 @@ html.dark {
 .ag-flip-cell { position: relative; display: inline-block; perspective: 2.4em; }
 .ag-flip-half::before { content: attr(data-char); }
 .ag-flip-cell[data-flip] > .ag-flip-face { visibility: hidden; }
+/* A wider old glyph flips inside its cell, never past it (a figure at the page edge must not widen the page). */
+.ag-flip-cell[data-flip] { overflow: hidden; }
 .ag-flip-half { position: absolute; inset: 0; backface-visibility: hidden; pointer-events: none; }
 .ag-flip-top, .ag-flip-fall { clip-path: inset(0 0 50% 0); }
 .ag-flip-bottom, .ag-flip-land { clip-path: inset(50% 0 0 0); }
@@ -2136,3 +2134,113 @@ html.dark {
 :root body .ag-signal[data-aspect='go'] .ag-signal-shape:not(#ag) { fill: var(--ag-live) !important; stroke: var(--ag-live) !important; }
 :root body .ag-signal[data-aspect='stop'] :is(.ag-signal-shape, .ag-signal-mark):not(#ag) { fill: none !important; stroke: var(--ag-crit) !important; }
 :root body .ag-signal[data-aspect='caution'] .ag-signal-shape:not(#ag) { fill: none !important; stroke: var(--ag-warn) !important; }
+
+/* ===================================================================== The glitching AG mark
+   components/brand (owner, 6 December 2026): the AG square that slips, blinks inverted and turns into ASCII signs on
+   one shared clock. Ink square and paper glyphs (dark mode swaps them); the slip's ghosts are the Showa coral and teal. */
+.ag-mark { display: block; flex: none; overflow: visible; --ag-mark-bg: var(--ag-ink); --ag-mark-fg: var(--ag-paper); }
+.ag-mark .ag-mark-ground { fill: var(--ag-mark-bg); }
+.ag-mark .ag-mark-glyph, .ag-mark .ag-mark-sign { fill: var(--ag-mark-fg); }
+.ag-mark[data-phase='invert'] { --ag-mark-bg: var(--ag-paper); --ag-mark-fg: var(--ag-ink); }
+.ag-mark[data-phase='invert'] .ag-mark-ground { stroke: var(--ag-ink); stroke-width: 24; }
+.ag-mark .ag-mark-ghost-a { fill: var(--ag-zone-money); }
+.ag-mark .ag-mark-ghost-b { fill: var(--ag-zone-connect); }
+.ag-mark .ag-mark-sign { font-family: var(--ag-font-mono); font-size: 250px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.ag-mark .ag-mark-scan { fill: var(--ag-zone-connect); opacity: 0.6; }
+.ag-glitch-text { display: inline-block; white-space: nowrap; }
+.ag-glitch-text-face { display: inline-block; }
+:root body .ag-glitch-text[data-phase='slice'] .ag-glitch-text-face:not(#ag) { transform: translateX(2px); text-shadow: -2px 0 var(--ag-zone-money), 2px 0 var(--ag-zone-connect) !important; }
+:root body .ag-glitch-text[data-phase='slice-back'] .ag-glitch-text-face:not(#ag) { transform: translateX(-2px); text-shadow: 2px 0 var(--ag-zone-money), -2px 0 var(--ag-zone-connect) !important; }
+:root body .ag-glitch-text[data-phase='ascii'] .ag-glitch-text-face:not(#ag) { font-family: var(--ag-font-mono); }
+
+/* ===================================================================== Auth: terminal and paper
+   components/layout/AuthLayout.vue (owner, 6 December 2026). The terminal is one fixed dark surface in both themes;
+   colours are set with !important because the base reset forces colour inheritance on every element. */
+.ag-auth { --ag-term: #0b0b0b; --ag-term-ink: #f2f2f2; --ag-term-dim: rgba(242, 242, 242, 0.78); --ag-term-faint: rgba(242, 242, 242, 0.62); display: grid; min-height: 100vh; min-height: 100dvh; }
+:root body .ag-auth:not(#ag) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
+@media (min-width: 1024px) { .ag-auth { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+:root body .ag-auth-terminal:not(#ag) { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: var(--ag-g-24); min-width: 0; overflow: hidden; padding: var(--ag-g-31) var(--ag-g-39); background: var(--ag-term) !important; color: var(--ag-term-ink) !important; }
+html.dark .ag-auth-terminal { border-right: 1px solid #262626; }
+.ag-auth-terminal .ag-mark { --ag-mark-bg: var(--ag-term-ink); --ag-mark-fg: var(--ag-term); }
+.ag-auth-terminal .ag-mark[data-phase='invert'] { --ag-mark-bg: var(--ag-term); --ag-mark-fg: var(--ag-term-ink); }
+.ag-auth-terminal .ag-mark[data-phase='invert'] .ag-mark-ground { stroke: var(--ag-term-ink); }
+.ag-auth-noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ag-auth-terminal-top, .ag-auth-terminal-body, .ag-auth-terminal-foot { position: relative; }
+.ag-auth-terminal-top { display: flex; justify-content: space-between; gap: var(--ag-g-15); }
+:root body .ag-auth-host:not(#ag) { font: 12px/1.6 var(--ag-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ag-term-faint) !important; }
+.ag-auth-terminal-body { display: grid; justify-items: start; gap: var(--ag-g-24); }
+.ag-auth-mark { width: clamp(88px, 9vw, 144px); height: clamp(88px, 9vw, 144px); }
+:root body .ag-auth-word:not(#ag) { margin: 0; font-size: clamp(3rem, 6.5vw, 6rem); font-weight: 700; line-height: 0.95; letter-spacing: -0.02em; color: var(--ag-term-ink) !important; }
+:root body .ag-auth-log:not(#ag) { display: grid; gap: var(--ag-g-4); min-height: calc(3 * 1.7em); margin: 0; padding: 0; list-style: none; font: 14px/1.7 var(--ag-font-mono); color: var(--ag-term-dim) !important; }
+:root body .ag-auth-prompt:not(#ag) { color: var(--ag-zone-connect) !important; }
+:root body .ag-auth-word .ag-brand-cursor:not(#ag) { color: var(--ag-zone-connect) !important; }
+:root body .ag-auth-caret:not(#ag) { color: var(--ag-term-ink) !important; animation: ag-caret 1s steps(1) infinite; }
+@keyframes ag-caret { 50% { opacity: 0; } }
+:root body .ag-auth-terminal-foot:not(#ag) { font: 12px/1.6 var(--ag-font-mono); color: var(--ag-term-faint) !important; }
+.ag-auth-main { display: flex; flex-direction: column; min-width: 0; padding: var(--ag-g-24) var(--ag-g-39) var(--ag-g-31); }
+.ag-auth-main-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-15); }
+:root body .ag-auth-path:not(#ag) { font: 12px/1.6 var(--ag-font-mono); letter-spacing: 0.06em; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+.ag-auth-form { width: 100%; max-width: 24rem; margin: auto; padding: var(--ag-g-39) 0; }
+.ag-auth-footer { width: 100%; max-width: 24rem; margin: 0 auto; }
+/* The views' own title blocks read as a left-aligned heading over a rule, like a section of the console. */
+:root body .ag-auth-form .text-center:first-child:not(#ag) { padding-bottom: var(--ag-g-15); border-bottom: 1px solid var(--ag-ink) !important; text-align: left; }
+:root body .ag-auth-form .text-center:first-child > :is(h1, h2):not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); font-weight: 700; }
+:root body .ag-auth-footer :is(p, div):not(#ag) { text-align: left; }
+@media (prefers-reduced-motion: reduce) { :root body .ag-auth-caret:not(#ag) { animation: none; } }
+/* Phones and tablets: the terminal is a band above the form, the mark beside the wordmark. */
+@media (max-width: 1023px) {
+  :root body .ag-auth-terminal:not(#ag) { gap: var(--ag-g-15); padding: var(--ag-g-19) var(--ag-g-19) var(--ag-g-15); }
+  .ag-auth-terminal-body { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--ag-g-15); row-gap: var(--ag-g-9); }
+  .ag-auth-mark { width: 56px; height: 56px; }
+  :root body .ag-auth-word:not(#ag) { font-size: 2.5rem; }
+  .ag-auth-log { grid-column: 1 / -1; }
+  :root body .ag-auth-log:not(#ag) { font-size: 12px; min-height: 0; }
+  .ag-auth-terminal-foot { display: none; }
+  .ag-auth-main { padding: var(--ag-g-15) var(--ag-g-19) var(--ag-g-24); }
+  .ag-auth-form { margin: 0 auto; padding: var(--ag-g-24) 0; }
+}
+
+/* Notices on the auth pages (the views' amber and red boxes, and anything marked role="alert"): a hairline frame with
+   a signal bar and an ASCII marker, [!] for a warning and [x] for an error (opencode.ai's bracket markers). */
+:root body .ag-auth :is([role='alert'], [class~='bg-red-50'], [class~='bg-amber-50'], [class~='bg-yellow-50']):not(#ag) { border: 1px solid var(--ag-rule) !important; border-left: 3px solid var(--ag-warn) !important; border-radius: 0 !important; background: var(--ag-paper) !important; }
+:root body .ag-auth :is([role='alert'], [class~='bg-red-50']):not(#ag) { border-left-color: var(--ag-crit) !important; }
+:root body .ag-auth :is([class~='bg-amber-50'], [class~='bg-yellow-50']):not(#ag)::before { content: '[!]'; display: block; margin-bottom: var(--ag-g-4); font: 700 11px/1.4 var(--ag-font-mono); letter-spacing: 0.06em; color: var(--ag-warn-ink) !important; }
+:root body .ag-auth :is([role='alert'], [class~='bg-red-50']):not(#ag)::before { content: '[x]'; flex: none; margin-right: var(--ag-g-5); font: 700 11px/1.7 var(--ag-font-mono); letter-spacing: 0.06em; color: var(--ag-crit-ink) !important; }
+
+/* Terminal windows: auth dialogs (the login agreement, two-step verification) get a title strip with their command. */
+:root body .ag-term-window:not(#ag) { position: relative; padding-top: 28px !important; border: 1px solid var(--ag-ink) !important; border-radius: 0 !important; }
+:root body .ag-term-window:not(#ag)::before { content: attr(data-term); position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; height: 28px; padding: 0 12px; background: #0b0b0b !important; color: #f2f2f2 !important; font: 12px/28px var(--ag-font-mono); letter-spacing: 0.06em; }
+html.dark body .ag-term-window:not(#ag)::before { border-bottom: 1px solid #262626; }
+:root body .ag-term-window.ag-term-window-padded:not(#ag) { padding-top: calc(28px + var(--ag-g-24)) !important; }
+
+/* Notifications (components/common/Toast.vue): terminal strips, dark in both themes, the tag in its state's colour on
+   the strip (each tag holds 6:1 or more on #0b0b0b). */
+.ag-toast-region { width: min(26rem, calc(100% - 2rem)); overflow-x: clip; }
+/* (The tear moves the strip sideways; the region clips it so an arriving toast never widens the page.) */
+.ag-toast-stack { display: grid; gap: var(--ag-g-9); }
+:root body .ag-toast:not(#ag) { --ag-toast-tag: #b39ddb; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; column-gap: var(--ag-g-12); padding: var(--ag-g-12) var(--ag-g-12) var(--ag-g-15) var(--ag-g-15); overflow: hidden; border: 1px solid #0b0b0b !important; border-radius: 0 !important; background: #0b0b0b !important; color: #f2f2f2 !important; }
+html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
+:root body .ag-toast[data-type='success']:not(#ag) { --ag-toast-tag: #3cc46a; }
+:root body .ag-toast[data-type='error']:not(#ag) { --ag-toast-tag: #ff6575; }
+:root body .ag-toast[data-type='warning']:not(#ag) { --ag-toast-tag: #f9a03f; }
+:root body .ag-toast-tag:not(#ag) { font: 700 12px/20px var(--ag-font-mono); letter-spacing: 0.04em; color: var(--ag-toast-tag) !important; }
+.ag-toast-body { display: grid; gap: var(--ag-g-4); min-width: 0; }
+:root body .ag-toast-title:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: 20px; }
+:root body .ag-toast-message:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: 20px; overflow-wrap: anywhere; color: rgba(242, 242, 242, 0.86) !important; }
+:root body .ag-toast-close:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px 0 0; padding: 0; border: 1px solid transparent !important; background: transparent !important; color: rgba(242, 242, 242, 0.6) !important; }
+:root body .ag-toast-close:hover:not(#ag) { border-color: #f2f2f2 !important; color: #f2f2f2 !important; }
+:root body .ag-toast-close:focus-visible:not(#ag) { outline: 2px solid #f2f2f2; outline-offset: 1px; }
+:root body .ag-toast-timer:not(#ag) { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--ag-toast-tag) !important; transform-origin: left center; animation: ag-toast-timer linear forwards; }
+@keyframes ag-toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* In: a sideways tear across the strip that settles in 0.36 s. Out: it folds to nothing. */
+.ag-toast-enter { animation: ag-toast-in 360ms steps(6, end); }
+.ag-toast-leave { animation: ag-toast-out 180ms ease-in forwards; }
+@keyframes ag-toast-in {
+  0% { opacity: 0; transform: translateX(12px); clip-path: inset(0 0 0 100%); }
+  30% { opacity: 1; transform: translateX(-6px); clip-path: inset(30% 0 40% 20%); }
+  55% { transform: translateX(4px); clip-path: inset(0 0 55% 0); }
+  75% { transform: translateX(-2px); clip-path: inset(45% 0 0 0); }
+  100% { transform: none; clip-path: inset(0); }
+}
+@keyframes ag-toast-out { to { opacity: 0; transform: scaleY(0.2); } }
+@media (prefers-reduced-motion: reduce) { .ag-toast-enter, .ag-toast-leave { animation: none; } :root body .ag-toast-timer:not(#ag) { animation: none; } }

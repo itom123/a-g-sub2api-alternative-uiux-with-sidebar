@@ -172,6 +172,14 @@ require_text frontend/src/styles/ag-system.css "(:has() cannot nest, so the row 
 require_text frontend/src/navigation/zones.ts "{ prefix: '/dashboard', section: 'usage', exact: true }" "用量与余额 sits in the purple 用量 section"
 require_text frontend/src/components/user/dashboard/core/runwayModel.ts "export function runwayModel(" "the balance runway is measured against the user's own wallet and pace"
 require_text frontend/src/components/user/dashboard/core/UserDashboardRunway.vue '<SpendPulse data-testid="runway-pulse"' "the wallet breathes with how fast it is being spent"
+
+# 18. The glitching AG mark, the terminal sign-in and terminal notifications (docs/fork/CUSTOMIZATIONS.md, section 18).
+if [[ -f frontend/src/components/brand/AgGlitchMark.vue ]]; then ok "present: frontend/src/components/brand/AgGlitchMark.vue"; else fail "fork-owned file present: frontend/src/components/brand/AgGlitchMark.vue"; fi
+require_text frontend/src/components/layout/AppSidebar.vue '<AgGlitchMark size="100%"' "the sidebar shows the glitching AG mark"
+require_text frontend/src/components/layout/AppSidebar.vue '<GlitchText :text="siteName" />' "the sidebar wordmark glitches with the mark"
+require_text frontend/src/components/layout/AuthLayout.vue 'class="ag-auth-terminal"' "auth pages are the terminal and paper layout"
+require_text frontend/src/components/common/Toast.vue "const TAGS: Record<string, string> = { success: '[ok]', error: '[x]', warning: '[!]', info: '[i]' }" "notifications are terminal strips with ASCII tags"
+if [[ -f frontend/public/ag-glitch.gif ]]; then ok "present: frontend/public/ag-glitch.gif"; else fail "the animated AG mark GIF is present"; fi
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 
@@ -413,7 +421,7 @@ else
 		src/components/user/dashboard/insights/__tests__/aggregate.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardSubscriptions.spec.ts \
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
-		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts \
+		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts \

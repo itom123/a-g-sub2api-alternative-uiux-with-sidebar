@@ -11,7 +11,7 @@
         :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
         aria-controls="app-sidebar"
       >
-        <img :src="sanitizeUrl(appStore.siteLogo || '/logo.svg', { allowRelative: true, allowDataUrl: true }) || '/logo.svg'" alt="AG" class="h-full w-full object-contain" />
+        <AgGlitchMark size="100%" :label="appStore.siteName || 'AG'" />
       </button>
 
       <!-- Location: zone / page. Below 1024px it wraps onto its own row under the actions. -->
@@ -208,6 +208,7 @@
 </template>
 
 <script setup lang="ts">
+import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import { useMediaQuery } from '@vueuse/core'
 import { formatCny } from '@/utils/currency'
 

@@ -5,28 +5,30 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 const dir = dirname(fileURLToPath(import.meta.url))
-const sidebarSource = readFileSync(resolve(dir, '../AppSidebar.vue'), 'utf8')
-const homeViewSource = readFileSync(resolve(dir, '../../../views/HomeView.vue'), 'utf8')
-const keyUsageViewSource = readFileSync(resolve(dir, '../../../views/KeyUsageView.vue'), 'utf8')
+const read = (path: string) => readFileSync(resolve(dir, path), 'utf8')
+// The places that used to render site_logo as an <img>. Since 6 December 2026 they draw the glitching AG mark in SVG
+// (components/brand/AgGlitchMark.vue), so no configured logo URL reaches the page there at all.
+const surfaces = {
+  AppSidebar: read('../AppSidebar.vue'),
+  AppHeader: read('../AppHeader.vue'),
+  AuthLayout: read('../AuthLayout.vue'),
+  HomeView: read('../../../views/HomeView.vue'),
+  KeyUsageView: read('../../../views/KeyUsageView.vue'),
+  LegalDocumentView: read('../../../views/public/LegalDocumentView.vue'),
+  PlazaNavBar: read('../../modelPlaza/PlazaNavBar.vue'),
+}
 
 describe('site_logo sanitization', () => {
-  it('AppSidebar imports sanitizeUrl and applies it to siteLogo', () => {
-    expect(sidebarSource).toContain("import { sanitizeUrl } from '@/utils/url'")
-    expect(sidebarSource).toContain('sanitizeUrl(appStore.siteLogo')
+  it.each(Object.entries(surfaces))('%s draws the AG mark and renders no site_logo URL', (_, source) => {
+    expect(source).toContain('<AgGlitchMark')
+    expect(source).not.toMatch(/:src="[^"]*(siteLogo|site_logo)/)
   })
 
-  it('HomeView applies sanitizeUrl to siteLogo', () => {
-    expect(homeViewSource).toContain('sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo')
-  })
-
-  it('KeyUsageView applies sanitizeUrl to siteLogo', () => {
-    expect(keyUsageViewSource).toContain('sanitizeUrl(appStore.cachedPublicSettings?.site_logo || appStore.siteLogo')
-  })
-
-  it('all three pass allowRelative and allowDataUrl options', () => {
-    for (const src of [sidebarSource, homeViewSource, keyUsageViewSource]) {
-      expect(src).toContain('allowRelative: true')
-      expect(src).toContain('allowDataUrl: true')
+  it('anything that does render a site_logo URL still sanitizes it', () => {
+    for (const source of Object.values(surfaces)) {
+      for (const use of source.match(/[^\n]*(siteLogo|site_logo)[^\n]*/g) ?? []) {
+        expect(use, use).toMatch(/sanitizeUrl\(|appStore\.siteLogo\s*$|siteLogo,$/)
+      }
     }
   })
 })

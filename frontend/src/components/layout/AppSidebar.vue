@@ -20,7 +20,8 @@
         aria-expanded="true"
         @click="toggleSidebar"
       >
-        <img v-if="settingsLoaded" :src="siteLogo || '/logo.svg'" alt="AG" class="h-full w-full object-contain" />
+        <!-- The glitching AG mark replaces the logo image everywhere (owner, 6 December 2026). -->
+        <AgGlitchMark size="100%" :label="siteName || 'AG'" />
       </button>
       <div class="sidebar-brand">
         <router-link
@@ -29,7 +30,7 @@
           :aria-label="siteName"
           @click="handleMenuItemClick"
         >
-          <template v-for="(part, index) in brandParts" :key="index"><span v-if="part.cursor" class="ag-brand-cursor" aria-hidden="true" data-logotype>_</span><template v-else>{{ part.text }}</template></template>
+          <GlitchText :text="siteName" />
         </router-link>
       </div>
     </div>
@@ -155,6 +156,8 @@
 </template>
 
 <script setup lang="ts">
+import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
+import GlitchText from '@/components/brand/GlitchText.vue'
 import { useModalScrollLock } from '@/composables/useModalScrollLock'
 import { useDark, useMediaQuery } from '@vueuse/core'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
@@ -168,7 +171,6 @@ import { townEnabled } from '@/components/town/town'
 import { getTownState } from '@/api/town'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
-import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
@@ -250,20 +252,8 @@ const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 
 // Site settings from appStore (cached, no flicker)
 const siteName = computed(() => appStore.siteName)
-const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
 // The `_` in the wordmark (AG_>) is the live cursor: it takes the current zone's ink.
-const brandParts = computed(() => {
-  const name = siteName.value || ''
-  const index = name.indexOf('_')
-  if (index < 0) return [{ text: name, cursor: false }]
-  return [
-    { text: name.slice(0, index), cursor: false },
-    { text: '_', cursor: true },
-    { text: name.slice(index + 1), cursor: false },
-  ]
-})
 
 // Navigation shares the angular interface glyphs; every destination has its own.
 const DashboardIcon = { render: () => h(Icon, { name: 'grid' }) }

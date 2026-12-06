@@ -277,6 +277,7 @@ export default {
   // Auth
   auth: {
     welcomeBack: '欢迎回来',
+    terminal: { awaiting: '等待身份验证', connect: '连接', rights: '保留所有权利' },
     signInToAccount: '登录您的账户以继续',
     signIn: '登录',
     signingIn: '登录中...',
