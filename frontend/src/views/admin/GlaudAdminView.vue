@@ -12,7 +12,7 @@
         </template>
         <template #filters>
           <div class="glaud-admin-filters">
-            <div class="glaud-tabs" role="tablist" :aria-label="t('glaud.filter')">
+            <div class="glaud-tabs ag-segmented" role="tablist" :aria-label="t('glaud.filter')">
               <button v-for="tab in tabs" :key="tab" role="tab" :aria-selected="view === tab" :disabled="busy" @click="view = tab">
                 {{ t('glaud.' + tab) }} <span>{{ tab === 'members' ? overview?.approved ?? 0 : overview?.pending ?? 0 }}</span>
               </button>

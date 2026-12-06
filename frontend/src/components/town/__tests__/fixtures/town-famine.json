@@ -1,0 +1,302 @@
+{
+  "enabled": true,
+  "ready": true,
+  "catchingUp": false,
+  "id": "2d71276d-71ae-4d7a-ae80-67f647b7a4ef",
+  "name": "银山屯",
+  "tier": {
+    "index": 0,
+    "from": 0,
+    "settlement": {
+      "zh": "聚落",
+      "en": "Hamlet"
+    },
+    "official": {
+      "zh": "组长",
+      "en": "Group head"
+    },
+    "seat": {
+      "zh": "队部",
+      "en": "Team office"
+    },
+    "suffix": "屯",
+    "hall": 0,
+    "rank": 0,
+    "homes": [
+      6,
+      30
+    ],
+    "minutes": [
+      2,
+      16
+    ]
+  },
+  "next": {
+    "index": 1,
+    "from": 1500,
+    "settlement": {
+      "zh": "村庄",
+      "en": "Village"
+    },
+    "official": {
+      "zh": "村书记",
+      "en": "Village secretary"
+    },
+    "seat": {
+      "zh": "大队部",
+      "en": "Brigade office"
+    },
+    "suffix": "村",
+    "hall": 1,
+    "rank": 1,
+    "homes": [
+      30,
+      70
+    ],
+    "minutes": [
+      16,
+      35
+    ]
+  },
+  "progress": 0.10920696515478977,
+  "points": 9.83,
+  "pointsToday": 0,
+  "condition": "famine",
+  "provisions": {
+    "until": "2026-11-07T00:00:00+08:00",
+    "daysLeft": 0,
+    "famineDays": 29.56,
+    "granary": 0.0044,
+    "granaryCap": 2.2753,
+    "upkeepPerDay": 0.008898,
+    "aid": 0.0044,
+    "vitality": 0.6039,
+    "sustainableShare": 0,
+    "treasury": 7.5357,
+    "spent30": 0
+  },
+  "summary": {
+    "hall": 0,
+    "rank": 0,
+    "wish": null,
+    "coins": 592,
+    "homes": 5,
+    "kinds": {
+      "market": 1,
+      "forester": 1,
+      "townhall": 1,
+      "lumberjack": 1
+    },
+    "ruins": 5,
+    "stock": {
+      "ore": 0,
+      "fish": 0,
+      "wood": 0,
+      "wool": 0,
+      "bread": 0,
+      "cloth": 0,
+      "flour": 0,
+      "stone": 9,
+      "tools": 7,
+      "wheat": 0,
+      "planks": 41,
+      "smoked": 0,
+      "furniture": 0
+    },
+    "paused": 3,
+    "damaged": 0,
+    "minutes": 3,
+    "burghers": 0,
+    "citizens": 0,
+    "problems": 4,
+    "settlers": 20,
+    "buildings": 4,
+    "residents": 20
+  },
+  "version": 1,
+  "updatedAt": "2026-12-06T05:20:20.033488Z",
+  "picture": false,
+  "journal": [
+    {
+      "at": "2026-12-06T05:20:22.844887Z",
+      "kind": "aidReceived",
+      "data": {
+        "days": 0.25,
+        "from": "桑湖屯",
+        "kind": "aidReceived",
+        "fromId": "dae3f373-28c3-4be8-b202-31b84a7b1a98",
+        "points": 0.0022
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:22.844887Z",
+      "kind": "aidReceived",
+      "data": {
+        "days": 0.25,
+        "from": "石原屯",
+        "kind": "aidReceived",
+        "fromId": "6ddd0005-511c-4edc-b507-913fce88b226",
+        "points": 0.0022
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "termBegan",
+      "data": {
+        "en": "Hands-on",
+        "zh": "实干",
+        "kind": "termBegan",
+        "term": 228,
+        "tier": 0,
+        "since": "2026-10-09",
+        "temperament": "handsOn"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "famineBegan",
+      "data": {
+        "kind": "famineBegan"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "residents",
+      "data": {
+        "kind": "residents",
+        "delta": 20,
+        "total": 20
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "shrank",
+      "data": {
+        "kind": "shrank",
+        "homes": 3,
+        "total": 5,
+        "vitality": 0.6039,
+        "buildings": 2
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "homes",
+      "data": {
+        "kind": "homes",
+        "delta": 8,
+        "total": 8
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "market"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "forester"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "sawmill"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "lumberjack"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "fishery"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:18.996278Z",
+      "kind": "founded",
+      "data": {
+        "kind": "founded",
+        "name": "银山屯"
+      }
+    }
+  ],
+  "credit": "Town drawn and simulated with Inkline Town, Copyright 2026 Sandro Maglione (https://typeonce.games), Apache License 2.0.",
+  "weather": {
+    "today": {
+      "day": 20793,
+      "month": 12,
+      "sky": "snow",
+      "spell": null,
+      "typhoon": false
+    },
+    "tomorrow": {
+      "day": 20794,
+      "month": 12,
+      "sky": "clear",
+      "spell": null,
+      "typhoon": false
+    }
+  },
+  "official": {
+    "temperament": "handsOn",
+    "zh": "实干",
+    "en": "Hands-on",
+    "term": 228,
+    "since": "2026-10-09",
+    "until": "2027-01-08"
+  },
+  "neighbours": [
+    {
+      "id": "6ddd0005-511c-4edc-b507-913fce88b226",
+      "name": "石原屯",
+      "tier": 0,
+      "condition": "thriving",
+      "relation": {
+        "score": 5,
+        "level": "distant"
+      }
+    },
+    {
+      "id": "dae3f373-28c3-4be8-b202-31b84a7b1a98",
+      "name": "桑湖屯",
+      "tier": 0,
+      "condition": "recovering",
+      "relation": {
+        "score": 5,
+        "level": "distant"
+      }
+    },
+    {
+      "id": "0ef31644-5408-4ef0-ab9f-8e19b08c8dc2",
+      "name": "碧川屯",
+      "tier": 0,
+      "condition": "thriving",
+      "relation": {
+        "score": 0,
+        "level": "distant"
+      }
+    }
+  ]
+}

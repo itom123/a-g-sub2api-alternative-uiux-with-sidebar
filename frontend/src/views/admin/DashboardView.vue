@@ -190,85 +190,32 @@
           </div>
         </DashboardStatGrid>
 
-        <!-- Quick Actions -->
-        <div class="card p-4">
-          <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.dashboard.quickActions') }}
-            </h2>
-          </div>
-          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <button
-              v-if="canUseBatchImage"
-              type="button"
-              class="group flex items-center gap-3 rounded-lg bg-gray-50 p-3 text-left transition-colors hover:bg-sky-50 dark:bg-dark-800/50 dark:hover:bg-sky-900/20"
-              @click="router.push('/batch-image')"
-            >
-              <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400">
-                <Icon name="sparkles" size="md" :stroke-width="2" />
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-sm font-medium text-gray-900 dark:text-white">
-                  {{ t('admin.dashboard.batchImage') }}
-                </span>
-                <span class="block text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.batchImageDesc') }}
-                </span>
-              </span>
-              <Icon name="chevronRight" size="sm" class="text-gray-400 group-hover:text-sky-500" />
-            </button>
-            <button
-              type="button"
-              class="group flex items-center gap-3 rounded-lg bg-gray-50 p-3 text-left transition-colors hover:bg-emerald-50 dark:bg-dark-800/50 dark:hover:bg-emerald-900/20"
-              @click="router.push('/admin/groups')"
-            >
-              <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
-                <Icon name="grid" size="md" :stroke-width="2" />
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-sm font-medium text-gray-900 dark:text-white">
-                  {{ t('admin.dashboard.groupPricing') }}
-                </span>
-                <span class="block text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.groupPricingDesc') }}
-                </span>
-              </span>
-              <Icon name="chevronRight" size="sm" class="text-gray-400 group-hover:text-emerald-500" />
-            </button>
-          </div>
-        </div>
+        <!-- Quick actions: whole rows of the pages this console can open (components/admin/dashboard). -->
+        <AdminQuickActions />
 
         <!-- Charts Section -->
-        <div class="ag-dashboard-charts grid grid-cols-1">
-          <!-- Date Range Filter -->
-          <div class="card p-4">
-            <div class="flex flex-wrap items-center gap-4">
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >{{ t('admin.dashboard.timeRange') }}:</span
-                >
-                <DateRangePicker
-                  v-model:start-date="startDate"
-                  v-model:end-date="endDate"
-                  @change="onDateRangeChange"
-                />
-              </div>
-              <button @click="loadDashboardStats" :disabled="chartsLoading" class="btn btn-secondary">
-                {{ t('common.refresh') }}
+        <!-- One time group: Token 使用趋势 and 最近使用 share axis gutters and a linked hover line, so a time reads
+             straight down both charts (owner, 5 December; utils/chartTheme.ts). -->
+        <div class="ag-dashboard-charts grid grid-cols-1" data-ag-time-group="admin-trends" data-ag-time-gutter="56">
+          <!-- One toolbar drives every chart below: range, bucket size, refresh. -->
+          <div class="card ag-chart-toolbar" role="group" :aria-label="t('admin.dashboard.chartControls')">
+            <DateRangePicker
+              v-model:start-date="startDate"
+              v-model:end-date="endDate"
+              @change="onDateRangeChange"
+            />
+            <div class="ag-segmented" role="group" :aria-label="t('admin.dashboard.granularity')">
+              <button
+                v-for="option in (['hour', 'day'] as const)"
+                :key="option"
+                type="button"
+                :aria-pressed="granularity === option"
+                @click="setGranularity(option)"
+              >
+                {{ t(option === 'hour' ? 'admin.dashboard.hour' : 'admin.dashboard.day') }}
               </button>
-              <div class="ml-auto flex items-center gap-2">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >{{ t('admin.dashboard.granularity') }}:</span
-                >
-                <div class="w-28">
-                  <Select
-                    v-model="granularity"
-                    :options="granularityOptions"
-                    @change="loadChartData"
-                  />
-                </div>
-              </div>
             </div>
+            <RefreshButton class="ag-chart-toolbar-refresh" size="md" :loading="chartsLoading" :disabled="chartsLoading" @refresh="loadDashboardStats" />
           </div>
 
           <!-- Each primary chart has its own full-width row. -->
@@ -290,43 +237,24 @@
           />
           <TokenUsageTrend
             data-testid="dashboard-token-trend"
+            aside
             hide-y-axis-title
             :trend-data="trendData"
             :labels="dashboardChartLabels"
             :loading="chartsLoading"
           />
 
-          <!-- Selected User Activity (Full Width) -->
-          <div class="card ag-dashboard-user-trend p-4">
-            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.dashboard.recentUsage') }}</h3>
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.dashboard.selectedUsersHint') }}</p>
-              </div>
-              <div class="flex gap-1" role="group" :aria-label="t('admin.dashboard.recentUsage')">
-                <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
-                  class="whitespace-nowrap rounded px-2 py-1 text-xs" :class="userTrendMetric === metric ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-300'"
-                  :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
-                  {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
-                </button>
-              </div>
-            </div>
-            <div
-              class="ag-dashboard-chart-canvas"
-              :aria-busy="userTrendLoading || userTrendRefreshing"
-            >
-              <div v-if="userTrendLoading && !userTrendChartData" class="flex h-full items-center justify-center">
-                <LoadingSpinner size="md" />
-              </div>
-              <Line v-else-if="userTrendChartData" :key="currencyRate?.cnyPerUsd" :data="userTrendChartData" :options="lineOptions" />
-              <div
-                v-else
-                class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ t('admin.dashboard.noDataAvailable') }}
-              </div>
-            </div>
-          </div>
+          <!-- Up to 24 users: chart and ranked list share the width 61.8 / 38.2 (components/admin/dashboard). -->
+          <AdminUserTrendPanel
+            :points="userTrend"
+            :labels="dashboardChartLabels"
+            :metric="userTrendMetric"
+            :data-metric="userTrendDataMetric"
+            :loading="userTrendLoading"
+            :refreshing="userTrendRefreshing"
+            :limit="selectedUserLimit"
+            @update:metric="setUserTrendMetric"
+          />
 
         </div>
       </template>
@@ -336,7 +264,7 @@
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
-import { cnyCost, currencyRate } from '@/utils/currency'
+import { cnyCost } from '@/utils/currency'
 
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -353,41 +281,18 @@ import type {
   UserSpendingRankingItem
 } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
-import Icon from '@/components/icons/Icon.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import Select from '@/components/common/Select.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
+import AdminQuickActions from '@/components/admin/dashboard/AdminQuickActions.vue'
+import AdminUserTrendPanel from '@/components/admin/dashboard/AdminUserTrendPanel.vue'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
-
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler
-} from 'chart.js'
-import { Line } from 'vue-chartjs'
-
-// Register Chart.js components
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler
-)
 
 const appStore = useAppStore()
 const router = useRouter()
-const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+const { refreshBatchImageAccess } = useBatchImageAccess()
 const stats = ref<DashboardStats | null>(null)
 const loading = ref(false)
 const chartsLoading = ref(false)
@@ -435,90 +340,11 @@ const defaultRange = getLast24HoursRangeDates()
 const startDate = ref(defaultRange.start)
 const endDate = ref(defaultRange.end)
 
-// Granularity options for Select component
-const granularityOptions = computed(() => [
-  { value: 'day', label: t('admin.dashboard.day') },
-  { value: 'hour', label: t('admin.dashboard.hour') }
-])
-
-// Dark mode detection
-const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
-})
-
-// Chart colors
-const chartColors = computed(() => ({
-  text: isDarkMode.value ? '#e5e7eb' : '#374151',
-  grid: isDarkMode.value ? '#374151' : '#e5e7eb'
-}))
-
-// Line chart options (for user trend chart)
-const lineOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  animation: false as const,
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
-  plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
-    },
-    tooltip: {
-      itemSort: (a: any, b: any) => {
-        const aValue = typeof a?.raw === 'number' ? a.raw : Number(a?.parsed?.y ?? 0)
-        const bValue = typeof b?.raw === 'number' ? b.raw : Number(b?.parsed?.y ?? 0)
-        return bValue - aValue
-      },
-      callbacks: {
-        label: (context: any) => {
-          return `${context.dataset.label}: ${formatUserTrendValue(Number(context.raw))}`
-        }
-      }
-    }
-  },
-  scales: {
-    x: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        maxRotation: 0,
-        maxTicksLimit: 8,
-        callback: (value: string | number) => {
-          const label = dashboardChartLabels.value[Number(value)] ?? String(value)
-          return label.replace(/^\d{4}-/, '')
-        },
-        font: {
-          size: 10
-        }
-      }
-    },
-    y: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatUserTrendValue(Number(value))
-      }
-    }
-  }
-}))
+const setGranularity = (value: 'day' | 'hour') => {
+  if (granularity.value === value) return
+  granularity.value = value
+  void loadChartData()
+}
 
 // Both dashboard charts use the same server-provided buckets so each timestamp
 // can be compared directly across token and user activity series.
@@ -530,83 +356,7 @@ const dashboardChartLabels = computed(() => {
   return Array.from(new Set(userTrend.value.map((point) => point.date))).sort()
 })
 
-// User trend chart data
-const userTrendChartData = computed(() => {
-  if (!userTrend.value?.length) return null
-
-  const getDisplayName = (point: UserUsageTrendPoint): string => {
-    const username = point.username?.trim()
-    if (username) {
-      return username
-    }
-
-    const email = point.email?.trim()
-    if (email) {
-      return email
-    }
-
-    return t('admin.redeem.userPrefix', { id: point.user_id })
-  }
-
-  // Group by user_id to avoid merging different users with the same display name
-  const userGroups = new Map<number, { name: string; data: Map<string, number> }>()
-  userTrend.value.forEach((point) => {
-    const key = point.user_id
-    if (!userGroups.has(key)) {
-      userGroups.set(key, { name: getDisplayName(point), data: new Map() })
-    }
-    userGroups.get(key)!.data.set(point.date, userTrendDataMetric.value === 'tokens' ? point.tokens : point.actual_cost)
-  })
-
-  const chartLabels = dashboardChartLabels.value
-  const colors = [
-    '#3b82f6',
-    '#10b981',
-    '#f59e0b',
-    '#ef4444',
-    '#8b5cf6',
-    '#ec4899',
-    '#14b8a6',
-    '#f97316',
-    '#6366f1',
-    '#84cc16',
-    '#06b6d4',
-    '#a855f7',
-    '#0f766e',
-    '#b45309',
-    '#be123c',
-    '#4338ca',
-    '#15803d',
-    '#c2410c',
-    '#7e22ce',
-    '#0369a1',
-    '#4d7c0f',
-    '#9f1239',
-    '#7c2d12'
-  ]
-
-  const datasets = Array.from(userGroups.values()).map((group, idx) => ({
-    label: group.name,
-    data: chartLabels.map((date) => group.data.get(date) || 0),
-    borderColor: colors[idx % colors.length],
-    backgroundColor: `${colors[idx % colors.length]}20`,
-    fill: false,
-    tension: 0.3,
-    pointRadius: 0,
-    pointHoverRadius: 3,
-    spanGaps: true
-  }))
-
-  return {
-    labels: chartLabels,
-    datasets
-  }
-})
-
 // Format helpers
-const formatUserTrendValue = (value: number): string =>
-  userTrendDataMetric.value === 'tokens' ? formatTokens(value) : `¥${formatCost(value)}`
-
 const formatTokens = (value: number | undefined): string => {
   if (value === undefined || value === null) return '0'
   if (value >= 1_000_000_000) {
@@ -830,12 +580,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.ag-dashboard-charts :deep(.ag-token-canvas),
-.ag-dashboard-chart-canvas {
-  height: clamp(360px, 32vw, 480px);
-}
-
-.ag-dashboard-chart-canvas {
-  min-height: 360px;
+/* Full-width charts are double golden rectangles (2.618 : 1); the split user chart is one golden rectangle. */
+.ag-dashboard-charts :deep(.ag-token-canvas) {
+  height: auto;
+  aspect-ratio: 2.618 / 1;
+  min-height: 240px;
+  max-height: 480px;
 }
 </style>

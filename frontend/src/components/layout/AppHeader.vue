@@ -1,34 +1,53 @@
 <template>
   <header class="ag-app-header glass sticky top-0 z-30 border-y border-gray-200/50 dark:border-dark-700/50">
-    <div class="ag-header-content flex items-center justify-between gap-2 px-2 sm:px-4 md:px-6">
-      <!-- Left: Mobile Menu Toggle + Page Title -->
-      <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
-        <button
-          type="button"
-          @click="toggleMobileSidebar"
-          class="ag-sidebar-toggle flex h-9 w-9 shrink-0 items-center justify-center"
-          :class="{ 'lg:hidden': !appStore.sidebarCollapsed }"
-          :aria-label="t('common.toggleMenu')"
-          :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
-          aria-controls="app-sidebar"
-        >
-          <img :src="sanitizeUrl(appStore.siteLogo || '/logo.svg', { allowRelative: true, allowDataUrl: true }) || '/logo.svg'" alt="AG" class="h-full w-full object-contain" />
-        </button>
+    <div class="ag-header-content flex items-center justify-between gap-3 px-4 md:px-6">
+      <!-- Menu toggle -->
+      <button
+        type="button"
+        @click="toggleMobileSidebar"
+        class="ag-sidebar-toggle flex h-9 w-9 shrink-0 items-center justify-center"
+        :class="{ 'lg:hidden': !appStore.sidebarCollapsed }"
+        :aria-label="t('common.toggleMenu')"
+        :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
+        aria-controls="app-sidebar"
+      >
+        <img :src="sanitizeUrl(appStore.siteLogo || '/logo.svg', { allowRelative: true, allowDataUrl: true }) || '/logo.svg'" alt="AG" class="h-full w-full object-contain" />
+      </button>
 
-        <div class="hidden min-w-0 lg:block">
-          <h1 class="truncate text-lg font-semibold text-gray-900 dark:text-white" :title="pageTitle">
-            {{ pageTitle }}
-          </h1>
-          <p v-if="pageDescription" class="truncate text-xs text-gray-500 dark:text-dark-400" :title="pageDescription">
-            {{ pageDescription }}
-          </p>
-        </div>
+      <!-- Location: zone / page. Below 1024px it wraps onto its own row under the actions. -->
+      <div class="ag-header-location min-w-0 flex-1">
+        <nav class="ag-breadcrumb" :aria-label="t('nav.breadcrumb')" data-testid="header-breadcrumb">
+          <template v-if="sectionLabel">
+            <span class="ag-breadcrumb-zone"><span class="ag-zone-mark" aria-hidden="true"></span>{{ sectionLabel }}</span>
+            <span class="ag-breadcrumb-sep" aria-hidden="true">/</span>
+          </template>
+          <h1 class="ag-breadcrumb-page hidden lg:block" :title="pageTitle">{{ pageTitle }}</h1>
+          <span class="ag-breadcrumb-page lg:hidden" aria-current="page">{{ pageTitle }}</span>
+        </nav>
+        <p v-if="pageDescription" class="ag-header-description hidden xl:block" :title="pageDescription">
+          {{ pageDescription }}
+        </p>
       </div>
 
-      <!-- Right: Announcements + Docs + Language + Subscriptions + Balance + User Dropdown -->
-      <div class="ag-header-actions flex min-w-0 items-center justify-end gap-1 sm:gap-3">
+      <!-- Right: Search + Announcements + Docs + Currency + Language + Subscriptions + Balance + User -->
+      <div class="ag-header-actions flex min-w-0 items-center justify-end">
+        <!-- Command palette (Ctrl/⌘ K); phones navigate through the drawer -->
+        <button
+          type="button"
+          class="ag-header-action hidden sm:inline-flex"
+          :aria-label="t('nav.palette.open')"
+          :title="`${t('nav.palette.open')} (${shortcutLabel})`"
+          aria-haspopup="dialog"
+          data-testid="palette-trigger"
+          @click="openPalette"
+        >
+          <Icon name="search" size="sm" />
+          <span class="hidden 2xl:inline">{{ t('nav.palette.open') }}</span>
+          <kbd class="ag-kbd hidden xl:inline">{{ shortcutLabel }}</kbd>
+        </button>
+
         <!-- Announcement Bell -->
-        <div v-if="user" class="hidden xl:block"><AnnouncementBell /></div>
+        <div v-if="user" class="hidden xl:block"><AnnouncementBell class="ag-header-menu ag-header-menu-icon" /></div>
 
         <!-- Docs Link -->
         <a
@@ -36,48 +55,35 @@
           :href="docUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="hidden items-center gap-1.5 px-2 py-1.5 text-sm font-medium xl:flex"
+          class="ag-header-action hidden xl:inline-flex"
+          :aria-label="t('nav.docs')"
+          :title="t('nav.docs')"
         >
           <Icon name="book" size="sm" />
           <span class="hidden 2xl:inline">{{ t('nav.docs') }}</span>
         </a>
 
-        <!-- Model Plaza Entry (icon only below sm) -->
-        <router-link
-          v-if="user && modelPlazaEnabled"
-          :to="{ path: '/model-plaza', query: { embedded: '1' } }"
-          :title="t('nav.modelPlaza')"
-          :aria-label="t('nav.modelPlaza')"
-          class="hidden items-center gap-1.5 px-2 py-1.5 text-sm font-medium xl:flex"
-        >
-          <Icon name="grid" size="sm" />
-          <span class="hidden 2xl:inline">{{ t('nav.modelPlaza') }}</span>
-        </router-link>
-
         <!-- Language Switcher -->
         <div class="hidden xl:block"><CurrencyMenu /></div>
-        <div class="hidden xl:block"><LocaleSwitcher /></div>
+        <div class="hidden xl:block"><LocaleSwitcher class="ag-header-menu" /></div>
+
+        <!-- One rule parts the tools from the account readouts (no boxes; ag-system.css §4). -->
+        <span v-if="user" class="ag-header-divider hidden sm:block" aria-hidden="true"></span>
 
         <!-- Subscription Progress (for users with active subscriptions; not mounted at all when the feature is off) -->
         <SubscriptionProgressMini v-if="user && subscriptionFeatureEnabled" />
 
         <!-- Balance Display -->
+        <!-- A two-line readout like the plan beside it: caption over figure, no frame. -->
         <div
           v-if="user"
-          class="ag-header-cash group relative flex min-w-0 flex-col items-start px-1.5 py-1 sm:flex-row sm:items-center sm:gap-2 sm:px-3 sm:py-1.5"
+          class="ag-header-cash ag-header-readout group relative"
           data-testid="header-cash-balance"
         >
-          <Icon name="creditCard" size="sm" class="hidden shrink-0 sm:block" />
-          <span class="text-[10px] sm:text-xs">{{ t('subscriptionProgress.cashBalance') }}</span>
-          <span class="ag-header-cash-value text-xs font-semibold tabular-nums sm:text-sm">
-            {{ formatHeaderMoney(availableBalance) }}
+          <span class="ag-header-readout-caption">
+            {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden sm:inline"> · {{ balanceFrozenLabel }}</span>
           </span>
-          <span
-            v-if="frozenBalance > 0"
-            class="hidden px-1.5 py-0.5 text-xs font-medium sm:inline"
-          >
-            {{ balanceFrozenLabel }}
-          </span>
+          <span class="ag-header-readout-value ag-header-cash-value">{{ formatHeaderMoney(availableBalance) }}</span>
           <div
             class="pointer-events-none absolute right-0 top-full mt-2 hidden w-56 rounded-lg border border-gray-200 bg-white p-3 text-xs shadow-lg group-hover:block dark:border-dark-700 dark:bg-dark-800"
           >
@@ -102,8 +108,9 @@
         <div v-if="user" class="relative shrink-0" ref="dropdownRef">
           <button
             @click="toggleDropdown"
-            class="flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
+            class="ag-header-control flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
             :aria-label="t('common.userMenu')"
+            :aria-expanded="dropdownOpen"
           >
             <div class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 text-sm font-medium text-white shadow-sm">
               <img
@@ -158,11 +165,8 @@
                 <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="dropdown-item xl:hidden" @click="closeDropdown">
                   <Icon name="book" size="sm" />{{ t('nav.docs') }}
                 </a>
-                <router-link v-if="modelPlazaEnabled" :to="{ path: '/model-plaza', query: { embedded: '1' } }" class="dropdown-item xl:hidden" @click="closeDropdown">
-                  <Icon name="grid" size="sm" />{{ t('nav.modelPlaza') }}
-                </router-link>
                 <router-link to="/profile" @click="closeDropdown" class="dropdown-item">
-                  <Icon name="user" size="sm" />
+                  <Icon name="userCircle" size="sm" />
                   {{ t('nav.profile') }}
                 </router-link>
 
@@ -221,6 +225,8 @@ import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveRouteMetaKeys } from '@/router/title'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
+import { SECTIONS, sectionForPath } from '@/navigation/zones'
+import { openPalette } from '@/navigation/palette'
 
 const router = useRouter()
 const route = useRoute()
@@ -235,7 +241,6 @@ const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
-const modelPlazaEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.modelPlaza))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
 const availableBalance = computed(() => Number(user.value?.balance || 0))
 const frozenBalance = computed(() => Number(user.value?.frozen_balance || 0))
@@ -287,6 +292,15 @@ const pageTitle = computed(() => {
   }
   return (route.meta.title as string) || ''
 })
+
+// The breadcrumb names the page's zone section (navigation/zones.ts); home pages show the title only.
+const sectionLabel = computed(() => {
+  const section = sectionForPath(route.path ?? '')
+  const key = section ? SECTIONS[section].labelKey : ''
+  return key ? t(key) : ''
+})
+
+const shortcutLabel = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '') ? '⌘K' : 'Ctrl K'
 
 const pageDescription = computed(() => {
   const descKey = routeMetaKeys.value.descriptionKey
@@ -342,7 +356,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .ag-header-actions { max-width: calc(100% - 3rem); }
-.ag-header-cash { border-inline-start: 1px solid var(--ag-rule, currentColor); }
 .ag-header-cash-value { overflow-wrap: anywhere; }
 @media (max-width: 639px) {
   .ag-header-actions { gap: 0.25rem; }

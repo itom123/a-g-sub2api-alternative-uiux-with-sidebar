@@ -1,0 +1,35 @@
+diff --git a/lib/unsafe-eval/ubo/uboSyncFunctions.mjs b/lib/unsafe-eval/ubo/uboSyncFunctions.mjs
+index 3e02218..b302d6b 100644
+--- a/lib/unsafe-eval/ubo/uboSyncFunctions.mjs
++++ b/lib/unsafe-eval/ubo/uboSyncFunctions.mjs
+@@ -36,7 +36,11 @@ const uboParserFunctions = [
+     data[offset] = v.red;
+     data[offset + 1] = v.green;
+     data[offset + 2] = v.blue;
+-  }
++  },
++  (name, data, offset, uv, _v) => { const v = uv[name].elements; for (let i = 0; i < 16; i++) data[offset + i] = v[i]; },
++  (name, data, offset, uv, _v) => { const v = uv[name].elements; data[offset] = v[0]; data[offset + 1] = v[1]; data[offset + 2] = v[2]; data[offset + 4] = v[3]; data[offset + 5] = v[4]; data[offset + 6] = v[5]; data[offset + 8] = v[6]; data[offset + 9] = v[7]; data[offset + 10] = v[8]; },
++  (name, data, offset, uv, _v) => { const v = uv[name]; data[offset] = v.x; data[offset + 1] = v.y; data[offset + 2] = v.z; },
++  (name, data, offset, uv, _v) => { const v = uv[name]; data[offset] = v.r; data[offset + 1] = v.g; data[offset + 2] = v.b; }
+ ];
+ const uboSingleFunctionsWGSL = {
+   f32: (_name, data, offset, _uv, v) => {
+diff --git a/lib/unsafe-eval/uniforms/uniformSyncFunctions.mjs b/lib/unsafe-eval/uniforms/uniformSyncFunctions.mjs
+index e5f0ea2..9e11d07 100644
+--- a/lib/unsafe-eval/uniforms/uniformSyncFunctions.mjs
++++ b/lib/unsafe-eval/uniforms/uniformSyncFunctions.mjs
+@@ -233,7 +233,12 @@ const uniformParserFunctions = [
+       cv[2] = v.blue;
+       gl.uniform3f(ud[name].location, v.red, v.green, v.blue);
+     }
+-  }
++  },
++  // @pixi/3d 0.1.0 pushes four uniform parsers (Matrix4, Matrix3, xyz vec3, rgb vec3) as code strings only; these are their no-eval twins, in its order.
++  (name, _cu, _cv, _v, ud, uv, gl) => { gl.uniformMatrix4fv(ud[name].location, false, uv[name].elements); },
++  (name, _cu, _cv, _v, ud, uv, gl) => { gl.uniformMatrix3fv(ud[name].location, false, uv[name].elements); },
++  (name, _cu, cv, v, ud, uv, gl) => { cv = ud[name].value; v = uv[name]; if (cv[0] !== v.x || cv[1] !== v.y || cv[2] !== v.z) { cv[0] = v.x; cv[1] = v.y; cv[2] = v.z; gl.uniform3f(ud[name].location, v.x, v.y, v.z); } },
++  (name, _cu, cv, v, ud, uv, gl) => { cv = ud[name].value; v = uv[name]; if (cv[0] !== v.r || cv[1] !== v.g || cv[2] !== v.b) { cv[0] = v.r; cv[1] = v.g; cv[2] = v.b; gl.uniform3f(ud[name].location, v.r, v.g, v.b); } }
+ ];
+ 
+ export { uniformArrayParserFunctions, uniformParserFunctions, uniformSingleParserFunctions };

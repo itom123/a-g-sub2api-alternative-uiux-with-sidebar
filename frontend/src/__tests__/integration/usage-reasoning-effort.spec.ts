@@ -199,6 +199,8 @@ const adminMappedLog = {
 }
 
 const sharedPageStubs = {
+  // Column menus are FloatingMenus teleported to body; render them in place for these page-level checks.
+  Teleport: true,
   AppLayout: layoutStub,
   Pagination: true,
   Select: true,

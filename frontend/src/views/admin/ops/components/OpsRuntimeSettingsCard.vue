@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -432,9 +433,7 @@ onMounted(() => {
               </button>
             </div>
 
-            <div v-if="!draftAlert.silencing.entries?.length" class="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-500 dark:bg-dark-900 dark:text-gray-400">
-              {{ t('admin.ops.runtime.silencing.entries.empty') }}
-            </div>
+            <EmptyState v-if="!draftAlert.silencing.entries?.length" class="mt-3" compact :title="t('admin.ops.runtime.silencing.entries.empty')" />
 
             <div v-else class="mt-4 space-y-4">
               <div

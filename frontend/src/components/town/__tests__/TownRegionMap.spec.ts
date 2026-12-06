@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createI18n } from 'vue-i18n'
+import zh from '@/i18n/locales/zh'
+import type { Region } from '@/api/town'
+import TownRegionMap from '../TownRegionMap.vue'
+import regionThriving from './fixtures/region-as-thriving.json'
+import regionFamine from './fixtures/region-as-famine.json'
+
+const i18n = createI18n({ legacy: false, locale: 'zh', messages: { zh } })
+const render = (region: unknown) => mount(TownRegionMap, { props: { region: region as Region }, global: { plugins: [i18n] }, attachTo: document.body })
+
+describe('TownRegionMap', () => {
+  it("marks only the customer's own town, by the server's flag", async () => {
+    const wrapper = render(regionThriving)
+    const region = regionThriving as unknown as Region
+    expect(wrapper.findAll('[data-testid="town-region-mine"]')).toHaveLength(1)
+    expect(wrapper.findAll('[data-testid="town-region-town"]')).toHaveLength(region.towns.length - 1)
+    const label = wrapper.find('.ag-region-label[data-mine]')
+    expect(label.text()).toBe(`你的${region.towns.find((town) => town.mine)!.name}`)
+    wrapper.unmount()
+  })
+
+  it('is the same region seen from another town: the other town is now the marked one', () => {
+    const thriving = render(regionThriving)
+    const famine = render(regionFamine)
+    const mineThere = (regionFamine as unknown as Region).towns.find((town) => town.mine)!.name
+    expect(famine.find('.ag-region-label[data-mine]').text()).toBe(`你的${mineThere}`)
+    expect(thriving.find('.ag-region-label[data-mine]').text()).not.toBe(`你的${mineThere}`)
+    thriving.unmount()
+    famine.unmount()
+  })
+
+  it("tells a stranger's town by name, tier and condition only", async () => {
+    const wrapper = render(regionThriving)
+    const other = (regionThriving as unknown as Region).towns.find((town) => !town.mine)!
+    const marker = wrapper.findAll('[data-testid="town-region-town"]').find((node) => node.attributes('aria-label')?.startsWith(other.name))!
+    await marker.trigger('focus')
+    const tip = wrapper.get('[data-testid="town-region-tip"]')
+    expect(tip.text()).toContain(other.name)
+    expect(tip.text()).toContain('聚落')
+    expect(tip.text()).not.toMatch(/¥|\d{2,}/)
+    expect(JSON.stringify(regionThriving.towns.filter((town) => !town.mine))).not.toContain('homes')
+    wrapper.unmount()
+  })
+
+  it("draws the customer's own links by how the officials get on, and says it in a neighbour's tooltip", async () => {
+    const wrapper = render(regionThriving)
+    const mineLinks = wrapper.findAll('.ag-region-link[data-mine]')
+    expect(mineLinks.map((link) => link.attributes('data-relation')).sort()).toEqual(['acquainted', 'distant', 'distant'])
+    const base = regionThriving as unknown as Region
+    const mineId = base.towns.find((town) => town.mine)!.id
+    const twinned = { ...base, relations: base.relations!.map((r) => (r.a === mineId || r.b === mineId ? { ...r, relation: { score: 90, level: 'twinned' } } : r)) }
+    const both = render(twinned)
+    expect(both.findAll('.ag-region-link-gap')).toHaveLength(3)
+    both.unmount()
+    const neighbour = wrapper.findAll('[data-testid="town-region-town"]').find((node) => node.attributes('aria-label')?.includes('邻居'))!
+    expect(neighbour.attributes('aria-label')).toMatch(/邻居 · (疏远|相识)$/)
+    await neighbour.trigger('focus')
+    expect(wrapper.get('[data-testid="town-region-tip"]').text()).toMatch(/邻居 · (疏远|相识)/)
+    wrapper.unmount()
+  })
+
+  it("draws the customer's own links in ink and names its neighbours", () => {
+    const wrapper = render(regionThriving)
+    expect(wrapper.findAll('.ag-region-link[data-mine]').length).toBeGreaterThan(0)
+    expect(wrapper.findAll('.ag-region-label').length).toBeGreaterThan(1)
+    expect(wrapper.find('ul.sr-only').findAll('li')).toHaveLength((regionThriving as unknown as Region).towns.length)
+    wrapper.unmount()
+  })
+})

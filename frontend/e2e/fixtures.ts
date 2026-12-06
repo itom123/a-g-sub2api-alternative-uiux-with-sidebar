@@ -158,6 +158,40 @@ const trend = daySpecs.map((day) => ({
   total_tokens: day.input_tokens + day.output_tokens + day.cache_creation_tokens + day.cache_read_tokens,
   cost: day.total_cost, actual_cost: day.actual_cost,
 }))
+// Admin dashboard: many users share one activity chart (the multi-user scenario of the redesign).
+// Names cover a Chinese name, an email-only user, an unnamed user and one long enough to truncate.
+const trendUsers = [
+  { user_id: 101, username: 'studio-alpha', email: 'alpha@example.invalid', weight: 1 },
+  { user_id: 102, username: '林小舟', email: 'zhou@example.invalid', weight: 0.82 },
+  { user_id: 103, username: 'kai.wen', email: '', weight: 0.7 },
+  { user_id: 104, username: '', email: 'mira@example.invalid', weight: 0.55 },
+  { user_id: 105, username: 'design-team-shared-account-with-a-long-name', email: '', weight: 0.42 },
+  { user_id: 106, username: '陈一', email: '', weight: 0.35 },
+  { user_id: 107, username: 'ops-bot', email: '', weight: 0.3 },
+  { user_id: 108, username: 'lab-03', email: '', weight: 0.24 },
+  { user_id: 109, username: '王五', email: '', weight: 0.2 },
+  { user_id: 110, username: 'night-batch', email: '', weight: 0.15 },
+  { user_id: 111, username: '', email: '', weight: 0.1 },
+  { user_id: 112, username: 'trial-user', email: '', weight: 0.07 },
+  { user_id: 113, username: 'qa', email: '', weight: 0.05 },
+  { user_id: 114, username: 'archive', email: '', weight: 0.02 },
+]
+export const userTrendFixture = trendUsers.flatMap((user) => trend.map((day, index) => {
+  const tokens = Math.round(120_000 * user.weight * (0.65 + 0.35 * (((index * 7 + user.user_id) % 5) / 4)))
+  return { date: day.date, user_id: user.user_id, username: user.username, email: user.email, requests: Math.max(1, Math.round(tokens / 4000)), tokens, cost: tokens / 40_000, actual_cost: tokens / 50_000 }
+}))
+const userRanking = trendUsers.map((user) => {
+  const points = userTrendFixture.filter((point) => point.user_id === user.user_id)
+  return { user_id: user.user_id, username: user.username, email: user.email, actual_cost: points.reduce((sum, point) => sum + point.actual_cost, 0), requests: points.reduce((sum, point) => sum + point.requests, 0), tokens: points.reduce((sum, point) => sum + point.tokens, 0) }
+})
+const userRankingFixture = {
+  ranking: userRanking.slice(0, 12),
+  total_actual_cost: userRanking.reduce((sum, item) => sum + item.actual_cost, 0),
+  total_requests: userRanking.reduce((sum, item) => sum + item.requests, 0),
+  total_tokens: userRanking.reduce((sum, item) => sum + item.tokens, 0),
+  start_date: trend[0]!.date,
+  end_date: trend[trend.length - 1]!.date,
+}
 const rangeSummary = summarizeRows(usageRows)
 const models = modelStatsFor(usageRows)
 const groups = groupStatsFor(usageRows)
@@ -316,6 +350,8 @@ export function response(path: string): unknown {
   if (path === '/admin/ops/dashboard/error-distribution') return { total: 0, items: [] }
   if (path === '/admin/prompt-audit/config') return promptAuditConfig
   if (path === '/admin/prompt-audit/runtime') return promptAuditRuntime
+  if (path === '/admin/dashboard/users-trend') return { trend: userTrendFixture, start_date: trend[0]!.date, end_date: trend[trend.length - 1]!.date, granularity: 'day' }
+  if (path === '/admin/dashboard/users-ranking') return userRankingFixture
   if (path.includes('/dashboard/') || path.startsWith('/usage/')) return { ...stats, stats, trend, models, groups, ranking: [], items: usageRows, ...rangeStats, stats_updated_at: '2026-11-01T09:00:00Z', start_date: '2026-01-01', end_date: '2026-11-01', granularity: 'day' }
   if (path === '/payment/checkout-info') return { methods: {}, global_min: 0, global_max: 0, subscription_allowed: true, plans: [], balance_disabled: false, balance_recharge_multiplier: 1, subscription_usd_to_cny_rate: 0, recharge_fee_rate: 0, recharge_bonus_tiers: [], recharge_bonus_mode: 'bonus', recharge_bonus_notice: '', help_text: '', help_image_url: '', stripe_publishable_key: '', alipay_force_qrcode: false, alipay_mobile_precreate_deep_link: false }
   if (path === '/payment/access') return { allowed: true }

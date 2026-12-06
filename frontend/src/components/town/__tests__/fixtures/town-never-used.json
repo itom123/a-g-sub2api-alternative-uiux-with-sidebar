@@ -1,0 +1,306 @@
+{
+  "enabled": true,
+  "ready": true,
+  "catchingUp": true,
+  "id": "0ef31644-5408-4ef0-ab9f-8e19b08c8dc2",
+  "name": "碧川屯",
+  "tier": {
+    "index": 0,
+    "from": 0,
+    "settlement": {
+      "zh": "聚落",
+      "en": "Hamlet"
+    },
+    "official": {
+      "zh": "组长",
+      "en": "Group head"
+    },
+    "seat": {
+      "zh": "队部",
+      "en": "Team office"
+    },
+    "suffix": "屯",
+    "hall": 0,
+    "rank": 0,
+    "homes": [
+      6,
+      30
+    ],
+    "minutes": [
+      2,
+      16
+    ]
+  },
+  "next": {
+    "index": 1,
+    "from": 1500,
+    "settlement": {
+      "zh": "村庄",
+      "en": "Village"
+    },
+    "official": {
+      "zh": "村书记",
+      "en": "Village secretary"
+    },
+    "seat": {
+      "zh": "大队部",
+      "en": "Brigade office"
+    },
+    "suffix": "村",
+    "hall": 1,
+    "rank": 1,
+    "homes": [
+      30,
+      70
+    ],
+    "minutes": [
+      16,
+      35
+    ]
+  },
+  "progress": 0,
+  "points": 0,
+  "pointsToday": 0,
+  "condition": "thriving",
+  "provisions": {
+    "daysLeft": 0,
+    "famineDays": 0,
+    "granary": 0,
+    "granaryCap": 1.2385,
+    "upkeepPerDay": 0.010321,
+    "aid": 0,
+    "vitality": 1,
+    "sustainableShare": 0,
+    "treasury": 0,
+    "spent30": 0
+  },
+  "summary": {
+    "hall": 0,
+    "rank": 0,
+    "wish": null,
+    "coins": 550,
+    "homes": 4,
+    "kinds": {
+      "market": 1,
+      "quarry": 1,
+      "fishery": 1,
+      "sawmill": 1,
+      "forester": 1,
+      "townhall": 1,
+      "lumberjack": 1
+    },
+    "ruins": 0,
+    "stock": {
+      "ore": 0,
+      "fish": 0,
+      "wood": 0,
+      "wool": 0,
+      "bread": 0,
+      "cloth": 0,
+      "flour": 0,
+      "stone": 16,
+      "tools": 7,
+      "wheat": 0,
+      "planks": 29,
+      "smoked": 0,
+      "furniture": 0
+    },
+    "paused": 0,
+    "damaged": 0,
+    "minutes": 2,
+    "burghers": 0,
+    "citizens": 0,
+    "problems": 1,
+    "settlers": 16,
+    "buildings": 7,
+    "residents": 16
+  },
+  "version": 1,
+  "updatedAt": "2026-12-06T05:20:22.417039Z",
+  "picture": false,
+  "journal": [
+    {
+      "at": "2026-12-06T05:20:22.872617Z",
+      "kind": "reliefSent",
+      "data": {
+        "to": "桑湖屯",
+        "good": "planks",
+        "kind": "reliefSent",
+        "toId": "dae3f373-28c3-4be8-b202-31b84a7b1a98",
+        "amount": 12
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:22.86135Z",
+      "kind": "tradeReceived",
+      "data": {
+        "from": "桑湖屯",
+        "good": "tools",
+        "kind": "tradeReceived",
+        "amount": 10,
+        "fromId": "dae3f373-28c3-4be8-b202-31b84a7b1a98"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:22.86135Z",
+      "kind": "tradeReceived",
+      "data": {
+        "from": "石原屯",
+        "good": "wool",
+        "kind": "tradeReceived",
+        "amount": 10,
+        "fromId": "6ddd0005-511c-4edc-b507-913fce88b226"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "termBegan",
+      "data": {
+        "en": "Soft-hearted",
+        "zh": "老好人",
+        "kind": "termBegan",
+        "term": 229,
+        "tier": 0,
+        "since": "2026-12-02",
+        "temperament": "softHearted"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "residents",
+      "data": {
+        "kind": "residents",
+        "delta": 16,
+        "total": 16
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "homes",
+      "data": {
+        "kind": "homes",
+        "delta": 4,
+        "total": 4
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "market"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "quarry"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "forester"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "sawmill"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "lumberjack"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "built",
+      "data": {
+        "kind": "built",
+        "count": 1,
+        "building": "fishery"
+      }
+    },
+    {
+      "at": "2026-12-06T05:20:21.844352Z",
+      "kind": "founded",
+      "data": {
+        "kind": "founded",
+        "name": "碧川屯"
+      }
+    }
+  ],
+  "credit": "Town drawn and simulated with Inkline Town, Copyright 2026 Sandro Maglione (https://typeonce.games), Apache License 2.0.",
+  "weather": {
+    "today": {
+      "day": 20793,
+      "month": 12,
+      "sky": "rain",
+      "spell": null,
+      "typhoon": false
+    },
+    "tomorrow": {
+      "day": 20794,
+      "month": 12,
+      "sky": "rain",
+      "spell": null,
+      "typhoon": false
+    }
+  },
+  "official": {
+    "temperament": "softHearted",
+    "zh": "老好人",
+    "en": "Soft-hearted",
+    "term": 229,
+    "since": "2026-12-02",
+    "until": "2027-03-03"
+  },
+  "neighbours": [
+    {
+      "id": "dae3f373-28c3-4be8-b202-31b84a7b1a98",
+      "name": "桑湖屯",
+      "tier": 0,
+      "condition": "recovering",
+      "relation": {
+        "score": 14,
+        "level": "distant"
+      }
+    },
+    {
+      "id": "6ddd0005-511c-4edc-b507-913fce88b226",
+      "name": "石原屯",
+      "tier": 0,
+      "condition": "thriving",
+      "relation": {
+        "score": 6,
+        "level": "distant"
+      }
+    },
+    {
+      "id": "2d71276d-71ae-4d7a-ae80-67f647b7a4ef",
+      "name": "银山屯",
+      "tier": 0,
+      "condition": "famine",
+      "relation": {
+        "score": 0,
+        "level": "distant"
+      }
+    }
+  ]
+}

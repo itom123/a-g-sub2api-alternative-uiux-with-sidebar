@@ -11,7 +11,7 @@
           <div class="account-trend-canvas">
             <LoadingSpinner v-if="loading && !costData" class="mx-auto" />
             <Line v-else-if="costData" :data="costData" :options="costOptions" :plugins="pairPlugins" :class="{ 'opacity-50': loading }" role="img" :aria-label="t('accountInsights.charts.spendTrend')" />
-            <p v-else class="account-chart-empty">{{ t('accountInsights.charts.noData') }}</p>
+            <EmptyState v-else shape="plot" :title="t('accountInsights.charts.noData')" />
           </div>
         </section>
         <section class="account-trend-panel account-token-panel" data-testid="account-token-trend">
@@ -42,14 +42,19 @@
           </div>
         </details>
       </section>
-      <ModelDistributionChart class="account-models" :model-stats="models" :loading="loading" :enable-breakdown="false" :enable-ranking-view="false" :show-source-toggle="false" :show-account-cost="false" />
+      <!-- Golden section: trends take 61.8%; model and group distribution share the 38.2% column, so neither side is left
+           empty. The column is a size container, so the distribution cards stack their charts above their tables. -->
+      <div class="account-models">
+        <ModelDistributionChart class="account-model-card" :model-stats="models" :loading="loading" :enable-breakdown="false" :enable-ranking-view="false" :show-source-toggle="false" :show-account-cost="false" />
+        <GroupDistributionChart class="account-group-distribution" :group-stats="groups" :loading="loading" :enable-breakdown="false" :show-account-cost="false" />
+      </div>
     </div>
-    <div class="account-group-distribution"><GroupDistributionChart :group-stats="groups" :loading="loading" :enable-breakdown="false" :show-account-cost="false" /></div>
     <div class="sr-only" aria-live="polite">{{ tableSummary }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
@@ -87,7 +92,9 @@ const hiddenSeries = ref<number[]>([])
 function select(index: number | null) { selectedIndex.value = index; pair.select(index) }
 const pair = createTrendComparison(select)
 const pairPlugins = [pair.plugin]
-const layout = computed(() => ({ labels: labels.value, tickIndices: comparisonTickIndices(labels.value.length, width.value - 32), gutter: 80 }))
+// Charts carry no axis titles (chartTheme.ts), so the shared gutter only holds tick labels such as "¥12.5K"; one gutter
+// for both charts keeps their dates aligned.
+const layout = computed(() => ({ labels: labels.value, tickIndices: comparisonTickIndices(labels.value.length, width.value - 32), gutter: 56 }))
 const tokenComparison = computed(() => ({ layout: { ...layout.value, maximum: comparisonMaximum(orderedTrend.value.flatMap(point => tokenSeries.map(series => Number(point[series.key])))) }, plugins: pairPlugins }))
 const actualSpendInRangeUsd = computed(() => {
   const rawTotal = props.rangeStats?.total_actual_cost
@@ -108,9 +115,11 @@ const costOptions = computed<ChartOptions<'line'>>(() => ({
   layout: { padding: { top: 8, right: 18, bottom: 0, left: 0 } },
   interaction: { intersect: false, mode: 'index' },
   plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `${context.dataset.label}: ${formatMoney(Number(context.raw))}` } } },
-  scales: comparisonScales({ ...layout.value, maximum: comparisonMaximum(orderedTrend.value.map(point => Number(point.actual_cost))) }, currencyRate.value ? 'CNY' : 'USD', value => {
+  // The currency rides on each tick (formatUsageMoney's symbol), since the axis has no title.
+  scales: comparisonScales({ ...layout.value, maximum: comparisonMaximum(orderedTrend.value.map(point => Number(point.actual_cost))) }, value => {
     const converted = currencyRate.value ? value * currencyRate.value.cnyPerUsd : value
-    return converted >= 1000 ? `${(converted / 1000).toFixed(1)}K` : Number(converted.toFixed(2)).toLocaleString()
+    const symbol = currencyRate.value ? '¥' : '$'
+    return `${symbol}${converted >= 1000 ? `${(converted / 1000).toFixed(1)}K` : Number(converted.toFixed(2)).toLocaleString()}`
   }),
 }))
 function toggleSeries(index: number) {
@@ -135,22 +144,39 @@ const tableSummary = computed(() => `${formatNumberLocaleString(props.models.len
 <style scoped>
 .account-chart-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: stretch; }
 .account-trends { display: flex; flex-direction: column; }
-.account-trend-panel { min-width: 0; padding: 16px; }
+.account-trend-panel { min-width: 0; padding: 15px 24px; }
 .account-token-panel { border-top: 1px solid var(--ag-rule); }
 .account-trend-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 24px; font-size: 12px; }
-.account-trend-heading h3 { font-size: 14px; font-weight: 600; }
+.account-trend-heading h3 { font-weight: 650; }
 .account-trend-heading p { font-size: 12px; }
 .account-trend-band { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; font-size: 12px; }
 .account-trend-legend button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
+/* On phones the four series toggles sit two by two, so no toggle ends a row alone. */
+@media (max-width: 639px) { .account-trend-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { position: relative; height: 240px; min-height: 240px; }
 .account-trend-canvas > canvas, :deep(.account-token-embedded .ag-token-canvas > canvas) { position: absolute; inset: 0; }
 .account-chart-empty { display: flex; height: 100%; align-items: center; justify-content: center; font-size: 14px; }
-.account-trend-readout { border-top: 1px solid var(--ag-rule); padding: 12px 16px; font-size: 12px; }
+.account-trend-readout { border-top: 1px solid var(--ag-rule); padding: 12px 24px; font-size: 12px; }
 .account-trend-readout > strong { display: block; margin-bottom: 8px; }
 .account-trend-readout dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; }
 .account-trend-readout dd { margin-top: 4px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .account-trend-readout > p { margin-top: 8px; }
 .account-trends table th:not(:first-child) { text-align: right; }
 @media (min-width: 640px) { .account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { height: 260px; min-height: 260px; } }
-@media (min-width: 1280px) { .account-chart-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.account-models { display: flex; flex-direction: column; gap: 24px; min-width: 0; container-type: inline-size; }
+.account-models > :deep(.card) { min-width: 0; }
+.account-models > :deep(.account-group-distribution) { flex: 1 1 auto; }
+/* In the narrow column the distribution cards put their chart above their table. */
+@container (max-width: 560px) {
+  .account-models :deep(.sm\:flex-row) { flex-direction: column; align-items: stretch; }
+  .account-models :deep(.h-48.w-48) { align-self: center; }
+  .account-models :deep(.max-h-48) { max-height: none; }
+  /* When the column stretches beside the trends, the group doughnut grows into the height instead of leaving it blank. */
+  .account-models > :deep(.account-group-distribution) { display: flex; flex-direction: column; }
+  .account-models :deep(.account-group-distribution > .sm\:flex-row) { flex: 1 1 auto; }
+  .account-models :deep(.account-group-distribution .h-48.w-48) { position: relative; flex: 1 1 0; align-self: stretch; width: auto; height: auto; min-height: 12rem; }
+  .account-models :deep(.account-group-distribution .h-48.w-48 > canvas) { position: absolute; inset: 0; }
+  .account-models :deep(.account-group-distribution .max-h-48) { flex: none; }
+}
+@media (min-width: 1280px) { .account-chart-columns { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
 </style>

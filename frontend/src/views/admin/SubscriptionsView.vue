@@ -107,14 +107,21 @@
                 @click="showColumnDropdown = !showColumnDropdown"
                 class="btn btn-secondary px-2 md:px-3"
                 :title="t('admin.users.columnSettings')"
+                data-testid="subscriptions-column-toggle"
+                aria-haspopup="menu"
+                :aria-expanded="showColumnDropdown"
               >
                 <Icon name="grid" size="sm" class="md:mr-1.5" />
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
-              <!-- Dropdown menu -->
-              <div
-                v-if="showColumnDropdown"
-                class="absolute right-0 z-50 mt-2 w-48 origin-top-right rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
+              <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
+              <FloatingMenu
+                v-model:open="showColumnDropdown"
+                :anchor="columnDropdownRef"
+                role="menu"
+                :label="t('admin.users.columnSettings')"
+                data-testid="subscriptions-column-menu"
+                class="rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
               >
                 <div class="p-2">
                   <!-- User column mode selection -->
@@ -123,6 +130,8 @@
                       {{ t('admin.subscriptions.columns.user') }}
                     </div>
                     <button
+                      role="menuitemradio"
+                      :aria-checked="userColumnMode === 'email'"
                       @click="setUserColumnMode('email')"
                       class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
                     >
@@ -130,6 +139,8 @@
                       <Icon v-if="userColumnMode === 'email'" name="check" size="sm" class="text-primary-500" />
                     </button>
                     <button
+                      role="menuitemradio"
+                      :aria-checked="userColumnMode === 'username'"
                       @click="setUserColumnMode('username')"
                       class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
                     >
@@ -141,6 +152,8 @@
                   <button
                     v-for="col in toggleableColumns"
                     :key="col.key"
+                    role="menuitemcheckbox"
+                    :aria-checked="isColumnVisible(col.key)"
                     @click="toggleColumn(col.key)"
                     class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
                   >
@@ -148,7 +161,7 @@
                     <Icon v-if="isColumnVisible(col.key)" name="check" size="sm" class="text-primary-500" />
                   </button>
                 </div>
-              </div>
+              </FloatingMenu>
             </div>
             <button
               @click="showGuideModal = true"
@@ -736,6 +749,7 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import Icon from '@/components/icons/Icon.vue'

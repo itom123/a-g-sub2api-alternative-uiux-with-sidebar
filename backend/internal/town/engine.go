@@ -1,0 +1,244 @@
+package town
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// The engine, bundled from town/ by `pnpm build:engine`: one Node module, no dependencies.
+//
+//go:embed engine/engine.mjs
+var engineScript []byte
+
+const (
+	maxEngineOutput = 32 << 20
+	maxEngineErrors = 64 << 10
+	// engineHeapMB caps the engine's JavaScript heap. A village's call peaks at about 225 MB of
+	// memory in all; past the cap Node stops with an error rather than growing on a busy host.
+	engineHeapMB = 384
+)
+
+// AdvanceInput is what the engine needs to move one town forward (town/src/engine.ts).
+type AdvanceInput struct {
+	Seed           int64          `json:"seed"`
+	Stem           string         `json:"stem,omitempty"`
+	SaveGzB64      *string        `json:"saveGzB64"`
+	Points         float64        `json:"points"`
+	GrowthMinutes  float64        `json:"growthMinutes"`
+	RebuildMinutes float64        `json:"rebuildMinutes"`
+	KeptHomes      float64        `json:"keptHomes"`
+	Vitality       float64        `json:"vitality"`
+	Hungry         bool           `json:"hungry"`
+	Relief         bool           `json:"relief"`
+	Purse          float64        `json:"purse"`
+	Council        bool           `json:"council"`
+	Goods          map[string]int `json:"goods,omitempty"`
+	BudgetMinutes  float64        `json:"budgetMinutes,omitempty"`
+	SavedAt        int64          `json:"savedAt"`
+	// Day is today's calendar day (Asia/Shanghai): the weather and the official in office. Area is
+	// the town's weather area; WeatherFrom the last day whose disaster it has had.
+	Day           *int64  `json:"day,omitempty"`
+	Area          *[2]int `json:"area,omitempty"`
+	WeatherFrom   *int64  `json:"weatherFrom,omitempty"`
+	RepairMinutes float64 `json:"repairMinutes"`
+}
+
+// Summary is the part of the engine's summary the service reads; the rest is kept as sent.
+type Summary struct {
+	Homes     int            `json:"homes"`
+	Residents int            `json:"residents"`
+	Citizens  int            `json:"citizens"`
+	Burghers  int            `json:"burghers"`
+	Buildings int            `json:"buildings"`
+	Ruins     int            `json:"ruins"`
+	Hall      int            `json:"hall"`
+	Stock     map[string]int `json:"stock"`
+	// Problems are standing buildings with a "!" over them; Wish the building whose upgrade the
+	// official wishes for next (its arrow).
+	Problems int     `json:"problems"`
+	Wish     *string `json:"wish"`
+	// Damaged are homes and buildings worn below the mending line, for the official to repair.
+	Damaged int `json:"damaged"`
+}
+
+// AdvanceOutput is the engine's answer.
+type AdvanceOutput struct {
+	EngineVersion  string  `json:"engineVersion"`
+	Tier           int     `json:"tier"`
+	Name           string  `json:"name"`
+	GrowthMinutes  float64 `json:"growthMinutes"`
+	RebuildMinutes float64 `json:"rebuildMinutes"`
+	Done           bool    `json:"done"`
+	Spent          float64 `json:"spent"`
+	RepairMinutes  float64 `json:"repairMinutes"`
+	WeatherDay     *int64  `json:"weatherDay"`
+	Official       *struct {
+		Temperament string `json:"temperament"`
+		Term        int64  `json:"term"`
+	} `json:"official"`
+	Summary   json.RawMessage   `json:"summary"`
+	Events    []json.RawMessage `json:"events"`
+	SaveGzB64 string            `json:"saveGzB64"`
+}
+
+// ParsedSummary reads the fields the service needs from the engine's summary.
+func (o AdvanceOutput) ParsedSummary() (Summary, error) {
+	var s Summary
+	err := json.Unmarshal(o.Summary, &s)
+	return s, err
+}
+
+// Engine runs the embedded engine with Node, one town at a time.
+type Engine struct {
+	node    string
+	script  string
+	timeout time.Duration
+	mu      sync.Mutex
+}
+
+// ErrNoNode means the engine cannot run on this host (no Node.js found).
+var ErrNoNode = errors.New("town: Node.js not found; set TOWN_NODE to its path")
+
+// NewEngine finds Node (TOWN_NODE, else PATH) and writes the engine where Node can read it: a file
+// named by its own hash, so a new build never runs an old engine.
+func NewEngine(nodePath, cacheDir string, timeout time.Duration) (*Engine, error) {
+	if nodePath == "" {
+		nodePath = "node"
+	}
+	node, err := exec.LookPath(nodePath)
+	if err != nil {
+		return nil, ErrNoNode
+	}
+	if cacheDir == "" {
+		cacheDir = filepath.Join(os.TempDir(), "sub2api-town")
+	}
+	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
+		return nil, fmt.Errorf("town: engine cache: %w", err)
+	}
+	sum := sha256.Sum256(engineScript)
+	script := filepath.Join(cacheDir, "engine-"+hex.EncodeToString(sum[:8])+".mjs")
+	if current, err := os.ReadFile(script); err != nil || !bytes.Equal(current, engineScript) {
+		tmp, err := os.CreateTemp(cacheDir, "engine-*.tmp")
+		if err != nil {
+			return nil, fmt.Errorf("town: engine cache: %w", err)
+		}
+		if _, err := tmp.Write(engineScript); err != nil {
+			_ = tmp.Close()
+			_ = os.Remove(tmp.Name())
+			return nil, fmt.Errorf("town: engine cache: %w", err)
+		}
+		_ = tmp.Close()
+		if err := os.Rename(tmp.Name(), script); err != nil {
+			_ = os.Remove(tmp.Name())
+			return nil, fmt.Errorf("town: engine cache: %w", err)
+		}
+	}
+	if timeout <= 0 {
+		timeout = 2 * time.Minute
+	}
+	return &Engine{node: node, script: script, timeout: timeout}, nil
+}
+
+type limitedBuffer struct {
+	buf   bytes.Buffer
+	limit int
+	over  bool
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if room := b.limit - b.buf.Len(); room < len(p) {
+		b.over = true
+		if room > 0 {
+			_, _ = b.buf.Write(p[:room])
+		}
+		return len(p), nil
+	}
+	return b.buf.Write(p)
+}
+
+func (e *Engine) call(ctx context.Context, request any, result any) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	body, err := json.Marshal(request)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, e.timeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, e.node, fmt.Sprintf("--max-old-space-size=%d", engineHeapMB), e.script) // #nosec G702 -- Operator-configured Node (TOWN_NODE, resolved by LookPath) running AG's own embedded engine file; no shell, input on stdin.
+	cmd.Stdin = bytes.NewReader(body)
+	stdout := &limitedBuffer{limit: maxEngineOutput}
+	stderr := &limitedBuffer{limit: maxEngineErrors}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	cmd.Env = append(os.Environ(), "NODE_OPTIONS=")
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("town engine: %w: %s", err, strings.TrimSpace(firstLine(stderr.buf.String())))
+	}
+	if stdout.over {
+		return fmt.Errorf("town engine: answer larger than %d bytes", maxEngineOutput)
+	}
+	var envelope struct {
+		OK     bool            `json:"ok"`
+		Result json.RawMessage `json:"result"`
+	}
+	if err := json.NewDecoder(io.LimitReader(&stdout.buf, maxEngineOutput)).Decode(&envelope); err != nil {
+		return fmt.Errorf("town engine: unreadable answer: %w", err)
+	}
+	if !envelope.OK {
+		return errors.New("town engine: refused")
+	}
+	return json.Unmarshal(envelope.Result, result)
+}
+
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return s[:i]
+	}
+	return s
+}
+
+// Advance moves one town forward (see the engine's AdvanceInput).
+func (e *Engine) Advance(ctx context.Context, in AdvanceInput) (AdvanceOutput, error) {
+	var out AdvanceOutput
+	err := e.call(ctx, map[string]any{"command": "advance", "input": in}, &out)
+	if err == nil && out.SaveGzB64 == "" {
+		err = errors.New("town engine: answer without a town")
+	}
+	return out, err
+}
+
+// Name is the town name the engine gives a seed at a tier.
+func (e *Engine) Name(ctx context.Context, seed int64, tier int) (string, error) {
+	var out struct {
+		Name string `json:"name"`
+	}
+	err := e.call(ctx, map[string]any{"command": "name", "seed": seed, "tier": tier}, &out)
+	return out.Name, err
+}
+
+func (o AdvanceOutput) officialID() *string {
+	if o.Official == nil {
+		return nil
+	}
+	return &o.Official.Temperament
+}
+
+func (o AdvanceOutput) officialTerm() *int64 {
+	if o.Official == nil {
+		return nil
+	}
+	return &o.Official.Term
+}

@@ -1,20 +1,34 @@
 <template>
-  <section class="card p-4" data-testid="account-consistency">
-    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-      <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('accountInsights.consistency.title') }}</h3>
-      <p class="text-xs text-gray-500 dark:text-gray-400">{{ t('accountInsights.consistency.subtitle') }}</p>
-    </div>
+  <section class="card account-card min-w-0" data-testid="account-consistency">
+    <header class="account-section-head">
+      <h3 class="account-section-title">{{ t('accountInsights.consistency.title') }}</h3>
+      <p class="account-section-meta">{{ t('accountInsights.consistency.subtitle') }}</p>
+    </header>
     <LoadingSpinner v-if="loading" class="mx-auto" />
-    <div v-else-if="summary" class="account-consistency-metrics">
-      <div v-for="metric in metrics" :key="metric.key" class="min-w-0 border border-gray-200 p-3 dark:border-dark-700" :data-testid="`consistency-${metric.key}`">
-        <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">{{ metric.label }}</p>
-        <p class="mt-1 break-words text-base font-semibold leading-6 text-gray-900 dark:text-white">{{ metric.value }}</p>
+    <template v-else-if="summary">
+      <div class="account-consistency-metrics account-metric-strip">
+        <div v-for="metric in metrics" :key="metric.key" class="account-metric account-metric-plain" :data-testid="`consistency-${metric.key}`">
+          <p class="account-metric-label">{{ metric.label }}</p>
+          <p class="account-metric-value">{{ metric.value }}</p>
+        </div>
       </div>
-    </div>
-    <p v-else class="text-sm text-gray-500">{{ t('accountInsights.consistency.noData') }}</p>
+      <!-- The last 7 days against the 7 before, as bars on one scale: the card ends in information, not blank space. -->
+      <div class="account-share" data-testid="consistency-rhythm">
+        <p class="account-control-label">{{ t('accountInsights.consistency.sevenDayTrend') }}</p>
+        <div class="account-share-rows">
+          <div v-for="row in rhythm" :key="row.key" class="account-share-row account-share-row-count" :data-rhythm="row.key">
+            <span class="account-share-name" :title="row.label">{{ row.label }}</span>
+            <div class="ag-usage-meter" style="margin: 0" aria-hidden="true"><span :style="{ width: `${row.share * 100}%` }" /></div>
+            <span class="account-share-value">{{ row.value }}</span>
+          </div>
+        </div>
+      </div>
+    </template>
+    <EmptyState v-else :title="t('accountInsights.consistency.noData')" />
   </section>
 </template>
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -37,6 +51,18 @@ const metrics = computed(() => {
     sevenDayTrend: t(`accountInsights.consistency.${summary.trend7d === 'no_data' ? 'noData' : summary.trend7d}`),
   }
   return Object.entries(values).map(([key, value]) => ({ key, label: t(`accountInsights.consistency.${key}`), value }))
+})
+const calls = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? 0 : Math.max(0, value)
+const rhythm = computed(() => {
+  const summary = props.summary
+  if (!summary) return []
+  const peak = Math.max(calls(summary.recentCalls), calls(summary.priorCalls))
+  return (['recentCalls', 'priorCalls'] as const).map((key) => ({
+    key,
+    label: t(`accountInsights.consistency.${key}`),
+    value: display(summary[key]),
+    share: peak > 0 ? calls(summary[key]) / peak : 0,
+  }))
 })
 </script>
 <style scoped>

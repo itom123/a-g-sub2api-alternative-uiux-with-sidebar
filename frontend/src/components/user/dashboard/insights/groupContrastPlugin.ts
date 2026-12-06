@@ -1,4 +1,5 @@
 import type { Plugin } from 'chart.js'
+import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
 
 const isGroupChart = (chart: { canvas?: HTMLCanvasElement | null }): boolean =>
   Boolean(chart.canvas?.closest('.account-group-distribution'))
@@ -22,7 +23,7 @@ function hatchPattern(ink: string, paper: string): CanvasPattern | string {
   return context.createPattern(tile, 'repeat') || ink
 }
 
-/** Keep the account group donut paper/ink-only while preserving segment contrast. */
+/** The account group donut takes the series inks (hatched past four) with paper gaps between segments. */
 export const accountGroupContrastPlugin: Plugin = {
   id: 'account-group-monochrome-contrast',
   beforeInit(chart) {
@@ -37,10 +38,10 @@ export const accountGroupContrastPlugin: Plugin = {
     const styles = root ? getComputedStyle(root) : null
     const ink = styles?.getPropertyValue('--ag-ink').trim() || '#000000'
     const paper = styles?.getPropertyValue('--ag-paper').trim() || '#ffffff'
-    const dark = Boolean(root?.classList.contains('dark'))
-    dataset.backgroundColor = Array.from({ length: count }, (_, index) => index % 2 === 1 ? hatchPattern(ink, paper) : ink)
+    const series = agSeriesColors(readAgChartPalette(), Math.max(count, 4))
+    dataset.backgroundColor = Array.from({ length: count }, (_, index) => index < 4 ? series[index]! : hatchPattern(series[index] || ink, paper))
     dataset.hoverBackgroundColor = dataset.backgroundColor
-    dataset.borderColor = Array.from({ length: count }, () => dark ? ink : paper)
-    dataset.borderWidth = dark ? 2 : 1
+    dataset.borderColor = Array.from({ length: count }, () => paper)
+    dataset.borderWidth = 2
   },
 }

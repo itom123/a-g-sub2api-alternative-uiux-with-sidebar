@@ -1,0 +1,442 @@
+/**
+ * Usage Town helpers: the viewer loader, the words for journal and region lines, and the identity
+ * rules (owner, 5 December: "users are visually identifiable to themselves but anonymous to each
+ * other"). A town is known by its generated name and its seal (印), which say nothing about the
+ * customer; only the customer's own town is marked, by the `mine` flag the server sets.
+ */
+import { ref } from 'vue'
+import type { Region, RegionNews, RegionTown, Town, TownCondition, TownEvent, TownWeatherDay, TownWords } from '@/api/town'
+
+/**
+ * Whether the town is switched on, as the card or the page last read it (null until one has). The
+ * sidebar shows 用量小镇 only when it is known to be on, so a server with the town off never offers it.
+ */
+export const townEnabled = ref<boolean | null>(null)
+
+type Translate = (key: string, values?: Record<string, unknown>) => string
+
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+/** A 0–1 share as a whole percentage. */
+const share = (v: unknown): number => Math.round(Math.max(0, count(v)) * 100)
+/** Points, the town's own unit (owner, 5 December: growth "more neutral and less money driven"), as whole numbers. */
+export function pointsText(value: number, locale: 'zh' | 'en' = 'zh'): string {
+  return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', { maximumFractionDigits: 0 }).format(Math.floor(Number.isFinite(value) ? Math.max(0, value) : 0))
+}
+/** Days of food: aid is a quarter of a day; the granary's aid total reads to a tenth. */
+export function daysText(value: number, digits = 2): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(Number.isFinite(value) ? Math.max(0, value) : 0)
+}
+
+/** A name in the page's language, from the engine's two-language label. */
+export function wordsIn(words: TownWords | undefined, locale: string): string {
+  if (!words) return ''
+  return locale.startsWith('zh') ? words.zh : words.en
+}
+
+/** The name's stem, the same for the town's whole life (青溪屯 → 青溪村: 青溪). */
+export function stemOf(name: string): string {
+  const chars = [...name]
+  return chars.length > 2 ? chars.slice(0, -1).join('') : name
+}
+
+/** What the seal carries: the stem's characters, two at most, read top to bottom. */
+export function sealChars(name: string): string[] {
+  return [...stemOf(name)].slice(0, 2)
+}
+
+/** How big a town looks on the map, 1–3. The server sends `size`; older responses fall back to homes or tier. */
+export function sizeOf(town: Pick<RegionTown, 'size' | 'homes' | 'tier'>): 1 | 2 | 3 {
+  if (town.size === 1 || town.size === 2 || town.size === 3) return town.size
+  if (typeof town.homes === 'number') return town.homes <= 15 ? 1 : town.homes <= 50 ? 2 : 3
+  return town.tier <= 0 ? 1 : town.tier === 1 ? 2 : 3
+}
+
+export type TownTone = 'good' | 'warn' | 'crit' | 'neutral' | 'unknown'
+
+/** A condition's signal: hungry is a warning, famine and ruin alerts, an abandoned town fades. */
+export function conditionTone(condition: TownCondition | string | undefined): TownTone {
+  switch (condition) {
+    case 'hungry': return 'warn'
+    case 'famine':
+    case 'ruined': return 'crit'
+    case 'abandoned': return 'unknown'
+    default: return 'neutral'
+  }
+}
+
+export function conditionIcon(condition: TownCondition | string | undefined): 'exclamationTriangle' | 'xCircle' | null {
+  const tone = conditionTone(condition)
+  return tone === 'warn' ? 'exclamationTriangle' : tone === 'crit' ? 'xCircle' : null
+}
+
+/** The granary's state: fed for more than a week, about to run out, or empty. */
+export function provisionsTone(town: Pick<Town, 'provisions'>): TownTone {
+  if (town.provisions.famineDays > 0) return 'crit'
+  if (town.provisions.daysLeft <= 0) return 'unknown'
+  return town.provisions.daysLeft <= 7 ? 'warn' : 'good'
+}
+
+/** The share of the earned town still kept up, as a reading: full and fed is good, rebuilding stays ink, and the
+ * starving conditions take their signals (their chip says which). */
+export function vitalityTone(town: Pick<Town, 'condition'>): TownTone {
+  const tone = conditionTone(town.condition)
+  if (tone !== 'neutral') return tone
+  return town.condition === 'thriving' ? 'good' : 'neutral'
+}
+
+/** Whether the last 30 days' spending can keep the whole town: a warning when it cannot (the town will shrink to fit). */
+export function sustainTone(share: number | undefined): TownTone | null {
+  if (share === undefined || !Number.isFinite(share)) return null
+  return share >= 1 ? 'neutral' : 'warn'
+}
+
+/** Points still to earn before the next tier (0 at the top). */
+export function pointsToNext(points: number, nextFrom: number | undefined | null): number {
+  if (nextFrom === undefined || nextFrom === null) return 0
+  return Math.max(0, Math.ceil(nextFrom - points))
+}
+
+/**
+ * One journal line (镇志) in the page's language. The engine and the region report events as data;
+ * the page words them. Returns null for events the page does not show.
+ */
+export function journalLine(event: TownEvent, t: Translate): string | null {
+  const d = event.data ?? {}
+  const kind = (id: unknown) => t(`town.kinds.${text(id) || 'unknown'}`)
+  const good = (id: unknown) => t(`town.goods.${text(id) || 'unknown'}`)
+  switch (event.kind) {
+    case 'founded': return t('town.journal.founded', { name: text(d.name) })
+    case 'tierUp': return t('town.journal.tierUp', { name: text(d.name), tier: t(`town.tiers.${count(d.tier)}.settlement`), official: t(`town.tiers.${count(d.tier)}.official`) })
+    case 'seatRaised': return t('town.journal.seatRaised', { seat: t(`town.seats.${count(d.level)}`) })
+    case 'built': return t('town.journal.built', { building: kind(d.building), count: count(d.count) })
+    case 'homes':
+      return count(d.delta) > 0
+        ? t('town.journal.homesUp', { delta: count(d.delta), total: count(d.total) })
+        : t('town.journal.homesDown', { delta: -count(d.delta), total: count(d.total) })
+    case 'residents':
+      return count(d.delta) > 0
+        ? t('town.journal.residentsUp', { delta: count(d.delta), total: count(d.total) })
+        : t('town.journal.residentsDown', { delta: -count(d.delta), total: count(d.total) })
+    case 'ruined': return t('town.journal.ruined', { count: count(d.count) })
+    case 'cleared': return t('town.journal.cleared', { count: count(d.count) })
+    case 'famineBegan': return t('town.journal.famineBegan')
+    case 'recovered': return t('town.journal.recovered')
+    case 'relief': return t('town.journal.relief')
+    case 'abandoned': return t('town.journal.abandoned')
+    case 'tended': return tendedLine(d, t)
+    case 'disaster': return disasterLine(d, t)
+    case 'termBegan': return t('town.journal.termBegan', { official: t(`town.tiers.${Math.max(0, Math.min(3, count(d.tier)))}.official`), phrase: temperWords(d.temperament, t, text(d.zh)).phrase })
+    case 'barter': {
+      const gave = (d.gave ?? {}) as Record<string, unknown>, got = (d.got ?? {}) as Record<string, unknown>
+      return t('town.journal.barter', { with: text(d.with), gave: good(gave.good), gaveAmount: count(gave.amount), got: good(got.good), gotAmount: count(got.amount) })
+    }
+    case 'reliefSent': return t('town.journal.reliefSent', { to: text(d.to), good: good(d.good), amount: count(d.amount) })
+    case 'reliefReceived': return t('town.journal.reliefReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
+    case 'relationChanged': return t('town.journal.relationChanged', { with: text(d.with), level: t(`town.relation.levels.${text(d.level) || 'distant'}`), reason: t(`town.relation.reasons.${text(d.reason) || 'barter'}`) })
+    case 'shrank':
+      return count(d.buildings) > 0
+        ? t('town.journal.shrankBuildings', { homes: count(d.homes), buildings: count(d.buildings), total: count(d.total), pct: share(d.vitality) })
+        : t('town.journal.shrank', { homes: count(d.homes), total: count(d.total), pct: share(d.vitality) })
+    case 'regrew': return t('town.journal.regrew', { homes: count(d.homes), total: count(d.total), pct: share(d.vitality) })
+    case 'goods':
+      return count(d.delta) > 0
+        ? t('town.journal.goodsIn', { good: good(d.good), amount: count(d.delta) })
+        : t('town.journal.goodsOut', { good: good(d.good), amount: -count(d.delta) })
+    // Aid carries points (tiny) and days of the receiving town's food: the days are what reads.
+    case 'aidSent': return t('town.journal.aidSent', { to: text(d.to), days: daysText(count(d.days)) })
+    case 'aidReceived': return t('town.journal.aidReceived', { from: text(d.from), days: daysText(count(d.days)) })
+    case 'tradeSent': return t('town.journal.tradeSent', { to: text(d.to), good: good(d.good), amount: count(d.amount) })
+    case 'tradeReceived': return t('town.journal.tradeReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
+    default: return null
+  }
+}
+
+/** A huddle item (碰头会), as the engine reports it: one per building it looked at. */
+interface TendedItem { building?: unknown; problem?: unknown; action?: unknown; good?: unknown; fixed?: unknown; slip?: unknown }
+const HUDDLE_ACTIONS = ['reopen', 'buy', 'sell', 'merge', 'close', 'upgrade', 'repair'] as const
+/** How many actions a huddle line names before it says "and N more". */
+const HUDDLE_SHOWN = 4
+
+/** Points drawn or kept: hundredths for a hamlet, whole numbers for a town. */
+export function pointsAmount(value: number): string {
+  const v = Number.isFinite(value) ? Math.max(0, value) : 0
+  const style = v < 1 ? { maximumSignificantDigits: 2 } : v < 10 ? { maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }
+  return new Intl.NumberFormat('en-US', style).format(v)
+}
+
+/**
+ * One line per huddle (碰头会): what the official did, grouped by action, building and good ("卖出 4 处农场的小麦"), the
+ * points it drew, and how many places are left waiting (crops growing, a mine worked out). It never promises that every
+ * marker is gone: some are natural waits.
+ */
+function tendedLine(d: Record<string, unknown>, t: Translate): string {
+  const items = (Array.isArray(d.items) ? d.items : []) as TendedItem[]
+  // English building and goods names are capitalised in their lists; mid-sentence they read lower case.
+  const word = (value: string) => (/^[\x20-\x7e]+$/.test(value) ? value.toLowerCase() : value)
+  const groups: Array<{ action: string; building: string; good: string; count: number }> = []
+  let waiting = 0
+  // A slip is a remedy that went wrong (forgot, bought the wrong thing, sold what another workshop needs, stopped the
+  // wrong building); the line counts them.
+  const slips = items.filter((item) => text(item.slip)).length
+  for (const item of items) {
+    // Only `wait` is waiting. An action the page has no words for yet (the engine may add one, e.g. moving a worked-out
+    // pit) still counts as done, worded "处理…" / "handled …".
+    const known = text(item.action)
+    if (known === 'wait' || !known) {
+      waiting += 1
+      continue
+    }
+    const action = (HUDDLE_ACTIONS as readonly string[]).includes(known) ? known : 'other'
+    const building = text(item.building) || 'unknown'
+    const good = text(item.good)
+    const same = groups.find((group) => group.action === action && group.building === building && group.good === good)
+    if (same) same.count += 1
+    else groups.push({ action, building, good, count: 1 })
+  }
+  const done = groups.slice(0, HUDDLE_SHOWN).map((group) => t(`town.tended.${group.action}`, {
+    building: word(t(`town.kinds.${group.building}`)),
+    good: word(t(`town.goods.${group.good || 'unknown'}`)),
+    times: group.count > 1 ? t('town.tended.times', { count: group.count }) : '',
+  }))
+  if (groups.length > HUDDLE_SHOWN) done[done.length - 1] += t('town.tended.more', { count: groups.length, rest: groups.length - HUDDLE_SHOWN })
+  if (count(d.parks) > 0) done.push(t('town.tended.parks', { count: count(d.parks) }))
+  if (count(d.paving) > 0) done.push(t('town.tended.paving', { count: count(d.paving) }))
+  if (count(d.risen) > 0) done.push(t('town.tended.risen', { count: count(d.risen) }))
+  if (count(d.rebuilt) > 0) done.push(t('town.tended.rebuilt', { count: count(d.rebuilt) }))
+  const unit = t('town.unit')
+  const tail = (waiting > 0 ? t('town.tended.waiting', { waiting }) : '')
+    + (count(d.missed) > 0 ? t('town.tended.missed', { missed: count(d.missed) }) : '')
+    + (slips > 0 ? t('town.tended.slips', { count: slips }) : '')
+  if (!done.length) return t('town.tended.onlyWaiting', { waiting }) + (count(d.missed) > 0 ? t('town.tended.missed', { missed: count(d.missed) }) : '') + t('town.tended.end')
+  return t('town.tended.head', { actions: done.join(t('town.tended.joiner')), points: pointsAmount(count(d.points)), unit }) + tail + t('town.tended.end')
+}
+
+/** Weather and the official (phase 0 of the engine's town life). Words only; the engine decides what happens. */
+const DISASTERS = ['fire', 'storm', 'flood', 'frost', 'pests'] as const
+/** A disaster named plainly (火情, 台风, 风灾…), never as 自然灾害; it never touches food, and lost crops are replanted. */
+function disasterLine(d: Record<string, unknown>, t: Translate): string {
+  const kind = text(d.disaster)
+  const event = kind === 'storm' && d.typhoon === true ? 'typhoon' : (DISASTERS as readonly string[]).includes(kind) ? kind : 'other'
+  const losses = [
+    count(d.lost) > 0 ? t('town.disaster.lost', { count: count(d.lost) }) : '',
+    count(d.damaged) > 0 ? t('town.disaster.damaged', { count: count(d.damaged) }) : '',
+    count(d.crops) > 0 ? t('town.disaster.crops', { count: count(d.crops) }) : '',
+  ].filter(Boolean)
+  return t('town.disaster.line', { event: t(`town.disaster.events.${event}`), losses: losses.length ? losses.join(t('town.disaster.joiner')) : t('town.disaster.none') })
+    + (d.prepared === true ? t('town.disaster.prepared') : '') + t('town.disaster.end')
+}
+
+/** The temperament's words: a short label for "村书记（精明）", and a phrase for "是个精明人". */
+export function temperWords(id: unknown, t: Translate, fallback?: string): { label: string; phrase: string } {
+  const key = text(id)
+  const label = t(`town.temper.${key}.label`)
+  if (!key || label === `town.temper.${key}.label`) return { label: fallback || '', phrase: fallback || '' }
+  return { label, phrase: t(`town.temper.${key}.phrase`) }
+}
+
+/** A part of a region line: a town (the customer's own is marked) or the words between. */
+export interface NewsPart { text: string; town?: boolean; mine?: boolean }
+
+/**
+ * One line of region news, in parts so the customer's own town can be set apart ("你的白桥村").
+ * Which side is theirs comes from the server's `fromMine`/`toMine` flags. Only a server too old to
+ * send them falls back to the name of the customer's own town (names are unique in a region).
+ */
+export function newsParts(news: RegionNews, t: Translate, mineName?: string): NewsPart[] {
+  const fromMine = news.fromMine ?? (mineName !== undefined && news.from === mineName)
+  const toMine = news.toMine ?? (mineName !== undefined && news.to === mineName)
+  const template = news.kind === 'tradeSent' || news.kind === 'reliefSent' || news.kind === 'barter' ? `town.region.${news.kind}` : 'town.region.aidSent'
+  const from = fromMine ? t('town.region.yoursName', { name: news.from }) : news.from
+  const to = toMine ? t('town.region.yoursName', { name: news.to }) : news.to
+  const marker = '\u0000'
+  // Trade, help and barter count goods; aid reads as days of the receiving town's food.
+  const amount = news.kind === 'tradeSent' || news.kind === 'reliefSent' || news.kind === 'barter' ? count(news.amount) : daysText(count(news.days))
+  const line = t(template, { from: `${marker}F${marker}`, to: `${marker}T${marker}`, good: t(`town.goods.${news.good || 'unknown'}`), amount, got: t(`town.goods.${news.got || 'unknown'}`), gotAmount: count(news.gotAmount) })
+  return line.split(marker).filter((piece) => piece !== '').map((piece) => {
+    if (piece === 'F') return { text: from, town: true, mine: fromMine }
+    if (piece === 'T') return { text: to, town: true, mine: toMine }
+    return { text: piece }
+  })
+}
+
+/** The towns a town deals with: its links on the shared map. */
+export function neighbourIds(region: Pick<Region, 'links'>, id: string | undefined): Set<string> {
+  const ids = new Set<string>()
+  if (!id) return ids
+  for (const [a, b] of region.links) {
+    if (a === id) ids.add(b)
+    else if (b === id) ids.add(a)
+  }
+  return ids
+}
+
+/** The viewer's model tones, as numbers (0xrrggbb). */
+export interface TownPalette {
+  ink: number; plate: number; roof: number; left: number; right: number; glass: number
+  land: number; landFrost: number; sea: number; seaFrost: number
+}
+
+const hex = (value: string, fallback: number): number => {
+  const match = /^#?([0-9a-f]{6})$/i.exec(value.trim())
+  return match ? Number.parseInt(match[1], 16) : fallback
+}
+
+/**
+ * The town drawn in AG's colours on a light page (owner, 5 December: the town's look is redesigned with the design
+ * session): paper for the land, ink for the line, the paper's greys for walls and plates, and the Showa accents'
+ * tints for roofs, glass and water. Models are cached per page, so this is read once, at mount.
+ */
+export function townPalette(root: Element = document.documentElement): TownPalette {
+  const css = getComputedStyle(root)
+  const token = (name: string) => css.getPropertyValue(name)
+  return {
+    ink: hex(token('--ag-ink'), 0x000000),
+    plate: hex(token('--ag-paper-2'), 0xf5f5f5),
+    land: hex(token('--ag-paper'), 0xffffff),
+    landFrost: hex(token('--ag-paper-2'), 0xf5f5f5),
+    left: hex(token('--ag-paper'), 0xffffff),
+    right: 0xebebeb,
+    roof: 0xfef4e8,
+    glass: 0xedeaf2,
+    sea: 0xe5f3f2,
+    seaFrost: 0xebebeb,
+  }
+}
+
+/**
+ * How the town is drawn on this page. Light: AG's paper and ink. Dark: the viewer's own dusk, with no palette of
+ * ours. AG's black paper had made the walls the colour of the ground (owner, 5 December: dark mode was "too hard
+ * to see with naked eye"); at dusk the island is a dark grey card on the black page, the walls and roofs step
+ * lighter than the ground (2.2:1 to 4.7:1), and the windows are lit.
+ */
+export function townLook(root: Element = document.documentElement): { theme: 'light' | 'dark'; palette?: TownPalette } {
+  return root.classList.contains('dark') ? { theme: 'dark' } : { theme: 'light', palette: townPalette(root) }
+}
+
+/* Names on the region map. Labels are caption text (12px; a CJK character a full em, Latin about 0.62 em) with
+   4px of padding each side, on a 19px line, set 3px off their seal. */
+export type LabelPlace = 'below' | 'above' | 'right' | 'left'
+export interface LabelRequest { id: string; cx: number; cy: number; seal: number; mine: boolean; text: string }
+export interface SealSpot { id: string; cx: number; cy: number; seal: number }
+/** `left`/`top`: the anchor in percent of the board; `.ag-region-label[data-place]` hangs the name off it. */
+export interface PlacedLabel { id: string; text: string; place: LabelPlace; left: number; top: number }
+
+const LABEL_FONT = 12
+const LABEL_LINE = 19
+const LABEL_PAD = 4
+const LABEL_GAP = 3
+/** Before the board is measured (and in tests): a typical board width. */
+const LABEL_BOARD = 480
+
+export function labelWidth(text: string): number {
+  let width = 0
+  for (const ch of text) width += /[⺀-鿿豈-﫿＀-￯]/.test(ch) ? LABEL_FONT : LABEL_FONT * 0.62
+  return width + LABEL_PAD * 2
+}
+
+interface Box { x: number; y: number; w: number; h: number }
+const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+
+/** Places names on a square board `boardWidth` pixels wide showing `size` cells: the customer's own first, then
+ * the others nearest to it. Each takes the first side (below, above, right, left) that stays on the board and
+ * covers no other seal or name. The customer's own name always shows; any other with no room is left out. */
+export function placeLabels(requests: LabelRequest[], seals: SealSpot[], size: number, boardWidth: number): PlacedLabel[] {
+  const width = boardWidth > 0 ? boardWidth : LABEL_BOARD
+  const cell = width / Math.max(1, size)
+  const sealBoxes = seals.map((seal) => ({ id: seal.id, box: { x: (seal.cx - seal.seal / 2) * cell, y: (seal.cy - seal.seal / 2) * cell, w: seal.seal * cell, h: seal.seal * cell } }))
+  const inside = (box: Box) => box.x >= 0 && box.y >= 0 && box.x + box.w <= width && box.y + box.h <= width
+  const mine = requests.find((request) => request.mine)
+  const away = (request: LabelRequest) => (mine ? Math.hypot(request.cx - mine.cx, request.cy - mine.cy) : 0)
+  const order = [...requests].sort((a, b) => Number(b.mine) - Number(a.mine) || away(a) - away(b))
+  const taken: Box[] = []
+  const placed: PlacedLabel[] = []
+  for (const label of order) {
+    const w = labelWidth(label.text)
+    const h = LABEL_LINE
+    const x = label.cx * cell
+    const y = label.cy * cell
+    const half = (label.seal * cell) / 2
+    const sides: Array<{ place: LabelPlace; box: Box; at: [number, number] }> = [
+      { place: 'below', box: { x: x - w / 2, y: y + half + LABEL_GAP, w, h }, at: [x, y + half + LABEL_GAP] },
+      { place: 'above', box: { x: x - w / 2, y: y - half - LABEL_GAP - h, w, h }, at: [x, y - half - LABEL_GAP] },
+      { place: 'right', box: { x: x + half + LABEL_GAP, y: y - h / 2, w, h }, at: [x + half + LABEL_GAP, y] },
+      { place: 'left', box: { x: x - half - LABEL_GAP - w, y: y - h / 2, w, h }, at: [x - half - LABEL_GAP, y] },
+    ]
+    const clear = (box: Box) => !taken.some((other) => overlaps(box, other)) && !sealBoxes.some((seal) => seal.id !== label.id && overlaps(box, seal.box))
+    let side = sides.find((candidate) => inside(candidate.box) && clear(candidate.box))
+    if (!side && label.mine) {
+      side = sides.find((candidate) => inside(candidate.box))
+      if (!side) {
+        const bx = Math.min(Math.max(x - w / 2, 0), width - w)
+        const by = Math.min(Math.max(y + half + LABEL_GAP, 0), width - h)
+        side = { place: 'below', box: { x: bx, y: by, w, h }, at: [bx + w / 2, by] }
+      }
+    }
+    if (!side) continue
+    taken.push(side.box)
+    placed.push({ id: label.id, text: label.text, place: side.place, left: (side.at[0] / width) * 100, top: (side.at[1] / width) * 100 })
+  }
+  return placed
+}
+
+/** The camera as the stage's controls show it. Zoom is a factor: 1 is the viewer's own scale. */
+export interface TownCamera {
+  zoom: number
+  minZoom: number
+  maxZoom: number
+}
+
+/** What the viewer hands back (contract: docs/fork/USAGE-TOWN-API.md, the town engine's). */
+export interface TownViewer {
+  setSave(save: string): void
+  setSpeed(speed: number): void
+  /** Frames the whole town in the stage. */
+  overview(): void
+  zoomIn(): void
+  zoomOut(): void
+  /** A quarter turn: 1 clockwise, -1 the other way. */
+  turn(direction: 1 | -1): void
+  camera(): TownCamera
+  /** The day's weather on the stage (rain, snow, frost, haze); never in `picture()`. Null clears it. */
+  setWeather?(day: TownWeatherDay | null): void
+  /** `frame`: 'camera' (as the visitor sees it, the default) or 'overview' (the whole town, camera left as it was). */
+  picture(width: number, height: number, type?: 'image/jpeg' | 'image/png', quality?: number, frame?: 'camera' | 'overview'): Promise<Blob>
+  destroy(): void
+}
+
+export interface TownViewerOptions {
+  save: string
+  locale?: 'zh' | 'en'
+  speed?: number
+  palette?: TownPalette
+  onReady?: () => void
+  onError?: (error: Error) => void
+  /** 'dark' draws the town at dusk, the viewer's own contrast-checked dark look; `palette` then overrides single tones. */
+  theme?: 'light' | 'dark'
+  /** Today's weather drawn over the town (the real day's weather is the town's only climate). */
+  weather?: TownWeatherDay | null
+  /** Any zoom change, from the stage's controls or the visitor's gestures (at most once a frame). */
+  onCamera?: (camera: TownCamera) => void
+}
+
+interface ViewerModule {
+  mountTown(mount: HTMLElement, options: TownViewerOptions): Promise<TownViewer>
+}
+
+let loading: Promise<ViewerModule> | null = null
+
+/** The viewer is built by the town's own toolchain into `public/town-viewer/`, so AG's bundle never carries it.
+ * Not `public/town/`: a folder there would be served instead of the app on a fresh load of the /town page. */
+export function viewerUrl(): string {
+  const base = import.meta.env.BASE_URL || '/'
+  return `${base.endsWith('/') ? base : `${base}/`}town-viewer/viewer.js`
+}
+
+export function loadViewer(): Promise<ViewerModule> {
+  loading ??= (import(/* @vite-ignore */ viewerUrl()) as Promise<ViewerModule>).catch((error: unknown) => {
+    loading = null
+    throw error
+  })
+  return loading
+}

@@ -1,0 +1,965 @@
+/**
+ * The engine: advances one customer's town from what AG knows about them, and nothing else.
+ * Same input, same town: the simulation replays exactly, and nothing here reads the clock or
+ * chance. The Go service calls it through `cli.ts` and keeps the result.
+ *
+ * What moves a town:
+ * - Using AG earns points (`points.ts`); lifetime points earn minutes of building (`minutesFor`) and
+ *   homes (`homesFor`), and the official builds within them. Tiers raise the game's rank and the
+ *   seat of government.
+ * - Upkeep (`upkeep.ts`, run by AG over the customer's ledger) decides how many of those homes the
+ *   town keeps up. Homes beyond that fall into ruin, the farthest from the town hall first, with the
+ *   town's other buildings in proportion; the minutes of building they stood for are owed back.
+ * - An empty granary halts the town's work. Fed again, the official reopens the works, clears the
+ *   ruins and rebuilds, with those owed minutes, as many homes as upkeep keeps.
+ * - The town's public fund (公积金: the customer's points beyond what the granary holds, kept by AG) pays
+ *   for what the official does: the building growth calls for, and its huddles (碰头会, council sessions), where
+ *   it tends what the town's "!" markers and upgrade arrows show (reopening works, buying what a
+ *   workshop waits on, selling what piles up, closing what nobody can staff or work, upgrading) and
+ *   lays parks and paving, without building anything new. Each session goes in the journal.
+ * - Neighbours' trade arrives as goods in the town hall's store (see the Go region tick).
+ * - The weather (`weather.ts`, given the calendar day) makes crops and woods grow faster or slower,
+ *   and now and then brings a disaster: a fire, a storm, a flood, frost or pests. What falls is owed
+ *   back as minutes of rebuilding, which the official spends in its huddles.
+ * - The official has a temperament (`temperament.ts`): it decides what the official notices in a
+ *   huddle, the mistakes it makes, what it keeps back from the fund, whether it keeps fire watches,
+ *   how well it prepares for bad weather and how fast it rebuilds. Growth the customer's use has
+ *   earned is built whoever is in office.
+ *
+ * The engine's only chance is `chance.ts`: a pure function of the seed, the day and the game step.
+ */
+import { condition as wear, CONDITION_MAX, goodIds, goods, kinds, lands, RISK_MAX, step, type Amounts, type CharterValue, type GoodId, type KindId } from "../inkline/src/game/content/index.ts"
+import type { Edit } from "../inkline/src/game/edits.ts"
+import { headless, type Headless, type Snapshot } from "../inkline/src/game/headless.ts"
+import type { Rules } from "../inkline/src/game/rules/config.ts"
+import { SAVE_FORMAT, SAVE_VERSION } from "../inkline/src/platform/save.ts"
+import { createMayor, read, type World } from "./mayor.ts"
+import { nameOf } from "./names.ts"
+import { draws, PURPOSE } from "./chance.ts"
+import { collapseRules, fedRules } from "./rules.ts"
+import { IDEAL, keepsWatches, noticeChance, preparedFactor, rebuildPace, reserveShare, slipChance, temperamentOf, termOf, type Temperament, type TemperamentId } from "./temperament.ts"
+import { homesFor, minutesFor, tierOf, tiers, type TierIndex } from "./tiers.ts"
+import { keptCap, THRIVING_VITALITY } from "./upkeep.ts"
+import { disasterOn, weatherOn, weatherPatches, type Disaster, type Sky, type Strike, type Weather } from "./weather.ts"
+
+/** Every customer's island: large, fair land (room for a city), a 90-minute term stood again and again. */
+export const CHARTER = { size: "large", term: 90, land: "fair" } as const satisfies Omit<CharterValue, "seed">
+
+/** The official looks at the town every five game seconds, as the balance bot does. */
+const DECIDE_SECONDS = 5
+/** Game minutes one call may simulate (about a second of CPU each): the service calls again until `done`. */
+export const DEFAULT_BUDGET_MINUTES = 15
+/** Game minutes a seat of government's raising is given to finish once its materials are granted. */
+const RAISING_MINUTES = 5
+/** Rebuilding goes a game minute at a time, so it stops as soon as the homes upkeep allows stand. */
+const REBUILD_STEP_MINUTES = 1
+/**
+ * Rebuilding pauses after a game minute without a new home: the official builds homes a few at a
+ * time and only with room for them under the cap, so it stops a little short of it. The minutes not
+ * spent stay owed until upkeep allows more homes (rather than going on workshops the town did not
+ * have before its fall).
+ */
+const STALL_MINUTES = 1
+/** Game coins the official draws from the purse for each point (a new town on fair land starts with 1,100). */
+export const COINS_PER_POINT = 50
+/** Game minutes a council session governs after its remedies: policy, upgrades, parks and paving, nothing new. */
+const COUNCIL_MINUTES = 1
+/** Game minutes the town lives through a disaster (crews fight a fire, the official looks on). */
+const DISASTER_MINUTES = 1
+/** At most this many more minutes, a quarter at a time, until no fire still burns (a save never holds a fire). */
+const FIRE_SETTLE_MINUTES = 2
+/** Game minutes of rebuilding owed for each home or building a disaster brings down. */
+const REBUILD_PER_LOSS = 0.35
+/** Days back a call catches up on disasters it has not yet applied (a town nobody looked at for a while). */
+const CATCH_UP_DAYS = 3
+/** Planks a repair takes. */
+const REPAIR_PLANKS = 2
+/** Statuses the town draws its "!" over (Inkline's `problemOf`). */
+const PROBLEM_STATUSES: ReadonlySet<string> = new Set(["unconnected", "unstaffed", "blocked", "paused", "starved"])
+
+export interface AdvanceInput {
+  /** The island's seed: fixed for the customer's life (an HMAC of their id, made by AG). */
+  readonly seed: number
+  /** The town's name stem, unique in the region (AG chooses it at founding); the seed's own if absent. */
+  readonly stem?: string
+  /** The town as last saved (a save file's text), or null to found it. */
+  readonly save: string | null
+  /** Lifetime points (the town's unit, earned by using AG). */
+  readonly points: number
+  /** Game minutes of building already applied. */
+  readonly growthMinutes: number
+  /** Game minutes of building owed back for buildings lost to upkeep. */
+  readonly rebuildMinutes?: number
+  /** Homes upkeep keeps up (AG's `maintain`); all the points have earned when absent. */
+  readonly keptHomes?: number
+  /** Homes kept ÷ homes earned, for the journal; from `keptHomes` when absent. */
+  readonly vitality?: number
+  /** The granary is empty today: the works stop. */
+  readonly hungry?: boolean
+  /** Fed again after hunger (AG says so once, on the first call after): relief arrives. */
+  readonly relief?: boolean
+  /** Points in the town's purse the official may spend; no limit when absent (tests, scripts). */
+  readonly purse?: number
+  /** Hold a council session in this call (AG schedules them while the town has something to tend). */
+  readonly council?: boolean
+  /** Goods neighbours sent (positive) or took (negative), into or out of the town hall's store. */
+  readonly goods?: Partial<Record<GoodId, number>>
+  /**
+   * Today's calendar day in Asia/Shanghai (days since 1970-01-01). It brings the weather and the
+   * official in office; without it the town has no weather and the old ideal official.
+   */
+  readonly day?: number
+  /** The weather area the town lies in (its region cell ÷ 16); [0, 0] when absent. */
+  readonly area?: readonly [number, number]
+  /** The last day whose disaster the town has had (AG keeps it); only today's when absent. */
+  readonly weatherFrom?: number
+  /** Game minutes of rebuilding owed for what disasters brought down. */
+  readonly repairMinutes?: number
+  /** Most game minutes to simulate in this call. */
+  readonly budgetMinutes?: number
+  /** Written into the save file (milliseconds); the engine itself never reads a clock. */
+  readonly savedAt?: number
+}
+
+export interface Summary {
+  readonly homes: number
+  readonly residents: number
+  readonly settlers: number
+  readonly citizens: number
+  readonly burghers: number
+  readonly buildings: number
+  readonly kinds: Partial<Record<KindId, number>>
+  readonly ruins: number
+  readonly hall: number
+  readonly rank: number
+  readonly coins: number
+  readonly stock: Amounts
+  readonly paused: number
+  /** Standing buildings with a "!" over them (paused, unstaffed, blocked, starved or off the road). */
+  readonly problems: number
+  /** Homes and buildings worn below the mending line (a storm or a flood): the official repairs them. */
+  readonly damaged: number
+  /** The building whose upgrade the official wishes for next (its arrow), if any; set by `advance`. */
+  readonly wish?: KindId | null
+  /** Game minutes since founding. */
+  readonly minutes: number
+}
+
+/**
+ * What a council session found at a building, one of a closed list: `stopped` (its works paused),
+ * `noInput` (waiting on what it works, or a market or town hall with nothing to hand out: `good`
+ * says what), `surplus` (what it makes piles up), `unstaffed` (nobody to work it), `growing` (a
+ * farm's crops, a fishery's fish or a woodcutter's young trees growing back: nothing to do but
+ * wait), `depleted` (stone or ore worked out in reach, or no trees and nothing planted),
+ * `unconnected` (off the roads), `upgradeReady` (its upgrade arrow).
+ */
+export type TendProblem = "stopped" | "noInput" | "surplus" | "unstaffed" | "growing" | "depleted" | "unconnected" | "upgradeReady" | "damaged"
+/**
+ * What the official did, one of a closed list: `reopen`, `buy` (`good`, from traders), `sell`
+ * (`good`, to traders), `merge` (closed a workplace nobody can staff while another of its kind works),
+ * `close` (closed a gatherer with nothing left in reach while another works), `upgrade`, `wait`
+ * (nothing it can do yet: workers the homes cap leaves short, a road it cannot lay in a session).
+ */
+export type TendAction = "reopen" | "buy" | "sell" | "merge" | "close" | "upgrade" | "wait" | "repair"
+/**
+ * A mistake the official made with one remedy, one of a closed list: `forgot` (meant to and did
+ * not), `wrongGood` (bought something else than the workshop waits on), `soldShort` (sold what
+ * piled up, and also a good another workshop needs), `pausedWorking` (stopped a working building of
+ * the kind instead of closing the idle one).
+ */
+export type Slip = "forgot" | "wrongGood" | "soldShort" | "pausedWorking"
+export interface TendItem {
+  /** The building, or `home` for a damaged home. */
+  readonly building: KindId | "home"
+  readonly problem: TendProblem
+  readonly action: TendAction
+  readonly good?: GoodId
+  /** The building no longer shows the problem after the session. */
+  readonly fixed: boolean
+  /** The official got this one wrong. */
+  readonly slip?: Slip
+}
+
+export type TownEvent =
+  | { readonly kind: "founded"; readonly name: string }
+  | { readonly kind: "tierUp"; readonly tier: TierIndex; readonly name: string }
+  | { readonly kind: "seatRaised"; readonly level: number }
+  | { readonly kind: "built"; readonly building: KindId; readonly count: number }
+  | { readonly kind: "homes"; readonly delta: number; readonly total: number }
+  | { readonly kind: "residents"; readonly delta: number; readonly total: number }
+  | { readonly kind: "cleared"; readonly count: number }
+  | { readonly kind: "relief"; readonly coins: number }
+  | { readonly kind: "goods"; readonly good: GoodId; readonly delta: number }
+  | { readonly kind: "shrank"; readonly homes: number; readonly buildings: number; readonly total: number; readonly vitality: number }
+  | { readonly kind: "regrew"; readonly homes: number; readonly total: number; readonly vitality: number }
+  | {
+      readonly kind: "tended"
+      readonly items: ReadonlyArray<TendItem>
+      /** Points the session drew from the purse. */
+      readonly points: number
+      /** Park cells laid, road cells paved, and homes that rose a tier during the session. */
+      readonly parks: number
+      readonly paving: number
+      readonly risen: number
+      /** Markers the official did not notice. */
+      readonly missed: number
+      /** Homes and buildings put back up after a disaster. */
+      readonly rebuilt: number
+    }
+  | {
+      readonly kind: "disaster"
+      readonly disaster: Disaster
+      /** How hard it hit, 0 → 1 (after any preparation). */
+      readonly severity: number
+      /** The official had prepared (a foresighted temperament): the harm was smaller. */
+      readonly prepared: boolean
+      /** Homes and buildings lost, homes and buildings damaged, fields whose crops were lost (counts). */
+      readonly lost: number
+      readonly damaged: number
+      readonly crops: number
+      readonly sky: Sky
+      readonly typhoon: boolean
+      /** The calendar day it struck. */
+      readonly day: number
+    }
+
+export interface AdvanceOutput {
+  readonly save: string
+  readonly tier: TierIndex
+  readonly name: string
+  readonly growthMinutes: number
+  /** Game minutes of rebuilding still owed. */
+  readonly rebuildMinutes: number
+  /** Nothing owed: the town is where its points and its upkeep say it should be. */
+  readonly done: boolean
+  /** Points drawn from the purse in this call (growth and council). */
+  readonly spent: number
+  /** Game minutes of rebuilding still owed for what disasters brought down. */
+  readonly repairMinutes: number
+  /** The day whose weather the town has now had (the input's day), or null without one. */
+  readonly weatherDay: number | null
+  /** The official in office: its temperament and term (null without a day). */
+  readonly official: { readonly temperament: TemperamentId; readonly term: number } | null
+  readonly summary: Summary
+  readonly events: ReadonlyArray<TownEvent>
+}
+
+const residentsOf = (w: World) => (w.census.settlers ?? 0) + (w.census.citizens ?? 0)
+
+/** A save file as Inkline writes one, so the viewer and future upgrades read it as any save. */
+const fileOf = (town: Headless, title: string, savedAt: number): string =>
+  JSON.stringify({ format: SAVE_FORMAT, version: SAVE_VERSION, slot: "manual", savedAt, title, world: town.snapshot() })
+
+const found = (seed: number, rules: Rules): Headless => headless({ ...CHARTER, seed }, { rules })
+
+const open = (text: string, rules: Rules): Headless => {
+  const file = JSON.parse(text) as { format?: unknown; version?: unknown; world?: Snapshot }
+  if (file.format !== SAVE_FORMAT || file.version !== SAVE_VERSION || !file.world) throw new Error(`Not a town this engine can open (format ${String(file.format)}, version ${String(file.version)})`)
+  const charter = file.world.resources["Town/Charter"] as CharterValue
+  const town = headless({ size: charter.size, term: charter.term, land: charter.land, seed: charter.seed }, { rules })
+  town.restore(file.world)
+  return town
+}
+
+/** The town hall's entity in a snapshot. */
+const hallOf = (s: Snapshot) => {
+  const hall = s.entities.find((e) => e.components["Town/TownHall"] !== undefined)
+  if (!hall) throw new Error("A town without a town hall")
+  return hall
+}
+
+/** The official governs for about `minutes` of game time (building nothing new in council); returns the minutes it did. */
+const govern = (town: Headless, rules: Rules, homesCap: number, minutes: number, build = true, watches = true): number => {
+  const { decide } = createMayor({ rules, homesCap, build, watches })
+  const steps = Math.max(1, Math.ceil((minutes * 60) / DECIDE_SECONDS - 1e-9))
+  for (let i = 0; i < steps; i++) {
+    const snapshot = town.snapshot()
+    const edits: Array<Edit> = [...decide(read(snapshot))]
+    if (snapshot.resources["Town/Fate"].state === "over") edits.push({ type: "nextTerm" })
+    town.edit(...edits)
+    town.run(DECIDE_SECONDS)
+  }
+  return (steps * DECIDE_SECONDS) / 60
+}
+
+/** An empty granary: every workplace stops (no food made or carried, nothing built) and nothing is bought. */
+const halt = (town: Headless) => {
+  const w = read(town.snapshot())
+  const edits: Array<Edit> = []
+  for (const b of w.buildings) if (!b.site && b.kind !== "townhall" && b.status !== "paused") edits.push({ type: "pause", cell: { x: b.tile.x, y: b.tile.y }, on: true })
+  for (const g of w.policy.buys) edits.push({ type: "trade", good: g, mode: "none" })
+  if (edits.length > 0) {
+    town.edit(...edits)
+    town.run(1)
+  }
+}
+
+/** Fed again: every workplace reopens (the official decides from there). */
+const reopen = (town: Headless) => {
+  const w = read(town.snapshot())
+  const edits: Array<Edit> = w.buildings.filter((b) => b.status === "paused").map((b) => ({ type: "pause", cell: { x: b.tile.x, y: b.tile.y }, on: false }))
+  if (edits.length > 0) {
+    town.edit(...edits)
+    town.run(1)
+  }
+}
+
+/**
+ * Relief for a town fed again after hunger, once: its treasury and the town hall's store topped up
+ * to what a new town on its land starts with (more for a higher tier), so the official can always
+ * rebuild. A floor, not a gift on top: a town above it gets nothing. The same floor funds growth the
+ * customer's use has earned (`grow`), without a journal line: what a town builds follows how much
+ * its customer uses AG, never the game's own purse.
+ */
+const relieve = (town: Headless, tier: TierIndex): Array<TownEvent> => {
+  const start = lands[CHARTER.land]
+  const scale = 1 + tier
+  let coins = 0
+  town.change((s) => {
+    const treasury = s.resources["Town/Treasury"] as { coins: number }
+    const floor = start.coins * scale
+    if (treasury.coins < floor) {
+      coins = floor - treasury.coins
+      treasury.coins = floor
+    }
+    const inventory = hallOf(s).components["Town/Inventory"] as { stock: Record<GoodId, number>; cap: number }
+    for (const g of goodIds) {
+      const want = Math.min(inventory.cap, (start.stock[g] ?? 0) * scale)
+      if ((inventory.stock[g] ?? 0) < want) inventory.stock[g] = want
+    }
+  })
+  return coins > 0 ? [{ kind: "relief", coins }] : []
+}
+
+interface Purse {
+  left: number
+  spent: number
+}
+
+/**
+ * The official draws on the purse: the town's coins topped up to its working floor (what a new town
+ * on its land starts with, more for a higher tier, times `scale`: a thrifty official keeps less in
+ * hand, a showy one more), and when the purse allows, its store topped up to the same start at
+ * traders' prices. Never past what the purse holds; returns the points drawn.
+ */
+const fund = (town: Headless, tier: TierIndex, purse: Purse, scale = 1): number => {
+  const start = lands[CHARTER.land]
+  const level = 1 + tier
+  let drawn = 0
+  town.change((s) => {
+    const treasury = s.resources["Town/Treasury"] as { coins: number }
+    const coinsShort = Math.max(0, start.coins * level * scale - treasury.coins)
+    const coinsPoints = Math.min(purse.left, coinsShort / COINS_PER_POINT)
+    if (coinsPoints > 0) {
+      treasury.coins += Math.floor(coinsPoints * COINS_PER_POINT)
+      purse.left -= coinsPoints
+      drawn += coinsPoints
+    }
+    const inventory = hallOf(s).components["Town/Inventory"] as { stock: Record<GoodId, number>; cap: number }
+    const short = goodIds.map((g) => [g, Math.max(0, Math.min(inventory.cap, (start.stock[g] ?? 0) * level) - (inventory.stock[g] ?? 0))] as const).filter(([, n]) => n > 0)
+    const cost = short.reduce((sum, [g, n]) => sum + n * goods[g].price, 0) / COINS_PER_POINT
+    if (cost > 0 && cost <= purse.left) {
+      for (const [g, n] of short) inventory.stock[g] = (inventory.stock[g] ?? 0) + n
+      purse.left -= cost
+      drawn += cost
+    }
+  })
+  purse.spent += drawn
+  return drawn
+}
+
+const cellOf = (b: World["buildings"][number]) => `${b.tile.x},${b.tile.y}`
+
+interface Tended {
+  readonly items: Array<Omit<TendItem, "fixed"> & { readonly cell: string }>
+  /** Markers the official did not notice. */
+  readonly missed: number
+}
+
+/**
+ * A council session's remedies, building by building, for what its "!" says: works stopped are
+ * reopened; a workshop waiting on its input buys it, and a market or town hall with nothing to hand
+ * out buys fish; what piles up is sold; a gatherer with nothing left in reach, or a workplace nobody
+ * can staff, is closed when another of its kind is at work. What cannot be helped yet (workers the
+ * homes cap leaves short, a road it cannot reach) is noted as waiting. Homes and buildings a storm or
+ * a flood wore below the mending line are repaired with planks from the stores (bought when short).
+ *
+ * The official's temperament decides what it notices (`noticeChance`: the rest are `missed`) and how
+ * often a remedy goes wrong (`slipChance`, see `Slip`).
+ */
+const tend = (town: Headless, t: Temperament, next: () => number, rules: Rules): Tended => {
+  const snap = town.snapshot()
+  const w = read(snap)
+  const edits: Array<Edit> = []
+  const items: Array<Omit<TendItem, "fixed"> & { readonly cell: string }> = []
+  let missed = 0
+  const working = (k: KindId) => w.buildings.some((b) => b.kind === k && !b.site && b.status === "working")
+  const trading = (g: GoodId) => edits.some((e) => e.type === "trade" && e.good === g)
+  const buy = (g: GoodId) => {
+    if (!w.policy.buys.includes(g) && !trading(g)) edits.push({ type: "trade", good: g, mode: "buy" })
+  }
+  const sell = (g: GoodId) => {
+    if (!w.policy.sells.includes(g) && !w.policy.buys.includes(g) && !trading(g)) edits.push({ type: "trade", good: g, mode: "sell" })
+  }
+  const noticed = () => {
+    if (next() < noticeChance(t)) return true
+    missed++
+    return false
+  }
+  const slips = () => next() < slipChance(t)
+  const oneOf = <T>(list: ReadonlyArray<T>): T | undefined => list[Math.floor(next() * list.length)]
+  /** Goods some workshop in town works up: selling one of them is a mistake. */
+  const needed = [...new Set(w.buildings.filter((b) => !b.site).map((b) => kinds[b.kind].recipe?.input).filter((g): g is GoodId => typeof g === "string"))]
+  for (const b of w.buildings) {
+    if (b.site || !PROBLEM_STATUSES.has(b.status)) continue
+    if (!noticed()) continue
+    const kind = kinds[b.kind]
+    const cell = { x: b.tile.x, y: b.tile.y }
+    const note = (problem: TendProblem, action: TendAction, good?: GoodId, slip?: Slip) =>
+      items.push({ building: b.kind, problem, action, ...(good ? { good } : {}), ...(slip ? { slip } : {}), cell: cellOf(b) })
+    /** Instead of closing this one, the official stops another of its kind that was working. */
+    const pauseOther = () => {
+      const other = oneOf(w.buildings.filter((o) => o.kind === b.kind && !o.site && o.status === "working"))
+      if (other) edits.push({ type: "pause", cell: { x: other.tile.x, y: other.tile.y }, on: true })
+    }
+    const buying = (g: GoodId) => {
+      if (slips()) {
+        const wrong = oneOf(goodIds.filter((x) => x !== g && !needed.includes(x) && !w.policy.buys.includes(x)))
+        if (wrong) buy(wrong)
+        note("noInput", "buy", g, "wrongGood")
+      } else {
+        buy(g)
+        note("noInput", "buy", g)
+      }
+    }
+    if (b.status === "paused") {
+      if (slips()) note("stopped", "reopen", undefined, "forgot")
+      else {
+        edits.push({ type: "pause", cell, on: false })
+        note("stopped", "reopen")
+      }
+    } else if (b.status === "blocked") {
+      const g = kind.recipe?.output
+      if (g) {
+        sell(g)
+        const other = oneOf(needed.filter((n) => n !== g))
+        if (other && slips()) {
+          sell(other)
+          note("surplus", "sell", g, "soldShort")
+        } else note("surplus", "sell", g)
+      } else note("surplus", "wait")
+    } else if (b.status === "starved") {
+      const input = kind.recipe?.input ?? null
+      if (input) buying(input)
+      else if (kind.service?.service === "goods") buying("fish")
+      else if (kind.service?.service === "repair") buying("planks")
+      else if (kind.gathers && (kind.gathers.source === "field" || kind.gathers.source === "water" || (kind.gathers.source === "tree" && w.buildings.some((f) => f.kind === "forester" && !f.site && Math.abs(f.tile.x - b.tile.x) <= 5 && Math.abs(f.tile.y - b.tile.y) <= 5)))) {
+        // Crops, fish and planted trees come back by themselves.
+        note("growing", "wait")
+      } else if (kind.gathers && b.kind !== "townhall" && working(b.kind)) {
+        if (slips()) {
+          pauseOther()
+          note("depleted", "close", undefined, "pausedWorking")
+        } else {
+          edits.push({ type: "remove", cell })
+          note("depleted", "close")
+        }
+      } else note(kind.gathers ? "depleted" : "noInput", "wait")
+    } else if (b.status === "unstaffed") {
+      if (b.kind !== "townhall" && working(b.kind)) {
+        if (slips()) {
+          pauseOther()
+          note("unstaffed", "merge", undefined, "pausedWorking")
+        } else {
+          edits.push({ type: "remove", cell })
+          note("unstaffed", "merge")
+        }
+      } else note("unstaffed", "wait")
+    } else note("unconnected", "wait")
+  }
+  // Repairs: what a storm or a flood wore below the mending line.
+  let planks = w.stock.planks ?? 0
+  const mended = new Set<number>()
+  for (const e of snap.entities) {
+    const c = e.components
+    if (!standing(c) || c["Town/TownHall"] !== undefined) continue
+    const house = c["Town/House"] !== undefined
+    const b = c["Town/Building"] as { kind: KindId } | undefined
+    if ((!house && !b) || (c["Town/Condition"] as { value: number }).value >= rules.condition.mend) continue
+    if (!noticed()) continue
+    const tile = c["Town/Tile"] as Tile
+    const building: KindId | "home" = house ? "home" : b!.kind
+    const cell = `${tile.x},${tile.y}`
+    if (slips()) items.push({ building, problem: "damaged", action: "repair", slip: "forgot", cell })
+    else if (planks >= REPAIR_PLANKS) {
+      planks -= REPAIR_PLANKS
+      mended.add(e.id)
+      items.push({ building, problem: "damaged", action: "repair", cell })
+    } else {
+      buy("planks")
+      items.push({ building, problem: "damaged", action: "wait", good: "planks", cell })
+    }
+  }
+  if (mended.size > 0)
+    town.change((sn) => {
+      let owed = mended.size * REPAIR_PLANKS
+      for (const e of sn.entities) {
+        if (mended.has(e.id)) e.components["Town/Condition"] = { value: CONDITION_MAX }
+        const inv = e.components["Town/Inventory"] as { stock: Record<GoodId, number> } | undefined
+        if (owed > 0 && e.components["Town/Storage"] !== undefined && inv && (inv.stock.planks ?? 0) > 0) {
+          const n = Math.min(owed, inv.stock.planks)
+          inv.stock.planks -= n
+          owed -= n
+        }
+      }
+    })
+  if (edits.length > 0) {
+    town.edit(...edits)
+    town.run(1)
+  }
+  return { items, missed }
+}
+
+/** Goods from or to neighbours, into or out of the town hall's shelves (never below empty or above full). */
+const exchange = (town: Headless, goods: Partial<Record<GoodId, number>>): Array<TownEvent> => {
+  const events: Array<TownEvent> = []
+  town.change((s) => {
+    const inventory = hallOf(s).components["Town/Inventory"] as { stock: Record<GoodId, number>; cap: number }
+    for (const g of goodIds) {
+      const delta = Math.trunc(goods[g] ?? 0)
+      if (delta === 0) continue
+      const was = inventory.stock[g] ?? 0
+      const now = Math.max(0, Math.min(inventory.cap, was + delta))
+      inventory.stock[g] = now
+      if (now !== was) events.push({ kind: "goods", good: g, delta: now - was })
+    }
+  })
+  return events
+}
+
+/**
+ * The tier's rank and seat of government. The game never raises its own rank (see `rules.ts`), so
+ * the rank is set here; the seat is raised as a player would, with its materials and coins granted
+ * by the crown so it cannot stall. Returns whether a raising is under way.
+ */
+const seat = (town: Headless, tier: TierIndex): boolean => {
+  const want = tiers[tier]!
+  let raising = false
+  town.change((s) => {
+    const fate = s.resources["Town/Fate"] as { rank: number }
+    if (fate.rank < want.rank) fate.rank = want.rank
+  })
+  const s = town.snapshot()
+  const hall = hallOf(s)
+  const level = (hall.components["Town/Upgraded"] as { level: number } | undefined)?.level ?? 0
+  if (hall.components["Town/Works"] !== undefined) return true
+  if (level >= want.hall) return false
+  const up = level === 0 ? kinds.townhall.upgrade : kinds.townhall.upgrade?.next
+  if (!up) return false
+  town.change((snap) => {
+    const h = hallOf(snap)
+    const inventory = h.components["Town/Inventory"] as { stock: Record<GoodId, number>; cap: number }
+    for (const [g, n] of Object.entries(up.cost.materials) as Array<[GoodId, number]>) inventory.stock[g] = Math.min(inventory.cap, Math.max(inventory.stock[g] ?? 0, n))
+    const treasury = snap.resources["Town/Treasury"] as { coins: number }
+    treasury.coins += up.cost.coins
+  })
+  const tile = hall.components["Town/Tile"] as { x: number; y: number }
+  town.edit({ type: "upgrade", cell: { x: tile.x, y: tile.y } })
+  town.run(1)
+  raising = town.snapshot().entities.some((e) => e.components["Town/TownHall"] !== undefined && e.components["Town/Works"] !== undefined)
+  return raising
+}
+
+/** Whether the town hall is being raised to its next seat right now. */
+const townHallRaising = (s: Snapshot): boolean =>
+  s.entities.some((e) => e.components["Town/TownHall"] !== undefined && e.components["Town/Works"] !== undefined)
+
+type Entity = Snapshot["entities"][number]
+interface Tile { readonly x: number; readonly y: number; readonly size: number }
+
+/** A home or building wear can bring down: standing, not a site, not being raised, not burning. */
+const standing = (c: Entity["components"]) =>
+  c["Town/Tile"] !== undefined && c["Town/Condition"] !== undefined && c["Town/Site"] === undefined && c["Town/Rising"] === undefined && c["Town/Burning"] === undefined
+
+/** Homes, standing or not (a site counts: the official will finish it), as the official counts them. */
+const homesIn = (s: Snapshot) => s.entities.filter((e) => e.components["Town/House"] !== undefined && e.components["Town/Tile"] !== undefined)
+
+/** A number in [0, 1) from the seed and the game step: the engine's only chance, fixed by its input. */
+const noise = (seed: number, tick: number) => (Math.imul(seed | 0, 0x9e3779b1) ^ Math.imul(tick | 0, 0x85ebca6b)) >>> 0
+
+interface Fallen {
+  readonly town: Headless
+  readonly homes: number
+  readonly buildings: number
+  /** The share of the town's standing homes and buildings that fell. */
+  readonly share: number
+}
+
+/**
+ * Upkeep the granary could not pay is paid in homes. The homes farthest from the town hall fall
+ * into ruin first (a home site out there is given up before any home falls), and the town's other
+ * buildings with them in proportion, the farthest first; the town hall never falls. They fall as an
+ * unmended building does in the game: one step of wear under rules where wear comes every step,
+ * with them at their last point of condition and everything else held where it was.
+ */
+const shrink = (town: Headless, cap: number, seed: number, title: string, rules: Rules): Fallen => {
+  const before = town.snapshot()
+  const hall = hallOf(before).components["Town/Tile"] as Tile
+  const cx = hall.x + hall.size / 2
+  const cy = hall.y + hall.size / 2
+  const distance = (e: Entity) => {
+    const t = e.components["Town/Tile"] as Tile
+    return Math.hypot(t.x + t.size / 2 - cx, t.y + t.size / 2 - cy)
+  }
+  const farthestFirst = (a: Entity, b: Entity) => distance(b) - distance(a) || b.id - a.id
+  let excess = homesIn(before).length - cap
+  if (excess <= 0) return { town, homes: 0, buildings: 0, share: 0 }
+
+  const sites = homesIn(before).filter((e) => e.components["Town/Site"] !== undefined).sort(farthestFirst).slice(0, excess)
+  if (sites.length > 0) {
+    town.edit(...sites.map((e) => ({ type: "remove", cell: { x: (e.components["Town/Tile"] as Tile).x, y: (e.components["Town/Tile"] as Tile).y } }) as const))
+    town.run(1)
+  }
+  const s = town.snapshot()
+  excess = homesIn(s).length - cap
+  const homes = homesIn(s).filter((e) => standing(e.components)).sort(farthestFirst)
+  const works = s.entities
+    .filter((e) => e.components["Town/Building"] !== undefined && (e.components["Town/Building"] as { kind: KindId }).kind !== "townhall" && standing(e.components))
+    .sort(farthestFirst)
+  const falling = homes.slice(0, Math.max(0, Math.min(excess, homes.length)))
+  if (falling.length === 0) return { town, homes: 0, buildings: 0, share: 0 }
+  const expected = (works.length * falling.length) / homes.length
+  const tick = (s.resources["Town/Time"] as { step: number }).step
+  const buildings = Math.min(works.length, Math.floor(expected) + (noise(seed, tick) / 2 ** 32 < expected % 1 ? 1 : 0))
+  const doomed = new Set([...falling, ...works.slice(0, buildings)].map((e) => e.id))
+  return { town: collapse(town, doomed, title, rules), homes: falling.length, buildings, share: (falling.length + buildings) / (homes.length + works.length) }
+}
+
+/**
+ * Brings down the given homes and buildings as an unmended building falls in the game: one step of
+ * wear under rules where wear comes every step, with them at their last point of condition and
+ * everything else held where it was. Then a second for the town to settle: walkers and fields whose
+ * building fell go with it.
+ */
+const collapse = (town: Headless, doomed: ReadonlySet<number>, title: string, rules: Rules): Headless => {
+  if (doomed.size === 0) return town
+  const worn = open(fileOf(town, title, 0), collapseRules())
+  worn.change((snap) => {
+    for (const e of snap.entities) {
+      if (!standing(e.components)) continue
+      const value = (e.components["Town/Condition"] as { value: number }).value
+      e.components["Town/Condition"] = { value: doomed.has(e.id) ? 1 : value + 1 }
+    }
+  })
+  worn.run(step.dt)
+  const after = open(fileOf(worn, title, 0), rules)
+  after.run(1)
+  return after
+}
+
+/** Homes and buildings standing (not the town hall): what a disaster can bring down. */
+const struckable = (s: Snapshot) =>
+  s.entities.filter((e) => standing(e.components) && e.components["Town/TownHall"] === undefined && (e.components["Town/House"] !== undefined || e.components["Town/Building"] !== undefined))
+
+const burning = (town: Headless) => town.snapshot().entities.some((e) => e.components["Town/Burning"] !== undefined)
+
+interface Struck {
+  readonly town: Headless
+  readonly lost: number
+  readonly damaged: number
+  readonly crops: number
+}
+
+/**
+ * A disaster strikes, at `severity` (already softened by the official's preparation):
+ * - a fire is lit in one home or building (wooden cottages and hot workshops most often; a second
+ *   close by when it is severe) and burns as the game's fires do: a fire watch's crews put it out,
+ *   or it burns down and may catch its neighbours;
+ * - a storm wears down a few homes and buildings (more in a typhoon); worn to nothing, they fall;
+ * - a flood drowns the crops of fields near water and wears down buildings at the water's edge;
+ * - frost or pests kill the crops of a share of the fields (they are planted again).
+ * Then the town lives through a game minute (and until no fire burns), without the official.
+ */
+const strike = (town: Headless, s: Strike, w: Weather, severity: number, seed: number, title: string, rules: Rules): Struck => {
+  const next = draws(PURPOSE.strike, seed, w.day)
+  const snap = town.snapshot()
+  const targets = struckable(snap)
+  const tileOf = (e: Entity) => e.components["Town/Tile"] as Tile
+  const waters = snap.entities.filter((e) => e.components["Town/Water"] !== undefined && e.components["Town/Tile"] !== undefined).map(tileOf)
+  const fields = snap.entities.filter((e) => e.components["Town/Field"] !== undefined && e.components["Town/Tile"] !== undefined)
+  const within = (t: Tile, x: number, y: number, r: number) => x >= t.x - r && x <= t.x + t.size - 1 + r && y >= t.y - r && y <= t.y + t.size - 1 + r
+  const nearWater = (t: Tile, r: number) => waters.some((c) => within(t, c.x, c.y, r))
+  const shuffled = <T>(list: ReadonlyArray<T>) => list.map((e) => [next(), e] as const).sort((a, b) => a[0] - b[0]).map(([, e]) => e)
+  const conditionOf = (e: Entity) => (e.components["Town/Condition"] as { value: number }).value
+  const ignite: Array<number> = []
+  const worn = new Map<number, number>()
+  const doomed = new Set<number>()
+  const drowned = new Set<number>()
+  const hurt = (e: Entity, harm: number) => {
+    const value = conditionOf(e) - Math.round(harm)
+    if (value <= 0) doomed.add(e.id)
+    else worn.set(e.id, value)
+  }
+  switch (s.disaster) {
+    case "fire": {
+      const weight = (e: Entity) => {
+        const h = e.components["Town/House"] as { tier: number } | undefined
+        if (h) return h.tier <= 1 ? 3 : 1
+        return kinds[(e.components["Town/Building"] as { kind: KindId }).kind].hot ? 3 : 1
+      }
+      const total = targets.reduce((n, e) => n + weight(e), 0)
+      let r = next() * total
+      const first = targets.find((e) => (r -= weight(e)) < 0)
+      if (first) {
+        ignite.push(first.id)
+        const at = tileOf(first)
+        const close = targets.filter((e) => e.id !== first.id && within(tileOf(e), at.x, at.y, 2))
+        if (severity > 0.8 && close.length > 0) ignite.push(close[Math.floor(next() * close.length)]!.id)
+      }
+      break
+    }
+    case "storm": {
+      const k = Math.min(targets.length, 1 + Math.floor(severity * (w.typhoon ? 5 : 2.5)))
+      for (const e of shuffled(targets).slice(0, k)) hurt(e, (250 + 450 * severity) * (0.7 + 0.3 * next()))
+      break
+    }
+    case "flood": {
+      for (const f of fields) if (nearWater(tileOf(f), 2) && next() < severity) drowned.add(f.id)
+      const low = targets.filter((e) => nearWater(tileOf(e), 1))
+      for (const e of shuffled(low).slice(0, Math.min(low.length, Math.floor(severity * 3)))) hurt(e, (200 + 300 * severity) * (0.7 + 0.3 * next()))
+      break
+    }
+    case "frost":
+      for (const f of fields) if (next() < 0.4 + 0.6 * severity) drowned.add(f.id)
+      break
+    case "pests":
+      for (const f of fields) if (next() < 0.2 + 0.5 * severity) drowned.add(f.id)
+      break
+  }
+  // Only fields with a crop on them lose one.
+  const crops = fields.filter((f) => drowned.has(f.id) && (f.components["Town/Field"] as { growth: number }).growth > 0).length
+  if (ignite.length > 0 || worn.size > 0 || drowned.size > 0)
+    town.change((sn) => {
+      for (const e of sn.entities) {
+        const risk = e.components["Town/Risk"] as { fire: number } | undefined
+        if (ignite.includes(e.id) && risk) e.components["Town/Risk"] = { ...risk, fire: RISK_MAX }
+        const value = worn.get(e.id)
+        if (value !== undefined) e.components["Town/Condition"] = { value }
+        if (drowned.has(e.id)) e.components["Town/Field"] = { growth: 0 }
+      }
+    })
+  const after = collapse(town, doomed, title, rules)
+  after.run(DISASTER_MINUTES * 60)
+  for (let extra = 0; extra < FIRE_SETTLE_MINUTES * 60 && burning(after); extra += 15) after.run(15)
+  const standingNow = struckable(after.snapshot())
+  const ids = new Set(standingNow.map((e) => e.id))
+  const damaged = standingNow.filter((e) => worn.has(e.id) && conditionOf(e) < rules.condition.mend).length
+  return { town: after, lost: targets.filter((e) => !ids.has(e.id)).length, damaged, crops }
+}
+
+export const summarize = (snapshot: Snapshot): Summary => {
+  const w = read(snapshot)
+  const standingBuildings = w.buildings.filter((b) => !b.site)
+  const counts: Partial<Record<KindId, number>> = {}
+  for (const b of standingBuildings) counts[b.kind] = (counts[b.kind] ?? 0) + 1
+  return {
+    homes: w.homes.filter((h) => !h.site).length,
+    residents: residentsOf(w),
+    settlers: w.census.settlers ?? 0,
+    citizens: w.census.citizens ?? 0,
+    burghers: w.census.burghers ?? 0,
+    buildings: standingBuildings.length,
+    kinds: counts,
+    ruins: w.ruins.length,
+    hall: w.hall,
+    rank: w.fate.rank,
+    coins: w.coins,
+    stock: w.stock,
+    paused: standingBuildings.filter((b) => b.status === "paused").length,
+    problems: standingBuildings.filter((b) => PROBLEM_STATUSES.has(b.status)).length,
+    damaged: struckable(snapshot).filter((e) => (e.components["Town/Condition"] as { value: number }).value < wear.mend).length,
+    minutes: Math.floor((w.tick - w.charter.founded) / 3600)
+  }
+}
+
+/** New buildings between two summaries (the town hall's raising is told as `seatRaised`). */
+const builtBetween = (before: Summary, after: Summary): Array<TownEvent> => {
+  const events: Array<TownEvent> = []
+  for (const [kind, n] of Object.entries(after.kinds) as Array<[KindId, number]>) {
+    if (kind === "townhall") continue
+    const more = n - (before.kinds[kind] ?? 0)
+    if (more > 0) events.push({ kind: "built", building: kind, count: more })
+  }
+  return events
+}
+
+const round4 = (v: number) => Math.round(v * 10_000) / 10_000
+
+export const advance = (input: AdvanceInput): AdvanceOutput => {
+  const hasDay = input.day !== undefined && Number.isFinite(input.day)
+  const day = hasDay ? Math.trunc(input.day!) : 0
+  const [ax, ay] = input.area ?? [0, 0]
+  const weather = hasDay ? weatherOn(day, ax, ay) : null
+  const fed = fedRules(weatherPatches(weather))
+  const tier = tierOf(input.points)
+  const term = hasDay ? termOf(input.seed, day) : 0
+  const official = hasDay ? temperamentOf(input.seed, tier.index, term) : IDEAL
+  const watches = keepsWatches(official)
+  const name = nameOf(input.seed, tier.index, input.stem)
+  const events: Array<TownEvent> = []
+  const founding = !input.save
+  let town = input.save ? open(input.save, fed) : found(input.seed, fed)
+  if (founding) events.push({ kind: "founded", name })
+  let budget = Math.max(0, input.budgetMinutes ?? DEFAULT_BUDGET_MINUTES)
+  let growth = Math.max(0, input.growthMinutes)
+  let rebuild = Math.max(0, input.rebuildMinutes ?? 0)
+  let repair = Math.max(0, input.repairMinutes ?? 0)
+  const target = Math.max(growth, minutesFor(input.points))
+  const earned = homesFor(input.points)
+  const kept = Math.min(earned, Math.max(0, input.keptHomes ?? earned))
+  const vitality = round4(input.vitality ?? (earned > 0 ? kept / earned : 1))
+  const cap = keptCap(kept)
+  const whole = vitality >= THRIVING_VITALITY
+  const hungry = input.hungry ?? false
+  const purse: Purse = { left: Math.max(0, input.purse ?? Number.POSITIVE_INFINITY), spent: 0 }
+  if (input.goods) events.push(...exchange(town, input.goods))
+  const start = summarize(town.snapshot())
+
+  // Fed again after a fall: the works reopen, relief arrives (once), and the official rebuilds with
+  // the minutes the fallen buildings stood for, a minute at a time while it is still adding homes
+  // upkeep keeps (once the town is whole again, the rest of them go on its other buildings).
+  if (!hungry) reopen(town)
+  if (!hungry && input.relief) events.push(...relieve(town, tier.index))
+  const homesNow = () => homesIn(town.snapshot()).length
+  let stalled = 0
+  const rebuilding = () => !hungry && rebuild > 1e-9 && ((homesNow() < cap && stalled < STALL_MINUTES) || whole)
+  if (rebuilding()) {
+    while (rebuilding() && budget > 1e-9) {
+      const was = homesNow()
+      const minutes = govern(town, fed, cap, Math.min(REBUILD_STEP_MINUTES, rebuild, budget), true, watches)
+      rebuild = Math.max(0, rebuild - minutes)
+      budget -= minutes
+      stalled = homesNow() > was ? 0 : stalled + minutes
+    }
+  }
+  const rebuilt = summarize(town.snapshot())
+  if (rebuilt.homes > start.homes) events.push({ kind: "regrew", homes: rebuilt.homes - start.homes, total: rebuilt.homes, vitality })
+
+  // Growth the points have earned and the town has not built yet. A town founded after its customer
+  // stopped is built to what they earned first, then falls to what upkeep keeps: it shows what they
+  // built, then its decline.
+  if (tier.rank > start.rank) events.push({ kind: "tierUp", tier: tier.index, name })
+  let raising = seat(town, tier.index)
+  const owed = target - growth
+  const wanted = Math.min(budget, Math.max(owed, raising ? RAISING_MINUTES : 0))
+  if (wanted > 0.01) {
+    // Growth the customer's use has earned is paid from the purse, so a broke treasury never stalls it.
+    fund(town, tier.index, purse)
+    const minutes = govern(town, fed, founding ? earned : cap, wanted, true, watches)
+    growth = Math.min(target, growth + minutes)
+    budget -= minutes
+    raising = raising && townHallRaising(town.snapshot())
+  } else if (owed > 0 && owed <= 0.01) {
+    // Less than one look by the official: counted as done.
+    growth = target
+  }
+  const grown = summarize(town.snapshot())
+  if (grown.hall > start.hall) events.push({ kind: "seatRaised", level: grown.hall })
+  events.push(...builtBetween(start, grown))
+  if (grown.homes !== rebuilt.homes) events.push({ kind: "homes", delta: grown.homes - rebuilt.homes, total: grown.homes })
+  if (grown.ruins < start.ruins) events.push({ kind: "cleared", count: start.ruins - grown.ruins })
+
+  // The weather's disasters: today's, and any the town has not had in the last few days. None while
+  // the granary is empty (the works stand idle) or on the day the town is founded.
+  if (weather && !hungry && !founding) {
+    const from = Math.max(day - CATCH_UP_DAYS + 1, Math.trunc(input.weatherFrom ?? day - 1) + 1)
+    for (let d = from; d <= day; d++) {
+      const w = d === day ? weather : weatherOn(d, ax, ay)
+      const hit = disasterOn(input.seed, w)
+      if (!hit) continue
+      const severity = round4(hit.severity * preparedFactor(official))
+      const struck = strike(town, hit, w, severity, input.seed, name, fed)
+      town = struck.town
+      if (struck.lost > 0) repair += Math.max(0.5, struck.lost * REBUILD_PER_LOSS)
+      events.push({ kind: "disaster", disaster: hit.disaster, severity, prepared: official.foresight >= 0.5, lost: struck.lost, damaged: struck.damaged, crops: struck.crops, sky: w.sky, typhoon: w.typhoon, day: d })
+    }
+  }
+
+  // A huddle (碰头会, a council session): the official tends what the "!" markers show, then governs a minute
+  // without building anything new (upgrades, parks, paving), then rebuilds what disasters brought
+  // down at its own pace. All of it is paid from the purse, less what the official keeps back.
+  if (input.council && !hungry) {
+    const drawnBefore = purse.spent
+    const session: Purse = { left: purse.left * (1 - reserveShare(official)), spent: 0 }
+    const inHand = official === IDEAL ? 1 : (1.25 - 0.5 * official.thrift) * (1 + 0.6 * official.vanity)
+    fund(town, tier.index, session, inHand)
+    const was = read(town.snapshot())
+    const levels = new Map(was.buildings.filter((b) => !b.site).map((b) => [cellOf(b), b.level]))
+    const tiersOf = (w: World) => new Map(w.homes.filter((h) => !h.site).map((h) => [`${h.tile.x},${h.tile.y}`, h.tier]))
+    const homeTiers = tiersOf(was)
+    const look = draws(PURPOSE.notice, input.seed, day, (town.snapshot().resources["Town/Time"] as { step: number }).step)
+    const { items: remedies, missed } = tend(town, official, look, fed)
+    govern(town, fed, cap, COUNCIL_MINUTES, false, watches)
+    let rebuilt = 0
+    if (repair > 1e-9 && budget > 1e-9) {
+      const minutes = Math.min(repair, rebuildPace(official), budget)
+      fund(town, tier.index, session, inHand)
+      const standingBefore = struckable(town.snapshot()).length
+      govern(town, fed, cap, minutes, true, watches)
+      rebuilt = Math.max(0, struckable(town.snapshot()).length - standingBefore)
+      repair = Math.max(0, repair - minutes)
+      budget -= minutes
+    }
+    purse.left -= session.spent
+    purse.spent += session.spent
+    const now = read(town.snapshot())
+    const statusAt = new Map(now.buildings.filter((b) => !b.site).map((b) => [cellOf(b), b.status]))
+    const items: Array<TendItem> = remedies.map(({ cell, ...item }) => {
+      const status = statusAt.get(cell)
+      const failed = item.slip === "forgot" || item.slip === "wrongGood" || item.slip === "pausedWorking"
+      // A repair mends at once, whatever else the building is waiting on.
+      if (item.problem === "damaged") return { ...item, fixed: item.action === "repair" && !failed }
+      return { ...item, fixed: item.action !== "wait" && !failed && (status === undefined || !PROBLEM_STATUSES.has(status)) }
+    })
+    for (const b of now.buildings) if (!b.site && b.level > (levels.get(cellOf(b)) ?? b.level)) items.push({ building: b.kind, problem: "upgradeReady", action: "upgrade", fixed: true })
+    const parks = now.parks.size - was.parks.size
+    const paving = now.paved.size - was.paved.size
+    let risen = 0
+    for (const [cell, tierNow] of tiersOf(now)) if (tierNow > (homeTiers.get(cell) ?? tierNow)) risen++
+    if (items.length > 0 || parks > 0 || paving > 0 || risen > 0 || missed > 0 || rebuilt > 0)
+      events.push({ kind: "tended", items, points: round4(purse.spent - drawnBefore), parks: Math.max(0, parks), paving: Math.max(0, paving), risen, missed, rebuilt })
+  }
+
+  // Upkeep not paid: homes beyond what it keeps fall, and the minutes they stood for are owed back.
+  const fallen = shrink(town, cap, input.seed, name, fed)
+  town = fallen.town
+  if (fallen.homes > 0) {
+    rebuild += Math.max(0, growth - rebuild) * fallen.share
+    events.push({ kind: "shrank", homes: fallen.homes, buildings: fallen.buildings, total: summarize(town.snapshot()).homes, vitality })
+  }
+
+  // An empty granary: the works stand idle until the customer is back.
+  if (hungry) halt(town)
+
+  const snapshot = town.snapshot()
+  const after = summarize(snapshot)
+  if (Math.abs(after.residents - start.residents) >= 5) events.push({ kind: "residents", delta: after.residents - start.residents, total: after.residents })
+  // Done: the points' growth built and its seat standing; and when fed, rebuilding paused (the
+  // official has stopped adding homes, or the minutes owed for them are used up).
+  const done = growth >= minutesFor(input.points) - 1e-9 && !townHallRaising(snapshot) && after.hall >= tier.hall && !rebuilding()
+  const wish = createMayor({ rules: fed, homesCap: cap, build: false, watches }).upgradeWish(read(snapshot))
+  return {
+    save: fileOf(town, name, input.savedAt ?? 0),
+    tier: tier.index,
+    name,
+    growthMinutes: growth,
+    rebuildMinutes: rebuild,
+    done,
+    spent: round4(purse.spent),
+    repairMinutes: round4(repair),
+    weatherDay: hasDay ? day : null,
+    official: hasDay ? { temperament: official.id, term } : null,
+    summary: { ...after, wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
+    events
+  }
+}

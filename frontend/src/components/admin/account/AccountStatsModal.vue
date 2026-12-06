@@ -417,12 +417,7 @@
           </h3>
           <div class="h-64">
             <Line v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" />
-            <div
-              v-else
-              class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-            >
-              {{ t('admin.dashboard.noDataAvailable') }}
-            </div>
+            <EmptyState v-else shape="plot" :title="t('admin.dashboard.noDataAvailable')" />
           </div>
         </div>
 
@@ -443,13 +438,7 @@
       </template>
 
       <!-- No Data State -->
-      <div
-        v-else-if="!loading"
-        class="flex flex-col items-center justify-center py-12 text-gray-500 dark:text-gray-400"
-      >
-        <Icon name="chartBar" size="xl" class="mb-4 h-12 w-12" />
-        <p class="text-sm">{{ t('admin.accounts.stats.noData') }}</p>
-      </div>
+      <EmptyState v-else-if="!loading" shape="plot" :title="t('admin.accounts.stats.noData')" />
     </div>
 
     <template #footer>
@@ -466,6 +455,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { cnyCost, currencyRate } from '@/utils/currency'
 
 import { ref, watch, computed } from 'vue'

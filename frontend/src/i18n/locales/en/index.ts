@@ -14,6 +14,7 @@ import misc from './misc'
 import connections from './connections'
 import telegramBot from './telegramBot'
 import accountInsights from './accountInsights'
+import town from './town'
 
 export default {
   serviceNotices,
@@ -32,4 +33,5 @@ export default {
   ...connections,
   ...telegramBot,
   accountInsights,
+  town,
 }

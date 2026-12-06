@@ -18,14 +18,20 @@
       />
     </button>
 
-    <transition name="dropdown">
-      <div
-        v-if="isOpen"
-        class="absolute right-0 z-50 mt-1 w-32 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
-      >
+    <!-- FloatingMenu keeps the menu on screen, also inside the header's account menu and the landing page's wrapped nav -->
+    <FloatingMenu
+      v-model:open="isOpen"
+      :anchor="dropdownRef"
+      :width="128"
+      role="menu"
+      :label="currentLocale?.name"
+      class="overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
+    >
         <button
           v-for="locale in availableLocales"
           :key="locale.code"
+          role="menuitemradio"
+          :aria-checked="locale.code === currentLocaleCode"
           :disabled="switching"
           @click="selectLocale(locale.code)"
           class="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
@@ -37,8 +43,7 @@
           <span>{{ locale.name }}</span>
           <Icon v-if="locale.code === currentLocaleCode" name="check" size="sm" class="ml-auto text-primary-500" />
         </button>
-      </div>
-    </transition>
+    </FloatingMenu>
   </div>
 </template>
 
@@ -46,6 +51,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { setLocale, availableLocales } from '@/i18n'
 
 const { locale } = useI18n()
@@ -92,15 +98,3 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
-.dropdown-enter-active,
-.dropdown-leave-active {
-  transition: all 0.15s ease;
-}
-
-.dropdown-enter-from,
-.dropdown-leave-to {
-  opacity: 0;
-  transform: scale(0.95) translateY(-4px);
-}
-</style>

@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"github.com/Wei-Shaw/sub2api/internal/town"
 	"log"
 	"net/http"
 	"sync"
@@ -43,6 +44,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 		payment.ProviderSet,
 		middleware.ProviderSet,
 		handler.ProviderSet,
+		town.ProviderSet,
 
 		// Server layer ProviderSet
 		server.ProviderSet,
@@ -136,6 +138,7 @@ func provideCleanup(
 	pluginManager *service.PluginManager,
 	telegramBot *service.TelegramBotService,
 	glaudMedia *handler.GlaudMediaHandler,
+	townService *town.Service,
 ) func() {
 	workerCtx, stopWorker := context.WithCancel(context.Background())
 	workerDone := make(chan struct{})
@@ -384,6 +387,12 @@ func provideCleanup(
 			}},
 			{"TelegramBotService", func() error {
 				telegramBot.Stop()
+				return nil
+			}},
+			{"TownService", func() error {
+				if townService != nil {
+					townService.Stop()
+				}
 				return nil
 			}},
 			{"BackupService", func() error {

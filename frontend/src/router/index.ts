@@ -280,6 +280,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/town',
+    name: 'UsageTown',
+    component: () => import('@/views/user/TownView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Usage Town',
+      titleKey: 'town.title',
+      descriptionKey: 'town.description'
+    }
+  },
+  {
     path: '/telegram',
     name: 'Telegram',
     component: () => import('@/views/user/TelegramView.vue'),
