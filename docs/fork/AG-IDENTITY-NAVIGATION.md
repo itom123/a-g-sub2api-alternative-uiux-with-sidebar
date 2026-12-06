@@ -1034,3 +1034,64 @@ Verification (5 December, Windows, synthetic data; every heavy job through `safe
 | Test bench (recaptured and rebuilt; the account page now shows the town card, its picture inlined) | 51 of 51 checks |
 
 **Review.** The local review server serves a synthetic town: `1 Open NEW design - customer.cmd`, then 用量小镇. To switch scenario, open `/__town/village`, `/__town/famine` or `/__town/hamlet`. The viewer is copied from the engine's build into `after-dist/town-viewer/`.
+
+## 25. Menus that stay on screen, no version "i", and the release onto v0.2.27 (2026-12-06)
+
+Owner, through the release coordinator: phone "toggle views are blocked and cut on the edges", reproduced "not only in user pages throughout the toggles but also in other pages", with "local views, no login" and local sample data. For the rollout, "remove the sub2api version information mini icon 'i' on the admin top left bar altogether". The coordinator's audit (`artifacts/narrow-view-audit-20261206/UI-SESSION-HANDOVER.txt`) covered 48 routes and 216 layout cases.
+
+**What was wrong** (audit coordinates on the redesign build):
+- Column and filter menus were absolute panels (`right-0 w-48`) hung from a small toolbar button. At 390px, Users' columns opened at x = −36 and its filters at x = −87; Groups at −85; Subscriptions at −78. At 320px, API keys opened at −66. The start of every label was off screen, and no z-index could help.
+- The Users filter list (4 filters, 18 custom attributes) was 898px tall on an 844px screen, with no scroll of its own.
+- `Select` turned upward only when the other side held the whole list, and never shrank. A 358px list ran 83px below a 480px screen, also in the Create Group dialog.
+- The date picker, right-aligned from the tablet up, opened at x = −15 at 768px.
+
+**One placement for everything that opens from a control:**
+- `placeFloatingPanel` (`utils/floatingPanel.ts`) is pure geometry, used by `useFloatingPanel` (`composables/useFloatingPanel.ts`).
+  - The panel keeps 12px from each edge of the visual viewport, or the safe area where that is larger.
+  - It lines up with its trigger and moves inward rather than being squeezed. It opens below, above if only that fits, else on the roomier side, and its height is capped to the room there.
+  - Too short a band on both sides: it covers the trigger and stays on screen.
+- The composable writes the position straight to the panel's style. It places it on open, and again on scroll (any container), resize, rotation, visual-viewport changes (zoom, on-screen keyboard) and size changes of the trigger or the content. A trigger out of sight hides its panel.
+- `FloatingMenu.vue` teleports the menu to body. An outside press or Escape closes it, returning focus to the trigger; Escape never reaches a dialog around it. The menu stops click propagation, so the pages' own outside-click handlers keep it open while columns are ticked. Arrow keys, Home and End move through the items; Tab leaves where the menu was opened.
+- **Moved onto it:**
+  - the column menus of Users, Groups, Subscriptions, Usage (admin and customer) and API keys;
+  - the Users filter menu, and the users table's usage-sort and group-replace menus, which a table's scroll box used to clip;
+  - the Accounts auto-refresh menu, `AutoRefreshButton` and `LocaleSwitcher` (also inside the header's account menu).
+  - Toggles became `menuitemcheckbox` and `menuitemradio`, and triggers carry `aria-expanded`.
+- **`Select`** uses the composable directly, with at least its trigger's width (200px minimum). Its column layout keeps the search row while the options scroll, and its old positioning code is gone. **`DateRangePicker`** is teleported and placed from 641px up. On phones it stays `goblin.css`'s bottom sheet, now above the home indicator. Keyboard users land inside it and leave it with Tab.
+- **Left alone:**
+  - Accounts' tools menu already used the older helper with scroll and resize updates.
+  - Hover tooltips are pointer-only.
+  - Settings' tab strip scrolls sideways on purpose, as the audit asked.
+
+**Long data.** In the checks, a 70-character sample address made the users table's frozen email column wide enough to hide every scrolling column at 1024px: the frozen columns overlapped by 37px. The coordinator: keep the long fixture and fix reachability. In a table cell the address now stops at min(18rem, 33vw) with an ellipsis, and the full address is in its title. That leaves a 134px band between the frozen columns at 1024px. Phone cards keep the whole address.
+
+**The version "i".** It had already gone from the redesign's sidebar on 4 December. On the integrated tree it is confirmed absent: no `<VersionBadge` in the app, and no spacing or focus stop left under `AG_>`. The sidebar spec and a new fork-guard check hold it. `VersionBadge.vue` stays, unused, for upstream merges.
+
+**Onto v0.2.27 and the engine.**
+- The redesign and Town UI were moved off the design worktree, which stays untouched, into a fresh checkout of main `c75e71a7e` (v0.2.27, PR 54) with its own dependencies: main's vue-i18n 11.4.25 plus `@fontsource-variable/noto-sans-sc` 5.3.1, installed from the frozen lockfile.
+- 156 files main had not touched were copied. 33 files main had also changed were three-way merged against PR 52's base `0fa974b31`, all clean. So PR 53's discovery errors and key-read timeouts, and v0.2.27's account, risk-control, group and usage changes, are kept.
+- The branch was then fast-forwarded onto the engine's commits, ending at `b30446bc4`, so the release branch can fast-forward to the UI commits.
+- The engine's seven fork-guard invariants went in, with sixteen more for the menus, the long address and the badge.
+- `frontend/.eslintignore` skips the generated `public/town-viewer/`, so `pnpm lint --fix` can never rewrite the shipped viewer.
+
+**Town, final art** (engine `ag-town-7`):
+- All three phases of the period look, adopted on the real page: 16 renders (hamlet, village, town and city × light and dark × desktop and phone) are ready with no console errors, and the card keeps its picture.
+- The stage note now reads 这里的事务由…打理: 镇上 named one tier, and read wrongly for a village or a city.
+- The engine's fixtures, regenerated under `ag-town-7`, replace the test copies.
+- Optional, not blocking: the smaller workshops keep recoloured shapes, and park lawns stay pale at dusk.
+
+Verification (6 December, Windows, sample data only, no login; every heavy job through `safe_run.py`, no hardware-error events):
+
+| Check | Result |
+|---|---|
+| Frontend unit tests (vitest, all 468 files) | 3,894 passed. New: `floatingPanel.place.spec.ts` (10 geometry cases, the audit's Users, filter and short-select cases among them), `FloatingMenu.spec.ts` (5: body, look, outside press, Escape and focus, keys); `Select.spec.ts` placement rewritten (6) |
+| Type check, lint, production build | clean; lint 0 errors (one upstream warning); the build carries `fonts/NotoSansSC-LICENSE.txt` and `town-viewer/` with LICENSE and NOTICE |
+| Browser suite, full (phone and desktop projects) | 519 passed, 0 failed, 97 skipped: 77 are the phone project's copies of checks the desktop project sizes itself (floating menus 40, hover sweep 22, dashboard widths 10, WeChat dialog 5); 20 are `portal-controls`, which needs the local test server, and there passed 28 of 28 |
+| `e2e/floating-menus.spec.ts` | 40 of 40: eight toolbar menus × four theme and language pairs × six widths × three heights (also resized while open); selects at 360×480 and 360×640 and in the Create Group dialog; the date picker at seven sizes; the users table's sort and group menus. 611 measured panels, none past the 12px inset (the coordinator re-checked `geometry.jsonl`) |
+| Town renders with `ag-town-7` (hamlet, village, town, city × light, dark × desktop, phone) | 16 of 16 ready, no console errors, the card keeps its picture |
+| Glyph probe, all review pages (rest, hover, dropdowns; both themes; 1440 and 390px) | 0 findings in 140 cases (35 pages, `/town` among them); 3,140 controls hovered |
+| Spacing audit | 26 pages at 1440 and 390px: every font size, control, padding, icon and gap on the golden ladder; 0 outliers (the pre-redesign build had them); 0 wrapped labels |
+| Test bench (recaptured from the final build) | 51 of 51 scripted checks |
+| Fork guard (static) | 168 checks ok; 153 on the first commit alone |
+
+**Evidence.** `artifacts/ag-ui-release-20261206/`: `narrow-view/` (every measured box in `geometry.jsonl`, screenshots at the audit's sizes) and `town/` (the 16 renders, with pages, stages, cards and pictures). The review build `docs-local/redesign-review/after-dist` is built from the release tree; the previous one is kept as `after-dist-20261205`.

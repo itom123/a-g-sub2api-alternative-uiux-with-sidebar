@@ -15,6 +15,7 @@ async function chooseDraft() {
       'onUpdate:startDate': (startDate: string) => { void wrapper.setProps({ startDate }) },
       'onUpdate:endDate': (endDate: string) => { void wrapper.setProps({ endDate }) },
     },
+    global: { stubs: { Teleport: true } },
   })
   await wrapper.get('.date-picker-trigger').trigger('click')
   await wrapper.findAll('.date-picker-preset').find(node => node.text() === 'dates.last7Days')!.trigger('click')

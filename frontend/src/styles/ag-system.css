@@ -1822,3 +1822,21 @@ html.dark {
   .ag-town-actions { width: 100%; margin-left: 0; }
   :root body .ag-town-log > li:not(#ag) { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+
+/* ===================================================================== 22. Floating menus and pickers */
+/* Toolbar menus (FloatingMenu), selects and the date picker are teleported to body and placed by useFloatingPanel:
+   inside the visible screen with 12px to spare (or the safe area, where larger), on the side of their trigger that
+   has room, and never taller than that room. A panel is a column: a search row, header or footer keeps its place and
+   only the list scrolls, so the first and the last option can always be reached. No ancestor's overflow can cut it. */
+:root body .ag-floating-menu:not(#ag) { z-index: 100000020; display: flex; flex-direction: column; box-sizing: border-box; margin: 0; overflow: hidden; }
+:root body .ag-floating-menu-body:not(#ag) { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+/* Long labels (custom attributes, mixed-language names) wrap inside the menu rather than running past its edge. */
+:root body .ag-floating-menu-body :is(button, a, label) > span:not(#ag) { min-width: 0; overflow-wrap: anywhere; }
+:root body .ag-floating-menu-body :is(button, a, label) > svg:not(#ag) { flex: none; }
+/* The date picker scrolls as a whole when a short screen caps it; on phones it stays the bottom sheet (goblin.css). */
+:root body .date-picker-dropdown[data-side]:not(#ag) { z-index: 100000020; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* The users table freezes its email column. A long address must not take the table: in a table cell it stops at 18rem
+   (or a third of the screen) with an ellipsis and the full address in its title, so the scrolling columns between the
+   frozen email and actions columns stay visible and reachable (a 70-character address hid all of them at 1024px).
+   Phone cards are not tables and keep the whole address. */
+:root body td .ag-user-email:not(#ag) { display: inline-block; max-width: min(18rem, 33vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }

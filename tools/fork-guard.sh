@@ -149,6 +149,18 @@ require_text frontend/src/views/user/DashboardView.vue "<UserDashboardSpendExplo
 require_text frontend/src/components/keys/CcSwitchImportModal.vue 'class="ag-import-foot"' "an import failure stays in the dialog footer, above the button it disables"
 require_text frontend/src/components/keys/CcSwitchImportModal.vue "previewRole" "the import preview lists the Claude roles it hands over"
 if grep -qF '<VersionBadge' frontend/src/components/layout/AppSidebar.vue; then fail "the sidebar header carries no version badge or 'i' icon under the AG logo (owner, 6 December)"; else ok "the sidebar header carries no version badge or 'i' icon under the AG logo"; fi
+# Floating menus (narrow-view audit, 6 December): toolbar menus, selects and the date picker stay inside the visible
+# screen, capped to the room they open into, on every width and height.
+require_text frontend/src/composables/useFloatingPanel.ts "readViewportBounds(" "floating panels are placed inside the visual viewport, safe areas included"
+require_text frontend/src/components/common/Select.vue "useFloatingPanel(" "selects open inside the screen and scroll within it on short screens"
+require_text frontend/src/components/common/DateRangePicker.vue "useFloatingPanel(" "the date picker opens inside the screen from the tablet up"
+for view in frontend/src/views/admin/UsersView.vue frontend/src/views/admin/GroupsView.vue frontend/src/views/admin/SubscriptionsView.vue frontend/src/views/admin/UsageView.vue frontend/src/views/admin/AccountsView.vue frontend/src/views/user/KeysView.vue frontend/src/views/user/UsageView.vue frontend/src/components/common/AutoRefreshButton.vue frontend/src/components/common/LocaleSwitcher.vue; do
+	require_text "$view" "<FloatingMenu" "$(basename "$view" .vue): its toolbar menu is a FloatingMenu, never an absolute panel the screen edge can cut"
+done
+clipped_menus=$(grep -rlE 'absolute right-0[^"]*[[:space:]]mt-[0-9][^"]*[[:space:]]w-48([[:space:]]|")' frontend/src/views frontend/src/components/common 2>/dev/null | tr '\n' ' ')
+if [[ -n "$clipped_menus" ]]; then fail "no toolbar menu is an absolute right-0 w-48 panel again (they opened past the left edge on phones): $clipped_menus"; else ok "no toolbar menu is an absolute right-0 w-48 panel"; fi
+require_text frontend/e2e/floating-menus.spec.ts "expectOverlayInView" "the browser checks measure every open menu, list and picker against the screen"
+require_text frontend/src/styles/ag-system.css "td .ag-user-email" "a long address never lets the frozen email column cover the users table"
 # Usage Town engine and backend (engine session, 6 December; ag-town-7).
 require_text backend/internal/town/service.go 'os.Getenv("TOWN_ENABLED")' "the town is off unless TOWN_ENABLED=true"
 require_text backend/migrations/903_fork_usage_town.sql "CREATE TABLE IF NOT EXISTS town_relations" "migration 903 only adds town tables"
@@ -363,6 +375,9 @@ else
 		src/components/town/__tests__/TownRegionMap.spec.ts \
 		src/components/town/__tests__/TownCard.spec.ts \
 		src/views/user/__tests__/TownView.spec.ts \
+		src/utils/__tests__/floatingPanel.place.spec.ts \
+		src/components/common/__tests__/FloatingMenu.spec.ts \
+		src/components/common/__tests__/Select.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardBalanceWarning.layout.spec.ts); then
 		ok "frontend guard specs"
 	else

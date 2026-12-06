@@ -284,7 +284,7 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .date-picker-field, :root body .date-picker-input { min-width: 0; }
 :root body .date-picker-preset-active { background: var(--ag-ink) !important; color: var(--ag-paper) !important; border: 1px solid var(--ag-rule); }
 @media (max-width: 640px) {
-  :root body .date-picker-dropdown { position: fixed; top: auto; left: 16px; right: 16px; bottom: 16px; width: auto; max-height: calc(100dvh - 32px); overflow-y: auto; }
+  :root body .date-picker-dropdown { position: fixed; z-index: 100000020; top: auto; left: max(16px, env(safe-area-inset-left, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: auto; margin: 0; max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
   :root body .date-picker-custom { flex-direction: column; align-items: stretch; }
   :root body .date-picker-separator { display: none; }
 }

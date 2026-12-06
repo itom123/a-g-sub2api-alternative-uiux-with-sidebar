@@ -333,6 +333,18 @@ Zero radius everywhere: buttons, inputs, cards, badges, markers. Only spinners s
 - **Danger:** critical fill, only for the confirm step of destructive actions. Row-level delete icons stay ink.
 - **Refresh** (owner, 5 December: "redesign the refresh button"): one component, `components/common/RefreshButton.vue`, wherever a page reloads its own data (the account page and its plans card, the admin dashboard's chart toolbar, the ops toolbar). It is the word 刷新 with its icon and no frame. While loading, the icon turns and the word reads 刷新中; nothing fades. When the page refreshes itself, a 2px ink line under the word runs down to the next refresh, and the caption or status beside it keeps the seconds. It is disabled while loading only where a repeat would duplicate the load; the account page instead queues one more refresh. Hover takes the inset outline, except while disabled. Upstream list pages keep their own framed refresh buttons, which match the toolbars they sit in.
 
+### Menus and pickers
+Owner, 6 December: on phones, toggle menus were "blocked and cut on the edges". The column and filter menus were absolute panels pinned to the right edge of a small button. At 390px they opened at x = −36 to −87, cutting the start of every label; the users filter list ran 898px down an 844px screen. Selects ran below short screens, also inside dialogs, and the date picker opened at x = −15 on a tablet.
+- **One placement for every menu that opens from a control:** `useFloatingPanel` (`composables/useFloatingPanel.ts`), through `FloatingMenu` for toolbar menus (columns, filters, auto refresh, usage sort, a user's groups), and directly in `Select` and `DateRangePicker`.
+  - The panel is teleported to body, so no table or card can clip it. It keeps 12px from every edge of the visible screen, or the safe area where that is larger.
+  - Its right edge lines up with its trigger's (a select's left edge with its own), and it moves inward wherever that would cross an edge. It is never squeezed.
+  - It opens below when it fits, above when only that side fits, else on the roomier side. Its height is capped to that side's room, so a long list scrolls inside the menu while its search row stays in view, and the first and last item can always be reached.
+  - It is placed again while open: on scroll, resize, rotation, zoom and the on-screen keyboard (the visual viewport). A trigger scrolled out of sight takes its menu with it until it returns.
+- **Behaviour:** an outside press or Escape closes it, returning focus to the trigger; it stays open while columns are ticked. Arrow keys, Home and End move through the items; Tab leaves where the menu was opened. Toggles are `menuitemcheckbox` items and the trigger carries `aria-expanded`. Long labels wrap.
+- **The date picker** opens under its trigger from 641px up. On phones it is the bottom sheet, 16px from the edges, above the home indicator.
+- **Never** cure a cut menu with z-index or `overflow: hidden`. `e2e/floating-menus.spec.ts` measures every open menu, list and picker against the screen on both roles, in both languages and themes, at 320–1024px wide and 480–1000px high.
+- **Frozen table columns:** a frozen first column never covers the table. In the users table, a long address stops at 18rem (or a third of the screen) with an ellipsis, and the full address is in its title. A 70-character address had hidden every scrolling column at 1024px.
+
 ### Account page (用量与余额)
 - One control row on the page's golden columns: date range (61.8%, seven equal segments) beside auto refresh (38.2%, five equal segments with short labels), each in its own card; the manual refresh is the refresh button (Actions) in the refresh card's head, its line running down with the caption. Below 1280px the two cards stack; on phones the date range sits in rows of four.
 - Nothing on this page is taken away in a redesign; new analysis is added beside what is there (owner, 5 December).
@@ -437,6 +449,7 @@ The customer's own town, grown by the town engine from their use of AG, in a reg
 - Below 1024px the sidebar becomes a drawer with the same zone labels and markers; the header keeps the breadcrumb.
 - On windows shorter than 900px, inactive admin zones collapse to their label row; the active zone stays open.
 - Touch targets stay ≥ 40px; tab rows scroll sideways instead of wrapping.
+- Menus, selects and the date picker stay inside the visible screen at every width and height (see Menus and pickers). A wide table scrolls sideways, and its frozen columns leave room for the columns between them.
 
 ## Iteration guide
 

@@ -62,17 +62,27 @@
               @click="showColumnDropdown = !showColumnDropdown"
               class="btn btn-secondary px-2 md:px-3"
               :title="t('keys.columnSettings')"
+              data-testid="keys-column-toggle"
+              aria-haspopup="menu"
+              :aria-expanded="showColumnDropdown"
             >
               <Icon name="grid" size="sm" class="md:mr-1.5" />
               <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
             </button>
-            <div
-              v-if="showColumnDropdown"
-              class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+            <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
+            <FloatingMenu
+              v-model:open="showColumnDropdown"
+              :anchor="columnDropdownRef"
+              role="menu"
+              :label="t('keys.columnSettings')"
+              data-testid="keys-column-menu"
+              class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
             >
               <button
                 v-for="col in toggleableColumns"
                 :key="col.key"
+                role="menuitemcheckbox"
+                :aria-checked="isColumnVisible(col.key)"
                 @click="toggleColumn(col.key)"
                 class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
@@ -85,7 +95,7 @@
                   :stroke-width="2"
                 />
               </button>
-            </div>
+            </FloatingMenu>
           </div>
           <button @click="showCreateModal = true" class="btn btn-primary" data-testid="keys-create-btn">
             <Icon name="plus" size="md" class="mr-2" />
@@ -1207,6 +1217,7 @@ import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 import CcSwitchImportModal from '@/components/keys/CcSwitchImportModal.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {

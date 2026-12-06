@@ -419,6 +419,20 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   `e2e/service-delivery-layout.spec.ts`.
 - **Header without boxes:** `AppHeader.vue` (search unframed, one `ag-header-divider`, the cash as a two-line readout),
   `SubscriptionProgressMini.vue` (the plan as a two-line readout), `ag-system.css` §4.
+- **Menus and pickers that stay on screen** (owner, 6 December: toggle menus were blocked and cut at the edges on phones):
+  `composables/useFloatingPanel.ts` and `components/common/FloatingMenu.vue` (fork-owned), with `placeFloatingPanel`,
+  `readViewportBounds` and `readSafeAreaInsets` added to `utils/floatingPanel.ts`. Toolbar menus, selects and the date
+  picker are teleported to body, kept 12px inside the visual viewport (or the safe area), moved inward rather than
+  squeezed, opened on the side with room and capped to it, and placed again on scroll, resize, rotation and keyboard.
+  Hook points: the column and filter menus in `views/admin/{UsersView,GroupsView,SubscriptionsView,UsageView}.vue` and
+  `views/user/{KeysView,UsageView}.vue`, the users table's usage-sort and group-replace menus, `AccountsView.vue`'s auto
+  refresh, `AutoRefreshButton.vue`, `LocaleSwitcher.vue`, `Select.vue` (its own positioning code removed) and
+  `DateRangePicker.vue` (teleported; the phone bottom sheet in `goblin.css` stays, now safe-area aware). The users
+  table's frozen email column stops at 18rem (`ag-user-email`). `ag-system.css` §22. Tests:
+  `utils/__tests__/floatingPanel.place.spec.ts`, `components/common/__tests__/FloatingMenu.spec.ts`, `Select.spec.ts`
+  and `e2e/floating-menus.spec.ts` with `e2e/overlayGeometry.ts` (every open menu measured against the screen at
+  320–1024px wide and 480–1000px high, both roles, both languages, both themes). `frontend/.eslintignore` skips the
+  generated `public/town-viewer/`.
 - **No version badge:** `AppSidebar.vue` carries no `<VersionBadge>`, the Sub2API version "i" under `AG_>` (owner,
   4 December, and again 6 December). `VersionBadge.vue` stays in the tree unused, to keep upstream merges simple.
 - **Palette:** paper stays white and ink black (swapped in dark mode). The 1960s Showa palette (paletadecolores.org,

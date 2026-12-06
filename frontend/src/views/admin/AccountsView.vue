@@ -27,6 +27,7 @@
                   class="btn btn-secondary px-2 md:px-3"
                   :title="t('admin.accounts.autoRefresh')"
                   :aria-label="t('admin.accounts.autoRefresh')"
+                  aria-haspopup="menu"
                   :aria-expanded="showAutoRefreshDropdown"
                   data-testid="account-auto-refresh-toggle"
                 >
@@ -40,12 +41,20 @@
                     }}
                   </span>
                 </button>
-                <div
-                  v-if="showAutoRefreshDropdown"
-                  class="absolute right-0 z-50 mt-2 w-56 origin-top-right rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
+                <!-- FloatingMenu keeps the menu on screen wherever the toolbar wraps the button -->
+                <FloatingMenu
+                  v-model:open="showAutoRefreshDropdown"
+                  :anchor="autoRefreshDropdownRef"
+                  :width="224"
+                  role="menu"
+                  :label="t('admin.accounts.autoRefresh')"
+                  data-testid="account-auto-refresh-menu"
+                  class="rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
                 >
                   <div class="p-2">
                     <button
+                      role="menuitemcheckbox"
+                      :aria-checked="autoRefreshEnabled"
                       @click="setAutoRefreshEnabled(!autoRefreshEnabled)"
                       class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
                     >
@@ -56,6 +65,8 @@
                     <button
                       v-for="sec in autoRefreshIntervals"
                       :key="sec"
+                      role="menuitemradio"
+                      :aria-checked="autoRefreshIntervalSeconds === sec"
                       @click="setAutoRefreshInterval(sec)"
                       class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
                     >
@@ -63,7 +74,7 @@
                       <Icon v-if="autoRefreshIntervalSeconds === sec" name="check" size="sm" class="text-primary-500" />
                     </button>
                   </div>
-                </div>
+                </FloatingMenu>
               </div>
 
               <!-- More Tools Dropdown -->
@@ -561,6 +572,7 @@ import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { sanitizeUrl } from '@/utils/url'
 import { getFloatingPanelPosition } from '@/utils/floatingPanel'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { formatMultiplier } from '@/utils/formatters'
 import type { Account, AccountListItem, AccountPlatform, AccountSchedulerGroupScore, AccountType, AccountUsageInfo, Proxy as AccountProxy, AdminGroup, WindowStats, ClaudeModel, UpstreamBillingProbeSnapshot } from '@/types'
 
