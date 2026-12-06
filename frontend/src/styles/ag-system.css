@@ -739,6 +739,22 @@ html.dark {
 :root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']) > :has(input:not([type='checkbox']), .select-trigger, select):not(:has(.btn)):not(#ag) { flex: 1 1 auto; }
 :root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)):not(#ag) { display: flex !important; flex-wrap: wrap !important; flex: 1 1 100%; }
 :root body [data-ag-fit='fill'] .ag-table-actions:not(#ag) { order: -1; }
+/* Balanced grids in fill mode (useToolbarFit balanceGroups): one box width per group, rows as full as possible, a
+   shorter last row sharing its width. 'measure' lays boxes out at their content width for a moment to size the grid. */
+:root body [data-ag-fit] [data-ag-fit-grid='measure']:not(#ag):not(#ag-grid) { display: flex !important; flex-wrap: wrap !important; }
+:root body [data-ag-fit] [data-ag-fit-grid='measure'] > *:not(#ag):not(#ag-grid) { flex: none !important; width: max-content !important; min-width: 0 !important; max-width: none !important; }
+/* A select or button counts at its label's width; a text field at a usable 10rem (its own size attribute says nothing). */
+:root body [data-ag-fit] [data-ag-fit-grid='measure'] > * :is(.select-trigger, .btn):not(#ag):not(#ag-grid) { width: max-content !important; }
+:root body [data-ag-fit] [data-ag-fit-grid='measure'] > * input:not(#ag):not(#ag-grid),
+:root body [data-ag-fit] [data-ag-fit-grid='measure'] > input:not(#ag):not(#ag-grid) { width: 10rem !important; }
+/* Buttons in a grid are measured and drawn with 9px sides: the label is centred in a box at least that wide. */
+:root body [data-ag-fit] [data-ag-fit-grid] .btn:not(.btn-icon):not([data-ag-icon-only]):not(#ag):not(#ag-grid) { padding-inline: var(--ag-g-9) !important; }
+:root body [data-ag-fit='fill'] [data-ag-fit-grid='']:not(#ag):not(#ag-grid) { display: grid !important; grid-template-columns: repeat(var(--ag-fit-cols, 2), minmax(0, 1fr)) !important; gap: var(--ag-g-12) !important; flex: 1 1 100% !important; width: 100% !important; max-width: none !important; }
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > *:not(#ag):not(#ag-grid) { grid-column: span var(--ag-fit-span, 1) !important; flex: none !important; width: auto !important; min-width: 0 !important; max-width: none !important; margin: 0 !important; }
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > * :is(input, .select-trigger, .btn):not(#ag):not(#ag-grid),
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > .btn:not(#ag):not(#ag-grid) { width: 100% !important; min-width: 0 !important; }
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > .btn:not(#ag):not(#ag-grid),
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > * > .btn:not(#ag):not(#ag-grid) { justify-content: center; }
 :root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > *:not(#ag) { flex: 1 1 7.5rem; min-width: 0; }
 :root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > .btn:not(#ag),
 :root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > * > .btn:not(#ag) { width: 100%; min-width: 0; justify-content: center; }

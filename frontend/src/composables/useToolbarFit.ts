@@ -11,8 +11,11 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
  *              name and becomes the tooltip;
  *   squeeze  – rows stop wrapping and search and select fields shrink, never below a usable width;
  *   primary  – the primary button shows only its icon too.
- * If even that wraps (a phone), the toolbar wraps with every row filled: the search grows across its row and the
- * actions share theirs (`fill`), so no corner is left empty.
+ * If even that wraps (a phone), the toolbar wraps with every row filled (`fill`), so no corner is left empty. Each
+ * group of controls (the filters, the actions) then becomes a balanced grid (owner, 6 December: the filled rows still
+ * showed "unnecessary variation of box sizing"): every box in a group has the same width, sized from the group's
+ * widest control so no label is cut, and the column count is the most that fit, lowered while that leaves the same
+ * number of rows, so rows are as full as possible. A last row with fewer boxes shares its whole width evenly.
  */
 const STEPS = ['tight', 'tight compact', 'tight compact squeeze', 'tight compact squeeze primary'] as const
 const CONTROLS = 'button, a.btn, select, .select-trigger, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])'
@@ -20,6 +23,11 @@ const FIELDS = 'select, .select-trigger, input:not([type="checkbox"]):not([type=
 /** A field narrower than this is no longer usable; squeezing stops before it. */
 const MIN_FIELD = 112
 const COMPACT = 'data-ag-fit-compact'
+/** Wrapping rows of controls that fill mode turns into balanced grids. */
+const GROUPS = ":is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap'])"
+const GRID = 'data-ag-fit-grid'
+/** Gap between boxes in a balanced grid (--ag-g-12). */
+const GRID_GAP = 12
 const TITLE_SET = 'data-ag-fit-title'
 
 function visibleControls(root: HTMLElement): DOMRect[] {
@@ -82,8 +90,65 @@ function clearCompact(root: HTMLElement): void {
   }
 }
 
+function controlsIn(item: HTMLElement): HTMLElement[] {
+  const all = item.matches(CONTROLS) ? [item] : Array.from(item.querySelectorAll<HTMLElement>(CONTROLS))
+  return all.filter((el) => el.getClientRects().length > 0 && !el.closest('[role="menu"], [role="listbox"], [role="dialog"]'))
+    .filter((el) => { const parent = el.parentElement?.closest<HTMLElement>(CONTROLS); return !parent || parent === el || !item.contains(parent) })
+}
+
+/** The boxes of a group that fill mode can lay out evenly, or null when the group holds groups or composite boxes. */
+function gridItems(group: HTMLElement): HTMLElement[] | null {
+  const items = Array.from(group.children).filter((child): child is HTMLElement => child instanceof HTMLElement && child.getClientRects().length > 0)
+  if (items.length < 2) return null
+  for (const item of items) {
+    if (item.matches(GROUPS) || item.querySelector(GROUPS)) return null
+    const count = controlsIn(item).length
+    if (count < 1 || count > 2) return null
+  }
+  return items
+}
+
+/** Columns for n boxes: the most that fit, then the fewest that still need the same number of rows. */
+export function balancedColumns(count: number, fit: number): number {
+  const most = Math.max(1, Math.min(count, fit))
+  const rows = Math.ceil(count / most)
+  return Math.ceil(count / rows)
+}
+
+function clearGrids(root: HTMLElement): void {
+  for (const group of Array.from(root.querySelectorAll<HTMLElement>(`[${GRID}]`))) {
+    group.removeAttribute(GRID)
+    group.style.removeProperty('--ag-fit-cols')
+    for (const item of Array.from(group.children) as HTMLElement[]) item.style?.removeProperty('--ag-fit-span')
+  }
+}
+
+function balanceGroups(root: HTMLElement): void {
+  for (const group of Array.from(root.querySelectorAll<HTMLElement>(GROUPS))) {
+    const items = gridItems(group)
+    if (!items) continue
+    // Measure every box at its own content width, then lay the group out on equal columns of the widest.
+    group.setAttribute(GRID, 'measure')
+    const widest = Math.max(...items.map((item) => Math.ceil(item.getBoundingClientRect().width)))
+    group.setAttribute(GRID, '')
+    const available = group.getBoundingClientRect().width
+    const columns = balancedColumns(items.length, Math.floor((available + GRID_GAP) / (widest + GRID_GAP)))
+    const rows = Math.ceil(items.length / columns)
+    const last = items.length - (rows - 1) * columns
+    // A shorter last row shares the full width: the grid has columns × last tracks; boxes span `last` of them, and
+    // the last row's boxes span `columns`.
+    const tracks = last === columns ? columns : columns * last
+    group.style.setProperty('--ag-fit-cols', String(tracks))
+    items.forEach((item, index) => {
+      const span = last === columns ? 1 : index >= items.length - last ? columns : last
+      item.style.setProperty('--ag-fit-span', String(span))
+    })
+  }
+}
+
 function apply(root: HTMLElement, step: string | null): void {
   clearCompact(root)
+  clearGrids(root)
   if (step === null) root.removeAttribute('data-ag-fit')
   else root.setAttribute('data-ag-fit', step)
   if (step?.includes('compact')) setCompact(root, step.includes('primary'))
@@ -98,6 +163,7 @@ export function fitToolbar(root: HTMLElement): string | null {
     if (sitsOnOneLine(root)) return step
   }
   apply(root, 'fill')
+  balanceGroups(root)
   return 'fill'
 }
 
