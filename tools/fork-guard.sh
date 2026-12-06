@@ -142,6 +142,9 @@ if grep -qF 'ag-refresh-fuse' frontend/src/components/common/RefreshButton.vue f
 require_text frontend/src/components/icons/iconPaths.ts "refresh: 'M18.5 12A6.5 6.5 0 1 1 16.6 7.4" "the refresh icon is one open circle with an arrowhead, site-wide (owner, 6 December)"
 require_text frontend/src/components/charts/GroupDistributionChart.vue "data-testid=\"group-share-bars\"" "group distribution on the usage pages: framed share bars over a full-width table, never a scroll box"
 require_text frontend/src/styles/ag-system.css "--ag-series-2-line: #c97704" "orange pattern lines take the darker step on white (3:1 as a line)"
+for view in frontend/src/views/admin/ProxiesView.vue frontend/src/views/admin/AnnouncementsView.vue frontend/src/views/admin/PromoCodesView.vue frontend/src/views/admin/RedeemView.vue; do
+	require_text "$view" "ag-table-actions" "$(basename "$view" .vue): its actions take their own row above the filters, never straddling them"
+done
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-region-readout"' "a town's details show under the county map, never over its seals"

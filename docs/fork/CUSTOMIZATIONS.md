@@ -420,6 +420,10 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   192px scroll box beside the donut). `layout="donut"` keeps the donut for the account page's tall side card. Donut
   slices past the fourth are ink with the bars' patterns (`utils/chartTheme.ts`), never light greys; pattern lines take
   `--ag-series-N-line`, where orange is #c97704 on white (2.1:1 as a line before, now about 3.4:1).
+- **List toolbars** (proxies, announcements, promo codes, redeem codes; owner 6 December: boxes "overlapping
+  horizontally"): the action group carries `.ag-table-actions` and takes its own full, right-aligned row above the
+  filters (`ag-system.css`, after `.ag-toolbar`), as on the accounts page. Before, wrapped actions left the filters
+  centred between two button rows.
 - **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
   at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
   (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),
