@@ -380,7 +380,7 @@ backup, restored-copy rehearsal, old and new compatibility canaries, `backend/cm
 | Upstream moves fast | Pinned commit; three marked changes; save migrations; re-run `pnpm test` on upgrade |
 | Pixi or `@pixi/3d` update breaks the CSP patch | `pnpm patch` file; the viewer checks the tables at start-up and fails clearly |
 | Phone GPUs | Lazy page; WebGL fallback; test on real devices before release |
-| Engine CPU on uk-01 | One engine at a time, 45 s of work per minute at most, idle towns skipped without Node |
+| Engine CPU on uk-01 | One engine call at a time; idle towns skipped without Node. Ticks (timer, more-owed and customer kicks) are gated to one start per minute, with at least 15 s of rest after each. Inside a tick no new engine call starts after 45 s (soft: the call under way, 0.3–15 s, finishes), and the tick's context ends at 75 s (hard: a call still running is killed and writes nothing). So the engine works about 45 s of each minute while work is owed, 75 s in 90 s at the very worst |
 | Engine memory on uk-01 (8 GB; 46% free by memory_pressure and 1.7 GB of 5 GB swap free on 2026-12-05) | One Node process at a time, 140–230 MB at peak, heap capped at 384 MB. A failed call writes nothing and rests the engine (1 minute, doubling to 30) |
 | Privacy | Generated unique names; size buckets; day-rounded news; region data carries no user ids |
 | Licence | Apache-2.0 inside LGPL-3.0 is allowed; LICENSE and NOTICE ship with the viewer; credit on the page; no Typeonce marks |

@@ -66,6 +66,9 @@ type Service struct {
 	// before restUntil, a minute after the first failure, doubling to half an hour.
 	restUntil time.Time
 	failures  int
+
+	// tick is the work a tick does (Tick; tests watch the scheduler with their own).
+	tick func(context.Context) error
 }
 
 // NewService prepares the town; Start runs it.
@@ -81,6 +84,7 @@ func NewService(db *sql.DB, cfg Config) *Service {
 	}
 	s := &Service{cfg: cfg, store: Store{DB: db}, now: time.Now, log: slog.Default().With("component", "town"),
 		kick: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{})}
+	s.tick = s.Tick
 	ladder, err := LoadLadder()
 	if err != nil {
 		s.log.Error("town ladder unreadable; town disabled", "error", err)
@@ -144,30 +148,77 @@ func (s *Service) Kick() {
 	}
 }
 
+// tickGrace is how far past its budget one tick may run before its context ends: an engine call
+// started inside the budget finishes (or is killed, with its Node process, at this bound).
+const tickGrace = 30 * time.Second
+
+// nextTick is the earliest a new tick may start after one that ran from started to ended: one tick
+// per TickEvery at most, and never sooner than TickEvery - TickBudget after the last one ended. So
+// the engine works at most TickBudget of every TickEvery, give or take the last call (see loop).
+func nextTick(started, ended time.Time, every, budget time.Duration) time.Time {
+	next := started.Add(every)
+	if rested := ended.Add(every - budget); rested.After(next) {
+		next = rested
+	}
+	return next
+}
+
+// loop runs the town's ticks and the region's. Ticks come from the minute's timer, from a tick that
+// ran out of budget, and from customers opening their towns (Kick); all of them are gated, so they
+// coalesce into at most one new tick per TickEvery (see nextTick). What the gate guarantees:
+//   - soft: a tick stops starting engine calls once TickBudget (45 s) has passed, so a tick's work
+//     is the budget plus the one call under way when it ran out (calls take 0.3-15 s);
+//   - hard: a tick's context ends TickBudget + tickGrace (75 s) after it began, which kills a call
+//     still running (its Node process with it) and writes nothing for that town;
+//   - between ticks: at least TickEvery - TickBudget (15 s) of rest after a tick, and one tick start
+//     per TickEvery (60 s). So the engine runs about 45 s of every minute while work is owed, and at
+//     worst 75 s of every 90 s if every tick were cut by the hard bound.
+//
+// Stopping cancels the tick under way at once, whatever the gate is waiting for.
 func (s *Service) loop(root context.Context) {
 	defer close(s.done)
-	tick := time.NewTicker(s.cfg.TickEvery)
+	timer := time.NewTicker(s.cfg.TickEvery)
 	region := time.NewTicker(s.cfg.RegionEvery)
-	defer tick.Stop()
+	defer timer.Stop()
 	defer region.Stop()
 	run := func(f func(context.Context) error, name string) {
-		ctx, cancel := context.WithTimeout(root, s.cfg.TickBudget+30*time.Second)
+		ctx, cancel := context.WithTimeout(root, s.cfg.TickBudget+tickGrace)
 		defer cancel()
 		if err := f(ctx); err != nil {
 			s.log.Warn("town "+name+" failed", "error", err)
 		}
 	}
+	var next time.Time
+	var wake <-chan time.Time // armed while a tick is owed but the gate is shut
+	tick := func() {
+		started := time.Now()
+		run(s.tick, "tick")
+		next = nextTick(started, time.Now(), s.cfg.TickEvery, s.cfg.TickBudget)
+	}
+	owed := func() {
+		if wait := time.Until(next); wait > 0 {
+			if wake == nil {
+				wake = time.After(wait)
+			}
+			return
+		}
+		wake = nil
+		tick()
+	}
 	// At start: catch up, and put any new towns on the map at once rather than in an hour.
-	run(s.Tick, "tick")
+	tick()
 	run(s.RegionTick, "region")
 	for {
 		select {
 		case <-s.stop:
 			return
-		case <-tick.C:
-			run(s.Tick, "tick")
+		case <-timer.C:
+			owed()
 		case <-s.kick:
-			run(s.Tick, "tick")
+			owed()
+		case <-wake:
+			wake = nil
+			owed()
 		case <-region.C:
 			run(s.RegionTick, "region")
 		}
@@ -275,6 +326,7 @@ func (s *Service) Tick(ctx context.Context) error {
 			}
 		}
 		if !s.now().Before(deadline) {
+			// More is owed: ask for another tick, which the loop's gate starts when it may.
 			s.Kick()
 			break
 		}
