@@ -140,6 +140,7 @@ require_text frontend/src/styles/ag-system.css "ag-meter-tick[data-over='fill']"
 require_text frontend/src/components/common/RefreshButton.vue "ag-refresh-word" "one refresh button: a word beside the icon, no frame"
 if grep -qF 'ag-refresh-fuse' frontend/src/components/common/RefreshButton.vue frontend/src/styles/ag-system.css; then fail "nothing is drawn under the refresh word (owner, 6 December: the countdown line ended as a black dot)"; else ok "nothing is drawn under the refresh word"; fi
 require_text frontend/src/components/icons/iconPaths.ts "refresh: 'M18.5 12A6.5 6.5 0 1 1 16.6 7.4" "the refresh icon is one open circle with an arrowhead, site-wide (owner, 6 December)"
+require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-region-readout"' "a town's details show under the county map, never over its seals"
 require_text frontend/src/views/user/DashboardView.vue "<RefreshButton" "the account page refreshes through the shared button"

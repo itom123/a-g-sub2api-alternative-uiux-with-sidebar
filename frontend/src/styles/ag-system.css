@@ -542,6 +542,12 @@ html.dark {
 :root body .ag-status-chip-name:not(#ag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :root body .ag-status-chip-time:not(#ag) { margin-inline-start: auto; padding-inline-start: var(--ag-g-9); font-size: var(--ag-type-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
 
+/* Payment overview cards (OrderStatsCards.vue): the admin dashboard's stat card, with one ink icon leading the label.
+   Owner, 6 December: the icons sat at four different heights in four different tinted squares. Each icon is 15px on
+   the label's 19px line, 7px before the word, so all four icons, labels, figures and captions share one start line. */
+:root body .ag-pay-stat-label:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); }
+:root body .ag-pay-stat-icon:not(#ag) { flex: none; width: var(--ag-g-15); height: var(--ag-g-15); color: var(--ag-ink) !important; }
+
 /* Tooltips are ink with paper text. Inside them goblin.css's bg- reset still painted any child with a bg- utility
    paper (it outranks the tooltip's own transparent rule), so the close button of a click-open help tooltip showed a
    paper icon on a paper button: an invisible ×, in both themes. Children keep the tooltip's fill. */

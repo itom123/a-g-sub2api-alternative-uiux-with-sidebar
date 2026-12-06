@@ -409,6 +409,11 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   the same inset outline as search and docs, with no grey wash or grow. The county map (`TownRegionMap.vue`) parts
   crowded seals with `spreadTowns()` (`town.ts`), draws twinned links as two fine lines, and shows a town's details in
   one readout line under the map instead of a card over it.
+- **Payment overview cards** (`components/admin/payment/OrderStatsCards.vue`, owner 6 December: icons "横向混乱不匹配",
+  layout off the 0.618 rules): the admin dashboard's stat card in `DashboardStatGrid`, with one 15px ink icon leading
+  each label (calendar, chart, document, calculator), the figure and a caption on one start line. A card never goes
+  blank (no income today reads ¥0.00); captions name the 7/30/90-day window and the orders awaiting payment
+  (`pending_orders`, which the API already sent). The page refreshes through `RefreshButton`.
 - **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
   at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
   (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),
