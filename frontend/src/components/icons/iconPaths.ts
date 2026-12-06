@@ -95,6 +95,8 @@ export const iconPaths = {
   // Security
   key: 'M16 4A4 4 0 1 1 16 12A4 4 0 0 1 16 4ZM13.2 10.8L5 19H4V16H7V13H10L11.8 11.2',
   lock: 'M8 10V5H16V10M5 10H19V20H5ZM12 14V18',
+  // The same padlock with its shackle lifted and the right leg free: open to everyone (groups' 公开).
+  lockOpen: 'M8 10V3.5H16V6M5 10H19V20H5ZM12 14V18',
   shield: 'M12 4L18.5 6.5V13.5L12 20L5.5 13.5V6.5ZM9 12L11.25 14.25L15.25 9.75',
   shieldX: 'M12 4L18.5 6.5V13.5L12 20L5.5 13.5V6.5ZM9.5 10.5L14.5 15.5M14.5 10.5L9.5 15.5',
 

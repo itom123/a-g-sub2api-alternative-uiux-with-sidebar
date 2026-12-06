@@ -208,11 +208,16 @@
             >
           </template>
 
+          <!-- Visibility as a padlock, locked for 专属 and open for 公开 (owner, 6 December: no box). -->
           <template #cell-is_exclusive="{ value }">
-            <span :class="['badge ag-group-chip ag-group-chip-type', value ? 'badge-primary' : 'badge-gray']">
-              {{
-                value ? t("admin.groups.exclusive") : t("admin.groups.public")
-              }}
+            <span
+              class="ag-group-icon"
+              data-testid="group-visibility"
+              :data-exclusive="value ? 'true' : 'false'"
+              :title="value ? t('admin.groups.exclusive') : t('admin.groups.public')"
+            >
+              <Icon :name="value ? 'lock' : 'lockOpen'" size="sm" aria-hidden="true" />
+              <span class="sr-only">{{ value ? t("admin.groups.exclusive") : t("admin.groups.public") }}</span>
             </span>
           </template>
 
@@ -257,14 +262,10 @@
             </span>
           </template>
 
+          <!-- Status as a signal head: green below for running, red above for stopped (owner, 6 December: no box or text). -->
           <template #cell-status="{ value }">
-            <span
-              :class="[
-                'badge',
-                value === 'active' ? 'badge-success' : 'badge-danger',
-              ]"
-            >
-              {{ t("admin.accounts.status." + value) }}
+            <span class="ag-group-icon ag-group-signal" data-testid="group-status" :data-status="value" :title="t('admin.accounts.status.' + value)">
+              <SignalIcon :aspect="value === 'active' ? 'go' : 'stop'" :label="t('admin.accounts.status.' + value)" />
             </span>
           </template>
 
@@ -4183,6 +4184,7 @@ import EmptyState from "@/components/common/EmptyState.vue";
 import Select from "@/components/common/Select.vue";
 import FloatingMenu from "@/components/common/FloatingMenu.vue";
 import PlatformIcon from "@/components/common/PlatformIcon.vue";
+import SignalIcon from "@/components/common/SignalIcon.vue";
 import { platformLabel } from "@/utils/platformColors";
 import Icon from "@/components/icons/Icon.vue";
 import GroupI18nField from "@/components/admin/group/GroupI18nField.vue";

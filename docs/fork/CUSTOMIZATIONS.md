@@ -494,7 +494,13 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   in ink, `--ag-warn` when some are limited or down, `--ag-crit` when none is available, with the counts in the hover.
   Usage is one line in the header's order (today / yesterday / total). The actions are one row of 31px icon buttons
   (label = tooltip and accessible name): the shared five on every row, composite groups' 路由 last, so no slot is empty.
-  Cells use 12px sides so the ten columns fit a 1440px laptop. Rows are 56px instead of 86px.
+  Cells use 12px sides so the ten columns fit a 1440px laptop. Rows are 56px instead of 86px. Then (owner: "类型 专属 or
+  公开 … lock / unlocked lock … the same applies to 状态 … tube-station professional indicator signaling system icons"):
+  visibility is a padlock (`lock` for 专属, the new `lockOpen` with its shackle lifted for 公开) and status a signal head
+  (`components/common/SignalIcon.vue`: a square-cornered head on a post in ink, the lower lamp lit `--ag-live` for
+  running, the upper lamp lit `--ag-crit` for stopped, `--ag-warn` for caution; only the lit lamp is coloured), each
+  named by its tooltip and accessible name, with no box or text. A warn account fraction is text, so it takes
+  `--ag-warn-ink` (4.5:1) while its icon keeps `--ag-warn`.
 - **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,
   the account page and the customer subscriptions page; owner 6 December): the design meter, a framed paper track with a
   fill in the reading colour (`--ag-series-1`), `--ag-warn` from 80% used and `--ag-crit` once the quota is spent; only

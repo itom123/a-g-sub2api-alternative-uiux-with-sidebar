@@ -164,6 +164,8 @@ require_text frontend/src/views/admin/GroupsView.vue 'class="ag-group-action' "g
 require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-subscription-details"' "a subscription group's weekly allowance shows in its chip's hover, not inline"
 require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-platform"' "group platform and billing are bare icons named by their tooltip"
 require_text frontend/src/views/admin/GroupsView.vue ':data-tone="accountTone(row)"' "group accounts read available/total in the state's colour"
+require_text frontend/src/views/admin/GroupsView.vue ":name=\"value ? 'lock' : 'lockOpen'\"" "group visibility is a padlock, locked for 专属 and open for 公开"
+require_text frontend/src/views/admin/GroupsView.vue '<SignalIcon :aspect=' "group status is a signal head, not a badge"
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 

@@ -17,6 +17,7 @@ const allowedMarkers = [
   'M5 2L1.5 6.5', 'M5 8L1.5 3.5', 'M10 3l-4 5h8l-4-5z', // table sort indicators
   ':d="ringPath"', 'class="progress-ring"', // data gauges
   'class="ag-seal"', 'class="ag-region-map"', // 用量小镇: a town's seal and the region map are drawings of data
+  'class="ag-signal"', // a status signal head: one lamp is filled in a signal colour, which a stroke-only <Icon> cannot draw
 ]
 
 function templateOf(source: string) {
