@@ -38,12 +38,12 @@ export async function doubledRules(page: Page): Promise<DoubledRule[]> {
       }
       return clip
     }
-    // Lines only double within one layer: an open dropdown, dialog or tooltip floats over the page and covers what
-    // is under it, so its edges are never compared with the page's.
+    // Lines only double within one layer. A pinned table pane slides over the scrolled cells, just as a dropdown
+    // floats over the page: its edge must not be joined to a badge that happens to pass a few pixels away.
     const layerOf = (el: Element) => {
       for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
         const position = getComputedStyle(node).position
-        if (position === 'fixed' || (position === 'absolute' && node.matches('[role="dialog"], [role="listbox"], [role="tooltip"], [class*="dropdown"], [class*="popover"], [class*="portal"], [class*="tooltip"]'))) return node
+        if (position === 'fixed' || position === 'sticky' || (position === 'absolute' && node.matches('[role="dialog"], [role="listbox"], [role="tooltip"], [class*="dropdown"], [class*="popover"], [class*="portal"], [class*="tooltip"]'))) return node
       }
       return document.body
     }
