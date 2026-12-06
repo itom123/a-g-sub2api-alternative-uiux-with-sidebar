@@ -180,6 +180,8 @@ export default {
     status: {
       notConnected: '未连接',
       pending: '需要设置',
+      connected: '已连接',
+      disconnected: '已断开，请重新连接',
       ready: '已连接',
       error: '错误'
     },

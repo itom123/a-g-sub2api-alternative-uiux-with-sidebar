@@ -239,7 +239,13 @@ if [[ -f backend/internal/service/openclaw_models.go ]]; then ok "present: backe
 require_text backend/internal/service/openclaw_models.go "func openClawSupportedModels(group *Group)" "workspace models come from the billing group"
 require_text backend/internal/service/openclaw.go "s.workspaceModelMapping(ctx," "cell mapping is built from the billing group"
 require_text backend/internal/service/wire.go "svc.StartModelSyncWorker(" "group model changes reach live cells"
-require_text frontend/src/views/admin/OpenClawFleetView.vue 'data-label="Services"' "fleet lists each workspace's services"
+require_text frontend/src/views/admin/OpenClawFleetView.vue 'data-testid="fleet-services"' "fleet lists each workspace's services"
+require_text frontend/src/views/admin/OpenClawFleetView.vue 'data-testid="fleet-model-toggle"' "administrators switch a workspace's models and default on the fleet page"
+require_text backend/internal/service/openclaw_workspace_models.go 'openClawWorkspaceModelsSetting = "openclaw_workspace_models"' "per-workspace model choices live in a settings row and only narrow the group"
+require_text backend/internal/service/openclaw.go "s.workspaceMapping(ctx, instance.TenantSlug," "provision and Repair apply the workspace's model choice"
+require_text backend/internal/service/openclaw_reconcile.go "openClawPendingSetupTTL = 24 * time.Hour" "unfinished set-ups expire after a day"
+require_text backend/internal/service/wire.go "svc.StartConnectionReconciler(" "connection records follow the cells' channels"
+require_text backend/internal/openclawworker/worker.go 'case "channels":' "worker reports a cell's channels"
 require_text backend/internal/service/openclaw_models.go 'openClawModelSyncSetting = "openclaw_cell_model_sync"' "delivered model lists survive restarts, so a deploy rewrites no cell"
 require_text backend/internal/service/openclaw_models.go "s.apiKeys.findOpenClawGroup(ctx)" "the background pass never creates or repairs the group"
 require_text backend/internal/service/openclaw_models.go 'os.Getenv("OPENCLAW_MODEL_SYNC_ENABLED")) == "1"' "the background model sync stays opt-in"
@@ -313,6 +319,7 @@ else
 		backend/internal/service/openclaw_billing_lock_test.go
 		# 10. OpenClaw models follow the billing group
 		backend/internal/service/openclaw_models_test.go
+		backend/internal/service/openclaw_reconcile_test.go
 		# 8. Referral codes as invitations
 		backend/internal/service/auth_service_referral_invitation_test.go
 		# 12. Finite affiliate rebate allowance
@@ -324,6 +331,7 @@ else
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go
+		backend/internal/openclawworker/cell_channels_test.go
 	)
 	declare -A pkg_tests=()
 	expected=0

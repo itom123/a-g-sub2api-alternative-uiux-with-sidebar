@@ -1,5 +1,7 @@
 <template>
-  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+  <div class="ag-status-indicator flex flex-wrap items-center gap-x-2">
+    <!-- One 7px step between every stacked box (owner, 6 December: the gap under the status badge was 4px but 8px
+         between chips): the row gap and the chip column's gap are the same (ag-system.css, status chips). -->
     <!-- Rate Limit Display (429) - Two-line layout -->
     <div v-if="isRateLimited" class="flex flex-col items-start gap-1">
       <span class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
@@ -59,7 +61,7 @@
       v-if="activeModelStatuses.length > 0"
       :class="[
         activeModelStatuses.length <= 4
-          ? 'flex flex-col gap-1'
+          ? 'ag-status-chip-stack flex flex-col'
           : activeModelStatuses.length <= 8
             ? 'columns-2 gap-x-2'
             : 'columns-3 gap-x-2'
@@ -68,7 +70,7 @@
       <HelpTooltip
         v-for="item in activeModelStatuses"
         :key="`${item.kind}-${item.model}`"
-        class="mb-1 !flex break-inside-avoid"
+        :class="['!flex break-inside-avoid', activeModelStatuses.length > 4 ? 'mb-[7px]' : '']"
         :spaced="false"
         width-class="w-max max-w-[320px]"
       >

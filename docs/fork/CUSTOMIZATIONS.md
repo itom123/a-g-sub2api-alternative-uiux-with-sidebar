@@ -202,14 +202,34 @@ group changed is shown as needing Repair), every service per workspace, and coun
 not queued for deletion. The customer Connections page counts connected services out of the services it offers,
 matching its service cards, and names unfinished set-ups. No migration.
 
-**Fork-owned files:** `backend/internal/service/openclaw_models.go`, `openclaw_models_test.go`.
+**Per-workspace models and true connection records (6 December 2026).** The fleet page is one card per workspace. Its
+Models panel has a switch per model the group offers and a default choice; Apply saves the choice and runs Repair, and
+"Use the group's models" clears it. A choice can only narrow the group's list (the gateway admits exactly the group's
+models for the key) and is kept in the `settings` row `openclaw_workspace_models`, keyed by tenant; a choice equal to
+the group's list is cleared. Provision, Repair and the background pass use `workspaceMapping` (group mapping narrowed by
+the choice). Applying replaces the cell's model list and default and may restart its gateway. The sync state is shown
+in plain words (applied, not applied by AG yet, last apply failed, waiting for the background sync, unsaved changes).
+
+The worker has a read-only `channels` action (`openclaw gateway call channels.status` inside the cell, summarised as
+WeChat/Telegram configured and running). `StartConnectionReconciler` (45 s after start, then every 5 minutes) makes the
+`openclaw_connections` rows follow it: a channel the cell runs without a record gets a connected record, a pending
+record the cell now runs becomes connected, a connected record whose channel is gone becomes disconnected, and a
+pending set-up older than 24 hours that the cell does not run is deleted. Without a channel report (an older worker or a
+stopped cell) only set-ups pending longer than 7 days are deleted (Google Workspace: 24 hours, as cells do not report
+it). Repair reconciles its workspace at once. The customer Connections page shows `disconnected` as "connect again".
+
+**Fork-owned files:** `backend/internal/service/openclaw_models.go`, `openclaw_models_test.go`,
+`openclaw_workspace_models.go`, `openclaw_reconcile.go`, `openclaw_reconcile_test.go`,
+`backend/internal/openclawworker/cell_channels.go`, `cell_channels_test.go`.
 
 **Hook points in shared files:**
 
 | File | Hook |
 | --- | --- |
 | `backend/internal/service/openclaw.go` | Create, provision and Repair build the mapping with `s.workspaceModelMapping` and record it; `ListAdminInstances` reads the key's group and the connection rows. |
-| `backend/internal/service/wire.go` | `ProvideOpenClawService` calls `StartModelSyncWorker`. |
+| `backend/internal/service/wire.go` | `ProvideOpenClawService` calls `StartModelSyncWorker` and `StartConnectionReconciler`. |
+| `backend/internal/openclawworker/worker.go` | `channels` action (read-only, no lock) and `Result.Channels`. |
+| `backend/internal/handler/openclaw_handler.go`, `backend/internal/server/routes/admin.go` | `PUT`/`DELETE /admin/openclaw/instances/:id/models`. |
 | `frontend/src/views/admin/OpenClawFleetView.vue`, `frontend/src/api/openclaw.ts` | Services column, finished-set-up count, model source and sync state. |
 | `frontend/src/views/user/ConnectionsView.vue`, zh/en `connections.ts` | `serviceSummary` drives the Connected services card. |
 

@@ -106,6 +106,8 @@ func RegisterAdminRoutes(
 		{
 			openClaw.GET("/instances", h.OpenClaw.AdminListInstances)
 			openClaw.POST("/instances/:instance_id/reconcile", h.OpenClaw.AdminReconcileInstance)
+			openClaw.PUT("/instances/:instance_id/models", h.OpenClaw.AdminSetInstanceModels)
+			openClaw.DELETE("/instances/:instance_id/models", h.OpenClaw.AdminClearInstanceModels)
 			openClaw.DELETE("/instances/:instance_id", h.OpenClaw.AdminDeleteInstance)
 			openClaw.GET("/members", h.OpenClaw.AdminListAccessMembers)
 			openClaw.GET("/access-requests", h.OpenClaw.AdminListAccessRequests)

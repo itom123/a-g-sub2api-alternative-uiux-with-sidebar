@@ -180,6 +180,8 @@ export default {
     status: {
       notConnected: 'Not connected',
       pending: 'Needs setup',
+      connected: 'Connected',
+      disconnected: 'Disconnected; connect again',
       ready: 'Connected',
       error: 'Error'
     },

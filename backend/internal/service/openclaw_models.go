@@ -494,6 +494,17 @@ func (s *OpenClawService) SyncModelMappings(ctx context.Context) error {
 	if err := s.ensureModelSyncLoaded(ctx); err != nil {
 		return err
 	}
+	// Each cell should hold the group mapping narrowed by its workspace's own choice, if any.
+	choices, err := s.loadWorkspaceModels(ctx)
+	if err != nil {
+		return err
+	}
+	desiredFor := func(tenant string, mapping OpenClawModelMapping) OpenClawModelMapping {
+		if choice, ok := choices[tenant]; ok {
+			return applyWorkspaceModels(mapping, &choice)
+		}
+		return mapping
+	}
 	changed := false
 	if !s.modelSync.isSeeded() {
 		// The first pass ever: the cells hold what create, provision or Repair
@@ -501,7 +512,7 @@ func (s *OpenClawService) SyncModelMappings(ctx context.Context) error {
 		// and write none of them.
 		current := make(map[string]string, len(cells))
 		for _, item := range cells {
-			current[item.tenant] = openClawMappingFingerprint(desired, item.apiKeyID)
+			current[item.tenant] = openClawMappingFingerprint(desiredFor(item.tenant, desired), item.apiKeyID)
 		}
 		s.modelSync.seed(current)
 		changed = true
@@ -515,7 +526,7 @@ func (s *OpenClawService) SyncModelMappings(ctx context.Context) error {
 	}
 	var failures []error
 	for _, item := range cells {
-		if !item.live || !s.modelSync.due(item.tenant, openClawMappingFingerprint(desired, item.apiKeyID), time.Now()) {
+		if !item.live || !s.modelSync.due(item.tenant, openClawMappingFingerprint(desiredFor(item.tenant, desired), item.apiKeyID), time.Now()) {
 			continue
 		}
 		key, err := s.apiKeys.GetByID(ctx, item.apiKeyID)
@@ -524,12 +535,13 @@ func (s *OpenClawService) SyncModelMappings(ctx context.Context) error {
 			continue
 		}
 		mapping, _, err := configuredOpenClawModelMapping(key.Key, group)
+		mapping = desiredFor(item.tenant, mapping)
 		if err == nil {
 			configureCtx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 			err = configurator.Configure(configureCtx, item.tenant, mapping)
 			cancel()
 		}
-		s.modelSync.record(item.tenant, openClawMappingFingerprint(desired, item.apiKeyID), err)
+		s.modelSync.record(item.tenant, openClawMappingFingerprint(desiredFor(item.tenant, desired), item.apiKeyID), err)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", item.tenant, err))
 		} else {

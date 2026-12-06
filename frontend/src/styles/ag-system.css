@@ -553,6 +553,8 @@ html.dark {
   white-space: nowrap;
 }
 :root body .ag-status-chip > svg:not(#ag) { flex: none; }
+:root body .ag-status-indicator:not(#ag) { row-gap: var(--ag-g-7); }
+:root body .ag-status-chip-stack:not(#ag) { gap: var(--ag-g-7); }
 :root body .ag-status-chip-name:not(#ag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :root body .ag-status-chip-time:not(#ag) { margin-inline-start: auto; padding-inline-start: var(--ag-g-9); font-size: var(--ag-type-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
 
