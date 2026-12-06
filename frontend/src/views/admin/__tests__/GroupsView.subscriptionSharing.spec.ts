@@ -254,7 +254,9 @@ describe('GroupsView subscription sharing', () => {
     expect(wrapper.get('#edit-group-form').text()).not.toContain('admin.groups.subscription.dailyLimit')
     expect(wrapper.get('#edit-group-form').text()).not.toContain('admin.groups.subscription.monthlyLimit')
     expect(wrapper.get('[data-test="group-billing-17"]').text()).not.toContain('admin.groups.limitMonth')
-    expect(wrapper.get('[data-testid="group-subscription-weekly"]').text()).toContain('admin.groups.limitWeek')
+    // The weekly allowance sits in the billing chip's hover (owner, 6 December), teleported to the body.
+    expect(document.body.querySelector('[data-testid="group-subscription-weekly"]')?.textContent).toContain('admin.groups.limitWeek')
+    expect(document.body.querySelector('[data-testid="group-subscription-details"]')?.textContent).not.toContain('admin.groups.limitMonth')
     expect(sourceSelect(wrapper)).toBeUndefined()
     expect(wrapper.find('[data-testid="group-source-any-edit"]').exists()).toBe(false)
 

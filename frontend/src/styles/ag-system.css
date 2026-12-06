@@ -575,6 +575,19 @@ html.dark {
 :root body .ag-usage-window-reading[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
 :root body .ag-usage-window-reading[data-tone='crit']:not(#ag) { font-weight: 700; }
 
+/* Groups table (GroupsView.vue). Owner, 6 December: the chips were "大小不一致，分布不均匀" and composite groups' extra
+   路由 action threw the actions out of line. Each chip column has one size, 24px tall; the actions are six fixed slots. */
+:root body .ag-group-chip:not(#ag) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--ag-g-5); height: var(--ag-g-24); padding: 0 var(--ag-g-9); border: 1px solid var(--ag-rule) !important; border-radius: 0 !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: calc(var(--ag-g-24) - 2px); white-space: nowrap; }
+:root body .ag-group-chip-platform:not(#ag) { justify-content: flex-start; min-width: 8.5rem; }
+:root body .ag-group-chip-billing:not(#ag) { min-width: 7rem; }
+:root body .ag-group-chip-type:not(#ag) { min-width: 3.75rem; }
+:root body .ag-group-chip > svg:not(#ag) { flex: none; }
+:root body .ag-group-chip-billing[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-group-chip-billing[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
+.ag-group-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 3.75rem; align-items: start; justify-items: center; column-gap: 0; }
+.ag-group-actions > button { width: 100%; }
+.ag-group-action-slot { display: block; width: 100%; }
+
 /* Tooltips are ink with paper text. Inside them goblin.css's bg- reset still painted any child with a bg- utility
    paper (it outranks the tooltip's own transparent rule), so the close button of a click-open help tooltip showed a
    paper icon on a paper button: an invisible ×, in both themes. Children keep the tooltip's fill. */

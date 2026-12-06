@@ -145,10 +145,12 @@
             >
           </template>
 
+          <!-- One chip size per column (owner, 6 December: the boxes were "大小不一致，分布不均匀"): platform, billing and
+               visibility chips are each one width and 24px tall (ag-system.css, group chips). -->
           <template #cell-platform="{ value }">
             <span
               :class="[
-                'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
+                'ag-group-chip ag-group-chip-platform inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
                 value === 'anthropic'
                   ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
                   : value === 'openai'
@@ -176,51 +178,36 @@
           </template>
 
           <template #cell-billing_type="{ row }">
-            <div class="space-y-1">
-              <!-- Type Badge -->
-              <span
-                :class="[
-                  'inline-block rounded-full px-2 py-0.5 text-xs font-medium',
-                  row.subscription_type === 'subscription'
-                    ? 'bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400'
-                    : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
-                ]"
-              >
-                {{
-                  row.subscription_type === "subscription"
-                    ? t("admin.groups.subscription.subscription")
-                    : t("admin.groups.subscription.standard")
-                }}
-              </span>
-              <!-- Subscription allowance: weekly presentation only. -->
-              <div
-                v-if="row.subscription_type === 'subscription'"
-                class="space-y-0.5 text-xs text-gray-500 dark:text-gray-400"
-              >
-                <div v-if="row.weekly_limit_usd" class="flex flex-wrap items-center gap-x-1 gap-y-0.5" data-testid="group-subscription-weekly">
-                  <span class="whitespace-nowrap">
-                    <span v-if="subscriptionUsageLoading" class="font-medium text-gray-400 dark:text-gray-500">—</span>
-                    <span v-else :class="getQuotaUsageClass(subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0, row.weekly_limit_usd)">
-                      {{ formatUsd(subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0) }}
-                    </span>
-                    <span class="text-gray-400 dark:text-gray-500">
-                      / {{ formatUsd(row.weekly_limit_usd) }}/{{ t("admin.groups.limitWeek") }}
-                    </span>
-                  </span>
+            <!-- The chip only; a subscription's weekly allowance and active packs show on hover or focus (owner, 6 December:
+                 printed under the chip they made those rows taller than the rest and broke the table's rhythm). -->
+            <HelpTooltip
+              v-if="row.subscription_type === 'subscription'"
+              :spaced="false"
+              width-class="w-max max-w-[320px]"
+            >
+              <template #trigger>
+                <span class="ag-group-chip ag-group-chip-billing cursor-help bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400" data-testid="group-billing-subscription" :data-tone="subscriptionTone(row)">
+                  {{ t("admin.groups.subscription.subscription") }}
+                  <!-- A group near or past its weekly allowance says so on the chip itself, not only in the hover. -->
+                  <Icon :name="subscriptionTone(row) === 'crit' ? 'xCircle' : subscriptionTone(row) === 'warn' ? 'exclamationTriangle' : 'infoCircle'" size="xs" aria-hidden="true" />
+                </span>
+              </template>
+              <div class="space-y-1" data-testid="group-subscription-details">
+                <div v-if="row.weekly_limit_usd" class="whitespace-nowrap" data-testid="group-subscription-weekly">
+                  <span v-if="subscriptionUsageLoading">—</span>
+                  <span v-else>{{ formatUsd(subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0) }}</span>
+                  / {{ formatUsd(row.weekly_limit_usd) }}/{{ t("admin.groups.limitWeek") }}
                 </div>
-                <span v-else class="text-gray-400 dark:text-gray-500">{{ t("admin.groups.limitWeek") }}: {{ t("admin.groups.subscription.noLimit") }}</span>
-                <div class="text-gray-400 dark:text-gray-500">
+                <div v-else>{{ t("admin.groups.limitWeek") }}: {{ t("admin.groups.subscription.noLimit") }}</div>
+                <div>
                   {{ t("admin.groups.subscription.activePacks") }}
-                  <span class="ml-1 font-medium text-gray-600 dark:text-gray-300"
-                    >{{
-                      subscriptionUsageLoading
-                        ? "—"
-                        : subscriptionUsageMap.get(row.id)?.active_subscriptions ?? 0
-                    }}</span
-                  >
+                  <span class="ml-1 font-medium">{{ subscriptionUsageLoading ? "—" : subscriptionUsageMap.get(row.id)?.active_subscriptions ?? 0 }}</span>
                 </div>
               </div>
-            </div>
+            </HelpTooltip>
+            <span v-else class="ag-group-chip ag-group-chip-billing bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+              {{ t("admin.groups.subscription.standard") }}
+            </span>
           </template>
 
           <template #cell-rate_multiplier="{ value }">
@@ -230,7 +217,7 @@
           </template>
 
           <template #cell-is_exclusive="{ value }">
-            <span :class="['badge', value ? 'badge-primary' : 'badge-gray']">
+            <span :class="['badge ag-group-chip ag-group-chip-type', value ? 'badge-primary' : 'badge-gray']">
               {{
                 value ? t("admin.groups.exclusive") : t("admin.groups.public")
               }}
@@ -313,8 +300,10 @@
             </span>
           </template>
 
+          <!-- Every action keeps a fixed slot (owner, 6 December: composite groups' extra 路由 pushed the rest out of line).
+               Other groups keep the 路由 slot empty, so 编辑 … 删除 stand in the same column on every row. -->
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
+            <div class="ag-group-actions" :data-simple="authStore.isSimpleMode || undefined">
               <button
                 @click="handleEdit(row)"
                 class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
@@ -354,6 +343,7 @@
                   t("admin.groups.compositeRoutes.action")
                 }}</span>
               </button>
+              <span v-else-if="!authStore.isSimpleMode" class="ag-group-action-slot" aria-hidden="true" />
               <button
                 v-if="!authStore.isSimpleMode"
                 data-testid="group-rate-multipliers"
@@ -5670,21 +5660,11 @@ const formatCost = (cost: number): string => {
 const formatUsd = (cost: number | null | undefined): string =>
   `¥${cnyNumber(cost, 0)}`;
 
-const getQuotaUsageClass = (
-  used: number,
-  limit: number | null | undefined,
-): string => {
-  if (!limit || limit <= 0) {
-    return "font-medium text-gray-700 dark:text-gray-300";
-  }
-  const ratio = used / limit;
-  if (ratio >= 1) {
-    return "font-semibold text-red-600 dark:text-red-400";
-  }
-  if (ratio >= 0.8) {
-    return "font-semibold text-amber-600 dark:text-amber-400";
-  }
-  return "font-medium text-gray-700 dark:text-gray-300";
+/** A subscription group's weekly use against its allowance: warn from 80%, crit once spent (shown on its chip). */
+const subscriptionTone = (row: AdminGroup): "warn" | "crit" | undefined => {
+  if (subscriptionUsageLoading.value || !row.weekly_limit_usd || row.weekly_limit_usd <= 0) return undefined;
+  const ratio = (subscriptionUsageMap.value.get(row.id)?.weekly_usage_usd ?? 0) / row.weekly_limit_usd;
+  return ratio >= 1 ? "crit" : ratio >= 0.8 ? "warn" : undefined;
 };
 
 const loadUsageSummary = async () => {

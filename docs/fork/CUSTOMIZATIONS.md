@@ -427,6 +427,12 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   icon; the label stays the accessible name and tooltip), squeeze (fields shrink, never below 7rem), primary. Only when
   nothing fits (phones, narrow tablets) does it wrap, as `fill`: fields grow, button groups (`.ag-table-actions` first)
   share each row, so every row runs edge to edge. `e2e/toolbar-fit.spec.ts` holds seven pages to one line at 1280px.
+- **Groups table** (`views/admin/GroupsView.vue`, owner 6 December: boxes "大小不一致，分布不均匀"; subscription details
+  inline "多余"; composite groups' extra 路由 made the actions "混乱"; no action may be removed): platform, billing and
+  visibility chips are each one size per column (`.ag-group-chip`, 24px tall). A subscription group shows only its chip;
+  its weekly use and active packs are in the chip's hover, and the chip's icon turns warning from 80% of the weekly
+  allowance and alert once spent. The actions are six fixed 3.75rem slots; other groups keep the 路由 slot empty, so every
+  action stands in the same column on every row.
 - **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,
   the account page and the customer subscriptions page; owner 6 December): the design meter, a framed paper track with a
   fill in the reading colour (`--ag-series-1`), `--ag-warn` from 80% used and `--ag-crit` once the quota is spent; only
