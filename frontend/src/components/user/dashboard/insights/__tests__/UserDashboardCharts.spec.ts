@@ -35,7 +35,7 @@ describe('UserDashboardCharts', () => {
           Line: true,
           TokenUsageTrend: capture('token-trend', ['trendData', 'loading', 'embedded']),
           ModelDistributionChart: capture('model-chart', ['modelStats', 'loading', 'enableBreakdown', 'enableRankingView', 'showAccountCost']),
-          GroupDistributionChart: capture('group-chart', ['groupStats', 'loading', 'enableBreakdown', 'showAccountCost']),
+          GroupDistributionChart: capture('group-chart', ['groupStats', 'loading', 'enableBreakdown', 'showAccountCost', 'layout']),
         },
       },
     })
@@ -44,6 +44,8 @@ describe('UserDashboardCharts', () => {
     expect(wrapper.find('[data-testid="model-chart"]').attributes('data-props')).toContain('"showAccountCost":false')
     expect(wrapper.find('[data-testid="group-chart"]').attributes('data-props')).toContain('"enableBreakdown":false')
     expect(wrapper.find('[data-testid="group-chart"]').attributes('data-props')).toContain('"showAccountCost":false')
+    // The side card keeps its filling donut; the usage pages use share bars.
+    expect(wrapper.find('[data-testid="group-chart"]').attributes('data-props')).toContain('"layout":"donut"')
     expect(wrapper.text()).toContain('accountInsights.charts.spendTrend')
     const trends = wrapper.get('[data-testid="account-trends"]')
     expect(trends.find('[data-testid="account-spending-trend"]').exists()).toBe(true)

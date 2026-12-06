@@ -19,6 +19,8 @@ export interface AgChartPalette {
   grid: string
   surface: string
   series: string[]
+  /** Series colours for 1px pattern lines: orange takes its darker step on white (3:1 as a line). */
+  seriesLine: string[]
   warn: string
   crit: string
 }
@@ -43,6 +45,7 @@ export function readAgChartPalette(): AgChartPalette {
     grid: base.grid,
     surface: base.surface,
     series: [1, 2, 3, 4].map((index) => readVar(style, `--ag-series-${index}`, base.series[index - 1]!)),
+    seriesLine: [1, 2, 3, 4].map((index) => readVar(style, `--ag-series-${index}-line`, index === 2 && !dark ? '#c97704' : base.series[index - 1]!)),
     warn: readVar(style, '--ag-warn', base.warn),
     crit: readVar(style, '--ag-crit', base.crit),
   }

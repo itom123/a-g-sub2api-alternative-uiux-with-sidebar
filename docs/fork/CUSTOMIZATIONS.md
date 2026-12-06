@@ -414,6 +414,12 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   each label (calendar, chart, document, calculator), the figure and a caption on one start line. A card never goes
   blank (no income today reads ¥0.00); captions name the 7/30/90-day window and the orders awaiting payment
   (`pending_orders`, which the API already sent). The page refreshes through `RefreshButton`.
+- **Group distribution** (`components/charts/GroupDistributionChart.vue`, owner 6 December: "大量视觉空间浪费", some
+  groups' colours "混在了背景中" in day and night mode): on the usage pages (admin and customer) it is the model card's
+  layout, each group's share as a `ModelShareMeter` bar in two columns, then every group in a full-width table (it was a
+  192px scroll box beside the donut). `layout="donut"` keeps the donut for the account page's tall side card. Donut
+  slices past the fourth are ink with the bars' patterns (`utils/chartTheme.ts`), never light greys; pattern lines take
+  `--ag-series-N-line`, where orange is #c97704 on white (2.1:1 as a line before, now about 3.4:1).
 - **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
   at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
   (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),

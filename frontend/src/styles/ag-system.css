@@ -118,6 +118,13 @@
   --ag-series-2: var(--ag-zone-apps);
   --ag-series-3: var(--ag-zone-connect);
   --ag-series-4: var(--ag-zone-money);
+  /* Pattern lines (hatches, dots, grids) are 1px marks on paper, so they need 3:1 on their own. Orange's 2.1:1 on white
+     passes as a filled area but not as a 1px line (owner, 6 December: shares "混在了背景中"); on white its lines take
+     the swatch's darker step, the same #c97704 the warning signal uses. The other three already pass. */
+  --ag-series-1-line: var(--ag-series-1);
+  --ag-series-2-line: #c97704;
+  --ag-series-3-line: var(--ag-series-3);
+  --ag-series-4-line: var(--ag-series-4);
 
   /* the current page's zone (set by [data-zone] below) */
   --ag-zone: var(--ag-ink);
@@ -129,6 +136,7 @@ html.dark {
   --ag-zone-connect: #2a9d8f;
   --ag-zone-observe: #8a6cbb;
   --ag-zone-apps: #dc8227;
+  --ag-series-2-line: #dc8227;
   --ag-zone-money: #e84a5f;
   --ag-tint-connect: #071917;
   --ag-tint-observe: #16111e;
@@ -513,6 +521,7 @@ html.dark {
 :root body .ag-share-fill[data-series='2']:not(#ag) { color: var(--ag-series-3) !important; }
 :root body .ag-share-fill[data-series='3']:not(#ag) { color: var(--ag-series-4) !important; }
 :root body .ag-share-fill[data-series] svg:not(#ag) { color: inherit !important; }
+:root body .ag-share-fill[data-series='1']:not([data-pattern='solid']):not(#ag) { color: var(--ag-series-2-line) !important; }
 
 /* Help tooltips breathe (owner, 6 December: the hover was "过于紧密", its text close to the right edge): 12px above and
    below, 19px each side, on the 19px caption line, so a one-line note sits centred in its box. HelpTooltip.vue keeps

@@ -46,7 +46,7 @@
            empty. The column is a size container, so the distribution cards stack their charts above their tables. -->
       <div class="account-models">
         <ModelDistributionChart class="account-model-card" :model-stats="models" :loading="loading" :enable-breakdown="false" :enable-ranking-view="false" :show-source-toggle="false" :show-account-cost="false" />
-        <GroupDistributionChart class="account-group-distribution" :group-stats="groups" :loading="loading" :enable-breakdown="false" :show-account-cost="false" />
+        <GroupDistributionChart class="account-group-distribution" layout="donut" :group-stats="groups" :loading="loading" :enable-breakdown="false" :show-account-cost="false" />
       </div>
     </div>
     <div class="sr-only" aria-live="polite">{{ tableSummary }}</div>
