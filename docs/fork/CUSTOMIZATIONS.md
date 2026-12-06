@@ -407,15 +407,15 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
     minutes after a failure, keeping the last good copy) and matched locally;
   - a short list of hosting ASNs and AS-name words for networks off the range list, and the private-relay networks
     (iCloud Private Relay through Akamai 36183 and Fastly 54113, Cloudflare WARP 13335).
-  Score, on the rules of the owner's other IP check (kuschonink.com, 17 November 2026): the strongest network sign counts
+  Score, on the rules of the owner's earlier IP check (17 November 2026): the strongest network sign counts
   once, not their sum (Tor 80, VPN 45, server network 45, private relay 25, which replaces the server-network sign),
   blocklist listings together take at most 25; grades A+ from 95, A from 85, B from 70, C from 55, D from 25, F below;
   clean from 85, caution from 55, risky below; "unverified" when half or more of the scored checks could not be asked.
   Nothing is kept (owner, 6 December: "no data is collected … purely for their own knowledge"): no result cache, no
   database, no account, and `middleware.Logger` leaves `/api/v1/ip-check` out of the access log; the response is
   `no-store`, `noindex`, `no-referrer`. The 10-a-minute limit counts per IP in Redis for one minute. Private and loopback
-  addresses are not checked at all. (The ag-sg edge Caddy still writes every request, this one included, to its access
-  log; skipping the path there is a production change for the owner to approve.)
+  addresses are not checked at all. (A proxy in front of the application keeps its own access log; leaving this path out of it is an infrastructure change
+  for the owner to approve.)
 - **Page (`components/home/IpCheckTerminal.vue`).** The public home is this check and nothing else (owner, 6 December:
   "remove the pacman game … home page should no longer show anything else … model plaza, pricing, anything that indicates
   our business nature"): `GoblinLanding.vue` keeps the mark, language, theme and the sign-in (or dashboard) entry in its

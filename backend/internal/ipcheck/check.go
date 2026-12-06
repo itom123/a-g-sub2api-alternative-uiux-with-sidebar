@@ -17,7 +17,7 @@
 // collected"): the report is computed for the request and returned; no result is cached, written to the database,
 // tied to an account or written to the access log (middleware.Logger skips this path).
 //
-// The score follows the owner's other IP check (kuschonink.com, 17 November 2026): the strongest network sign counts,
+// The score follows the owner's earlier IP check (17 November 2026): the strongest network sign counts,
 // not their sum (Tor 80, VPN 45, server network 45, private relay 25), blocklist listings together take at most 25, and
 // the grades are A+ from 95, A from 85, B from 70, C from 55, D from 25, F below.
 package ipcheck
@@ -285,7 +285,7 @@ func score(report *Report) {
 	}
 }
 
-// gradeOf is the letter for a score, on the bands of the owner's other IP check (kuschonink.com).
+// gradeOf is the letter for a score, on the bands of the owner's earlier IP check.
 func gradeOf(score int) string {
 	switch {
 	case score >= 95:
