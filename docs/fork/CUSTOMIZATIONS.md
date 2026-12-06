@@ -431,6 +431,18 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   share at the line's end (`hide-label` keeps the bar's own label out), the bar across the column, then the reset. The
   subscriber's initial never shrinks (`shrink-0`, also on the users list and promo-code usage) and a long address ends
   in an ellipsis with its full text in the title.
+- **用量与余额 layout, 6 December (owner):** the four live figures beside the balance are four ruled rows (label left,
+  31px figure right) from 1024px. Each 按平台拆分 row is the name and spend on the 38.2% side and, on the 61.8% side,
+  the platform's share of spend as a `ModelShareMeter` bar, then today / requests / tokens and any quota windows. The
+  notice card's actions stand right of the notices from 640px. 钱花在哪里 puts its switches in the head and its totals
+  on the foot line. 用量稳定性 has its subtitle under the title and its 7-day bars on the metric strip's four columns.
+  The town card shows the newest 镇志 lines (three, up to six on wider cards) and its picture grows to the facts' height.
+- **No flashes between pages (owner, 6 December):** the sidebar's extension state lives in
+  `components/layout/extensionAccess.ts` (a remounted sidebar no longer shows 申请使用 … or drops 用量小镇) and its scroll
+  position is restored before the first paint. `NavigationProgress` is a 2px top line, not a full-screen `PageLoading`
+  sheet; `PageLoading` sits in the content area and appears only after 200 ms. `index.html` applies the saved theme
+  before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts; its script
+  carries the `__CSP_NONCE_VALUE__` placeholder the Go server replaces per request.
 - **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
   at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
   (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),

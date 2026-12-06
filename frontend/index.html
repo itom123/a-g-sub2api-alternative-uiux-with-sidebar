@@ -5,9 +5,36 @@
     <link rel="icon" type="image/png" href="/ag-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AG_&gt;</title>
+    <!-- Before the app loads (owner, 6 December: a reload "变白然后恢复"): the saved theme is applied before the
+         first paint, so a dark page never starts white, and a signed-in page draws the frame it is about to show (the
+         256px sidebar edge, its 64px head and the 64px header rule, ag-system.css §3–4) until Vue replaces it. -->
+    <script nonce="__CSP_NONCE_VALUE__">
+      (function () {
+        try {
+          var root = document.documentElement
+          var theme = localStorage.getItem('theme')
+          if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) root.classList.add('dark')
+          var signedIn = !!localStorage.getItem('auth_token')
+          var appPage = /^\/(dashboard|keys|usage|admin|town|connections|glaud|subscriptions?|purchase|orders|redeem|affiliate|profile|available-channels|monitor|settings|batch-image|telegram)(\/|$)/.test(location.pathname)
+          if (signedIn && appPage) root.classList.add('ag-boot-shell')
+        } catch (e) { /* storage blocked: plain paper */ }
+      })()
+    </script>
+    <style>
+      html { background: #ffffff; color: #000000; }
+      html.dark { background: #000000; color: #ffffff; }
+      #ag-boot { display: none; }
+      @media (min-width: 1024px) {
+        html.ag-boot-shell #ag-boot { display: block; }
+        #ag-boot > i { position: fixed; display: block; border: 0 solid currentColor; }
+        #ag-boot > .ag-boot-side { left: 0; top: 0; bottom: 0; width: 255px; border-right-width: 1px; }
+        #ag-boot > .ag-boot-side-head { left: 0; top: 0; width: 255px; height: 63px; border-bottom-width: 1px; }
+        #ag-boot > .ag-boot-head { left: 256px; right: 0; top: 0; height: 63px; border-bottom-width: 1px; }
+      }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div id="ag-boot" aria-hidden="true"><i class="ag-boot-side"></i><i class="ag-boot-side-head"></i><i class="ag-boot-head"></i></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

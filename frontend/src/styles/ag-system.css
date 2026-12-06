@@ -1229,6 +1229,24 @@ html.dark {
 :root body .account-figures:not(#ag) { gap: 1px; border: 1px solid var(--ag-rule) !important; background: var(--ag-rule) !important; }
 :root body .account-figures .account-metric-tile:not(#ag) { margin: 0 !important; border: 0 !important; background: var(--ag-paper) !important; }
 .account-figures > .account-rates { display: contents; }
+/* Beside the balance (from 1024px) the four live figures are four ruled rows, not a 2 × 2 grid of mostly empty
+   tiles (owner, 6 December: "排版严重失衡，再度大量浪费空间"): the label and its note on the left, the figure at
+   figure size on the right, each row centred in a quarter of the balance card's height. */
+@media (min-width: 1024px) {
+  .account-figures { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); }
+  :root body .account-figures .account-metric-tile:not(#ag) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'label value' 'support value';
+    align-content: center;
+    align-items: center;
+    column-gap: var(--ag-g-24);
+    padding-block: var(--ag-g-9);
+  }
+  :root body .account-figures .account-metric-tile > .account-metric-label:not(#ag) { grid-area: label; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: var(--ag-ink) !important; }
+  :root body .account-figures .account-metric-tile > .account-metric-support:not(#ag) { grid-area: support; min-height: 0; }
+  :root body .account-figures .account-metric-tile > .account-metric-value:not(#ag) { grid-area: value; grid-row: 1 / span 2; margin: 0; font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); text-align: right; }
+}
 
 /* Card heads and ruled metrics */
 :root body .account-card:not(#ag) { min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
@@ -1271,11 +1289,17 @@ html.dark {
 .account-platform-rows { display: grid; margin: 0; padding: 0; list-style: none; }
 .account-platform-row { display: grid; gap: var(--ag-g-15) var(--ag-g-31); padding: var(--ag-g-15) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
 .account-platform-row:first-child { border-top: 0; padding-top: 0; }
-@media (min-width: 1024px) { .account-platform-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr); align-items: start; } }
-.account-platform-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+@media (min-width: 768px) { .account-platform-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr); align-items: start; } }
+/* The name over its spend on the 38.2% side; the share bar, the facts and any quota windows on the 61.8% side. */
+.account-platform-name { display: grid; gap: var(--ag-g-4); align-content: start; }
+.account-platform-detail { display: grid; gap: var(--ag-g-9); min-width: 0; }
+.account-platform-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-12); }
+:root body .account-platform-share > .ag-share-meter:not(#ag) { width: 100%; }
+:root body .account-platform-share > span:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-platform-share > span > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; color: var(--ag-ink) !important; font-variant-numeric: tabular-nums; }
 :root body .account-platform-name h4:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
 :root body .account-platform-name strong:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
-.account-platform-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-12); margin: var(--ag-g-9) 0 0; }
+.account-platform-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-12); margin: 0; }
 .account-platform-facts > div { display: grid; }
 :root body .account-platform-facts dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 /* Quota windows share one row in equal columns; on phones each takes the full width, so no window sits alone. */
@@ -1303,6 +1327,13 @@ html.dark {
 :root body .account-share-name:not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; }
 :root body .account-share-value:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; font-variant-numeric: tabular-nums; }
 .account-consistency-metrics { --account-strip-columns: 4; }
+/* The 7-day bars on the figures' four columns: the name under the first, the bar across the second and third, the count
+   starting the fourth, so every edge in the card falls on one of the strip's lines. */
+@media (min-width: 768px) {
+  :root body .account-consistency .account-share-row-count:not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--ag-g-24); }
+  :root body .account-consistency .account-share-row-count > .ag-usage-meter:not(#ag) { grid-column: 2 / span 2; }
+  :root body .account-consistency .account-share-row-count > .account-share-value:not(#ag) { text-align: left; }
+}
 :root body .account-consistency-metrics .account-metric-value:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
 
 /* Profile summary on phones: balance, concurrency and join date sit three across instead of stacking with gaps. */
@@ -1331,12 +1362,15 @@ html.dark {
    calls or tokens (owner, 5 December: "more velocity to twist" the analysis). Each row is a name (a key opens its
    details), a bar of its share in the first series ink, the share, the figure, cost per call and what the account
    price saved against the standard price. Rows past eight fold into one. */
-:root body .account-explorer-totals:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-24); margin: 0; }
-.account-explorer-totals > div { display: grid; }
+:root body .account-explorer-totals:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-24); margin: 0; }
+/* The totals close the list on its foot line (owner, 6 December: in the head's corner they read as "多余" and cost a
+   row): label and figure on one baseline, the figure in ink at body size. */
+.account-explorer-totals > div { display: flex; align-items: baseline; gap: var(--ag-g-7); }
 :root body .account-explorer-totals dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-:root body .account-explorer-totals dd:not(#ag) { display: flex; align-items: baseline; gap: var(--ag-g-5); margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); font-variant-numeric: tabular-nums; }
+:root body .account-explorer-totals dd:not(#ag) { display: flex; align-items: baseline; gap: var(--ag-g-5); margin: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; color: var(--ag-ink) !important; }
 :root body .account-explorer-totals dd > small:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-.account-explorer-controls { display: flex; flex-wrap: wrap; gap: var(--ag-g-12) var(--ag-g-24); margin-bottom: var(--ag-g-15); }
+/* The switches sit on the head's right side, level with the title. */
+.account-explorer-controls { display: flex; flex-wrap: wrap; gap: var(--ag-g-12) var(--ag-g-24); }
 .account-explorer-head, .account-explorer-row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(6rem, 1fr) 3.5rem 7rem 6rem 6rem; align-items: center; gap: var(--ag-g-4) var(--ag-g-15); }
 :root body .account-explorer-head:not(#ag) { padding-bottom: var(--ag-g-7); border-bottom: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 .account-explorer-head > .account-explorer-head-share { grid-column: span 2; }
@@ -1356,7 +1390,8 @@ html.dark {
 :root body .account-explorer-share:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
 :root body .account-explorer-value:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
 :root body .account-explorer-cell:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .account-explorer-foot:not(#ag) { margin: var(--ag-g-9) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .account-explorer-foot:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-24); margin: var(--ag-g-9) 0 0; padding-top: var(--ag-g-9); border-top: 1px solid var(--ag-rule) !important; }
+:root body .account-explorer-foot > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 @media (max-width: 1023px) {
   .account-explorer-head { display: none; }
   .account-explorer-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'name share value' 'bar bar bar' 'call saved saved'; }
@@ -1677,6 +1712,13 @@ html.dark {
   .ag-notice-actions > * { flex: 1 1 100%; }
   :root body .ag-notice-unknown:not(#ag) { margin-inline: var(--ag-box-x-phone); }
 }
+/* From 640px the actions stand to the right of the notices, level with the first title, instead of a row of their own
+   (owner, 6 December: the 充值 button "没必要地多开了一行"). Notices keep the first column; the actions span every row. */
+@media (min-width: 640px) {
+  :root body .ag-notices:not(#ag) { grid-template-columns: minmax(0, 1fr) auto; }
+  :root body .ag-notices > :not(.ag-notice-actions):not(#ag) { grid-column: 1; }
+  :root body .ag-notice-actions:not(#ag) { grid-column: 2; grid-row: 1 / span 12; align-self: start; flex-wrap: nowrap; border-top: 0 !important; }
+}
 
 /* The import dialog: the key it imports on top, then four numbered steps in the order they decide each other (app,
    route, the key's models, preview), each a 15px label over its field with its notes in captions under it. What an
@@ -1863,9 +1905,30 @@ html.dark {
 :root body .ag-town-enter:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); text-decoration: underline; text-underline-offset: 3px; }
 .ag-town-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-19); }
 @media (min-width: 1024px) { .ag-town-card-body { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); align-items: start; } }
+/* The picture grows with the facts beside it (the journal can make them the taller column), so neither side ends in
+   blank space; the island sits in the middle of its own margin, so cover trims only that margin. */
+@media (min-width: 1024px) {
+  .ag-town-card-body { container-type: inline-size; }
+  /* Its own 1200 × 630 height is the floor: the picture column is 1.618 / 2.618 of the body less the gap. */
+  :root body .ag-town-card-body > .ag-town-card-picture:not(#ag) { align-self: stretch; aspect-ratio: auto; min-height: calc((100cqw - var(--ag-g-19)) * 1.618 / 2.618 * 630 / 1200); }
+}
 :root body .ag-town-card-picture:not(#ag) { display: block; aspect-ratio: 1200 / 630; overflow: hidden; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
 :root body .ag-town-card-picture img:not(#ag) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ag-town-card-facts { display: grid; gap: var(--ag-g-9); align-content: start; min-width: 0; }
+/* The card's journal: the newest three lines of 镇志 under the facts, each a time over its line, ruled apart. */
+.ag-town-card-log { display: grid; gap: var(--ag-g-5); margin-top: var(--ag-g-9); padding-top: var(--ag-g-9); border-top: 1px solid var(--ag-rule); }
+:root body .ag-town-card-log > h4:not(#ag) { margin: 0; font-weight: 600; }
+:root body .ag-town-card-log > ol:not(#ag) { display: grid; margin: 0; padding: 0; list-style: none; }
+:root body .ag-town-card-log li:not(#ag) { display: grid; gap: 0; padding: var(--ag-g-5) 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-town-card-log li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-town-card-log time:not(#ag) { font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-card-log span:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* Three lines by default; a wider card has a taller picture, so it shows a fourth, fifth and sixth line as the picture
+   grows (each line is about 53px; the picture is about a third of the body's width tall). */
+.ag-town-card-log li:nth-child(n + 4) { display: none !important; }
+@container (min-width: 1300px) { .ag-town-card-log li:nth-child(4) { display: grid !important; } }
+@container (min-width: 1450px) { .ag-town-card-log li:nth-child(5) { display: grid !important; } }
+@container (min-width: 1560px) { .ag-town-card-log li:nth-child(6) { display: grid !important; } }
 .ag-town-card-identity { display: flex; align-items: center; gap: var(--ag-g-12); }
 :root body .ag-town-card-identity p:not(#ag) { margin: 0; }
 :root body .ag-town-card-name:not(#ag) { font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }

@@ -2,28 +2,24 @@
   <!-- Where the money goes (owner, 5 December: users should see directly which API key spends how much, and be able to
        "twist" their own analysis to manage their balance). One ranked list, pivoted by key, model or group and
        measured by spend, calls or tokens. Each row gives its share, cost per call and what the account price saved
-       against the standard price. A key opens its details below. -->
+       against the standard price. A key opens its details below. Owner, 6 December: the three totals in the head's
+       corner read as "多余" and cost a row, so the switches take the head's right side and the totals close the list
+       on its foot line, beside the count. -->
   <section class="card account-card account-explorer" data-testid="spend-explorer" aria-labelledby="account-explorer-title">
     <header class="account-section-head">
       <div>
         <h3 id="account-explorer-title" class="account-section-title">{{ t('accountInsights.explorer.title') }}</h3>
         <p class="account-section-meta">{{ t('accountInsights.explorer.subtitle') }}</p>
       </div>
-      <dl class="account-explorer-totals" data-testid="explorer-totals">
-        <div><dt>{{ t('accountInsights.explorer.paid') }}</dt><dd>{{ formatUsageMoney(paidUsd) }}</dd></div>
-        <div v-if="standardUsd !== null"><dt>{{ t('accountInsights.explorer.standard') }}</dt><dd>{{ formatUsageMoney(standardUsd) }}</dd></div>
-        <div v-if="savedUsd !== null && savedUsd > 0"><dt>{{ t('accountInsights.explorer.saved') }}</dt><dd>{{ formatUsageMoney(savedUsd) }}<small>{{ savedShare }}</small></dd></div>
-      </dl>
+      <div class="account-explorer-controls">
+        <div class="ag-segmented" role="group" :aria-label="t('accountInsights.explorer.dimension')" data-testid="explorer-dimension">
+          <button v-for="choice in DIMENSIONS" :key="choice" type="button" :aria-pressed="dimension === choice" :data-value="choice" @click="dimension = choice">{{ t(`accountInsights.explorer.by.${choice}`) }}</button>
+        </div>
+        <div class="ag-segmented" role="group" :aria-label="t('accountInsights.explorer.measure')" data-testid="explorer-measure">
+          <button v-for="choice in MEASURES" :key="choice" type="button" :aria-pressed="measure === choice" :data-value="choice" @click="measure = choice">{{ t(`accountInsights.explorer.measures.${choice}`) }}</button>
+        </div>
+      </div>
     </header>
-
-    <div class="account-explorer-controls">
-      <div class="ag-segmented" role="group" :aria-label="t('accountInsights.explorer.dimension')" data-testid="explorer-dimension">
-        <button v-for="choice in DIMENSIONS" :key="choice" type="button" :aria-pressed="dimension === choice" :data-value="choice" @click="dimension = choice">{{ t(`accountInsights.explorer.by.${choice}`) }}</button>
-      </div>
-      <div class="ag-segmented" role="group" :aria-label="t('accountInsights.explorer.measure')" data-testid="explorer-measure">
-        <button v-for="choice in MEASURES" :key="choice" type="button" :aria-pressed="measure === choice" :data-value="choice" @click="measure = choice">{{ t(`accountInsights.explorer.measures.${choice}`) }}</button>
-      </div>
-    </div>
 
     <EmptyState v-if="!rows.length" shape="rows" :title="loading ? t('accountInsights.common.loading') : t('accountInsights.explorer.empty')" />
     <template v-else>
@@ -47,7 +43,14 @@
           <span class="account-explorer-cell account-explorer-saved" :data-label="t('accountInsights.explorer.savedColumn')">{{ row.savedText }}</span>
         </li>
       </ol>
-      <p class="account-explorer-foot">{{ footText }}</p>
+      <div class="account-explorer-foot">
+        <p>{{ footText }}</p>
+        <dl class="account-explorer-totals" data-testid="explorer-totals">
+          <div><dt>{{ t('accountInsights.explorer.paid') }}</dt><dd>{{ formatUsageMoney(paidUsd) }}</dd></div>
+          <div v-if="standardUsd !== null"><dt>{{ t('accountInsights.explorer.standard') }}</dt><dd>{{ formatUsageMoney(standardUsd) }}</dd></div>
+          <div v-if="savedUsd !== null && savedUsd > 0"><dt>{{ t('accountInsights.explorer.saved') }}</dt><dd>{{ formatUsageMoney(savedUsd) }}<small>{{ savedShare }}</small></dd></div>
+        </dl>
+      </div>
     </template>
   </section>
 </template>

@@ -33,6 +33,8 @@ export default {
     platformBreakdownEmpty: '暂无平台用量',
     platformCount: '{count} 个平台',
     platformOther: '其他',
+    platformShare: '{name} 占总消费 {share}',
+    platformShareCaption: '占总消费',
     platformQuota: {
       title: '配额用量',
       daily: '日',

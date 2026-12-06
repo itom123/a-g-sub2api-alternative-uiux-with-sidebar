@@ -1,8 +1,12 @@
 <template>
-  <section class="card account-card min-w-0" data-testid="account-consistency">
+  <section class="card account-card account-consistency min-w-0" data-testid="account-consistency">
+    <!-- The subtitle sits under the title (owner, 6 December: alone in the top-right corner it was "错位" against the
+         figures below), and the 7-day bars run on the figures' own four columns (ag-system.css, account consistency). -->
     <header class="account-section-head">
-      <h3 class="account-section-title">{{ t('accountInsights.consistency.title') }}</h3>
-      <p class="account-section-meta">{{ t('accountInsights.consistency.subtitle') }}</p>
+      <div>
+        <h3 class="account-section-title">{{ t('accountInsights.consistency.title') }}</h3>
+        <p class="account-section-meta">{{ t('accountInsights.consistency.subtitle') }}</p>
+      </div>
     </header>
     <LoadingSpinner v-if="loading" class="mx-auto" />
     <template v-else-if="summary">

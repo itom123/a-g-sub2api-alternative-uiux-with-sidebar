@@ -86,21 +86,29 @@
           <h3 class="account-section-title">{{ t('dashboard.platformBreakdown') }}</h3>
           <p class="account-section-meta">{{ t('dashboard.platformCount', platformCount) }}</p>
         </header>
+        <!-- Owner, 6 December: the rows left their right side empty ("过于空荡 … 右侧空间大量浪费") unless a platform had
+             quotas. Each row is now the name and its spend on the 38.2% side, and on the 61.8% side the platform's
+             share of all spend as a framed bar (the distribution bars' colours and patterns), today, requests and
+             tokens under it, then its quota windows when it has limits. -->
         <ul class="account-platform-rows">
-          <li v-for="item in platformCards" :key="item.platform" class="account-platform-row" data-testid="platform-card" :data-platform="item.platform">
-            <div>
-              <div class="account-platform-name">
-                <h4>{{ item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }}</h4>
-                <strong>{{ cost(item.total_actual_cost) }}</strong>
+          <li v-for="(item, index) in platformCards" :key="item.platform" class="account-platform-row" data-testid="platform-card" :data-platform="item.platform">
+            <div class="account-platform-name">
+              <h4>{{ platformName(item) }}</h4>
+              <strong>{{ cost(item.total_actual_cost) }}</strong>
+            </div>
+            <div class="account-platform-detail">
+              <div class="account-platform-share" data-testid="platform-share">
+                <ModelShareMeter :share="platformShare(item)" :index="index" :label="t('dashboard.platformShare', { name: platformName(item), share: shareText(item) })" />
+                <span><strong>{{ shareText(item) }}</strong> {{ t('dashboard.platformShareCaption') }}</span>
               </div>
               <dl class="account-platform-facts">
                 <div><dt class="account-caption">{{ t('dashboard.todayCost') }}</dt><dd>{{ cost(item.today_actual_cost) }}</dd></div>
                 <div><dt class="account-caption">{{ t('dashboard.requests') }}</dt><dd>{{ item.total_requests > 0 ? number(item.total_requests) : '-' }}</dd></div>
                 <div><dt class="account-caption">{{ t('dashboard.tokens') }}</dt><dd>{{ item.total_tokens > 0 ? number(item.total_tokens) : '-' }}</dd></div>
               </dl>
-            </div>
-            <div v-if="item.quota && !item.isOther && hasAnyLimit(item.quota)" class="account-platform-quota" :aria-label="t('dashboard.platformQuota.title')" role="group">
-              <QuotaBar v-for="window in quotaWindows" :key="window" :quota="item.quota" :window="window" />
+              <div v-if="item.quota && !item.isOther && hasAnyLimit(item.quota)" class="account-platform-quota" :aria-label="t('dashboard.platformQuota.title')" role="group">
+                <QuotaBar v-for="window in quotaWindows" :key="window" :quota="item.quota" :window="window" />
+              </div>
             </div>
           </li>
         </ul>
@@ -124,6 +132,7 @@ import { paletteEntries } from '@/navigation/palette'
 import UserDashboardBalanceWarning from './core/UserDashboardBalanceWarning.vue'
 import UserDashboardRolling30d from './core/UserDashboardRolling30d.vue'
 import UserDashboardRunway from './core/UserDashboardRunway.vue'
+import ModelShareMeter from '@/components/charts/ModelShareMeter.vue'
 
 interface PlatformCard extends PlatformDashboardStats { isOther?: boolean; quota?: PlatformQuotaItem }
 const props = withDefaults(defineProps<{
@@ -253,6 +262,11 @@ const platformCards = computed<PlatformCard[]>(() => {
   return ordered.filter((item) => item.isOther || item.total_requests > 0 || item.total_tokens > 0 || item.total_actual_cost > 0 || hasAnyLimit(item.quota))
 })
 const platformCount = computed(() => platformCards.value.filter((item) => !item.isOther).length)
+const platformSpend = computed(() => platformCards.value.reduce((sum, item) => sum + Math.max(0, Number(item.total_actual_cost) || 0), 0))
+function platformName(item: PlatformCard): string { return item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }
+/** A platform's share of the spend across every row, 0–100. */
+function platformShare(item: PlatformCard): number { return platformSpend.value > 0 ? Math.max(0, Number(item.total_actual_cost) || 0) / platformSpend.value * 100 : 0 }
+function shareText(item: PlatformCard): string { const share = platformShare(item); return share > 0 && share < 0.1 ? '<0.1%' : `${share.toFixed(1)}%` }
 
 // A metric: a bordered tile in the overview, or a ruled block inside a card.
 const Stat = defineComponent({

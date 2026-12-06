@@ -243,11 +243,19 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
   await expect(trends.locator('.card')).toHaveCount(0)
   await assertPairedGeometry(page)
   if (desktop) {
-    // The four live figures share one label line and one value line, two by two.
-    const positions = await overview.locator('.account-figures .account-metric').evaluateAll(cards => cards.map(card => ({ label: card.querySelector('.account-metric-label')!.getBoundingClientRect().top, value: card.querySelector('.account-metric-value')!.getBoundingClientRect().top })))
-    for (const pair of [[0, 1], [2, 3]]) {
-      expect(Math.abs(positions[pair[0]].label - positions[pair[1]].label)).toBeLessThanOrEqual(1)
-      expect(Math.abs(positions[pair[0]].value - positions[pair[1]].value)).toBeLessThanOrEqual(1)
+    // The four live figures are four equal ruled rows beside the balance (owner, 6 December: the 2 × 2 tiles were
+    // "严重失衡"): labels on one start line, figures on one end line, each figure on its own row's middle.
+    const positions = await overview.locator('.account-figures .account-metric').evaluateAll(cards => cards.map(card => {
+      const box = card.getBoundingClientRect()
+      const label = card.querySelector('.account-metric-label')!.getBoundingClientRect()
+      const value = card.querySelector('.account-metric-value')!.getBoundingClientRect()
+      return { label: label.left, value: value.right, height: box.height, middle: Math.abs((value.top + value.bottom) / 2 - (box.top + box.bottom) / 2) }
+    }))
+    for (const row of positions) {
+      expect(Math.abs(row.label - positions[0].label)).toBeLessThanOrEqual(1)
+      expect(Math.abs(row.value - positions[0].value)).toBeLessThanOrEqual(1)
+      expect(Math.abs(row.height - positions[0].height)).toBeLessThanOrEqual(1)
+      expect(row.middle).toBeLessThanOrEqual(2)
     }
     // Golden section: the balance takes about 61.8% of the overview and matches the figures' height.
     const hero = (await page.getByTestId('balance-card').boundingBox())!
@@ -262,9 +270,12 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
     expect(Math.abs(left.y + left.height - right.y - right.height)).toBeLessThanOrEqual(1)
     const alignment = await page.getByTestId('account-key-ranking').locator('table').evaluate(table => [2, 3, 4, 5].map(index => ({ header: getComputedStyle(table.querySelectorAll('thead th')[index]).textAlign, cell: getComputedStyle(table.querySelectorAll('tbody tr')[0].children[index]).textAlign })))
     for (const column of alignment) expect(column).toEqual({ header: 'right', cell: 'right' })
+    // The key figures are consecutive rows of one column: one start line, one width, the second under the first.
     const a = (await page.getByTestId('active-keys-card').boundingBox())!
     const b = (await page.getByTestId('total-keys-card').boundingBox())!
-    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1)
+    expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1)
+    expect(b.y).toBeGreaterThan(a.y + a.height - 2)
     // Both segmented controls sit on one line of the control bar.
     const controls = await page.locator('#account-range-preset, #account-refresh-interval').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
     expect(Math.abs(controls[0] - controls[1])).toBeLessThanOrEqual(1)

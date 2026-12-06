@@ -107,7 +107,9 @@ describe('AppSidebar Usage Town entry', () => {
     expect(componentSource).toMatch(/path: '\/town'[^\n]*featureFlag: flagTown/)
     // Checked per signed-in customer with the other extensions, and forgotten when the customer changes.
     expect(componentSource).toMatch(/Promise\.allSettled\(\[glaudAPI\.state\(\),getOpenClawLifecycle\(\),getTownState\(\)\]\)/)
-    expect(componentSource).toMatch(/watch\(\(\)=>authStore\.user\?\.id,\(\)=>\{[^\n]*townEnabled\.value=null/)
+    // The same customer keeps what the last sidebar learnt, so a page change never blinks the entries (owner, 6 December).
+    expect(componentSource).toMatch(/if\(extensionAccessCache\.value\?\.userId!==id\)\{extensionAccessCache\.value=null;townEnabled\.value=null\}/)
+    expect(componentSource).toContain("import { extensionAccessCache } from './extensionAccess'")
     expect(componentSource).not.toContain('town_enabled')
   })
 })

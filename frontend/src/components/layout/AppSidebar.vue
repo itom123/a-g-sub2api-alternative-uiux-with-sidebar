@@ -162,6 +162,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { glaudAPI } from '@/api/glaud'
 import { getOpenClawLifecycle } from '@/api/openclaw'
+import { extensionAccessCache } from './extensionAccess'
 import { useAdminSettingsStore, useAppStore, useAuthStore } from '@/stores'
 import { townEnabled } from '@/components/town/town'
 import { getTownState } from '@/api/town'
@@ -334,20 +335,28 @@ const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
-const extensionAccess = ref({glaud:false,clawhub:false})
+// Every page mounts its own AppLayout, so the sidebar is rebuilt on each navigation. What it last learnt about the
+// extensions lives in a module-level cache (extensionAccessCache) keyed by the user, so a rebuilt sidebar starts from
+// it instead of "not approved" (owner, 6 December: OpenClaw 工作区 flashed to 申请 for ~50 ms on every click, and the
+// 用量小镇 entry blinked out). It is still re-checked in the background; only a different user starts from scratch.
+const extensionAccess = computed(()=>extensionAccessCache.value && extensionAccessCache.value.userId===authStore.user?.id ? extensionAccessCache.value : {glaud:false,clawhub:false})
 let extensionRevision=0
 let extensionTimer: ReturnType<typeof setInterval>
 async function refreshExtensionAccess() {
   const id=authStore.user?.id,revision=++extensionRevision
-  if(!id){extensionAccess.value={glaud:false,clawhub:false};townEnabled.value=null;return}
+  if(!id){extensionAccessCache.value=null;townEnabled.value=null;return}
   const [glaud,claw,town]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle(),getTownState()])
   if(revision!==extensionRevision || authStore.user?.id!==id)return
-  extensionAccess.value={glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
+  extensionAccessCache.value={userId:id,glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
   // A failed check keeps what was known, so a blip does not make the entry flicker; unknown stays hidden.
   if(town.status==='fulfilled')townEnabled.value=town.value.enabled
 }
 function extensionLabel(key:string,approved:boolean){return approved ? t(key) : t('glaud.applyForTool',{tool:key === 'glaud.navTitle' ? 'Glaud' : 'ClawHub'})}
-watch(()=>authStore.user?.id,()=>{extensionAccess.value={glaud:false,clawhub:false};townEnabled.value=null;void refreshExtensionAccess()},{immediate:true})
+watch(()=>authStore.user?.id,(id)=>{
+  // A different (or no) user starts from nothing; the same user keeps what the last sidebar learnt.
+  if(extensionAccessCache.value?.userId!==id){extensionAccessCache.value=null;townEnabled.value=null}
+  void refreshExtensionAccess()
+},{immediate:true})
 onMounted(()=>{extensionTimer=setInterval(()=>{if(!document.hidden)void refreshExtensionAccess()},30000)})
 onBeforeUnmount(()=>{extensionRevision++;clearInterval(extensionTimer)})
 const flagTelegram = () => telegramAvailable.value
@@ -654,13 +663,10 @@ onMounted(() => {
   if (isAdmin.value) {
     adminSettingsStore.fetch()
   }
-  // Restore sidebar scroll position after route change re-mounts the component
+  // Restore sidebar scroll position after route change re-mounts the component. Set before the first paint (onMounted
+  // runs before it), not on the next tick: that painted one frame at the top first (owner, 6 December: no flicker).
   if (appStore.sidebarScrollTop > 0 && sidebarNavRef.value) {
-    void nextTick(() => {
-      if (sidebarNavRef.value) {
-        sidebarNavRef.value.scrollTop = appStore.sidebarScrollTop
-      }
-    })
+    sidebarNavRef.value.scrollTop = appStore.sidebarScrollTop
   }
   // A direct visit to a page low in the list still shows its row (no scroll if it is already visible).
   void nextTick(() => {
