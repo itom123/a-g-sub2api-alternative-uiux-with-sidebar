@@ -420,10 +420,13 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   192px scroll box beside the donut). `layout="donut"` keeps the donut for the account page's tall side card. Donut
   slices past the fourth are ink with the bars' patterns (`utils/chartTheme.ts`), never light greys; pattern lines take
   `--ag-series-N-line`, where orange is #c97704 on white (2.1:1 as a line before, now about 3.4:1).
-- **List toolbars** (proxies, announcements, promo codes, redeem codes; owner 6 December: boxes "overlapping
-  horizontally"): the action group carries `.ag-table-actions` and takes its own full, right-aligned row above the
-  filters (`ag-system.css`, after `.ag-toolbar`), as on the accounts page. Before, wrapped actions left the filters
-  centred between two button rows.
+- **List toolbars fit one line** (owner 6 December: first boxes "overlapping horizontally", then the two-row fix left
+  "左上角空，右下角空"; "尽可能让所有按钮保留在一行", on every peer page): `TablePageLayout.vue` runs
+  `composables/useToolbarFit.ts` on its filter and action sections. It keeps the toolbar on one line, adding steps only
+  while it wraps (`data-ag-fit`): tight (7px gaps, 12px button sides), compact (secondary icon buttons show only the
+  icon; the label stays the accessible name and tooltip), squeeze (fields shrink, never below 7rem), primary. Only when
+  nothing fits (phones, narrow tablets) does it wrap, as `fill`: fields grow, button groups (`.ag-table-actions` first)
+  share each row, so every row runs edge to edge. `e2e/toolbar-fit.spec.ts` holds seven pages to one line at 1280px.
 - **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,
   the account page and the customer subscriptions page; owner 6 December): the design meter, a framed paper track with a
   fill in the reading colour (`--ag-series-1`), `--ag-warn` from 80% used and `--ag-crit` once the quota is spent; only

@@ -702,12 +702,31 @@ html.dark {
 :root body .table-wrapper :is(th, td):not(#ag) { padding-block: var(--ag-g-12); }
 :root body :is(.table th, .table-wrapper th):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); }
 :root body .ag-toolbar:not(#ag) { gap: var(--ag-gap-group); }
-/* List pages whose filters and actions share one wrapping row (proxies, announcements, orders, promo and redeem codes).
-   When the actions wrapped onto two lines, the filters sat centred between them and their boxes straddled both lines
-   (owner, 6 December: "unintentional overlapping horizontally"). The actions now take their own full row above the
-   filters, right-aligned, as on the accounts page; the filters start the next row at the left edge, top-aligned. */
-:root body .table-page-layout .layout-section-fixed .flex-wrap:has(> .ag-table-actions):not(#ag) { align-items: flex-start; }
-:root body .table-page-layout .layout-section-fixed .flex-wrap > .ag-table-actions:not(#ag) { order: -1; flex-basis: 100%; }
+/* List toolbars fit themselves onto one line (composables/useToolbarFit.ts; owner, 6 December: two rows left "左上角
+   空，右下角空"; keep every button on one line unless nothing else fits). data-ag-fit holds the steps it needed:
+   tight (7px gaps, 12px button sides), compact (icon buttons show only the icon), squeeze (fields shrink, rows stop
+   wrapping), primary (the primary button too). fill is the last resort on narrow screens: the toolbar wraps, and every
+   row is filled (the search grows, the actions share their row), so no corner stays empty. */
+:root body [data-ag-fit~='tight'] :is([class~='gap-2'], [class~='gap-3'], [class~='gap-4'], [class~='gap-x-2'], [class~='gap-x-3'], [class~='gap-x-4']):not(#ag) { column-gap: var(--ag-g-7) !important; }
+:root body [data-ag-fit~='tight'] .btn:not(.btn-icon):not([data-ag-icon-only]):not([data-ag-fit-compact]):not(#ag) { padding-inline: var(--ag-g-12) !important; }
+:root body .btn[data-ag-fit-compact]:not(#ag) { position: relative; flex: none; justify-content: center; gap: 0 !important; width: var(--ag-control); min-width: var(--ag-control); padding: 0 !important; }
+:root body .btn[data-ag-fit-compact] > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0 !important; }
+/* The label leaves the picture but stays the button's accessible name. */
+:root body .btn[data-ag-fit-compact] > :not(svg):not(#ag) { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root body .btn[data-ag-fit-compact]:not(#ag) { font-size: 0 !important; }
+:root body [data-ag-fit~='squeeze'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):not(#ag) { flex-wrap: nowrap !important; }
+/* Fields keep their width as the starting size and give way evenly, never below 7rem. */
+:root body [data-ag-fit~='squeeze'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']) > :has(input:not([type='checkbox']), .select-trigger, select):not(:has(.btn)):not(#ag) { flex: 0 1 auto; min-width: 7rem; }
+:root body [data-ag-fit~='squeeze'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']) > :is(.btn, :has(> .btn)):not(#ag) { flex-shrink: 0; }
+/* fill: every wrapped line ends at the right edge. Fields grow from their own width to fill their line. A button group
+   (a wrapping row with buttons as children and no fields) takes a whole row, first on pages that mark it
+   .ag-table-actions, and its buttons grow from 7.5rem to share each row, the last row included. */
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']) > :has(input:not([type='checkbox']), .select-trigger, select):not(:has(.btn)):not(#ag) { flex: 1 1 auto; }
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)):not(#ag) { display: flex !important; flex-wrap: wrap !important; flex: 1 1 100%; }
+:root body [data-ag-fit='fill'] .ag-table-actions:not(#ag) { order: -1; }
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > *:not(#ag) { flex: 1 1 7.5rem; min-width: 0; }
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > .btn:not(#ag),
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > * > .btn:not(#ag) { width: 100%; min-width: 0; justify-content: center; }
 @media (max-width: 639px) {
   :root body :is(.card-header, .card-footer, .card-body, .modal-header, .modal-footer, .modal-body, .dialog-header, .dialog-footer, .dialog-body):not(#ag),
   :root body .card:is(.p-3, .p-4, .p-5, .p-6):not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
