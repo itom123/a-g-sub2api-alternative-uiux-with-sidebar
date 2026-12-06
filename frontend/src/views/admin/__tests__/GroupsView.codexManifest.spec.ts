@@ -261,7 +261,7 @@ describe("GroupsView Codex manifest binding", () => {
 
     const editButton = wrapper
       .findAll("button")
-      .find((button) => button.text().includes("common.edit"));
+      .find((button) => button.attributes("aria-label") === "common.edit");
     expect(editButton).toBeTruthy();
     await editButton!.trigger("click");
     await flushPromises();

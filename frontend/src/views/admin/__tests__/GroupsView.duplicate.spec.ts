@@ -311,7 +311,7 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const editButton = wrapper.findAll('button').find((button) => button.text() === 'common.edit')
+    const editButton = wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')
     expect(editButton).toBeTruthy()
     await editButton!.trigger('click')
     await flushPromises()
@@ -332,7 +332,7 @@ describe('GroupsView duplicate action', () => {
 
     expect(wrapper.get('[data-testid="group-duplicate"]').attributes('disabled')).toBeDefined()
     expect(wrapper.get('[data-testid="group-rate-multipliers"]').attributes('disabled')).toBeDefined()
-    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!.trigger('click')
     await flushPromises()
 
     const multiplier = wrapper.get('#edit-group-form [data-testid="group-form-multiplier"]')
@@ -360,7 +360,7 @@ describe('GroupsView duplicate action', () => {
     updateGroup.mockResolvedValue(group)
     const wrapper = mountView()
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!.trigger('click')
     await flushPromises()
 
     expect(wrapper.get<HTMLInputElement>('[data-reasoning-effort="high"]').element.value).toBe('1.5')
@@ -388,7 +388,7 @@ describe('GroupsView duplicate action', () => {
     updateGroup.mockResolvedValue(group)
     const wrapper = mountView()
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!.trigger('click')
     await flushPromises()
 
     await wrapper.get('[data-reasoning-effort="high"]').setValue('0')
@@ -414,7 +414,7 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     try {
       await flushPromises()
-      const editButton = wrapper.findAll('button').find((button) => button.text() === 'common.edit')!
+      const editButton = wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!
       await editButton.trigger('click')
       await flushPromises()
 

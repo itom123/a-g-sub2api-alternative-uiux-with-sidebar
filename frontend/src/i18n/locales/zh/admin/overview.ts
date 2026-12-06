@@ -925,6 +925,7 @@ export default {
         accounts: '账号数',
         capacity: '容量',
         usage: '用量',
+        usageSplit: '用量 今日 / 昨日 / 累计',
         status: '状态',
         actions: '操作',
         billingType: '计费类型',
@@ -940,6 +941,8 @@ export default {
       accountsRateLimited: '限流:',
       accountsTotal: '总量:',
       accountsUnit: '个账号',
+      accountsSummary: '可用 {available} 个，共 {total} 个账号',
+      accountsSummaryLimited: '可用 {available} 个，限流 {limited} 个，共 {total} 个账号',
       form: {
         name: '名称',
         description: '描述',

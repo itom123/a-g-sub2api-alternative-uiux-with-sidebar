@@ -447,8 +447,6 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .select-option-focused:not(.select-option-selected) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
 .ag-underline-tabs { overflow-x: auto; }
 :root body .ag-underline-tabs [role="tab"] { position: relative; border: 0 !important; margin-bottom: 0; flex-shrink: 0; }
-.ag-group-account-counts { display: grid; grid-template-columns: 7em minmax(3ch, max-content) max-content; align-items: baseline; gap: 4px 8px; font-size: 13px; line-height: 1.5; }
-.ag-group-account-counts > strong { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 :root body .table-scroll-container tbody > tr:last-child > td { border-bottom: 0; }
 
 

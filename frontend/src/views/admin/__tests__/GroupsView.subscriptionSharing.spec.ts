@@ -141,7 +141,7 @@ const DataTableStub = defineComponent({
     columns: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false }
   },
-  template: `<div><div v-for="row in data" :key="row.id"><div :data-test="'group-billing-' + row.id"><slot name="cell-billing_type" :row="row" /></div><slot name="cell-actions" :row="row" /></div></div>`
+  template: `<div><div v-for="row in data" :key="row.id"><div :data-test="'group-billing-' + row.id"><slot name="cell-billing_type" :row="row" /></div><div :data-test="'group-accounts-' + row.id"><slot name="cell-account_count" :row="row" /></div><div :data-test="'group-actions-' + row.id"><slot name="cell-actions" :row="row" /></div></div></div>`
 })
 
 const BaseDialogStub = defineComponent({
@@ -183,7 +183,7 @@ async function openEdit(group: AdminGroup) {
   updateGroup.mockResolvedValue(group)
   const wrapper = mountView()
   await flushPromises()
-  await wrapper.findAll('button').find((button) => button.text() === 'common.edit')!.trigger('click')
+  await wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!.trigger('click')
   await flushPromises()
   return wrapper
 }
@@ -212,6 +212,33 @@ describe('GroupsView subscription sharing', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('shows accounts as available/total in the state colour, and composite routes as the last action', async () => {
+    const rows: AdminGroup[] = [
+      { ...sourceGroup, id: 1, account_count: 3, active_account_count: 3, rate_limited_account_count: 0 },
+      { ...sourceGroup, id: 2, account_count: 3, active_account_count: 1, rate_limited_account_count: 1 },
+      { ...sourceGroup, id: 3, account_count: 3, active_account_count: 0, rate_limited_account_count: 0 },
+      { ...sourceGroup, id: 4, account_count: 0, active_account_count: 0, rate_limited_account_count: 0, platform: 'composite' },
+    ]
+    listGroups.mockResolvedValue({ items: rows, total: rows.length, page: 1, page_size: 20, pages: 1 })
+    const wrapper = mountView()
+    await flushPromises()
+    const accounts = (id: number) => wrapper.get(`[data-test="group-accounts-${id}"] [data-testid="group-accounts"]`)
+    expect(accounts(1).text()).toBe('3/3')
+    expect(accounts(1).attributes('data-tone')).toBe('ok')
+    expect(accounts(2).text()).toBe('1/3')
+    expect(accounts(2).attributes('data-tone')).toBe('warn')
+    expect(accounts(2).attributes('aria-label')).toBe('admin.groups.accountsSummaryLimited')
+    expect(accounts(3).attributes('data-tone')).toBe('crit')
+    expect(accounts(4).text()).toBe('0/0')
+    expect(accounts(4).attributes('data-tone')).toBe('none')
+    // Every action is a labelled icon button; only composite groups add 路由, after the shared five.
+    const actions = (id: number) => wrapper.get(`[data-test="group-actions-${id}"]`).findAll('button').map((button) => button.attributes('data-testid'))
+    expect(actions(1)).toEqual(['group-edit', 'group-duplicate', 'group-rate-multipliers', 'group-rpm-overrides', 'group-delete'])
+    expect(actions(4)).toEqual(['group-edit', 'group-duplicate', 'group-rate-multipliers', 'group-rpm-overrides', 'group-delete', 'group-composite-routes'])
+    for (const button of wrapper.get('[data-test="group-actions-4"]').findAll('button')) expect(button.attributes('aria-label')).toBeTruthy()
+    wrapper.unmount()
   })
 
   it('edits the ordered subscription sources of a standard group', async () => {

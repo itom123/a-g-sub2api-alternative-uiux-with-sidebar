@@ -445,14 +445,19 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   `composables/useToolbarFit.ts` on its filter and action sections. It keeps the toolbar on one line, adding steps only
   while it wraps (`data-ag-fit`): tight (7px gaps, 12px button sides), compact (secondary icon buttons show only the
   icon; the label stays the accessible name and tooltip), squeeze (fields shrink, never below 7rem), primary. Only when
-  nothing fits (phones, narrow tablets) does it wrap, as `fill`: fields grow, button groups (`.ag-table-actions` first)
-  share each row, so every row runs edge to edge. `e2e/toolbar-fit.spec.ts` holds seven pages to one line at 1280px.
+  nothing fits (phones, narrow tablets) does it wrap, as `fill`: each group of controls becomes a balanced grid with one
+  box width (sized from its widest label), the most columns that fit lowered while the row count stays the same, and a
+  shorter last row sharing its width, so every row runs edge to edge with even boxes. `e2e/toolbar-fit.spec.ts` holds seven pages to one line at 1280px.
 - **Groups table** (`views/admin/GroupsView.vue`, owner 6 December: boxes "大小不一致，分布不均匀"; subscription details
   inline "多余"; composite groups' extra 路由 made the actions "混乱"; no action may be removed): platform, billing and
-  visibility chips are each one size per column (`.ag-group-chip`, 24px tall). A subscription group shows only its chip;
-  its weekly use and active packs are in the chip's hover, and the chip's icon turns warning from 80% of the weekly
-  allowance and alert once spent. The actions are six fixed 3.75rem slots; other groups keep the 路由 slot empty, so every
-  action stands in the same column on every row.
+  visibility chips are each one size per column. Revised the same day (owner: "平台 … use icons alone, no need even
+  for the boxes"; 路由 "takes way too much space vertically"): platform and billing type are bare icons (`.ag-group-icon`)
+  named by their tooltip and accessible name; a subscription's icon turns warning from 80% of the weekly allowance and
+  alert once spent, and its weekly use and active packs are in its hover. Accounts read `available/total` (`3/3`, `1/3`)
+  in ink, `--ag-warn` when some are limited or down, `--ag-crit` when none is available, with the counts in the hover.
+  Usage is one line in the header's order (today / yesterday / total). The actions are one row of 31px icon buttons
+  (label = tooltip and accessible name): the shared five on every row, composite groups' 路由 last, so no slot is empty.
+  Cells use 12px sides so the ten columns fit a 1440px laptop. Rows are 56px instead of 86px.
 - **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,
   the account page and the customer subscriptions page; owner 6 December): the design meter, a framed paper track with a
   fill in the reading colour (`--ag-series-1`), `--ag-warn` from 80% used and `--ag-crit` once the quota is spent; only

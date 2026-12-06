@@ -579,16 +579,29 @@ html.dark {
 
 /* Groups table (GroupsView.vue). Owner, 6 December: the chips were "大小不一致，分布不均匀" and composite groups' extra
    路由 action threw the actions out of line. Each chip column has one size, 24px tall; the actions are six fixed slots. */
+/* Groups table (owner, 6 December): platform and billing are bare icons, the visibility chip keeps one size, accounts
+   read available/total in the state's colour, and the actions are one row of square icon buttons. */
 :root body .ag-group-chip:not(#ag) { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: var(--ag-g-5); height: var(--ag-g-24); padding: 0 var(--ag-g-9); border: 1px solid var(--ag-rule) !important; border-radius: 0 !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: calc(var(--ag-g-24) - 2px); white-space: nowrap; }
-:root body .ag-group-chip-platform:not(#ag) { justify-content: flex-start; min-width: 8.5rem; }
-:root body .ag-group-chip-billing:not(#ag) { min-width: 7rem; }
 :root body .ag-group-chip-type:not(#ag) { min-width: 3.75rem; }
-:root body .ag-group-chip > svg:not(#ag) { flex: none; }
-:root body .ag-group-chip-billing[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
-:root body .ag-group-chip-billing[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
-.ag-group-actions { display: grid; grid-auto-flow: column; grid-auto-columns: 3.75rem; align-items: start; justify-items: center; column-gap: 0; }
-.ag-group-actions > button { width: 100%; }
-.ag-group-action-slot { display: block; width: 100%; }
+:root body .ag-group-icon:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-g-24); height: var(--ag-g-24); color: var(--ag-ink); }
+:root body .ag-group-icon > svg:not(#ag) { flex: none; width: 18px; height: 18px; }
+:root body .ag-group-icon[data-tone='warn']:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-group-icon[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-group-accounts:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-5); color: var(--ag-ink); font-size: var(--ag-type-body); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-group-accounts[data-tone='warn']:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-group-accounts[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-group-accounts[data-tone='none']:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+.ag-group-actions { display: flex; align-items: center; gap: var(--ag-g-4); }
+:root body .ag-group-action:not(#ag) { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); padding: 0 !important; border: 1px solid transparent !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--ag-ink); }
+/* The groups table has ten columns of short content: 12px cell sides let it fit a laptop without hiding 状态 under the
+   sticky actions column. */
+:root body table:has(.ag-group-actions) :is(th, td):not(#ag) { padding-inline: var(--ag-g-12) !important; }
+:root body .ag-group-usage:not(#ag) { display: inline-flex; align-items: baseline; gap: var(--ag-g-5); font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-group-usage-sep:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-group-action:not(:disabled):hover:not(#ag) { border-color: var(--ag-ink) !important; }
+:root body .ag-group-action-danger:not(:disabled):hover:not(#ag) { border-color: var(--ag-crit) !important; color: var(--ag-crit) !important; }
+:root body .ag-group-action:disabled:not(#ag) { cursor: not-allowed; opacity: 0.4; }
+:root body .ag-group-action:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 1px; }
 
 /* Tooltips are ink with paper text. Inside them goblin.css's bg- reset still painted any child with a bg- utility
    paper (it outranks the tooltip's own transparent rule), so the close button of a click-open help tooltip showed a
@@ -941,7 +954,7 @@ html.dark {
 }
 /* Component styles written before the golden scale snap to its nearest role (goblin.css, glaud.css, dashboard cards,
    announcement markdown). !important where the original rule used it. */
-:root body :is(.ag-badge-label, .glaud-count, .ag-ops-diagnosis summary, .ag-announcement-meta, .ag-account-usage, .ag-usage-stats dd, .ag-usage-section-label, .ag-group-account-counts):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body :is(.ag-badge-label, .glaud-count, .ag-ops-diagnosis summary, .ag-announcement-meta, .ag-account-usage, .ag-usage-stats dd, .ag-usage-section-label):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body :is(.ag-usage-action, [data-testid='reset-credit-expiry-toggle']):not(#ag) { font-size: var(--ag-type-caption) !important; line-height: var(--ag-lead-caption); }
 :root body :is(.ag-links, .account-chart-empty, .subscription-plan h4, .markdown-body, .markdown-body h4):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .ag-switch-indicator:not(#ag) { font-size: var(--ag-type-body); }

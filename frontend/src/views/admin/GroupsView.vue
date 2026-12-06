@@ -145,54 +145,40 @@
             >
           </template>
 
-          <!-- One chip size per column (owner, 6 December: the boxes were "大小不一致，分布不均匀"): platform, billing and
-               visibility chips are each one width and 24px tall (ag-system.css, group chips). -->
+          <!-- Platform and billing are icons, not boxes (owner, 6 December: "平台 actually can skip the actual name and use
+               icons alone, no need even for the boxes"); the name is the tooltip and the accessible name. -->
           <template #cell-platform="{ value }">
             <span
-              :class="[
-                'ag-group-chip ag-group-chip-platform inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium',
-                value === 'anthropic'
-                  ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
-                  : value === 'openai'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
-                    : value === 'antigravity'
-                      ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
-                      : value === 'grok'
-                        ? 'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100'
-                        : value === 'kimi'
-                          ? 'bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-400'
-                          : value === 'zhipu'
-                            ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400'
-                            : value === 'deepseek'
-                              ? 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400'
-                              : value === 'minimax'
-                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400'
-                              : value === 'opencode_go'
-                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
-                                : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-              ]"
+              class="ag-group-icon"
+              data-testid="group-platform"
+              :data-platform="value"
+              :title="t('admin.groups.platforms.' + value, platformLabel(value))"
             >
-              <PlatformIcon :platform="value" size="xs" />
-              {{ t("admin.groups.platforms." + value, platformLabel(value)) }}
+              <PlatformIcon :platform="value" size="sm" />
+              <span class="sr-only">{{ t("admin.groups.platforms." + value, platformLabel(value)) }}</span>
             </span>
           </template>
 
           <template #cell-billing_type="{ row }">
-            <!-- The chip only; a subscription's weekly allowance and active packs show on hover or focus (owner, 6 December:
-                 printed under the chip they made those rows taller than the rest and broke the table's rhythm). -->
+            <!-- A subscription's weekly allowance and active packs show on hover or focus; its icon turns orange from 80% of
+                 the allowance and red once spent. -->
             <HelpTooltip
               v-if="row.subscription_type === 'subscription'"
               :spaced="false"
               width-class="w-max max-w-[320px]"
             >
               <template #trigger>
-                <span class="ag-group-chip ag-group-chip-billing cursor-help bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400" data-testid="group-billing-subscription" :data-tone="subscriptionTone(row)">
-                  {{ t("admin.groups.subscription.subscription") }}
-                  <!-- A group near or past its weekly allowance says so on the chip itself, not only in the hover. -->
-                  <Icon :name="subscriptionTone(row) === 'crit' ? 'xCircle' : subscriptionTone(row) === 'warn' ? 'exclamationTriangle' : 'infoCircle'" size="xs" aria-hidden="true" />
+                <span
+                  class="ag-group-icon cursor-help"
+                  data-testid="group-billing-subscription"
+                  :data-tone="subscriptionTone(row)"
+                  :aria-label="t('admin.groups.subscription.subscription')"
+                >
+                  <Icon :name="subscriptionTone(row) === 'crit' ? 'xCircle' : subscriptionTone(row) === 'warn' ? 'exclamationTriangle' : 'calendar'" size="sm" aria-hidden="true" />
                 </span>
               </template>
               <div class="space-y-1" data-testid="group-subscription-details">
+                <div class="font-medium">{{ t("admin.groups.subscription.subscription") }}</div>
                 <div v-if="row.weekly_limit_usd" class="whitespace-nowrap" data-testid="group-subscription-weekly">
                   <span v-if="subscriptionUsageLoading">—</span>
                   <span v-else>{{ formatUsd(subscriptionUsageMap.get(row.id)?.weekly_usage_usd ?? 0) }}</span>
@@ -205,8 +191,14 @@
                 </div>
               </div>
             </HelpTooltip>
-            <span v-else class="ag-group-chip ag-group-chip-billing bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-              {{ t("admin.groups.subscription.standard") }}
+            <span
+              v-else
+              class="ag-group-icon"
+              data-testid="group-billing-standard"
+              :title="t('admin.groups.subscription.standard')"
+            >
+              <Icon name="creditCard" size="sm" aria-hidden="true" />
+              <span class="sr-only">{{ t("admin.groups.subscription.standard") }}</span>
             </span>
           </template>
 
@@ -224,20 +216,19 @@
             </span>
           </template>
 
+          <!-- Accounts as available/total, coloured by state (owner, 6 December: "3/3 or 1/3 without 可用, 总量 or 几个账号"):
+               ink when all are available, orange when some are limited or down, red when none is. -->
           <template #cell-account_count="{ row }">
-            <div class="ag-group-account-counts">
-              <span>{{ t("admin.groups.accountsAvailable") }}</span>
-              <strong>{{ row.active_account_count || 0 }}</strong>
-              <span>{{ t("admin.groups.accountsUnit") }}</span>
-              <template v-if="row.rate_limited_account_count">
-                <span>{{ t("admin.groups.accountsRateLimited") }}</span>
-                <strong>{{ row.rate_limited_account_count }}</strong>
-                <span>{{ t("admin.groups.accountsUnit") }}</span>
-              </template>
-              <span>{{ t("admin.groups.accountsTotal") }}</span>
-              <strong>{{ row.account_count || 0 }}</strong>
-              <span>{{ t("admin.groups.accountsUnit") }}</span>
-            </div>
+            <span
+              class="ag-group-accounts"
+              data-testid="group-accounts"
+              :data-tone="accountTone(row)"
+              :title="accountSummary(row)"
+              :aria-label="accountSummary(row)"
+            >
+              <Icon v-if="accountTone(row) === 'warn' || accountTone(row) === 'crit'" :name="accountTone(row) === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" aria-hidden="true" />
+              <span aria-hidden="true">{{ row.active_account_count || 0 }}/{{ row.account_count || 0 }}</span>
+            </span>
           </template>
 
           <template #cell-capacity="{ row }">
@@ -253,40 +244,17 @@
             <span v-else class="text-xs text-gray-400">—</span>
           </template>
 
+          <!-- Today, yesterday and total on one line; the header names them and the hover repeats them, so the row stays one
+               line tall (owner, 6 December: the groups table took "way too much space vertically"). -->
           <template #cell-usage="{ row }">
-            <div v-if="usageLoading" class="text-xs text-gray-400">—</div>
-            <div v-else class="space-y-0.5 text-xs">
-              <div class="text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageToday")
-                }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >¥{{
-                    formatCost(usageMap.get(row.id)?.today_cost ?? 0)
-                  }}</span
-                >
-              </div>
-              <div class="text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageYesterday")
-                }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >¥{{
-                    formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0)
-                  }}</span
-                >
-              </div>
-              <div class="text-gray-500 dark:text-gray-400">
-                <span class="text-gray-400 dark:text-gray-500">{{
-                  t("admin.groups.usageTotal")
-                }}</span>
-                <span class="ml-1 font-medium text-gray-700 dark:text-gray-300"
-                  >¥{{
-                    formatCost(usageMap.get(row.id)?.total_cost ?? 0)
-                  }}</span
-                >
-              </div>
-            </div>
+            <span v-if="usageLoading" class="text-xs text-gray-400">—</span>
+            <span v-else class="ag-group-usage" data-testid="group-usage" :title="usageSummary(row)" :aria-label="usageSummary(row)">
+              <span aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.today_cost ?? 0) }}</span>
+              <span class="ag-group-usage-sep" aria-hidden="true">/</span>
+              <span aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0) }}</span>
+              <span class="ag-group-usage-sep" aria-hidden="true">/</span>
+              <span aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.total_cost ?? 0) }}</span>
+            </span>
           </template>
 
           <template #cell-status="{ value }">
@@ -300,80 +268,77 @@
             </span>
           </template>
 
-          <!-- Every action keeps a fixed slot (owner, 6 December: composite groups' extra 路由 pushed the rest out of line).
-               Other groups keep the 路由 slot empty, so 编辑 … 删除 stand in the same column on every row. -->
+          <!-- One row of icon buttons (owner, 6 December: the labelled actions made every row tall, and the empty 路由 slot left
+               a hole). The five shared actions stand in the same columns on every row; composite groups add 路由 at the end.
+               Each label is the tooltip and the accessible name. -->
           <template #cell-actions="{ row }">
             <div class="ag-group-actions" :data-simple="authStore.isSimpleMode || undefined">
               <button
+                type="button"
+                class="ag-group-action"
+                data-testid="group-edit"
+                :title="t('common.edit')"
+                :aria-label="t('common.edit')"
                 @click="handleEdit(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
-                <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t("common.edit") }}</span>
+                <Icon name="edit" size="sm" aria-hidden="true" />
               </button>
               <button
                 v-if="!authStore.isSimpleMode"
+                type="button"
+                class="ag-group-action"
                 data-testid="group-duplicate"
-                :title="
-                  duplicatingGroupIds.has(row.id)
-                    ? t('admin.groups.duplicating')
-                    : t('admin.groups.duplicate')
-                "
+                :title="duplicatingGroupIds.has(row.id) ? t('admin.groups.duplicating') : t('admin.groups.duplicate')"
+                :aria-label="duplicatingGroupIds.has(row.id) ? t('admin.groups.duplicating') : t('admin.groups.duplicate')"
                 :disabled="duplicatingGroupIds.has(row.id) || isManagedOpenClawGroup(row.name)"
                 @click="handleDuplicate(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-dark-700 dark:hover:text-primary-400"
               >
-                <Icon name="copy" size="sm" />
-                <span class="text-xs">
-                  {{
-                    duplicatingGroupIds.has(row.id)
-                      ? t("admin.groups.duplicating")
-                      : t("admin.groups.duplicate")
-                  }}
-                </span>
+                <Icon name="copy" size="sm" aria-hidden="true" />
+              </button>
+              <button
+                v-if="!authStore.isSimpleMode"
+                type="button"
+                class="ag-group-action"
+                data-testid="group-rate-multipliers"
+                :title="t('admin.groups.rateMultipliers')"
+                :aria-label="t('admin.groups.rateMultipliers')"
+                :disabled="isManagedOpenClawGroup(row.name)"
+                @click="handleRateMultipliers(row)"
+              >
+                <Icon name="dollar" size="sm" aria-hidden="true" />
+              </button>
+              <button
+                v-if="!authStore.isSimpleMode"
+                type="button"
+                class="ag-group-action"
+                data-testid="group-rpm-overrides"
+                :title="t('admin.groups.rpmOverrides')"
+                :aria-label="t('admin.groups.rpmOverrides')"
+                @click="handleRPMOverrides(row)"
+              >
+                <Icon name="bolt" size="sm" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="ag-group-action ag-group-action-danger"
+                data-testid="group-delete"
+                :title="t('common.delete')"
+                :aria-label="t('common.delete')"
+                :disabled="isManagedOpenClawGroup(row.name)"
+                @click="handleDelete(row)"
+              >
+                <Icon name="trash" size="sm" aria-hidden="true" />
               </button>
               <button
                 v-if="!authStore.isSimpleMode && row.platform === 'composite'"
+                type="button"
+                class="ag-group-action"
                 data-testid="group-composite-routes"
+                :title="t('admin.groups.compositeRoutes.action')"
+                :aria-label="t('admin.groups.compositeRoutes.action')"
                 @click="handleCompositeRoutes(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-cyan-600 dark:hover:bg-dark-700 dark:hover:text-cyan-400"
               >
-                <Icon name="swap" size="sm" />
-                <span class="text-xs">{{
-                  t("admin.groups.compositeRoutes.action")
-                }}</span>
-              </button>
-              <span v-else-if="!authStore.isSimpleMode" class="ag-group-action-slot" aria-hidden="true" />
-              <button
-                v-if="!authStore.isSimpleMode"
-                data-testid="group-rate-multipliers"
-                :disabled="isManagedOpenClawGroup(row.name)"
-                @click="handleRateMultipliers(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-purple-600 dark:hover:bg-dark-700 dark:hover:text-purple-400"
-              >
-                <Icon name="dollar" size="sm" />
-                <span class="text-xs">{{
-                  t("admin.groups.rateMultipliers")
-                }}</span>
-              </button>
-              <button
-                v-if="!authStore.isSimpleMode"
-                data-testid="group-rpm-overrides"
-                @click="handleRPMOverrides(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-orange-600 dark:hover:bg-dark-700 dark:hover:text-orange-400"
-              >
-                <Icon name="bolt" size="sm" />
-                <span class="text-xs">{{
-                  t("admin.groups.rpmOverrides")
-                }}</span>
-              </button>
-              <button
-                :disabled="isManagedOpenClawGroup(row.name)"
-                @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t("common.delete") }}</span>
+                <Icon name="swap" size="sm" aria-hidden="true" />
               </button>
             </div>
           </template>
@@ -4407,7 +4372,7 @@ const allColumns = computed<Column[]>(() => {
     { key: "is_exclusive", label: t("admin.groups.columns.type"), sortable: true },
     basic[3],
     { key: "capacity", label: t("admin.groups.columns.capacity"), sortable: false },
-    { key: "usage", label: t("admin.groups.columns.usage"), sortable: false },
+    { key: "usage", label: t("admin.groups.columns.usageSplit"), sortable: false },
     ...basic.slice(4),
   ];
 });
@@ -5661,6 +5626,30 @@ const formatUsd = (cost: number | null | undefined): string =>
   `¥${cnyNumber(cost, 0)}`;
 
 /** A subscription group's weekly use against its allowance: warn from 80%, crit once spent (shown on its chip). */
+/** ok: every account available; warn: some limited or down; crit: none available; none: the group has no accounts. */
+function accountTone(row: AdminGroup): "ok" | "warn" | "crit" | "none" {
+  const total = row.account_count || 0;
+  const available = row.active_account_count || 0;
+  if (total === 0) return "none";
+  if (available === 0) return "crit";
+  if (available < total || (row.rate_limited_account_count || 0) > 0) return "warn";
+  return "ok";
+}
+
+function usageSummary(row: AdminGroup): string {
+  const usage = usageMap.value.get(row.id);
+  return [
+    `${t("admin.groups.usageToday")} ¥${formatCost(usage?.today_cost ?? 0)}`,
+    `${t("admin.groups.usageYesterday")} ¥${formatCost(usage?.yesterday_cost ?? 0)}`,
+    `${t("admin.groups.usageTotal")} ¥${formatCost(usage?.total_cost ?? 0)}`,
+  ].join(" · ");
+}
+
+function accountSummary(row: AdminGroup): string {
+  const values = { available: row.active_account_count || 0, limited: row.rate_limited_account_count || 0, total: row.account_count || 0 };
+  return values.limited ? t("admin.groups.accountsSummaryLimited", values) : t("admin.groups.accountsSummary", values);
+}
+
 const subscriptionTone = (row: AdminGroup): "warn" | "crit" | undefined => {
   if (subscriptionUsageLoading.value || !row.weekly_limit_usd || row.weekly_limit_usd <= 0) return undefined;
   const ratio = (subscriptionUsageMap.value.get(row.id)?.weekly_usage_usd ?? 0) / row.weekly_limit_usd;
