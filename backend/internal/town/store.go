@@ -164,7 +164,9 @@ SELECT COALESCE((SELECT MAX(id) FROM batch), $1), (SELECT COUNT(*) FROM batch)`,
 	if err != nil {
 		return 0, fmt.Errorf("town ledger ingest: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE town_ledger_state SET last_usage_log_id = $1, last_cny_rate = CASE WHEN $2 > 0 THEN $2 ELSE last_cny_rate END, updated_at = NOW() WHERE id = 1`, next, rate); err != nil {
+	// The comparison with an untyped zero otherwise infers an integer parameter,
+	// rejecting ordinary fractional exchange rates before this transaction commits.
+	if _, err := tx.ExecContext(ctx, `UPDATE town_ledger_state SET last_usage_log_id = $1, last_cny_rate = CASE WHEN $2::double precision > 0 THEN $2::double precision ELSE last_cny_rate END, updated_at = NOW() WHERE id = 1`, next, rate); err != nil {
 		return 0, err
 	}
 	return n, tx.Commit()

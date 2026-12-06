@@ -163,3 +163,32 @@ func TestLedgerCountsTheReadyRunAndStopsAtTheFirstFreshRow(t *testing.T) {
 	require.Equal(t, int64(1+2+3+4), input)
 	require.Equal(t, ids[3], watermark)
 }
+
+// Exchange rates normally have a fractional part. Keep it in the watermark's
+// cached rate as well as the daily conversion, including ticks with no new rows.
+func TestLedgerKeepsFractionalCNYRate(t *testing.T) {
+	db, _ := ledgerDB(t)
+	ctx := context.Background()
+	store := Store{DB: db}
+	_, err := db.Exec(`INSERT INTO usage_logs (user_id, created_at, actual_cost)
+		VALUES (1, NOW() - INTERVAL '1 hour', 0.4)`)
+	require.NoError(t, err)
+	n, err := store.Ingest(ctx, 5000, 7.25)
+	require.NoError(t, err)
+	require.Equal(t, 1, n)
+	var rate, usd, cny float64
+	require.NoError(t, db.QueryRow(`SELECT last_cny_rate FROM town_ledger_state WHERE id = 1`).Scan(&rate))
+	require.Equal(t, 7.25, rate)
+	require.NoError(t, db.QueryRow(`SELECT actual_cost_usd, actual_cost_cny FROM town_usage_daily WHERE user_id = 1`).Scan(&usd, &cny))
+	require.InDelta(t, 0.4, usd, 1e-10)
+	require.InDelta(t, 2.9, cny, 1e-10)
+	for _, nextRate := range []float64{6.85, 0, -1} {
+		n, err = store.Ingest(ctx, 5000, nextRate)
+		require.NoError(t, err)
+		require.Zero(t, n)
+		require.NoError(t, db.QueryRow(`SELECT last_cny_rate FROM town_ledger_state WHERE id = 1`).Scan(&rate))
+		require.Equal(t, 6.85, rate, "a positive fractional rate updates the cache; a missing rate keeps it")
+	}
+	requests, _, _ := ledgerTotals(t, db)
+	require.Equal(t, int64(1), requests, "empty ticks never count the request again")
+}
