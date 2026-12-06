@@ -310,21 +310,24 @@
         >
           <template #cell-email="{ value, row }">
             <div class="flex items-center gap-2">
-              <div
-                class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
-              >
-                <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
-                  {{ value.charAt(0).toUpperCase() }}
-                </span>
-                <!-- Using AG_> now: a call in the last five minutes (owner, 6 December: "a green icon if they are using
-                     AG_>"); it breathes like the dashboard's live markers. -->
+              <!-- Using AG_> now: a call in the last five minutes (owner, 6 December: "a green icon if they are using AG_>").
+                   A square that breathes like the dashboard's live markers, flush on the avatar's outer lower right corner:
+                   it sits on a frameless wrapper of the avatar's size, so the avatar's frame width cannot shift it. -->
+              <span class="ag-avatar-wrap">
+                <div
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
+                >
+                  <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
+                    {{ value.charAt(0).toUpperCase() }}
+                  </span>
+                </div>
                 <span
                   v-if="activeUsers.has(row.id)"
                   class="ag-live-dot ag-avatar-presence"
                   data-testid="user-live"
                   :title="t('admin.dashboard.activeNow')"
                 />
-              </div>
+              </span>
               <span v-if="activeUsers.has(row.id)" class="sr-only">{{ t('admin.dashboard.activeNow') }}</span>
               <span class="ag-user-email font-medium text-gray-900 dark:text-white" :title="value">{{ value }}</span>
             </div>

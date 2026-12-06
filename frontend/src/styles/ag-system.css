@@ -1478,16 +1478,11 @@ html.dark {
    blinking … no concurrency"): it breathes every --ag-pulse-duration (2.4 s at the user's usual pace, down to 0.6 s
    when spending hard, up to 3.6 s when slow) in the runway's colour, and rests as a still grey dot with no calls. */
 :root body .account-runway-title:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); margin: 0; }
-:root body .ag-spend-pulse:not(#ag) { --ag-pulse-colour: var(--ag-live); position: relative; display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50% !important; background: var(--ag-pulse-colour); animation: ag-pulse var(--ag-pulse-duration, 2.4s) ease-in-out infinite; }
+:root body .ag-spend-pulse:not(#ag) { --ag-pulse-colour: var(--ag-live); --ag-ripple-colour: var(--ag-pulse-colour); position: relative; display: inline-block; flex: none; box-sizing: border-box; width: 8px; height: 8px; border: 0 !important; border-radius: 0 !important; background: var(--ag-pulse-colour); outline: 2px solid transparent; outline-offset: 0; animation: ag-ripple var(--ag-pulse-duration, 2.4s) ease-out infinite; }
 :root body .ag-spend-pulse[data-tone='warn']:not(#ag) { --ag-pulse-colour: var(--ag-warn); }
 :root body .ag-spend-pulse[data-tone='crit']:not(#ag) { --ag-pulse-colour: var(--ag-crit); }
 :root body .ag-spend-pulse[data-tone='unknown']:not(#ag) { --ag-pulse-colour: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
-:root body .ag-spend-pulse[data-speed='halted']:not(#ag) { animation: none; background: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
-@keyframes ag-pulse {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ag-pulse-colour) 60%, transparent); }
-  70% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--ag-pulse-colour) 0%, transparent); }
-  100% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--ag-pulse-colour) 0%, transparent); }
-}
+:root body .ag-spend-pulse[data-speed='halted']:not(#ag) { animation: none; outline-color: transparent; background: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
 @media (prefers-reduced-motion: reduce) { :root body .ag-spend-pulse:not(#ag) { animation: none; } }
 :root body .account-runway-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 @media (max-width: 639px) {
@@ -2112,22 +2107,28 @@ html.dark {
 @keyframes ag-flip-land { from { transform: rotateX(90deg); } to { transform: rotateX(0deg); } }
 
 /* Presence: a green dot with a breathing ring (呼吸闪烁) for someone calling AG_> in the last five minutes. */
-.ag-live-dot { position: relative; display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ag-live); vertical-align: middle; --ag-live-base: 0 0 0 0 transparent; animation: ag-breathe 2.4s ease-in-out infinite; }
-/* The breath is a soft glow that swells and fades around the dot (a shadow, so it never reads as a mark of its own). */
-@keyframes ag-breathe {
-  0% { box-shadow: var(--ag-live-base), 0 0 0 0 color-mix(in srgb, var(--ag-live) 55%, transparent); }
-  70% { box-shadow: var(--ag-live-base), 0 0 0 7px color-mix(in srgb, var(--ag-live) 0%, transparent); }
-  100% { box-shadow: var(--ag-live-base), 0 0 0 7px color-mix(in srgb, var(--ag-live) 0%, transparent); }
+/* The breath is a square ripple (水波) that grows out of the square and fades (owner, 6 December: squares, not circles,
+   and exactly centred). It is the element's own outline moving outwards: an outline grows evenly on all four sides of
+   the box, so the ripple always shares the square's centre. (Not a shadow or a pseudo-element border: the base reset in
+   goblin.css forces box-shadow: none and the rule colour on every border, and an !important value beats an animation.)
+   The squares have even sizes and are centred with a transform, never on half pixels. */
+@keyframes ag-ripple {
+  0% { outline-offset: 0; outline-color: color-mix(in srgb, var(--ag-ripple-colour) 70%, transparent); }
+  80% { outline-offset: 6px; outline-color: color-mix(in srgb, var(--ag-ripple-colour) 0%, transparent); }
+  100% { outline-offset: 6px; outline-color: color-mix(in srgb, var(--ag-ripple-colour) 0%, transparent); }
 }
-/* On an avatar the dot sits on its lower right edge, ringed in paper so it reads on any avatar colour. */
-:root body .ag-avatar-presence:not(#ag) { position: absolute; right: -1px; bottom: -1px; --ag-live-base: 0 0 0 2px var(--ag-paper); box-shadow: var(--ag-live-base); background: var(--ag-live) !important; }
-/* A chart's live marker: the user's line colour inside the same breathing ring. */
-.ag-live-marker { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--ag-key, var(--ag-live)); pointer-events: none; --ag-live-base: 0 0 0 2px var(--ag-paper); box-shadow: var(--ag-live-base); animation: ag-breathe 2.4s ease-in-out infinite; }
+.ag-live-dot { --ag-ripple-colour: var(--ag-live); position: relative; display: inline-block; flex: none; box-sizing: border-box; width: 8px; height: 8px; background: var(--ag-live); vertical-align: middle; outline: 2px solid transparent; outline-offset: 0; animation: ag-ripple 2.4s ease-out infinite; }
+/* On an avatar the square sits flush in its lower right corner, on the avatar's own edges. */
+.ag-avatar-wrap { position: relative; display: inline-flex; flex: none; }
+:root body .ag-avatar-presence:not(#ag) { position: absolute; right: 0; bottom: 0; background: var(--ag-live) !important; }
+/* A chart's live marker: the user's line colour in a 2px paper frame, centred on the line's last point. */
+.ag-live-marker { --ag-ripple-colour: var(--ag-live); position: absolute; box-sizing: border-box; width: 10px; height: 10px; background: var(--ag-key, var(--ag-live)); pointer-events: none; transform: translate(-50%, -50%); outline: 2px solid transparent; outline-offset: 0; animation: ag-ripple 2.4s ease-out infinite; }
+:root body .ag-live-marker:not(#ag) { border: 2px solid var(--ag-paper) !important; }
 @media (prefers-reduced-motion: reduce) {
   .ag-flip-fall, .ag-flip-land, .ag-live-dot, .ag-live-marker { animation: none; }
 }
-/* Presence marks are the one round shape: they beat the system's square corners. */
-:root body :is(.ag-live-dot, .ag-live-marker):not(#ag) { border-radius: 50% !important; }
+/* Presence marks are squares, like every mark in the system. */
+:root body :is(.ag-live-dot, .ag-live-marker, .ag-spend-pulse):not(#ag) { border-radius: 0 !important; }
 
 /* Signal heads (components/common/SignalIcon.vue): the head and an unlit lamp are ink lines; only the lit lamp is
    filled, green for go (--ag-live), red for stop, amber for caution. */

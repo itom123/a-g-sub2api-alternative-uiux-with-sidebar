@@ -201,11 +201,24 @@ test('admin dashboard refreshes in place: figures flip, charts stay, and who is 
   await users.scrollIntoViewIfNeeded()
   await expect(users.getByTestId('dashboard-user-live')).toHaveCount(2)
   await expect(users.getByTestId('dashboard-user-live-marker')).toHaveCount(2)
-  expect(await users.getByTestId('dashboard-user-live').first().evaluate(el => getComputedStyle(el).borderRadius)).toBe('50%')
+  // Squares, like every mark in the system, and each marker centred on its line's last point (owner, 6 December).
+  expect(await users.getByTestId('dashboard-user-live').first().evaluate(el => getComputedStyle(el).borderRadius)).toBe('0px')
+  const marker = await users.getByTestId('dashboard-user-live-marker').first().evaluate(el => ({ radius: getComputedStyle(el).borderRadius, transform: getComputedStyle(el).transform, width: el.getBoundingClientRect().width }))
+  expect(marker.radius).toBe('0px')
+  expect(marker.transform).toBe('matrix(1, 0, 0, 1, -5, -5)')
 
   // The users list marks the same people.
   await page.goto('/admin/users', { waitUntil: 'networkidle' })
   await expect(page.getByTestId('user-live')).toHaveCount(1)
+  // A square flush on the avatar's outer lower right corner, whatever the frame's rendered width.
+  const corner = await page.getByTestId('user-live').evaluate((dot) => {
+    const avatar = dot.parentElement!.querySelector('div')!.getBoundingClientRect()
+    const mark = dot.getBoundingClientRect()
+    return { right: avatar.right - mark.right, bottom: avatar.bottom - mark.bottom, radius: getComputedStyle(dot).borderRadius }
+  })
+  expect(Math.abs(corner.right)).toBeLessThanOrEqual(0.01)
+  expect(Math.abs(corner.bottom)).toBeLessThanOrEqual(0.01)
+  expect(corner.radius).toBe('0px')
 })
 
 test('admin time charts line up vertically and mark the same time together', async ({ page }) => {

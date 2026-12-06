@@ -427,6 +427,11 @@ Presence: `GET /admin/dashboard/active-users` (dashboard.read) lists users with 
 implement it). `composables/useActiveUsers.ts` polls it every 30 s for all pages showing presence. Users calling now
 get a green dot (`--ag-live`) that breathes (an animated glow) beside their name in the dashboard's user list, a
 breathing marker in their line colour at the end of their line, and a dot on their avatar in the users list.
+Every presence and pace mark is a square (owner: "instead of circle, change into square"), and its breath is a square
+ripple drawn with the element's own animated outline (`@keyframes ag-ripple`), so it is concentric by construction: the
+base reset in goblin.css forces `box-shadow: none` and the rule colour on every border with `!important`, which beats an
+animation (an earlier pseudo-element ring was repainted grey and grew off-centre). On the users list the square sits on
+a frameless wrapper of the avatar's size (`.ag-avatar-wrap`), flush on its outer lower right corner at any zoom.
 
 **Fork-owned files:** `frontend/src/components/common/FlipText.vue`, `flipText.ts`, `composables/useLiveChartMotion.ts`,
 `composables/useActiveUsers.ts`, `backend/internal/service/dashboard_active_users.go`,
