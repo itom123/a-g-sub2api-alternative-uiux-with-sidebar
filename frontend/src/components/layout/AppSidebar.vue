@@ -362,15 +362,12 @@ onBeforeUnmount(()=>{extensionRevision++;clearInterval(extensionTimer)})
 const flagTelegram = () => telegramAvailable.value
 
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"共享这组声明）。
-// withDashboard=true 时包含「用量与余额」(/dashboard)，它位于无标题的首组。
+// withDashboard=true 时包含「用量与余额」(/dashboard)，它是紫色「用量」分区的第一项（owner, 6 December 2026）。
 //
 // 分区顺序：接入 → 应用 → 用量 → 钱包 → 账户（见 navigation/zones.ts）。
 // /subscription 与 /purchase 渲染同一个 PaymentView，因此只保留「充值与套餐」一个入口。
 function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   const items: NavItem[] = []
-  if (withDashboard) {
-    items.push({ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon })
-  }
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, section: 'connect' },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels, section: 'connect' },
@@ -379,6 +376,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'apps' },
     { path: '/glaud', label: extensionLabel('glaud.navTitle',extensionAccess.value.glaud), icon: GlaudIcon, section: 'apps' },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'apps' },
+    ...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/monitor', label: t('nav.channelStatus'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor, section: 'usage' },
     { path: '/town', label: t('town.navTitle'), icon: TownIcon, hideInSimpleMode: true, featureFlag: flagTown, section: 'usage' },

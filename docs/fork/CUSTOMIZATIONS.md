@@ -367,6 +367,25 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 17. A runway that learns the user's habits
+
+**What it does (owner, 6 December 2026).** 用量与余额 opens the purple 用量 section (`navigation/zones.ts`, the sidebar's
+`buildSelfNavItems`). 余额还能用多久 is measured against each user's own habits instead of a fixed 0–90-day bar that warned
+people who top up for a day all the time (`components/user/dashboard/core/runwayModel.ts`): the usual full wallet is the
+largest of the balance, the largest top-up in 90 days (the user's own `/redeem/history`, where payments land too) and
+the highest balance this browser has seen in 90 days (`localStorage` `ag.wallet.peak:<user>`); the pace is spend per day
+of use spread over the day, or, while calling, the faster of that and today's pace. The bar's full length is how long the
+usual wallet lasts at that pace (24 hours for a daily top-up, weeks for others); the fill is balance ÷ usual wallet, a
+warning under 35% (or 3 hours), an alert under 15% (or 1 hour). Times read in minutes, hours or days. "按习惯" is the
+default basis; 所选范围 / 近30天 / 今日 remain (`account-insights:runway-basis-v2`).
+
+A breathing pulse (`SpendPulse.vue`, `spendPulse()`) beside the runway title and each subscription plan breathes every
+2.4 s at the usual pace, down to 0.6 s when calls in the last hour run far above the usual calls per hour, up to 3.6 s
+when slow, and rests as a still grey dot ten minutes after the last call. Its colour is the runway's state (green, orange,
+red) or, on a plan, the plan's most-used window (orange from 80%, red when spent).
+
+---
+
 ## 16. Switches and setting rows in dialogs
 
 **What it does (owner, 6 December 2026: "toggling system such as 模型白名单 is blocking texts, such ui issues exist

@@ -1474,6 +1474,21 @@ html.dark {
 :root body .account-runway-figure:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; }
 :root body .account-runway-figure > strong:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
 :root body .account-runway-figure > span:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+/* The runway's pulse (owner, 6 December: "呼吸闪烁 … faster blinking should indicate a faster expense and halted or slower
+   blinking … no concurrency"): it breathes every --ag-pulse-duration (2.4 s at the user's usual pace, down to 0.6 s
+   when spending hard, up to 3.6 s when slow) in the runway's colour, and rests as a still grey dot with no calls. */
+:root body .account-runway-title:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); margin: 0; }
+:root body .ag-spend-pulse:not(#ag) { --ag-pulse-colour: var(--ag-live); position: relative; display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50% !important; background: var(--ag-pulse-colour); animation: ag-pulse var(--ag-pulse-duration, 2.4s) ease-in-out infinite; }
+:root body .ag-spend-pulse[data-tone='warn']:not(#ag) { --ag-pulse-colour: var(--ag-warn); }
+:root body .ag-spend-pulse[data-tone='crit']:not(#ag) { --ag-pulse-colour: var(--ag-crit); }
+:root body .ag-spend-pulse[data-tone='unknown']:not(#ag) { --ag-pulse-colour: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
+:root body .ag-spend-pulse[data-speed='halted']:not(#ag) { animation: none; background: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
+@keyframes ag-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ag-pulse-colour) 60%, transparent); }
+  70% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--ag-pulse-colour) 0%, transparent); }
+  100% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--ag-pulse-colour) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { :root body .ag-spend-pulse:not(#ag) { animation: none; } }
 :root body .account-runway-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 @media (max-width: 639px) {
   :root body .account-runway-basis:not(#ag) { width: 100%; }

@@ -21,6 +21,13 @@
           :range-usd="rangeStats?.total_actual_cost ?? null"
           :range-days="rangeDays"
           :rolling30-usd="rolling30?.actualCostUsd ?? null"
+          :user-id="profile.id"
+          :top-ups="wallet?.topUps ?? []"
+          :daily="wallet?.daily ?? []"
+          :requests30d="rolling30?.requests ?? null"
+          :active-days30d="rolling30?.activeDays ?? null"
+          :requests60m="hourWindow?.requests ?? null"
+          :last-call-at="hourWindow?.lastCallAt ?? null"
         />
         <div class="account-hero-foot">
           <dl class="account-hero-facts">
@@ -132,6 +139,8 @@ import { paletteEntries } from '@/navigation/palette'
 import UserDashboardBalanceWarning from './core/UserDashboardBalanceWarning.vue'
 import UserDashboardRolling30d from './core/UserDashboardRolling30d.vue'
 import UserDashboardRunway from './core/UserDashboardRunway.vue'
+import type { DaySpend, TopUp } from './core/runwayModel'
+import type { ActiveNowWindow } from './insights/types'
 import FlipText from '@/components/common/FlipText.vue'
 import ModelShareMeter from '@/components/charts/ModelShareMeter.vue'
 
@@ -146,6 +155,9 @@ const props = withDefaults(defineProps<{
   lowBalance?: { visible: boolean; thresholdCny: number; dismissed: boolean }
   isSimple?: boolean
   range?: { startDate: string; endDate: string } | null
+  /** Top-ups and daily spend, for the runway's habits. */
+  wallet?: { topUps: TopUp[]; daily: DaySpend[] } | null
+  activeNow?: ActiveNowWindow[]
 }>(), {
   profile: null,
   dashboardStats: undefined,
@@ -162,6 +174,7 @@ const hasRate = computed(() => Boolean(currencyRate.value))
 const simpleMode = computed(() => props.isSimple)
 // Calendar days in the selected range (both ends included), the divisor for the runway's range average. Bucket keys
 // are already in the user's timezone, so the dates are read as plain calendar days.
+const hourWindow = computed(() => props.activeNow?.find((window) => window.id === '60m') ?? null)
 const rangeDays = computed<number | null>(() => {
   if (!props.range) return null
   const start = Date.parse(`${props.range.startDate}T00:00:00Z`)

@@ -320,6 +320,8 @@ export function response(path: string): unknown {
   if (path === '/user/platform-quotas') return quota
   if (path === '/usage/stats') return rangeStats
   if (path === '/usage/dashboard/stats') return stats
+  // Top-ups: the runway learns the usual wallet from the largest one in 90 days.
+  if (path === '/redeem/history') return { items: [120, 60].map((value, index) => ({ id: 700 + index, code: `TOPUP${index}`, type: 'balance', value, status: 'used', used_at: new Date(Date.now() - (index * 9 + 2) * 86_400_000).toISOString(), created_at: new Date(Date.now() - (index * 9 + 2) * 86_400_000).toISOString() })), total: 2, page: 1, page_size: 50, pages: 1 }
   if (path === '/usage/dashboard/trend') return { trend }
   if (path === '/usage/dashboard/snapshot-v2') return { generated_at: '2026-11-01T12:00:00Z', start_date: '2026-10-26', end_date: '2026-11-01', granularity: 'day', trend, models, groups, key_activity_status: 'available', key_activity: keyActivityFixture() }
   if (path === '/usage/dashboard/models') return { models }

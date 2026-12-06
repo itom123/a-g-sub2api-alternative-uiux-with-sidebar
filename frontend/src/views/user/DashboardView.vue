@@ -15,6 +15,8 @@
           :dashboard-stats="snapshot?.dashboardStats"
           :range-stats="snapshot?.rangeStats"
           :rolling30="snapshot?.rolling30"
+          :wallet="snapshot?.wallet"
+          :active-now="snapshot?.activeNow"
           :quotas="snapshot?.quotas"
           :health="snapshot?.health"
           :low-balance="snapshot?.lowBalance"
@@ -35,7 +37,7 @@
               </template>
             </UserDashboardRefreshControl>
           </template>
-          <template #after-overview><UserDashboardSubscriptions /></template>
+          <template #after-overview><UserDashboardSubscriptions :pulse="subscriptionPulse" /></template>
         </UserDashboardStats>
       <template v-if="snapshot">
         <UserDashboardSpendExplorer
@@ -141,6 +143,8 @@ import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 import { usageAPI, type UserDashboardStats as DashboardStats } from '@/api/usage'
 import { getProfile, getMyPlatformQuotas } from '@/api/user'
+import redeemAPI from '@/api/redeem'
+import { spendPulse, type DaySpend, type TopUp } from '@/components/user/dashboard/core/runwayModel'
 import { accountBalanceNotice, balanceWarningThreshold } from '@/utils/serviceNotices'
 import { formatDateTime } from '@/utils/format'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -168,6 +172,14 @@ const subscriptionStore = useSubscriptionStore()
 const appStore = useAppStore()
 const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const loading = ref(false)
+/** How fast the account is spending now, for the subscription plans' pulse (the wallet computes its own). */
+const pulseClock = ref(Date.now())
+const subscriptionPulse = computed(() => {
+  const hour = snapshot.value?.activeNow.find((window) => window.id === '60m')
+  const rolling = snapshot.value?.rolling30
+  if (!hour) return null
+  return spendPulse({ now: new Date(pulseClock.value), lastCallAt: hour.lastCallAt, requests60m: hour.requests, requests30d: rolling?.requests ?? null, activeDays30d: rolling?.activeDays ?? null })
+})
 /** Loading as the sections see it: only while there is no snapshot to show. */
 const sectionLoading = computed(() => loading.value && !snapshot.value)
 const keyLoading = ref(false)
@@ -202,6 +214,8 @@ interface DashboardSnapshot {
   range: DashboardRange
   rangeStats: UsageStatsResponse | null
   rolling30: DashboardRolling30d | null
+  /** The runway's habits: top-ups in the history and daily spend over 30 days (ledger USD). */
+  wallet: { topUps: TopUp[]; daily: DaySpend[] }
   quotas: PlatformQuotaItem[]
   trend: TrendDataPoint[]
   models: ModelStat[]
@@ -311,6 +325,8 @@ async function refreshAll(forceSubscription = false) {
     usageAPI.getStatsByRange({ start_date: rolling.startDate, end_date: rolling.endDate, timezone: rolling.timezone }, { signal }),
     usageAPI.getDashboardTrend({ start_date: rolling.startDate, end_date: rolling.endDate, timezone: rolling.timezone, granularity: 'day' }, { signal }),
     usageAPI.listMyErrorRequests({ ...selected, page: 1, page_size: 10, sort_by: 'created_at', sort_order: 'desc' }, { signal }),
+    // The user's own top-ups (payments and codes are both redeem records): the runway learns their usual wallet from them.
+    redeemAPI.getHistory(1, 50),
   ])
   if (!isCurrent(sequence, accountId) || signal.aborted) return
   const profileResult = results[0]; const statsResult = results[1]; const rangeResult = results[2]
@@ -340,7 +356,12 @@ async function refreshAll(forceSubscription = false) {
   })) : previous?.activeNow ?? []
   const keysResult: DashboardKeyInfo[] = keyRows.map(key => ({ id: key.apiKeyId, name: key.keyName, deleted: key.deleted }))
   const { rolling30, consistency } = aggregateRollingAndConsistency(rolling.startDate, rolling.endDate, rollingStats, rollingTrend)
-  const failedOptional = results.some((result, index) => result.status === 'rejected' && index !== 4 && index !== 7)
+  const failedOptional = results.some((result, index) => result.status === 'rejected' && index !== 4 && index !== 7 && index !== 8)
+  const historyResult = results[8]
+  const topUps = historyResult.status === 'fulfilled'
+    ? (historyResult.value.items ?? []).filter((item) => (item.type === 'balance' || item.type === 'admin_balance') && Number(item.value) > 0).map((item) => ({ amountUsd: Number(item.value), at: item.used_at || item.created_at }))
+    : previous?.wallet.topUps ?? []
+  const wallet = { topUps, daily: rollingTrend.map((point) => ({ date: point.date, usd: Number(point.actual_cost) || 0 })) }
   const quotaAttention = quotas.some((quota) => (['daily', 'weekly', 'monthly'] as const).some((window) => { const limit = quota[`${window}_limit_usd`]; return limit != null && limit > 0 && numeric(quota[`${window}_usage_usd`]) / limit >= 0.8 }))
   const lowBalance = profileLowBalance(profile)
   const requiredFields = [
@@ -359,7 +380,7 @@ async function refreshAll(forceSubscription = false) {
   const errorResult = results[7]
   errorsUnavailable.value = errorResult.status === 'rejected'
   const errors = errorResult.status === 'fulfilled' ? errorResult.value.items.map((item) => ({ id: item.id, created_at: item.created_at, model: item.model, inbound_endpoint: item.inbound_endpoint, status_code: item.status_code, category: item.category, platform: item.platform, message: item.message, key_name: item.key_name })) : []
-  snapshot.value = { profile, dashboardStats, range: { ...range.value }, rangeStats, rolling30, quotas, trend: snapshotResult?.trend ?? [], models: snapshotResult?.models ?? [], groups: snapshotResult?.groups ?? [], keyRows, keyActivityUnavailable, activeNow, consistency, errors, health, lowBalance, keys: keysResult }
+  snapshot.value = { profile, dashboardStats, range: { ...range.value }, rangeStats, rolling30, wallet, quotas, trend: snapshotResult?.trend ?? [], models: snapshotResult?.models ?? [], groups: snapshotResult?.groups ?? [], keyRows, keyActivityUnavailable, activeNow, consistency, errors, health, lowBalance, keys: keysResult }
   authStore.user = profile; updatedAt.value = new Date().toISOString(); lastGoodAt.value = updatedAt.value; error.value = failedOptional
   loading.value = false; keyLoading.value = false; activeNowLoading.value = false; rollingLoading.value = false; errorsLoading.value = false; countdown.value = refreshSeconds.value
   if (refreshQueued) { refreshQueued = false; void refreshAll() }
@@ -432,6 +453,10 @@ function closeErrorDetail() {
 function onVisibilityChange() { documentHidden.value = document.hidden; if (!document.hidden && refreshSeconds.value > 0 && !loading.value) { countdown.value = refreshSeconds.value; void refreshAll() } }
 function onDismissed() { if (snapshot.value) snapshot.value.lowBalance = profileLowBalance(snapshot.value.profile) }
 watch(() => authStore.user?.id, (id, previous) => { if (id === previous) return; ++requestSequence.value; abortController?.abort(); snapshot.value = null; selectedKeyId.value = null; if (id != null) { loadRefreshPreference(); restartTimer(); void refreshAll() } })
+// The pulse stops ten minutes after the last call even when the page is not refreshing.
+let pulseTimer: ReturnType<typeof setInterval> | null = null
+onMounted(() => { pulseTimer = setInterval(() => { pulseClock.value = Date.now() }, 30_000) })
+onBeforeUnmount(() => { if (pulseTimer) clearInterval(pulseTimer) })
 onMounted(() => { loadRefreshPreference(); dismissedListener = onDismissed; window.addEventListener('account-insights-warning-dismissed', dismissedListener); window.addEventListener('account-insights-warning-changed', dismissedListener); document.addEventListener('visibilitychange', onVisibilityChange); restartTimer(); void refreshAll() })
 onBeforeUnmount(() => { ++requestSequence.value; abortController?.abort(); errorDetailRequestVersion += 1; if (timer) clearInterval(timer); timer = null; document.removeEventListener('visibilitychange', onVisibilityChange); if (dismissedListener) { window.removeEventListener('account-insights-warning-dismissed', dismissedListener); window.removeEventListener('account-insights-warning-changed', dismissedListener) } })
 </script>

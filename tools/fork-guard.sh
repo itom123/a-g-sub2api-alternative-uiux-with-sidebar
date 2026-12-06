@@ -168,6 +168,9 @@ require_text frontend/src/views/admin/GroupsView.vue ":name=\"value ? 'lock' : '
 require_text frontend/src/views/admin/GroupsView.vue '<SignalIcon :aspect=' "group status is a signal head, not a badge"
 require_text frontend/src/styles/ag-system.css "min-width: max-content;" "a switch keeps its own width and never draws over the text beside it"
 require_text frontend/src/styles/ag-system.css "(:has() cannot nest, so the row is" "setting rows put title and switch on one line and the hint underneath"
+require_text frontend/src/navigation/zones.ts "{ prefix: '/dashboard', section: 'usage', exact: true }" "用量与余额 sits in the purple 用量 section"
+require_text frontend/src/components/user/dashboard/core/runwayModel.ts "export function runwayModel(" "the balance runway is measured against the user's own wallet and pace"
+require_text frontend/src/components/user/dashboard/core/UserDashboardRunway.vue '<SpendPulse data-testid="runway-pulse"' "the wallet breathes with how fast it is being spent"
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 
@@ -409,7 +412,7 @@ else
 		src/components/user/dashboard/insights/__tests__/aggregate.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardSubscriptions.spec.ts \
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
-		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts \
+		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/flipText.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts \
