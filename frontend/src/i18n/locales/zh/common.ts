@@ -277,6 +277,13 @@ export default {
   // Auth
   auth: {
     welcomeBack: '欢迎回来',
+    privateNotice: {
+      title: '非公开站点',
+      body: '{siteName} 不对外开放注册，也不是面向公众提供的服务；本站仅供受邀成员内部调试与学习使用。',
+      invitedOnly: '如果你不是受邀成员，请不要注册。账号仅限受邀本人使用，不得转让或提供给他人。',
+      ack: '我是受邀成员，已知悉 {siteName} 不对外开放，仅供内部调试与学习使用。',
+      ackRequired: '请先确认你是受邀成员，并已知悉本站不对外开放。'
+    },
     terminal: { awaiting: '等待身份验证', connect: '连接', rights: '保留所有权利' },
     signInToAccount: '登录您的账户以继续',
     signIn: '登录',

@@ -11,6 +11,15 @@
         </p>
       </div>
 
+      <!-- Not a public service (owner, 6 December 2026: "声明不对外开放注册，仅供内部调试学习使用", legally clear about
+           AG_>'s non-public nature). Shown whether or not registration is switched on; the form below also asks for an
+           explicit confirmation before any sign-up, by email or by a third-party account. -->
+      <aside class="ag-private-notice" role="note" data-testid="register-private-notice" :aria-label="t('auth.privateNotice.title')">
+        <p class="ag-private-notice-title"><span aria-hidden="true">[!]</span> {{ t('auth.privateNotice.title') }}</p>
+        <p>{{ t('auth.privateNotice.body', { siteName }) }}</p>
+        <p>{{ t('auth.privateNotice.invitedOnly') }}</p>
+      </aside>
+
       <!-- Registration Disabled Message -->
       <div
         v-if="!registrationEnabled && settingsLoaded"
@@ -278,6 +287,17 @@
           <span>{{ errorMessage }}</span>
         </div>
 
+        <label class="ag-private-ack">
+          <input
+            v-model="privateAck"
+            type="checkbox"
+            required
+            data-testid="register-private-ack"
+            :aria-invalid="privateAckMissing || undefined"
+          >
+          <span>{{ t('auth.privateNotice.ack', { siteName }) }}</span>
+        </label>
+
         <LoginAgreementPrompt
           v-if="loginAgreementEnabled"
           :accepted="agreementAccepted"
@@ -482,6 +502,9 @@ const loginAgreementUpdatedAt = ref<string>('')
 const loginAgreementRevision = ref<string>('')
 const loginAgreementDocuments = ref<LoginAgreementDocument[]>([])
 const agreementAccepted = ref<boolean>(false)
+const privateAck = ref(false)
+const privateAckMissing = ref(false)
+watch(privateAck, (ticked) => { if (ticked) privateAckMissing.value = false })
 const showAgreementModal = ref<boolean>(false)
 
 // Turnstile
@@ -997,6 +1020,7 @@ async function acquireActionProof(): Promise<boolean> {
 
 async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
   if (registrationActionDisabled.value) return
+  if (!requirePrivateAck()) return
 
   if (!actionCaptchaEnabled.value) {
     window.location.href = buildOAuthLoginStartURL(request)
@@ -1053,6 +1077,14 @@ function buildEmailSuffixNotAllowedMessage(): string {
       more: (count) => t('auth.emailSuffixAllowedMore', { count })
     })
   })
+}
+
+/** The non-public confirmation: false (with the reason shown) until the box is ticked. */
+function requirePrivateAck(): boolean {
+  privateAckMissing.value = !privateAck.value
+  if (privateAck.value) return true
+  stopSubmit(t('auth.privateNotice.ackRequired'), validationToastMessage.value)
+  return false
 }
 
 function validateForm(): boolean {
@@ -1174,6 +1206,9 @@ async function handleRegister(): Promise<void> {
 
   // Clear previous error
   errorMessage.value = ''
+
+  // Nobody signs up without confirming they were invited and know AG_> is not a public service.
+  if (!requirePrivateAck()) return
 
   // Validate form
   const toastBeforeValidation = validationToastMessage.value

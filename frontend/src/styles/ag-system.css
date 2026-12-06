@@ -2343,6 +2343,25 @@ html.dark .ag-auth-terminal { border-right: 1px solid #262626; }
 :root body .ag-term-window:not(#ag)::before { content: attr(data-term); position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; height: 28px; padding: 0 12px; background: #0b0b0b !important; color: #f2f2f2 !important; font: 12px/28px var(--ag-font-mono); letter-spacing: 0.06em; }
 html.dark body .ag-term-window:not(#ag)::before { border-bottom: 1px solid #262626; }
 :root body .ag-term-window.ag-term-window-padded:not(#ag) { padding-top: calc(28px + var(--ag-g-24)) !important; }
+/* Registration's non-public notice (owner, 6 December 2026): an amber rail and a mono [!] heading, the voice of the auth
+   notices, unframed so it never doubles the title's rule above it; in the form, the confirmation no sign-up can skip. */
+:root body .ag-private-notice:not(#ag) {
+  display: grid;
+  gap: var(--ag-g-4);
+  margin: var(--ag-g-15) 0 0 !important;
+  padding: var(--ag-g-4) 0 var(--ag-g-4) var(--ag-g-15);
+  border: 0 !important;
+  border-left: 3px solid var(--ag-warn) !important;
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
+  text-align: left;
+}
+:root body .ag-private-notice > p:not(#ag) { margin: 0; }
+:root body .ag-private-notice-title:not(#ag) { font-family: var(--ag-font-mono) !important; font-weight: 700; letter-spacing: 0.02em; }
+:root body .ag-private-notice-title > span:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-private-ack:not(#ag) { display: flex; align-items: flex-start; gap: var(--ag-g-9); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); cursor: pointer; }
+:root body .ag-private-ack > input:not(#ag) { flex: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--ag-ink); cursor: pointer; }
+:root body .ag-private-ack:has(> input[aria-invalid='true']) > span:not(#ag) { color: var(--ag-crit-ink) !important; }
 
 /* Notifications (components/common/Toast.vue): terminal strips, dark in both themes, the tag in its state's colour on
    the strip (each tag holds 6:1 or more on #0b0b0b). */

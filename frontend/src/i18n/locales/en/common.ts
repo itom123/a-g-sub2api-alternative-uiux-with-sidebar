@@ -277,6 +277,13 @@ export default {
   // Auth
   auth: {
     welcomeBack: 'Welcome Back',
+    privateNotice: {
+      title: 'Not a public service',
+      body: '{siteName} is not open for public registration and is not a service offered to the public. It is for invited members, for internal debugging and learning only.',
+      invitedOnly: 'If you were not invited, please do not register. An account is for the invited person only and may not be transferred or shared.',
+      ack: 'I am an invited member and understand that {siteName} is not open to the public and is for internal debugging and learning only.',
+      ackRequired: 'Please confirm that you were invited and understand that this site is not open to the public.'
+    },
     terminal: { awaiting: 'awaiting credentials', connect: 'connect', rights: 'All rights reserved' },
     signInToAccount: 'Sign in to your account to continue',
     signIn: 'Sign In',
