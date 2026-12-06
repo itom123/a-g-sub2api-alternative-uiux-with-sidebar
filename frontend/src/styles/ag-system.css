@@ -587,7 +587,6 @@ html.dark {
    accounts read available/total in the state's colour, and the actions are one row of square icon buttons. */
 :root body .ag-group-icon:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-g-24); height: var(--ag-g-24); color: var(--ag-ink); }
 :root body .ag-group-icon > svg:not(#ag) { flex: none; width: 18px; height: 18px; }
-:root body .ag-group-signal > svg:not(#ag) { width: 24px; height: 24px; }
 :root body .ag-group-icon[data-tone='warn']:not(#ag) { color: var(--ag-warn) !important; }
 :root body .ag-group-icon[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
 :root body .ag-group-accounts:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-5); color: var(--ag-ink); font-size: var(--ag-type-body); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -2130,10 +2129,10 @@ html.dark {
 /* Presence marks are squares, like every mark in the system. */
 :root body :is(.ag-live-dot, .ag-live-marker, .ag-spend-pulse):not(#ag) { border-radius: 0 !important; }
 
-/* Signal heads (components/common/SignalIcon.vue): the head and an unlit lamp are ink lines; only the lit lamp is
-   filled, green for go (--ag-live), red for stop, amber for caution. */
+/* Status forms (components/common/SignalIcon.vue): one pure form in the icon line, coloured by the state it names.
+   Running fills its square green; stopped leaves it empty, red and struck through; caution is an amber triangle. */
 .ag-signal { flex: none; color: var(--ag-ink); }
-.ag-signal .ag-signal-lamp { fill: none; stroke: currentColor; stroke-width: 1.5; }
-.ag-signal[data-aspect='go'] .ag-signal-lamp[data-lit] { fill: var(--ag-live); stroke: var(--ag-live); }
-.ag-signal[data-aspect='stop'] .ag-signal-lamp[data-lit] { fill: var(--ag-crit); stroke: var(--ag-crit); }
-.ag-signal[data-aspect='caution'] .ag-signal-lamp[data-lit] { fill: var(--ag-warn); stroke: var(--ag-warn); }
+/* Colours go on the strokes and fill themselves: the base reset forces color: inherit on every element. */
+:root body .ag-signal[data-aspect='go'] .ag-signal-shape:not(#ag) { fill: var(--ag-live) !important; stroke: var(--ag-live) !important; }
+:root body .ag-signal[data-aspect='stop'] :is(.ag-signal-shape, .ag-signal-mark):not(#ag) { fill: none !important; stroke: var(--ag-crit) !important; }
+:root body .ag-signal[data-aspect='caution'] .ag-signal-shape:not(#ag) { fill: none !important; stroke: var(--ag-warn) !important; }

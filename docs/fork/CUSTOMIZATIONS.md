@@ -537,10 +537,12 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   (label = tooltip and accessible name): the shared five on every row, composite groups' 路由 last, so no slot is empty.
   Cells use 12px sides so the ten columns fit a 1440px laptop. Rows are 56px instead of 86px. Then (owner: "类型 专属 or
   公开 … lock / unlocked lock … the same applies to 状态 … tube-station professional indicator signaling system icons"):
-  visibility is a padlock (`lock` for 专属, the new `lockOpen` with its shackle lifted for 公开) and status a signal head
-  (`components/common/SignalIcon.vue`: a square-cornered head on a post in ink, the lower lamp lit `--ag-live` for
-  running, the upper lamp lit `--ag-crit` for stopped, `--ag-warn` for caution; only the lit lamp is coloured), each
-  named by its tooltip and accessible name, with no box or text. A warn account fraction is text, so it takes
+  visibility is a padlock (`lock` for 专属, the new `lockOpen` with its shackle lifted for 公开) and status one pure form
+  (`components/common/SignalIcon.vue`, replacing a two-lamp signal head the owner found too busy: "simpler pure form
+  logos to use green or red"): in the icon line (24 grid, 1.5 stroke, square caps, mitre joins), running is a solid
+  `--ag-live` square, stopped the same square empty in `--ag-crit` with one diagonal stroke (so it reads without colour),
+  caution an `--ag-warn` triangle; each named by its tooltip and accessible name, with no box or text. Colours sit on the
+  shape's stroke and fill with `!important`, since the base reset forces `color: inherit`. A warn account fraction is text, so it takes
   `--ag-warn-ink` (4.5:1) while its icon keeps `--ag-warn`.
 - **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,
   the account page and the customer subscriptions page; owner 6 December): the design meter, a framed paper track with a

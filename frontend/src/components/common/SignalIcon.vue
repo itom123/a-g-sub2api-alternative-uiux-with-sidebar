@@ -1,8 +1,8 @@
 <template>
-  <!-- A railway signal head drawn in the A.G. line (owner, 6 December 2026: "tube-station professional indicator
-       signaling system icons … without boxes or texts"). A square-cornered head on a post with two lamps: the lower lamp
-       lights green for running, the upper lamp red for stopped (amber for caution). Only the lit lamp takes a colour;
-       the head and the unlit lamp stay in ink. The aspect's name is the accessible name. -->
+  <!-- Status as one pure form in the A.G. line (owner, 6 December 2026: no traffic-light heads; "simpler pure form logos
+       to use green or red … fit other logo design logic"): the 24-unit grid, 1.5 strokes, square caps and mitre joins of
+       iconPaths.ts. Running is a solid green square; stopped the same square empty in red with one diagonal stroke, so it
+       reads without colour too; caution an amber triangle. The aspect's name is the accessible name. -->
   <svg
     class="ag-signal"
     :data-aspect="aspect"
@@ -10,19 +10,21 @@
     fill="none"
     stroke="currentColor"
     stroke-width="1.5"
+    stroke-linecap="square"
+    stroke-linejoin="miter"
     role="img"
     :aria-label="label"
   >
     <title>{{ label }}</title>
-    <path stroke-linecap="square" stroke-linejoin="miter" d="M6.75 1.75H17.25V16.25H6.75ZM12 16.25V21.25M8.5 21.25H15.5" />
-    <circle class="ag-signal-lamp" :data-lit="aspect !== 'go' || undefined" cx="12" cy="5.6" r="2.85" />
-    <circle class="ag-signal-lamp" :data-lit="aspect === 'go' || undefined" cx="12" cy="12.4" r="2.85" />
+    <path v-if="aspect === 'caution'" class="ag-signal-shape" d="M12 5L19.5 18.5H4.5Z" />
+    <path v-else class="ag-signal-shape" d="M6.5 6.5H17.5V17.5H6.5Z" />
+    <path v-if="aspect === 'stop'" class="ag-signal-mark" d="M6.5 17.5L17.5 6.5" />
   </svg>
 </template>
 
 <script setup lang="ts">
 defineProps<{
-  /** go: running (lower lamp, green); stop: stopped (upper lamp, red); caution: needs attention (upper lamp, amber). */
+  /** go: running (solid green square); stop: stopped (empty red square, struck through); caution: amber triangle. */
   aspect: 'go' | 'stop' | 'caution'
   label: string
 }>()
