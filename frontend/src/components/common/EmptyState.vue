@@ -1,39 +1,31 @@
 <template>
-  <div class="empty-state">
-    <!-- Icon -->
-    <div
-      class="mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-gray-100 dark:bg-dark-800"
-    >
-      <slot name="icon">
-        <component v-if="icon" :is="icon" class="empty-state-icon h-10 w-10" aria-hidden="true" />
-        <Icon name="inbox" size="2xl" v-else class="empty-state-icon" />
-      </slot>
-    </div>
-
-    <!-- Title -->
-    <h3 class="empty-state-title">
-      {{ displayTitle }}
-    </h3>
-
-    <!-- Description -->
-    <p class="empty-state-description">
-      {{ description }}
-    </p>
-
-    <!-- Action -->
-    <div v-if="actionText || $slots.action" class="mt-6">
-      <slot name="action">
-        <component
-          :is="actionTo ? 'RouterLink' : 'button'"
-          v-if="actionText"
-          :to="actionTo"
-          @click="!actionTo && $emit('action')"
-          class="btn btn-primary"
-        >
-          <Icon v-if="actionIcon" name="plus" size="md" class="mr-2" />
-          {{ actionText }}
-        </component>
-      </slot>
+  <div class="empty-state ag-nodata" :data-shape="shape" :data-compact="compact || undefined" role="status">
+    <!-- AG empty state (ag-system.css §17; owner, 5 December: an empty box must not read as blank space). The box keeps
+         its populated height and shows the shape of what belongs there, faintly: a resting plot for charts, ruled rows
+         for tables and lists. The message sits on paper in the middle, at most 61.8% of the width. -->
+    <div class="ag-nodata-body">
+      <span v-if="!compact" class="ag-nodata-mark" aria-hidden="true">
+        <slot name="icon">
+          <component v-if="icon" :is="icon" class="empty-state-icon" aria-hidden="true" />
+          <Icon v-else :name="shape === 'plot' ? 'chartBar' : 'inbox'" size="md" class="empty-state-icon" />
+        </slot>
+      </span>
+      <h3 class="empty-state-title ag-nodata-title">{{ displayTitle }}</h3>
+      <p v-if="description" class="empty-state-description ag-nodata-note">{{ description }}</p>
+      <div v-if="actionText || $slots.action" class="ag-nodata-action">
+        <slot name="action">
+          <component
+            :is="actionTo ? 'RouterLink' : 'button'"
+            v-if="actionText"
+            :to="actionTo"
+            class="btn btn-primary btn-sm"
+            @click="!actionTo && $emit('action')"
+          >
+            <Icon v-if="actionIcon" name="plus" size="sm" />
+            {{ actionText }}
+          </component>
+        </slot>
+      </div>
     </div>
   </div>
 </template>
@@ -44,7 +36,9 @@ import { useI18n } from 'vue-i18n'
 import type { Component } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
 
-const { t } = useI18n()
+// Callers usually pass their own words; the default title needs i18n, which an isolated mount may not install.
+let t: (key: string) => string = (key) => key
+try { t = useI18n().t } catch { /* no i18n plugin: fall back to the key */ }
 
 interface Props {
   icon?: Component | string
@@ -54,14 +48,21 @@ interface Props {
   actionTo?: string | object
   actionIcon?: boolean
   message?: string
+  /** What the box holds when it has data: a chart ('plot') or rows of a table or list ('rows'). */
+  shape?: 'plot' | 'rows'
+  /** Small boxes (under about 10rem): the message without its mark. */
+  compact?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   description: '',
-  actionIcon: true
+  actionIcon: true,
+  shape: 'rows',
+  compact: false,
 })
 
-const displayTitle = computed(() => props.title || t('common.noData'))
+// `message` was accepted but never shown; a caller that passes it now sees its own words.
+const displayTitle = computed(() => props.title || props.message || t('common.noData'))
 
 defineEmits(['action'])
 </script>

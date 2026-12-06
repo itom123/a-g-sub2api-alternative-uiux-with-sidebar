@@ -411,6 +411,7 @@ describe('admin UsageView distribution metric toggles', () => {
     const wrapper = mount(UsageView, {
       global: {
         stubs: {
+          Teleport: true,
           AppLayout: AppLayoutStub,
           UsageStatsCards: true,
           UsageFilters: UsageFiltersStub,
@@ -486,6 +487,7 @@ describe('admin UsageView request ID column visibility', () => {
     const wrapper = mount(UsageView, {
       global: {
         stubs: {
+          Teleport: true,
           AppLayout: AppLayoutStub,
           UsageStatsCards: true,
           UsageFilters: UsageFiltersStub,
@@ -531,6 +533,7 @@ describe('admin UsageView request ID column visibility', () => {
     const wrapper = mount(UsageView, {
       global: {
         stubs: {
+          Teleport: true,
           AppLayout: AppLayoutStub,
           UsageStatsCards: true,
           UsageFilters: UsageFiltersStub,
@@ -572,6 +575,7 @@ describe('admin UsageView request ID column visibility', () => {
     const wrapper = mount(UsageView, {
       global: {
         stubs: {
+          Teleport: true,
           AppLayout: AppLayoutStub,
           UsageStatsCards: true,
           UsageFilters: UsageFiltersStub,
@@ -635,6 +639,7 @@ describe('admin UsageView handleUserClick', () => {
     const wrapper = mount(UsageView, {
       global: {
         stubs: {
+          Teleport: true,
           AppLayout: AppLayoutStub,
           UsageStatsCards: true,
           UsageFilters: UsageFiltersStub,

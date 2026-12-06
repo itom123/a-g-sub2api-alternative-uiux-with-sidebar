@@ -37,6 +37,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect((await field.boundingBox())!.width).toBeGreaterThan(100)
       const surfaces = await page.locator('.glaud-block, .glaud-form input').evaluateAll(elements => elements.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })))
       for (const surface of surfaces) {
+        // Paper stays white in light mode and black in dark mode (owner, 5 December); the palette supplies accents only.
         expect(surface.background).toBe(theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)')
         expect(surface.color).toBe(theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)')
       }
@@ -48,11 +49,11 @@ for (const theme of ['light', 'dark'] as const) {
 test('theme toggle persists after reload', async ({ page }) => {
   await prepare(page, 'light', false)
   await page.goto('/login', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Dark Mode', exact: true }).click()
+  await page.getByRole('button', { name: 'Dark mode', exact: true }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
   await page.reload({ waitUntil: 'networkidle' })
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await page.getByRole('button', { name: 'Light Mode', exact: true }).click()
+  await page.getByRole('button', { name: 'Light mode', exact: true }).click()
   await page.reload({ waitUntil: 'networkidle' })
   await expect(page.locator('html')).not.toHaveClass(/dark/)
 })

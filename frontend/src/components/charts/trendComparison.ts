@@ -34,7 +34,8 @@ export function comparisonMaximum(values: number[]): number {
   return Math.ceil(step / power) * power * 5
 }
 
-export function comparisonScales(layout: TrendComparisonLayout, unit: string, formatValue: (value: number) => string): ChartOptions<'line'>['scales'] {
+/** No axis title (chartTheme.ts): the tick labels carry the unit, so the gutter only has to hold them. */
+export function comparisonScales(layout: TrendComparisonLayout, formatValue: (value: number) => string): ChartOptions<'line'>['scales'] {
   return {
     x: {
       type: 'category', offset: false, min: 0, max: Math.max(0, layout.labels.length - 1),
@@ -48,7 +49,6 @@ export function comparisonScales(layout: TrendComparisonLayout, unit: string, fo
     y: {
       type: 'linear', min: 0, max: layout.maximum, beginAtZero: true,
       afterFit(axis: Scale) { axis.width = layout.gutter },
-      title: { display: true, text: unit },
       ticks: { count: 6, autoSkip: false, padding: 6, callback: value => formatValue(Number(value)) },
     },
   }

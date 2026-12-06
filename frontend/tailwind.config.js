@@ -37,8 +37,8 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Futura', 'Jost', 'Century Gothic', 'MiSans', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Arial', 'sans-serif'],
-        mono: ['Futura', 'Jost', 'Century Gothic', 'MiSans', 'PingFang SC', 'Microsoft YaHei', 'Arial', 'sans-serif']
+        sans: ['Futura', 'Jost', 'Noto Sans SC Variable', 'Century Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Arial', 'sans-serif'],
+        mono: ['Futura', 'Jost', 'Noto Sans SC Variable', 'Century Gothic', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Arial', 'sans-serif']
       },
       boxShadow: {
         glass: '0 8px 32px rgba(0, 0, 0, 0.08)',

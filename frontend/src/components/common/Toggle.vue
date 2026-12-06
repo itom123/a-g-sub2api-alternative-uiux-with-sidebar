@@ -2,14 +2,12 @@
   <button
     type="button"
     @click="toggle"
-    class="ag-switch inline-flex flex-shrink-0 items-center gap-2"
+    class="ag-switch"
     role="switch"
     :aria-checked="modelValue"
   >
-    <span
-      class="ag-switch-indicator"
-      aria-hidden="true"
-    >{{ modelValue ? '✓' : '×' }}</span>
+    <!-- A golden-rectangle switch (ag-system.css §15): track and knob show the state, the word follows. -->
+    <span class="ag-switch-track" aria-hidden="true"><span class="ag-switch-knob" /></span>
     <span class="ag-switch-label">{{ t(modelValue ? 'common.enabled' : 'common.disabled') }}</span>
   </button>
 </template>

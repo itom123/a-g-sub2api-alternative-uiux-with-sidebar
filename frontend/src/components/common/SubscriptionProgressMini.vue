@@ -11,14 +11,14 @@
       aria-haspopup="dialog"
       @click="toggleTooltip"
     >
-      <span class="subscription-mini-name">{{ selected ? planName(selected) : t('subscriptionProgress.title') }}</span>
+      <!-- A header readout (ag-system.css §4): the plan, and how many more, over what is left. -->
+      <span class="subscription-mini-name">{{ selected ? planName(selected) : t('subscriptionProgress.title') }}<span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ t('subscriptionProgress.morePlans', { count: plans.length - 1 }) }}</span></span>
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
         <template v-if="selected">
           <span v-if="selected.state === 'finite' && selected.limitingWindow">
             {{ periodLabel(selected.limitingWindow) }} {{ t('subscriptionProgress.remaining') }} {{ money(selected.limitingWindow.remaining!) }}
           </span>
           <span v-else>{{ t(`subscriptionProgress.${selected.state === 'unlimited' ? 'unlimited' : 'unknown'}`) }}</span>
-          <span v-if="plans.length > 1" class="subscription-mini-more">{{ t('subscriptionProgress.morePlans', { count: plans.length - 1 }) }}</span>
         </template>
         <template v-else>{{ t(`subscriptionProgress.${subscriptionStore.error ? 'unknown' : 'loading'}`) }}</template>
       </span>
@@ -151,10 +151,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .subscription-mini { min-width: 0; max-width: 22rem; color: var(--ag-ink, #000); }
-.subscription-mini-trigger { display: flex; min-width: 0; max-width: 100%; flex-direction: column; align-items: flex-start; padding: 0.35rem 0.5rem; border: 1px solid var(--ag-rule, currentColor); background: var(--ag-paper, #fff); text-align: left; line-height: 1.3; }
-.subscription-mini-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
-.subscription-mini-value { font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.subscription-mini-more { margin-inline-start: 0.4rem; font-weight: 400; }
+/* No frame: a two-line readout whose type comes from the header rules (ag-system.css §4). */
+.subscription-mini-trigger { display: inline-grid; min-width: 0; max-width: 100%; align-content: center; justify-items: start; padding: 0 0.5rem; border: 0; background: transparent; text-align: left; }
+.subscription-mini-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subscription-mini-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.subscription-mini-more { margin-inline-start: 0.4rem; }
 .subscription-popover { position: fixed; top: var(--subscription-popover-top); right: 1rem; z-index: 60; width: min(30rem, calc(100vw - 2rem)); max-height: calc(100dvh - var(--subscription-popover-top) - 1rem); overflow-y: auto; border: 1px solid var(--ag-rule, currentColor); background: var(--ag-paper, #fff); padding: 1rem; color: var(--ag-ink, #000); }
 .subscription-popover-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.875rem; font-weight: 600; }
 .subscription-close { min-width: 2rem; min-height: 2rem; font-size: 1.25rem; }
@@ -169,9 +170,7 @@ onBeforeUnmount(() => {
 .subscription-view-all { display: block; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--ag-rule, currentColor); font-size: 0.75rem; }
 button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 @media (max-width: 639px) {
-  .subscription-mini { max-width: min(45vw, 14rem); }
-  .subscription-mini-trigger { padding: 0.25rem 0.35rem; }
-  .subscription-mini-name { font-size: 0.625rem; }
-  .subscription-mini-value { font-size: 0.6875rem; }
+  .subscription-mini { max-width: min(40vw, 12rem); }
+  .subscription-mini-trigger { padding: 0 0.35rem; }
 }
 </style>

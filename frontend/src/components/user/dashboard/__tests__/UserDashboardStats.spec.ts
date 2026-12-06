@@ -96,11 +96,13 @@ describe('UserDashboardStats', () => {
     expect(w.get('[data-metric="tokens"] .account-metric-value').text()).toBe('—')
     expect(w.get('[data-metric="averageResponse"] .account-metric-value').text()).toBe('—')
   })
-  it('reserves two control rectangles beside key counts, including before profile arrives', () => {
+  it('puts both controls in one bar above the golden overview, including before profile arrives', () => {
     const w = mount(UserDashboardStats, { props: { profile: null }, slots: { 'date-control': '<select id="test-range" />', 'refresh-control': '<button id="test-refresh">Refresh</button>' }, global: { stubs: { UserDashboardBalanceWarning: true, UserDashboardRolling30d: true } } })
-    expect(w.get('[data-testid="date-range-card"] #test-range').exists()).toBe(true)
-    expect(w.get('[data-testid="refresh-settings-card"] #test-refresh').exists()).toBe(true)
-    expect(w.get('[data-testid="account-overview"]').findAll('section')).toHaveLength(5)
+    expect(w.get('[data-testid="account-controls"] [data-testid="date-range-card"] #test-range').exists()).toBe(true)
+    expect(w.get('[data-testid="account-controls"] [data-testid="refresh-settings-card"] #test-refresh').exists()).toBe(true)
+    const overview = w.get('[data-testid="account-overview"]')
+    expect(overview.get('[data-testid="balance-card"]').exists()).toBe(true)
+    expect(overview.findAll('.account-figures .account-metric').map((el) => el.attributes('data-testid') ?? el.attributes('data-metric'))).toEqual(['active-keys-card', 'total-keys-card', 'rpm', 'tpm'])
     expect(w.find('meter').exists()).toBe(false)
     expect(w.text()).not.toContain('accountInsights.balance.frozen')
   })

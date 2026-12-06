@@ -52,11 +52,11 @@ describe('AppSidebar collapsible groups', () => {
 })
 
 describe('AppSidebar header styles', () => {
-  it('keeps the core version internal while hiding the public label', () => {
-    expect(componentSource).toContain('<VersionBadge :version="siteVersion" :show-label="false" />')
+  it('shows no version badge in the sidebar head: updates are automated (owner, 2026-12-04)', () => {
+    expect(componentSource).not.toContain('<VersionBadge')
   })
 
-  it('does not clip the version badge dropdown', () => {
+  it('keeps the sidebar head unclipped', () => {
     const sidebarHeaderBlockMatch = styleSource.match(/\.sidebar-header\s*\{[\s\S]*?\n {2}\}/)
     const sidebarBrandBlockMatch = componentSource.match(/\.sidebar-brand\s*\{[\s\S]*?\n\}/)
 
@@ -97,6 +97,18 @@ describe('AppSidebar subscription feature flag', () => {
     expect(componentSource).toMatch(/case 'recharge_only':\s*return t\('nav\.recharge'\)/)
     expect(componentSource).toMatch(/case 'subscription_only':\s*return t\('nav\.subscribe'\)/)
     expect(componentSource).toMatch(/path: '\/purchase'[^\n]*label: purchaseNavLabel\.value/)
+  })
+})
+
+describe('AppSidebar Usage Town entry', () => {
+  it("shows 用量小镇 only once the customer's town state says the town is on", () => {
+    expect(componentSource).toContain("import { getTownState } from '@/api/town'")
+    expect(componentSource).toContain('const flagTown = () => townEnabled.value === true')
+    expect(componentSource).toMatch(/path: '\/town'[^\n]*featureFlag: flagTown/)
+    // Checked per signed-in customer with the other extensions, and forgotten when the customer changes.
+    expect(componentSource).toMatch(/Promise\.allSettled\(\[glaudAPI\.state\(\),getOpenClawLifecycle\(\),getTownState\(\)\]\)/)
+    expect(componentSource).toMatch(/watch\(\(\)=>authStore\.user\?\.id,\(\)=>\{[^\n]*townEnabled\.value=null/)
+    expect(componentSource).not.toContain('town_enabled')
   })
 })
 

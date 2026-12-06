@@ -8,17 +8,13 @@
         <LoadingSpinner size="md" />
       </div>
       <Line v-else-if="chartData" :data="chartData" :options="chartOptions" />
-      <div
-        v-else
-        class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-      >
-        {{ t('payment.admin.noData') }}
-      </div>
+      <EmptyState v-else shape="plot" :title="t('payment.admin.noData')" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -51,13 +47,21 @@ const colors = [
   ['rgb(239, 68, 68)', 'rgba(239, 68, 68, 0.1)'],
 ]
 
+const currencies = computed(() => [...new Set((props.data || []).flatMap(day => Object.keys(day.amount)))].sort())
+// Axes carry no titles (utils/chartTheme.ts), so with one currency the revenue ticks wear its symbol and the order-count
+// axis reads as the plain numbers beside it.
+const currencySymbols: Record<string, string> = { CNY: '¥', USD: '$' }
+function revenueTick(value: string | number): string {
+  const symbol = currencies.value.length === 1 ? currencySymbols[currencies.value[0]!] || '' : ''
+  return `${symbol}${Number(value).toLocaleString()}`
+}
+
 const chartData = computed(() => {
   if (!props.data || props.data.length === 0) return null
-  const currencies = [...new Set(props.data.flatMap(day => Object.keys(day.amount)))].sort()
   return {
     labels: props.data.map(d => d.date),
     datasets: [
-      ...currencies.map((currency, index) => {
+      ...currencies.value.map((currency, index) => {
         const [borderColor, backgroundColor] = colors[index % colors.length]
         return {
           label: `${currency} ${t('payment.admin.revenue')}`,
@@ -95,6 +99,7 @@ const chartOptions = {
       display: true,
       position: 'left' as const,
       title: { display: true, text: t('payment.admin.revenue') },
+      ticks: { callback: revenueTick },
     },
     y1: {
       type: 'linear' as const,

@@ -27,6 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
     const play = action('Play')
     await expectCentredOnMaze(play, canvas)
     await expect(play).toHaveCSS('color', 'rgb(0, 0, 0)')
+    // Paper is white.
     await expect(play).toHaveCSS('background-color', 'rgb(255, 255, 255)')
     const viewport = page.viewportSize()!
     const width = (await canvas.boundingBox())!.width

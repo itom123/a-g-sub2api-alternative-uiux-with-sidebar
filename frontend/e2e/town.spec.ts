@@ -1,0 +1,262 @@
+// Usage Town (用量小镇) in a real browser (ag-system.css §21). The town viewer itself (frontend/public/town/viewer.js)
+// belongs to the town engine; here a small stand-in module draws a plain canvas and records how the page called it.
+// Checks the identity model the owner set on 5 December 2026: the customer can tell their own town at a glance, and
+// every other town is only a generated name, with no account data. Also checks the page in both themes, the dashboard
+// card's way in, and the sidebar entry following GET /api/v1/town/state.
+import { readFileSync } from 'node:fs'
+import { test, expect, type Page } from '@playwright/test'
+import { audit } from './audit'
+import { prepare, user } from './fixtures'
+
+const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../src/components/town/__tests__/fixtures/${name}.json`, import.meta.url), 'utf8'))
+const ok = (data: unknown) => ({ json: { code: 0, data } })
+const emptyRegion = { enabled: true, size: 48, towns: [], links: [], news: [] }
+const thriving = { town: fixture('town-thriving'), region: fixture('region-as-thriving'), state: fixture('state-ready') }
+
+const FAKE_VIEWER = `
+const record = (window.__town ??= { mounts: [], destroyed: 0, pictures: [], overviews: 0, saves: 0, turns: [], speeds: [], weathers: [] })
+const hex = (n) => '#' + Number(n).toString(16).padStart(6, '0')
+export async function mountTown(el, options) {
+  const canvas = document.createElement('canvas')
+  const box = el.getBoundingClientRect()
+  canvas.width = Math.max(2, Math.round(box.width))
+  canvas.height = Math.max(2, Math.round(box.height))
+  canvas.style.cssText = 'display:block;width:100%;height:100%'
+  const palette = options.palette || {}
+  const dusk = options.theme === 'dark'
+  const g = canvas.getContext('2d')
+  g.fillStyle = hex(palette.land ?? (dusk ? 0x1f1f1f : 0xf0f2ec))
+  g.fillRect(0, 0, canvas.width, canvas.height)
+  g.strokeStyle = hex(palette.ink ?? (dusk ? 0xffffff : 0x3d4943))
+  g.lineWidth = 2
+  g.strokeRect(canvas.width * 0.35, canvas.height * 0.35, canvas.width * 0.3, canvas.height * 0.3)
+  el.append(canvas)
+  record.mounts.push({ locale: options.locale, theme: options.theme, palette: options.palette ?? null, speed: options.speed, weather: options.weather ?? null })
+  let zoom = 1
+  const camera = () => ({ zoom, minZoom: 0.35, maxZoom: 4 })
+  const zoomTo = (next) => { zoom = Math.min(4, Math.max(0.35, next)); options.onCamera && options.onCamera(camera()) }
+  setTimeout(() => options.onReady && options.onReady(), 20)
+  return {
+    setSave() { record.saves++ },
+    setSpeed(speed) { record.speeds.push(speed) },
+    setWeather(day) { record.weathers.push(day) },
+    overview() { record.overviews++; zoomTo(1) },
+    zoomIn() { zoomTo(zoom * 1.25) },
+    zoomOut() { zoomTo(zoom * 0.8) },
+    zoomBy(factor) { zoomTo(zoom * factor) },
+    turn(direction) { record.turns.push(direction) },
+    camera,
+    picture(width, height, type = 'image/jpeg', quality, frame = 'camera') {
+      record.pictures.push({ width, height, type, frame })
+      const out = document.createElement('canvas')
+      out.width = width
+      out.height = height
+      out.getContext('2d').drawImage(canvas, 0, 0, width, height)
+      return new Promise((resolve, reject) => out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no picture'))), type, quality))
+    },
+    destroy() { record.destroyed++; el.replaceChildren() },
+  }
+}`
+
+interface Scene { town: unknown; region: unknown; state: unknown }
+interface ViewerRecord { speeds: number[]; mounts: Array<{ locale: string; theme?: string; palette: Record<string, number> | null; speed?: number; weather?: { sky: string } | null }>; destroyed: number; pictures: Array<{ width: number; height: number; type: string; frame: string }>; overviews: number; turns: number[] }
+
+async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path = '/town') {
+  await prepare(page, theme, true, 'user', 'zh')
+  const calls = { town: 0, pictures: 0, kept: null as Buffer | null }
+  // The dev server asks for `viewer.js?import` (Vite marks runtime imports); the build asks for `viewer.js`.
+  await page.route('**/town-viewer/viewer.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_VIEWER }))
+  await page.route('**/api/v1/town**', (route) => {
+    const request = route.request()
+    const at = new URL(request.url()).pathname.replace(/^\/api\/v1/, '')
+    if (at === '/town/state') return route.fulfill(ok(scene.state))
+    if (at === '/town/save') return route.fulfill({ contentType: 'application/json', body: '{"format":"inkline-town","version":1}' })
+    if (at === '/town/region') return route.fulfill(ok(scene.region))
+    if (at === '/town/picture') {
+      if (request.method() === 'PUT') {
+        calls.pictures++
+        calls.kept = request.postDataBuffer()
+        return route.fulfill(ok(null))
+      }
+      return calls.kept ? route.fulfill({ contentType: 'image/jpeg', body: calls.kept }) : route.fulfill({ status: 404, json: { code: 404, message: 'no picture' } })
+    }
+    calls.town++
+    return route.fulfill(ok(scene.town))
+  })
+  await page.goto(path, { waitUntil: 'networkidle' })
+  return calls
+}
+
+const viewerRecord = (page: Page) => page.evaluate(() => (window as unknown as { __town?: ViewerRecord }).__town ?? null)
+/** Sum of a 0xRRGGBB colour's channels: under 384 reads as dark paper, over as light. */
+const lightness = (colour: number) => ((colour >> 16) & 255) + ((colour >> 8) & 255) + (colour & 255)
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} your town is marked as yours, and every other town is only a generated name`, async ({ page }) => {
+    const calls = await openTown(page, theme, thriving)
+    await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+    await expect(page.getByTestId('town-name')).toHaveText('石原屯')
+    await expect(page.locator('[data-testid="town-head"] .ag-seal[data-mine]')).toHaveCount(1)
+
+    // Exactly one town on the region map is the customer's, and only it says so.
+    const map = page.getByTestId('town-region-map')
+    await expect(map.getByTestId('town-region-mine')).toHaveCount(1)
+    await expect(map.getByTestId('town-region-mine')).toHaveAttribute('aria-label', /你的/)
+    const others = map.getByTestId('town-region-town')
+    await expect(others).toHaveCount(3)
+    for (const other of await others.all()) await expect(other).not.toHaveAttribute('aria-label', /你的/)
+
+    // Dealings: the customer's own town in bold as theirs; strangers' news dated by the region's day, with no time.
+    const news = page.getByTestId('town-news')
+    const marked = news.locator('li[data-mine] .ag-town-mine')
+    expect(await marked.count()).toBeGreaterThan(0)
+    for (const mark of await marked.all()) await expect(mark).toHaveText('你的石原屯')
+    await expect(news.locator('li:not([data-mine]) time').first()).toHaveText('2026/12/06')
+
+    // Nothing on the town page names or reaches the customer's account.
+    const text = await page.getByTestId('town-page').innerText()
+    expect(text).not.toContain(user.email)
+    expect(text).not.toContain(user.username)
+    expect(text).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/)
+
+    // The one message comes first, and the growth card counts in the town's own unit, never yuan.
+    await expect(page.getByTestId('town-message')).toHaveText('持续使用 AG，你的小镇就会成长')
+    await expect(page.getByTestId('town-page')).not.toContainText('¥')
+    await expect(page.getByTestId('town-fund')).toContainText('公积金')
+
+    // The viewer draws on AG's paper on a light page and at its own dusk on a dark one (owner: dark was "too hard to
+    // see"), inside the stage, and keeps one private picture for the card.
+    const record = await viewerRecord(page)
+    expect(record?.mounts).toHaveLength(1)
+    expect(record!.mounts[0]!.locale).toBe('zh')
+    expect(record!.mounts[0]!.theme).toBe(theme)
+    expect(record!.mounts[0]!.weather?.sky).toBe('snow')
+    if (theme === 'dark') expect(record!.mounts[0]!.palette).toBeNull()
+    else expect(lightness(record!.mounts[0]!.palette!.land!)).toBeGreaterThan(384)
+    await expect.poll(() => calls.pictures).toBe(1)
+    expect((await viewerRecord(page))!.pictures[0]).toEqual({ width: 1200, height: 630, type: 'image/jpeg', frame: 'overview' })
+    expect(await page.evaluate(() => [...document.body.children].filter((el) => el.id !== 'app' && !el.matches('script, style, link, .toast-region, [class*="toast"]')).length)).toBe(0)
+
+    await audit(page, test.info(), `town-${theme}`)
+  })
+}
+
+test('switching the theme draws the town again, at dusk on a dark page', async ({ page }) => {
+  await openTown(page, 'light', thriving)
+  await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  await expect.poll(async () => (await viewerRecord(page))?.mounts.length).toBe(2)
+  const record = (await viewerRecord(page))!
+  expect(record.destroyed).toBe(1)
+  expect(record.mounts.map((mount) => mount.theme)).toEqual(['light', 'dark'])
+  expect(record.mounts[1]!.palette).toBeNull()
+  await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+})
+
+test('the camera controls sit in the stage, read the zoom, and stop at its limits', async ({ page }) => {
+  await openTown(page, 'light', thriving)
+  const stage = page.getByTestId('town-viewer')
+  await expect(stage).toHaveAttribute('data-state', 'ready')
+  const bar = stage.getByTestId('town-camera')
+  await expect(bar).toBeVisible()
+  const [stageBox, barBox] = await Promise.all([stage.boundingBox(), bar.boundingBox()])
+  expect(barBox!.x).toBeGreaterThanOrEqual(stageBox!.x)
+  expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(stageBox!.y + stageBox!.height)
+  if (test.info().project.name === 'phone') expect((await page.getByTestId('town-zoom-in').boundingBox())!.height).toBeGreaterThanOrEqual(39)
+
+  const zoom = page.getByTestId('town-zoom')
+  const zoomIn = page.getByTestId('town-zoom-in')
+  await expect(zoom).toHaveText('1.0×')
+  for (let step = 0; step < 7; step += 1) await zoomIn.click()
+  await expect(zoom).toHaveText('4.0×')
+  await expect(zoomIn).toBeDisabled()
+  await page.getByTestId('town-overview').click()
+  await expect(zoom).toHaveText('1.0×')
+  await expect(zoomIn).toBeEnabled()
+  await page.getByTestId('town-turn-left').click()
+  await page.getByTestId('town-turn-right').click()
+  expect((await viewerRecord(page))!.turns).toEqual([-1, 1])
+  // From the keyboard as well.
+  await page.getByTestId('town-zoom-out').focus()
+  await page.keyboard.press('Enter')
+  await expect(zoom).toHaveText('0.8×')
+})
+
+test('the town can be paused, and starts paused for a visitor who asked for less motion', async ({ page }) => {
+  await openTown(page, 'light', thriving)
+  await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+  expect((await viewerRecord(page))!.mounts[0]!.speed).toBe(1)
+  const motion = page.getByTestId('town-motion')
+  await expect(motion).toHaveAttribute('aria-label', '暂停')
+  await motion.click()
+  await expect(motion).toHaveAttribute('aria-label', '播放')
+  expect((await viewerRecord(page))!.speeds).toEqual([0])
+  // A theme switch draws the town again and keeps it paused.
+  await page.evaluate(() => document.documentElement.classList.add('dark'))
+  await expect.poll(async () => (await viewerRecord(page))?.mounts.length).toBe(2)
+  expect((await viewerRecord(page))!.mounts[1]!.speed).toBe(0)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload({ waitUntil: 'networkidle' })
+  await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+  expect((await viewerRecord(page))!.mounts.at(-1)!.speed).toBe(0)
+  await expect(page.getByTestId('town-motion')).toHaveAttribute('aria-label', '播放')
+})
+
+test('a neighbour on the map tells its name, size and state, and nothing about its owner', async ({ page }) => {
+  await openTown(page, 'light', thriving)
+  const stranger = page.getByTestId('town-region-town').first()
+  await stranger.focus()
+  const tip = page.getByTestId('town-region-tip')
+  await expect(tip).toBeVisible()
+  await expect(tip).toContainText(/屯|村|镇|市/)
+  await expect(tip).not.toContainText('你的')
+  await expect(tip).not.toContainText(user.username)
+  await page.getByTestId('town-region-mine').focus()
+  await expect(tip).toContainText('你的')
+})
+
+test('famine is said with an icon and a word, and only the icon and the bar carry the colour', async ({ page }) => {
+  await openTown(page, 'light', { town: fixture('town-famine'), region: fixture('region-as-famine'), state: { ...fixture('state-ready'), condition: 'famine' } })
+  const state = page.getByTestId('town-state')
+  await expect(state).toHaveAttribute('data-tone', 'crit')
+  await expect(state).toHaveText('断粮')
+  await expect(state.locator('svg')).toHaveCount(1)
+  const granary = page.getByTestId('town-provisions')
+  await expect(granary).toHaveAttribute('data-tone', 'crit')
+  await expect(granary).toContainText('已断粮 30 天')
+  // The figure stays in ink, like every other figure on the page.
+  const ink = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).color)
+  expect(await ink('[data-testid="town-provisions"] .ag-town-figure')).toBe(await ink('[data-testid="town-message"]'))
+  expect(await state.evaluate((el) => getComputedStyle(el).color)).toBe(await ink('[data-testid="town-name"]'))
+  await audit(page, test.info(), 'town-famine')
+})
+
+test('a town being founded waits with a note and draws nothing yet', async ({ page }) => {
+  await openTown(page, 'light', { town: fixture('town-founding'), region: emptyRegion, state: fixture('state-not-founded') })
+  await expect(page.getByTestId('town-stage')).toContainText('正在为你建镇')
+  expect((await viewerRecord(page))?.mounts.length ?? 0).toBe(0)
+  await expect(page.getByTestId('town-export')).toBeDisabled()
+})
+
+test('the sidebar offers 用量小镇 while the town is on, and the dashboard card enters it', async ({ page }) => {
+  const calls = await openTown(page, 'light', thriving, '/dashboard')
+  await expect(page.locator('aside.sidebar a[href="/town"]')).toHaveCount(1)
+  const card = page.getByTestId('town-card')
+  await expect(card).toBeVisible()
+  await expect(page.getByTestId('town-card-name')).toHaveText('石原屯')
+  expect(calls.town).toBe(1)
+  await page.getByTestId('town-card-enter').click()
+  await expect(page).toHaveURL(/\/town$/)
+  await expect(page.getByTestId('town-name')).toHaveText('石原屯')
+})
+
+test('with the town switched off there is no entry, no card and no town', async ({ page }) => {
+  const calls = await openTown(page, 'light', { town: fixture('town-disabled'), region: emptyRegion, state: fixture('state-disabled') }, '/dashboard')
+  await expect.poll(() => calls.town).toBe(1)
+  await expect(page.getByTestId('town-card')).toHaveCount(0)
+  await expect(page.locator('aside.sidebar a[href="/town"]')).toHaveCount(0)
+  await page.goto('/town', { waitUntil: 'networkidle' })
+  await expect(page.getByTestId('town-disabled')).toBeVisible()
+  await expect(page.getByTestId('town-head')).toHaveCount(0)
+})

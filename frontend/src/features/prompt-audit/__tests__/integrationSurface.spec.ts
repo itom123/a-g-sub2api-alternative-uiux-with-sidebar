@@ -18,12 +18,15 @@ describe('Prompt Audit integration surface', () => {
     expect(route).toContain('requiresRiskControl: true')
   })
 
-  it('keeps the legacy content moderation route and adds both pages under an expand-only security group', () => {
+  it('keeps the legacy content moderation route and reaches both pages from one content-safety entry with tabs', () => {
     const sidebar = read('../../../components/layout/AppSidebar.vue')
-    const group = sidebar.slice(sidebar.indexOf("path: '/admin/security-audit'"), sidebar.indexOf("path: '/admin/redeem'"))
-    expect(group).toContain('expandOnly: true')
-    expect(group).toContain("path: '/admin/risk-control'")
-    expect(group).toContain("path: '/admin/prompt-audit'")
+    const entry = sidebar.slice(sidebar.indexOf("path: '/admin/risk-control'"), sidebar.indexOf("path: '/admin/audit-logs'"))
+    expect(entry).toContain("activePaths: ['/admin/risk-control', '/admin/prompt-audit']")
+    expect(entry).toContain('featureFlag: flagRiskControl')
+    const zones = read('../../../navigation/zones.ts')
+    const hub = zones.slice(zones.indexOf("key: 'safety'"))
+    expect(hub).toContain("path: '/admin/risk-control'")
+    expect(hub).toContain("path: '/admin/prompt-audit'")
   })
 
   it('keeps Prompt Audit locale trees symmetric and all operational controls named', () => {

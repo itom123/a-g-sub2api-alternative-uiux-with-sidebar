@@ -1,0 +1,219 @@
+[
+  {
+    "at": "2026-12-05T14:00:00.000Z",
+    "kind": "tended",
+    "data": {
+      "kind": "tended",
+      "items": [
+        {
+          "building": "lumberjack",
+          "problem": "growing",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "sheep",
+          "problem": "surplus",
+          "action": "sell",
+          "good": "wool",
+          "fixed": true
+        },
+        {
+          "building": "farm",
+          "problem": "surplus",
+          "action": "sell",
+          "good": "wheat",
+          "fixed": false
+        },
+        {
+          "building": "farm",
+          "problem": "surplus",
+          "action": "sell",
+          "good": "wheat",
+          "fixed": true
+        },
+        {
+          "building": "mine",
+          "problem": "depleted",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "farm",
+          "problem": "surplus",
+          "action": "sell",
+          "good": "wheat",
+          "fixed": true
+        },
+        {
+          "building": "farm",
+          "problem": "surplus",
+          "action": "sell",
+          "good": "wheat",
+          "fixed": false
+        },
+        {
+          "building": "weaver",
+          "problem": "noInput",
+          "action": "buy",
+          "good": "wool",
+          "fixed": true
+        },
+        {
+          "building": "mill",
+          "problem": "surplus",
+          "action": "sell",
+          "good": "flour",
+          "fixed": false
+        }
+      ],
+      "points": 0.28,
+      "parks": 0,
+      "paving": 0,
+      "risen": 0,
+      "missed": 0,
+      "rebuilt": 0
+    }
+  },
+  {
+    "at": "2026-12-05T08:00:00.000Z",
+    "kind": "tended",
+    "data": {
+      "kind": "tended",
+      "items": [
+        {
+          "building": "fishery",
+          "problem": "surplus",
+          "action": "sell",
+          "good": "fish",
+          "fixed": true
+        },
+        {
+          "building": "sheep",
+          "problem": "surplus",
+          "action": "sell",
+          "good": "wool",
+          "fixed": false
+        },
+        {
+          "building": "smithy",
+          "problem": "noInput",
+          "action": "buy",
+          "good": "ore",
+          "fixed": true
+        },
+        {
+          "building": "mine",
+          "problem": "depleted",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "farm",
+          "problem": "unstaffed",
+          "action": "merge",
+          "fixed": true
+        }
+      ],
+      "points": 0.68,
+      "parks": 0,
+      "paving": 0,
+      "risen": 0,
+      "missed": 0,
+      "rebuilt": 0
+    }
+  },
+  {
+    "at": "2026-12-05T02:00:00.000Z",
+    "kind": "tended",
+    "data": {
+      "kind": "tended",
+      "items": [
+        {
+          "building": "farm",
+          "problem": "growing",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "mill",
+          "problem": "noInput",
+          "action": "buy",
+          "good": "wheat",
+          "fixed": true
+        },
+        {
+          "building": "smithy",
+          "problem": "noInput",
+          "action": "buy",
+          "good": "ore",
+          "fixed": false
+        },
+        {
+          "building": "farm",
+          "problem": "growing",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "farm",
+          "problem": "growing",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "farm",
+          "problem": "growing",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "farm",
+          "problem": "growing",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "farm",
+          "problem": "unstaffed",
+          "action": "wait",
+          "fixed": false
+        },
+        {
+          "building": "mill",
+          "problem": "noInput",
+          "action": "buy",
+          "good": "wheat",
+          "fixed": true
+        },
+        {
+          "building": "mill",
+          "problem": "noInput",
+          "action": "buy",
+          "good": "wheat",
+          "fixed": true
+        },
+        {
+          "building": "weaver",
+          "problem": "noInput",
+          "action": "buy",
+          "good": "wool",
+          "fixed": true
+        },
+        {
+          "building": "mill",
+          "problem": "noInput",
+          "action": "buy",
+          "good": "wheat",
+          "fixed": true
+        }
+      ],
+      "points": 0.6,
+      "parks": 0,
+      "paving": 0,
+      "risen": 0,
+      "missed": 0,
+      "rebuilt": 0
+    }
+  }
+]

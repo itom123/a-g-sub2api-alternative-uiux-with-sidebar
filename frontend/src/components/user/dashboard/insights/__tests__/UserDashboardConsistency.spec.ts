@@ -20,6 +20,19 @@ describe('UserDashboardConsistency', () => {
     expect(wrapper.text()).not.toMatch(/team|peer|other user/i)
   })
 
+  it('ends with the last 7 days against the 7 before on one scale', async () => {
+    const wrapper = mount(UserDashboardConsistency, { props: { summary, loading: false }, global: { stubs: { LoadingSpinner: true } } })
+    const rows = wrapper.findAll('[data-testid="consistency-rhythm"] [data-rhythm]')
+    expect(rows.map((row) => row.attributes('data-rhythm'))).toEqual(['recentCalls', 'priorCalls'])
+    expect(rows[0].text()).toContain('10')
+    expect(rows[1].text()).toContain('8')
+    expect(rows[0].get('.ag-usage-meter > span').attributes('style')).toContain('width: 100%')
+    expect(rows[1].get('.ag-usage-meter > span').attributes('style')).toContain('width: 80%')
+    await wrapper.setProps({ summary: { ...summary, recentCalls: null, priorCalls: 0 } })
+    const empty = wrapper.findAll('[data-testid="consistency-rhythm"] .ag-usage-meter > span')
+    expect(empty.map((bar) => bar.attributes('style'))).toEqual(['width: 0%;', 'width: 0%;'])
+  })
+
   it('distinguishes loading and no-data states', async () => {
     const wrapper = mount(UserDashboardConsistency, { props: { summary: null, loading: true }, global: { stubs: { LoadingSpinner: true } } })
     expect(wrapper.findComponent({ name: 'LoadingSpinner' }).exists()).toBe(true)

@@ -26,133 +26,105 @@
         <router-link
           :to="homePath"
           class="sidebar-brand-title text-lg font-bold text-gray-900 transition-colors hover:text-primary-600 dark:text-white dark:hover:text-primary-400"
+          :aria-label="siteName"
           @click="handleMenuItemClick"
         >
-          {{ siteName }}
+          <template v-for="(part, index) in brandParts" :key="index"><span v-if="part.cursor" class="ag-brand-cursor" aria-hidden="true" data-logotype>_</span><template v-else>{{ part.text }}</template></template>
         </router-link>
-        <!-- Version Badge -->
-        <VersionBadge :version="siteVersion" :show-label="false" />
       </div>
     </div>
 
-    <!-- Navigation -->
-    <nav ref="sidebarNavRef" class="sidebar-nav scrollbar-hide">
-      <!-- Admin View: Admin menu first, then personal menu -->
-      <template v-if="isAdmin">
-        <!-- Admin Section -->
-        <div class="sidebar-section">
-          <template v-for="item in adminNavItems" :key="item.path">
-            <!-- Collapsible group (has children) -->
-            <template v-if="item.children?.length">
-              <button
-                type="button"
-                class="sidebar-link mb-1 w-full"
-                :class="{
-                  'sidebar-link-active': isGroupActive(item) && !isGroupExpanded(item),
-                }"
-                @click="handleGroupClick(item)"
-              >
-                <component :is="item.icon" class="h-5 w-5 flex-shrink-0" />
-                <span
-                  class="sidebar-label sidebar-label-flex"
-                >
-                  <span class="min-w-0 truncate">{{ item.label }}</span>
-                  <ChevronDownIcon
-                    class="h-4 w-4 flex-shrink-0 transition-transform duration-200"
-                    :class="isGroupExpanded(item) ? 'rotate-180' : ''"
-                  />
-                </span>
-              </button>
-              <!-- Children -->
-              <div v-if="isGroupExpanded(item)" class="mb-1 ml-4 border-l border-gray-200 pl-2 dark:border-dark-600">
-                <router-link
-                  v-for="child in item.children"
-                  :key="child.path"
-                  :to="child.path"
-                  class="sidebar-link mb-0.5 py-1.5 text-sm"
-                  :class="{ 'sidebar-link-active': route.path === child.path }"
-                  @click="handleMenuItemClick"
-                >
-                  <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
-                  <span>{{ child.label }}</span>
-                </router-link>
-              </div>
-            </template>
-            <!-- Normal item (no children) -->
-            <router-link
-              v-else
-              :to="item.path"
-              class="sidebar-link mb-1"
-              :class="{ 'sidebar-link-active': isActive(item.path) }"
-              @click="handleMenuItemClick"
+    <!-- Admins switch between the console and their own account instead of one long list. -->
+    <div
+      v-if="isAdmin && !authStore.isSimpleMode"
+      class="ag-console-switch"
+      role="group"
+      :aria-label="t('nav.console.label')"
+      data-testid="console-switch"
+    >
+      <button type="button" :aria-pressed="consoleView === 'admin'" @click="setConsoleView('admin')">
+        {{ t('nav.console.admin') }}
+      </button>
+      <button type="button" :aria-pressed="consoleView === 'account'" @click="setConsoleView('account')">
+        {{ t('nav.console.account') }}
+      </button>
+    </div>
+
+    <!-- Navigation: one group per zone; the square and the active row carry the zone ink. -->
+    <nav ref="sidebarNavRef" class="sidebar-nav scrollbar-hide" :aria-label="t('nav.mainNavigation')">
+      <div
+        v-for="group in visibleGroups"
+        :key="group.key"
+        class="sidebar-section"
+        :data-zone="group.zone"
+        :role="group.label ? 'group' : undefined"
+        :aria-labelledby="group.label ? `nav-section-${group.key}` : undefined"
+      >
+        <div v-if="group.label" :id="`nav-section-${group.key}`" class="sidebar-section-title ag-nav-zone-label">
+          <span class="ag-zone-mark" aria-hidden="true"></span>
+          <span class="sidebar-section-title-text">{{ group.label }}</span>
+        </div>
+        <template v-for="item in group.items" :key="item.path">
+          <!-- Collapsible group (has children) -->
+          <template v-if="item.children?.length">
+            <button
+              type="button"
+              class="sidebar-link w-full"
+              :class="{ 'sidebar-link-active': isGroupActive(item) && !isGroupExpanded(item) }"
+              :aria-expanded="isGroupExpanded(item)"
+              @click="handleGroupClick(item)"
             >
-              <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-              <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
-              <span class="sidebar-label">{{ item.label }}</span>
-            </router-link>
+              <component :is="item.icon" class="h-5 w-5 flex-shrink-0" />
+              <span class="sidebar-label sidebar-label-flex">
+                <span class="min-w-0 truncate">{{ item.label }}</span>
+                <ChevronDownIcon
+                  class="h-4 w-4 flex-shrink-0"
+                  :class="isGroupExpanded(item) ? 'rotate-180' : ''"
+                />
+              </span>
+            </button>
+            <div v-if="isGroupExpanded(item)" class="ml-4 pl-2">
+              <router-link
+                v-for="child in item.children"
+                :key="child.path"
+                :to="child.path"
+                class="sidebar-link"
+                :class="{ 'sidebar-link-active': route.path === child.path }"
+                :aria-current="route.path === child.path ? 'page' : undefined"
+                @click="handleMenuItemClick"
+              >
+                <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
+                <span class="sidebar-label">{{ child.label }}</span>
+              </router-link>
+            </div>
           </template>
-        </div>
-
-        <!-- Personal Section for Admin (hidden in simple mode) -->
-        <div v-if="!authStore.isSimpleMode" class="sidebar-section">
-          <div class="sidebar-section-title">
-            <span class="sidebar-section-title-text">
-              {{ t('nav.myAccount') }}
-            </span>
-          </div>
-
+          <!-- Normal item (no children) -->
           <router-link
-            v-for="item in personalNavItems"
-            :key="item.path"
-            :to="item.path"
-            class="sidebar-link mb-1"
-            :class="{ 'sidebar-link-active': isActive(item.path) }"
+            v-else
+            :to="item.query ? { path: item.path, query: item.query } : item.path"
+            class="sidebar-link"
+            :class="{ 'sidebar-link-active': isActive(item) }"
+            :aria-current="isActive(item) ? 'page' : undefined"
             @click="handleMenuItemClick"
           >
             <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
             <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
             <span class="sidebar-label">{{ item.label }}</span>
           </router-link>
-        </div>
-      </template>
-
-      <!-- Regular User View -->
-      <template v-else-if="!appStore.backendModeEnabled">
-        <div
-          v-for="group in userNavGroups"
-          :key="group.key"
-          class="sidebar-section"
-          :role="group.label ? 'group' : undefined"
-          :aria-labelledby="group.label ? `nav-section-${group.key}` : undefined"
-        >
-          <div v-if="group.label" :id="`nav-section-${group.key}`" class="sidebar-section-title">
-            <span class="sidebar-section-title-text">{{ group.label }}</span>
-          </div>
-          <router-link
-            v-for="item in group.items"
-            :key="item.path"
-            :to="item.path"
-            class="sidebar-link mb-1"
-            :class="{ 'sidebar-link-active': isActive(item.path) }"
-            @click="handleMenuItemClick"
-          >
-            <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
-            <component v-else :is="item.icon" class="h-5 w-5 flex-shrink-0" />
-            <span class="sidebar-label">{{ item.label }}</span>
-          </router-link>
-        </div>
-      </template>
+        </template>
+      </div>
     </nav>
 
     <!-- Bottom Section -->
     <div class="mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
       <!-- Theme Toggle -->
       <button
-        @click="toggleTheme"
-        class="sidebar-link mb-2 w-full"
+        type="button"
+        class="sidebar-link w-full"
         :title="isDark ? t('nav.lightMode') : t('nav.darkMode')"
+        @click="toggleTheme"
       >
-        <SunIcon v-if="isDark" class="h-5 w-5 flex-shrink-0 text-amber-500" />
+        <SunIcon v-if="isDark" class="h-5 w-5 flex-shrink-0" />
         <MoonIcon v-else class="h-5 w-5 flex-shrink-0" />
         <span class="sidebar-label">{{
           isDark ? t('nav.lightMode') : t('nav.darkMode')
@@ -161,9 +133,10 @@
 
       <!-- Collapse Button -->
       <button
-        @click="toggleSidebar"
+        type="button"
         class="sidebar-link w-full"
         :title="t('nav.collapse')"
+        @click="toggleSidebar"
       >
         <ChevronDoubleLeftIcon class="h-5 w-5 flex-shrink-0" />
         <span class="sidebar-label">{{ t('nav.collapse') }}</span>
@@ -184,13 +157,14 @@
 <script setup lang="ts">
 import { useModalScrollLock } from '@/composables/useModalScrollLock'
 import { useDark, useMediaQuery } from '@vueuse/core'
-import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { glaudAPI } from '@/api/glaud'
 import { getOpenClawLifecycle } from '@/api/openclaw'
 import { useAdminSettingsStore, useAppStore, useAuthStore } from '@/stores'
-import VersionBadge from '@/components/common/VersionBadge.vue'
+import { townEnabled } from '@/components/town/town'
+import { getTownState } from '@/api/town'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { sanitizeUrl } from '@/utils/url'
@@ -199,17 +173,20 @@ import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 import { paymentAPI } from '@/api/payment'
 import { useTelegramAvailability } from '@/composables/useTelegramAvailability'
+import { ADMIN_SECTIONS, CUSTOMER_SECTIONS, SECTIONS, hubForPath, sectionForPath, type NavSection, type ZoneId } from '@/navigation/zones'
+import { paletteEntries, type PaletteEntry } from '@/navigation/palette'
 
-// Short labels for runs of related user pages. Items keep their order; a label is shown
-// where a run starts. Items without a section (the pages opened most) have no label.
-type NavSection = 'tools' | 'usage' | 'billing' | 'account'
-
+// Pages are grouped by zone (navigation/zones.ts). Items keep their order inside a group;
+// items without a section belong to the unlabelled home group at the top.
 interface NavItem {
   path: string
   label: string
   icon: unknown
   iconSvg?: string
   section?: NavSection
+  query?: Record<string, string>
+  /** Extra path prefixes that mark this entry active (hub entries cover their sibling tabs). */
+  activePaths?: string[]
   hideInSimpleMode?: boolean
   children?: NavItem[]
   /**
@@ -273,43 +250,56 @@ const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 // Site settings from appStore (cached, no flicker)
 const siteName = computed(() => appStore.siteName)
 const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const siteVersion = computed(() => appStore.siteVersion)
 const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
-// Navigation shares the angular interface glyphs.
+// The `_` in the wordmark (AG_>) is the live cursor: it takes the current zone's ink.
+const brandParts = computed(() => {
+  const name = siteName.value || ''
+  const index = name.indexOf('_')
+  if (index < 0) return [{ text: name, cursor: false }]
+  return [
+    { text: name.slice(0, index), cursor: false },
+    { text: '_', cursor: true },
+    { text: name.slice(index + 1), cursor: false },
+  ]
+})
+
+// Navigation shares the angular interface glyphs; every destination has its own.
 const DashboardIcon = { render: () => h(Icon, { name: 'grid' }) }
 const KeyIcon = { render: () => h(Icon, { name: 'key' }) }
 const LinkIcon = { render: () => h(Icon, { name: 'link' }) }
 const BatchImageIcon = { render: () => h(Icon, { name: 'camera' }) }
-const ChartIcon = { render: () => h(Icon, { name: 'chartBar' }) }
 const OpsIcon = { render: () => h(Icon, { name: 'navOps' }) }
 const UsageIcon = { render: () => h(Icon, { name: 'navUsage' }) }
+const TownIcon = { render: () => h(Icon, { name: 'navTown' }) }
 const GroupsIcon = { render: () => h(Icon, { name: 'navGroups' }) }
 const ModelStatusIcon = { render: () => h(Icon, { name: 'navModelStatus' }) }
+const ChannelMonitorIcon = { render: () => h(Icon, { name: 'signal' }) }
 const AuditLogIcon = { render: () => h(Icon, { name: 'auditLog' }) }
 const TenantsIcon = { render: () => h(Icon, { name: 'navTenants' }) }
 const RouteIcon = { render: () => h(Icon, { name: 'railway' }) }
-const GiftIcon = { render: () => h(Icon, { name: 'gift' }) }
-const UserIcon = { render: () => h(Icon, { name: 'user' }) }
+const PlazaIcon = { render: () => h(Icon, { name: 'sparkles' }) }
+const TopUpIcon = { render: () => h(Icon, { name: 'dollar' }) }
+const PlanIcon = { render: () => h(Icon, { name: 'badge' }) }
+const OrdersIcon = { render: () => h(Icon, { name: 'clipboard' }) }
+const TicketIcon = { render: () => h(Icon, { name: 'ticket' }) }
+const ReferralIcon = { render: () => h(Icon, { name: 'userPlus' }) }
+const ProfileIcon = { render: () => h(Icon, { name: 'userCircle' }) }
 const UsersIcon = { render: () => h(Icon, { name: 'users' }) }
-const CreditCardIcon = { render: () => h(Icon, { name: 'creditCard' }) }
-const RechargeSubscriptionIcon = { render: () => h(Icon, { name: 'creditCard' }) }
-const GlobeIcon = { render: () => h(Icon, { name: 'globe' }) }
+const DatabaseIcon = { render: () => h(Icon, { name: 'database' }) }
 const ServerIcon = { render: () => h(Icon, { name: 'server' }) }
 const PluginIcon = { render: () => h(Icon, { name: 'cube' }) }
 const BellIcon = { render: () => h(Icon, { name: 'bell' }) }
 const ChatIcon = { render: () => h(Icon, { name: 'chat' }) }
-const TicketIcon = { render: () => h(Icon, { name: 'ticket' }) }
 const CogIcon = { render: () => h(Icon, { name: 'cog' }) }
 const SunIcon = { render: () => h(Icon, { name: 'sun' }) }
 const MoonIcon = { render: () => h(Icon, { name: 'moon' }) }
 const ChevronDoubleLeftIcon = { render: () => h(Icon, { name: 'doubleLeft' }) }
-const OrderIcon = { render: () => h(Icon, { name: 'document' }) }
-const OrderListIcon = { render: () => h(Icon, { name: 'clipboard' }) }
-const ShieldIcon = { render: () => h(Icon, { name: 'shield' }) }
+const SafetyIcon = { render: () => h(Icon, { name: 'shieldX' }) }
 const PriceTagIcon = { render: () => h(Icon, { name: 'priceTag' }) }
 const ChevronDownIcon = { render: () => h(Icon, { name: 'chevronDown' }) }
 const GlaudIcon = { render: () => h(Icon, { name: 'waveform' }) }
+const PageIcon = { render: () => h(Icon, { name: 'document' }) }
 
 const MCPIcon = { render: () => h(Icon, { name: 'mcp' }) }
 
@@ -317,11 +307,15 @@ const MCPIcon = { render: () => h(Icon, { name: 'mcp' }) }
 // which handles the opt-in vs opt-out fallback when settings haven't loaded
 // yet. Admin-only flags (not in public settings) stay inline below.
 const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
+// Usage Town: the signed-in customer's town state (GET /town/state, one row read), checked with the
+// other extensions below. Hidden until known to be on, so a server with the town switched off never offers it.
+const flagTown = () => townEnabled.value === true
 const flagPayment = makeSidebarFlag(FeatureFlags.payment)
 const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
+const flagModelPlaza = makeSidebarFlag(FeatureFlags.modelPlaza)
 
-// 购买入口文案随站点计费模式切换：仅充值 → 「充值」，仅订阅 → 「订阅」，否则「充值/订阅」。
+// 购买入口文案随站点计费模式切换：仅充值 → 「充值」，仅订阅 → 「订阅」，否则「充值与套餐」。
 const purchaseNavLabel = computed(() => {
   if (!isAdmin.value && subscriptionAccess.value !== true) return t('nav.recharge')
   switch (resolveSiteBillingMode(appStore.cachedPublicSettings)) {
@@ -345,48 +339,51 @@ let extensionRevision=0
 let extensionTimer: ReturnType<typeof setInterval>
 async function refreshExtensionAccess() {
   const id=authStore.user?.id,revision=++extensionRevision
-  if(!id){extensionAccess.value={glaud:false,clawhub:false};return}
-  const [glaud,claw]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle()])
+  if(!id){extensionAccess.value={glaud:false,clawhub:false};townEnabled.value=null;return}
+  const [glaud,claw,town]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle(),getTownState()])
   if(revision!==extensionRevision || authStore.user?.id!==id)return
   extensionAccess.value={glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
+  // A failed check keeps what was known, so a blip does not make the entry flicker; unknown stays hidden.
+  if(town.status==='fulfilled')townEnabled.value=town.value.enabled
 }
 function extensionLabel(key:string,approved:boolean){return approved ? t(key) : t('glaud.applyForTool',{tool:key === 'glaud.navTitle' ? 'Glaud' : 'ClawHub'})}
-watch(()=>authStore.user?.id,()=>{extensionAccess.value={glaud:false,clawhub:false};void refreshExtensionAccess()},{immediate:true})
+watch(()=>authStore.user?.id,()=>{extensionAccess.value={glaud:false,clawhub:false};townEnabled.value=null;void refreshExtensionAccess()},{immediate:true})
 onMounted(()=>{extensionTimer=setInterval(()=>{if(!document.hidden)void refreshExtensionAccess()},30000)})
 onBeforeUnmount(()=>{extensionRevision++;clearInterval(extensionTimer)})
 const flagTelegram = () => telegramAvailable.value
 
-// buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"子菜单共享这组声明）。
-// withDashboard=true 时包含「用量与余额」(/dashboard)；用户端主菜单与管理员的"我的账户"都包含它。
+// buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"共享这组声明）。
+// withDashboard=true 时包含「用量与余额」(/dashboard)，它位于无标题的首组。
 //
-// 条目顺序：密钥 → 用量 → 可用渠道 → 渠道状态 → 订阅/支付 → 兑换/资料。
-// 可用渠道紧挨渠道状态之上，让用户"先看自己能用什么、再看对应状态"。
+// 分区顺序：接入 → 应用 → 用量 → 钱包 → 账户（见 navigation/zones.ts）。
+// /subscription 与 /purchase 渲染同一个 PaymentView，因此只保留「充值与套餐」一个入口。
 function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   const items: NavItem[] = []
   if (withDashboard) {
     items.push({ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon })
   }
   items.push(
-    { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon },
-    { path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'tools' },
-    { path: '/glaud', label: extensionLabel('glaud.navTitle',extensionAccess.value.glaud), icon: GlaudIcon, section: 'tools' },
-    { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'tools' },
+    { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, section: 'connect' },
+    { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels, section: 'connect' },
+    { path: '/model-plaza', query: { embedded: '1' }, label: t('nav.modelPlaza'), icon: PlazaIcon, featureFlag: flagModelPlaza, section: 'connect' },
+    { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP, section: 'connect' },
+    { path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'apps' },
+    { path: '/glaud', label: extensionLabel('glaud.navTitle',extensionAccess.value.glaud), icon: GlaudIcon, section: 'apps' },
+    { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'apps' },
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
-    { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels, section: 'usage' },
     { path: '/monitor', label: t('nav.channelStatus'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor, section: 'usage' },
-    { path: '/subscription', label: t('nav.subscribe'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription, section: 'billing' },
-    { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription, section: 'billing' },
-    { path: '/purchase', label: purchaseNavLabel.value, icon: RechargeSubscriptionIcon, hideInSimpleMode: true, featureFlag: flagPayment, section: 'billing' },
-    { path: '/orders', label: t('nav.myOrders'), icon: OrderListIcon, hideInSimpleMode: true, featureFlag: flagPayment, section: 'billing' },
-    { path: '/redeem', label: t('nav.redeem'), icon: GiftIcon, hideInSimpleMode: true, section: 'billing' },
-    { path: '/affiliate', label: t('nav.affiliate'), icon: UsersIcon, hideInSimpleMode: true, featureFlag: flagAffiliate, section: 'billing' },
+    { path: '/town', label: t('town.navTitle'), icon: TownIcon, hideInSimpleMode: true, featureFlag: flagTown, section: 'usage' },
+    { path: '/purchase', label: purchaseNavLabel.value, icon: TopUpIcon, activePaths: ['/purchase', '/subscription'], hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
+    { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: PlanIcon, hideInSimpleMode: true, featureFlag: flagSubscription, section: 'wallet' },
+    { path: '/orders', label: t('nav.myOrders'), icon: OrdersIcon, hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
+    { path: '/redeem', label: t('nav.redeem'), icon: TicketIcon, hideInSimpleMode: true, section: 'wallet' },
+    { path: '/affiliate', label: t('nav.affiliate'), icon: ReferralIcon, hideInSimpleMode: true, featureFlag: flagAffiliate, section: 'wallet' },
+    { path: '/profile', label: t('nav.profile'), icon: ProfileIcon, section: 'account' },
     { path: '/telegram', label: t('nav.telegram'), icon: ChatIcon, featureFlag: flagTelegram, section: 'account' },
-    { path: '/profile', label: t('nav.profile'), icon: UserIcon, section: 'account' },
-    { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP, section: 'account' },
     ...customMenuItemsForUser.value.map((item): NavItem => ({
       path: `/custom/${item.id}`,
       label: item.label,
-      icon: null,
+      icon: PageIcon,
       iconSvg: item.icon_svg,
       section: 'account',
     })),
@@ -394,26 +391,30 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   return items
 }
 
-// groupNav splits a nav list into consecutive runs that share a section, so the rendered
-// order is always the item order. Each run after the first unlabelled one gets its label.
+// groupNav places items into their zone sections in the role's section order.
 interface NavGroup {
   key: string
-  section: NavSection | ''
+  section: NavSection
+  zone: ZoneId
   label: string
   items: NavItem[]
 }
-function groupNav(items: NavItem[]): NavGroup[] {
-  const groups: NavGroup[] = []
+function groupNav(items: NavItem[], order: readonly NavSection[], fallback: NavSection): NavGroup[] {
+  const bySection = new Map<NavSection, NavItem[]>()
   for (const item of items) {
-    const section = item.section ?? ''
-    const last = groups[groups.length - 1]
-    if (last && last.section === section) {
-      last.items.push(item)
-    } else {
-      groups.push({ key: `${section || 'main'}-${groups.length}`, section, label: section ? t(`nav.sections.${section}`) : '', items: [item] })
-    }
+    const section = item.section ?? fallback
+    bySection.set(section, [...(bySection.get(section) ?? []), item])
   }
-  return groups
+  const sections = [...order, ...[...bySection.keys()].filter((section) => !order.includes(section))]
+  return sections
+    .filter((section) => bySection.get(section)?.length)
+    .map((section) => ({
+      key: section,
+      section,
+      zone: SECTIONS[section].zone,
+      label: SECTIONS[section].labelKey ? t(SECTIONS[section].labelKey) : '',
+      items: bySection.get(section)!,
+    }))
 }
 
 // finalizeNav 合并三重过滤：featureFlag 过滤 + simple 模式过滤。
@@ -424,12 +425,11 @@ function finalizeNav(items: NavItem[]): NavItem[] {
 
 // User navigation items (for regular users)
 const userNavItems = computed((): NavItem[] => finalizeNav(buildSelfNavItems(true)))
-const userNavGroups = computed(() => groupNav(userNavItems.value))
 
-// Personal navigation items (for admin's "My Account" section). It includes the
+// Personal navigation items (the admin's "我的账户" view). It includes the
 // 用量与余额 page (/dashboard), which shows the admin's own account usage; the
-// global admin dashboard stays under the admin section.
-// Admins access 可用渠道 from this section just like regular users — there is no
+// global admin dashboard stays in the console view.
+// Admins reach 可用分组 from this view just like regular users — there is no
 // separate admin entry, since the page is purely a user-facing view.
 const personalNavItems = computed((): NavItem[] => finalizeNav(buildSelfNavItems(true)))
 
@@ -447,95 +447,116 @@ const customMenuItemsForAdmin = computed(() => {
     .sort((a, b) => a.sort_order - b.sort_order)
 })
 
-// Admin navigation items
+// Admin navigation items. Sibling pages merge into hub entries; their tabs appear at the top
+// of each page (HubTabs.vue), so every page stays one click away.
 const adminNavItems = computed((): NavItem[] => {
   const baseItems: NavItem[] = [
-    { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon },
-    { path: '/admin/glaud', label: t('glaud.adminTitle'), icon: GlaudIcon },
-    { path: '/admin/openclaw', label: t('nav.openclawFleet'), icon: TenantsIcon },
-    { path: '/admin/ops', label: t('nav.ops'), icon: OpsIcon, featureFlag: flagOpsMonitoring },
-    { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true },
-    { path: '/admin/groups', label: t('nav.groups'), icon: GroupsIcon },
-    {
-      path: '/admin/channels',
-      label: t('nav.channelManagement'),
-      icon: RouteIcon,
-      hideInSimpleMode: true,
-      expandOnly: true,
-      children: [
-        { path: '/admin/channels/pricing', label: t('nav.channelPricing'), icon: PriceTagIcon },
-        { path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor },
-      ],
-    },
-    // 「仅充值」站点连管理端的「订阅管理」入口也一并收起（路由本身不拦截）。
-    { path: '/admin/subscriptions', label: t('nav.subscriptions'), icon: CreditCardIcon, hideInSimpleMode: true, featureFlag: flagSubscription },
-    { path: '/admin/accounts', label: t('nav.accounts'), icon: GlobeIcon },
-    { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement },
-    { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon },
-    { path: '/admin/telegram', label: t('nav.telegramBot'), icon: ChatIcon },
-    { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon },
-    {
-      path: '/admin/security-audit',
-      label: t('nav.securityAudit'),
-      icon: ShieldIcon,
-      expandOnly: true,
-      featureFlag: flagRiskControl,
-      children: [
-        { path: '/admin/risk-control', label: t('nav.contentModeration'), icon: ShieldIcon },
-        { path: '/admin/prompt-audit', label: t('nav.promptAudit'), icon: ShieldIcon },
-      ],
-    },
-    { path: '/admin/redeem', label: t('nav.redeemCodes'), icon: TicketIcon, hideInSimpleMode: true },
-    { path: '/admin/promo-codes', label: t('nav.promoCodes'), icon: GiftIcon, hideInSimpleMode: true },
-    {
-      path: '/admin/affiliates',
-      label: t('nav.affiliateManagement'),
-      icon: UsersIcon,
-      hideInSimpleMode: true,
-      expandOnly: true,
-      featureFlag: flagAffiliate,
-      children: [
-        { path: '/admin/affiliates/invites', label: t('nav.affiliateInviteRecords'), icon: UsersIcon },
-        { path: '/admin/affiliates/rebates', label: t('nav.affiliateRebateRecords'), icon: OrderIcon },
-        { path: '/admin/affiliates/transfers', label: t('nav.affiliateTransferRecords'), icon: CreditCardIcon },
-      ],
-    },
-    {
-      path: '/admin/orders',
-      label: t('nav.orderManagement'),
-      icon: OrderIcon,
-      hideInSimpleMode: true,
-      expandOnly: true,
-      featureFlag: flagAdminPayment,
-      children: [
-        { path: '/admin/orders/dashboard', label: t('nav.paymentDashboard'), icon: ChartIcon },
-        { path: '/admin/orders', label: t('nav.orderManagement'), icon: OrderIcon },
-        { path: '/admin/orders/plans', label: t('nav.paymentPlans'), icon: CreditCardIcon },
-      ],
-    },
-    { path: '/admin/usage', label: t('nav.usage'), icon: UsageIcon },
-    { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: AuditLogIcon, hideInSimpleMode: true }
+    { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon, section: 'monitor' },
+    { path: '/admin/ops', label: t('nav.ops'), icon: OpsIcon, featureFlag: flagOpsMonitoring, section: 'monitor' },
+    { path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: ChannelMonitorIcon, hideInSimpleMode: true, featureFlag: flagChannelMonitor, section: 'monitor' },
+    { path: '/admin/usage', label: t('nav.usage'), icon: UsageIcon, section: 'monitor' },
+    { path: '/admin/accounts', label: t('nav.accounts'), icon: DatabaseIcon, section: 'upstream' },
+    { path: '/admin/groups', label: t('nav.groups'), icon: GroupsIcon, section: 'upstream' },
+    { path: '/admin/channels/pricing', label: t('nav.channelPricing'), icon: PriceTagIcon, hideInSimpleMode: true, section: 'upstream' },
+    { path: '/admin/proxies', label: t('nav.proxies'), icon: ServerIcon, section: 'upstream' },
+    { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement, section: 'upstream' },
+    { path: '/admin/openclaw', label: t('nav.openclawFleet'), icon: TenantsIcon, section: 'apps' },
+    { path: '/admin/glaud', label: t('glaud.adminTitle'), icon: GlaudIcon, section: 'apps' },
+    { path: '/admin/telegram', label: t('nav.telegramBot'), icon: ChatIcon, section: 'apps' },
+    { path: '/admin/orders/dashboard', label: t('nav.ordersHub'), icon: OrdersIcon, activePaths: ['/admin/orders'], hideInSimpleMode: true, featureFlag: flagAdminPayment, section: 'revenue' },
+    // 「仅充值」站点连管理端的「订阅」入口也一并收起（路由本身不拦截）。
+    { path: '/admin/subscriptions', label: t('nav.subscriptions'), icon: PlanIcon, hideInSimpleMode: true, featureFlag: flagSubscription, section: 'revenue' },
+    { path: '/admin/redeem', label: t('nav.codesHub'), icon: TicketIcon, activePaths: ['/admin/redeem', '/admin/promo-codes'], hideInSimpleMode: true, section: 'revenue' },
+    { path: '/admin/affiliates/invites', label: t('nav.affiliateManagement'), icon: ReferralIcon, activePaths: ['/admin/affiliates'], hideInSimpleMode: true, featureFlag: flagAffiliate, section: 'revenue' },
+    { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true, section: 'customers' },
+    { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon, section: 'customers' },
+    { path: '/admin/risk-control', label: t('nav.contentSafety'), icon: SafetyIcon, activePaths: ['/admin/risk-control', '/admin/prompt-audit'], featureFlag: flagRiskControl, section: 'system' },
+    { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: AuditLogIcon, hideInSimpleMode: true, section: 'system' },
   ]
 
   const visible = applyFeatureFlags(baseItems)
 
-  // 简单模式下，在系统设置前插入 API密钥
+  // 简单模式下，管理员自己的 API 密钥（接入）与系统设置一并放入同一列表
   if (authStore.isSimpleMode) {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
-    filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon })
-    if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon })
-    filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })
+    filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, section: 'connect' })
+    if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, section: 'connect' })
+    filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon, section: 'system' })
     for (const cm of customMenuItemsForAdmin.value) {
-      filtered.push({ path: `/custom/${cm.id}`, label: cm.label, icon: null, iconSvg: cm.icon_svg })
+      filtered.push({ path: `/custom/${cm.id}`, label: cm.label, icon: PageIcon, iconSvg: cm.icon_svg, section: 'system' })
     }
     return filtered
   }
 
-  visible.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon })
+  visible.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon, section: 'system' })
   for (const cm of customMenuItemsForAdmin.value) {
-    visible.push({ path: `/custom/${cm.id}`, label: cm.label, icon: null, iconSvg: cm.icon_svg })
+    visible.push({ path: `/custom/${cm.id}`, label: cm.label, icon: PageIcon, iconSvg: cm.icon_svg, section: 'system' })
   }
   return visible
+})
+
+// Admin console view: follows the route (any /admin page → console; a personal page → my
+// account) and remembers a manual switch for this browser tab.
+type ConsoleView = 'admin' | 'account'
+const CONSOLE_VIEW_KEY = 'ag_console_view'
+function storedConsoleView(): ConsoleView {
+  try {
+    return sessionStorage.getItem(CONSOLE_VIEW_KEY) === 'account' ? 'account' : 'admin'
+  } catch {
+    return 'admin'
+  }
+}
+function consoleViewForPath(path: string): ConsoleView | null {
+  if (path.startsWith('/admin')) return 'admin'
+  return sectionForPath(path) ? 'account' : null
+}
+const consoleView = ref<ConsoleView>(consoleViewForPath(route.path) ?? storedConsoleView())
+watch(() => route.path, (path) => {
+  const view = consoleViewForPath(path)
+  if (view) consoleView.value = view
+})
+function setConsoleView(view: ConsoleView) {
+  consoleView.value = view
+  try {
+    sessionStorage.setItem(CONSOLE_VIEW_KEY, view)
+  } catch {
+    // Session storage can be unavailable (private mode); the switch still works for this page.
+  }
+}
+
+const visibleGroups = computed((): NavGroup[] => {
+  if (!isAdmin.value) {
+    return appStore.backendModeEnabled ? [] : groupNav(userNavItems.value, CUSTOMER_SECTIONS, 'home')
+  }
+  if (authStore.isSimpleMode) return groupNav(adminNavItems.value, ADMIN_SECTIONS, 'system')
+  return consoleView.value === 'admin'
+    ? groupNav(adminNavItems.value, ADMIN_SECTIONS, 'system')
+    : groupNav(personalNavItems.value, CUSTOMER_SECTIONS, 'home')
+})
+
+// The command palette searches everything this user can open, including the hidden console view.
+watchEffect(() => {
+  const entries: PaletteEntry[] = []
+  const add = (items: NavItem[], view: PaletteEntry['view'], fallback: NavSection) => {
+    for (const item of items) {
+      if (item.children?.length) {
+        for (const child of item.children) entries.push({ path: child.path, label: child.label, section: item.section ?? fallback, icon: child.icon, view })
+      } else {
+        entries.push({ path: item.path, query: item.query, label: item.label, section: item.section ?? fallback, icon: item.icon, view })
+        // Hub entries also expose each tab, so "订单" finds the orders tab directly.
+        for (const tab of hubForPath(item.path)?.tabs ?? []) {
+          if (tab.path !== item.path) entries.push({ path: tab.path, label: `${item.label} · ${t(tab.labelKey)}`, section: item.section ?? fallback, icon: item.icon, view })
+        }
+      }
+    }
+  }
+  if (!isAdmin.value) {
+    if (!appStore.backendModeEnabled) add(userNavItems.value, 'customer', 'home')
+  } else {
+    add(adminNavItems.value, 'admin', 'system')
+    if (!authStore.isSimpleMode) add(personalNavItems.value, 'account', 'home')
+  }
+  paletteEntries.value = entries
 })
 
 function toggleSidebar() {
@@ -561,8 +582,13 @@ function handleMenuItemClick() {
   }
 }
 
-function isActive(path: string): boolean {
-  return route.path === path || route.path.startsWith(path + '/')
+function pathMatches(path: string, prefix: string): boolean {
+  return path === prefix || path.startsWith(prefix + '/')
+}
+
+function isActive(item: NavItem): boolean {
+  if (item.activePaths?.length) return item.activePaths.some((prefix) => pathMatches(route.path, prefix))
+  return pathMatches(route.path, item.path)
 }
 
 function isGroupActive(item: NavItem): boolean {
@@ -583,8 +609,7 @@ function toggleGroup(item: NavItem) {
 /**
  * Click handler for collapsible parent items.
  * - When `expandOnly` is true: only toggle expand state.
- * - Otherwise (default, e.g. /admin/orders): navigate to the parent path
- *   (router-link semantics) and ensure the group is expanded.
+ * - Otherwise: navigate to the parent path (router-link semantics) and ensure the group is expanded.
  */
 function handleGroupClick(item: NavItem) {
   if (item.expandOnly) {
@@ -637,6 +662,11 @@ onMounted(() => {
       }
     })
   }
+  // A direct visit to a page low in the list still shows its row (no scroll if it is already visible).
+  void nextTick(() => {
+    const active = sidebarNavRef.value?.querySelector<HTMLElement>('.sidebar-link-active')
+    if (active && typeof active.scrollIntoView === 'function') active.scrollIntoView({ block: 'nearest' })
+  })
 })
 
 onBeforeUnmount(() => {
@@ -712,14 +742,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleDrawerKey))
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition:
-    opacity 0.16s ease,
-    transform 0.16s ease;
 }
-
-
-
-
 
 .sidebar-label {
   display: block;
@@ -727,10 +750,6 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleDrawerKey))
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition:
-    max-width 0.2s ease,
-    opacity 0.12s ease,
-    transform 0.12s ease;
   max-width: 12rem;
 }
 
@@ -749,7 +768,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', handleDrawerKey))
 
 .sidebar-svg-icon :deep(svg) {
   display: block;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 </style>

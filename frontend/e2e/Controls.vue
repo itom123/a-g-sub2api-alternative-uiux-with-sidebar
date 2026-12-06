@@ -16,10 +16,13 @@
     </Select>
     <Toggle v-model="enabled" />
     <DateRangePicker start-date="2026-01-01" end-date="2026-01-07" />
-    <button class="btn btn-primary" @click="show = true"><span class="text-sm bg-transparent"><Icon name="plus" size="sm" /> Open dialog</span></button>
-    <button class="btn btn-secondary" @click="legacy = true">Open legacy dialog</button>
-    <button class="btn btn-secondary" @click="store.showToast('error', 'Example notification that wraps on a narrow phone.')">Show notification</button>
-    <HelpTooltip content="Details remain readable in either theme." trigger="click"><template #trigger><span class="btn btn-secondary">Help</span></template></HelpTooltip>
+    <!-- One button row, 12px apart like every row in the app: framed buttons never sit a text space apart. -->
+    <div class="flex flex-wrap gap-3">
+      <button class="btn btn-primary" @click="show = true"><span class="text-sm bg-transparent"><Icon name="plus" size="sm" /> Open dialog</span></button>
+      <button class="btn btn-secondary" @click="legacy = true">Open legacy dialog</button>
+      <button class="btn btn-secondary" @click="store.showToast('error', 'Example notification that wraps on a narrow phone.')">Show notification</button>
+      <HelpTooltip content="Details remain readable in either theme." trigger="click"><template #trigger><span class="btn btn-secondary">Help</span></template></HelpTooltip>
+    </div>
     <BaseDialog :show="show" title="A dialog with a long title that wraps on a narrow phone" @close="show = false">
       <p>Readable dialog content and nested action text.</p>
       <Input id="dialog-name" v-model="name" label="Dialog name" />

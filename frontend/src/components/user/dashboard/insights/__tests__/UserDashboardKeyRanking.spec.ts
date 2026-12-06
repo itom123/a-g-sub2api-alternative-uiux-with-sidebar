@@ -32,7 +32,7 @@ describe('UserDashboardKeyRanking', () => {
 
   it('uses one shared fixed column structure on desktop and stacked mobile cells', () => {
     const wrapper = mount(UserDashboardKeyRanking, { props: { rows, loading: false, selectedKeyId: null, deleted: false }, global: { stubs: { LoadingSpinner: true } } })
-    expect(wrapper.find('[data-testid="account-key-ranking"]').classes()).toContain('xl:col-span-2')
+    expect(wrapper.find('[data-testid="account-key-ranking"]').classes()).toContain('account-card')
     expect(wrapper.find('table').classes()).toContain('block')
     expect(wrapper.find('table').classes()).toContain('xl:table')
     expect(wrapper.find('table').classes()).toContain('xl:table-fixed')
@@ -45,7 +45,9 @@ describe('UserDashboardKeyRanking', () => {
     expect(wrapper.find('tbody tr').classes()).toContain('xl:table-row')
     expect(wrapper.find('tbody tr td[data-label="accountInsights.keys.favouriteModel"]').classes()).toContain('grid-cols-[7rem_minmax(0,1fr)]')
     expect(wrapper.find('tbody tr td[data-label="accountInsights.keys.favouriteModel"] span').classes()).toContain('break-words')
-    expect(wrapper.find('tbody tr button').classes()).toContain('whitespace-normal')
+    // The action keeps a one-line label (one compact button height); its column is sized for it.
+    expect(wrapper.find('tbody tr button').classes()).toContain('whitespace-nowrap')
+    expect(wrapper.findAll('col').at(-1)?.attributes('style')).toContain('width: 13%')
     for (const index of [3, 4, 5, 6]) expect(wrapper.find(`thead th:nth-child(${index})`).classes()).toContain('text-right')
     expect(wrapper.find('thead th:nth-child(3) button').classes()).toContain('text-right')
     expect(wrapper.find('tbody tr td:first-child').attributes('data-label')).toBe('accountInsights.keys.name')

@@ -22,6 +22,7 @@
         :thresholds="metricThresholds"
         :auto-refresh-enabled="autoRefreshEnabled"
         :auto-refresh-countdown="autoRefreshCountdown"
+        :auto-refresh-interval-seconds="autoRefreshIntervalMs / 1000"
         :fullscreen="isFullscreen"
         :custom-start-time="customStartTime"
         :custom-end-time="customEndTime"
@@ -39,20 +40,19 @@
         @exit-fullscreen="exitFullscreen"
       />
 
-      <!-- Row: Concurrency + Throughput -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div class="xl:col-span-1 min-h-[300px]">
-          <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
-        </div>
-        <div class="xl:col-span-1 h-[300px]">
-          <OpsSwitchRateTrendChart
-            :points="switchTrend?.points ?? []"
-            :loading="loadingSwitchTrend"
-            :time-range="switchTrendTimeRange"
-            :fullscreen="isFullscreen"
-          />
-        </div>
-        <div class="md:col-span-2 h-[300px]">
+      <!-- Charts on the golden columns (owner, 5 December: charts on one time axis read vertically). Throughput and
+           errors share the selected range, so they stack in the wide column as one time group: equal axis gutters and a
+           linked hover line put a time at the same x in both (utils/chartTheme.ts). They come first in the source, so
+           they stay together on phones; from 1280px concurrency and the error mix sit beside them, latency under them,
+           and account switching (its own window, so its own group) beside latency. -->
+      <div
+        v-if="opsEnabled && !(loading && !hasLoadedOnce)"
+        class="ag-ops-charts"
+        data-ag-time-group="ops-trends"
+        data-ag-time-gutter="56"
+        data-ag-time-gutter-right="56"
+      >
+        <div class="h-[300px] min-w-0">
           <OpsThroughputTrendChart
             :points="throughputTrend?.points ?? []"
             :by-platform="throughputTrend?.by_platform ?? []"
@@ -65,23 +65,36 @@
             @open-details="handleOpenRequestDetails"
           />
         </div>
-      </div>
-
-      <!-- Row: Visual Analysis (baseline 3-up grid) -->
-      <div v-if="opsEnabled && !(loading && !hasLoadedOnce)" class="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <OpsLatencyChart :latency-data="latencyHistogram" :loading="loadingLatency" />
-        <OpsErrorDistributionChart
-          :data="errorDistribution"
-          :loading="loadingErrorDistribution"
-          @open-details="openErrorDetails('request')"
-        />
-        <OpsErrorTrendChart
-          :points="errorTrend?.points ?? []"
-          :loading="loadingErrorTrend"
-          :time-range="timeRange"
-          @open-request-errors="openErrorDetails('request')"
-          @open-upstream-errors="openErrorDetails('upstream')"
-        />
+        <div class="h-[300px] min-w-0">
+          <OpsErrorTrendChart
+            :points="errorTrend?.points ?? []"
+            :loading="loadingErrorTrend"
+            :time-range="timeRange"
+            @open-request-errors="openErrorDetails('request')"
+            @open-upstream-errors="openErrorDetails('upstream')"
+          />
+        </div>
+        <div class="min-h-[300px] min-w-0">
+          <OpsConcurrencyCard :platform-filter="platform" :group-id-filter="groupId" :refresh-token="dashboardRefreshToken" />
+        </div>
+        <div class="h-[300px] min-w-0">
+          <OpsErrorDistributionChart
+            :data="errorDistribution"
+            :loading="loadingErrorDistribution"
+            @open-details="openErrorDetails('request')"
+          />
+        </div>
+        <div class="h-[300px] min-w-0">
+          <OpsLatencyChart :latency-data="latencyHistogram" :loading="loadingLatency" />
+        </div>
+        <div class="h-[300px] min-w-0" data-ag-time-group="ops-switch">
+          <OpsSwitchRateTrendChart
+            :points="switchTrend?.points ?? []"
+            :loading="loadingSwitchTrend"
+            :time-range="switchTrendTimeRange"
+            :fullscreen="isFullscreen"
+          />
+        </div>
       </div>
 
       <!-- Row: Token Stats -->

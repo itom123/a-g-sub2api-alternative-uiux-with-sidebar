@@ -327,6 +327,26 @@ their zh/en locale modules and specs. Hooks: `KeysView.vue`, `UserDashboardStats
 `fork-guard` checks these hooks and runs the import/service notice behavioral specs. No migration or billing
 algorithm changes are needed.
 
+## 14. Usage Town (用量小镇)
+
+Every customer's Inkline Town island grows with lifetime points, the town's own unit earned by using AG (activity, tokens and spend, with diminishing returns; never shown as money), and is run by an official (组长/村书记/镇长/市长). It is anonymous to others and watch-only. A bigger town costs more upkeep; an unfed town shrinks from its edges and rebuilds when its customer returns. Off unless TOWN_ENABLED=true.
+
+- Engine: `town/`, vendored Inkline at e2b02f4 under Apache-2.0 with NOTICE, with `AG change:` edits marked in four render files (`primitives.ts`, `models.ts`, `scene.ts`, `town-props.ts`): the shared palette for ground, water and ruin tones, and the scene's least zoom and size sync. AG's own code is in `town/src`: the engine, the official (`mayor.ts`), the ladder (`tiers.ts`), points (`points.ts`), upkeep (`upkeep.ts`) and the viewer. It is built into `backend/internal/town/engine/` (`engine.mjs`, embedded and run with Node, and `describe.json`, from which the Go side reads the ladder, points and upkeep constants and checks itself against the engine's samples) and into `frontend/public/town-viewer/` (the viewer, with LICENSE and NOTICE).
+- Backend: `backend/internal/town` and migration `903_fork_usage_town.sql`. Its six tables are the usage ledger (kept beyond usage_logs retention), the ledger's state, the towns, their journal, neighbour links and the neighbours' aid ledger. API: /api/v1/town, /state, /save, /region, /picture. Runtime: `TOWN_ENABLED`, `TOWN_NODE`, `TOWN_CACHE_DIR`. One Node process runs at a time with its heap capped at 384 MB, and the engine rests after a failure.
+- Contract: docs/fork/USAGE-TOWN-API.md. Plan: docs/fork/USAGE-TOWN.md.
+- When upgrading Inkline: replace `town/inkline`, re-apply the `AG change:` edits (grep the old copy for them) and, if Pixi changes, `town/patches/pixi.js@8.23.0.patch`, then run `pnpm test` and `pnpm build` in `town/`.
+- Pages (design session): `frontend/src/views/user/TownView.vue`, `frontend/src/components/town/*`, `frontend/src/api/town.ts`
+  and the `town` zh/en locale modules, styled in `ag-system.css` §21. Hooks: the `/town` route, the 用量 sidebar entry (shown
+  only while `GET /api/v1/town/state` says the town is on), the dashboard card in `DashboardView.vue` and the `navTown`,
+  `turnLeft`, `turnRight` and `pause` icons. The page leads with one message (持续使用 AG，你的小镇就会成长) and counts in
+  points (工分), never yuan; the unit's name is the `town.unit` locale key. Halls, huddles (碰头会) and the fund (公积金)
+  use the Cultural Revolution period's administrative names (owner's choice), never its campaign vocabulary. Dark pages
+  draw the town at the viewer's dusk. The viewer is loaded only on the town page, from `/town-viewer/viewer.js`; never put a
+  `town` folder in `frontend/public`, which would be served instead of the page. Identity: the customer's own town is the
+  solid seal and "你的…"; every other town is a generated name, seal, tier and condition, with no account data and with
+  strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
+  `e2e/town.spec.ts`.
+
 ## Native Glaud transcription workspace
 
 The customer and administration routes are `/glaud` and `/admin/glaud`. The former Career Concierge bookmark redirects to Glaud. Preserve the historical Career migration when syncing upstream.
@@ -337,6 +357,98 @@ Glaud and ClawHub are internal extensions for signed-in AG accounts, each with
 its own application and owner approval. Preserve the fail-closed ClawHub grant,
 business-route and native-gateway checks, and the removal of Glaud-specific
 public email sign-in. See [extension access](EXTENSION-ACCESS.md).
+
+## AG ink-and-zones interface
+
+The interface keeps the ink-and-paper identity and adds colour under one rule: ink acts, zone inks guide,
+signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
+[AG-IDENTITY-NAVIGATION.md](AG-IDENTITY-NAVIGATION.md).
+
+- **Fork-owned files:** `frontend/src/styles/ag-system.css` (tokens, zones, signals, ink ladder, spacing and
+  interaction states), `frontend/src/navigation/zones.ts` (path → zone/section, tabbed hubs),
+  `frontend/src/navigation/palette.ts`, `frontend/src/components/layout/HubTabs.vue`,
+  `frontend/src/components/layout/CommandPalette.vue`, `frontend/src/composables/useAgChartPalette.ts`,
+  `frontend/src/utils/iconOnlyButtons.ts` (marks `.btn` buttons that show only an icon, so they draw square),
+  `frontend/src/components/admin/dashboard/` (`AdminQuickActions.vue` + `quickActions.ts`: whole rows of the pages the
+  sidebar offers; `AdminUserTrendPanel.vue` + `userTrend.ts`: the multi-user chart beside its ranked list).
+- **Hook points:** `main.ts` (stylesheet import, `observeIconOnlyButtons()`, the self-hosted Chinese font
+  `@fontsource-variable/noto-sans-sc`, whose SIL OFL 1.1 notice ships unmodified as `public/fonts/NotoSansSC-LICENSE.txt`), `styles/goblin.css` and `tailwind.config.js` (one font family, no monospace), `AppLayout.vue` (`data-zone`, hub
+  tabs, palette), `AppSidebar.vue` (zone groups, console switch, brand cursor), `AppHeader.vue` (breadcrumb,
+  palette trigger, `ag-header-control` / `ag-header-menu` classes for the 40px header controls),
+  `DataTable.vue` (`data-card-actions` on phone-card row actions), `Toast.vue` (`ag-toast` + `data-type`),
+  `views/admin/DashboardView.vue` (quick actions, chart toolbar, multi-user panel, the `admin-trends` time group),
+  `views/admin/ops/OpsDashboard.vue` (charts on the golden columns, the `ops-trends` time group),
+  `components/charts/TokenUsageTrend.vue` (`aside`: golden section with the token list), the account page
+  (`views/user/DashboardView.vue` and `components/user/dashboard/*`: control row, golden overview, plan rows,
+  golden chart split), `common/Toggle.vue` (golden switch), the chart and monitor toggle groups (`ag-segmented`),
+  `AppSidebar.vue` (no version badge), `utils/chartTheme.ts` (`agStyled`
+  datasets keep their own strokes; tooltip rows carry a line key; recessive value-axis grid; no axis titles at
+  any width, the unit rides on the ticks, heading or legend; linked time charts through `[data-ag-time-group]`), `styles/goblin.css` (the `badge-`
+  substring rule skips `.ag-badge-label`), `e2e/audit.ts` + `e2e/singleRules.ts` (no doubled borders on any route),
+  `e2e/glyphContrast.ts` + `e2e/highlight-contrast.spec.ts` (no glyph vanishes into its backdrop, at rest, hovered or in an
+  open dropdown), `e2e/fixtures.ts` (14-user dashboard data),
+  `ModelShareMeter.vue` (`data-series`), `utils/chartTheme.ts` and `groupContrastPlugin.ts` (series inks), the
+  nav labels in `i18n/locales/*/common.ts`.
+- **Empty states:** `components/common/EmptyState.vue` (plot or rows shape, message on paper ≤ 61.8% wide; `ag-system.css`
+  §17) replaces the blank no-data boxes in the charts, `DataTable.vue`, the ops cards and the payment dashboard.
+- **Ops readings:** `views/admin/ops/components/OpsMeter.vue` (fork-owned: one horizontal bar with state fill, threshold
+  ticks and scale labels; `ag-system.css` §18). `OpsDashboardHeader.vue` uses it for the 0–100 health bar, the SLA and
+  error gauges, the percentile ladders and the system rows, on the golden columns from 1280px. The old square health
+  frame is gone.
+- **Refresh button:** `components/common/RefreshButton.vue` (fork-owned): the word 刷新 with its icon, no frame, a turning
+  icon while loading and a 2px line that runs down to the next automatic refresh (`ag-system.css` §19). Used by
+  `views/user/DashboardView.vue`, `UserDashboardSubscriptions.vue`, `views/admin/DashboardView.vue` (chart toolbar) and
+  `OpsDashboardHeader.vue` (new prop `autoRefreshIntervalSeconds`, passed by `OpsDashboard.vue`). Upstream list pages keep
+  their own refresh buttons.
+- **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
+  at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
+  (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),
+  wired in `UserDashboardStats.vue` and `views/user/DashboardView.vue`; styles in `ag-system.css` §16. Both use data the
+  page already loads. Nothing on the account page is removed in a redesign.
+- **Health band:** `OpsMeter.vue` colours only the reading. The fill takes the state colour; thresholds are ticks with
+  numbers under the track; there are no coloured ranges in or under it. `OpsDashboardHeader.vue` names the health ranges in
+  an ink caption under the scale (`ops-health-legend`, the current range bold) and breaks the score down under the bar
+  with the backend formula (`ops_health_score.go`). It shows up to four findings and, with few, the readings nearest their
+  limits. Scores and ladder values stay ink. Styles: `ag-system.css` §18.
+- **CC Switch import and account notices in this design (section 13's surfaces):** `CcSwitchImportModal.vue` and
+  `UserDashboardBalanceWarning.vue` keep section 13's scripts and rules; only their templates follow the design
+  (`ag-system.css` §20): the import as four numbered steps with a ruled preview (roles included) and its failure in the
+  footer, above the button it disables; one titled row per notice. `KeysView.vue`'s import entry names its key. New
+  wording: `ccSwitchImport.previewPending|previewProtocol|previewEndpoint|previewRole`, `serviceNotices.policyTitle`.
+  Layout specs: `CcSwitchImportModal.layout.spec.ts`, `UserDashboardBalanceWarning.layout.spec.ts`,
+  `e2e/service-delivery-layout.spec.ts`.
+- **Header without boxes:** `AppHeader.vue` (search unframed, one `ag-header-divider`, the cash as a two-line readout),
+  `SubscriptionProgressMini.vue` (the plan as a two-line readout), `ag-system.css` §4.
+- **Menus and pickers that stay on screen** (owner, 6 December: toggle menus were blocked and cut at the edges on phones):
+  `composables/useFloatingPanel.ts` and `components/common/FloatingMenu.vue` (fork-owned), with `placeFloatingPanel`,
+  `readViewportBounds` and `readSafeAreaInsets` added to `utils/floatingPanel.ts`. Toolbar menus, selects and the date
+  picker are teleported to body, kept 12px inside the visual viewport (or the safe area), moved inward rather than
+  squeezed, opened on the side with room and capped to it, and placed again on scroll, resize, rotation and keyboard.
+  Hook points: the column and filter menus in `views/admin/{UsersView,GroupsView,SubscriptionsView,UsageView}.vue` and
+  `views/user/{KeysView,UsageView}.vue`, the users table's usage-sort and group-replace menus, `AccountsView.vue`'s auto
+  refresh, `AutoRefreshButton.vue`, `LocaleSwitcher.vue`, `Select.vue` (its own positioning code removed) and
+  `DateRangePicker.vue` (teleported; the phone bottom sheet in `goblin.css` stays, now safe-area aware). The users
+  table's frozen email column stops at 18rem (`ag-user-email`). `ag-system.css` §22. Tests:
+  `utils/__tests__/floatingPanel.place.spec.ts`, `components/common/__tests__/FloatingMenu.spec.ts`, `Select.spec.ts`
+  and `e2e/floating-menus.spec.ts` with `e2e/overlayGeometry.ts` (every open menu measured against the screen at
+  320–1024px wide and 480–1000px high, both roles, both languages, both themes). `frontend/.eslintignore` skips the
+  generated `public/town-viewer/`.
+- **No version badge:** `AppSidebar.vue` carries no `<VersionBadge>`, the Sub2API version "i" under `AG_>` (owner,
+  4 December, and again 6 December). `VersionBadge.vue` stays in the tree unused, to keep upstream merges simple.
+- **Palette:** paper stays white and ink black (swapped in dark mode). The 1960s Showa palette (paletadecolores.org,
+  60年代：サイケデリック) supplies the accents only: zone inks and series purple `#6a4c93`, orange `#f9a03f`, teal
+  `#2a9d8f`, coral `#e84a5f`, and the signals stepped from them (dark steps in `ag-system.css` §1). Its cream is not
+  used.
+- **Invariants:** zone inks only mark (squares, rails, underlines, chart series), never colour text or buttons;
+  the signals are the palette's own hues (warning its orange, critical its coral, deepened on cream) and always
+  come with an icon and a word; "ok" stays ink, and the teal `--ag-good` fills only the healthy end of a judged
+  meter (never text, badges or series). No colour from the guide's other palettes (it warns against mixing eras). New classes never
+  contain `text-`, `bg-` or `border-`, which `goblin.css` erases. Sizes in the main interface come from the golden
+  ladder (DESIGN.md, "Golden ratio"): `docs-local/redesign-review/spacing-audit.mjs` lists any font size or control
+  height off it. Guard tests: `navigation/__tests__/zones.spec.ts`,
+  `components/layout/__tests__/CommandPalette.spec.ts`, `utils/__tests__/chartTheme.spec.ts`,
+  `utils/__tests__/iconOnlyButtons.spec.ts`, `components/admin/dashboard/__tests__/{userTrend,quickActions}.spec.ts`,
+  `views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts` (health bar, gauges, ladders, system rows).
 
 ## Production is built from `main` only
 

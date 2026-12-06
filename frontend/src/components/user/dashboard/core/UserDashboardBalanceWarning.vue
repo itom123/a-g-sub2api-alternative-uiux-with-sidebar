@@ -1,37 +1,55 @@
 <template>
-  <section v-if="showBalance || quotas.length || wallet || unavailable" class="service-notices card space-y-3 p-4 text-sm" aria-live="polite" data-testid="service-notices">
-    <div v-if="showBalance" data-testid="balance-warning">
-      <h3 class="font-semibold">{{ t(`serviceNotices.${balanceState === 'empty' ? 'emptyTitle' : 'lowTitle'}`) }}</h3>
-      <p class="mt-1">{{ t('serviceNotices.available', { amount: money(profile.balance) }) }}</p>
-      <p v-if="(profile.frozen_balance || 0) > 0" class="mt-1">{{ t('serviceNotices.frozen', { amount: money(profile.frozen_balance!) }) }}</p>
-      <p v-if="balanceState === 'empty'" class="mt-1">{{ t('serviceNotices.emptyNote') }}</p>
-      <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        <label :for="`account-warning-threshold-${profile.id}`">{{ t('accountInsights.warning.thresholdLabel') }}</label>
-        <input :id="`account-warning-threshold-${profile.id}`" v-model.number="thresholdInput" class="input w-24" type="number" min="0" step="1" data-testid="warning-threshold" @change="saveThreshold" />
-        <button type="button" class="underline" @click="resetThreshold">{{ t('accountInsights.warning.reset') }}</button>
-        <button v-if="balanceState === 'low'" type="button" class="underline" @click="dismiss">{{ t('accountInsights.warning.dismiss') }}</button>
+  <!-- Account notices (design: ag-system.css §20). The rules are PR 52's, unchanged (utils/serviceNotices.ts): this file
+       only lays them out. One row per notice: its signal icon and title, then the facts in the notice's own words.
+       A low balance or a pool near its limit is a warning, an empty wallet or pool an alert; the pools-and-fallback
+       policy and a recent wallet charge are information, each under its own title, and data that did not refresh says
+       so in the dashed "unknown" frame. The actions close the card: 充值 first, then the plans. -->
+  <section v-if="showBalance || quotas.length || wallet || unavailable" class="card ag-notices" aria-live="polite" data-testid="service-notices">
+    <div v-if="showBalance" class="ag-notice" :data-tone="balanceState === 'empty' ? 'crit' : 'warn'" data-testid="balance-warning">
+      <Icon :name="balanceState === 'empty' ? 'xCircle' : 'exclamationTriangle'" size="sm" class="ag-notice-icon" aria-hidden="true" />
+      <div class="ag-notice-body">
+        <h3 class="ag-notice-title">{{ t(`serviceNotices.${balanceState === 'empty' ? 'emptyTitle' : 'lowTitle'}`) }}</h3>
+        <p class="ag-notice-fact">{{ t('serviceNotices.available', { amount: money(profile.balance) }) }}</p>
+        <p v-if="(profile.frozen_balance || 0) > 0" class="ag-notice-fact">{{ t('serviceNotices.frozen', { amount: money(profile.frozen_balance!) }) }}</p>
+        <p v-if="balanceState === 'empty'" class="ag-notice-fact">{{ t('serviceNotices.emptyNote') }}</p>
+        <div class="ag-notice-threshold">
+          <label :for="`account-warning-threshold-${profile.id}`">{{ t('accountInsights.warning.thresholdLabel') }}</label>
+          <input :id="`account-warning-threshold-${profile.id}`" v-model.number="thresholdInput" class="input" type="number" min="0" step="1" data-testid="warning-threshold" @change="saveThreshold" />
+          <button type="button" class="ag-notice-link" @click="resetThreshold">{{ t('accountInsights.warning.reset') }}</button>
+          <button v-if="balanceState === 'low'" type="button" class="ag-notice-link" @click="dismiss">{{ t('accountInsights.warning.dismiss') }}</button>
+        </div>
+        <p class="ag-notice-note">{{ t('serviceNotices.thresholdNote') }}</p>
       </div>
-      <p class="mt-1 text-xs">{{ t('serviceNotices.thresholdNote') }}</p>
     </div>
-    <article v-for="quota in quotas" :key="quota.id" class="border-t border-gray-200 pt-3 dark:border-dark-600" :data-testid="`quota-notice-${quota.id}`">
-      <h3 class="font-semibold">{{ t(`serviceNotices.${quota.exhausted ? 'quotaEmpty' : 'quotaNear'}`, { name: quota.name || t('subscriptionProgress.planFallback', { id: quota.groupId }), percentage: quota.percentage }) }}</h3>
-      <p class="mt-1">{{ t('serviceNotices.quotaRemaining', { amount: money(quota.remaining) }) }}</p>
-      <p v-if="quota.resetsAt" class="mt-1 text-xs">{{ t('serviceNotices.resetAt', { date: dateTime(quota.resetsAt) }) }}</p>
-      <p v-else class="mt-1 text-xs">{{ t('serviceNotices.resetUnknown') }}</p>
+    <article v-for="quota in quotas" :key="quota.id" class="ag-notice" :data-tone="quota.exhausted ? 'crit' : 'warn'" :data-testid="`quota-notice-${quota.id}`">
+      <Icon :name="quota.exhausted ? 'xCircle' : 'exclamationTriangle'" size="sm" class="ag-notice-icon" aria-hidden="true" />
+      <div class="ag-notice-body">
+        <h3 class="ag-notice-title">{{ t(`serviceNotices.${quota.exhausted ? 'quotaEmpty' : 'quotaNear'}`, { name: quota.name || t('subscriptionProgress.planFallback', { id: quota.groupId }), percentage: quota.percentage }) }}</h3>
+        <p class="ag-notice-fact">{{ t('serviceNotices.quotaRemaining', { amount: money(quota.remaining) }) }}</p>
+        <p v-if="quota.resetsAt" class="ag-notice-note">{{ t('serviceNotices.resetAt', { date: dateTime(quota.resetsAt) }) }}</p>
+        <p v-else class="ag-notice-note">{{ t('serviceNotices.resetUnknown') }}</p>
+      </div>
     </article>
-    <div v-if="quotas.length" data-testid="overflow-policy">
-      <p>{{ t('serviceNotices.independentPools') }}</p>
-      <p class="mt-1">{{ t(`serviceNotices.overflow.${overflow}`) }}</p>
-      <RouterLink to="/subscriptions" class="mt-1 inline-block underline">{{ t('serviceNotices.manageOverflow') }}</RouterLink>
+    <div v-if="quotas.length" class="ag-notice" data-tone="info" data-testid="overflow-policy">
+      <Icon name="infoCircle" size="sm" class="ag-notice-icon" aria-hidden="true" />
+      <div class="ag-notice-body">
+        <h3 class="ag-notice-title">{{ t('serviceNotices.policyTitle') }}</h3>
+        <p class="ag-notice-fact">{{ t('serviceNotices.independentPools') }}</p>
+        <p class="ag-notice-fact">{{ t(`serviceNotices.overflow.${overflow}`) }}</p>
+        <RouterLink to="/subscriptions" class="ag-notice-link">{{ t('serviceNotices.manageOverflow') }}</RouterLink>
+      </div>
     </div>
-    <div v-if="wallet" class="border-t border-gray-200 pt-3 dark:border-dark-600" data-testid="wallet-evidence">
-      <h3 class="font-semibold">{{ t('serviceNotices.walletTitle') }}</h3>
-      <p class="mt-1">{{ t('serviceNotices.walletCharge', { amount: money(wallet.actual_cost), date: dateTime(wallet.created_at), group: wallet.group?.name || t('serviceNotices.groupFallback', { id: wallet.group_id ?? '—' }) }) }}</p>
-      <p class="mt-1 text-xs">{{ t('serviceNotices.walletEvidenceNote') }}</p>
-      <RouterLink to="/usage" class="mt-1 inline-block underline">{{ t('serviceNotices.viewUsage') }}</RouterLink>
+    <div v-if="wallet" class="ag-notice" data-tone="info" data-testid="wallet-evidence">
+      <Icon name="infoCircle" size="sm" class="ag-notice-icon" aria-hidden="true" />
+      <div class="ag-notice-body">
+        <h3 class="ag-notice-title">{{ t('serviceNotices.walletTitle') }}</h3>
+        <p class="ag-notice-fact">{{ t('serviceNotices.walletCharge', { amount: money(wallet.actual_cost), date: dateTime(wallet.created_at), group: wallet.group?.name || t('serviceNotices.groupFallback', { id: wallet.group_id ?? '—' }) }) }}</p>
+        <p class="ag-notice-note">{{ t('serviceNotices.walletEvidenceNote') }}</p>
+        <RouterLink to="/usage" class="ag-notice-link">{{ t('serviceNotices.viewUsage') }}</RouterLink>
+      </div>
     </div>
-    <p v-if="unavailable" role="status" data-testid="service-notices-unavailable">{{ t('serviceNotices.unavailable') }}</p>
-    <div v-if="showBalance || quotas.length || wallet" class="flex flex-wrap gap-2">
+    <p v-if="unavailable" role="status" class="ag-notice-unknown" data-testid="service-notices-unavailable"><Icon name="infoCircle" size="sm" aria-hidden="true" />{{ t('serviceNotices.unavailable') }}</p>
+    <div v-if="showBalance || quotas.length || wallet" class="ag-notice-actions">
       <button type="button" class="btn btn-primary" data-testid="service-top-up" @click="topUp">{{ t('accountInsights.warning.topUp') }}</button>
       <RouterLink v-if="quotas.length" to="/purchase?tab=subscription" class="btn btn-secondary">{{ t('serviceNotices.plans') }}</RouterLink>
     </div>
@@ -42,6 +60,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
+import Icon from '@/components/icons/Icon.vue'
 import { useAppStore } from '@/stores/app'
 import { useSubscriptionStore } from '@/stores/subscriptions'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
@@ -139,7 +158,3 @@ onMounted(() => {
 })
 onBeforeUnmount(() => { ++generation; controller?.abort(); if (clockTimer) clearInterval(clockTimer) })
 </script>
-
-<style scoped>
-.service-notices { color: var(--ag-ink, inherit); background: var(--ag-paper, transparent); border: 1px solid var(--ag-rule, currentColor); }
-</style>

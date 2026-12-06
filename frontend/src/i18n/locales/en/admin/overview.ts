@@ -1,7 +1,7 @@
 export default {
     // Dashboard
     dashboard: {
-      title: 'Admin Dashboard',
+      title: 'Dashboard',
       description: 'System overview and real-time statistics',
       apiKeys: 'API Keys',
       totalApiKeys: 'Total API Keys',
@@ -40,6 +40,16 @@ export default {
       metricActualCost: 'By Actual Cost',
       tokenUsageTrend: 'Token Usage Trend',
       tokenUsageTrendHint: 'All token series share one scale; cache hit rate is shown in the tooltip',
+      tokenTrend: {
+        hint: 'The four token types share one scale. Hover either trend chart to mark the same time in both; the list shows the values at that time.',
+        range: 'Range total',
+        listLabel: 'Token mix',
+        input: 'Input',
+        output: 'Output',
+        cacheCreation: 'Cache creation',
+        cacheRead: 'Cache read',
+        summary: 'Cache hit rate {rate} · {total} in total'
+      },
       cacheReadAxis: 'Cache read tokens',
       promptTokensAxis: 'Input / output tokens',
       hitRateAxis: 'Hit rate',
@@ -86,6 +96,33 @@ export default {
       groupPricingDesc: 'Configure batch discount and hold ratio',
       systemSettings: 'System Settings',
       configureSystem: 'Configure system settings',
+      chartControls: 'Chart settings',
+      userTrend: {
+        hint: 'Up to {limit} users ranked by the selected metric. Hover a name to highlight its line; click to hide or show it.',
+        metric: 'Metric',
+        chartLabel: 'Usage trend for {count} users',
+        user: 'User',
+        share: 'Share',
+        listLabel: 'Users by total',
+        toggle: 'Click to hide or show this line',
+        summary: '{count} users · {total} in total',
+        showAll: 'Show all ({count} hidden)',
+        others: '{count} others · {total} in total'
+      },
+      quickDesc: {
+        ops: 'Live error rate, latency and upstream health',
+        usage: 'Find calls by user, model and time',
+        accounts: 'Add, test or repair upstream accounts',
+        groups: 'Group pricing, batch discounts and hold ratios',
+        users: 'Find users, adjust balance and access',
+        codes: 'Create redeem and promo codes',
+        orders: 'Payments, orders and plans',
+        announcements: 'Publish notices to users',
+        batchImage: 'Submit jobs and copy the agent instructions',
+        channelPricing: 'Set model prices per channel',
+        subscriptions: 'Manage subscriptions and quotas',
+        settings: 'Site, payments, email and security'
+      },
       failedToLoad: 'Failed to load dashboard statistics'
     },
 

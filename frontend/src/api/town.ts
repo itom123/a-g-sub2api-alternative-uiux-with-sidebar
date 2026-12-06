@@ -1,0 +1,207 @@
+/**
+ * Usage Town (用量小镇): each customer's town, grown by the town engine from what they spend
+ * (backend `internal/town`, contract in `docs/fork/USAGE-TOWN-API.md`). Everything here is the
+ * signed-in customer's own; the region map names every other town by its generated name only.
+ */
+import { apiClient } from './client'
+
+/** A label in both languages the site speaks, as the town engine names it. */
+export interface TownWords { zh: string; en: string }
+
+export interface TownTier {
+  index: number
+  /** Lifetime spend in yuan at which the tier begins. */
+  from: number
+  settlement: TownWords
+  official: TownWords
+  seat: TownWords
+  suffix: string
+  hall: number
+  rank: number
+}
+
+export interface TownEvent {
+  at: string
+  kind: string
+  data: Record<string, unknown>
+}
+
+export interface TownSummary {
+  homes: number
+  residents: number
+  settlers?: number
+  citizens?: number
+  burghers?: number
+  buildings: number
+  ruins: number
+  hall?: number
+  paused?: number
+  kinds?: Record<string, number>
+}
+
+export type TownCondition = 'founding' | 'thriving' | 'recovering' | 'hungry' | 'famine' | 'ruined' | 'abandoned'
+
+/** The granary under the upkeep law, in points (the town's own unit, earned by using AG): a town eats more the
+ * bigger it is, and an unfed town shrinks to the size the customer's use can keep up. */
+export interface TownProvisions {
+  /** When the granary runs (or ran) empty; absent before the first day of use. */
+  until?: string
+  /** Days of upkeep at today's size left in the granary (0 when empty; briefly over 120 while a town rebuilds). */
+  daysLeft: number
+  /** Days since the granary ran empty (0 when fed). */
+  famineDays: number
+  /** Points of grain in store. */
+  granary?: number
+  /** The most it holds: 120 days of upkeep for the whole town the points have earned. */
+  granaryCap?: number
+  /** Points the town eats a day at today's size (hundredths for a hamlet). */
+  upkeepPerDay?: number
+  /** Points of grain neighbours have sent, all told. */
+  aid?: number
+  /** 公积金, the public fund, in points: what the granary cannot hold. The official spends it on fixes, upgrades, parks,
+   * paving and aid; the granary stays food only. */
+  treasury?: number
+  /** Points spent from the fund over the last 30 days (building, huddles and aid). */
+  spent30?: number
+  /** Homes kept up ÷ homes the points have earned, 0–1 (1 before any use). */
+  vitality?: number
+  /** The share of the earned town the last 30 days' use keeps once settled (may pass 1; 0 before any use). */
+  sustainableShare?: number
+}
+
+export interface Town {
+  enabled: boolean
+  /** The town has been founded and has a save to show. */
+  ready: boolean
+  /** The engine still owes the town growth, famine or goods; the page polls until it catches up. */
+  catchingUp: boolean
+  id?: string
+  name?: string
+  tier?: TownTier
+  next?: TownTier | null
+  /** Progress through the tier, 0 → 1 (the top tier keeps counting). */
+  progress: number
+  /** Lifetime points: what grows the town. Never falls. */
+  points: number
+  /** Points earned today so far (the Asia/Shanghai day). */
+  pointsToday: number
+  condition?: TownCondition
+  provisions: TownProvisions
+  summary?: TownSummary
+  version: number
+  updatedAt?: string
+  picture: boolean
+  journal: TownEvent[]
+  /** Inkline Town's NOTICE, which every copy must carry. */
+  credit: string
+  /** The region's weather today and tomorrow (neighbours share it; East China's year). */
+  weather?: { today: TownWeatherDay; tomorrow: TownWeatherDay }
+  /** The official now in office: a temperament for the term (a new one each season and at each tier). */
+  official?: { temperament: string; zh: string; en: string; term: number; since: string; until: string }
+  /** The customer's neighbours (up to 3), with how the two officials get on. */
+  neighbours?: Array<{ id: string; name: string; tier: number; condition: TownCondition; relation: TownRelation }>
+}
+
+export type TownSky = 'clear' | 'cloudy' | 'rain' | 'downpour' | 'gale' | 'snow' | 'frost' | 'heat'
+export interface TownWeatherDay { day: number; month: number; sky: TownSky | string; spell: 'drought' | 'flood' | null; typhoon: boolean }
+export type TownRelationLevel = 'strained' | 'distant' | 'acquainted' | 'friendly' | 'twinned'
+export interface TownRelation { score: number; level: TownRelationLevel | string }
+
+export interface RegionTown {
+  id: string
+  name: string
+  tier: number
+  condition: TownCondition
+  x: number
+  y: number
+  /** How big the town looks on the map, 1–3. Only the customer's own town carries `homes`. */
+  size?: 1 | 2 | 3
+  homes?: number
+  mine: boolean
+}
+
+export interface RegionNews {
+  /** A day for news between other towns, a moment for news that involves the customer's own. */
+  at: string
+  kind: 'aidSent' | 'tradeSent' | string
+  from: string
+  to: string
+  fromMine?: boolean
+  toMine?: boolean
+  good?: string
+  /** Goods for trade; points of grain for aid (tiny: show `days`). */
+  amount?: number
+  /** Aid: days of the receiving town's food. */
+  days?: number
+  /** Barter: what came back. */
+  got?: string
+  gotAmount?: number
+}
+
+export interface Region {
+  enabled: boolean
+  size: number
+  towns: RegionTown[]
+  links: [string, string][]
+  /** One per link, in the same order: how the two towns' officials get on. */
+  relations?: Array<{ a: string; b: string; relation: TownRelation }>
+  news: RegionNews[]
+}
+
+/** The light check the sidebar makes on every page: one row read; it never makes a town or asks for a tick. */
+export interface TownState {
+  enabled: boolean
+  /** Founded: a save exists. */
+  ready: boolean
+  /** Absent until founded. */
+  name?: string
+  tier: number
+  /** `founding` until founded; absent while the feature is off. */
+  condition?: TownCondition
+}
+
+export async function getTownState(): Promise<TownState> {
+  const { data } = await apiClient.get<TownState>('/town/state')
+  if (!data || typeof data.enabled !== 'boolean') throw new Error('Invalid town state response')
+  return data
+}
+
+export async function getTown(): Promise<Town> {
+  const { data } = await apiClient.get<Town>('/town')
+  if (!data || typeof data.enabled !== 'boolean') throw new Error('Invalid town response')
+  return {
+    ...data,
+    journal: Array.isArray(data.journal) ? data.journal : [],
+    points: Number.isFinite(data.points) ? data.points : 0,
+    pointsToday: Number.isFinite(data.pointsToday) ? data.pointsToday : 0,
+    provisions: data.provisions ?? { daysLeft: 0, famineDays: 0 },
+  }
+}
+
+/** The town's save file as JSON text (the server sends it gzipped; the browser unpacks it). */
+export async function getTownSave(): Promise<string> {
+  const { data } = await apiClient.get<string>('/town/save', { responseType: 'text', transformResponse: (raw) => raw })
+  if (typeof data !== 'string' || !data.startsWith('{')) throw new Error('Invalid town save')
+  return data
+}
+
+export async function getRegion(): Promise<Region> {
+  const { data } = await apiClient.get<Region>('/town/region')
+  if (!data || !Array.isArray(data.towns)) throw new Error('Invalid region response')
+  return { ...data, links: Array.isArray(data.links) ? data.links : [], news: Array.isArray(data.news) ? data.news : [] }
+}
+
+/** Keeps a picture of the town for the dashboard card, private to its customer (JPEG, PNG or WebP, 512 KiB at most). */
+export async function putTownPicture(picture: Blob): Promise<void> {
+  await apiClient.put('/town/picture', picture, { headers: { 'Content-Type': picture.type || 'image/jpeg' } })
+}
+
+/** The kept picture of the town, or null before the town page has drawn one. */
+export async function getTownPicture(): Promise<Blob | null> {
+  try {
+    const { data } = await apiClient.get<Blob>('/town/picture', { responseType: 'blob' })
+    return data instanceof Blob && data.size > 0 ? data : null
+  } catch {
+    return null
+  }
+}

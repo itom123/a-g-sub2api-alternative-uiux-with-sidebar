@@ -142,19 +142,28 @@
                   @click="showFilterDropdown = !showFilterDropdown"
                   class="btn btn-secondary px-2 md:px-3"
                   :title="t('admin.users.filterSettings')"
+                  data-testid="users-filter-toggle"
+                  aria-haspopup="menu"
+                  :aria-expanded="showFilterDropdown"
                 >
                   <Icon name="filter" size="sm" class="md:mr-1.5" />
                   <span class="hidden md:inline">{{ t('admin.users.filterSettings') }}</span>
                 </button>
-                <!-- Dropdown menu -->
-                <div
-                  v-if="showFilterDropdown"
-                  class="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
+                <FloatingMenu
+                  v-model:open="showFilterDropdown"
+                  :anchor="filterDropdownRef"
+                  role="menu"
+                  :label="t('admin.users.filterSettings')"
+                  data-testid="users-filter-menu"
+                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
                 >
                   <!-- Built-in filters -->
                   <button
                     v-for="filter in builtInFilters"
                     :key="filter.key"
+                    role="menuitemcheckbox"
+                    :aria-checked="visibleFilters.has(filter.key)"
                     @click="toggleBuiltInFilter(filter.key)"
                     class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
                   >
@@ -176,6 +185,8 @@
                   <button
                     v-for="attr in filterableAttributes"
                     :key="attr.id"
+                    role="menuitemcheckbox"
+                    :aria-checked="visibleFilters.has(`attr_${attr.id}`)"
                     @click="toggleAttributeFilter(attr)"
                     class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
                   >
@@ -188,7 +199,7 @@
                       :stroke-width="2"
                     />
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
               <!-- Column Settings Dropdown -->
               <div class="relative" ref="columnDropdownRef">
@@ -196,18 +207,27 @@
                   @click="showColumnDropdown = !showColumnDropdown"
                   class="btn btn-secondary px-2 md:px-3"
                   :title="t('admin.users.columnSettings')"
+                  data-testid="users-column-toggle"
+                  aria-haspopup="menu"
+                  :aria-expanded="showColumnDropdown"
                 >
                   <Icon name="grid" size="sm" class="md:mr-1.5" />
                   <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
                 </button>
-                <!-- Dropdown menu -->
-                <div
-                  v-if="showColumnDropdown"
-                  class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
+                <FloatingMenu
+                  v-model:open="showColumnDropdown"
+                  :anchor="columnDropdownRef"
+                  role="menu"
+                  :label="t('admin.users.columnSettings')"
+                  data-testid="users-column-menu"
+                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
                 >
                   <button
                     v-for="col in toggleableColumns"
                     :key="col.key"
+                    role="menuitemcheckbox"
+                    :aria-checked="isColumnVisible(col.key)"
                     :disabled="isForcedVisibleColumn(col.key)"
                     @click="toggleColumn(col.key)"
                     :class="[
@@ -227,7 +247,7 @@
                       :stroke-width="2"
                     />
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
               <!-- Attributes Config Button -->
               <button
@@ -297,7 +317,7 @@
                   {{ value.charAt(0).toUpperCase() }}
                 </span>
               </div>
-              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+              <span class="ag-user-email font-medium text-gray-900 dark:text-white" :title="value">{{ value }}</span>
             </div>
           </template>
 
@@ -346,6 +366,8 @@
               <!-- 专属分组行 -->
               <span
                 v-if="getUserGroups(row).exclusive.length > 0"
+                :ref="(el) => { groupMenuAnchors[row.id] = el as HTMLElement | null }"
+                data-testid="user-exclusive-groups"
                 class="group/ex relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs"
                 @click.stop="toggleExpandedGroup(row.id)"
               >
@@ -362,10 +384,15 @@
                     <span v-for="g in getUserGroups(row).exclusive" :key="g.id">{{ g.name }}</span>
                   </div>
                 </div>
-                <!-- 点击展开分组操作菜单 -->
-                <div
-                  v-if="expandedGroupUserId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1.5 min-w-[160px] overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-xs shadow-xl dark:border-dark-600 dark:bg-dark-700"
+                <!-- 点击展开分组操作菜单 (FloatingMenu: never cut by the table's scroll box or the screen edge) -->
+                <FloatingMenu
+                  :open="expandedGroupUserId === row.id"
+                  :anchor="groupMenuAnchors[row.id]"
+                  width="content"
+                  :min-width="160"
+                  align="start"
+                  class="rounded-lg border border-gray-200 bg-white py-1 text-xs shadow-xl dark:border-dark-600 dark:bg-dark-700"
+                  @update:open="(open) => { if (!open) expandedGroupUserId = null }"
                 >
                   <div class="border-b border-gray-100 px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-gray-400 dark:border-dark-600 dark:text-dark-400">
                     {{ t('admin.users.clickToReplace') }}
@@ -379,7 +406,7 @@
                     <Icon name="swap" size="xs" class="h-3.5 w-3.5 flex-shrink-0 opacity-50" />
                     <span class="flex-1">{{ g.name }}</span>
                   </div>
-                </div>
+                </FloatingMenu>
               </span>
               <!-- 公开分组行 -->
               <span
@@ -477,7 +504,7 @@
           >
             <div class="flex items-center gap-1.5">
               <span>{{ column.label }}</span>
-              <div class="usage-sort-trigger relative">
+              <div class="usage-sort-trigger relative" :ref="(el) => { usageSortAnchors[usageKey] = el as HTMLElement | null }">
                 <button
                   type="button"
                   class="flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-gray-200 dark:hover:bg-dark-700"
@@ -498,9 +525,15 @@
                   </svg>
                 </button>
                 <!-- 弹出菜单：今日 / 近30天，点击进行三态循环切换。 -->
-                <div
-                  v-if="openUsageSortMenu === usageKey"
-                  class="absolute right-0 top-full z-50 mt-1 min-w-[120px] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                <FloatingMenu
+                  :open="openUsageSortMenu === usageKey"
+                  :anchor="usageSortAnchors[usageKey]"
+                  width="content"
+                  :min-width="120"
+                  role="menu"
+                  :label="t('admin.users.sortBy')"
+                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  @update:open="(open) => { if (!open) openUsageSortMenu = null }"
                 >
                   <button
                     v-for="metric in (['today', 'total'] as const)"
@@ -519,7 +552,7 @@
                   <div class="mt-1 border-t border-gray-100 px-3 py-1 text-[10px] normal-case tracking-normal text-gray-400 dark:border-dark-700 dark:text-dark-500">
                     {{ t('admin.users.sortCurrentPageOnly') }}
                   </div>
-                </div>
+                </FloatingMenu>
               </div>
             </div>
           </template>
@@ -790,6 +823,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import Select from '@/components/common/Select.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { buildApiKeyGroupFilterOptions } from './apiKeyGroupFilterOptions'
 import UserAttributesConfigModal from '@/components/user/UserAttributesConfigModal.vue'
 import UserConcurrencyCell from '@/components/user/UserConcurrencyCell.vue'
@@ -1202,6 +1236,8 @@ type UsageSortState = { key: string; metric: UsageMetric; order: 'asc' | 'desc' 
 const USAGE_SORT_STORAGE_KEY = 'admin-users-usage-sort'
 // 列头排序按钮点击后弹出的"今日/近30天"选择菜单，同时只允许一个列展开。
 const openUsageSortMenu = ref<string | null>(null)
+// The header buttons each usage-sort menu opens from (set by template refs; read when a menu opens).
+const usageSortAnchors: Record<string, HTMLElement | null> = {}
 
 const loadInitialUsageSort = (): UsageSortState => {
   try {
@@ -1516,6 +1552,8 @@ const allowedGroupsUser = ref<AdminUser | null>(null)
 
 // Expanded group dropdown state (click to show exclusive groups list)
 const expandedGroupUserId = ref<number | null>(null)
+// Each row's exclusive-groups label, the anchor its replace menu opens from.
+const groupMenuAnchors: Record<number, HTMLElement | null> = {}
 const toggleExpandedGroup = (userId: number) => {
   expandedGroupUserId.value = expandedGroupUserId.value === userId ? null : userId
 }

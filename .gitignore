@@ -158,6 +158,8 @@ docs/*
 !docs/legal/*.md
 !docs/fork/
 !docs/fork/*.md
+!docs/fork/AG-IDENTITY-NAVIGATION.html
+!docs/fork/AG-IDENTITY-NAVIGATION.tokens.json
 !docs/screenshots/
 docs/screenshots/*
 !docs/screenshots/mobile-account-actions-menu.png

@@ -1,0 +1,75 @@
+{
+  "$description": "AG ink-and-zones tokens (implemented 2026-12-04 in frontend/src/styles/ag-system.css): colour and spacing. Colours validated with the dataviz validate_palette.js (Machado 2009 CVD sim, OKLab dE x100) against surfaces #ffffff (light) and #000000 (dark).",
+  "light": {
+    "paper": "#ffffff",
+    "ink": "#000000",
+    "ink-2": "#484848",
+    "ink-3": "#696969",
+    "rule": "#000000",
+    "rule-soft": "#d7d7d7",
+    "paper-2": "#f5f5f5",
+    "zone": { "connect": "#029393", "observe": "#0143bf", "apps": "#a95af1", "money": "#95015d" },
+    "tint": { "connect": "#e8fbfb", "observe": "#f1f7ff", "apps": "#f9f4ff", "money": "#fff3f8" },
+    "signal": {
+      "warn": "#efa810", "warn-text": "#8d5406", "warn-soft": "#fff0d3", "warn-on": "#000000",
+      "crit": "#d61d22", "crit-text": "#b7191c", "crit-soft": "#fee9e6", "crit-on": "#ffffff"
+    }
+  },
+  "dark": {
+    "paper": "#000000",
+    "ink": "#ffffff",
+    "ink-2": "#bebebe",
+    "ink-3": "#989898",
+    "rule": "#ffffff",
+    "rule-soft": "#2e2e2e",
+    "paper-2": "#0f0f0f",
+    "zone": { "connect": "#05a7a7", "observe": "#2a66db", "apps": "#ba7afb", "money": "#ba2c7a" },
+    "tint": { "connect": "#001616", "observe": "#091121", "apps": "#150d1e", "money": "#1d0b13" },
+    "signal": {
+      "warn": "#f8bd40", "warn-text": "#f8ca65", "warn-soft": "#362607", "warn-on": "#000000",
+      "crit": "#f75d59", "crit-text": "#fe8b83", "crit-soft": "#3c1715", "crit-on": "#000000"
+    }
+  },
+  "zones": {
+    "customer": [
+      { "zone": "core", "label": { "zh": "", "en": "" }, "pages": ["/dashboard"] },
+      { "zone": "connect", "label": { "zh": "接入", "en": "Connect" }, "pages": ["/keys", "/available-channels", "/settings/mcp"] },
+      { "zone": "apps", "label": { "zh": "应用", "en": "Apps" }, "pages": ["/connections", "/glaud", "/batch-image"] },
+      { "zone": "observe", "label": { "zh": "用量", "en": "Usage" }, "pages": ["/usage", "/monitor"] },
+      { "zone": "money", "label": { "zh": "钱包", "en": "Wallet" }, "pages": ["/purchase", "/subscription", "/subscriptions", "/orders", "/redeem", "/affiliate"] },
+      { "zone": "core", "label": { "zh": "账户", "en": "Account" }, "pages": ["/profile", "/telegram", "/custom/*"] }
+    ],
+    "admin": [
+      { "zone": "observe", "label": { "zh": "监控", "en": "Monitor" }, "pages": ["/admin/dashboard", "/admin/ops", "/admin/channels/monitor", "/admin/usage"] },
+      { "zone": "connect", "label": { "zh": "上游", "en": "Upstream" }, "pages": ["/admin/accounts", "/admin/groups", "/admin/channels/pricing", "/admin/proxies", "/admin/plugins"] },
+      { "zone": "apps", "label": { "zh": "应用", "en": "Apps" }, "pages": ["/admin/openclaw", "/admin/glaud", "/admin/telegram"] },
+      { "zone": "money", "label": { "zh": "营收", "en": "Revenue" }, "pages": ["/admin/orders/dashboard", "/admin/orders", "/admin/orders/plans", "/admin/subscriptions", "/admin/redeem", "/admin/promo-codes", "/admin/affiliates/*"] },
+      { "zone": "core", "label": { "zh": "客户", "en": "Customers" }, "pages": ["/admin/users", "/admin/announcements"] },
+      { "zone": "core", "label": { "zh": "系统", "en": "System" }, "pages": ["/admin/risk-control", "/admin/prompt-audit", "/admin/audit-logs", "/admin/settings"] }
+    ]
+  },
+  "spacing": {
+    "$description": "Golden ladder (DESIGN.md, Golden ratio): 15px x sqrt(phi)^n rounded; every second step x1.618. The sidebar keeps its own measures.",
+    "ladder": ["4px", "5px", "7px", "9px", "12px", "15px", "19px", "24px", "31px", "39px", "50px", "64px"],
+    "type": { "caption": "12px/19px", "body": "15px/24px", "title": "19px/24px", "heading": "24px/31px", "figure": "31px/39px", "hero": "39px/50px" },
+    "control": "39px", "control-sm": "31px", "control-lg": "50px", "control-header": "39px",
+    "pad-x": "15px", "pad-x-sm": "12px", "pad-x-lg": "19px",
+    "gap-icon": "9px", "gap-icon-sm": "7px", "gap-icon-lg": "12px", "gap-nav": "12px", "gap-group": "12px", "gap-tight": "9px",
+    "icon-control": "19px", "icon-control-sm": "15px", "icon-control-lg": "24px", "icon-nav": "18px", "icon-header": "19px",
+    "box": "15px 24px (phones 12px 19px)",
+    "golden-section": "61.8% / 38.2%",
+    "icon-only-button": "square at the control size (39px, 31px small, 39px header)",
+    "sidebar-row": "36px", "badge": "24px tall, 7px sides, 4px icon gap"
+  },
+  "validation": {
+    "zones-all-pairs": {
+      "light": { "normal-min-dE": 24.6, "cvd-min-dE": 12.5, "worst-pair": "observe/apps", "contrast-min": 3.75 },
+      "dark": { "normal-min-dE": 21.1, "cvd-min-dE": 11.1, "worst-pairs": "observe/apps (normal), money/connect (deutan)", "contrast-min": 3.73 }
+    },
+    "chart-order-adjacent": {
+      "light": { "normal-min-dE": 24.8, "cvd-min-dE": 14.8 },
+      "dark": { "normal-min-dE": 21.5, "cvd-min-dE": 12.0 }
+    },
+    "zone-to-signal-min-dE": { "light": 17.3, "dark": 17.6 }
+  }
+}
