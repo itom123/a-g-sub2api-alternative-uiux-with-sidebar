@@ -466,6 +466,11 @@ html.dark {
 /* Meters: a fill that turned red or amber upstream keeps that meaning. */
 :root body [class~='h-full']:is([class~='bg-red-400'], [class~='bg-red-500'], [class~='bg-red-600'], [class~='bg-rose-400'], [class~='bg-rose-500'], [class~='bg-rose-600']):not(#ag) { background: var(--ag-crit) !important; }
 :root body [class~='h-full']:is([class~='bg-amber-400'], [class~='bg-amber-500'], [class~='bg-amber-600'], [class~='bg-yellow-400'], [class~='bg-yellow-500'], [class~='bg-yellow-600'], [class~='bg-orange-400'], [class~='bg-orange-500'], [class~='bg-orange-600']):not(#ag) { background: var(--ag-warn) !important; }
+:root body [class~='h-full'][class~='from-red-400']:not(#ag) { background: var(--ag-crit) !important; }
+/* Healthy fills (green upstream) take the 60s teal and neutral progress fills (blue, sky, indigo, primary) the reading
+   colour, instead of ink (owner, 6 December: every bar was black, so none said which needs attention). */
+:root body [class~='h-full']:is([class~='bg-green-400'], [class~='bg-green-500'], [class~='bg-green-600'], [class~='bg-emerald-400'], [class~='bg-emerald-500'], [class~='bg-emerald-600']):not(#ag) { background: var(--ag-good) !important; }
+:root body [class~='h-full']:is([class~='bg-blue-400'], [class~='bg-blue-500'], [class~='bg-blue-600'], [class~='bg-sky-400'], [class~='bg-sky-500'], [class~='bg-sky-600'], [class~='bg-indigo-500'], [class~='bg-indigo-600'], [class~='bg-primary-500'], [class~='bg-primary-600']):not(#ag) { background: var(--ag-series-1) !important; }
 
 /* Red text is state (errors, validation, required marks). Amber is state only on block messages;
    inline amber values (costs, bonuses) are decoration and stay ink. Icons, and text inside buttons,
@@ -556,6 +561,19 @@ html.dark {
    the label's 19px line, 7px before the word, so all four icons, labels, figures and captions share one start line. */
 :root body .ag-pay-stat-label:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); }
 :root body .ag-pay-stat-icon:not(#ag) { flex: none; width: var(--ag-g-15); height: var(--ag-g-15); color: var(--ag-ink) !important; }
+
+/* Usage meters (.ag-usage-meter: account quota windows, platform quotas, share bars). Owner, 6 December: the bars were
+   all ink, so an admin could not see which upstream accounts need attention. A judged window (data-tone, set from its
+   own thresholds in UsageProgressBar.vue) fills teal when healthy, orange at a warning, coral when critical; a plain
+   share takes the reading colour. Only the fill is coloured; the figure keeps ink, with the signal's icon beside it. */
+:root body .ag-usage-meter > span:not(#ag) { background: var(--ag-series-1) !important; }
+:root body .ag-usage-meter[data-tone='good'] > span:not(#ag) { background: var(--ag-good) !important; }
+:root body .ag-usage-meter[data-tone='warn'] > span:not(#ag) { background: var(--ag-warn) !important; }
+:root body .ag-usage-meter[data-tone='crit'] > span:not(#ag) { background: var(--ag-crit) !important; }
+:root body .ag-usage-window-reading:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
+:root body .ag-usage-window-reading[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-usage-window-reading[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-usage-window-reading[data-tone='crit']:not(#ag) { font-weight: 700; }
 
 /* Tooltips are ink with paper text. Inside them goblin.css's bg- reset still painted any child with a bg- utility
    paper (it outranks the tooltip's own transparent rule), so the close button of a click-open help tooltip showed a

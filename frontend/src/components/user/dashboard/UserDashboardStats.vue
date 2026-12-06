@@ -305,7 +305,8 @@ const QuotaBar = defineComponent({
       const resets = q[`${w}_window_resets_at`]
       return h('div', { class: 'account-quota', 'data-window': w }, [
         h('div', { class: 'account-quota-head' }, [h('span', { class: 'account-caption' }, name), h('strong', `${pct.toFixed(0)}%`)]),
-        h('div', { class: 'ag-usage-meter', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct), 'aria-label': name }, [h('span', { style: { width: `${pct}%` } })]),
+        // Judged like the account windows: warn from 75% used, crit from 90% (only the fill takes the colour).
+        h('div', { class: 'ag-usage-meter', 'data-tone': pct >= 90 ? 'crit' : pct >= 75 ? 'warn' : 'good', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct), 'aria-label': name }, [h('span', { style: { width: `${pct}%` } })]),
         resets ? h('p', { class: 'account-quota-note' }, t('dashboard.platformQuota.resetsAt', { time: new Date(resets as string).toLocaleString() })) : null,
       ])
     }

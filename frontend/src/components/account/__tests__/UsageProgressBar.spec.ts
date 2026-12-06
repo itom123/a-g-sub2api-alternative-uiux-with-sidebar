@@ -28,6 +28,25 @@ describe('UsageProgressBar', () => {
     wrapper.unmount()
   })
 
+  // Owner, 6 December: the detailed meters were all ink; an admin must see at a glance which accounts need attention.
+  it.each([
+    [18, false, 'good'], [74, false, 'good'], [75, false, 'warn'], [89, false, 'warn'], [90, false, 'crit'], [130, false, 'crit'],
+    [80, true, 'good'], [50, true, 'warn'], [21, true, 'warn'], [20, true, 'crit'],
+  ] as const)('judges a detailed %s%% window (remaining: %s) as %s, with the signal icon only past healthy', (utilization, remainingCapacity, tone) => {
+    const wrapper = mount(UsageProgressBar, { props: { label: '5h', utilization, color: 'indigo', detailed: true, remainingCapacity } })
+    expect(wrapper.get('.ag-usage-meter').attributes('data-tone')).toBe(tone)
+    expect(wrapper.get('.ag-usage-window-reading').attributes('data-tone')).toBe(tone)
+    expect(wrapper.find('.ag-usage-window-reading svg').exists()).toBe(tone !== 'good')
+    wrapper.unmount()
+  })
+
+  it('gives an unreported window no tone and no bar', () => {
+    const wrapper = mount(UsageProgressBar, { props: { label: '5h', utilization: 0, utilizationUnknown: true, color: 'indigo', detailed: true } })
+    expect(wrapper.find('.ag-usage-meter').exists()).toBe(false)
+    expect(wrapper.get('.ag-usage-window-reading').attributes('data-tone')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('keeps default percentage rounding for other usage bars', () => {
     const wrapper = mount(UsageProgressBar, {
       props: { label: '5h', utilization: 0.021136, color: 'amber' }

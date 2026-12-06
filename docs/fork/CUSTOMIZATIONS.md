@@ -443,6 +443,13 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   sheet; `PageLoading` sits in the content area and appears only after 200 ms. `index.html` applies the saved theme
   before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts; its script
   carries the `__CSP_NONCE_VALUE__` placeholder the Go server replaces per request.
+- **Bar colours (owner, 6 December: "很多其他的loading bar都需要重新上色", above all 上游账号):** `.ag-usage-meter` fills
+  are never plain ink. `UsageProgressBar.vue` judges each detailed window by its own thresholds (warn from 75% used or
+  50% left, crit from 90% used or 20% left) and sets `data-tone`: teal healthy, orange warning, coral critical, with the
+  signal icon beside the percentage past healthy; the account row's summary carries the same tone. The customer's
+  platform quotas use the same judgement; plain share bars take the reading colour. Upstream fills marked by Tailwind
+  classes map to the palette in `ag-system.css`: green/emerald to `--ag-good`, blue/sky/indigo/primary to
+  `--ag-series-1`, red/amber as before.
 - **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
   at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
   (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),

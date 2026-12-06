@@ -155,6 +155,8 @@ require_text frontend/index.html "ag-boot-shell" "a reload keeps the theme and t
 require_text frontend/index.html 'nonce="__CSP_NONCE_VALUE__"' "the boot script carries the CSP nonce placeholder the server fills in"
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "data-testid=\"platform-share\"" "each platform row shows its share of spend beside its name"
 require_text frontend/src/components/town/TownCard.vue "town-card-journal" "the town card shows the newest lines of 镇志"
+require_text frontend/src/components/account/UsageProgressBar.vue ':data-tone="tone"' "upstream account usage windows fill teal, orange or coral by their thresholds, so the ones needing action stand out"
+require_text frontend/src/styles/ag-system.css ".ag-usage-meter[data-tone='crit'] > span" "usage meters take the signal colours, never plain ink"
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-region-readout"' "a town's details show under the county map, never over its seals"
