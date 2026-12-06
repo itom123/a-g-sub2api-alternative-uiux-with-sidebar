@@ -6,7 +6,7 @@
 
     <!-- Main Content Area -->
     <div
-      class="ag-app-main relative min-h-screen min-w-0 transition-[margin] duration-300"
+      class="ag-app-main relative min-h-screen min-w-0"
       :class="[sidebarCollapsed ? 'lg:ml-0' : 'lg:ml-64']"
     >
       <!-- Header -->

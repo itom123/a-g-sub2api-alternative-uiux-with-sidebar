@@ -35,6 +35,9 @@ export default {
     noExpiry: 'No expiry',
     updatedAt: 'Updated {date}',
     independentQuotas: 'Weekly allowance is tracked separately for each subscription.',
+    signalGo: 'Plenty left',
+    signalCaution: 'Running low',
+    signalStop: 'Spent',
     cashBalance: 'Cash'
   },
 

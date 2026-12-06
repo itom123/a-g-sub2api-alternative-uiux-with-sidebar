@@ -287,7 +287,6 @@ html.dark {
   border: 0 !important;
 }
 :root body .ag-header-action > svg:not(#ag) { width: var(--ag-icon-header); height: var(--ag-icon-header); }
-:root body .ag-header-action:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
 /* Header controls share one height: palette, notices, docs, currency, language, plan, balance and account are all 40px,
    and the icon-only ones are 40px squares. vertical-align keeps inline buttons off the text baseline.
    .ag-app-header lifts the icon-button lines above the general icon-button rule further down. */
@@ -309,14 +308,152 @@ html.dark {
 :root body .ag-sidebar-toggle:not(#ag) { padding: 2px; }
 :root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-cash):not(#ag) { justify-content: center; }
 :root body .ag-header-actions :is(.btn-icon, .ag-header-menu-icon > button) > svg:not(#ag) { width: var(--ag-icon-header); height: var(--ag-icon-header); }
-/* Icon buttons from shared components (the currency rates) are .btn-ghost elsewhere; in the header they are bare like
-   their neighbours and hover with the same inset outline (owner, 6 December: that one hover frame "不匹配"). */
+/* Icon buttons from shared components are .btn-ghost elsewhere; in the header they are bare like their neighbours. */
 :root body .ag-app-header .ag-header-actions .btn-icon:not(#ag) { border: 0 !important; background: transparent !important; box-shadow: none !important; }
-:root body .ag-app-header .ag-header-actions .btn-icon:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
-/* The notices bell and the language menu came with a grey wash and a 5% grow on hover (the bell then stood 41px in a
-   39px row). Every header control hovers the same way: the inset outline, no fill, no movement. */
+/* The notices bell came with a grey wash and a 5% grow on hover (it then stood 41px in a 39px row): no movement. */
 :root body .ag-header-actions :is(.ag-header-menu > button, .ag-header-control):not(#ag) { transform: none !important; }
-:root body .ag-header-actions :is(.ag-header-menu > button, .ag-header-control):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; background: transparent !important; }
+/* Hover is a quiet wash inside the control's own box (owner, 6 December 2026: the inset outline frames were "cut" and
+   ran past the avatar, "不能喧宾夺主"). Nothing is drawn outside the 39px box, so neighbours 2px apart never overlap.
+   A control whose panel is open keeps a deeper wash and a 2px ink foot, the tab its panel hangs from. Keyboard focus
+   alone shows a 1px outline, inside the box. */
+:root body .ag-app-header .ag-header-actions :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle):not(#ag) {
+  outline: 0;
+  background-color: transparent !important;
+  transition: background-color 120ms linear;
+}
+:root body .ag-app-header .ag-header-actions :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle):hover:not(#ag) {
+  outline: 0;
+  background-color: color-mix(in srgb, var(--ag-ink) 6%, transparent) !important;
+}
+:root body .ag-app-header .ag-header-actions :is(.ag-header-action, .btn-icon, .ag-header-control, .subscription-mini-trigger, .ag-header-readout)[aria-expanded='true']:not(#ag) {
+  background-color: color-mix(in srgb, var(--ag-ink) 9%, transparent) !important;
+  background-image: linear-gradient(var(--ag-ink), var(--ag-ink)) !important;
+  background-position: bottom left !important;
+  background-size: 100% 2px !important;
+  background-repeat: no-repeat !important;
+}
+:root body .ag-app-header :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle, .ag-sidebar-toggle):focus-visible:not(#ag) {
+  outline: 1px solid var(--ag-ink);
+  outline-offset: -1px;
+}
+:root body .ag-sidebar-toggle:hover:not(#ag) { background-color: color-mix(in srgb, var(--ag-ink) 6%, transparent) !important; }
+/* The tools sit in one tight cluster, 2px apart (owner: Ctrl K was "距离太远" from the icons beside it); the account
+   readouts keep the 9px step. The palette button is narrower than a labelled action: icon, then the shortcut hint. */
+:root body .ag-header-tools:not(#ag) { display: flex; flex: none; align-items: center; gap: 2px; }
+:root body .ag-header-tools > .ag-header-action[data-testid='palette-trigger']:not(#ag) { padding-inline: var(--ag-g-9); }
+/* The language toggle: one press switches, and the glyph is the language in use (中 / EN), set in the mono face. */
+:root body .ag-locale-toggle:not(#ag) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ag-control-header);
+  min-width: var(--ag-control-header);
+  height: var(--ag-control-header);
+  padding: 0;
+  border: 0 !important;
+  background: transparent;
+  font-family: var(--ag-font-mono) !important;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:root body .ag-locale-toggle[data-switching='true']:not(#ag) { opacity: 0.5; }
+:root body .ag-locale-toggle > .ag-locale-glyph:not(#ag) { display: inline-block; min-width: 2ch; text-align: center; }
+/* The account: a square ink tile with the initials (no gradient, no rounding), 29px inside the 39px control. */
+:root body .ag-header-account:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-9); height: var(--ag-control-header); min-width: var(--ag-control-header); padding: 0 var(--ag-g-5) !important; border: 0 !important; }
+:root body .ag-avatar-tile:not(#ag) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 29px;
+  height: 29px;
+  overflow: hidden;
+  background: var(--ag-ink) !important;
+  color: var(--ag-paper) !important;
+  font-family: var(--ag-font-mono) !important;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:root body .ag-avatar-tile > img:not(#ag) { width: 100%; height: 100%; object-fit: cover; }
+
+/* Header panels hang from the header (owner, 6 December 2026: "不要把边框压住上边栏，而是完美契合着拓展到下方", on
+   phones and desktops alike). useHeaderPanel.ts sets the top to the header's bottom rule, so that rule is the panel's
+   top edge and the panel draws no top border of its own; on desktop its right edge lines up with its control, on phones
+   it spans the screen under the header. It unfolds downwards. */
+:root body .ag-hang-panel:not(#ag) {
+  position: fixed;
+  z-index: 45;
+  width: min(var(--ag-hang-width, 20rem), calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ag-g-15);
+  border: 1px solid var(--ag-rule) !important;
+  border-top: 0 !important;
+  background: var(--ag-paper) !important;
+  color: var(--ag-ink);
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
+  text-align: left;
+  white-space: normal;
+  animation: ag-hang-unfold 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+:root body .ag-hang-panel[data-flush='true']:not(#ag) { padding: 0; }
+@media (max-width: 639px) {
+  :root body .ag-hang-panel:not(#ag) { width: auto; border-inline: 0 !important; }
+}
+@keyframes ag-hang-unfold {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root body .ag-hang-panel:not(#ag) { animation: none; }
+}
+/* Inside: a terminal-style head ("> 汇率"), then label / value rows on a rule-less grid. */
+:root body .ag-hang-head:not(#ag) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ag-g-12);
+  margin: 0 0 var(--ag-g-12);
+  font-family: var(--ag-font-mono) !important;
+  font-size: var(--ag-type-caption);
+  font-weight: 700;
+  line-height: var(--ag-lead-caption);
+}
+:root body .ag-hang-prompt:not(#ag) { margin-inline-end: 0.5ch; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-hang-rows:not(#ag) { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: var(--ag-g-7) var(--ag-g-15); margin: 0; }
+:root body .ag-hang-rows > div:not(#ag) { display: contents; }
+:root body .ag-hang-rows dt:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; white-space: nowrap; }
+:root body .ag-hang-rows dd:not(#ag) { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+:root body .ag-hang-rows dd[data-strong='true']:not(#ag) { font-weight: 700; }
+:root body .ag-hang-rows > div[data-total='true'] > :is(dt, dd):not(#ag) { padding-top: var(--ag-g-7); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-note:not(#ag) { margin: var(--ag-g-12) 0 0; color: var(--ag-warn-ink) !important; }
+:root body .ag-hang-foot:not(#ag) {
+  display: flex;
+  align-items: center;
+  gap: var(--ag-g-7);
+  margin: var(--ag-g-12) calc(var(--ag-g-15) * -1) calc(var(--ag-g-15) * -1);
+  padding: var(--ag-g-9) var(--ag-g-15);
+  border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important;
+  font-weight: 600;
+}
+:root body .ag-hang-foot:hover:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body .ag-hang-foot > svg:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+/* The account menu: flush rows, as the old dropdown had. */
+:root body .ag-hang-menu .ag-hang-menu-user:not(#ag) { padding: var(--ag-g-12) var(--ag-g-15); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-menu .ag-hang-menu-section:not(#ag) { padding-block: var(--ag-g-4); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-menu .ag-hang-menu-section:last-child:not(#ag) { border-bottom: 0 !important; }
+:root body .ag-hang-menu .ag-hang-menu-tools:not(#ag) { display: flex; align-items: center; gap: 2px; padding: var(--ag-g-4) var(--ag-g-9); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-menu .dropdown-item:not(#ag) { display: flex; align-items: center; width: 100%; }
+:root body .ag-hang-menu .dropdown-item[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-hang-menu .ag-hang-menu-tools :is(button, a):hover:not(#ag) { outline: 0; background-color: color-mix(in srgb, var(--ag-ink) 6%, transparent) !important; }
+/* A window without a limit fills its track with a green hatch: open-ended, not empty. */
+:root body .ag-meter[data-state='unlimited'] .ag-meter-track:not(#ag) {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ag-live) 60%, transparent) 0 2px, transparent 2px 6px), var(--ag-paper) !important;
+}
 :root body .ag-kbd:not(#ag) {
   padding: 0 var(--ag-space-1);
   font-family: var(--ag-font) !important;
@@ -329,7 +466,7 @@ html.dark {
 /* No boxes in the header (owner, 5 December: "in the top bar I'm not too sure if you really need those boxes"). Search,
    notices, docs, currency and language are bare icons and words, the shortcut hint a muted caption. The plan and the
    cash are two-line readouts, a 12px caption over a 15px figure, and one 1px rule, 24px tall, parts the tools from the
-   account. Hover keeps the inset outline every control uses, so each one still shows it can be pressed. */
+   account. Hover is the same quiet wash every header control uses. */
 :root body .ag-header-action .ag-kbd:not(#ag) {
   padding: 0;
   border: 0 !important;
@@ -350,7 +487,6 @@ html.dark {
   background: transparent !important;
   text-align: left;
 }
-:root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-readout):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
 :root body .ag-header-actions :is(.subscription-mini-name, .ag-header-readout-caption):not(#ag) {
   max-width: 100%;
   overflow: hidden;
@@ -2239,3 +2375,18 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 }
 @keyframes ag-toast-out { to { opacity: 0; transform: scaleY(0.2); } }
 @media (prefers-reduced-motion: reduce) { .ag-toast-enter, .ag-toast-leave { animation: none; } :root body .ag-toast-timer:not(#ag) { animation: none; } }
+
+/* The sidebar opening (and the header mark appearing when it closes) tears in with the mark's glitch: a few discrete
+   frames of torn bands and a sideways slip over 0.32 s. Only transform and clip-path move, on the panel's own layer, so
+   nothing else relayouts. */
+@keyframes ag-tear-in {
+  0% { clip-path: inset(0 100% 0 0); transform: translateX(-10px); }
+  18% { clip-path: inset(0 35% 62% 0); transform: translateX(5px); }
+  36% { clip-path: inset(28% 8% 22% 0); transform: translateX(-4px); }
+  54% { clip-path: inset(0 0 48% 0); transform: translateX(3px); }
+  72% { clip-path: inset(52% 0 0 0); transform: translateX(-1px); }
+  86% { clip-path: inset(0 0 8% 0); transform: none; }
+  100% { clip-path: inset(0); transform: none; }
+}
+.ag-glitch-in { animation: ag-tear-in 320ms steps(1, end) both; will-change: transform, clip-path; }
+@media (prefers-reduced-motion: reduce) { .ag-glitch-in { animation: none; } }

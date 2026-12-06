@@ -392,6 +392,21 @@ notifications … an animated icon of AG logo … glitching effect that blinks w
 - `Toast.vue`: notifications are dark terminal strips in both themes with an ASCII tag in the state's colour (`[ok]`,
   `[x]`, `[!]`, `[i]`), a close control and a 2px timer line; they glitch in and fold away, inside a region that clips
   them so an arriving toast never widens the page.
+- **The header (owner, 6 December 2026: the hover frames were cut and spilled past the avatar, "不能喧宾夺主"; panels
+  should "完美契合着拓展到下方" on every screen; one-press language; the rate as a hover panel; Ctrl K "距离太远").**
+  Header controls hover with a quiet 6% ink wash inside their own 39px box, nothing drawn outside it; an open control
+  keeps a deeper wash and a 2px ink foot; keyboard focus alone draws a 1px inset outline. The tools (palette, notices,
+  docs, language, rate) sit 2px apart in `.ag-header-tools`, then the rule, the plan and cash readouts and the account,
+  a square ink tile with the initials. `composables/useHeaderPanel.ts` hangs a panel (`.ag-hang-panel`) from the
+  header's bottom rule, so that rule is its top edge: right-aligned to its control on desktop, full width under the
+  header on phones, unfolding downwards; hover opens it with a grace period to travel into it, a press pins it, an
+  outside press or Escape closes it. The rate (`CurrencyMenu.vue`), the plans, the cash and the account menu all use
+  it. `LocaleSwitcher.vue` is a single-press toggle whose glyph is the language in use (中 / EN). The plan panel leads
+  each plan with its status form (`SignalIcon`: green square, amber diamond, struck red square) and draws every window
+  on the design system's meter (`.ag-meter`: reading purple, orange from 80% used, coral once spent; unlimited a green
+  hatch); the readout carries the limiting window as a 2px line. The sidebar now snaps open and shut (the main column's
+  animated margin re-laid the page every frame) and tears in with the glitch (`.ag-glitch-in`, `glitchNow()`); chart
+  frames clip their canvas for the one frame before Chart.js catches up with the new width.
 
 Design references (awesome-design-md): opencode.ai (the brand as its own ASCII art, bracket markers), x.ai (mono
 eyebrows), Warp (notifications sharing the auth panel's chrome); everything else is AG's ink, paper, square and golden

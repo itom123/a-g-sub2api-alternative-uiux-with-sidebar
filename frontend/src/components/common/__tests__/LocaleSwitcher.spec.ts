@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import LocaleSwitcher from '../LocaleSwitcher.vue'
 
-const { setLocale } = vi.hoisted(() => ({ setLocale: vi.fn() }))
+const { setLocale, current } = vi.hoisted(() => ({ setLocale: vi.fn(), current: { value: 'zh' } }))
 
 vi.mock('@/i18n', () => ({
   setLocale,
@@ -13,22 +13,15 @@ vi.mock('@/i18n', () => ({
   ]
 }))
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: { value: 'zh' } }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ locale: current }) }))
 
 const reload = vi.fn()
 
-const mountSwitcher = () =>
-  mount(LocaleSwitcher, { global: { stubs: { Icon: true, transition: false, Teleport: true } } })
-
-const choose = async (wrapper: ReturnType<typeof mountSwitcher>, name: string) => {
-  await wrapper.get('button').trigger('click')
-  const option = wrapper.findAll('button').find((button) => button.text().includes(name))
-  await option!.trigger('click')
-  await flushPromises()
-}
+const mountSwitcher = () => mount(LocaleSwitcher)
 
 describe('LocaleSwitcher', () => {
   beforeEach(() => {
+    current.value = 'zh'
     setLocale.mockReset().mockResolvedValue(undefined)
     reload.mockReset()
     vi.stubGlobal('location', { ...window.location, reload })
@@ -38,23 +31,42 @@ describe('LocaleSwitcher', () => {
     vi.unstubAllGlobals()
   })
 
+  // A single press toggles the language; the glyph shows the language in use.
+  it('shows the language in use and names the one a press moves to', () => {
+    const wrapper = mountSwitcher()
+    expect(wrapper.get('button').text()).toBe('中')
+    expect(wrapper.get('button').attributes('aria-label')).toBe('中文 → English')
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+
+    current.value = 'en'
+    const english = mountSwitcher()
+    expect(english.get('button').text()).toBe('EN')
+    expect(english.get('button').attributes('aria-label')).toBe('English → 中文')
+  })
+
   // 分组名称等内容由后端按请求语言返回，已加载的数据要靠整页刷新换成新语言
-  it('reloads the page after switching to another language', async () => {
+  it('switches to the other language and reloads the page in one press', async () => {
     const wrapper = mountSwitcher()
 
-    await choose(wrapper, 'English')
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
 
     expect(setLocale).toHaveBeenCalledWith('en')
     expect(reload).toHaveBeenCalledTimes(1)
     expect(setLocale.mock.invocationCallOrder[0]).toBeLessThan(reload.mock.invocationCallOrder[0])
   })
 
-  it('does nothing when the current language is chosen again', async () => {
+  it('ignores a second press while the switch is under way', async () => {
+    let resolve: () => void = () => {}
+    setLocale.mockImplementation(() => new Promise<void>((done) => { resolve = done }))
     const wrapper = mountSwitcher()
 
-    await choose(wrapper, '中文')
+    await wrapper.get('button').trigger('click')
+    await wrapper.get('button').trigger('click')
+    resolve()
+    await flushPromises()
 
-    expect(setLocale).not.toHaveBeenCalled()
-    expect(reload).not.toHaveBeenCalled()
+    expect(setLocale).toHaveBeenCalledTimes(1)
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })

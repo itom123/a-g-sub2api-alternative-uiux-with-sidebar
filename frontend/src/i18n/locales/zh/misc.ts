@@ -35,6 +35,9 @@ export default {
     noExpiry: '无到期时间',
     updatedAt: '更新于 {date}',
     independentQuotas: '每个订阅单独统计周额度。',
+    signalGo: '额度充足',
+    signalCaution: '额度偏紧',
+    signalStop: '额度已用完',
     cashBalance: '现金'
   },
 

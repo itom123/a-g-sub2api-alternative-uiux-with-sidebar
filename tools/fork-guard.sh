@@ -184,6 +184,12 @@ require_text frontend/src/components/brand/agMark.ts "AG STUDIO - LOGO / LOGO - 
 if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fail "the sign-in shows the AG mark without a repeated AG_> wordmark"; else ok "the sign-in shows the AG mark without a repeated AG_> wordmark"; fi
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
+require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
+require_text frontend/src/components/common/CurrencyMenu.vue "useHeaderPanel(container)" "the exchange rate is a hover panel hanging from the header"
+require_text frontend/src/components/common/SubscriptionProgressMini.vue 'class="ag-meter" data-size="sm"' "the plan panel draws each window on the design system's meter"
+require_text frontend/src/components/common/LocaleSwitcher.vue 'data-testid="locale-toggle"' "the language switches with one press, no dropdown"
+require_text frontend/src/styles/ag-system.css "Hover is a quiet wash inside the control's own box" "header hovers stay inside their control"
+if grep -qF 'transition-[margin]' frontend/src/components/layout/AppLayout.vue; then fail "the sidebar snaps open and shut, no animated main-column margin"; else ok "the sidebar snaps open and shut, no animated main-column margin"; fi
 
 # 15. Live figures and presence (docs/fork/CUSTOMIZATIONS.md, section 15).
 if [[ -f frontend/src/components/common/FlipText.vue ]]; then ok "present: frontend/src/components/common/FlipText.vue"; else fail "fork-owned file present: frontend/src/components/common/FlipText.vue"; fi
@@ -211,7 +217,7 @@ if grep -qF '<VersionBadge' frontend/src/components/layout/AppSidebar.vue; then 
 require_text frontend/src/composables/useFloatingPanel.ts "readViewportBounds(" "floating panels are placed inside the visual viewport, safe areas included"
 require_text frontend/src/components/common/Select.vue "useFloatingPanel(" "selects open inside the screen and scroll within it on short screens"
 require_text frontend/src/components/common/DateRangePicker.vue "useFloatingPanel(" "the date picker opens inside the screen from the tablet up"
-for view in frontend/src/views/admin/UsersView.vue frontend/src/views/admin/GroupsView.vue frontend/src/views/admin/SubscriptionsView.vue frontend/src/views/admin/UsageView.vue frontend/src/views/admin/AccountsView.vue frontend/src/views/user/KeysView.vue frontend/src/views/user/UsageView.vue frontend/src/components/common/AutoRefreshButton.vue frontend/src/components/common/LocaleSwitcher.vue; do
+for view in frontend/src/views/admin/UsersView.vue frontend/src/views/admin/GroupsView.vue frontend/src/views/admin/SubscriptionsView.vue frontend/src/views/admin/UsageView.vue frontend/src/views/admin/AccountsView.vue frontend/src/views/user/KeysView.vue frontend/src/views/user/UsageView.vue frontend/src/components/common/AutoRefreshButton.vue; do
 	require_text "$view" "<FloatingMenu" "$(basename "$view" .vue): its toolbar menu is a FloatingMenu, never an absolute panel the screen edge can cut"
 done
 clipped_menus=$(grep -rlE 'absolute right-0[^"]*[[:space:]]mt-[0-9][^"]*[[:space:]]w-48([[:space:]]|")' frontend/src/views frontend/src/components/common 2>/dev/null | tr '\n' ' ')

@@ -77,5 +77,12 @@ export function useGlitchClock(): Ref<GlitchFrame> {
   return frame
 }
 
+/** Run a burst now (the sidebar opening or closing), unless one is already running or motion is off. */
+export function glitchNow(): void {
+  if (users === 0 || quiet() || frame.value.phase !== 'rest') return
+  if (timer) clearTimeout(timer)
+  burst(0)
+}
+
 /** For tests and the GIF renderer: the burst's frames in order. */
 export const GLITCH_FRAMES = FRAMES

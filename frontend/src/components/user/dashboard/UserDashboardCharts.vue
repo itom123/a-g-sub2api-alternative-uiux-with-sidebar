@@ -156,7 +156,9 @@ const tableSummary = computed(() => `${formatNumberLocaleString(props.models.len
 .account-trend-legend button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
 /* On phones the four series toggles sit two by two, so no toggle ends a row alone. */
 @media (max-width: 639px) { .account-trend-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { position: relative; height: 240px; min-height: 240px; }
+/* The frame clips its canvas: Chart.js resizes on the next observer tick, so for a frame after the layout narrows (the
+   sidebar now snaps rather than sliding) the old, wider canvas would otherwise widen the page. */
+.account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { position: relative; height: 240px; min-height: 240px; overflow: clip; }
 .account-trend-canvas > canvas, :deep(.account-token-embedded .ag-token-canvas > canvas) { position: absolute; inset: 0; }
 .account-chart-empty { display: flex; height: 100%; align-items: center; justify-content: center; font-size: 14px; }
 .account-trend-readout { border-top: 1px solid var(--ag-rule); padding: 12px 24px; font-size: 12px; }

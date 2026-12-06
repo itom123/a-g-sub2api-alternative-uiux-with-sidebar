@@ -6,7 +6,7 @@
         type="button"
         @click="toggleMobileSidebar"
         class="ag-sidebar-toggle flex h-9 w-9 shrink-0 items-center justify-center"
-        :class="{ 'lg:hidden': !appStore.sidebarCollapsed }"
+        :class="{ 'lg:hidden': !appStore.sidebarCollapsed, 'ag-glitch-in': glitchingIn }"
         :aria-label="t('common.toggleMenu')"
         :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
         aria-controls="app-sidebar"
@@ -29,43 +29,43 @@
         </p>
       </div>
 
-      <!-- Right: Search + Announcements + Docs + Currency + Language + Subscriptions + Balance + User -->
+      <!-- Right: the tools in one tight cluster (palette, notices, docs, language, rate), a rule, then the account
+           readouts (plan, cash) and the account. Every panel hangs from the header's bottom rule (useHeaderPanel). -->
       <div class="ag-header-actions flex min-w-0 items-center justify-end">
-        <!-- Command palette (Ctrl/⌘ K); phones navigate through the drawer -->
-        <button
-          type="button"
-          class="ag-header-action hidden sm:inline-flex"
-          :aria-label="t('nav.palette.open')"
-          :title="`${t('nav.palette.open')} (${shortcutLabel})`"
-          aria-haspopup="dialog"
-          data-testid="palette-trigger"
-          @click="openPalette"
-        >
-          <Icon name="search" size="sm" />
-          <span class="hidden 2xl:inline">{{ t('nav.palette.open') }}</span>
-          <kbd class="ag-kbd hidden xl:inline">{{ shortcutLabel }}</kbd>
-        </button>
+        <div class="ag-header-tools">
+          <!-- Command palette (Ctrl/⌘ K); phones navigate through the drawer -->
+          <button
+            type="button"
+            class="ag-header-action hidden sm:inline-flex"
+            :aria-label="t('nav.palette.open')"
+            :title="`${t('nav.palette.open')} (${shortcutLabel})`"
+            aria-haspopup="dialog"
+            data-testid="palette-trigger"
+            @click="openPalette"
+          >
+            <Icon name="search" size="sm" />
+            <span class="hidden 2xl:inline">{{ t('nav.palette.open') }}</span>
+            <kbd class="ag-kbd hidden xl:inline">{{ shortcutLabel }}</kbd>
+          </button>
 
-        <!-- Announcement Bell -->
-        <div v-if="user" class="hidden xl:block"><AnnouncementBell class="ag-header-menu ag-header-menu-icon" /></div>
+          <div v-if="user" class="hidden xl:block"><AnnouncementBell class="ag-header-menu ag-header-menu-icon" /></div>
 
-        <!-- Docs Link -->
-        <a
-          v-if="docUrl"
-          :href="docUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="ag-header-action hidden xl:inline-flex"
-          :aria-label="t('nav.docs')"
-          :title="t('nav.docs')"
-        >
-          <Icon name="book" size="sm" />
-          <span class="hidden 2xl:inline">{{ t('nav.docs') }}</span>
-        </a>
+          <a
+            v-if="docUrl"
+            :href="docUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="ag-header-action hidden xl:inline-flex"
+            :aria-label="t('nav.docs')"
+            :title="t('nav.docs')"
+          >
+            <Icon name="book" size="sm" />
+            <span class="hidden 2xl:inline">{{ t('nav.docs') }}</span>
+          </a>
 
-        <!-- Language Switcher -->
-        <div class="hidden xl:block"><CurrencyMenu /></div>
-        <div class="hidden xl:block"><LocaleSwitcher class="ag-header-menu" /></div>
+          <div class="hidden xl:block"><LocaleSwitcher /></div>
+          <div class="hidden xl:block"><CurrencyMenu /></div>
+        </div>
 
         <!-- One rule parts the tools from the account readouts (no boxes; ag-system.css §4). -->
         <span v-if="user" class="ag-header-divider hidden sm:block" aria-hidden="true"></span>
@@ -73,134 +73,117 @@
         <!-- Subscription Progress (for users with active subscriptions; not mounted at all when the feature is off) -->
         <SubscriptionProgressMini v-if="user && subscriptionFeatureEnabled" />
 
-        <!-- Balance Display -->
-        <!-- A two-line readout like the plan beside it: caption over figure, no frame. -->
+        <!-- Cash: a two-line readout like the plan beside it, with available / frozen / total in a hanging panel. -->
         <div
           v-if="user"
-          class="ag-header-cash ag-header-readout group relative"
+          ref="cashRef"
+          class="ag-header-cash"
           data-testid="header-cash-balance"
+          @mouseenter="cashPanel.enter"
+          @mouseleave="cashPanel.leave"
         >
-          <span class="ag-header-readout-caption">
-            {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden sm:inline"> · {{ balanceFrozenLabel }}</span>
-          </span>
-          <span class="ag-header-readout-value ag-header-cash-value">{{ formatHeaderMoney(availableBalance) }}</span>
-          <div
-            class="pointer-events-none absolute right-0 top-full mt-2 hidden w-56 rounded-lg border border-gray-200 bg-white p-3 text-xs shadow-lg group-hover:block dark:border-dark-700 dark:bg-dark-800"
+          <button
+            type="button"
+            class="ag-header-readout"
+            :aria-expanded="cashPanel.open.value"
+            aria-controls="header-cash-panel"
+            @click="cashPanel.toggle"
           >
-            <div class="flex items-center justify-between">
-              <span class="text-gray-500 dark:text-dark-400">{{ balanceAvailableText }}</span>
-              <span class="font-medium text-gray-900 dark:text-white">{{ formatHeaderMoney(availableBalance) }}</span>
-            </div>
-            <div class="mt-2 flex items-center justify-between">
-              <span class="text-gray-500 dark:text-dark-400">{{ balanceFrozenText }}</span>
-              <span class="font-medium text-amber-700 dark:text-amber-200">{{ formatHeaderMoney(frozenBalance) }}</span>
-            </div>
-            <div class="mt-2 border-t border-gray-100 pt-2 dark:border-dark-700">
-              <div class="flex items-center justify-between">
-                <span class="text-gray-500 dark:text-dark-400">{{ balanceTotalText }}</span>
-                <span class="font-semibold text-gray-900 dark:text-white">{{ formatHeaderMoney(totalBalance) }}</span>
-              </div>
-            </div>
+            <span class="ag-header-readout-caption">
+              {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden sm:inline"> · {{ balanceFrozenLabel }}</span>
+            </span>
+            <span class="ag-header-readout-value ag-header-cash-value">{{ formatHeaderMoney(availableBalance) }}</span>
+          </button>
+          <div
+            v-if="cashPanel.open.value"
+            id="header-cash-panel"
+            class="ag-hang-panel"
+            :style="[cashPanel.style.value, { '--ag-hang-width': '16rem' }]"
+            role="dialog"
+            :aria-label="t('subscriptionProgress.cashBalance')"
+          >
+            <p class="ag-hang-head"><span><span class="ag-hang-prompt" aria-hidden="true">&gt;</span>{{ t('subscriptionProgress.cashBalance') }}</span></p>
+            <dl class="ag-hang-rows">
+              <div><dt>{{ balanceAvailableText }}</dt><dd>{{ formatHeaderMoney(availableBalance) }}</dd></div>
+              <div><dt>{{ balanceFrozenText }}</dt><dd :class="{ 'ag-hang-frozen': frozenBalance > 0 }">{{ formatHeaderMoney(frozenBalance) }}</dd></div>
+              <div data-total="true"><dt>{{ balanceTotalText }}</dt><dd data-strong="true">{{ formatHeaderMoney(totalBalance) }}</dd></div>
+            </dl>
+            <router-link to="/dashboard" class="ag-hang-foot" @click="cashPanel.close()"><Icon name="arrowRight" size="sm" aria-hidden="true" />{{ t('dashboard.title') }}</router-link>
           </div>
         </div>
 
-        <!-- User Dropdown -->
+        <!-- Account: a square ink tile with the initials; its menu hangs from the header like the other panels. -->
         <div v-if="user" class="relative shrink-0" ref="dropdownRef">
           <button
-            @click="toggleDropdown"
-            class="ag-header-control flex items-center gap-2 rounded-xl p-1.5 transition-colors hover:bg-gray-100 dark:hover:bg-dark-800"
+            @click="accountPanel.toggle"
+            class="ag-header-control ag-header-account"
             :aria-label="t('common.userMenu')"
-            :aria-expanded="dropdownOpen"
+            :aria-expanded="accountPanel.open.value"
+            aria-haspopup="menu"
           >
-            <div class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 text-sm font-medium text-white shadow-sm">
-              <img
-                v-if="avatarUrl"
-                :src="avatarUrl"
-                :alt="displayName"
-                class="h-full w-full object-cover"
-              >
+            <span class="ag-avatar-tile">
+              <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName">
               <span v-else>{{ userInitials }}</span>
-            </div>
-            <div class="hidden max-w-28 text-left 2xl:block">
-              <div class="truncate text-sm font-medium text-gray-900 dark:text-white" :title="displayName">
-                {{ displayName }}
-              </div>
-              <div class="text-xs text-gray-500 dark:text-dark-400">
-                {{ t('admin.users.roles.' + user.role) }}
-              </div>
-            </div>
-            <Icon name="chevronDown" size="sm" class="hidden text-gray-400 2xl:block" />
+            </span>
+            <span class="hidden max-w-28 text-left 2xl:block">
+              <span class="block truncate text-sm font-semibold" :title="displayName">{{ displayName }}</span>
+              <span class="ag-header-account-role block text-xs">{{ t('admin.users.roles.' + user.role) }}</span>
+            </span>
           </button>
 
-          <!-- Dropdown Menu -->
-          <transition name="dropdown">
-            <div v-if="dropdownOpen" class="dropdown right-0 mt-2 w-56">
-              <!-- User Info -->
-              <div class="border-b border-gray-100 px-4 py-3 dark:border-dark-700">
-                <div class="text-sm font-medium text-gray-900 dark:text-white">
-                  {{ displayName }}
-                </div>
-                <div class="text-xs text-gray-500 dark:text-dark-400">{{ user.email }}</div>
-              </div>
+          <div
+            v-if="accountPanel.open.value"
+            class="ag-hang-panel ag-hang-menu"
+            data-flush="true"
+            :style="[accountPanel.style.value, { '--ag-hang-width': '16rem' }]"
+          >
+            <div class="ag-hang-menu-user">
+              <div class="truncate text-sm font-semibold">{{ displayName }}</div>
+              <div class="ag-header-account-role truncate text-xs">{{ user.email }}</div>
+            </div>
 
-              <!-- Balance (mobile only) -->
-              <div class="border-b border-gray-100 px-4 py-2 dark:border-dark-700 sm:hidden">
-                <div class="text-xs text-gray-500 dark:text-dark-400">
-                  {{ t('subscriptionProgress.cashBalance') }}
-                </div>
-                <div class="text-sm font-semibold text-primary-600 dark:text-primary-400">
-                  {{ formatHeaderMoney(availableBalance) }}
-                </div>
-                <div v-if="frozenBalance > 0" class="mt-1 text-xs text-amber-600 dark:text-amber-300">
-                  {{ balanceFrozenText }} {{ formatHeaderMoney(frozenBalance) }}
-                </div>
-              </div>
+            <!-- Cash (phones only: the readout is narrow there) -->
+            <div class="ag-hang-menu-user sm:hidden">
+              <div class="ag-header-account-role text-xs">{{ t('subscriptionProgress.cashBalance') }}</div>
+              <div class="text-sm font-semibold">{{ formatHeaderMoney(availableBalance) }}</div>
+              <div v-if="frozenBalance > 0" class="ag-hang-frozen mt-1 text-xs">{{ balanceFrozenText }} {{ formatHeaderMoney(frozenBalance) }}</div>
+            </div>
 
-              <div class="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-2 xl:hidden dark:border-dark-700">
-                <CurrencyMenu />
-                <LocaleSwitcher />
-                <AnnouncementBell />
-              </div>
-              <div class="py-1">
-                <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="dropdown-item xl:hidden" @click="closeDropdown">
-                  <Icon name="book" size="sm" />{{ t('nav.docs') }}
-                </a>
-                <router-link to="/profile" @click="closeDropdown" class="dropdown-item">
-                  <Icon name="userCircle" size="sm" />
-                  {{ t('nav.profile') }}
-                </router-link>
+            <div class="ag-hang-menu-tools xl:hidden">
+              <LocaleSwitcher />
+              <CurrencyMenu />
+              <AnnouncementBell />
+            </div>
+            <div class="ag-hang-menu-section">
+              <a v-if="docUrl" :href="docUrl" target="_blank" rel="noopener noreferrer" class="dropdown-item xl:hidden" @click="closeDropdown">
+                <Icon name="book" size="sm" />{{ t('nav.docs') }}
+              </a>
+              <router-link to="/profile" @click="closeDropdown" class="dropdown-item">
+                <Icon name="userCircle" size="sm" />
+                {{ t('nav.profile') }}
+              </router-link>
+              <router-link to="/keys" @click="closeDropdown" class="dropdown-item">
+                <Icon name="key" size="sm" />
+                {{ t('nav.apiKeys') }}
+              </router-link>
+            </div>
 
-                <router-link to="/keys" @click="closeDropdown" class="dropdown-item">
-                  <Icon name="key" size="sm" />
-                  {{ t('nav.apiKeys') }}
-                </router-link>
-              </div>
-
-              <!-- Contact Support (only show if configured) -->
-              <div
-                v-if="contactInfo"
-                class="border-t border-gray-100 px-4 py-2.5 dark:border-dark-700"
-              >
-                <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-                  <Icon name="chat" size="compact" class="flex-shrink-0" />
-                  <span>{{ t('common.contactSupport') }}:</span>
-                  <span class="font-medium text-gray-700 dark:text-gray-300">{{
-                    contactInfo
-                  }}</span>
-                </div>
-              </div>
-
-              <div class="border-t border-gray-100 py-1 dark:border-dark-700">
-                <button
-                  @click="handleLogout"
-                  class="dropdown-item w-full text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
-                >
-                  <Icon name="login" size="sm" />
-                  {{ t('nav.logout') }}
-                </button>
+            <!-- Contact Support (only show if configured) -->
+            <div v-if="contactInfo" class="ag-hang-menu-user">
+              <div class="flex items-center gap-2 text-xs">
+                <Icon name="chat" size="compact" class="flex-shrink-0" />
+                <span class="ag-header-account-role">{{ t('common.contactSupport') }}:</span>
+                <span class="font-medium">{{ contactInfo }}</span>
               </div>
             </div>
-          </transition>
+
+            <div class="ag-hang-menu-section">
+              <button @click="handleLogout" class="dropdown-item" data-tone="crit">
+                <Icon name="login" size="sm" />
+                {{ t('nav.logout') }}
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -212,7 +195,8 @@ import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import { useMediaQuery } from '@vueuse/core'
 import { formatCny } from '@/utils/currency'
 
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount, watch } from 'vue'
+import { glitchNow } from '@/components/brand/glitchClock'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAppStore, useAuthStore } from '@/stores'
@@ -228,6 +212,7 @@ import { resolveRouteMetaKeys } from '@/router/title'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { SECTIONS, sectionForPath } from '@/navigation/zones'
 import { openPalette } from '@/navigation/palette'
+import { useHeaderPanel } from '@/composables/useHeaderPanel'
 
 const router = useRouter()
 const route = useRoute()
@@ -238,8 +223,10 @@ const adminSettingsStore = useAdminSettingsStore()
 
 const user = computed(() => authStore.user)
 const isDesktop = useMediaQuery('(min-width: 1024px)')
-const dropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
+const cashRef = ref<HTMLElement | null>(null)
+const accountPanel = useHeaderPanel(dropdownRef)
+const cashPanel = useHeaderPanel(cashRef)
 const contactInfo = computed(() => appStore.contactInfo)
 const docUrl = computed(() => sanitizeUrl(appStore.docUrl))
 const avatarUrl = computed(() => user.value?.avatar_url?.trim() || '')
@@ -311,17 +298,24 @@ const pageDescription = computed(() => {
   return (route.meta.description as string) || ''
 })
 
+// Closing the sidebar: the mark appears here in its place and tears in with the glitch (the open case is AppSidebar's).
+const glitchingIn = ref(false)
+let glitchTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => appStore.sidebarCollapsed, (collapsed) => {
+  if (!collapsed || !isDesktop.value) return
+  glitchingIn.value = true
+  glitchNow()
+  if (glitchTimer) clearTimeout(glitchTimer)
+  glitchTimer = setTimeout(() => { glitchingIn.value = false }, 360)
+})
+
 function toggleMobileSidebar() {
   if (isDesktop.value) appStore.toggleSidebar()
   else appStore.toggleMobileSidebar()
 }
 
-function toggleDropdown() {
-  dropdownOpen.value = !dropdownOpen.value
-}
-
 function closeDropdown() {
-  dropdownOpen.value = false
+  accountPanel.close()
 }
 
 async function handleLogout() {
@@ -340,36 +334,18 @@ function formatHeaderMoney(value: number) {
   return converted === '-' ? `$${value.toFixed(2)}` : converted
 }
 
-function handleClickOutside(event: MouseEvent) {
-  if (dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
-    closeDropdown()
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-})
-
 onBeforeUnmount(() => {
-  document.removeEventListener('click', handleClickOutside)
+  if (glitchTimer) clearTimeout(glitchTimer)
 })
 </script>
 
 <style scoped>
 .ag-header-actions { max-width: calc(100% - 3rem); }
 .ag-header-cash-value { overflow-wrap: anywhere; }
+.ag-header-account-role { color: color-mix(in srgb, currentColor 72%, transparent) !important; }
+.ag-hang-frozen { color: var(--ag-warn-ink, currentColor) !important; }
 @media (max-width: 639px) {
   .ag-header-actions { gap: 0.25rem; }
   .ag-header-cash { max-width: 7rem; line-height: 1.3; }
-}
-.dropdown-enter-active,
-.dropdown-leave-active {
-  transition: all 0.2s ease;
-}
-
-.dropdown-enter-from,
-.dropdown-leave-to {
-  opacity: 0;
-  transform: scale(0.95) translateY(-4px);
 }
 </style>

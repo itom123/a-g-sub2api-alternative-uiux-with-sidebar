@@ -6,7 +6,8 @@
     class="sidebar w-64"
     :class="[
       { 'ag-sidebar-hidden': appStore.sidebarCollapsed },
-      { '-translate-x-full lg:translate-x-0': !mobileOpen }
+      { '-translate-x-full lg:translate-x-0': !mobileOpen },
+      { 'ag-glitch-in': glitchingIn }
     ]"
   >
     <!-- Logo/Brand -->
@@ -158,6 +159,7 @@
 <script setup lang="ts">
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import GlitchText from '@/components/brand/GlitchText.vue'
+import { glitchNow } from '@/components/brand/glitchClock'
 import { useModalScrollLock } from '@/composables/useModalScrollLock'
 import { useDark, useMediaQuery } from '@vueuse/core'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
@@ -669,6 +671,20 @@ onBeforeUnmount(() => {
   }
 })
 useModalScrollLock(mobileOpen)
+// Opening the sidebar from the AG mark: the layout changes in one step (no per-frame margin animation, which made every
+// chart relayout and dropped frames) and the sidebar tears in with the mark's glitch (owner, 6 December 2026). Only a
+// toggle animates; a page change remounts the sidebar without it.
+const glitchingIn = ref(false)
+let glitchTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => appStore.sidebarCollapsed, (collapsed) => {
+  if (collapsed) return
+  glitchingIn.value = true
+  glitchNow()
+  if (glitchTimer) clearTimeout(glitchTimer)
+  glitchTimer = setTimeout(() => { glitchingIn.value = false }, 360)
+})
+onBeforeUnmount(() => { if (glitchTimer) clearTimeout(glitchTimer) })
+
 watch(isDesktop, (desktop) => {
   if (desktop) closeMobile()
 })
