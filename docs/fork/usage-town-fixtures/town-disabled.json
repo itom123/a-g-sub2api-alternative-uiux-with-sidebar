@@ -1,0 +1,25 @@
+{
+  "enabled": false,
+  "ready": false,
+  "catchingUp": false,
+  "progress": 0,
+  "points": 0,
+  "pointsToday": 0,
+  "provisions": {
+    "daysLeft": 0,
+    "famineDays": 0,
+    "granary": 0,
+    "granaryCap": 0,
+    "upkeepPerDay": 0,
+    "aid": 0,
+    "vitality": 0,
+    "sustainableShare": 0,
+    "treasury": 0,
+    "spent30": 0
+  },
+  "version": 0,
+  "picture": false,
+  "journal": [],
+  "credit": "Town drawn and simulated with Inkline Town, Copyright 2026 Sandro Maglione (https://typeonce.games), Apache License 2.0.",
+  "neighbours": null
+}
