@@ -186,9 +186,15 @@ export interface OpenClawAdminInstance extends OpenClawInstance {
   billing_group: string
   billing_rate: number
   api_key_status: string
-  /** Models the workspace offers: its billing group's live model allowlist. */
+  /** Models the workspace offers: its billing group's allowlist, narrowed when an admin chose its models. */
   allowed_models: string[]
   default_model: string
+  /** Every model the billing group lets a workspace offer (what the admin toggles choose from). */
+  available_models?: string[]
+  /** The billing group's own default, used when the workspace has no choice of its own. */
+  group_default_model?: string
+  /** True when an administrator chose this workspace's models or default. */
+  models_customized?: boolean
   /**
    * `group` when the group's allowlist chose the models, `defaults` when it allows every model,
    * `fallback` when the allowlist names no model a workspace can offer (built-in list used).
@@ -324,6 +330,18 @@ export async function listAdminOpenClawInstances(): Promise<OpenClawAdminInstanc
 
 export async function deleteAdminOpenClawInstance(id: number): Promise<OpenClawInstance> {
   const { data } = await apiClient.delete<OpenClawInstance>(`/admin/openclaw/instances/${id}`)
+  return data
+}
+
+/** Choose which of the group's models a workspace offers, and its default; applied to the workspace at once. */
+export async function setAdminOpenClawInstanceModels(id: number, models: string[], defaultModel: string): Promise<OpenClawInstance> {
+  const { data } = await apiClient.put<OpenClawInstance>(`/admin/openclaw/instances/${id}/models`, { models, default_model: defaultModel })
+  return data
+}
+
+/** Return a workspace to its billing group's models and default; applied to the workspace at once. */
+export async function clearAdminOpenClawInstanceModels(id: number): Promise<OpenClawInstance> {
+  const { data } = await apiClient.delete<OpenClawInstance>(`/admin/openclaw/instances/${id}/models`)
   return data
 }
 

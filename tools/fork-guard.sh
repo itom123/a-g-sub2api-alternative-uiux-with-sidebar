@@ -137,7 +137,90 @@ require_text frontend/src/utils/chartTheme.ts "title: { ...cartesian.title, disp
 require_text frontend/e2e/audit.ts "glyphContrast(page)" "every audited route fails on a glyph that vanishes into what is behind it"
 require_text frontend/e2e/highlight-contrast.spec.ts "hoverEveryControl" "hovered and opened controls keep their arrows, icons and text"
 require_text frontend/src/styles/ag-system.css "ag-meter-tick[data-over='fill']" "a meter tick over the fill takes the paper colour"
-require_text frontend/src/components/common/RefreshButton.vue "ag-refresh-fuse" "one refresh button: a word, no frame, and a line that runs down to the next refresh"
+if grep -qF 'ag-refresh-word' frontend/src/components/common/RefreshButton.vue; then fail "the refresh button is the icon alone, no word beside it (owner, 6 December)"; else ok "the refresh button is the icon alone, no word beside it"; fi
+require_text frontend/src/utils/iconOnlyButtons.ts "markRefreshButtons(root)" "upstream refresh buttons are drawn as the icon alone"
+if grep -qF 'ag-refresh-fuse' frontend/src/components/common/RefreshButton.vue frontend/src/styles/ag-system.css; then fail "nothing is drawn under the refresh word (owner, 6 December: the countdown line ended as a black dot)"; else ok "nothing is drawn under the refresh word"; fi
+require_text frontend/src/components/icons/iconPaths.ts "refresh: 'M18.5 12A6.5 6.5 0 1 1 16.6 7.4" "the refresh icon is one open circle with an arrowhead, site-wide (owner, 6 December)"
+require_text frontend/src/components/charts/GroupDistributionChart.vue "data-testid=\"group-share-bars\"" "group distribution on the usage pages: framed share bars over a full-width table, never a scroll box"
+require_text frontend/src/styles/ag-system.css "--ag-series-2-line: #c97704" "orange pattern lines take the darker step on white (3:1 as a line)"
+require_text frontend/src/components/layout/TablePageLayout.vue "useToolbarFit(" "every list page's toolbar fits itself onto one line before it ever wraps"
+require_text frontend/e2e/toolbar-fit.spec.ts "toHaveLength(1)" "the browser checks hold list toolbars to one line at 1280px and filled rows on a phone"
+for view in frontend/src/views/admin/ProxiesView.vue frontend/src/views/admin/AnnouncementsView.vue frontend/src/views/admin/PromoCodesView.vue frontend/src/views/admin/RedeemView.vue; do
+	require_text "$view" "ag-table-actions" "$(basename "$view" .vue): when its toolbar must wrap, the actions lead and every row is filled"
+done
+require_text frontend/src/components/common/SubscriptionQuotaProgress.vue "var(--ag-series-1" "the weekly quota bar is the design meter: reading colour, orange from 80%, coral when spent"
+require_text frontend/src/components/admin/subscription/SubscriptionUsageCell.vue "hide-label" "the admin usage cell reads amount and share, then the bar, then the reset, from the column edge"
+require_text frontend/src/views/admin/SubscriptionsView.vue "flex h-8 w-8 shrink-0" "a long address never squeezes the subscriber's initial"
+require_text frontend/src/components/layout/AppSidebar.vue "extensionAccessCache" "a page change never flashes the sidebar's extension entries (申请使用 …) or hides 用量小镇"
+require_text frontend/src/components/common/NavigationProgress.vue "navigation-progress-run" "route changes show a thin top line, never a full-screen paper sheet"
+if grep -qE 'position: fixed' frontend/src/components/common/PageLoading.vue; then fail "a page loading its data never covers the screen with paper (owner, 6 December)"; else ok "a page loading its data shows its spinner in the content area"; fi
+require_text frontend/index.html "ag-boot-shell" "a reload keeps the theme and the app's frame before the app loads"
+require_text frontend/index.html 'nonce="__CSP_NONCE_VALUE__"' "the boot script carries the CSP nonce placeholder the server fills in"
+require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "data-testid=\"platform-share\"" "each platform row shows its share of spend beside its name"
+require_text frontend/src/components/town/TownCard.vue "town-card-journal" "the town card shows the newest lines of 镇志"
+require_text frontend/src/components/account/UsageProgressBar.vue ':data-tone="tone"' "upstream account usage windows fill teal, orange or coral by their thresholds, so the ones needing action stand out"
+require_text frontend/src/styles/ag-system.css ".ag-usage-meter[data-tone='crit'] > span" "usage meters take the signal colours, never plain ink"
+require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-composite-routes"' "composite groups keep their 路由 action, last in the row so the shared five stay aligned"
+require_text frontend/src/views/admin/GroupsView.vue 'class="ag-group-action' "group actions are one row of labelled icon buttons"
+require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-subscription-details"' "a subscription group's weekly allowance shows in its chip's hover, not inline"
+require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-platform"' "group platform and billing are bare icons named by their tooltip"
+require_text frontend/src/views/admin/GroupsView.vue ':data-tone="accountTone(row)"' "group accounts read available/total in the state's colour"
+require_text frontend/src/views/admin/GroupsView.vue ":name=\"value ? 'lock' : 'lockOpen'\"" "group visibility is a padlock, locked for 专属 and open for 公开"
+require_text frontend/src/views/admin/GroupsView.vue '<SignalIcon :aspect=' "group status is a pure status form, not a badge"
+require_text frontend/src/components/common/SignalIcon.vue 'd="M3.707 14.293L14.293 3.707"' "a stopped status is struck through inside its outline, so it reads without colour and never pokes past its corners"
+require_text frontend/src/styles/ag-system.css "min-width: max-content;" "a switch keeps its own width and never draws over the text beside it"
+require_text frontend/src/styles/ag-system.css "(:has() cannot nest, so the row is" "setting rows put title and switch on one line and the hint underneath"
+require_text frontend/src/navigation/zones.ts "{ prefix: '/dashboard', section: 'usage', exact: true }" "用量与余额 sits in the purple 用量 section"
+require_text frontend/src/components/user/dashboard/core/runwayModel.ts "export function runwayModel(" "the balance runway is measured against the user's own wallet and pace"
+require_text frontend/src/components/user/dashboard/core/UserDashboardRunway.vue '<SpendPulse data-testid="runway-pulse"' "the wallet breathes with how fast it is being spent"
+
+# 18. The glitching AG mark, the terminal sign-in and terminal notifications (docs/fork/CUSTOMIZATIONS.md, section 18).
+if [[ -f frontend/src/components/brand/AgGlitchMark.vue ]]; then ok "present: frontend/src/components/brand/AgGlitchMark.vue"; else fail "fork-owned file present: frontend/src/components/brand/AgGlitchMark.vue"; fi
+require_text frontend/src/components/layout/AppSidebar.vue '<AgGlitchMark :size="36"' "the sidebar shows the glitching AG mark"
+require_text frontend/src/components/layout/AppSidebar.vue '<GlitchText :text="siteName" />' "the sidebar wordmark glitches with the mark"
+require_text frontend/src/components/layout/AuthLayout.vue 'class="ag-auth-terminal"' "auth pages are the terminal and paper layout"
+require_text frontend/src/components/common/Toast.vue "const TAGS: Record<string, string> = { success: '[ok]', error: '[x]', warning: '[!]', info: '[i]' }" "notifications are terminal strips with ASCII tags"
+for gif in frontend/public/ag-glitch.gif frontend/public/ag-glitch-dark.gif; do if [[ -f "$gif" ]]; then ok "present: $gif"; else fail "the animated AG mark GIF is present ($gif)"; fi; done
+require_text frontend/src/components/brand/agMark.ts "AG STUDIO - LOGO / LOGO - 图形" "the mark is the owner's AG STUDIO master, glyphs only"
+if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fail "the sign-in shows the AG mark without a repeated AG_> wordmark"; else ok "the sign-in shows the AG mark without a repeated AG_> wordmark"; fi
+require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
+require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
+require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
+# 20. One monospace face everywhere (docs/fork/CUSTOMIZATIONS.md, section 20).
+require_text frontend/src/styles/goblin.css "--ag-font: 'JetBrains Mono'," "the interface face is JetBrains Mono everywhere"
+for font in frontend/public/fonts/jetbrains-mono-latin.woff2 frontend/public/fonts/jetbrains-mono-latin-ext.woff2 frontend/public/fonts/JetBrainsMono-LICENSE.txt; do if [[ -f "$font" ]]; then ok "present: $font"; else fail "the self-hosted monospace face is present ($font)"; fi; done
+require_text frontend/src/utils/iconOnlyButtons.ts "fitSegmentedControls(root)" "segmented controls lay out on columns of their widest label"
+if awk '/:root body :is\(.ag-segmented, .tabs\) > :is\(button, a\):not\(#ag\) \{/,/^\}/' frontend/src/styles/ag-system.css | grep -q "white-space: nowrap"; then ok "a segmented label never wraps"; else fail "a segmented label never wraps (owner, 6 December: THIS MONTH on two lines)"; fi
+require_text frontend/src/styles/ag-system.css "clamp(var(--ag-lead-figure), 61.8cqh, 78px)" "the live figures beside the balance keep content to row on the golden section"
+# 19. The home page IP check and the non-public registration notice (docs/fork/CUSTOMIZATIONS.md, section 19).
+require_text backend/internal/server/router.go "routes.RegisterIPCheckRoutes(v1, redisClient, panelRateLimiter)" "the IP check endpoint is registered"
+require_text backend/internal/ipcheck/check.go "StateUnverified = \"unverified\"" "an IP check that could not be asked is unverified, never clean"
+require_text frontend/src/components/goblin/GoblinLanding.vue "<IpCheckTerminal />" "the landing page offers the IP check"
+require_text frontend/src/views/HomeView.vue "<GoblinLanding v-else />" "the public home is one page, the IP check, whatever the compact-home setting says"
+if grep -qE "ArcadeGame|model-plaza|CurrencyMenu|docUrl|doc_url" frontend/src/components/goblin/GoblinLanding.vue frontend/src/views/HomeView.vue; then fail "the public home shows nothing about the business (owner, 6 December)"; else ok "the public home shows nothing about the business"; fi
+require_text backend/internal/server/middleware/logger.go 'if path == "/api/v1/ip-check" {' "the IP check leaves no access-log line"
+require_text frontend/src/api/ipCheck.ts "credentials: 'omit'" "the IP check is never tied to an account"
+if grep -qE "cacheTTL|cache map" backend/internal/ipcheck/check.go; then fail "the IP check keeps no results"; else ok "the IP check keeps no results"; fi
+require_text frontend/src/views/auth/RegisterView.vue 'data-testid="register-private-notice"' "registration states that AG_> is not open to the public"
+require_text frontend/src/views/auth/RegisterView.vue "if (!requirePrivateAck()) return" "no sign-up starts before the non-public confirmation"
+for logo in frontend/public/logo.svg assets/logo.svg; do if grep -qF "M58 356L96 164H224" "$logo"; then fail "$logo is the owner's AG STUDIO mark, not the old blocky AG"; else ok "$logo is the owner's AG STUDIO mark, not the old blocky AG"; fi; done
+require_text frontend/src/components/common/CurrencyMenu.vue "useHeaderPanel(container)" "the exchange rate is a hover panel hanging from the header"
+require_text frontend/src/components/common/SubscriptionProgressMini.vue 'class="ag-meter" data-size="sm"' "the plan panel draws each window on the design system's meter"
+require_text frontend/src/components/common/LocaleSwitcher.vue 'data-testid="locale-toggle"' "the language switches with one press, no dropdown"
+if grep -qF 'transition-[margin]' frontend/src/components/layout/AppLayout.vue; then fail "the sidebar snaps open and shut, no animated main-column margin"; else ok "the sidebar snaps open and shut, no animated main-column margin"; fi
+
+# 15. Live figures and presence (docs/fork/CUSTOMIZATIONS.md, section 15).
+if [[ -f frontend/src/components/common/GlitchValue.vue ]]; then ok "present: frontend/src/components/common/GlitchValue.vue"; else fail "fork-owned file present: frontend/src/components/common/GlitchValue.vue"; fi
+if [[ -e frontend/src/components/common/FlipText.vue ]]; then fail "figures glitch instead of flipping (owner, 6 December: the split-flap moved text up and down)"; else ok "figures glitch instead of flipping"; fi
+require_text frontend/src/views/admin/DashboardView.vue '<GlitchValue :value="stats.today_requests" />' "dashboard figures change in place with the AG glitch"
+require_text frontend/src/styles/ag-system.css "filter: var(--ag-halo);" "header controls hover with a halo along their edges, never a box"
+require_text frontend/src/views/admin/DashboardView.vue 'data-testid="dashboard-auto-refresh"' "the dashboard keeps itself current in the background behind a quiet clock"
+require_text frontend/src/views/user/DashboardView.vue "const firstLoad = !snapshot.value" "a customer dashboard refresh keeps every section on screen"
+require_text frontend/src/composables/useLiveChartMotion.ts "export function useLiveChartMotion(" "charts move to new data instead of redrawing"
+require_text frontend/src/components/admin/dashboard/AdminUserTrendPanel.vue 'data-testid="dashboard-user-live-marker"' "users calling now breathe at the end of their lines"
+require_text frontend/src/views/admin/UsersView.vue 'data-testid="user-live"' "the users list marks who is using AG_> now"
+require_text backend/internal/server/routes/admin.go 'dashboard.GET("/active-users", h.Admin.Dashboard.GetActiveUsers)' "the controller lists users with a call in the last five minutes"
+require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-region-readout"' "a town's details show under the county map, never over its seals"
 require_text frontend/src/views/user/DashboardView.vue "<RefreshButton" "the account page refreshes through the shared button"
 require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue "<RefreshButton" "the ops toolbar refreshes through the shared button"
 require_text frontend/src/views/admin/DashboardView.vue "<RefreshButton" "the admin chart toolbar refreshes through the shared button"
@@ -154,7 +237,7 @@ if grep -qF '<VersionBadge' frontend/src/components/layout/AppSidebar.vue; then 
 require_text frontend/src/composables/useFloatingPanel.ts "readViewportBounds(" "floating panels are placed inside the visual viewport, safe areas included"
 require_text frontend/src/components/common/Select.vue "useFloatingPanel(" "selects open inside the screen and scroll within it on short screens"
 require_text frontend/src/components/common/DateRangePicker.vue "useFloatingPanel(" "the date picker opens inside the screen from the tablet up"
-for view in frontend/src/views/admin/UsersView.vue frontend/src/views/admin/GroupsView.vue frontend/src/views/admin/SubscriptionsView.vue frontend/src/views/admin/UsageView.vue frontend/src/views/admin/AccountsView.vue frontend/src/views/user/KeysView.vue frontend/src/views/user/UsageView.vue frontend/src/components/common/AutoRefreshButton.vue frontend/src/components/common/LocaleSwitcher.vue; do
+for view in frontend/src/views/admin/UsersView.vue frontend/src/views/admin/GroupsView.vue frontend/src/views/admin/SubscriptionsView.vue frontend/src/views/admin/UsageView.vue frontend/src/views/admin/AccountsView.vue frontend/src/views/user/KeysView.vue frontend/src/views/user/UsageView.vue frontend/src/components/common/AutoRefreshButton.vue; do
 	require_text "$view" "<FloatingMenu" "$(basename "$view" .vue): its toolbar menu is a FloatingMenu, never an absolute panel the screen edge can cut"
 done
 clipped_menus=$(grep -rlE 'absolute right-0[^"]*[[:space:]]mt-[0-9][^"]*[[:space:]]w-48([[:space:]]|")' frontend/src/views frontend/src/components/common 2>/dev/null | tr '\n' ' ')
@@ -212,7 +295,13 @@ if [[ -f backend/internal/service/openclaw_models.go ]]; then ok "present: backe
 require_text backend/internal/service/openclaw_models.go "func openClawSupportedModels(group *Group)" "workspace models come from the billing group"
 require_text backend/internal/service/openclaw.go "s.workspaceModelMapping(ctx," "cell mapping is built from the billing group"
 require_text backend/internal/service/wire.go "svc.StartModelSyncWorker(" "group model changes reach live cells"
-require_text frontend/src/views/admin/OpenClawFleetView.vue 'data-label="Services"' "fleet lists each workspace's services"
+require_text frontend/src/views/admin/OpenClawFleetView.vue 'data-testid="fleet-services"' "fleet lists each workspace's services"
+require_text frontend/src/views/admin/OpenClawFleetView.vue 'data-testid="fleet-model-toggle"' "administrators switch a workspace's models and default on the fleet page"
+require_text backend/internal/service/openclaw_workspace_models.go 'openClawWorkspaceModelsSetting = "openclaw_workspace_models"' "per-workspace model choices live in a settings row and only narrow the group"
+require_text backend/internal/service/openclaw.go "s.workspaceMapping(ctx, instance.TenantSlug," "provision and Repair apply the workspace's model choice"
+require_text backend/internal/service/openclaw_reconcile.go "openClawPendingSetupTTL = 24 * time.Hour" "unfinished set-ups expire after a day"
+require_text backend/internal/service/wire.go "svc.StartConnectionReconciler(" "connection records follow the cells' channels"
+require_text backend/internal/openclawworker/worker.go 'case "channels":' "worker reports a cell's channels"
 require_text backend/internal/service/openclaw_models.go 'openClawModelSyncSetting = "openclaw_cell_model_sync"' "delivered model lists survive restarts, so a deploy rewrites no cell"
 require_text backend/internal/service/openclaw_models.go "s.apiKeys.findOpenClawGroup(ctx)" "the background pass never creates or repairs the group"
 require_text backend/internal/service/openclaw_models.go 'os.Getenv("OPENCLAW_MODEL_SYNC_ENABLED")) == "1"' "the background model sync stays opt-in"
@@ -286,17 +375,24 @@ else
 		backend/internal/service/openclaw_billing_lock_test.go
 		# 10. OpenClaw models follow the billing group
 		backend/internal/service/openclaw_models_test.go
+		backend/internal/service/openclaw_reconcile_test.go
+		# 15. Live figures and presence
+		backend/internal/service/dashboard_active_users_test.go
+		backend/internal/repository/usage_log_repo_active_users_test.go
 		# 8. Referral codes as invitations
 		backend/internal/service/auth_service_referral_invitation_test.go
 		# 12. Finite affiliate rebate allowance
 		backend/internal/service/affiliate_recharge_limit_test.go
 		backend/internal/repository/affiliate_recharge_limit_test.go
 		backend/internal/handler/admin/setting_handler_affiliate_limit_test.go
+		# 19. Home page IP check
+		backend/internal/ipcheck/check_test.go
 		# 9. OpenClaw worker cell status and WeChat login
 		backend/internal/openclawworker/worker_status_test.go
 		backend/internal/openclawworker/gateway_proxy_test.go
 		backend/internal/server/routes/glaud_session_test.go
 		backend/internal/openclawworker/worker_test.go
+		backend/internal/openclawworker/cell_channels_test.go
 	)
 	declare -A pkg_tests=()
 	expected=0
@@ -355,7 +451,7 @@ else
 		src/components/user/dashboard/insights/__tests__/aggregate.spec.ts \
 		src/components/user/dashboard/__tests__/UserDashboardSubscriptions.spec.ts \
 		src/views/admin/__tests__/SubscriptionsView.usageColumns.spec.ts \
-		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts \
+		src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts 		src/components/common/__tests__/glitchValue.spec.ts src/utils/__tests__/refreshButtons.spec.ts src/utils/__tests__/segmentedFit.spec.ts 		src/components/user/dashboard/core/__tests__/runwayModel.spec.ts 		src/components/brand/__tests__/glitchClock.spec.ts src/components/brand/__tests__/brandSource.spec.ts src/components/home/__tests__/IpCheckTerminal.spec.ts src/views/auth/__tests__/RegisterView.spec.ts src/views/__tests__/HomeView.spec.ts src/api/__tests__/ipCheck.spec.ts \
 		src/views/user/__tests__/ConnectionsView.status.spec.ts \
 		src/views/auth/__tests__/LoginView.spec.ts \
 		src/views/auth/__tests__/RegisterView.spec.ts \

@@ -5,7 +5,9 @@ export const iconPaths = {
   // Actions
   play: 'M7 5L19 12L7 19Z',
   pause: 'M8 5V19M16 5V19',
-  refresh: 'M19 9V5H15M19 5L15 9M5 15V19H9M5 19L9 15M5 10L8 5H15L19 9M19 14L16 19H9L5 15',
+  // One turn of a circle, open at the upper right, with a square arrowhead at its end (owner, 6 December: redraw the
+  // refresh icon site-wide; the old two-arrow hexagon read like `sync`).
+  refresh: 'M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7',
   edit: 'M13 8L17 4L20 7L9 18L4 20L6 15ZM13 8L16 11M11 5H4V20H19V14',
   trash: 'M4 6H20M7 6V20H17V6M9 6V4H15V6M10 10V17M14 10V17',
   plus: 'M12 5V19M5 12H19',
@@ -93,6 +95,8 @@ export const iconPaths = {
   // Security
   key: 'M16 4A4 4 0 1 1 16 12A4 4 0 0 1 16 4ZM13.2 10.8L5 19H4V16H7V13H10L11.8 11.2',
   lock: 'M8 10V5H16V10M5 10H19V20H5ZM12 14V18',
+  // The same padlock with its shackle lifted and the right leg free: open to everyone (groups' 公开).
+  lockOpen: 'M8 10V3.5H16V6M5 10H19V20H5ZM12 14V18',
   shield: 'M12 4L18.5 6.5V13.5L12 20L5.5 13.5V6.5ZM9 12L11.25 14.25L15.25 9.75',
   shieldX: 'M12 4L18.5 6.5V13.5L12 20L5.5 13.5V6.5ZM9.5 10.5L14.5 15.5M14.5 10.5L9.5 15.5',
 

@@ -154,7 +154,7 @@ describe('HelpTooltip', () => {
     expect(tooltip.style.display).not.toBe('none')
     expect(tooltip.classList.contains('fixed')).toBe(true)
     expect(tooltip.style.left).toBe('92px')
-    expect(tooltip.style.top).toBe('184px')
+    expect(tooltip.style.top).toBe('193px')
   })
 
   it('keeps the tooltip inside a narrow mobile viewport', async () => {
@@ -173,14 +173,15 @@ describe('HelpTooltip', () => {
     await trigger.trigger('mouseenter')
     await nextTick()
 
-    expect(tooltip.style.left).toBe('8px')
-    expect(tooltip.style.top).toBe('56px')
+    // 9px below its trigger, 16px inside the window's edge.
+    expect(tooltip.style.left).toBe('16px')
+    expect(tooltip.style.top).toBe('65px')
 
     triggerRect.mockReturnValue(new DOMRect(20, 560, 16, 16))
     window.dispatchEvent(new Event('scroll'))
     await nextTick()
-    expect(tooltip.style.left).toBe('8px')
-    expect(tooltip.style.top).toBe('480px')
+    expect(tooltip.style.left).toBe('16px')
+    expect(tooltip.style.top).toBe('471px')
   })
 
   it.each(['window scroll', 'nested scroll', 'resize'] as const)(
@@ -201,7 +202,7 @@ describe('HelpTooltip', () => {
 
       const tooltip = getTooltipElement()
       expect(tooltip.style.left).toBe('92px')
-      expect(tooltip.style.top).toBe('184px')
+      expect(tooltip.style.top).toBe('193px')
 
       vi.stubGlobal('scrollX', 120)
       vi.stubGlobal('scrollY', 240)
@@ -217,7 +218,7 @@ describe('HelpTooltip', () => {
       expect(tooltip.style.display).not.toBe('none')
       expect(getBoundingClientRect).toHaveBeenCalledTimes(2)
       expect(tooltip.style.left).toBe('56px')
-      expect(tooltip.style.top).toBe('124px')
+      expect(tooltip.style.top).toBe('133px')
     },
   )
 })

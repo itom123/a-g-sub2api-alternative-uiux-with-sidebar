@@ -1,9 +1,14 @@
 <template>
-  <!-- How long the balance lasts at the user's own pace (owner, 5 December: let users see their balance and their own
-       analysis, and "twist" it to manage their money). The basis switch changes the daily spend it divides by. -->
-  <section class="account-runway" data-testid="balance-runway" aria-labelledby="account-runway-title" :data-basis="basis">
+  <!-- How long the balance lasts, measured against the user's own habits (owner, 6 December 2026: a fixed 7-to-90-day
+       bar warned people who top up for a day all the time). The bar is their own cycle: full is how long their usual
+       full wallet lasts at their pace (runwayModel.ts). The pulse beside the title breathes with how fast the wallet is
+       being spent right now, and stops when nothing is being called. -->
+  <section class="account-runway" data-testid="balance-runway" aria-labelledby="account-runway-title" :data-basis="basis" :data-tone="model.tone">
     <div class="account-runway-head">
-      <p id="account-runway-title" class="account-caption">{{ t('accountInsights.runway.title') }}</p>
+      <p id="account-runway-title" class="account-caption account-runway-title">
+        <SpendPulse data-testid="runway-pulse" :speed="model.pulse" :seconds="model.pulseSeconds" :tone="model.tone" :label="pulseLabel" />
+        {{ t('accountInsights.runway.title') }}
+      </p>
       <div class="ag-segmented ag-segmented-sm account-runway-basis" role="group" :aria-label="t('accountInsights.runway.basis')">
         <button
           v-for="choice in BASES"
@@ -16,28 +21,31 @@
       </div>
     </div>
     <p class="account-runway-figure" data-testid="runway-days">
-      <strong>{{ headline }}</strong>
+      <strong><GlitchValue :value="headline" /></strong>
       <span v-if="untilText">{{ untilText }}</span>
     </p>
     <OpsMeter
-      v-if="days !== null"
-      :value="share"
-      :tone="tone"
-      :ticks="RUNWAY_TICKS"
+      v-if="model.fill !== null && model.cycleHours !== null"
+      :value="model.fill * 100"
+      :tone="model.tone"
+      :ticks="TICKS"
       :scale="scale"
       :label="t('accountInsights.runway.title')"
       :value-text="headline"
       data-testid="runway-meter"
     />
-    <p class="account-runway-note">{{ note }}</p>
+    <p class="account-runway-note" data-testid="runway-note">{{ note }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import OpsMeter, { type MeterTone } from '@/views/admin/ops/components/OpsMeter.vue'
+import OpsMeter from '@/views/admin/ops/components/OpsMeter.vue'
+import GlitchValue from '@/components/common/GlitchValue.vue'
+import SpendPulse from './SpendPulse.vue'
 import { formatUsageMoney } from '@/utils/usageDisplay'
+import { RUNWAY_CRIT, RUNWAY_WARN, rememberPeak, runwayModel, spanParts, type DaySpend, type RunwayBasis, type TopUp } from './runwayModel'
 
 const props = withDefaults(defineProps<{
   /** Ledger USD, like every amount on the page; the ratio is the same in any currency. */
@@ -46,74 +54,93 @@ const props = withDefaults(defineProps<{
   rangeUsd?: number | null
   rangeDays?: number | null
   rolling30Usd?: number | null
-}>(), { balanceUsd: null, todayUsd: null, rangeUsd: null, rangeDays: null, rolling30Usd: null })
+  userId?: number | null
+  topUps?: TopUp[]
+  daily?: DaySpend[]
+  requests30d?: number | null
+  activeDays30d?: number | null
+  requests60m?: number | null
+  lastCallAt?: string | null
+}>(), {
+  balanceUsd: null, todayUsd: null, rangeUsd: null, rangeDays: null, rolling30Usd: null, userId: null,
+  topUps: () => [], daily: () => [], requests30d: null, activeDays30d: null, requests60m: null, lastCallAt: null,
+})
 
 const { t } = useI18n()
-type Basis = 'range' | 'rolling30' | 'today'
-const BASES: Basis[] = ['range', 'rolling30', 'today']
-const STORAGE_KEY = 'account-insights:runway-basis'
-// The bar reads 0 to 90 days, with lines at a week and a month: under a week is an alert, under a month a warning.
-const HORIZON = 90
-const RUNWAY_TICKS = [(7 / HORIZON) * 100, (30 / HORIZON) * 100]
+const BASES: RunwayBasis[] = ['auto', 'range', 'rolling30', 'today']
+// A new key: everyone starts on their habit, whatever they picked before the runway learnt habits.
+const STORAGE_KEY = 'account-insights:runway-basis-v2'
+const TICKS = [RUNWAY_CRIT * 100, RUNWAY_WARN * 100]
 
-function savedBasis(): Basis {
+function savedBasis(): RunwayBasis {
   try {
     const value = localStorage.getItem(STORAGE_KEY)
-    return BASES.includes(value as Basis) ? (value as Basis) : 'range'
+    return BASES.includes(value as RunwayBasis) ? (value as RunwayBasis) : 'auto'
   } catch {
-    return 'range'
+    return 'auto'
   }
 }
-const basis = ref<Basis>(savedBasis())
-function setBasis(value: Basis) {
+const basis = ref<RunwayBasis>(savedBasis())
+function setBasis(value: RunwayBasis) {
   basis.value = value
   try { localStorage.setItem(STORAGE_KEY, value) } catch { /* private mode: the choice lasts for this visit */ }
 }
 
-const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value)
-/** Spend per day on the chosen basis, in ledger USD; null when the basis has no data. */
-const dailyUsd = computed<number | null>(() => {
-  if (basis.value === 'range') return finite(props.rangeUsd) && finite(props.rangeDays) && props.rangeDays > 0 ? props.rangeUsd / props.rangeDays : null
-  if (basis.value === 'rolling30') return finite(props.rolling30Usd) ? props.rolling30Usd / 30 : null
-  return finite(props.todayUsd) ? props.todayUsd : null
+// The clock moves the estimate and lets the pulse stop once the last call is ten minutes old.
+const now = ref(new Date())
+let clock: ReturnType<typeof setInterval> | undefined
+onMounted(() => { clock = setInterval(() => { now.value = new Date() }, 30_000) })
+onBeforeUnmount(() => { if (clock) clearInterval(clock) })
+
+const seenPeak = computed(() => rememberPeak(props.userId, props.balanceUsd))
+const model = computed(() => runwayModel({
+  balanceUsd: props.balanceUsd, now: now.value, basis: basis.value, topUps: props.topUps, daily: props.daily,
+  todayUsd: props.todayUsd, rangeUsd: props.rangeUsd, rangeDays: props.rangeDays, rolling30Usd: props.rolling30Usd,
+  seenPeakUsd: seenPeak.value, requests60m: props.requests60m, lastCallAt: props.lastCallAt,
+  requests30d: props.requests30d, activeDays30d: props.activeDays30d,
+}))
+
+const span = (hours: number, form: 'span' | 'short' = 'span') => {
+  const parts = spanParts(hours)
+  return t(`accountInsights.runway.${form}.${parts.unit}`, { count: parts.value })
+}
+const scale = computed(() => {
+  const cycle = model.value.cycleHours ?? 0
+  return [
+    { at: 0, label: '0' },
+    { at: TICKS[0]!, label: span(cycle * RUNWAY_CRIT, 'short') },
+    { at: TICKS[1]!, label: span(cycle * RUNWAY_WARN, 'short') },
+    { at: 100, label: t('accountInsights.runway.fullAt', { span: span(cycle, 'short') }) },
+  ]
 })
-/** Days the balance lasts; null when it can't be said (no balance, or no spend to divide by). */
-const days = computed<number | null>(() => {
-  if (!finite(props.balanceUsd)) return null
-  if (props.balanceUsd <= 0) return 0
-  const daily = dailyUsd.value
-  return daily !== null && daily > 0 ? props.balanceUsd / daily : null
-})
-const share = computed(() => (days.value === null ? 0 : (Math.min(days.value, HORIZON) / HORIZON) * 100))
-const tone = computed<MeterTone>(() => {
-  if (days.value === null) return 'unknown'
-  if (days.value < 7) return 'crit'
-  if (days.value < 30) return 'warn'
-  return 'good'
-})
-const scale = computed(() => [
-  { at: 0, label: '0' },
-  { at: RUNWAY_TICKS[0]!, label: t('accountInsights.runway.days', { count: 7 }) },
-  { at: RUNWAY_TICKS[1]!, label: t('accountInsights.runway.days', { count: 30 }) },
-  { at: 100, label: t('accountInsights.runway.horizon', { count: HORIZON }) },
-])
 const headline = computed(() => {
+  const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value)
   if (!finite(props.balanceUsd)) return t('accountInsights.runway.noBalance')
   if (props.balanceUsd <= 0) return t('accountInsights.runway.empty')
-  if (dailyUsd.value === null) return t('accountInsights.runway.noData')
-  if (dailyUsd.value <= 0) return t('accountInsights.runway.noSpend')
-  const value = days.value!
-  return value >= 1000 ? t('accountInsights.runway.overYears') : t('accountInsights.runway.about', { count: value < 10 ? Math.round(value * 10) / 10 : Math.round(value) })
+  const { paceUsdPerHour, runwayHours } = model.value
+  if (paceUsdPerHour === null) return t('accountInsights.runway.noData')
+  if (paceUsdPerHour <= 0) return t('accountInsights.runway.noSpend')
+  if (runwayHours === null) return t('accountInsights.runway.noData')
+  return runwayHours >= 24_000 ? t('accountInsights.runway.overYears') : span(runwayHours)
 })
 const untilText = computed(() => {
-  if (days.value === null || days.value <= 0 || days.value >= 1000) return ''
-  const until = new Date(Date.now() + days.value * 86_400_000)
-  const date = `${until.getFullYear()}-${String(until.getMonth() + 1).padStart(2, '0')}-${String(until.getDate()).padStart(2, '0')}`
-  return t('accountInsights.runway.until', { date })
+  const hours = model.value.runwayHours
+  if (hours === null || hours <= 0 || hours >= 24_000) return ''
+  const until = new Date(now.value.getTime() + hours * 3_600_000)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const time = `${pad(until.getHours())}:${pad(until.getMinutes())}`
+  const dayGap = Math.round((new Date(until).setHours(0, 0, 0, 0) - new Date(now.value).setHours(0, 0, 0, 0)) / 86_400_000)
+  if (dayGap === 0) return t('accountInsights.runway.untilTime', { time })
+  if (dayGap === 1) return t('accountInsights.runway.untilTomorrow', { time })
+  return t('accountInsights.runway.until', { date: `${until.getFullYear()}-${pad(until.getMonth() + 1)}-${pad(until.getDate())}` })
 })
 const note = computed(() => {
-  const daily = dailyUsd.value
-  const pace = daily !== null && daily > 0 ? t('accountInsights.runway.pace', { amount: formatUsageMoney(daily), basis: t(`accountInsights.runway.paceBases.${basis.value}`) }) : ''
-  return [pace, t('accountInsights.runway.includesSubscription')].filter(Boolean).join(' · ')
+  const { paceUsdPerHour, paceSource, capacityUsd, cycleHours } = model.value
+  const pace = paceUsdPerHour !== null && paceUsdPerHour > 0 && paceSource !== 'none'
+    ? t('accountInsights.runway.pace', { basis: t(`accountInsights.runway.paceBases.${paceSource}`), amount: formatUsageMoney(paceUsdPerHour) })
+    : ''
+  const usual = capacityUsd !== null && cycleHours !== null ? t('accountInsights.runway.usualWallet', { amount: formatUsageMoney(capacityUsd), span: span(cycleHours, 'short') }) : ''
+  return [pace, usual, t('accountInsights.runway.includesSubscription')].filter(Boolean).join(' · ')
 })
+const pulseLabel = computed(() => t(`accountInsights.runway.pulse.${model.value.pulse}`))
 </script>

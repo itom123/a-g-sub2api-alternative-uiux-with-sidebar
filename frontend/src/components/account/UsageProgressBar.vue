@@ -3,12 +3,13 @@
     <template v-if="detailed">
       <div class="ag-usage-window-heading">
         <strong>{{ fullLabel }}</strong>
-        <span>{{ t(remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used') }} {{ displayPercent }}</span>
+        <span class="ag-usage-window-reading" :data-tone="tone"><Icon v-if="tone === 'warn' || tone === 'crit'" :name="tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" aria-hidden="true" />{{ t(remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used') }} {{ displayPercent }}</span>
         <HelpTooltip :content="windowExplanation" width-class="w-80" />
       </div>
       <div
         v-if="measurementAvailable"
         class="ag-usage-meter"
+        :data-tone="tone"
         role="progressbar"
         :aria-label="`${fullLabel} · ${t(remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used')}`"
         :aria-valuenow="Math.min(Math.max(utilization, 0), 100)"
@@ -109,6 +110,7 @@ import { useI18n } from 'vue-i18n'
 import type { WindowStats } from '@/types'
 import { formatCompactNumber } from '@/utils/format'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { accountUsageSummaryKey } from './usageSummary'
 
 const props = withDefaults(
@@ -231,6 +233,18 @@ const textClass = computed(() => {
   }
 })
 
+/**
+ * The window judged by the same thresholds as the compact bar's colours: good, warn from 75% used (or 50% left), crit
+ * from 90% used (or 20% left). The detailed meter fills in that signal colour, so an admin sees at a glance which
+ * accounts need attention (owner, 6 December: the bars were all ink). No measurement, no tone.
+ */
+const tone = computed<'good' | 'warn' | 'crit' | undefined>(() => {
+  if (!measurementAvailable.value) return undefined
+  const value = props.utilization
+  if (props.remainingCapacity) return value <= 20 ? 'crit' : value <= 50 ? 'warn' : 'good'
+  return value >= 90 ? 'crit' : value >= 75 ? 'warn' : 'good'
+})
+
 // Bar width (capped at 100%)
 const barWidth = computed(() => {
   if (props.utilizationUnknown) return '0%'
@@ -270,6 +284,7 @@ summaries?.set(summaryId, computed(() => ({
   caption: t(props.remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used'),
   percent: displayPercent.value,
   utilization: measurementAvailable.value ? Math.min(Math.max(props.utilization, 0), 100) : null,
+  tone: tone.value,
 })))
 onBeforeUnmount(() => summaries?.delete(summaryId))
 

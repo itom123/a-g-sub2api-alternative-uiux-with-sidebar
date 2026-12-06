@@ -62,6 +62,11 @@ type syncCell struct {
 	status string
 }
 
+// expectWorkspaceChoices: every sync pass reads the workspaces' own model choices (none here).
+func expectWorkspaceChoices(mock sqlmock.Sqlmock) {
+	mock.ExpectQuery(syncStateRead).WithArgs(openClawWorkspaceModelsSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}))
+}
+
 func expectSyncCells(mock sqlmock.Sqlmock, cells ...syncCell) {
 	rows := sqlmock.NewRows([]string{"tenant_slug", "api_key_id", "status"})
 	for _, cell := range cells {
@@ -137,6 +142,7 @@ func TestSyncModelMappingsNeverRewritesCellsOnStartup(t *testing.T) {
 	stored := &storedSync{}
 	expectSyncCells(mock, cellOne, cellTwo, cellThree)
 	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}))
+	expectWorkspaceChoices(mock)
 	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, stored).WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := service.SyncModelMappings(ctx); err != nil {
 		t.Fatalf("first pass: %v", err)
@@ -158,6 +164,7 @@ func TestSyncModelMappingsNeverRewritesCellsOnStartup(t *testing.T) {
 
 	// An unchanged group writes nothing at all, not even the settings row.
 	expectSyncCells(mock, cellOne, cellTwo, cellThree)
+	expectWorkspaceChoices(mock)
 	if err := service.SyncModelMappings(ctx); err != nil {
 		t.Fatalf("second pass: %v", err)
 	}
@@ -168,6 +175,7 @@ func TestSyncModelMappingsNeverRewritesCellsOnStartup(t *testing.T) {
 	raw, _ := json.Marshal(stored.value)
 	expectSyncCells(mock, cellOne, cellTwo, cellThree)
 	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow(string(raw)))
+	expectWorkspaceChoices(mock)
 	if err := restarted.SyncModelMappings(ctx); err != nil {
 		t.Fatalf("restarted pass: %v", err)
 	}
@@ -191,6 +199,7 @@ func TestSyncModelMappingsDeliversOnlyRealChanges(t *testing.T) {
 
 	expectSyncCells(mock, cellOne, cellTwo, cellThree)
 	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}))
+	expectWorkspaceChoices(mock)
 	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := service.SyncModelMappings(ctx); err != nil {
 		t.Fatal(err)
@@ -198,6 +207,7 @@ func TestSyncModelMappingsDeliversOnlyRealChanges(t *testing.T) {
 
 	groups.byName.ModelAllowlist.Models = append(groups.byName.ModelAllowlist.Models, "gpt-6.2-sol")
 	expectSyncCells(mock, cellOne, cellTwo, cellThree)
+	expectWorkspaceChoices(mock)
 	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := service.SyncModelMappings(ctx); err != nil {
 		t.Fatalf("group change: %v", err)
@@ -215,6 +225,7 @@ func TestSyncModelMappingsDeliversOnlyRealChanges(t *testing.T) {
 	started := cellThree
 	started.status = "running"
 	expectSyncCells(mock, cellOne, cellTwo, started)
+	expectWorkspaceChoices(mock)
 	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := service.SyncModelMappings(ctx); err != nil {
 		t.Fatalf("restarted cell: %v", err)
@@ -226,6 +237,7 @@ func TestSyncModelMappingsDeliversOnlyRealChanges(t *testing.T) {
 	replaced := cellOne
 	replaced.keyID = 20
 	expectSyncCells(mock, replaced, cellTwo, started)
+	expectWorkspaceChoices(mock)
 	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, sqlmock.AnyArg()).WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := service.SyncModelMappings(ctx); err != nil {
 		t.Fatalf("replaced key: %v", err)
@@ -255,6 +267,7 @@ func TestSyncModelMappingsReportsAndSpacesOutFailures(t *testing.T) {
 	stored := &storedSync{}
 	expectSyncCells(mock, cellOne, cellTwo)
 	mock.ExpectQuery(syncStateRead).WithArgs(openClawModelSyncSetting).WillReturnRows(sqlmock.NewRows([]string{"value"}).AddRow(string(old)))
+	expectWorkspaceChoices(mock)
 	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, stored).WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := service.SyncModelMappings(ctx); err == nil {
 		t.Fatal("a failed cell write was not reported")
@@ -267,6 +280,7 @@ func TestSyncModelMappingsReportsAndSpacesOutFailures(t *testing.T) {
 	}
 
 	expectSyncCells(mock, cellOne, cellTwo)
+	expectWorkspaceChoices(mock)
 	_ = service.SyncModelMappings(ctx)
 	if len(fleet.writes(cellOne.tenant)) != 1 || len(fleet.writes(cellTwo.tenant)) != 1 {
 		t.Fatalf("writes = %d/%d, want one each", len(fleet.writes(cellOne.tenant)), len(fleet.writes(cellTwo.tenant)))
@@ -299,6 +313,7 @@ func TestSyncModelMappingsKeepsWritesMadeBeforeTheFirstPass(t *testing.T) {
 
 	stored := &storedSync{}
 	expectSyncCells(mock, cellOne, cellTwo)
+	expectWorkspaceChoices(mock)
 	mock.ExpectExec(syncStateWrite).WithArgs(openClawModelSyncSetting, stored).WillReturnResult(sqlmock.NewResult(0, 1))
 	if err := service.SyncModelMappings(ctx); err != nil {
 		t.Fatal(err)
@@ -363,7 +378,7 @@ func TestAdminInstanceModelPolicyReportsMappingErrors(t *testing.T) {
 	t.Setenv("OPENCLAW_MODEL_GATEWAY_BASE_URL", "not a url")
 	t.Setenv("OPENCLAW_MODEL_MAPPING_JSON", "")
 	var item OpenClawAdminInstance
-	item.applyModelPolicy(&Group{ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"gpt-6-sol"}}}, sql.NullInt64{Int64: 10, Valid: true}, &openClawModelSync{}, false)
+	item.applyModelPolicy(&Group{ModelAllowlist: GroupModelAllowlist{Enabled: true, Models: []string{"gpt-6-sol"}}}, sql.NullInt64{Int64: 10, Valid: true}, &openClawModelSync{}, false, nil)
 	if item.MappingEnabled || item.MappingError == "" {
 		t.Fatalf("mapping error hidden: %#v", item)
 	}

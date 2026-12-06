@@ -243,11 +243,19 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
   await expect(trends.locator('.card')).toHaveCount(0)
   await assertPairedGeometry(page)
   if (desktop) {
-    // The four live figures share one label line and one value line, two by two.
-    const positions = await overview.locator('.account-figures .account-metric').evaluateAll(cards => cards.map(card => ({ label: card.querySelector('.account-metric-label')!.getBoundingClientRect().top, value: card.querySelector('.account-metric-value')!.getBoundingClientRect().top })))
-    for (const pair of [[0, 1], [2, 3]]) {
-      expect(Math.abs(positions[pair[0]].label - positions[pair[1]].label)).toBeLessThanOrEqual(1)
-      expect(Math.abs(positions[pair[0]].value - positions[pair[1]].value)).toBeLessThanOrEqual(1)
+    // The four live figures are four equal ruled rows beside the balance (owner, 6 December: the 2 × 2 tiles were
+    // "严重失衡"): labels on one start line, figures on one end line, each figure on its own row's middle.
+    const positions = await overview.locator('.account-figures .account-metric').evaluateAll(cards => cards.map(card => {
+      const box = card.getBoundingClientRect()
+      const label = card.querySelector('.account-metric-label')!.getBoundingClientRect()
+      const value = card.querySelector('.account-metric-value')!.getBoundingClientRect()
+      return { label: label.left, value: value.right, height: box.height, middle: Math.abs((value.top + value.bottom) / 2 - (box.top + box.bottom) / 2) }
+    }))
+    for (const row of positions) {
+      expect(Math.abs(row.label - positions[0].label)).toBeLessThanOrEqual(1)
+      expect(Math.abs(row.value - positions[0].value)).toBeLessThanOrEqual(1)
+      expect(Math.abs(row.height - positions[0].height)).toBeLessThanOrEqual(1)
+      expect(row.middle).toBeLessThanOrEqual(2)
     }
     // Golden section: the balance takes about 61.8% of the overview and matches the figures' height.
     const hero = (await page.getByTestId('balance-card').boundingBox())!
@@ -262,13 +270,19 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
     expect(Math.abs(left.y + left.height - right.y - right.height)).toBeLessThanOrEqual(1)
     const alignment = await page.getByTestId('account-key-ranking').locator('table').evaluate(table => [2, 3, 4, 5].map(index => ({ header: getComputedStyle(table.querySelectorAll('thead th')[index]).textAlign, cell: getComputedStyle(table.querySelectorAll('tbody tr')[0].children[index]).textAlign })))
     for (const column of alignment) expect(column).toEqual({ header: 'right', cell: 'right' })
+    // The key figures are consecutive rows of one column: one start line, one width, the second under the first.
     const a = (await page.getByTestId('active-keys-card').boundingBox())!
     const b = (await page.getByTestId('total-keys-card').boundingBox())!
-    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1)
+    expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1)
+    expect(b.y).toBeGreaterThan(a.y + a.height - 2)
     // Both segmented controls sit on one line of the control bar.
     const controls = await page.locator('#account-range-preset, #account-refresh-interval').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
     expect(Math.abs(controls[0] - controls[1])).toBeLessThanOrEqual(1)
   }
+  // Every figure fits its own column (owner, 6 December: "1,181,869,809 30" read as one number).
+  const clipped = await page.locator('.account-metric-value').evaluateAll(values => values.filter(value => value.scrollWidth > value.clientWidth + 1).map(value => value.textContent))
+  expect(clipped).toEqual([])
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
 }
 
@@ -360,6 +374,34 @@ test('Chinese dashboard removes redundant copy and fits intermediate widths', as
     }
   }
   assertBoundary(page, fixture.requests)
+})
+
+test('figures at production scale are shortened and stay apart', async ({ page }, info) => {
+  // Owner, 6 December 2026: "1,181,869,809" ran into the next figure ("30") in the rolling 30-day summary.
+  await harness(page, 'light')
+  await page.route('**/api/v1/usage/stats**', route => route.fulfill({ json: { code: 0, data: {
+    total_requests: 19026, total_input_tokens: 180000000, total_output_tokens: 21869809, total_cache_tokens: 980000000,
+    total_cache_creation_tokens: 30000000, total_cache_read_tokens: 950000000, total_tokens: 1181869809,
+    total_cost: 160.5, total_actual_cost: 139.27, average_duration_ms: 4200,
+  } } }))
+  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  const rolling = page.getByTestId('rolling-30d')
+  await expect(rolling).toContainText('19.03K')
+  await expect(rolling).toContainText('1.18B')
+  await expect(rolling).not.toContainText('1,181,869,809')
+  await expect(rolling.locator('.account-metric-value', { hasText: '1.18B' })).toHaveAttribute('title', /1,181,869,809/)
+  const boxes = await rolling.locator('.account-metric-value').evaluateAll(values => values.map(value => {
+    const range = document.createRange()
+    range.selectNodeContents(value)
+    const text = range.getBoundingClientRect()
+    return { left: text.left, right: text.right, top: text.top, clipped: value.scrollWidth > value.clientWidth + 1 }
+  }))
+  for (const box of boxes) expect(box.clipped).toBe(false)
+  // Figures on one line keep at least the column gap between them.
+  for (let index = 1; index < boxes.length; index++) {
+    if (Math.abs(boxes[index].top - boxes[index - 1].top) < 2) expect(boxes[index].left - boxes[index - 1].right).toBeGreaterThanOrEqual(16)
+  }
+  await rolling.screenshot({ path: `${SHOTS}/figures-scale-${info.project.name}.png` })
 })
 
 test('refresh selector persists all five values and pauses while hidden', async ({ page }) => {

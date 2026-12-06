@@ -6,14 +6,9 @@
       <!-- 左:站点 logo + 名称 -->
       <RouterLink to="/home" class="flex min-w-0 items-center gap-3">
         <template v-if="settings">
-          <span
-            class="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200 dark:bg-dark-800 dark:ring-dark-700"
-          >
-            <img :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
-          </span>
-          <span class="truncate text-base font-semibold text-gray-950 dark:text-white">
-            {{ siteName }}
-          </span>
+          <!-- The mark is the letters AG: no wordmark beside it (owner, 6 December 2026); the name stays for screen readers. -->
+          <AgGlitchMark class="flex-shrink-0" :size="48" :label="siteName" />
+          <span class="sr-only">{{ siteName }}</span>
         </template>
         <template v-else>
           <span class="h-9 w-9 flex-shrink-0 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
@@ -45,11 +40,11 @@
 </template>
 
 <script setup lang="ts">
+import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
 import CurrencyMenu from '@/components/common/CurrencyMenu.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { sanitizeUrl } from '@/utils/url'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { DEFAULT_SITE_NAME } from '@/utils/branding'
@@ -60,9 +55,6 @@ const authStore = useAuthStore()
 
 const settings = computed(() => appStore.cachedPublicSettings)
 const siteName = computed(() => settings.value?.site_name || DEFAULT_SITE_NAME)
-const siteLogo = computed(() =>
-  sanitizeUrl(settings.value?.site_logo || '', { allowRelative: true, allowDataUrl: true })
-)
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/dashboard'))
 </script>

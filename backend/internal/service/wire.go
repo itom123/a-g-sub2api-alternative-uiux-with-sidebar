@@ -1017,6 +1017,8 @@ func ProvideOpenClawService(db *sql.DB, fleet OpenClawFleetClient, apiKeys *APIK
 	svc.StartDeletionWorker(time.Minute)
 	// Keeps every live cell's model list equal to the billing group's.
 	svc.StartModelSyncWorker(30*time.Second, 2*time.Minute)
+	// Keeps every workspace's service records equal to what its cell runs, and clears abandoned set-ups.
+	svc.StartConnectionReconciler(45*time.Second, 5*time.Minute)
 	return svc
 }
 

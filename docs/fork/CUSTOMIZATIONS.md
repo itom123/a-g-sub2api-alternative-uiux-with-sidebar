@@ -202,14 +202,34 @@ group changed is shown as needing Repair), every service per workspace, and coun
 not queued for deletion. The customer Connections page counts connected services out of the services it offers,
 matching its service cards, and names unfinished set-ups. No migration.
 
-**Fork-owned files:** `backend/internal/service/openclaw_models.go`, `openclaw_models_test.go`.
+**Per-workspace models and true connection records (6 December 2026).** The fleet page is one card per workspace. Its
+Models panel has a switch per model the group offers and a default choice; Apply saves the choice and runs Repair, and
+"Use the group's models" clears it. A choice can only narrow the group's list (the gateway admits exactly the group's
+models for the key) and is kept in the `settings` row `openclaw_workspace_models`, keyed by tenant; a choice equal to
+the group's list is cleared. Provision, Repair and the background pass use `workspaceMapping` (group mapping narrowed by
+the choice). Applying replaces the cell's model list and default and may restart its gateway. The sync state is shown
+in plain words (applied, not applied by AG yet, last apply failed, waiting for the background sync, unsaved changes).
+
+The worker has a read-only `channels` action (`openclaw gateway call channels.status` inside the cell, summarised as
+WeChat/Telegram configured and running). `StartConnectionReconciler` (45 s after start, then every 5 minutes) makes the
+`openclaw_connections` rows follow it: a channel the cell runs without a record gets a connected record, a pending
+record the cell now runs becomes connected, a connected record whose channel is gone becomes disconnected, and a
+pending set-up older than 24 hours that the cell does not run is deleted. Without a channel report (an older worker or a
+stopped cell) only set-ups pending longer than 7 days are deleted (Google Workspace: 24 hours, as cells do not report
+it). Repair reconciles its workspace at once. The customer Connections page shows `disconnected` as "connect again".
+
+**Fork-owned files:** `backend/internal/service/openclaw_models.go`, `openclaw_models_test.go`,
+`openclaw_workspace_models.go`, `openclaw_reconcile.go`, `openclaw_reconcile_test.go`,
+`backend/internal/openclawworker/cell_channels.go`, `cell_channels_test.go`.
 
 **Hook points in shared files:**
 
 | File | Hook |
 | --- | --- |
 | `backend/internal/service/openclaw.go` | Create, provision and Repair build the mapping with `s.workspaceModelMapping` and record it; `ListAdminInstances` reads the key's group and the connection rows. |
-| `backend/internal/service/wire.go` | `ProvideOpenClawService` calls `StartModelSyncWorker`. |
+| `backend/internal/service/wire.go` | `ProvideOpenClawService` calls `StartModelSyncWorker` and `StartConnectionReconciler`. |
+| `backend/internal/openclawworker/worker.go` | `channels` action (read-only, no lock) and `Result.Channels`. |
+| `backend/internal/handler/openclaw_handler.go`, `backend/internal/server/routes/admin.go` | `PUT`/`DELETE /admin/openclaw/instances/:id/models`. |
 | `frontend/src/views/admin/OpenClawFleetView.vue`, `frontend/src/api/openclaw.ts` | Services column, finished-set-up count, model source and sync state. |
 | `frontend/src/views/user/ConnectionsView.vue`, zh/en `connections.ts` | `serviceSummary` drives the Connected services card. |
 
@@ -347,6 +367,239 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 20. One monospace face everywhere
+
+**What it does (owner, 6 December 2026: "universally throughout the whole website from now on we should use hacker vibe
+chinese or english fonts … make it hacker industry standard font whilst check again for every layout and design if this
+change will influence").**
+
+- `--ag-font` and `--ag-font-mono` are JetBrains Mono (self-hosted in `public/fonts`, SIL OFL 1.1, variable 100–800,
+  Latin and Latin Extended subsets on the font's own unicode ranges), then Noto Sans SC (self-hosted, `@fontsource`)
+  and the system CJK fonts for Chinese, whose full-width characters sit on the mono grid, then the system monospace.
+  `tailwind.config.js` maps `font-sans` and `font-mono` to the same stack; charts read `--ag-font` (`chartTheme.ts`,
+  `MonitorTrendChart.vue`). Jost and its licence are removed, with the dead arcade module (`features/arcade`).
+- Tight tracking is reset to 0 (`tracking-tight`, `tracking-tighter` and one scoped style), as all-monospace systems
+  keep it (opencode.ai's guide in awesome-design-md). The sign-in terminal's host is lowercase at 0 tracking and no
+  longer repeats the page name as an all-caps label (the paper side already reads `> login`).
+- Layout check: `docs-local/redesign-review/font-probe.mjs` loads every review page in the old and the new build, both
+  themes, at 1440, 1024, 768 and 390px, and reports page overflow, text spilling out of its box, clipped labels and
+  wrapped button labels that the new face introduced: none. The one effect is English at 1280px and up, where the seven
+  date ranges take two rows (`segmentedFit`); the refresh card beside them then keeps its caption on the card's foot,
+  level with the date card's.
+- The public home's check sits on the golden section of the free height (38.2% above, 61.8% below).
+
+---
+
+## 19. The home page IP check and the non-public registration notice
+
+**What it does (owner, 6 December 2026: "首页可以模拟 cleanip.io 的逻辑，不仅有美观性可以保留我们现有的 glitch effect + 黑客
+CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，界面内可以说明）"; "注册页面要改，尤其是声明不对外开放注册，仅供内部调试学习
+使用").**
+
+- **IP check (`backend/internal/ipcheck`, `GET /api/v1/ip-check`).** Reports on the address the request came from and no
+  other (there is no parameter for another IP). Public, no account; the panel's public-IP limit plus 10 checks a minute per
+  IP (fail-closed). Evidence, never guesses: each check is `hit`, `clear`, `unverified` (could not be asked; never counts
+  as clean) or `na` (an IPv4-only list and an IPv6 address). Sources are free and keyless:
+  - Team Cymru's IP-to-ASN DNS (network, prefix, country, AS name);
+  - DNS blocklists DroneBL, SpamCop and s5h, asked the standard way (127.0.0.x = listed; 127.255.255.x or any other answer,
+    such as a fake-IP proxy resolver's 198.18.x.x, = unverified);
+  - the Tor Project exit list and X4BNet's datacenter and VPN range lists, downloaded by the server every 12 hours (15
+    minutes after a failure, keeping the last good copy) and matched locally;
+  - a short list of hosting ASNs and AS-name words for networks off the range list, and the private-relay networks
+    (iCloud Private Relay through Akamai 36183 and Fastly 54113, Cloudflare WARP 13335).
+  Score, on the rules of the owner's earlier IP check (17 November 2026): the strongest network sign counts
+  once, not their sum (Tor 80, VPN 45, server network 45, private relay 25, which replaces the server-network sign),
+  blocklist listings together take at most 25; grades A+ from 95, A from 85, B from 70, C from 55, D from 25, F below;
+  clean from 85, caution from 55, risky below; "unverified" when half or more of the scored checks could not be asked.
+  Nothing is kept (owner, 6 December: "no data is collected … purely for their own knowledge"): no result cache, no
+  database, no account, and `middleware.Logger` leaves `/api/v1/ip-check` out of the access log; the response is
+  `no-store`, `noindex`, `no-referrer`. The 10-a-minute limit counts per IP in Redis for one minute. Private and loopback
+  addresses are not checked at all. (A proxy in front of the application keeps its own access log; leaving this path out of it is an infrastructure change
+  for the owner to approve.)
+- **Page (`components/home/IpCheckTerminal.vue`).** The public home is this check and nothing else (owner, 6 December:
+  "remove the pacman game … home page should no longer show anything else … model plaza, pricing, anything that indicates
+  our business nature"): `GoblinLanding.vue` keeps the mark, language, theme and the sign-in (or dashboard) entry in its
+  header and © in its footer; the game (`ArcadeGame.vue`, its tests), the model plaza, channels, monitor and docs links,
+  the exchange rate and the signed-in live-models list are gone, and `HomeView.vue` shows the same page whatever the
+  compact-home setting says (an administrator's own home content still replaces it). The `/api/v1/arcade` routes remain
+  but nothing links to them. The terminal: a fixed dark surface with the glitching mark and `$ agctl ip-check --self`;
+  under the lead an always-visible promise, "我们不收集你的数据 …", in kind words with nothing about the business. The
+  fetch is a plain `fetch` with `credentials: 'omit'`, no Authorization header, `no-referrer`, `no-store`, so a member's
+  check is never tied to their account. Nothing is asked until the visitor presses run (the blocklist and
+  Cymru lookups send the IP to those operators as DNS names, so the visit alone never does). Then the checks type out one
+  per line with ASCII tags (`[hit]` `[ok]` `[??]` `[--]`), the score on a meter with the signal form, and the facts. The
+  browser's time zone and language are compared with the IP's country on the device only (`ipCheckLocal.ts`). Under the
+  terminal, "关于你的隐私" says that only the visitor's own network is checked, that blocklists are asked the way mail
+  servers ask, that nothing is uploaded from the browser, the one-minute limit, and that the score is only for their own
+  reference. The score carries its grade letter. Inside the terminal the state tokens take their dark-surface values in
+  both themes.
+- **Registration notice (`RegisterView.vue`).** Above the form, whether registration is on or off: "{site} 不对外开放注册，也
+  不是面向公众提供的服务；本站仅供受邀成员内部调试与学习使用" and a request not to register uninvited, as an amber-rail note.
+  In the form, a required confirmation ("我是受邀成员，已知悉 … 不对外开放，仅供内部调试与学习使用"): neither the email
+  sign-up nor any third-party sign-up starts until it is ticked. The wording states only what the owner stated; it makes no
+  claim about payments or commercial terms.
+
+Guard tests: `backend/internal/ipcheck/check_test.go`, `components/home/__tests__/IpCheckTerminal.spec.ts`,
+`views/auth/__tests__/RegisterView.spec.ts`. The review server serves `/__ipcheck/<clean|caution|risky|unverified>`; the
+glyph probe checks the signed-out home, register and login pages and every IP-check outcome.
+
+---
+
+## 18. The glitching AG mark, the terminal sign-in and terminal notifications
+
+**What it does (owner, 6 December 2026: "completely redesign log-in page, including all warning window boxes and
+notifications … an animated icon of AG logo … glitching effect that blinks with ASCII effect that shifts the logo into
+~!@#$%^ signs but shifts back … implemented into the top left bar … throughout").**
+
+- `components/brand/AgGlitchMark.vue` draws the owner's AG STUDIO mark (`agMark.ts`, extracted from the master
+  `AG STUDIO - LOGO / LOGO - 图形 / 黑（图形）.pdf`; `public/logo.svg` is the same paths). Glyphs only, no tile (owner:
+  "图标的背景应该融入背景"): they take the ink of whatever they sit on; the blink frame shows them as outlines. Beside the
+  mark there is no repeated AG_> wordmark (it is the letters AG), except in the expanded sidebar, which shows both as
+  before; elsewhere the name is screen-reader text only. `glitchClock.ts` is one shared clock: every 4–7 s a burst of fixed frames like a GIF — bands of the glyphs
+  slip sideways with Showa coral and teal ghosts, one inverted blink, ASCII frames where A and G become ~!@#$%^ under a
+  teal scanline, a slip back, rest. `GlitchText.vue` scrambles the wordmark on the same frames (its accessible text stays
+  whole). Reduced motion and hidden tabs rest; a remount (page change) keeps the rhythm instead of glitching anew. The
+  mark replaces the logo image in the sidebar, the mobile header, the auth pages, the model plaza bar, home, key usage and
+  legal pages; the configured `site_logo` stays the favicon.
+- **Brand source (owner, 6 December 2026: "我的logo就是我上面说的指定库", "任何repo或者本地记忆都别记错了").** The mark
+  comes only from the owner's `AG STUDIO - LOGO` master, `LOGO - 图形 / AG SRUDIO - LOGO - 黑（图形）.pdf` (sha256
+  `bb2f0fa03b63c82a20d60e94c011c0be7fd18d54c97c220da29e9e40ec34947f`). `frontend/public/logo.svg` and the README's
+  `assets/logo.svg` draw its paths; `public/ag-icon.png` (the favicon) is the same mark in a dark square. The blocky AG
+  in a black square that shipped with the fork is not the mark and must not return; `brandSource.spec.ts` fails if any
+  logo file loses the master's paths.
+- `tools/brand/ag_glitch_gif.py` reads `agMark.ts` and renders the same frames, on a transparent background, as
+  `public/ag-glitch.gif` (dark glyphs, for light backgrounds) and `public/ag-glitch-dark.gif` (light glyphs, for dark ones).
+- `AuthLayout.vue`: a terminal panel (61.8%, one fixed dark surface in both themes) with the large mark, a session log that types itself once and an ASCII field drawn on a canvas (texture, not text); the form on
+  paper (38.2%) under a mono `> path`. Phones stack them. Auth notices (`role="alert"`, the red and amber boxes) get a
+  hairline frame, a signal bar and `[x]` / `[!]` markers; the login agreement and 2FA dialogs get a terminal title strip
+  (`.ag-term-window`, `data-term`).
+- `Toast.vue`: notifications are dark terminal strips in both themes with an ASCII tag in the state's colour (`[ok]`,
+  `[x]`, `[!]`, `[i]`), a close control and a 2px timer line; they glitch in and fold away, inside a region that clips
+  them so an arriving toast never widens the page.
+- **The header (owner, 6 December 2026: the hover frames were cut and spilled past the avatar, "不能喧宾夺主"; panels
+  should "完美契合着拓展到下方" on every screen; one-press language; the rate as a hover panel; Ctrl K "距离太远").**
+  Header controls hover with a halo, never a box (owner, the same evening: the rectangular wash's "crop zone is also
+  off … use halo effect and highlight the icons or fonts alone alongside their edges"): `filter: var(--ag-halo)`, a
+  drop-shadow that follows the painted icon, letters or avatar tile; an open control keeps `--ag-halo-strong`; keyboard
+  focus alone draws a 1px inset outline. The language glyph (中 / EN) is set in the interface face, not the mono one;
+  every tool is a centred 39px square 2px from the next, so the glyphs stand 41px apart (the rate's icon had sat at the
+  left edge of its square, crowding 中). The tools (palette, notices,
+  docs, language, rate) sit 2px apart in `.ag-header-tools`, then the rule, the plan and cash readouts and the account,
+  a square ink tile with the initials. `composables/useHeaderPanel.ts` hangs a panel (`.ag-hang-panel`) from the
+  header's bottom rule, so that rule is its top edge: right-aligned to its control on desktop, full width under the
+  header on phones, unfolding downwards; hover opens it with a grace period to travel into it, a press pins it, an
+  outside press or Escape closes it. The rate (`CurrencyMenu.vue`), the plans, the cash and the account menu all use
+  it. `LocaleSwitcher.vue` is a single-press toggle whose glyph is the language in use (中 / EN). The plan panel leads
+  each plan with its status form (`SignalIcon`: green square, amber diamond, struck red square) and draws every window
+  on the design system's meter (`.ag-meter`: reading purple, orange from 80% used, coral once spent; unlimited a green
+  hatch); the readout carries the limiting window as a 2px line. The sidebar now snaps open and shut (the main column's
+  animated margin re-laid the page every frame) and tears in with the glitch (`.ag-glitch-in`, `glitchNow()`); chart
+  frames clip their canvas for the one frame before Chart.js catches up with the new width.
+
+Design references (awesome-design-md): opencode.ai (the brand as its own ASCII art, bracket markers), x.ai (mono
+eyebrows), Warp (notifications sharing the auth panel's chrome); everything else is AG's ink, paper, square and golden
+section. A mono token `--ag-font-mono` (system stack) carries the terminal voice.
+
+---
+
+## 17. A runway that learns the user's habits
+
+**What it does (owner, 6 December 2026).** 用量与余额 opens the purple 用量 section (`navigation/zones.ts`, the sidebar's
+`buildSelfNavItems`). 余额还能用多久 is measured against each user's own habits instead of a fixed 0–90-day bar that warned
+people who top up for a day all the time (`components/user/dashboard/core/runwayModel.ts`): the usual full wallet is the
+largest of the balance, the largest top-up in 90 days (the user's own `/redeem/history`, where payments land too) and
+the highest balance this browser has seen in 90 days (`localStorage` `ag.wallet.peak:<user>`); the pace is spend per day
+of use spread over the day, or, while calling, the faster of that and today's pace. The bar's full length is how long the
+usual wallet lasts at that pace (24 hours for a daily top-up, weeks for others); the fill is balance ÷ usual wallet, a
+warning under 35% (or 3 hours), an alert under 15% (or 1 hour). Times read in minutes, hours or days. "按习惯" is the
+default basis; 所选范围 / 近30天 / 今日 remain (`account-insights:runway-basis-v2`).
+
+A breathing pulse (`SpendPulse.vue`, `spendPulse()`) beside the runway title and each subscription plan breathes every
+2.4 s at the usual pace, down to 0.6 s when calls in the last hour run far above the usual calls per hour, up to 3.6 s
+when slow, and rests as a still grey dot ten minutes after the last call. Its colour is the runway's state (green, orange,
+red) or, on a plan, the plan's most-used window (orange from 80%, red when spent).
+
+**Phone layout and the golden figures (owner, 6 December 2026, on 用量与余额 at phone width: "THIS MONTH which takes two
+lines, which is a very ugly move"; the balance card "crowded … around OVER 1000 days it is almost un-breathable"; the
+four figures' "empty space to actual content ratio is again not 0.618", as raised before for the wide view):**
+- A segmented label never wraps (`white-space: nowrap`). `utils/segmentedFit.ts`, run by the icon-only observer and a
+  ResizeObserver on each control, lays out any control whose labels do not fit on columns of its widest label: as many
+  as fit, balanced, a shorter last row spanning the width (`data-ag-seg-cols`, `--ag-seg-cols`, `--ag-seg-span`).
+  A control sized by its own labels is left alone. At 360px the seven date ranges are 3 + 3 + 1 and the runway basis
+  2 + 2.
+- The balance card on phones uses 19px vertical padding and gaps and the phone side padding; the runway head stands
+  15px above the figure and the section 19px under the rule.
+- The four live figures are ruled rows at every width (label and note left, figure right; an empty note takes no
+  line). On phones a row is 12px above and below a 39px line (24 / 39 = 0.615). Beside the balance (from 1024px) each
+  row is a quarter of the card and the figure's line is 61.8% of the row through container query units
+  (`container-type: size`, `clamp(…, 61.8cqh, …)`), so content to row stays golden whatever the card's height. The
+  label and its note meet at the figure's middle.
+
+---
+
+## 16. Switches and setting rows in dialogs
+
+**What it does (owner, 6 December 2026: "toggling system such as 模型白名单 is blocking texts, such ui issues exist
+across 击入画面 here and there").** A switch (`.ag-switch`, the `Toggle` component and its 161 uses) keeps its own width
+(`flex: none; min-width: max-content`): squeezed beside a long hint it used to paint its track and word over the text
+and past the dialog edge. A switch whose label is data (a model id on the fleet page) opts in to wrapping with
+`.ag-switch-fluid`. A setting row (a text block whose first element is the title and the rest paragraphs, beside one
+switch, nothing else) becomes a two-column grid: title and switch on the first line, the hints underneath at full width.
+The endpoint tooltips on /keys are hidden (`invisible`, `role="tooltip"`) until hovered or focused, instead of only
+faded, so they no longer lie over the next endpoint's badge on phones.
+
+**Checks:** `e2e/dialog-switches.spec.ts` (create-group and edit-user dialogs at 1146, 768 and 390px with every switch on:
+no switch drawn outside its box or over text; the 模型白名单 row is a grid with its hint below). The local
+`docs-local/redesign-review/dialog-probe.mjs` sweeps create, edit and row-action dialogs on twelve pages.
+
+---
+
+## 15. Live figures and presence
+
+**What it does (owner, 6 December 2026).** Refreshes never repaint a page as a new snapshot. Figures change in place
+with the AG glitch (`components/common/GlitchValue.vue`, `glitchValue.ts`; the owner replaced the first split-flap the
+same day: "use glitch effect and ASCII view in the stead … the key is smoothness", the flaps having nudged text up and
+down when, for example, the balance runway switched from 近30天 to 所选范围). The new value takes its place at once and
+never moves: it is the first item of an inline grid, so it sets the box and the baseline; a noise layer in the same cell
+adds no width, clips to it and is drawn from data attributes (the element's text is always exactly the value). For about
+a quarter of a second the layer slips the old value right in coral, turns the changed characters (lined up from the
+right) into teal ~!@#$%^ signs, resolves them from the left and slips the new value back; nothing moves vertically. The
+first render, a hidden tab and reduced motion show the value at once. Used by the admin dashboard figures, the customer
+dashboard (balance, figure rows, rolling 30 days, activity now, consistency) and the ops monitor figures.
+
+Charts glide to new data (`composables/useLiveChartMotion.ts`): the first draw is instant, later data changes animate
+for 480 ms, hovers stay instant (`updateMode: 'none'`). Sections show a loading state only before their first data:
+the admin dashboard keeps its charts and ranking on screen while loading, and the customer dashboard sets its section
+loading flags only on the first load or for another account (`firstLoad`), so a refresh no longer swaps sections for
+spinners or dims the charts.
+
+The admin dashboard refreshes itself every 30 s in the background behind a bare clock icon beside 刷新 (on by default;
+off is remembered in `localStorage` `ag.admin.dashboard.autoRefresh`; paused while the tab is hidden, caught up on
+return). Its order is Token trend, recent users, then 模型分布 at the bottom.
+
+Presence: `GET /admin/dashboard/active-users` (dashboard.read) lists users with a usage log in the last five minutes
+(`ListActiveUsersSince` over `idx_usage_logs_created_at`; an optional repository interface, so test doubles need not
+implement it). `composables/useActiveUsers.ts` polls it every 30 s for all pages showing presence. Users calling now
+get a green dot (`--ag-live`) that breathes (an animated glow) beside their name in the dashboard's user list, a
+breathing marker in their line colour at the end of their line, and a dot on their avatar in the users list.
+Every presence and pace mark is a square (owner: "instead of circle, change into square"), and its breath is a square
+ripple drawn with the element's own animated outline (`@keyframes ag-ripple`), so it is concentric by construction: the
+base reset in goblin.css forces `box-shadow: none` and the rule colour on every border with `!important`, which beats an
+animation (an earlier pseudo-element ring was repainted grey and grew off-centre). On the users list the square sits on
+a frameless wrapper of the avatar's size (`.ag-avatar-wrap`), flush on its outer lower right corner at any zoom.
+
+**Fork-owned files:** `frontend/src/components/common/GlitchValue.vue`, `glitchValue.ts`, `composables/useLiveChartMotion.ts`,
+`composables/useActiveUsers.ts`, `backend/internal/service/dashboard_active_users.go`,
+`backend/internal/repository/usage_log_repo_active_users.go`, `backend/internal/handler/admin/dashboard_active_users.go`
+and their tests.
+
+**Hook points:** `views/admin/DashboardView.vue`, `views/user/DashboardView.vue`, `views/admin/UsersView.vue`,
+`components/admin/dashboard/AdminUserTrendPanel.vue`, `components/charts/TokenUsageTrend.vue`,
+`components/user/dashboard/*` figures, `views/admin/ops/components/OpsDashboardHeader.vue`, `server/routes/admin.go`,
+`pkg/adminaccess/catalog.go`, `styles/ag-system.css` (live figures and presence).
+
+---
+
 ## Native Glaud transcription workspace
 
 The customer and administration routes are `/glaud` and `/admin/glaud`. The former Career Concierge bookmark redirects to Glaud. Preserve the historical Career migration when syncing upstream.
@@ -395,11 +648,89 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   ticks and scale labels; `ag-system.css` §18). `OpsDashboardHeader.vue` uses it for the 0–100 health bar, the SLA and
   error gauges, the percentile ladders and the system rows, on the golden columns from 1280px. The old square health
   frame is gone.
-- **Refresh button:** `components/common/RefreshButton.vue` (fork-owned): the word 刷新 with its icon, no frame, a turning
-  icon while loading and a 2px line that runs down to the next automatic refresh (`ag-system.css` §19). Used by
+- **Refresh button:** `components/common/RefreshButton.vue` (fork-owned): the refresh icon alone (owner, 6 December:
+  "all refresh icons should be standalone and text such as 刷新 or refresh should no longer sit aside them,
+  excessive"), a square at its size, named by aria-label, a turning icon while loading, the halo on hover; the seconds
+  to the next automatic refresh are in its tooltip only (`ag-system.css` §19). Upstream refresh buttons follow through
+  `utils/refreshButtons.ts`, run by the icon-only observer: a button whose whole label is a refresh word (刷新, 刷新中,
+  刷新状态, 立即刷新, 更新中…, Refresh …) gets `data-ag-refresh-only`, its word as aria-label and title, and the icon drawn
+  for it when it has none; the word is kept in the DOM but not drawn. Buttons that borrow the icon for another action
+  (重试, 主动查询, 刷新令牌) keep their words. The `refresh` glyph in
+  `components/icons/iconPaths.ts` is one open circle with a square arrowhead, used by every refresh control. Used by
   `views/user/DashboardView.vue`, `UserDashboardSubscriptions.vue`, `views/admin/DashboardView.vue` (chart toolbar) and
-  `OpsDashboardHeader.vue` (new prop `autoRefreshIntervalSeconds`, passed by `OpsDashboard.vue`). Upstream list pages keep
-  their own refresh buttons.
+  `OpsDashboardHeader.vue` (new prop `autoRefreshIntervalSeconds`, passed by `OpsDashboard.vue`).
+- **Polish, 6 December (owner's screenshots):** accounts-table status chips (a model's rate limit, credits, 429, 529)
+  share `.ag-status-chip`: one 24px height, one minimum width, name at the start and countdown at the end
+  (`AccountStatusIndicator.vue`, `ag-system.css`). `HelpTooltip.vue` opens 9px off its trigger and 16px inside the
+  window, with 12/19px padding. In the header, the currency button, the notices bell and the language menu hover with
+  the same inset outline as search and docs, with no grey wash or grow. The county map (`TownRegionMap.vue`) parts
+  crowded seals with `spreadTowns()` (`town.ts`), draws twinned links as two fine lines, and shows a town's details in
+  one readout line under the map instead of a card over it.
+- **Payment overview cards** (`components/admin/payment/OrderStatsCards.vue`, owner 6 December: icons "横向混乱不匹配",
+  layout off the 0.618 rules): the admin dashboard's stat card in `DashboardStatGrid`, with one 15px ink icon leading
+  each label (calendar, chart, document, calculator), the figure and a caption on one start line. A card never goes
+  blank (no income today reads ¥0.00); captions name the 7/30/90-day window and the orders awaiting payment
+  (`pending_orders`, which the API already sent). The page refreshes through `RefreshButton`.
+- **Group distribution** (`components/charts/GroupDistributionChart.vue`, owner 6 December: "大量视觉空间浪费", some
+  groups' colours "混在了背景中" in day and night mode): on the usage pages (admin and customer) it is the model card's
+  layout, each group's share as a `ModelShareMeter` bar in two columns, then every group in a full-width table (it was a
+  192px scroll box beside the donut). `layout="donut"` keeps the donut for the account page's tall side card. Donut
+  slices past the fourth are ink with the bars' patterns (`utils/chartTheme.ts`), never light greys; pattern lines take
+  `--ag-series-N-line`, where orange is #c97704 on white (2.1:1 as a line before, now about 3.4:1).
+- **List toolbars fit one line** (owner 6 December: first boxes "overlapping horizontally", then the two-row fix left
+  "左上角空，右下角空"; "尽可能让所有按钮保留在一行", on every peer page): `TablePageLayout.vue` runs
+  `composables/useToolbarFit.ts` on its filter and action sections. It keeps the toolbar on one line, adding steps only
+  while it wraps (`data-ag-fit`): tight (7px gaps, 12px button sides), compact (secondary icon buttons show only the
+  icon; the label stays the accessible name and tooltip), squeeze (fields shrink, never below 7rem), primary. Only when
+  nothing fits (phones, narrow tablets) does it wrap, as `fill`: each group of controls becomes a balanced grid with one
+  box width (sized from its widest label), the most columns that fit lowered while the row count stays the same, and a
+  shorter last row sharing its width, so every row runs edge to edge with even boxes. `e2e/toolbar-fit.spec.ts` holds seven pages to one line at 1280px.
+- **Groups table** (`views/admin/GroupsView.vue`, owner 6 December: boxes "大小不一致，分布不均匀"; subscription details
+  inline "多余"; composite groups' extra 路由 made the actions "混乱"; no action may be removed): platform, billing and
+  visibility chips are each one size per column. Revised the same day (owner: "平台 … use icons alone, no need even
+  for the boxes"; 路由 "takes way too much space vertically"): platform and billing type are bare icons (`.ag-group-icon`)
+  named by their tooltip and accessible name; a subscription's icon turns warning from 80% of the weekly allowance and
+  alert once spent, and its weekly use and active packs are in its hover. Accounts read `available/total` (`3/3`, `1/3`)
+  in ink, `--ag-warn` when some are limited or down, `--ag-crit` when none is available, with the counts in the hover.
+  Usage is one line in the header's order (today / yesterday / total). The actions are one row of 31px icon buttons
+  (label = tooltip and accessible name): the shared five on every row, composite groups' 路由 last, so no slot is empty.
+  Cells use 12px sides so the ten columns fit a 1440px laptop. Rows are 56px instead of 86px. Then (owner: "类型 专属 or
+  公开 … lock / unlocked lock … the same applies to 状态 … tube-station professional indicator signaling system icons"):
+  visibility is a padlock (`lock` for 专属, the new `lockOpen` with its shackle lifted for 公开) and status one pure form
+  (`components/common/SignalIcon.vue`, replacing a two-lamp signal head the owner found too busy: "simpler pure form
+  logos to use green or red", then "直角∟边缘有溢出，需修复"): drawn on an 18-unit grid at its 18px size so every edge
+  sits on a whole pixel and all forms share one 12px box: running is a solid `--ag-live` square, stopped the same box as a
+  1px `--ag-crit` outline struck corner to corner (the stroke's ends pulled in by its square cap's 0.707 overhang, so the
+  tips end inside the outline instead of poking past the corners), caution an `--ag-warn` diamond (a triangle's sharp
+  apex makes its mitre shoot out); squares use `shape-rendering: crispEdges`; each named by its tooltip and accessible name, with no box or text. Colours sit on the
+  shape's stroke and fill with `!important`, since the base reset forces `color: inherit`. A warn account fraction is text, so it takes
+  `--ag-warn-ink` (4.5:1) while its icon keeps `--ag-warn`.
+- **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,
+  the account page and the customer subscriptions page; owner 6 December): the design meter, a framed paper track with a
+  fill in the reading colour (`--ag-series-1`), `--ag-warn` from 80% used and `--ag-crit` once the quota is spent; only
+  the fill is coloured. The admin cell (`SubscriptionUsageCell.vue`) is one left-aligned block: used / limit with the
+  share at the line's end (`hide-label` keeps the bar's own label out), the bar across the column, then the reset. The
+  subscriber's initial never shrinks (`shrink-0`, also on the users list and promo-code usage) and a long address ends
+  in an ellipsis with its full text in the title.
+- **用量与余额 layout, 6 December (owner):** the four live figures beside the balance are four ruled rows (label left,
+  31px figure right) from 1024px. Each 按平台拆分 row is the name and spend on the 38.2% side and, on the 61.8% side,
+  the platform's share of spend as a `ModelShareMeter` bar, then today / requests / tokens and any quota windows. The
+  notice card's actions stand right of the notices from 640px. 钱花在哪里 puts its switches in the head and its totals
+  on the foot line. 用量稳定性 has its subtitle under the title and its 7-day bars on the metric strip's four columns.
+  The town card shows the newest 镇志 lines (three, up to six on wider cards) and its picture grows to the facts' height.
+- **No flashes between pages (owner, 6 December):** the sidebar's extension state lives in
+  `components/layout/extensionAccess.ts` (a remounted sidebar no longer shows 申请使用 … or drops 用量小镇) and its scroll
+  position is restored before the first paint. `NavigationProgress` is a 2px top line, not a full-screen `PageLoading`
+  sheet; `PageLoading` sits in the content area and appears only after 200 ms. `index.html` applies the saved theme
+  before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts; its script
+  carries the `__CSP_NONCE_VALUE__` placeholder the Go server replaces per request.
+- **Bar colours (owner, 6 December: "很多其他的loading bar都需要重新上色", above all 上游账号):** `.ag-usage-meter` fills
+  are never plain ink. `UsageProgressBar.vue` judges each detailed window by its own thresholds (warn from 75% used or
+  50% left, crit from 90% used or 20% left) and sets `data-tone`: teal healthy, orange warning, coral critical, with the
+  signal icon beside the percentage past healthy; the account row's summary carries the same tone. The customer's
+  platform quotas use the same judgement; plain share bars take the reading colour. Upstream fills marked by Tailwind
+  classes map to the palette in `ag-system.css`: green/emerald to `--ag-good`, blue/sky/indigo/primary to
+  `--ag-series-1`, red/amber as before.
 - **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
   at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
   (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),

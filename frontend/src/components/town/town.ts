@@ -338,6 +338,50 @@ export function labelWidth(text: string): number {
 interface Box { x: number; y: number; w: number; h: number }
 const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
 
+/**
+ * Moves seals apart until every pair stands `gap` cells clear, edge to edge, inside the field (owner, 6 December:
+ * the county map "糊成一团" where towns sat a cell or two apart). The engine's positions are kept as the starting
+ * layout, so the county keeps its shape; only crowded seals move, and each by the least it takes. Deterministic:
+ * the same region always draws the same map.
+ */
+export function spreadTowns<T extends SealSpot>(seals: T[], size: number, gap: number, rounds = 160): T[] {
+  const at = seals.map((seal) => ({ x: seal.cx, y: seal.cy }))
+  const keepInside = (i: number) => {
+    const half = seals[i].seal / 2 + 0.5
+    at[i].x = Math.min(size - half, Math.max(half, at[i].x))
+    at[i].y = Math.min(size - half, Math.max(half, at[i].y))
+  }
+  for (let round = 0; round < rounds; round++) {
+    let moved = false
+    for (let i = 0; i < seals.length; i++) {
+      for (let j = i + 1; j < seals.length; j++) {
+        const need = (seals[i].seal + seals[j].seal) / 2 + gap
+        let dx = at[j].x - at[i].x
+        let dy = at[j].y - at[i].y
+        let distance = Math.hypot(dx, dy)
+        if (distance >= need) continue
+        if (distance < 1e-6) {
+          // Two towns on one spot: part them along a direction fixed by their order, never at random.
+          const angle = ((i * 7 + j * 13) % 360) * (Math.PI / 180)
+          dx = Math.cos(angle)
+          dy = Math.sin(angle)
+          distance = 1
+        }
+        const push = (need - distance) / 2 / distance
+        at[i].x -= dx * push
+        at[i].y -= dy * push
+        at[j].x += dx * push
+        at[j].y += dy * push
+        keepInside(i)
+        keepInside(j)
+        moved = true
+      }
+    }
+    if (!moved) break
+  }
+  return seals.map((seal, i) => ({ ...seal, cx: at[i].x, cy: at[i].y }))
+}
+
 /** Places names on a square board `boardWidth` pixels wide showing `size` cells: the customer's own first, then
  * the others nearest to it. Each takes the first side (below, above, right, left) that stays on the board and
  * covers no other seal or name. The customer's own name always shows; any other with no room is left out. */

@@ -78,7 +78,14 @@ vi.mock('@/api/auth', async () => {
   }
 })
 
-function mountRegister() {
+// Every sign-up first confirms the non-public notice; mountRegister ticks it, and the tests below check the gate itself.
+function mountRegister({ acknowledge = true } = {}) {
+  const wrapper = mountRegisterView()
+  if (acknowledge) void wrapper.get('[data-testid="register-private-ack"]').setValue(true)
+  return wrapper
+}
+
+function mountRegisterView() {
   return mount(RegisterView, {
     global: {
       stubs: {
@@ -117,6 +124,35 @@ describe('RegisterView', () => {
     getPublicSettingsMock.mockResolvedValue(publicSettings)
     registerMock.mockResolvedValue({})
   })
+  it('states that AG_> is not open to the public and stops sign-up until the visitor confirms', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: false })
+    const wrapper = mountRegister({ acknowledge: false })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="register-private-notice"]').attributes('role')).toBe('note')
+    expect(wrapper.get('[data-testid="register-private-notice"]').text()).toContain('auth.privateNotice.body')
+    await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.privateNotice.ackRequired')
+    expect(wrapper.get('[data-testid="register-private-ack"]').attributes('aria-invalid')).toBe('true')
+
+    await wrapper.get('[data-testid="register-private-ack"]').setValue(true)
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(registerMock).toHaveBeenCalled()
+  })
+
+  it('shows the non-public notice even when registration is switched off', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, registration_enabled: false })
+    const wrapper = mountRegister({ acknowledge: false })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="register-private-notice"]').exists()).toBe(true)
+    expect(wrapper.find('form').exists()).toBe(false)
+  })
+
 
   it('does not flash the promo-code field before disabled settings finish loading', async () => {
     let resolveSettings!: (settings: typeof publicSettings) => void

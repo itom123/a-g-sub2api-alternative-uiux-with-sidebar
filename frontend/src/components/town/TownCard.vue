@@ -30,6 +30,14 @@
           <Icon v-if="keptIcon" :name="keptIcon" size="sm" aria-hidden="true" />{{ t('town.card.kept', { pct: keptPercent }) }}
         </p>
         <p class="ag-town-note">{{ t('town.card.points', { amount: pointsText(town.points, locale), unit: t('town.unit') }) }}</p>
+        <!-- The newest lines of the town's own journal (镇志), as the town page words them (owner, 6 December: the
+             card's lower right was empty; it should show "近期事务"). -->
+        <section v-if="recent.length" class="ag-town-card-log" data-testid="town-card-journal">
+          <h4 class="account-caption">{{ t('town.journal.title') }}</h4>
+          <ol>
+            <li v-for="(line, index) in recent" :key="`recent-${index}`"><time :datetime="line.at">{{ line.when }}</time><span>{{ line.text }}</span></li>
+          </ol>
+        </section>
       </div>
     </div>
   </section>
@@ -42,7 +50,8 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { getTown, getTownPicture, type Town } from '@/api/town'
 import TownSeal from './TownSeal.vue'
-import { pointsText, provisionsTone, townEnabled, vitalityTone, wordsIn } from './town'
+import { formatDateTimeToMinute } from '@/utils/format'
+import { journalLine, pointsText, provisionsTone, townEnabled, vitalityTone, wordsIn } from './town'
 
 const { t, locale: i18nLocale } = useI18n()
 const locale = computed(() => (String(i18nLocale.value).startsWith('zh') ? 'zh' : 'en'))
@@ -54,6 +63,13 @@ const rankLine = computed(() => {
   if (!tier) return ''
   return t('town.ladder.rank', { tier: wordsIn(tier.settlement, locale.value), official: wordsIn(tier.official, locale.value), seat: t(`town.seats.${Math.max(0, Math.min(3, tier.index))}`) })
 })
+/** The newest journal lines the town page would show: up to six, of which the card's width shows three to six (CSS). */
+const recent = computed(() =>
+  (town.value?.journal ?? [])
+    .map((event) => ({ at: event.at, when: formatDateTimeToMinute(event.at), text: journalLine(event, t) }))
+    .filter((line): line is { at: string; when: string; text: string } => line.text !== null)
+    .slice(0, 6),
+)
 const granaryTone = computed(() => (town.value ? provisionsTone(town.value) : 'unknown'))
 const granaryIcon = computed(() => (granaryTone.value === 'crit' ? 'xCircle' : granaryTone.value === 'warn' ? 'exclamationTriangle' : null))
 /** 保有, only once the town has shrunk below the size its spend has earned. */

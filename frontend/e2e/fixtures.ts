@@ -320,6 +320,8 @@ export function response(path: string): unknown {
   if (path === '/user/platform-quotas') return quota
   if (path === '/usage/stats') return rangeStats
   if (path === '/usage/dashboard/stats') return stats
+  // Top-ups: the runway learns the usual wallet from the largest one in 90 days.
+  if (path === '/redeem/history') return { items: [120, 60].map((value, index) => ({ id: 700 + index, code: `TOPUP${index}`, type: 'balance', value, status: 'used', used_at: new Date(Date.now() - (index * 9 + 2) * 86_400_000).toISOString(), created_at: new Date(Date.now() - (index * 9 + 2) * 86_400_000).toISOString() })), total: 2, page: 1, page_size: 50, pages: 1 }
   if (path === '/usage/dashboard/trend') return { trend }
   if (path === '/usage/dashboard/snapshot-v2') return { generated_at: '2026-11-01T12:00:00Z', start_date: '2026-10-26', end_date: '2026-11-01', granularity: 'day', trend, models, groups, key_activity_status: 'available', key_activity: keyActivityFixture() }
   if (path === '/usage/dashboard/models') return { models }
@@ -352,6 +354,8 @@ export function response(path: string): unknown {
   if (path === '/admin/prompt-audit/runtime') return promptAuditRuntime
   if (path === '/admin/dashboard/users-trend') return { trend: userTrendFixture, start_date: trend[0]!.date, end_date: trend[trend.length - 1]!.date, granularity: 'day' }
   if (path === '/admin/dashboard/users-ranking') return userRankingFixture
+  // Using AG_> now: the fixture account (users list) and two ranked users (the dashboard's live markers).
+  if (path === '/admin/dashboard/active-users') return { window_seconds: 300, users: [user.id, 101, 103].map((id, index) => ({ user_id: id, last_call_at: new Date(Date.now() - (index + 1) * 40_000).toISOString() })) }
   if (path.includes('/dashboard/') || path.startsWith('/usage/')) return { ...stats, stats, trend, models, groups, ranking: [], items: usageRows, ...rangeStats, stats_updated_at: '2026-11-01T09:00:00Z', start_date: '2026-01-01', end_date: '2026-11-01', granularity: 'day' }
   if (path === '/payment/checkout-info') return { methods: {}, global_min: 0, global_max: 0, subscription_allowed: true, plans: [], balance_disabled: false, balance_recharge_multiplier: 1, subscription_usd_to_cny_rate: 0, recharge_fee_rate: 0, recharge_bonus_tiers: [], recharge_bonus_mode: 'bonus', recharge_bonus_notice: '', help_text: '', help_image_url: '', stripe_publishable_key: '', alipay_force_qrcode: false, alipay_mobile_precreate_deep_link: false }
   if (path === '/payment/access') return { allowed: true }

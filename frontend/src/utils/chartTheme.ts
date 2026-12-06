@@ -160,8 +160,11 @@ export function applyChartTheme(chart: Chart) {
       style.tension = .15
     } else {
       style.backgroundColor = perItem
-        ? dataset.data.map((_, i) => (i < 4 ? series[i]! : pattern(series[i]!, paper, i)))
-        : pattern(colour, paper, single ? 0 : index)
+        // Past the four series colours a slice is ink with the share bars' pattern (solid, hatched, dotted, gridded),
+        // never a light grey: owner, 6 December, the fifth group onward "混在了背景中" on white and on black.
+        ? dataset.data.map((_, i) => (i < 4 ? series[i]! : pattern(ink, paper, i)))
+        // A patterned series draws 1px lines, so it takes the line step of its colour (orange is darker on white).
+        : pattern(!single && index > 0 && index < 4 && !tone ? palette.seriesLine[index] ?? colour : colour, paper, single ? 0 : index)
       style.hoverBackgroundColor = style.backgroundColor
       style.borderRadius = 0
       style.borderSkipped = false

@@ -22,7 +22,16 @@
     <div v-else-if="!series.length" class="ag-user-trend-state"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
     <div v-else class="ag-golden-split ag-user-trend-body">
       <div class="ag-user-trend-plot">
-        <Line :data="chartData" :options="chartOptions" :aria-label="t('admin.dashboard.userTrend.chartLabel', { count: series.length })" />
+        <Line :data="chartData" :options="chartOptions" :plugins="[liveMarkerPlugin]" :update-mode="updateMode" :aria-label="t('admin.dashboard.userTrend.chartLabel', { count: series.length })" />
+        <!-- Someone using AG_> now breathes at the end of their line (owner, 6 December: "呼吸闪烁 … for active users"). -->
+        <span
+          v-for="marker in markers"
+          :key="marker.id"
+          class="ag-live-marker"
+          data-testid="dashboard-user-live-marker"
+          :style="{ left: `${marker.x}px`, top: `${marker.y}px`, '--ag-key': marker.colour }"
+          aria-hidden="true"
+        />
       </div>
       <div class="ag-user-trend-list" data-testid="dashboard-user-trend-list">
         <div class="ag-user-trend-panel">
@@ -50,7 +59,11 @@
               >
                 <i class="ag-user-trend-key" :style="{ '--ag-key': colourOf(user) }" aria-hidden="true" />
                 <span class="ag-user-trend-rank">{{ index + 1 }}</span>
-                <span class="ag-user-trend-name">{{ user.name }}</span>
+                <span class="ag-user-trend-name">
+                  <span class="ag-user-trend-name-text">{{ user.name }}</span>
+                  <span v-if="isActive(user.id)" class="ag-live-dot" data-testid="dashboard-user-live" :title="t('admin.dashboard.activeNow')" />
+                  <span v-if="isActive(user.id)" class="sr-only">{{ t('admin.dashboard.activeNow') }}</span>
+                </span>
                 <span class="ag-user-trend-value">{{ format(user.total) }}</span>
                 <span class="ag-user-trend-share">{{ sharePercent(user.total, grandTotal) }}</span>
               </button>
@@ -79,6 +92,7 @@ import { useAgChartPalette, agOtherColor } from '@/composables/useAgChartPalette
 import { cnyCost } from '@/utils/currency'
 import { formatCompactNumber } from '@/utils/format'
 import type { UserUsageTrendPoint } from '@/types'
+import { useLiveChartMotion } from '@/composables/useLiveChartMotion'
 import { buildUserSeries, sharePercent, splitTooltip, withAlpha, type UserSeries, type UserTrendMetric } from './userTrend'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip)
@@ -93,6 +107,8 @@ const props = defineProps<{
   loading?: boolean
   refreshing?: boolean
   limit?: number
+  /** Users with a call in the last few minutes, by id (useActiveUsers). */
+  activeUsers?: Map<number, string>
 }>()
 const emit = defineEmits<{ 'update:metric': [metric: UserTrendMetric] }>()
 
@@ -112,11 +128,43 @@ const series = computed(() =>
 const axisLabels = computed(() => (props.labels.length ? props.labels : [...new Set(props.points.map((point) => point.date))].sort()))
 const grandTotal = computed(() => series.value.reduce((sum, user) => sum + user.total, 0))
 
-// New data, new ranking: start again with every user shown.
+// A refresh keeps what the reader chose: users still in the ranking stay hidden, and the highlight stays while that
+// user is still there. A new metric is a new ranking and starts again with everyone shown.
 watch(() => props.points, () => {
+  const ids = new Set(series.value.map((user) => user.id))
+  hidden.value = new Set([...hidden.value].filter((id) => ids.has(id)))
+  if (highlight.value !== null && !ids.has(highlight.value)) highlight.value = null
+})
+watch(() => props.dataMetric, () => {
   hidden.value = new Set()
   highlight.value = null
 })
+
+const { updateMode, animation } = useLiveChartMotion(() => props.points)
+const isActive = (id: number) => Boolean(props.activeUsers?.has(id))
+
+interface LiveMarker { id: number; x: number; y: number; colour: string }
+const markers = ref<LiveMarker[]>([])
+// Reads where each active user's line ends after every frame, so a marker rides its line while it animates.
+const liveMarkerPlugin = {
+  id: 'agLiveMarkers',
+  afterDraw(chart: ChartJS) {
+    const next: LiveMarker[] = []
+    chart.data.datasets.forEach((dataset, index) => {
+      const id = (dataset as { agUserId?: number }).agUserId
+      if (id === undefined || !isActive(id) || !chart.isDatasetVisible(index)) return
+      const points = chart.getDatasetMeta(index).data
+      const last = points[points.length - 1]
+      if (!last) return
+      next.push({ id, x: last.x + chart.canvas.offsetLeft, y: last.y + chart.canvas.offsetTop, colour: String(dataset.borderColor) })
+    })
+    const same = next.length === markers.value.length && next.every((marker, i) => {
+      const before = markers.value[i]!
+      return before.id === marker.id && Math.abs(before.x - marker.x) < 0.5 && Math.abs(before.y - marker.y) < 0.5 && before.colour === marker.colour
+    })
+    if (!same) markers.value = next
+  },
+}
 
 function toggle(id: number) {
   const next = new Set(hidden.value)
@@ -142,6 +190,7 @@ const chartData = computed(() => ({
     const colour = dimmed ? withAlpha(base, user.slot === null ? 0.2 : 0.3) : base
     return {
       label: user.name,
+      agUserId: user.id,
       data: user.values,
       hidden: hidden.value.has(user.id),
       agStyled: true,
@@ -169,7 +218,7 @@ function valuesAt(index: number): number[] {
 const chartOptions = computed(() => ({
   responsive: true,
   maintainAspectRatio: false,
-  animation: false as const,
+  animation: animation(),
   interaction: { mode: 'index' as const, intersect: false },
   plugins: {
     legend: { display: false },

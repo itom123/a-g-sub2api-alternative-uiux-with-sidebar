@@ -3,7 +3,7 @@ import { ADMIN_SECTIONS, CUSTOMER_SECTIONS, HUBS, SECTIONS, hubForPath, sectionF
 
 describe('zone registry', () => {
   it.each([
-    ['/dashboard', 'home'],
+    ['/dashboard', 'usage'],
     ['/keys', 'connect'],
     ['/available-channels', 'connect'],
     ['/model-plaza', 'connect'],

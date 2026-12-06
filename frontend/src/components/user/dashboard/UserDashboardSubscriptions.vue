@@ -23,7 +23,11 @@
     <div class="dashboard-subscription-plans">
       <article v-for="plan in plans" :key="plan.id" class="dashboard-subscription-plan" :data-plan-id="plan.id">
         <div class="dashboard-subscription-plan-heading">
-          <h3>{{ plan.name || t('subscriptionProgress.planFallback', { id: plan.groupId }) }}</h3>
+          <h3>
+            <!-- How fast the account is spending now, in this plan's colour (orange from 80% used, red when spent). -->
+            <SpendPulse v-if="pulse" :speed="pulse.speed" :seconds="pulse.seconds" :tone="planTone(plan.windows)" :label="t(`accountInsights.runway.pulse.${pulse.speed}`)" />
+            {{ plan.name || t('subscriptionProgress.planFallback', { id: plan.groupId }) }}
+          </h3>
           <p>{{ expiryLabel(plan.expiresAt) }}</p>
         </div>
         <dl class="dashboard-subscription-windows">
@@ -60,13 +64,23 @@
 import { weeklySubscriptionAllowances } from '@/utils/subscriptionDisplay'
 import SubscriptionQuotaProgress from '@/components/common/SubscriptionQuotaProgress.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
+import SpendPulse from './core/SpendPulse.vue'
+import type { PulseSpeed } from './core/runwayModel'
 import { computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSubscriptionStore } from '@/stores'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { formatSubscriptionMoney as money, getExpirationDateRelation, type SubscriptionQuotaWindow } from '@/utils/subscriptionQuota'
 
+const props = defineProps<{ pulse?: { speed: PulseSpeed; seconds: number | null } | null }>()
+const pulse = computed(() => props.pulse ?? null)
 const { t, locale } = useI18n()
+/** A plan's colour is its most-used window: orange from 80%, red when spent. */
+function planTone(windows: SubscriptionQuotaWindow[]): 'good' | 'warn' | 'crit' {
+  const shares = windows.filter((window) => window.state === 'finite' && window.used !== null && window.limit !== null && window.limit > 0).map((window) => window.used! / window.limit!)
+  const worst = Math.max(0, ...shares)
+  return worst >= 1 ? 'crit' : worst >= 0.8 ? 'warn' : 'good'
+}
 const subscriptionStore = useSubscriptionStore()
 const plans = computed(() => weeklySubscriptionAllowances(subscriptionStore.allowances))
 const featureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
@@ -112,7 +126,7 @@ onMounted(() => {
 .dashboard-subscription-plan { display: grid; gap: 12px 31px; min-width: 0; padding: 15px 0; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
 .dashboard-subscription-plan:first-child { padding-top: 0; border-top: 0; }
 .dashboard-subscription-plan-heading { display: grid; align-content: start; gap: 5px; min-width: 0; }
-.dashboard-subscription-plan-heading h3 { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.dashboard-subscription-plan-heading h3 { display: flex; align-items: center; gap: 7px; margin: 0; font-weight: 650; overflow-wrap: anywhere; }
 .dashboard-subscription-plan-heading p { margin: 0; font-size: 12px; line-height: 19px; color: color-mix(in srgb, currentColor 58%, transparent); }
 .dashboard-subscription-windows { display: grid; gap: 15px; margin: 0; }
 .dashboard-subscription-window { display: grid; min-width: 0; }

@@ -85,7 +85,7 @@ import {
 } from '@/features/channel-monitor-v2/monitorZoom'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
-ChartJS.defaults.font.family = 'Futura, Jost, Century Gothic, MiSans, PingFang SC, Microsoft YaHei, Arial, sans-serif'
+ChartJS.defaults.font.family = (typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue('--ag-font').trim()) || "'JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', monospace"
 const { t, locale } = useI18n()
 
 const props = defineProps<{

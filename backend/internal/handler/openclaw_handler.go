@@ -441,6 +441,45 @@ func (h *OpenClawHandler) AdminReconcileInstance(c *gin.Context) {
 	response.Success(c, instance)
 }
 
+// AdminSetInstanceModels saves which of the billing group's models a workspace offers, and its default, then
+// applies them to the workspace (owner, 6 December 2026: real model controls in the admin console).
+func (h *OpenClawHandler) AdminSetInstanceModels(c *gin.Context) {
+	instanceID, err := strconv.ParseInt(c.Param("instance_id"), 10, 64)
+	if err != nil || instanceID <= 0 {
+		response.BadRequest(c, "invalid instance id")
+		return
+	}
+	var request struct {
+		Models       []string `json:"models"`
+		DefaultModel string   `json:"default_model"`
+	}
+	if err := c.ShouldBindJSON(&request); err != nil || len(request.Models) > 200 {
+		response.BadRequest(c, "invalid model choice")
+		return
+	}
+	instance, err := h.service.SetWorkspaceModels(c.Request.Context(), instanceID, request.Models, request.DefaultModel)
+	if err != nil {
+		writeOpenClawError(c, err)
+		return
+	}
+	response.Success(c, instance)
+}
+
+// AdminClearInstanceModels returns a workspace to its billing group's models and default and applies them.
+func (h *OpenClawHandler) AdminClearInstanceModels(c *gin.Context) {
+	instanceID, err := strconv.ParseInt(c.Param("instance_id"), 10, 64)
+	if err != nil || instanceID <= 0 {
+		response.BadRequest(c, "invalid instance id")
+		return
+	}
+	instance, err := h.service.ClearWorkspaceModels(c.Request.Context(), instanceID)
+	if err != nil {
+		writeOpenClawError(c, err)
+		return
+	}
+	response.Success(c, instance)
+}
+
 func (h *OpenClawHandler) lifecycle(c *gin.Context, fn func(int64, int64) error) {
 	userID, instanceID, ok := openClawIDs(c)
 	if !ok {
@@ -497,6 +536,10 @@ func writeOpenClawError(c *gin.Context, err error) {
 		response.Error(c, http.StatusConflict, "an administrator approval request is already pending")
 	case errors.Is(err, service.ErrOpenClawRequestNotFound):
 		response.NotFound(c, "openclaw access request not found")
+	case errors.Is(err, service.ErrOpenClawWorkspaceModelsEmpty), errors.Is(err, service.ErrOpenClawWorkspaceModelsUnknown):
+		response.BadRequest(c, err.Error())
+	case errors.Is(err, service.ErrOpenClawModelMappingOff):
+		response.Error(c, http.StatusConflict, err.Error())
 	case errors.Is(err, service.ErrOpenClawGroupImmutable):
 		response.Error(c, http.StatusForbidden, "OpenClaw workspace keys must remain in the CLAW group")
 	default:

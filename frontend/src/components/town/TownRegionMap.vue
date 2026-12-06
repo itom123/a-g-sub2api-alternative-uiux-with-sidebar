@@ -2,7 +2,9 @@
   <!-- The region (县域): every AG customer's town on one map, by generated name only (ag-system.css §21).
        The customer's own town is the solid seal, marked 你; every other town is an outline that tells its
        name, tier and condition and nothing else. Lines join the neighbours whose officials deal with each
-       other on their own. Names under the seals are HTML, so they keep 12px at any width. -->
+       other on their own. Names under the seals are HTML, so they keep 12px at any width. Crowded seals are moved
+       apart before drawing (spreadTowns), and what a town is shows in one readout line under the map, never over
+       it (owner, 6 December: the map had "糊成一团", with the hover card covering the towns around it). -->
   <figure class="ag-region" data-testid="town-region-map">
     <div ref="board" class="ag-region-board" @mouseleave="hovered = null">
       <svg class="ag-region-map" :viewBox="`0 0 ${size} ${size}`" role="img" :aria-label="t('town.region.mapLabel', { count: towns.length })">
@@ -12,12 +14,16 @@
         <!-- The customer's own links show how the officials get on: dashed when strained, doubled when twinned. -->
         <template v-for="link in links" :key="link.key">
           <line
+            v-if="link.relation !== 'twinned'"
             class="ag-region-link"
             :data-mine="link.mine ? 'true' : undefined"
             :data-relation="link.relation"
             :x1="link.a.cx" :y1="link.a.cy" :x2="link.b.cx" :y2="link.b.cy"
           />
-          <line v-if="link.relation === 'twinned'" class="ag-region-link-gap" :x1="link.a.cx" :y1="link.a.cy" :x2="link.b.cx" :y2="link.b.cy" />
+        </template>
+        <!-- Twinned towns: two fine parallel lines, not one heavy bar (a bar read as a black block at the seal). -->
+        <template v-for="link in twins" :key="`twin-${link.key}`">
+          <line v-for="(side, index) in link.sides" :key="index" class="ag-region-link-twin" :x1="side[0]" :y1="side[1]" :x2="side[2]" :y2="side[3]" />
         </template>
         <g
           v-for="town in towns"
@@ -50,28 +56,21 @@
         class="ag-region-label"
         :data-mine="label.mine ? 'true' : undefined"
         :data-place="label.place"
+        :data-active="label.id === hovered ? 'true' : undefined"
         :style="{ left: `${label.left}%`, top: `${label.top}%` }"
         aria-hidden="true"
       >{{ label.text }}</span>
-      <div
-        v-if="tip"
-        class="ag-region-tip"
-        role="tooltip"
-        data-testid="town-region-tip"
-        :data-side="tip.cx > size / 2 ? 'left' : 'right'"
-        :data-rise="tip.cy > size * 0.7 ? 'up' : tip.cy < size * 0.3 ? 'down' : undefined"
-        :style="{ left: `${(tip.cx / size) * 100}%`, top: `${(tip.cy / size) * 100}%` }"
-      >
-        <strong>{{ tip.name }}</strong>
-        <span>{{ tierWord(tip.tier) }}</span>
-        <span v-if="conditionIcon(tip.condition)" class="ag-region-tip-state" :data-tone="conditionTone(tip.condition)">
-          <Icon :name="conditionIcon(tip.condition)!" size="xs" aria-hidden="true" />{{ t(`town.status.${tip.condition}`) }}
-        </span>
-        <span v-else>{{ t(`town.status.${tip.condition}`) }}</span>
-        <em v-if="tip.mine">{{ t('town.region.yours') }}</em>
-        <em v-else-if="tip.neighbour">{{ t('town.region.neighbour') }}<template v-if="relationWith(tip.id)"> · {{ t(`town.relation.levels.${relationWith(tip.id)}`) }}</template></em>
-      </div>
     </div>
+    <!-- The town under the pointer (or focus); your own when none is. One line, so the map never shifts. -->
+    <p v-if="shown" class="ag-region-readout" aria-hidden="true" data-testid="town-region-tip" :data-mine="shown.mine ? 'true' : undefined">
+      <strong>{{ shown.mine ? t('town.region.yoursName', { name: shown.name }) : shown.name }}</strong>
+      <span>{{ tierWord(shown.tier) }}</span>
+      <span v-if="conditionIcon(shown.condition)" class="ag-region-tip-state" :data-tone="conditionTone(shown.condition)">
+        <Icon :name="conditionIcon(shown.condition)!" size="xs" aria-hidden="true" />{{ t(`town.status.${shown.condition}`) }}
+      </span>
+      <span v-else>{{ t(`town.status.${shown.condition}`) }}</span>
+      <em v-if="!shown.mine && shown.neighbour">{{ t('town.region.neighbour') }}<template v-if="relationWith(shown.id)"> · {{ t(`town.relation.levels.${relationWith(shown.id)}`) }}</template></em>
+    </p>
     <figcaption class="ag-region-key">
       <span><TownSeal name="你" :size="16" mine decorative />{{ t('town.region.keyMine') }}</span>
       <span><TownSeal name="邻" :size="16" decorative />{{ t('town.region.keyOthers') }}</span>
@@ -89,7 +88,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { Region, RegionTown } from '@/api/town'
 import TownSeal from './TownSeal.vue'
-import { conditionIcon, conditionTone, neighbourIds, placeLabels, sizeOf, type LabelPlace } from './town'
+import { conditionIcon, conditionTone, neighbourIds, placeLabels, sizeOf, spreadTowns, type LabelPlace } from './town'
 
 const props = defineProps<{ region: Region }>()
 const { t } = useI18n()
@@ -118,15 +117,22 @@ const mine = computed(() => props.region.towns.find((town) => town.mine))
 const neighbours = computed(() => neighbourIds(props.region, mine.value?.id))
 /** Seal sizes in map cells: the customer's own stands out; the rest grow with their size, 1–3. */
 const SEAL = { mine: 3.4, 1: 1.9, 2: 2.4, 3: 2.9 } as const
-const towns = computed<PlacedTown[]>(() =>
-  props.region.towns.map((town) => ({
-    ...town,
-    cx: town.x + 0.5,
-    cy: town.y + 0.5,
-    seal: town.mine ? SEAL.mine : SEAL[sizeOf(town)],
-    neighbour: neighbours.value.has(town.id),
-  })),
-)
+/** Room between two seals, edge to edge, in pixels: a name's line (19px) with 6px clear each side, so a name fits between. */
+const SEAL_CLEARANCE = 31
+const towns = computed<PlacedTown[]>(() => {
+  const cell = (boardWidth.value > 0 ? boardWidth.value : 480) / size.value
+  return spreadTowns(
+    props.region.towns.map((town) => ({
+      ...town,
+      cx: town.x + 0.5,
+      cy: town.y + 0.5,
+      seal: town.mine ? SEAL.mine : SEAL[sizeOf(town)],
+      neighbour: neighbours.value.has(town.id),
+    })),
+    size.value,
+    SEAL_CLEARANCE / cell,
+  )
+})
 const byId = computed(() => new Map(towns.value.map((town) => [town.id, town])))
 const links = computed(() =>
   props.region.links
@@ -155,7 +161,24 @@ const labels = computed<Array<{ id: string; mine: boolean; text: string; place: 
   )
   return placed.map((label) => ({ ...label, mine: named.find((town) => town.id === label.id)?.mine === true }))
 })
-const tip = computed(() => (hovered.value ? byId.value.get(hovered.value) ?? null : null))
+/** The town the readout describes: the one under the pointer or focus, else the customer's own. */
+const shown = computed(() => (hovered.value ? byId.value.get(hovered.value) : undefined) ?? towns.value.find((town) => town.mine) ?? null)
+/** Twinned links as two lines a quarter cell either side of the centre line. */
+const twins = computed(() =>
+  links.value
+    .filter((link) => link.relation === 'twinned')
+    .map((link) => {
+      const dx = link.b.cx - link.a.cx
+      const dy = link.b.cy - link.a.cy
+      const length = Math.hypot(dx, dy) || 1
+      const ox = (-dy / length) * 0.28
+      const oy = (dx / length) * 0.28
+      return {
+        key: link.key,
+        sides: [1, -1].map((s) => [link.a.cx + ox * s, link.a.cy + oy * s, link.b.cx + ox * s, link.b.cy + oy * s]),
+      }
+    }),
+)
 
 function tierWord(tier: number): string {
   return t(`town.tiers.${Math.max(0, Math.min(3, tier))}.settlement`)

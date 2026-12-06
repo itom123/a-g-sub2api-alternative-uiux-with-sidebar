@@ -41,6 +41,7 @@ const messages: Record<string, string> = {
   'admin.groups.columns.accounts': 'Accounts',
   'admin.groups.columns.capacity': 'Capacity',
   'admin.groups.columns.usage': 'Usage',
+  'admin.groups.columns.usageSplit': 'Usage today / yesterday / total',
   'admin.groups.columns.status': 'Status',
   'admin.groups.columns.actions': 'Actions',
   'admin.groups.usageToday': 'Today',
@@ -358,7 +359,7 @@ describe('admin GroupsView column settings', () => {
     const wrapper = await mountView()
 
     await openColumnSettings(wrapper)
-    await clickColumnToggle(wrapper, 'Usage')
+    await clickColumnToggle(wrapper, 'Usage today / yesterday / total')
 
     expect(columnKeys(wrapper)).toEqual([
       'name',
@@ -411,7 +412,7 @@ describe('admin GroupsView column settings', () => {
     expect(getCapacitySummary).not.toHaveBeenCalled()
 
     await openColumnSettings(wrapper)
-    await clickColumnToggle(wrapper, 'Usage')
+    await clickColumnToggle(wrapper, 'Usage today / yesterday / total')
     expect(getUsageSummary).toHaveBeenCalledTimes(1)
     expect(getUsageSummary).toHaveBeenCalledWith()
     expect(getSubscriptionUsageSummary).not.toHaveBeenCalled()
@@ -431,13 +432,10 @@ describe('admin GroupsView column settings', () => {
     ])
 
     const wrapper = await mountView()
-    const text = wrapper.get('[data-test="usage-cell"]').text()
-
-    expect(text).toContain('Today¥1.25')
-    expect(text).toContain('Yesterday¥2.50')
-    expect(text).toContain('Total¥9.75')
-    expect(text.indexOf('Today')).toBeLessThan(text.indexOf('Yesterday'))
-    expect(text.indexOf('Yesterday')).toBeLessThan(text.indexOf('Total'))
+    // One line in the header's order (today / yesterday / total); the hover and accessible name carry the labels.
+    const cell = wrapper.get('[data-test="usage-cell"] [data-testid="group-usage"]')
+    expect(cell.text()).toBe('¥1.25/¥2.50/¥9.75')
+    expect(cell.attributes('aria-label')).toBe('Today ¥1.25 · Yesterday ¥2.50 · Total ¥9.75')
   })
 
   it('uses only weekly active subscription-pack counters in the subscription billing cell', async () => {

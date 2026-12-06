@@ -33,6 +33,8 @@ export default {
     platformBreakdownEmpty: 'No platform usage yet',
     platformCount: '{n} platform | {n} platforms',
     platformOther: 'Other',
+    platformShare: '{name}: {share} of total spend',
+    platformShareCaption: 'of total spend',
     platformQuota: {
       title: 'Quota Usage',
       daily: 'Daily',

@@ -12,7 +12,7 @@
       <section class="card account-hero" data-testid="balance-card">
         <div>
           <p class="account-caption">{{ t('accountInsights.balance.title') }}</p>
-          <p class="account-hero-figure" data-testid="account-balance">{{ profile ? formatUsageMoney(profile.balance) : '—' }}</p>
+          <p class="account-hero-figure" data-testid="account-balance"><GlitchValue :value="profile ? formatUsageMoney(profile.balance) : '—'" /></p>
         </div>
         <UserDashboardRunway
           v-if="profile"
@@ -21,6 +21,13 @@
           :range-usd="rangeStats?.total_actual_cost ?? null"
           :range-days="rangeDays"
           :rolling30-usd="rolling30?.actualCostUsd ?? null"
+          :user-id="profile.id"
+          :top-ups="wallet?.topUps ?? []"
+          :daily="wallet?.daily ?? []"
+          :requests30d="rolling30?.requests ?? null"
+          :active-days30d="rolling30?.activeDays ?? null"
+          :requests60m="hourWindow?.requests ?? null"
+          :last-call-at="hourWindow?.lastCallAt ?? null"
         />
         <div class="account-hero-foot">
           <dl class="account-hero-facts">
@@ -60,7 +67,7 @@
           <div class="account-composition-legend">
             <dl v-for="metric in tokenMetrics" :key="metric.key" class="account-metric" :data-metric="metric.key">
               <dt class="account-metric-label"><i class="account-composition-key" :data-series="metric.series" aria-hidden="true" />{{ metric.label }}</dt>
-              <dd class="account-metric-value" :title="`${metric.label}: ${metric.exact}`" :aria-label="`${metric.label}: ${metric.exact}`">{{ metric.value }}</dd>
+              <dd class="account-metric-value" :title="`${metric.label}: ${metric.exact}`" :aria-label="`${metric.label}: ${metric.exact}`"><GlitchValue :value="metric.value" /></dd>
               <dd class="account-metric-support">{{ metric.shareText }}</dd>
             </dl>
           </div>
@@ -86,21 +93,29 @@
           <h3 class="account-section-title">{{ t('dashboard.platformBreakdown') }}</h3>
           <p class="account-section-meta">{{ t('dashboard.platformCount', platformCount) }}</p>
         </header>
+        <!-- Owner, 6 December: the rows left their right side empty ("过于空荡 … 右侧空间大量浪费") unless a platform had
+             quotas. Each row is now the name and its spend on the 38.2% side, and on the 61.8% side the platform's
+             share of all spend as a framed bar (the distribution bars' colours and patterns), today, requests and
+             tokens under it, then its quota windows when it has limits. -->
         <ul class="account-platform-rows">
-          <li v-for="item in platformCards" :key="item.platform" class="account-platform-row" data-testid="platform-card" :data-platform="item.platform">
-            <div>
-              <div class="account-platform-name">
-                <h4>{{ item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }}</h4>
-                <strong>{{ cost(item.total_actual_cost) }}</strong>
+          <li v-for="(item, index) in platformCards" :key="item.platform" class="account-platform-row" data-testid="platform-card" :data-platform="item.platform">
+            <div class="account-platform-name">
+              <h4>{{ platformName(item) }}</h4>
+              <strong>{{ cost(item.total_actual_cost) }}</strong>
+            </div>
+            <div class="account-platform-detail">
+              <div class="account-platform-share" data-testid="platform-share">
+                <ModelShareMeter :share="platformShare(item)" :index="index" :label="t('dashboard.platformShare', { name: platformName(item), share: shareText(item) })" />
+                <span><strong>{{ shareText(item) }}</strong> {{ t('dashboard.platformShareCaption') }}</span>
               </div>
               <dl class="account-platform-facts">
                 <div><dt class="account-caption">{{ t('dashboard.todayCost') }}</dt><dd>{{ cost(item.today_actual_cost) }}</dd></div>
-                <div><dt class="account-caption">{{ t('dashboard.requests') }}</dt><dd>{{ item.total_requests > 0 ? number(item.total_requests) : '-' }}</dd></div>
-                <div><dt class="account-caption">{{ t('dashboard.tokens') }}</dt><dd>{{ item.total_tokens > 0 ? number(item.total_tokens) : '-' }}</dd></div>
+                <div><dt class="account-caption">{{ t('dashboard.requests') }}</dt><dd :title="item.total_requests >= 1e4 ? number(item.total_requests) : undefined">{{ item.total_requests > 0 ? formatUsageCount(item.total_requests) : '-' }}</dd></div>
+                <div><dt class="account-caption">{{ t('dashboard.tokens') }}</dt><dd :title="item.total_tokens >= 1e4 ? number(item.total_tokens) : undefined">{{ item.total_tokens > 0 ? formatUsageCount(item.total_tokens) : '-' }}</dd></div>
               </dl>
-            </div>
-            <div v-if="item.quota && !item.isOther && hasAnyLimit(item.quota)" class="account-platform-quota" :aria-label="t('dashboard.platformQuota.title')" role="group">
-              <QuotaBar v-for="window in quotaWindows" :key="window" :quota="item.quota" :window="window" />
+              <div v-if="item.quota && !item.isOther && hasAnyLimit(item.quota)" class="account-platform-quota" :aria-label="t('dashboard.platformQuota.title')" role="group">
+                <QuotaBar v-for="window in quotaWindows" :key="window" :quota="item.quota" :window="window" />
+              </div>
             </div>
           </li>
         </ul>
@@ -119,11 +134,15 @@ import type { UserDashboardStats as DashboardStats, PlatformDashboardStats } fro
 import type { DashboardHealth, DashboardRolling30d } from './insights/types'
 import type { UsageStatsResponse } from '@/types'
 import { currencyRate, formatCny } from '@/utils/currency'
-import { formatUsageTokens, formatUsageDuration, formatUsageInteger, formatUsageMoney } from '@/utils/usageDisplay'
+import { formatUsageCount, formatUsageTokens, formatUsageDuration, formatUsageInteger, formatUsageMoney } from '@/utils/usageDisplay'
 import { paletteEntries } from '@/navigation/palette'
 import UserDashboardBalanceWarning from './core/UserDashboardBalanceWarning.vue'
 import UserDashboardRolling30d from './core/UserDashboardRolling30d.vue'
 import UserDashboardRunway from './core/UserDashboardRunway.vue'
+import type { DaySpend, TopUp } from './core/runwayModel'
+import type { ActiveNowWindow } from './insights/types'
+import GlitchValue from '@/components/common/GlitchValue.vue'
+import ModelShareMeter from '@/components/charts/ModelShareMeter.vue'
 
 interface PlatformCard extends PlatformDashboardStats { isOther?: boolean; quota?: PlatformQuotaItem }
 const props = withDefaults(defineProps<{
@@ -136,6 +155,9 @@ const props = withDefaults(defineProps<{
   lowBalance?: { visible: boolean; thresholdCny: number; dismissed: boolean }
   isSimple?: boolean
   range?: { startDate: string; endDate: string } | null
+  /** Top-ups and daily spend, for the runway's habits. */
+  wallet?: { topUps: TopUp[]; daily: DaySpend[] } | null
+  activeNow?: ActiveNowWindow[]
 }>(), {
   profile: null,
   dashboardStats: undefined,
@@ -152,6 +174,7 @@ const hasRate = computed(() => Boolean(currencyRate.value))
 const simpleMode = computed(() => props.isSimple)
 // Calendar days in the selected range (both ends included), the divisor for the runway's range average. Bucket keys
 // are already in the user's timezone, so the dates are read as plain calendar days.
+const hourWindow = computed(() => props.activeNow?.find((window) => window.id === '60m') ?? null)
 const rangeDays = computed<number | null>(() => {
   if (!props.range) return null
   const start = Date.parse(`${props.range.startDate}T00:00:00Z`)
@@ -253,6 +276,11 @@ const platformCards = computed<PlatformCard[]>(() => {
   return ordered.filter((item) => item.isOther || item.total_requests > 0 || item.total_tokens > 0 || item.total_actual_cost > 0 || hasAnyLimit(item.quota))
 })
 const platformCount = computed(() => platformCards.value.filter((item) => !item.isOther).length)
+const platformSpend = computed(() => platformCards.value.reduce((sum, item) => sum + Math.max(0, Number(item.total_actual_cost) || 0), 0))
+function platformName(item: PlatformCard): string { return item.isOther ? t('dashboard.platformOther') : platformLabel(item.platform) }
+/** A platform's share of the spend across every row, 0–100. */
+function platformShare(item: PlatformCard): number { return platformSpend.value > 0 ? Math.max(0, Number(item.total_actual_cost) || 0) / platformSpend.value * 100 : 0 }
+function shareText(item: PlatformCard): string { const share = platformShare(item); return share > 0 && share < 0.1 ? '<0.1%' : `${share.toFixed(1)}%` }
 
 // A metric: a bordered tile in the overview, or a ruled block inside a card.
 const Stat = defineComponent({
@@ -260,7 +288,7 @@ const Stat = defineComponent({
   setup(p) {
     return () => h('dl', { class: ['account-metric', p.variant === 'tile' ? 'card account-metric-tile' : 'account-metric-plain'] }, [
       h('dt', { class: 'account-metric-label' }, p.label),
-      h('dd', { class: 'account-metric-value', title: `${p.label}: ${p.exact}`, 'aria-label': `${p.label}: ${p.exact}` }, p.value),
+      h('dd', { class: 'account-metric-value', title: `${p.label}: ${p.exact}`, 'aria-label': `${p.label}: ${p.exact}` }, [h(GlitchValue, { value: p.value })]),
       h('dd', { class: 'account-metric-support' }, [h('span', p.support), p.supportValue == null ? null : h('span', { class: 'whitespace-nowrap' }, p.supportValue)]),
     ])
   },
@@ -291,7 +319,8 @@ const QuotaBar = defineComponent({
       const resets = q[`${w}_window_resets_at`]
       return h('div', { class: 'account-quota', 'data-window': w }, [
         h('div', { class: 'account-quota-head' }, [h('span', { class: 'account-caption' }, name), h('strong', `${pct.toFixed(0)}%`)]),
-        h('div', { class: 'ag-usage-meter', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct), 'aria-label': name }, [h('span', { style: { width: `${pct}%` } })]),
+        // Judged like the account windows: warn from 75% used, crit from 90% (only the fill takes the colour).
+        h('div', { class: 'ag-usage-meter', 'data-tone': pct >= 90 ? 'crit' : pct >= 75 ? 'warn' : 'good', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(pct), 'aria-label': name }, [h('span', { style: { width: `${pct}%` } })]),
         resets ? h('p', { class: 'account-quota-note' }, t('dashboard.platformQuota.resetsAt', { time: new Date(resets as string).toLocaleString() })) : null,
       ])
     }

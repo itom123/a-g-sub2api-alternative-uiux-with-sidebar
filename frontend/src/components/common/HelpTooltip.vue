@@ -102,8 +102,10 @@ function updatePosition() {
     document.documentElement.clientWidth || window.innerWidth,
     window.innerHeight,
     'bottom',
-    0,
-    8
+    // 9px clear of the trigger and 16px clear of the window's edges (owner, 6 December: the tooltip sat "过于紧密"
+    // against its chip and too close to the right).
+    9,
+    16
   )
   tooltipStyle.value = { top: `${top}px`, left: `${left}px` }
 }

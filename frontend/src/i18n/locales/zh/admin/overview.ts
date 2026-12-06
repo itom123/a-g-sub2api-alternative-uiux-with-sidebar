@@ -97,6 +97,9 @@ export default {
       systemSettings: '系统设置',
       configureSystem: '配置系统设置',
       chartControls: '图表设置',
+      autoRefreshOn: '自动刷新：开（每 {seconds} 秒在后台更新）。点击关闭',
+      autoRefreshOff: '自动刷新：关。点击开启',
+      activeNow: '正在使用 AG_>（最近 5 分钟有调用）',
       userTrend: {
         hint: '按所选指标排序，最多 {limit} 位用户。悬停名单高亮折线，点击隐藏或显示。',
         metric: '指标',
@@ -925,6 +928,7 @@ export default {
         accounts: '账号数',
         capacity: '容量',
         usage: '用量',
+        usageSplit: '用量 今日 / 昨日 / 累计',
         status: '状态',
         actions: '操作',
         billingType: '计费类型',
@@ -940,6 +944,8 @@ export default {
       accountsRateLimited: '限流:',
       accountsTotal: '总量:',
       accountsUnit: '个账号',
+      accountsSummary: '可用 {available} 个，共 {total} 个账号',
+      accountsSummaryLimited: '可用 {available} 个，限流 {limited} 个，共 {total} 个账号',
       form: {
         name: '名称',
         description: '描述',

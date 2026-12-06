@@ -19,16 +19,14 @@
               {{ d }}{{ t('payment.admin.daySuffix') }}
             </button>
           </div>
-          <button @click="loadDashboard" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-          </button>
+          <RefreshButton :loading="loading" @refresh="loadDashboard" />
         </div>
       </div>
 
       <!-- Dashboard Content -->
       <PageLoading v-if="loading" />
       <template v-else-if="stats">
-        <OrderStatsCards :stats="stats" />
+        <OrderStatsCards :stats="stats" :days="days" />
         <DailyRevenueChart :data="stats.daily_series || []" :loading="loading" />
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div class="card p-4">
@@ -80,8 +78,8 @@ import { adminPaymentAPI } from '@/api/admin/payment'
 import { extractI18nErrorMessage } from '@/utils/apiError'
 import type { CurrencyAmounts, DashboardStats, TopUserPaymentStats } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import Icon from '@/components/icons/Icon.vue'
 import OrderStatsCards from '@/components/admin/payment/OrderStatsCards.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import DailyRevenueChart from '@/components/admin/payment/DailyRevenueChart.vue'
 
 const { t } = useI18n()

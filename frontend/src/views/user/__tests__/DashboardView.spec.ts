@@ -12,6 +12,7 @@ vi.mock('@/stores/subscriptions', () => ({ useSubscriptionStore: () => ({ fetchA
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ cachedPublicSettings: { subscription_enabled: false } }) }))
 vi.mock('@/api/user', () => ({ getProfile: api.profile, getMyPlatformQuotas: api.quotas }))
 vi.mock('@/api/keys', () => ({ keysAPI: { list: api.keys } }))
+vi.mock('@/api/redeem', () => ({ default: { getHistory: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, page_size: 50, pages: 1 }) } }))
 vi.mock('@/api/usage', () => ({ usageAPI: { getDashboardStats: api.stats, getStatsByRange: api.rangeStats, getDashboardTrend: api.trend, getDashboardSnapshotV2: api.snapshot, query: api.query, listMyErrorRequests: api.errors, getMyErrorDetail: api.errorDetail, getDashboardApiKeysUsage: api.batch, getMyApiKeyDailyUsage: api.daily, getDashboardModels: api.models } }))
 vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string, params?: unknown) => key + (params ? JSON.stringify(params) : '') }) }))
 

@@ -27,6 +27,7 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+
 vi.mock('vue-chartjs', () => ({
   Doughnut: {
     props: ['data'],
@@ -54,6 +55,8 @@ describe('GroupDistributionChart', () => {
     },
   ]
 
+  const bars = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('[data-testid="group-share-bars"] > div').map((bar) => bar.text())
+
   it('uses total_tokens and token ordering by default', () => {
     const wrapper = mount(GroupDistributionChart, {
       props: {
@@ -66,21 +69,13 @@ describe('GroupDistributionChart', () => {
       },
     })
 
-    const chartData = JSON.parse(wrapper.find('.chart-data').text())
-    expect(chartData.labels).toEqual(['group-a', 'group-b'])
-    expect(chartData.datasets[0].data).toEqual([1200, 600])
+    // Each group's share as a bar, in the table's order (owner, 6 December: no donut, no scroll box).
+    expect(bars(wrapper)).toEqual(['group-a66.7%', 'group-b33.3%'])
+    expect(wrapper.findAll('.ag-share-meter')).toHaveLength(2)
 
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0].text()).toContain('group-a')
     expect(rows[1].text()).toContain('group-b')
-
-    const options = (wrapper.vm as any).$?.setupState.doughnutOptions
-    const label = options.plugins.tooltip.callbacks.label({
-      label: 'group-a',
-      raw: 1200,
-      dataset: { data: [1200, 600] },
-    })
-    expect(label).toBe('group-a: 1.20K (66.7%)')
   })
 
   it('uses actual_cost and reorders rows in actual cost mode', () => {
@@ -96,21 +91,27 @@ describe('GroupDistributionChart', () => {
       },
     })
 
-    const chartData = JSON.parse(wrapper.find('.chart-data').text())
-    expect(chartData.labels).toEqual(['group-b', 'group-a'])
-    expect(chartData.datasets[0].data).toEqual([0.9, 0.1])
+    expect(bars(wrapper)).toEqual(['group-b90.0%', 'group-a10.0%'])
 
     const rows = wrapper.findAll('tbody tr')
     expect(rows[0].text()).toContain('group-b')
     expect(rows[1].text()).toContain('group-a')
+  })
 
-    const options = (wrapper.vm as any).$?.setupState.doughnutOptions
-    const label = options.plugins.tooltip.callbacks.label({
-      label: 'group-b',
-      raw: 0.9,
-      dataset: { data: [0.9, 0.1] },
-    })
-    expect(label).toBe('group-b: ¥0.900 (90.0%)')
+  it('lists every group in the table, however many there are, and names the ungrouped share', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ group_id: i, group_name: i ? `group-${i}` : '', requests: 1, total_tokens: 100 - i, cost: 1, actual_cost: 1 }))
+    const wrapper = mount(GroupDistributionChart, { props: { groupStats: many }, global: { stubs: { LoadingSpinner: true } } })
+    expect(wrapper.findAll('tbody tr')).toHaveLength(9)
+    expect(wrapper.find('.max-h-48').exists()).toBe(false)
+    expect(bars(wrapper)).toContain('No Group11.6%')
+  })
+
+  it('keeps the donut for the account page side card (layout="donut")', () => {
+    const wrapper = mount(GroupDistributionChart, { props: { groupStats, layout: 'donut' }, global: { stubs: { LoadingSpinner: true } } })
+    const chartData = JSON.parse(wrapper.find('.chart-data').text())
+    expect(chartData.labels).toEqual(['group-a', 'group-b'])
+    expect(chartData.datasets[0].data).toEqual([1200, 600])
+    expect(wrapper.find('[data-testid="group-share-bars"]').exists()).toBe(false)
   })
 
   it('can hide account cost for user usage stats without account_cost', () => {

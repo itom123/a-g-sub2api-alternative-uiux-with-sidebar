@@ -24,11 +24,13 @@ for (const theme of ['light', 'dark'] as const) {
       await page.screenshot({ path: info.outputPath(`glaud-${width}.png`), fullPage: true })
       await page.goto('/admin/openclaw', { waitUntil: 'networkidle' })
       await expect(page.getByText('Example workspace', { exact: true })).toBeVisible()
-      await expect(page.locator('.fleet-models li').first()).toHaveText(models[0])
+      await expect(page.locator('.fleet-model-list .ag-switch-label').first()).toHaveText(models[0])
       await expect(page.locator('.fleet-services li').first()).toContainText('Set-up not finished')
       await noOverflow(page)
       const rootWidth = (await page.locator('.fleet-page').boundingBox())!.width
-      expect(await page.locator('.fleet-table tbody tr').first().evaluate(el => getComputedStyle(el).display)).toBe(rootWidth >= 1200 ? 'table-row' : 'grid')
+      // One card per workspace, each within the page however long its model names are.
+      await expect(page.getByTestId('fleet-workspace')).toHaveCount(2)
+      for (const card of await page.getByTestId('fleet-workspace').all()) expect((await card.boundingBox())!.width).toBeLessThanOrEqual(rootWidth + 1)
       await page.screenshot({ path: info.outputPath(`fleet-${width}.png`), fullPage: true })
       if (width >= 1024) {
         await page.locator('.sidebar-logo').click()
@@ -61,14 +63,10 @@ async function monitorFixtures(page: Page) {
   await page.route('**/api/v1/model-plaza*', route => route.fulfill(fulfill({ groups: [{ id: 1, name: 'Standard', platform: 'openai', models: rows.map(row => ({ name: row.model, platform: row.platform })) }] })))
   await page.route('**/api/v1/channels/available*', route => route.fulfill(fulfill([{ name: 'Standard', platforms: [{ platform: 'openai', groups: [{ id: 1 }] }] }])))
 }
-test('home and monitor preserve redacted and error-only traffic', async ({ page }) => {
+// The home page no longer lists models (owner, 6 December 2026: the public home is the IP check only); the monitor keeps
+// the redacted and error-only traffic.
+test('the monitor preserves redacted and error-only traffic', async ({ page }) => {
   await monitorFixtures(page)
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.locator('.ag-live-groups')).toContainText('observed-low-sample')
-  await expect(page.locator('.ag-live-groups')).toContainText('observed-errors-only')
-  await expect(page.locator('.ag-live-groups')).not.toContainText('unobserved-model')
-  await page.getByRole('checkbox', { name: /显示待观测模型/ }).check()
-  await expect(page.locator('.ag-live-groups')).toContainText('unobserved-model')
   await page.goto('/monitor', { waitUntil: 'networkidle' })
   await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(2)
   await page.getByRole('checkbox', { name: /Show models awaiting observation/ }).check()
@@ -77,13 +75,6 @@ test('home and monitor preserve redacted and error-only traffic', async ({ page 
   await expect(emptyRow.locator('td').nth(1)).toContainText('—')
   await expect(emptyRow).not.toContainText('100.0%')
   await noOverflow(page)
-})
-test('home distinguishes channel errors from empty permissions', async ({ page }) => {
-  await monitorFixtures(page)
-  await page.route('**/api/v1/channels/available*', route => route.fulfill({ status: 503, json: { message: 'Fixture unavailable' } }))
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.getByRole('alert')).toContainText('可用分组刷新失败')
-  await expect(page.getByText('暂无可用模型，请联系管理员确认分组权限。')).toHaveCount(0)
 })
 for (const lastUsed of [undefined, '2026-10-18T15:42:00Z']) {
   test(`workspace activity timestamp ${lastUsed || 'absent'}`, async ({ page }) => {
@@ -108,36 +99,12 @@ test('empty observation windows stay compact and can reveal the catalog', async 
   await page.route('**/api/v1/channel-monitor-v2/models*', route => route.fulfill(fulfill({ items: rows.map(row => ({ ...row, metrics: baseMetric })), coverage })))
   await page.route('**/api/v1/channel-monitor-v2/snapshot*', route => route.fulfill(fulfill({ config: { refresh_interval_seconds: 60 }, coverage, metrics: baseMetric, health, trend: [] })))
   await page.route('**/api/v1/channel-monitor-v2/matrix*', route => route.fulfill(fulfill({ items: [], coverage, group_by: 'platform_group' })))
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.locator('.ag-home-live')).toContainText('当前暂无近期观测')
-  await expect(page.locator('.ag-live-groups article')).toHaveCount(0)
-  await page.getByRole('checkbox', { name: /显示待观测模型/ }).check()
-  await expect(page.locator('.ag-live-groups')).toContainText('unobserved-model')
   await page.goto('/monitor', { waitUntil: 'networkidle' })
   await expect(page.getByText('No recent observations. Include models awaiting observation to see all rows.')).toBeVisible()
   await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(0)
   await page.getByRole('checkbox', { name: /Show models awaiting observation/ }).check()
   await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(3)
   await expect(page.locator('.ag-monitor-models')).not.toContainText('100.0%')
-})
-
-test('home retains the permitted catalog during a failed refresh', async ({ page }) => {
-  await monitorFixtures(page)
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.locator('.ag-live-groups')).toContainText('observed-low-sample')
-  await page.route('**/api/v1/channels/available*', route => route.fulfill({ status: 503, json: { message: 'Fixture unavailable' } }))
-  await page.locator('.ag-home-live button').click()
-  await expect(page.getByRole('alert')).toContainText('可用分组刷新失败')
-  await expect(page.locator('.ag-live-groups')).toContainText('observed-low-sample')
-})
-
-test('home distinguishes empty permissions from unobserved models', async ({ page }) => {
-  await monitorFixtures(page)
-  await page.route('**/api/v1/channels/available*', route => route.fulfill(fulfill([])))
-  await page.goto('/home', { waitUntil: 'networkidle' })
-  await expect(page.getByText('暂无可用模型，请联系管理员确认分组权限。')).toBeVisible()
-  await page.getByRole('checkbox', { name: /显示待观测模型/ }).check()
-  await expect(page.locator('.ag-live-groups article')).toHaveCount(0)
 })
 
 test('token trend renders within the viewport with a single scale', async ({ page }, info) => {
@@ -157,6 +124,70 @@ test('token trend renders within the viewport with a single scale', async ({ pag
   expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   await chart.screenshot({ path: info.outputPath('token-single-axis.png') })
   await noOverflow(page)
+})
+
+test('admin dashboard refreshes in place: figures glitch, charts stay, and who is using AG_> now breathes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await prepare(page, 'light', true, 'admin')
+  // Each snapshot moves today's requests on, so a refresh changes a figure.
+  let tick = 0
+  const stats = Object.fromEntries('total_users today_new_users active_users hourly_active_users total_api_keys active_api_keys total_accounts normal_accounts error_accounts ratelimit_accounts overload_accounts total_requests total_input_tokens total_output_tokens total_cache_creation_tokens total_cache_read_tokens total_tokens total_cost total_actual_cost today_requests today_input_tokens today_output_tokens today_cache_creation_tokens today_cache_read_tokens today_tokens today_cost today_actual_cost average_duration_ms uptime rpm tpm'.split(' ').map(key => [key, 10]))
+  await page.route('**/api/v1/admin/dashboard/snapshot-v2*', route => route.fulfill(fulfill({ stats: { ...stats, today_requests: 2676 + 7 * tick++ }, trend: [
+    { date: '2026-10-18', requests: 2, input_tokens: 200, output_tokens: 50, cache_creation_tokens: 300, cache_read_tokens: 500000, cost: .1, actual_cost: .05 },
+    { date: '2026-10-19', requests: 3 + tick, input_tokens: 500, output_tokens: 80, cache_creation_tokens: 100, cache_read_tokens: 900000 + tick * 1000, cost: .2, actual_cost: .1 },
+  ], models: [{ model: 'gpt-6.2-sol', requests: 5, input_tokens: 700, output_tokens: 130, cache_creation_tokens: 400, cache_read_tokens: 1400000, total_tokens: 1401230, cost: .3, actual_cost: .15, account_cost: .3 }] })))
+  await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
+
+  // The trends come first and the model table closes the page (owner, 6 December).
+  const order = await page.evaluate(() => ['dashboard-token-trend', 'dashboard-user-trend', 'dashboard-model-distribution'].map(id => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top))
+  expect(order[0]).toBeLessThan(order[1]!)
+  expect(order[1]).toBeLessThan(order[2]!)
+
+  // The quiet clock: on by default, remembered when turned off.
+  const clock = page.getByTestId('dashboard-auto-refresh')
+  await expect(clock).toHaveAttribute('aria-pressed', 'true')
+  await clock.click()
+  await expect(clock).toHaveAttribute('aria-pressed', 'false')
+  await page.reload({ waitUntil: 'networkidle' })
+  await expect(page.getByTestId('dashboard-auto-refresh')).toHaveAttribute('aria-pressed', 'false')
+  await page.getByTestId('dashboard-auto-refresh').click()
+
+  // A refresh changes the figure in place with the AG glitch (owner, 6 December: glitch and ASCII instead of the
+  // split-flap, which nudged text up and down), never moves it vertically, and never blanks a chart.
+  const figure = page.locator('.card').filter({ hasText: 'Today Requests' }).locator('.ag-gv').first()
+  const before = await figure.textContent()
+  const top = (await figure.boundingBox())!.y
+  await page.locator('.ag-dashboard-refresh button').last().click()
+  await expect(page.locator('.ag-gv[data-frame]').first()).toBeAttached()
+  expect((await figure.boundingBox())!.y).toBe(top)
+  await expect(page.getByTestId('dashboard-token-trend').locator('canvas')).toBeVisible()
+  await expect(page.locator('.ag-gv[data-frame]')).toHaveCount(0)
+  expect(await figure.textContent()).not.toBe(before)
+  expect((await figure.boundingBox())!.y).toBe(top)
+
+  // Users calling in the last five minutes (fixture 101 and 103) breathe at the end of their lines and in the list.
+  const users = page.getByTestId('dashboard-user-trend')
+  await users.scrollIntoViewIfNeeded()
+  await expect(users.getByTestId('dashboard-user-live')).toHaveCount(2)
+  await expect(users.getByTestId('dashboard-user-live-marker')).toHaveCount(2)
+  // Squares, like every mark in the system, and each marker centred on its line's last point (owner, 6 December).
+  expect(await users.getByTestId('dashboard-user-live').first().evaluate(el => getComputedStyle(el).borderRadius)).toBe('0px')
+  const marker = await users.getByTestId('dashboard-user-live-marker').first().evaluate(el => ({ radius: getComputedStyle(el).borderRadius, transform: getComputedStyle(el).transform, width: el.getBoundingClientRect().width }))
+  expect(marker.radius).toBe('0px')
+  expect(marker.transform).toBe('matrix(1, 0, 0, 1, -5, -5)')
+
+  // The users list marks the same people.
+  await page.goto('/admin/users', { waitUntil: 'networkidle' })
+  await expect(page.getByTestId('user-live')).toHaveCount(1)
+  // A square flush on the avatar's outer lower right corner, whatever the frame's rendered width.
+  const corner = await page.getByTestId('user-live').evaluate((dot) => {
+    const avatar = dot.parentElement!.querySelector('div')!.getBoundingClientRect()
+    const mark = dot.getBoundingClientRect()
+    return { right: avatar.right - mark.right, bottom: avatar.bottom - mark.bottom, radius: getComputedStyle(dot).borderRadius }
+  })
+  expect(Math.abs(corner.right)).toBeLessThanOrEqual(0.01)
+  expect(Math.abs(corner.bottom)).toBeLessThanOrEqual(0.01)
+  expect(corner.radius).toBe('0px')
 })
 
 test('admin time charts line up vertically and mark the same time together', async ({ page }) => {

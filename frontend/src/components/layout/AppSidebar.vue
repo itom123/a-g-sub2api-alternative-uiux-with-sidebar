@@ -6,7 +6,8 @@
     class="sidebar w-64"
     :class="[
       { 'ag-sidebar-hidden': appStore.sidebarCollapsed },
-      { '-translate-x-full lg:translate-x-0': !mobileOpen }
+      { '-translate-x-full lg:translate-x-0': !mobileOpen },
+      { 'ag-glitch-in': glitchingIn }
     ]"
   >
     <!-- Logo/Brand -->
@@ -20,7 +21,8 @@
         aria-expanded="true"
         @click="toggleSidebar"
       >
-        <img v-if="settingsLoaded" :src="siteLogo || '/logo.svg'" alt="AG" class="h-full w-full object-contain" />
+        <!-- The glitching AG mark replaces the logo image everywhere (owner, 6 December 2026). -->
+        <AgGlitchMark :size="36" :label="siteName || 'AG'" />
       </button>
       <div class="sidebar-brand">
         <router-link
@@ -29,7 +31,7 @@
           :aria-label="siteName"
           @click="handleMenuItemClick"
         >
-          <template v-for="(part, index) in brandParts" :key="index"><span v-if="part.cursor" class="ag-brand-cursor" aria-hidden="true" data-logotype>_</span><template v-else>{{ part.text }}</template></template>
+          <GlitchText :text="siteName" />
         </router-link>
       </div>
     </div>
@@ -155,6 +157,9 @@
 </template>
 
 <script setup lang="ts">
+import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
+import GlitchText from '@/components/brand/GlitchText.vue'
+import { glitchNow } from '@/components/brand/glitchClock'
 import { useModalScrollLock } from '@/composables/useModalScrollLock'
 import { useDark, useMediaQuery } from '@vueuse/core'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
@@ -162,12 +167,12 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { glaudAPI } from '@/api/glaud'
 import { getOpenClawLifecycle } from '@/api/openclaw'
+import { extensionAccessCache } from './extensionAccess'
 import { useAdminSettingsStore, useAppStore, useAuthStore } from '@/stores'
 import { townEnabled } from '@/components/town/town'
 import { getTownState } from '@/api/town'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
-import { sanitizeUrl } from '@/utils/url'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
@@ -249,20 +254,8 @@ const groupExpandOverrides = ref<Map<string, boolean>>(new Map())
 
 // Site settings from appStore (cached, no flicker)
 const siteName = computed(() => appStore.siteName)
-const siteLogo = computed(() => sanitizeUrl(appStore.siteLogo || '', { allowRelative: true, allowDataUrl: true }))
-const settingsLoaded = computed(() => appStore.publicSettingsLoaded)
 
 // The `_` in the wordmark (AG_>) is the live cursor: it takes the current zone's ink.
-const brandParts = computed(() => {
-  const name = siteName.value || ''
-  const index = name.indexOf('_')
-  if (index < 0) return [{ text: name, cursor: false }]
-  return [
-    { text: name.slice(0, index), cursor: false },
-    { text: '_', cursor: true },
-    { text: name.slice(index + 1), cursor: false },
-  ]
-})
 
 // Navigation shares the angular interface glyphs; every destination has its own.
 const DashboardIcon = { render: () => h(Icon, { name: 'grid' }) }
@@ -334,34 +327,39 @@ const flagMCP = makeSidebarFlag(FeatureFlags.mcp)
 const flagOpsMonitoring = () => adminSettingsStore.opsMonitoringEnabled
 const flagAdminPayment = () => adminSettingsStore.paymentEnabled
 const flagBatchImageAccess = () => canUseBatchImage.value
-const extensionAccess = ref({glaud:false,clawhub:false})
+// Every page mounts its own AppLayout, so the sidebar is rebuilt on each navigation. What it last learnt about the
+// extensions lives in a module-level cache (extensionAccessCache) keyed by the user, so a rebuilt sidebar starts from
+// it instead of "not approved" (owner, 6 December: OpenClaw 工作区 flashed to 申请 for ~50 ms on every click, and the
+// 用量小镇 entry blinked out). It is still re-checked in the background; only a different user starts from scratch.
+const extensionAccess = computed(()=>extensionAccessCache.value && extensionAccessCache.value.userId===authStore.user?.id ? extensionAccessCache.value : {glaud:false,clawhub:false})
 let extensionRevision=0
 let extensionTimer: ReturnType<typeof setInterval>
 async function refreshExtensionAccess() {
   const id=authStore.user?.id,revision=++extensionRevision
-  if(!id){extensionAccess.value={glaud:false,clawhub:false};townEnabled.value=null;return}
+  if(!id){extensionAccessCache.value=null;townEnabled.value=null;return}
   const [glaud,claw,town]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle(),getTownState()])
   if(revision!==extensionRevision || authStore.user?.id!==id)return
-  extensionAccess.value={glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
+  extensionAccessCache.value={userId:id,glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
   // A failed check keeps what was known, so a blip does not make the entry flicker; unknown stays hidden.
   if(town.status==='fulfilled')townEnabled.value=town.value.enabled
 }
 function extensionLabel(key:string,approved:boolean){return approved ? t(key) : t('glaud.applyForTool',{tool:key === 'glaud.navTitle' ? 'Glaud' : 'ClawHub'})}
-watch(()=>authStore.user?.id,()=>{extensionAccess.value={glaud:false,clawhub:false};townEnabled.value=null;void refreshExtensionAccess()},{immediate:true})
+watch(()=>authStore.user?.id,(id)=>{
+  // A different (or no) user starts from nothing; the same user keeps what the last sidebar learnt.
+  if(extensionAccessCache.value?.userId!==id){extensionAccessCache.value=null;townEnabled.value=null}
+  void refreshExtensionAccess()
+},{immediate:true})
 onMounted(()=>{extensionTimer=setInterval(()=>{if(!document.hidden)void refreshExtensionAccess()},30000)})
 onBeforeUnmount(()=>{extensionRevision++;clearInterval(extensionTimer)})
 const flagTelegram = () => telegramAvailable.value
 
 // buildSelfNavItems 构造用户自己的导航项（用户端主菜单和管理员的"我的账户"共享这组声明）。
-// withDashboard=true 时包含「用量与余额」(/dashboard)，它位于无标题的首组。
+// withDashboard=true 时包含「用量与余额」(/dashboard)，它是紫色「用量」分区的第一项（owner, 6 December 2026）。
 //
 // 分区顺序：接入 → 应用 → 用量 → 钱包 → 账户（见 navigation/zones.ts）。
 // /subscription 与 /purchase 渲染同一个 PaymentView，因此只保留「充值与套餐」一个入口。
 function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   const items: NavItem[] = []
-  if (withDashboard) {
-    items.push({ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon })
-  }
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, section: 'connect' },
     { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels, section: 'connect' },
@@ -370,6 +368,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     { path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'apps' },
     { path: '/glaud', label: extensionLabel('glaud.navTitle',extensionAccess.value.glaud), icon: GlaudIcon, section: 'apps' },
     { path: '/batch-image', label: t('nav.batchImage'), icon: BatchImageIcon, hideInSimpleMode: true, featureFlag: flagBatchImageAccess, section: 'apps' },
+    ...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/monitor', label: t('nav.channelStatus'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor, section: 'usage' },
     { path: '/town', label: t('town.navTitle'), icon: TownIcon, hideInSimpleMode: true, featureFlag: flagTown, section: 'usage' },
@@ -654,13 +653,10 @@ onMounted(() => {
   if (isAdmin.value) {
     adminSettingsStore.fetch()
   }
-  // Restore sidebar scroll position after route change re-mounts the component
+  // Restore sidebar scroll position after route change re-mounts the component. Set before the first paint (onMounted
+  // runs before it), not on the next tick: that painted one frame at the top first (owner, 6 December: no flicker).
   if (appStore.sidebarScrollTop > 0 && sidebarNavRef.value) {
-    void nextTick(() => {
-      if (sidebarNavRef.value) {
-        sidebarNavRef.value.scrollTop = appStore.sidebarScrollTop
-      }
-    })
+    sidebarNavRef.value.scrollTop = appStore.sidebarScrollTop
   }
   // A direct visit to a page low in the list still shows its row (no scroll if it is already visible).
   void nextTick(() => {
@@ -675,6 +671,20 @@ onBeforeUnmount(() => {
   }
 })
 useModalScrollLock(mobileOpen)
+// Opening the sidebar from the AG mark: the layout changes in one step (no per-frame margin animation, which made every
+// chart relayout and dropped frames) and the sidebar tears in with the mark's glitch (owner, 6 December 2026). Only a
+// toggle animates; a page change remounts the sidebar without it.
+const glitchingIn = ref(false)
+let glitchTimer: ReturnType<typeof setTimeout> | undefined
+watch(() => appStore.sidebarCollapsed, (collapsed) => {
+  if (collapsed) return
+  glitchingIn.value = true
+  glitchNow()
+  if (glitchTimer) clearTimeout(glitchTimer)
+  glitchTimer = setTimeout(() => { glitchingIn.value = false }, 360)
+})
+onBeforeUnmount(() => { if (glitchTimer) clearTimeout(glitchTimer) })
+
 watch(isDesktop, (desktop) => {
   if (desktop) closeMobile()
 })

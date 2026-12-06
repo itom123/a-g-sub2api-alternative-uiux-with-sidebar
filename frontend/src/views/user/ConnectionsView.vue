@@ -786,7 +786,7 @@ onBeforeUnmount(() => { clearInterval(accessTimer); window.removeEventListener('
 .connection-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .state-pill, .status-pill { display: inline-flex; align-items: center; min-height: 22px; padding: 3px 8px; border: 1px solid currentColor; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
 .state-ready, .connection-ready { color: #28704d; }
-.state-provisioning, .state-planned, .state-missing, .state-deletion_scheduled, .connection-pending { color: #9a6a22; }
+.state-provisioning, .state-planned, .state-missing, .state-deletion_scheduled, .connection-pending, .connection-disconnected { color: #9a6a22; }
 .state-error { color: #a33c2d; }
 .state-unavailable { color: #a33c2d; }
 .connection-empty { opacity: .6; }

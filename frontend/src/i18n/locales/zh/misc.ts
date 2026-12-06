@@ -35,6 +35,9 @@ export default {
     noExpiry: '无到期时间',
     updatedAt: '更新于 {date}',
     independentQuotas: '每个订阅单独统计周额度。',
+    signalGo: '额度充足',
+    signalCaution: '额度偏紧',
+    signalStop: '额度已用完',
     cashBalance: '现金'
   },
 
@@ -435,6 +438,9 @@ export default {
       todayOrders: '今日订单',
       orderCount: '订单数',
       avgAmount: '平均金额',
+      statWindowOrders: '近 {days} 天 · {count} 订单',
+      statPending: '待支付 {count} 单',
+      statPerOrder: '近 {days} 天 · 每单',
       revenue: '收入',
       dailyRevenue: '每日收入',
       paymentDistribution: '支付方式分布',

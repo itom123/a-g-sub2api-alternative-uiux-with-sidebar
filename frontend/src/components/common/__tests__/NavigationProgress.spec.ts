@@ -60,12 +60,13 @@ describe('NavigationProgress', () => {
     expect(status.get('.sr-only').text()).toBe('Loading')
   })
 
-  it('进度条应该有动画 class', () => {
+  it('进度条是顶部的一条细线，不再是盖住整个页面的白屏', () => {
     mockIsLoading.value = true
     const wrapper = mountProgress()
 
-    const bar = wrapper.find('.spinner')
-    expect(bar.exists()).toBe(true)
+    // Owner, 6 December: the full-screen paper sheet blanked the page on every slower navigation.
+    expect(wrapper.find('.navigation-progress-run').exists()).toBe(true)
+    expect(wrapper.find('.ag-page-loading').exists()).toBe(false)
   })
 
   it('应该正确响应 isLoading 状态变化', async () => {

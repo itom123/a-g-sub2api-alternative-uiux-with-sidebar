@@ -10,7 +10,7 @@
           <div class="account-trend-band" :style="bandStyle"><p>{{ t('accountInsights.charts.compareHint') }}</p></div>
           <div class="account-trend-canvas">
             <LoadingSpinner v-if="loading && !costData" class="mx-auto" />
-            <Line v-else-if="costData" :data="costData" :options="costOptions" :plugins="pairPlugins" :class="{ 'opacity-50': loading }" role="img" :aria-label="t('accountInsights.charts.spendTrend')" />
+            <Line v-else-if="costData" :data="costData" :options="costOptions" :plugins="pairPlugins" :update-mode="updateMode" role="img" :aria-label="t('accountInsights.charts.spendTrend')" />
             <EmptyState v-else shape="plot" :title="t('accountInsights.charts.noData')" />
           </div>
         </section>
@@ -46,7 +46,7 @@
            empty. The column is a size container, so the distribution cards stack their charts above their tables. -->
       <div class="account-models">
         <ModelDistributionChart class="account-model-card" :model-stats="models" :loading="loading" :enable-breakdown="false" :enable-ranking-view="false" :show-source-toggle="false" :show-account-cost="false" />
-        <GroupDistributionChart class="account-group-distribution" :group-stats="groups" :loading="loading" :enable-breakdown="false" :show-account-cost="false" />
+        <GroupDistributionChart class="account-group-distribution" layout="donut" :group-stats="groups" :loading="loading" :enable-breakdown="false" :show-account-cost="false" />
       </div>
     </div>
     <div class="sr-only" aria-live="polite">{{ tableSummary }}</div>
@@ -57,6 +57,7 @@
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
+import { useLiveChartMotion } from '@/composables/useLiveChartMotion'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler, type ChartOptions } from 'chart.js'
 import { Line } from 'vue-chartjs'
@@ -75,6 +76,8 @@ import { accountGroupContrastPlugin } from './insights/groupContrastPlugin'
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler, accountGroupContrastPlugin)
 const props = defineProps<{ loading: boolean; range: DashboardRange; trend: TrendDataPoint[]; models: ModelStat[]; groups: GroupStat[]; rangeStats: UsageStatsResponse | null }>()
 const { t } = useI18n()
+// A refresh moves the line instead of dimming and redrawing it (owner, 6 December).
+const { updateMode, animation } = useLiveChartMotion(() => props.trend)
 const comparisonRoot = ref<HTMLElement | null>(null)
 const legendRoot = ref<HTMLElement | null>(null)
 const { width } = useElementSize(comparisonRoot)
@@ -111,7 +114,7 @@ const costData = computed(() => !orderedTrend.value.length ? null : {
   datasets: [{ label: t('accountInsights.charts.actual'), data: orderedTrend.value.map(point => typeof point.actual_cost === 'number' && Number.isFinite(point.actual_cost) ? point.actual_cost : null), borderWidth: 2, pointRadius: 0, pointHoverRadius: 4, fill: false, tension: 0.15 }],
 })
 const costOptions = computed<ChartOptions<'line'>>(() => ({
-  responsive: true, maintainAspectRatio: false, animation: false,
+  responsive: true, maintainAspectRatio: false, animation: animation(),
   layout: { padding: { top: 8, right: 18, bottom: 0, left: 0 } },
   interaction: { intersect: false, mode: 'index' },
   plugins: { legend: { display: false }, tooltip: { callbacks: { label: context => `${context.dataset.label}: ${formatMoney(Number(context.raw))}` } } },
@@ -153,7 +156,9 @@ const tableSummary = computed(() => `${formatNumberLocaleString(props.models.len
 .account-trend-legend button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
 /* On phones the four series toggles sit two by two, so no toggle ends a row alone. */
 @media (max-width: 639px) { .account-trend-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { position: relative; height: 240px; min-height: 240px; }
+/* The frame clips its canvas: Chart.js resizes on the next observer tick, so for a frame after the layout narrows (the
+   sidebar now snaps rather than sliding) the old, wider canvas would otherwise widen the page. */
+.account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { position: relative; height: 240px; min-height: 240px; overflow: clip; }
 .account-trend-canvas > canvas, :deep(.account-token-embedded .ag-token-canvas > canvas) { position: absolute; inset: 0; }
 .account-chart-empty { display: flex; height: 100%; align-items: center; justify-content: center; font-size: 14px; }
 .account-trend-readout { border-top: 1px solid var(--ag-rule); padding: 12px 24px; font-size: 12px; }

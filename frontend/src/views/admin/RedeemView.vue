@@ -27,7 +27,7 @@
           />
 
           <!-- Right: Action buttons -->
-          <div class="flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
             <button
               @click="loadCodes"
               :disabled="loading"

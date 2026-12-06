@@ -10,6 +10,8 @@ const brandFiles = [
   'components/user/monitor/ProviderIcon.vue', 'components/auth/GitHubMark.vue', 'components/auth/GoogleMark.vue',
   'components/auth/LinuxDoOAuthSection.vue', 'components/auth/DingTalkOAuthSection.vue', 'views/user/StripePaymentView.vue',
   'components/icons/Icon.vue',
+  // The glitching AG mark is the brand mark itself, drawn frame by frame (owner, 6 December 2026).
+  'components/brand/AgGlitchMark.vue',
 ]
 const allowedMarkers = [
   'animate-spin', '<pattern', 'd="M0 6H24"', // spinners, chart textures and legend line samples
@@ -17,6 +19,7 @@ const allowedMarkers = [
   'M5 2L1.5 6.5', 'M5 8L1.5 3.5', 'M10 3l-4 5h8l-4-5z', // table sort indicators
   ':d="ringPath"', 'class="progress-ring"', // data gauges
   'class="ag-seal"', 'class="ag-region-map"', // 用量小镇: a town's seal and the region map are drawings of data
+  'class="ag-signal"', // a status signal head: one lamp is filled in a signal colour, which a stroke-only <Icon> cannot draw
 ]
 
 function templateOf(source: string) {

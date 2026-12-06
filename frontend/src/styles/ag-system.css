@@ -14,6 +14,8 @@
   /* zone inks: marks, rails, underlines and chart series only, never text. The four accents of the 1960s Showa
      palette (60年代：サイケデリック; owner, 5 December 2026), exact on white; tints are 12% of each over white. The
      palette's cream is not used: paper stays white and black (owner, 5 December). */
+  /* The system's monospace voice: the auth terminal, ASCII markers and the glitch signs (no web font is loaded). */
+  --ag-font-mono: 'JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --ag-zone-connect: #2a9d8f;
   --ag-zone-observe: #6a4c93;
   --ag-zone-apps: #f9a03f;
@@ -44,6 +46,9 @@
   --ag-good: #21978a;
   --ag-good-ink: #017469;
   --ag-good-soft: #ddefed;
+  /* live: someone is using AG_> right now (owner, 6 December: "a green icon if they are using AG_>"). A presence mark
+     only (a dot and its breathing ring), never text or a meter. */
+  --ag-live: #1e9e4a;
 
   /* ink ladder: a share of the local ink, so it also reads correctly on inverted surfaces */
   --ag-ink-2-share: 72%;
@@ -104,6 +109,10 @@
   --ag-icon-control-lg: 24px;
   --ag-icon-nav: 18px;    /* sidebar and palette rows */
   --ag-icon-header: 19px;
+  /* Hover halo: a tight edge glow plus a soft spread in the ink colour, following the painted shape (filter, since
+     goblin.css removes shadows). */
+  --ag-halo: drop-shadow(0 0 0.6px color-mix(in srgb, var(--ag-ink) 55%, transparent)) drop-shadow(0 0 4px color-mix(in srgb, var(--ag-ink) 38%, transparent));
+  --ag-halo-strong: drop-shadow(0 0 0.8px color-mix(in srgb, var(--ag-ink) 70%, transparent)) drop-shadow(0 0 6px color-mix(in srgb, var(--ag-ink) 50%, transparent));
 
   /* boxes: block padding = inline padding × 0.618 */
   --ag-box-y: 15px;
@@ -118,6 +127,13 @@
   --ag-series-2: var(--ag-zone-apps);
   --ag-series-3: var(--ag-zone-connect);
   --ag-series-4: var(--ag-zone-money);
+  /* Pattern lines (hatches, dots, grids) are 1px marks on paper, so they need 3:1 on their own. Orange's 2.1:1 on white
+     passes as a filled area but not as a 1px line (owner, 6 December: shares "混在了背景中"); on white its lines take
+     the swatch's darker step, the same #c97704 the warning signal uses. The other three already pass. */
+  --ag-series-1-line: var(--ag-series-1);
+  --ag-series-2-line: #c97704;
+  --ag-series-3-line: var(--ag-series-3);
+  --ag-series-4-line: var(--ag-series-4);
 
   /* the current page's zone (set by [data-zone] below) */
   --ag-zone: var(--ag-ink);
@@ -129,6 +145,7 @@ html.dark {
   --ag-zone-connect: #2a9d8f;
   --ag-zone-observe: #8a6cbb;
   --ag-zone-apps: #dc8227;
+  --ag-series-2-line: #dc8227;
   --ag-zone-money: #e84a5f;
   --ag-tint-connect: #071917;
   --ag-tint-observe: #16111e;
@@ -149,6 +166,7 @@ html.dark {
   --ag-good: #2a9d8f;
   --ag-good-ink: #2a9d8f;
   --ag-good-soft: #09231f;
+  --ag-live: #3cc46a;
 }
 
 [data-zone='connect'] { --ag-zone: var(--ag-zone-connect); --ag-zone-tint: var(--ag-tint-connect); }
@@ -273,7 +291,6 @@ html.dark {
   border: 0 !important;
 }
 :root body .ag-header-action > svg:not(#ag) { width: var(--ag-icon-header); height: var(--ag-icon-header); }
-:root body .ag-header-action:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
 /* Header controls share one height: palette, notices, docs, currency, language, plan, balance and account are all 40px,
    and the icon-only ones are 40px squares. vertical-align keeps inline buttons off the text baseline.
    .ag-app-header lifts the icon-button lines above the general icon-button rule further down. */
@@ -295,6 +312,153 @@ html.dark {
 :root body .ag-sidebar-toggle:not(#ag) { padding: 2px; }
 :root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-cash):not(#ag) { justify-content: center; }
 :root body .ag-header-actions :is(.btn-icon, .ag-header-menu-icon > button) > svg:not(#ag) { width: var(--ag-icon-header); height: var(--ag-icon-header); }
+/* Icon buttons from shared components are .btn-ghost elsewhere; in the header they are bare like their neighbours. */
+:root body .ag-app-header .ag-header-actions .btn-icon:not(#ag) { border: 0 !important; background: transparent !important; box-shadow: none !important; }
+/* The notices bell came with a grey wash and a 5% grow on hover (it then stood 41px in a 39px row): no movement. */
+:root body .ag-header-actions :is(.ag-header-menu > button, .ag-header-control):not(#ag) { transform: none !important; }
+/* Hover is a halo, not a box (owner, 6 December 2026: the rectangular wash "crop zone is also off … instead of using
+   rectangular highlighting, try to use halo effect and highlight the icons or fonts alone alongside their edges"). The
+   control's own box stays transparent; a drop-shadow follows the painted edges of the icon, the letters or the avatar
+   tile, so the glow hugs each shape and nothing rectangular is drawn. An open control keeps a stronger halo. Keyboard
+   focus alone draws a 1px outline inside the box. (The base reset in goblin.css removes box- and text-shadows; filter
+   is the one glow it leaves.) */
+:root body .ag-app-header :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle, .ag-sidebar-toggle):not(#ag) {
+  outline: 0;
+  background-color: transparent !important;
+  background-image: none !important;
+  transition: filter 140ms linear;
+}
+:root body .ag-app-header :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle, .ag-sidebar-toggle):hover:not(#ag) {
+  outline: 0;
+  background-color: transparent !important;
+  filter: var(--ag-halo);
+}
+:root body .ag-app-header .ag-header-actions :is(.ag-header-action, .btn-icon, .ag-header-control, .subscription-mini-trigger, .ag-header-readout)[aria-expanded='true']:not(#ag) {
+  filter: var(--ag-halo-strong);
+}
+:root body .ag-app-header :is(.ag-header-action, .btn-icon, .ag-header-menu > button, .ag-header-control, .subscription-mini-trigger, .ag-header-readout, .ag-locale-toggle, .ag-sidebar-toggle):focus-visible:not(#ag) {
+  outline: 1px solid var(--ag-ink);
+  outline-offset: -1px;
+}
+/* The tools sit in one tight cluster, 2px apart (owner: Ctrl K was "距离太远" from the icons beside it); the account
+   readouts keep the 9px step. The palette button is narrower than a labelled action: icon, then the shortcut hint. */
+:root body .ag-header-tools:not(#ag) { display: flex; flex: none; align-items: center; gap: 2px; }
+:root body .ag-header-tools > .ag-header-action[data-testid='palette-trigger']:not(#ag) { padding-inline: var(--ag-g-9); }
+/* The language toggle: one press switches, and the glyph is the language in use (中 / EN), in the interface's own face at
+   the body size, so it sits with the icons beside it (owner, 6 December 2026: the mono glyph's "font is just wrong"). */
+:root body .ag-locale-toggle:not(#ag) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ag-control-header);
+  min-width: var(--ag-control-header);
+  height: var(--ag-control-header);
+  padding: 0;
+  border: 0 !important;
+  background: transparent;
+  font-family: var(--ag-font) !important;
+  font-size: var(--ag-type-body);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+}
+:root body .ag-locale-toggle[data-switching='true']:not(#ag) { opacity: 0.5; }
+:root body .ag-locale-toggle > .ag-locale-glyph:not(#ag) { display: inline-block; min-width: 2ch; text-align: center; }
+/* The account: a square ink tile with the initials (no gradient, no rounding), 29px inside the 39px control. */
+:root body .ag-header-account:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-9); height: var(--ag-control-header); min-width: var(--ag-control-header); padding: 0 var(--ag-g-5) !important; border: 0 !important; }
+:root body .ag-avatar-tile:not(#ag) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 29px;
+  height: 29px;
+  overflow: hidden;
+  background: var(--ag-ink) !important;
+  color: var(--ag-paper) !important;
+  font-family: var(--ag-font-mono) !important;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+:root body .ag-avatar-tile > img:not(#ag) { width: 100%; height: 100%; object-fit: cover; }
+
+/* Header panels hang from the header (owner, 6 December 2026: "不要把边框压住上边栏，而是完美契合着拓展到下方", on
+   phones and desktops alike). useHeaderPanel.ts sets the top to the header's bottom rule, so that rule is the panel's
+   top edge and the panel draws no top border of its own; on desktop its right edge lines up with its control, on phones
+   it spans the screen under the header. It unfolds downwards. */
+:root body .ag-hang-panel:not(#ag) {
+  position: fixed;
+  z-index: 45;
+  width: min(var(--ag-hang-width, 20rem), calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--ag-g-15);
+  border: 1px solid var(--ag-rule) !important;
+  border-top: 0 !important;
+  background: var(--ag-paper) !important;
+  color: var(--ag-ink);
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
+  text-align: left;
+  white-space: normal;
+  animation: ag-hang-unfold 160ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+:root body .ag-hang-panel[data-flush='true']:not(#ag) { padding: 0; }
+@media (max-width: 639px) {
+  :root body .ag-hang-panel:not(#ag) { width: auto; border-inline: 0 !important; }
+}
+@keyframes ag-hang-unfold {
+  from { clip-path: inset(0 0 100% 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root body .ag-hang-panel:not(#ag) { animation: none; }
+}
+/* Inside: a terminal-style head ("> 汇率"), then label / value rows on a rule-less grid. */
+:root body .ag-hang-head:not(#ag) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ag-g-12);
+  margin: 0 0 var(--ag-g-12);
+  font-family: var(--ag-font-mono) !important;
+  font-size: var(--ag-type-caption);
+  font-weight: 700;
+  line-height: var(--ag-lead-caption);
+}
+:root body .ag-hang-prompt:not(#ag) { margin-inline-end: 0.5ch; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-hang-rows:not(#ag) { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: var(--ag-g-7) var(--ag-g-15); margin: 0; }
+:root body .ag-hang-rows > div:not(#ag) { display: contents; }
+:root body .ag-hang-rows dt:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; white-space: nowrap; }
+:root body .ag-hang-rows dd:not(#ag) { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+:root body .ag-hang-rows dd[data-strong='true']:not(#ag) { font-weight: 700; }
+:root body .ag-hang-rows > div[data-total='true'] > :is(dt, dd):not(#ag) { padding-top: var(--ag-g-7); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-note:not(#ag) { margin: var(--ag-g-12) 0 0; color: var(--ag-warn-ink) !important; }
+:root body .ag-hang-foot:not(#ag) {
+  display: flex;
+  align-items: center;
+  gap: var(--ag-g-7);
+  margin: var(--ag-g-12) calc(var(--ag-g-15) * -1) calc(var(--ag-g-15) * -1);
+  padding: var(--ag-g-9) var(--ag-g-15);
+  border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important;
+  font-weight: 600;
+}
+:root body .ag-hang-foot:hover:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body .ag-hang-foot > svg:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+/* The account menu: flush rows, as the old dropdown had. */
+:root body .ag-hang-menu .ag-hang-menu-user:not(#ag) { padding: var(--ag-g-12) var(--ag-g-15); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-menu .ag-hang-menu-section:not(#ag) { padding-block: var(--ag-g-4); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-menu .ag-hang-menu-section:last-child:not(#ag) { border-bottom: 0 !important; }
+:root body .ag-hang-menu .ag-hang-menu-tools:not(#ag) { display: flex; align-items: center; gap: 2px; padding: var(--ag-g-4) var(--ag-g-9); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-menu .dropdown-item:not(#ag) { display: flex; align-items: center; width: 100%; }
+:root body .ag-hang-menu .dropdown-item[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-hang-menu .ag-hang-menu-tools :is(button, a):hover:not(#ag) { outline: 0; background-color: transparent !important; filter: var(--ag-halo); }
+/* A window without a limit fills its track with a green hatch: open-ended, not empty. */
+:root body .ag-meter[data-state='unlimited'] .ag-meter-track:not(#ag) {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ag-live) 60%, transparent) 0 2px, transparent 2px 6px), var(--ag-paper) !important;
+}
 :root body .ag-kbd:not(#ag) {
   padding: 0 var(--ag-space-1);
   font-family: var(--ag-font) !important;
@@ -307,7 +471,7 @@ html.dark {
 /* No boxes in the header (owner, 5 December: "in the top bar I'm not too sure if you really need those boxes"). Search,
    notices, docs, currency and language are bare icons and words, the shortcut hint a muted caption. The plan and the
    cash are two-line readouts, a 12px caption over a 15px figure, and one 1px rule, 24px tall, parts the tools from the
-   account. Hover keeps the inset outline every control uses, so each one still shows it can be pressed. */
+   account. Hover is the same quiet wash every header control uses. */
 :root body .ag-header-action .ag-kbd:not(#ag) {
   padding: 0;
   border: 0 !important;
@@ -328,7 +492,6 @@ html.dark {
   background: transparent !important;
   text-align: left;
 }
-:root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-readout):hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
 :root body .ag-header-actions :is(.subscription-mini-name, .ag-header-readout-caption):not(#ag) {
   max-width: 100%;
   overflow: hidden;
@@ -450,6 +613,11 @@ html.dark {
 /* Meters: a fill that turned red or amber upstream keeps that meaning. */
 :root body [class~='h-full']:is([class~='bg-red-400'], [class~='bg-red-500'], [class~='bg-red-600'], [class~='bg-rose-400'], [class~='bg-rose-500'], [class~='bg-rose-600']):not(#ag) { background: var(--ag-crit) !important; }
 :root body [class~='h-full']:is([class~='bg-amber-400'], [class~='bg-amber-500'], [class~='bg-amber-600'], [class~='bg-yellow-400'], [class~='bg-yellow-500'], [class~='bg-yellow-600'], [class~='bg-orange-400'], [class~='bg-orange-500'], [class~='bg-orange-600']):not(#ag) { background: var(--ag-warn) !important; }
+:root body [class~='h-full'][class~='from-red-400']:not(#ag) { background: var(--ag-crit) !important; }
+/* Healthy fills (green upstream) take the 60s teal and neutral progress fills (blue, sky, indigo, primary) the reading
+   colour, instead of ink (owner, 6 December: every bar was black, so none said which needs attention). */
+:root body [class~='h-full']:is([class~='bg-green-400'], [class~='bg-green-500'], [class~='bg-green-600'], [class~='bg-emerald-400'], [class~='bg-emerald-500'], [class~='bg-emerald-600']):not(#ag) { background: var(--ag-good) !important; }
+:root body [class~='h-full']:is([class~='bg-blue-400'], [class~='bg-blue-500'], [class~='bg-blue-600'], [class~='bg-sky-400'], [class~='bg-sky-500'], [class~='bg-sky-600'], [class~='bg-indigo-500'], [class~='bg-indigo-600'], [class~='bg-primary-500'], [class~='bg-primary-600']):not(#ag) { background: var(--ag-series-1) !important; }
 
 /* Red text is state (errors, validation, required marks). Amber is state only on block messages;
    inline amber values (costs, bonuses) are decoration and stay ink. Icons, and text inside buttons,
@@ -492,12 +660,6 @@ html.dark {
 :root body .btn-danger *:not(#ag) { color: inherit !important; }
 
 /* Toasts carry their state on the left edge and on the icon */
-:root body .ag-toast[data-type='error']:not(#ag) { border-left: 3px solid var(--ag-crit) !important; }
-:root body .ag-toast[data-type='warning']:not(#ag) { border-left: 3px solid var(--ag-warn) !important; }
-:root body .ag-toast[data-type='error'] .toast-progress:not(#ag) { background: var(--ag-crit) !important; }
-:root body .ag-toast[data-type='error'] svg:not(#ag) { color: var(--ag-crit-ink) !important; }
-:root body .ag-toast[data-type='warning'] svg:not(#ag) { color: var(--ag-warn-ink) !important; }
-:root body .ag-toast[data-type='warning'] .toast-progress:not(#ag) { background: var(--ag-warn) !important; }
 
 /* Share meters follow the chart series order; their patterns stay as the second channel. */
 :root body .ag-share-fill[data-series='0']:not(#ag) { color: var(--ag-series-1) !important; }
@@ -505,6 +667,82 @@ html.dark {
 :root body .ag-share-fill[data-series='2']:not(#ag) { color: var(--ag-series-3) !important; }
 :root body .ag-share-fill[data-series='3']:not(#ag) { color: var(--ag-series-4) !important; }
 :root body .ag-share-fill[data-series] svg:not(#ag) { color: inherit !important; }
+:root body .ag-share-fill[data-series='1']:not([data-pattern='solid']):not(#ag) { color: var(--ag-series-2-line) !important; }
+
+/* Help tooltips breathe (owner, 6 December: the hover was "过于紧密", its text close to the right edge): 12px above and
+   below, 19px each side, on the 19px caption line, so a one-line note sits centred in its box. HelpTooltip.vue keeps
+   it 9px off its trigger and 16px inside the window. */
+:root body .ag-help-tooltip:not(#ag) { padding: var(--ag-g-12) var(--ag-g-19); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+
+/* Status chips (accounts table: a model's rate limit, credits, 429, 529). One size whatever they say (owner, 6 December:
+   the Fable and other error boxes should be "统一尺寸"): 24px tall, one minimum width, the name at the start and the
+   countdown at the end; chips stacked in one cell stretch to the widest, so their edges line up. */
+:root body .ag-status-chip:not(#ag) {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--ag-g-5);
+  min-width: 9.75rem;
+  height: var(--ag-g-24);
+  padding: 0 var(--ag-g-9);
+  border: 1px solid var(--ag-rule) !important;
+  border-radius: 0;
+  font-size: var(--ag-type-caption);
+  font-weight: 600;
+  line-height: calc(var(--ag-g-24) - 2px);
+  white-space: nowrap;
+}
+:root body .ag-status-chip > svg:not(#ag) { flex: none; }
+:root body .ag-status-indicator:not(#ag) { row-gap: var(--ag-g-7); }
+:root body .ag-status-chip-stack:not(#ag) { gap: var(--ag-g-7); }
+:root body .ag-status-chip-name:not(#ag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+:root body .ag-status-chip-time:not(#ag) { margin-inline-start: auto; padding-inline-start: var(--ag-g-9); font-size: var(--ag-type-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Payment overview cards (OrderStatsCards.vue): the admin dashboard's stat card, with one ink icon leading the label.
+   Owner, 6 December: the icons sat at four different heights in four different tinted squares. Each icon is 15px on
+   the label's 19px line, 7px before the word, so all four icons, labels, figures and captions share one start line. */
+:root body .ag-pay-stat-label:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); }
+:root body .ag-pay-stat-icon:not(#ag) { flex: none; width: var(--ag-g-15); height: var(--ag-g-15); color: var(--ag-ink) !important; }
+
+/* Usage meters (.ag-usage-meter: account quota windows, platform quotas, share bars). Owner, 6 December: the bars were
+   all ink, so an admin could not see which upstream accounts need attention. A judged window (data-tone, set from its
+   own thresholds in UsageProgressBar.vue) fills teal when healthy, orange at a warning, coral when critical; a plain
+   share takes the reading colour. Only the fill is coloured; the figure keeps ink, with the signal's icon beside it. */
+:root body .ag-usage-meter > span:not(#ag) { background: var(--ag-series-1) !important; }
+:root body .ag-usage-meter[data-tone='good'] > span:not(#ag) { background: var(--ag-good) !important; }
+:root body .ag-usage-meter[data-tone='warn'] > span:not(#ag) { background: var(--ag-warn) !important; }
+:root body .ag-usage-meter[data-tone='crit'] > span:not(#ag) { background: var(--ag-crit) !important; }
+:root body .ag-usage-window-reading:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
+:root body .ag-usage-window-reading[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-usage-window-reading[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-usage-window-reading[data-tone='crit']:not(#ag) { font-weight: 700; }
+
+/* Groups table (GroupsView.vue). Owner, 6 December: the chips were "大小不一致，分布不均匀" and composite groups' extra
+   路由 action threw the actions out of line. Each chip column has one size, 24px tall; the actions are six fixed slots. */
+/* Groups table (owner, 6 December): platform, billing, visibility (a padlock) and status (a signal head) are bare icons,
+   accounts read available/total in the state's colour, and the actions are one row of square icon buttons. */
+:root body .ag-group-icon:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-g-24); height: var(--ag-g-24); color: var(--ag-ink); }
+:root body .ag-group-icon > svg:not(#ag) { flex: none; width: 18px; height: 18px; }
+:root body .ag-group-icon[data-tone='warn']:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-group-icon[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-group-accounts:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-5); color: var(--ag-ink); font-size: var(--ag-type-body); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-group-accounts[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+/* The figure is text and takes the warn ink (4.5:1 on paper); its icon keeps the signal orange. */
+:root body .ag-group-accounts[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-group-accounts[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-group-accounts[data-tone='none']:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+.ag-group-actions { display: flex; align-items: center; gap: var(--ag-g-4); }
+:root body .ag-group-action:not(#ag) { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); padding: 0 !important; border: 1px solid transparent !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--ag-ink); }
+/* The groups table has ten columns of short content: 12px cell sides let it fit a laptop without hiding 状态 under the
+   sticky actions column. */
+:root body table:has(.ag-group-actions) :is(th, td):not(#ag) { padding-inline: var(--ag-g-12) !important; }
+:root body .ag-group-usage:not(#ag) { display: inline-flex; align-items: baseline; gap: var(--ag-g-5); font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-group-usage-sep:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-group-action:not(:disabled):hover:not(#ag) { border-color: var(--ag-ink) !important; }
+:root body .ag-group-action-danger:not(:disabled):hover:not(#ag) { border-color: var(--ag-crit) !important; color: var(--ag-crit) !important; }
+:root body .ag-group-action:disabled:not(#ag) { cursor: not-allowed; opacity: 0.4; }
+:root body .ag-group-action:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 1px; }
 
 /* Tooltips are ink with paper text. Inside them goblin.css's bg- reset still painted any child with a bg- utility
    paper (it outranks the tooltip's own transparent rule), so the close button of a click-open help tooltip showed a
@@ -633,6 +871,47 @@ html.dark {
 :root body .table-wrapper :is(th, td):not(#ag) { padding-block: var(--ag-g-12); }
 :root body :is(.table th, .table-wrapper th):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); }
 :root body .ag-toolbar:not(#ag) { gap: var(--ag-gap-group); }
+/* List toolbars fit themselves onto one line (composables/useToolbarFit.ts; owner, 6 December: two rows left "左上角
+   空，右下角空"; keep every button on one line unless nothing else fits). data-ag-fit holds the steps it needed:
+   tight (7px gaps, 12px button sides), compact (icon buttons show only the icon), squeeze (fields shrink, rows stop
+   wrapping), primary (the primary button too). fill is the last resort on narrow screens: the toolbar wraps, and every
+   row is filled (the search grows, the actions share their row), so no corner stays empty. */
+:root body [data-ag-fit~='tight'] :is([class~='gap-2'], [class~='gap-3'], [class~='gap-4'], [class~='gap-x-2'], [class~='gap-x-3'], [class~='gap-x-4']):not(#ag) { column-gap: var(--ag-g-7) !important; }
+:root body [data-ag-fit~='tight'] .btn:not(.btn-icon):not([data-ag-icon-only]):not([data-ag-fit-compact]):not(#ag) { padding-inline: var(--ag-g-12) !important; }
+:root body .btn[data-ag-fit-compact]:not(#ag) { position: relative; flex: none; justify-content: center; gap: 0 !important; width: var(--ag-control); min-width: var(--ag-control); padding: 0 !important; }
+:root body .btn[data-ag-fit-compact] > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0 !important; }
+/* The label leaves the picture but stays the button's accessible name. */
+:root body .btn[data-ag-fit-compact] > :not(svg):not(#ag) { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root body .btn[data-ag-fit-compact]:not(#ag) { font-size: 0 !important; }
+:root body [data-ag-fit~='squeeze'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):not(#ag) { flex-wrap: nowrap !important; }
+/* Fields keep their width as the starting size and give way evenly, never below 7rem. */
+:root body [data-ag-fit~='squeeze'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']) > :has(input:not([type='checkbox']), .select-trigger, select):not(:has(.btn)):not(#ag) { flex: 0 1 auto; min-width: 7rem; }
+:root body [data-ag-fit~='squeeze'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']) > :is(.btn, :has(> .btn)):not(#ag) { flex-shrink: 0; }
+/* fill: every wrapped line ends at the right edge. Fields grow from their own width to fill their line. A button group
+   (a wrapping row with buttons as children and no fields) takes a whole row, first on pages that mark it
+   .ag-table-actions, and its buttons grow from 7.5rem to share each row, the last row included. */
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']) > :has(input:not([type='checkbox']), .select-trigger, select):not(:has(.btn)):not(#ag) { flex: 1 1 auto; }
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)):not(#ag) { display: flex !important; flex-wrap: wrap !important; flex: 1 1 100%; }
+:root body [data-ag-fit='fill'] .ag-table-actions:not(#ag) { order: -1; }
+/* Balanced grids in fill mode (useToolbarFit balanceGroups): one box width per group, rows as full as possible, a
+   shorter last row sharing its width. 'measure' lays boxes out at their content width for a moment to size the grid. */
+:root body [data-ag-fit] [data-ag-fit-grid='measure']:not(#ag):not(#ag-grid) { display: flex !important; flex-wrap: wrap !important; }
+:root body [data-ag-fit] [data-ag-fit-grid='measure'] > *:not(#ag):not(#ag-grid) { flex: none !important; width: max-content !important; min-width: 0 !important; max-width: none !important; }
+/* A select or button counts at its label's width; a text field at a usable 10rem (its own size attribute says nothing). */
+:root body [data-ag-fit] [data-ag-fit-grid='measure'] > * :is(.select-trigger, .btn):not(#ag):not(#ag-grid) { width: max-content !important; }
+:root body [data-ag-fit] [data-ag-fit-grid='measure'] > * input:not(#ag):not(#ag-grid),
+:root body [data-ag-fit] [data-ag-fit-grid='measure'] > input:not(#ag):not(#ag-grid) { width: 10rem !important; }
+/* Buttons in a grid are measured and drawn with 9px sides: the label is centred in a box at least that wide. */
+:root body [data-ag-fit] [data-ag-fit-grid] .btn:not(.btn-icon):not([data-ag-icon-only]):not(#ag):not(#ag-grid) { padding-inline: var(--ag-g-9) !important; }
+:root body [data-ag-fit='fill'] [data-ag-fit-grid='']:not(#ag):not(#ag-grid) { display: grid !important; grid-template-columns: repeat(var(--ag-fit-cols, 2), minmax(0, 1fr)) !important; gap: var(--ag-g-12) !important; flex: 1 1 100% !important; width: 100% !important; max-width: none !important; }
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > *:not(#ag):not(#ag-grid) { grid-column: span var(--ag-fit-span, 1) !important; flex: none !important; width: auto !important; min-width: 0 !important; max-width: none !important; margin: 0 !important; }
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > * :is(input, .select-trigger, .btn):not(#ag):not(#ag-grid),
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > .btn:not(#ag):not(#ag-grid) { width: 100% !important; min-width: 0 !important; }
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > .btn:not(#ag):not(#ag-grid),
+:root body [data-ag-fit='fill'] [data-ag-fit-grid=''] > * > .btn:not(#ag):not(#ag-grid) { justify-content: center; }
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > *:not(#ag) { flex: 1 1 7.5rem; min-width: 0; }
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > .btn:not(#ag),
+:root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > * > .btn:not(#ag) { width: 100%; min-width: 0; justify-content: center; }
 @media (max-width: 639px) {
   :root body :is(.card-header, .card-footer, .card-body, .modal-header, .modal-footer, .modal-body, .dialog-header, .dialog-footer, .dialog-body):not(#ag),
   :root body .card:is(.p-3, .p-4, .p-5, .p-6):not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
@@ -816,7 +1095,7 @@ html.dark {
 }
 /* Component styles written before the golden scale snap to its nearest role (goblin.css, glaud.css, dashboard cards,
    announcement markdown). !important where the original rule used it. */
-:root body :is(.ag-badge-label, .glaud-count, .ag-ops-diagnosis summary, .ag-announcement-meta, .ag-account-usage, .ag-usage-stats dd, .ag-usage-section-label, .ag-group-account-counts):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body :is(.ag-badge-label, .glaud-count, .ag-ops-diagnosis summary, .ag-announcement-meta, .ag-account-usage, .ag-usage-stats dd, .ag-usage-section-label):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body :is(.ag-usage-action, [data-testid='reset-credit-expiry-toggle']):not(#ag) { font-size: var(--ag-type-caption) !important; line-height: var(--ag-lead-caption); }
 :root body :is(.ag-links, .account-chart-empty, .subscription-plan h4, .markdown-body, .markdown-body h4):not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .ag-switch-indicator:not(#ag) { font-size: var(--ag-type-body); }
@@ -857,6 +1136,13 @@ html.dark {
 .ag-chart-head-copy { min-width: 0; flex: 1 1 15rem; }
 :root body .ag-chart-toolbar:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-gap-group); }
 :root body .ag-chart-toolbar-refresh:not(#ag) { margin-left: auto; }
+/* Refresh and the quiet auto-refresh clock: the clock is a bare icon, ink when on and faint when off. */
+.ag-dashboard-refresh { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
+:root body .ag-auto-refresh-toggle:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); padding: 0; border: 1px solid transparent !important; border-radius: 0; background: transparent !important; box-shadow: none !important; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+/* Not the segmented controls' inverted 'pressed' look: on is simply full ink. */
+:root body .ag-auto-refresh-toggle[aria-pressed='true']:not(#ag) { color: var(--ag-ink) !important; }
+:root body .ag-auto-refresh-toggle:hover:not(#ag) { border-color: var(--ag-ink) !important; color: var(--ag-ink) !important; }
+:root body .ag-auto-refresh-toggle:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 1px; }
 
 /* Ops charts on the golden columns: the two charts on the selected range (throughput, errors) stack in the wide
    column as one time group; concurrency and the error mix beside them; latency, then account switching, last. */
@@ -930,7 +1216,7 @@ html.dark {
   text-align: left;
 }
 :root body .ag-user-trend-row[aria-pressed]:not(#ag) { background: transparent !important; color: var(--ag-ink) !important; }
-:root body .ag-user-trend-row[aria-pressed] :not(.ag-user-trend-key):not(#ag) { background: transparent !important; }
+:root body .ag-user-trend-row[aria-pressed] :not(.ag-user-trend-key):not(.ag-live-dot):not(#ag) { background: transparent !important; }
 :root body .ag-user-trend-row:hover:not(#ag),
 :root body .ag-user-trend-row[data-active='true']:not(#ag) { background: var(--ag-paper-2) !important; }
 :root body .ag-user-trend-row:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
@@ -953,7 +1239,8 @@ html.dark {
   font-size: var(--ag-type-caption);
   color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important;
 }
-.ag-user-trend-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-user-trend-name { display: flex; align-items: center; gap: var(--ag-g-7); min-width: 0; }
+.ag-user-trend-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root body .ag-user-trend-row[data-active='true'] .ag-user-trend-name:not(#ag) { font-weight: 650; }
 .ag-user-trend-value, .ag-user-trend-share { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root body .ag-user-trend-foot:not(#ag) {
@@ -981,9 +1268,12 @@ html.dark {
 :root body .ag-switch:not(#ag),
 :root body .ag-switch[aria-checked='true']:not(#ag) {
   display: inline-flex;
+  /* A switch keeps its own width: squeezed beside a long hint, its track and word spilled over the text (owner,
+     6 December: "toggling system such as 模型白名单 is blocking texts"). */
+  flex: none;
   align-items: center;
   gap: var(--ag-g-9);
-  min-width: 0;
+  min-width: max-content;
   min-height: var(--ag-control-sm);
   padding: 0;
   border: 0 !important;
@@ -1016,6 +1306,27 @@ html.dark {
 :root body .ag-switch:hover > .ag-switch-track:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 2px; }
 :root body .ag-switch:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 3px; }
 :root body .ag-switch:disabled:not(#ag) { opacity: 0.55; }
+/* A switch whose label is data (a model id) may wrap its label instead. */
+:root body .ag-switch.ag-switch-fluid:not(#ag) { flex: 1 1 auto; min-width: 0; white-space: normal; }
+:root body .ag-switch.ag-switch-fluid > .ag-switch-label:not(#ag) { min-width: 0; overflow-wrap: anywhere; text-align: left; }
+
+/* Setting rows: a title with its hints beside a switch (161 of them, mostly in dialogs). The title and the switch share
+   the first line and the hints run underneath at full width, so a long hint reads as a paragraph instead of a narrow
+   column squeezed by the switch. Matched narrowly: the row holds exactly the text block and the switch, and after its
+   title the text block holds only paragraphs. */
+/* (:has() cannot nest, so the row is: a switch child, a text child holding a paragraph, nothing but paragraphs after
+   that text child's first element, and no third child.) */
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))):not(#ag) {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--ag-g-15);
+  row-gap: var(--ag-g-4);
+}
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))) > :not(.ag-switch):not(#ag) { display: contents !important; }
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))) > :not(.ag-switch) > :first-child:not(#ag) { grid-column: 1; grid-row: 1; margin: 0; min-width: 0; }
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))) > :not(.ag-switch) > :not(:first-child):not(#ag) { grid-column: 1 / -1; min-width: 0; margin-top: 0; }
+:root body :is(div, label):has(> .ag-switch):has(> :not(.ag-switch) > p):not(:has(> :not(.ag-switch) > :not(:first-child):not(p))):not(:has(> :nth-child(3))) > .ag-switch:not(#ag) { grid-column: 2; grid-row: 1; justify-self: end; }
 
 /* Older upstream switches (a button holding a white thumb) take the same track; translate-x-3/4/5 marks "on". */
 :root body button:has(> span.pointer-events-none.inline-block.bg-white):not(#ag) {
@@ -1047,8 +1358,9 @@ html.dark {
 
 /* Segmented controls. Every segment in one control has the same width (owner, 5 December: box widths must be
    consistent). Left to its own size, a control makes every segment as wide as its longest label; given a width (a
-   card slot, a phone row), the segments share it equally. A label that cannot fit wraps inside its segment instead
-   of widening it. */
+   card slot, a phone row), the segments share it equally. A label never wraps (owner, 6 December 2026: "THIS MONTH
+   which takes two lines, which is a very ugly move"): a control that fills a width is laid out on columns of its
+   widest label by utils/segmentedFit.ts (data-ag-seg-cols, below the phone rules). */
 :root body :is(.ag-segmented, .tabs):not(#ag) {
   display: inline-grid;
   grid-auto-flow: column;
@@ -1074,8 +1386,8 @@ html.dark {
   font-size: var(--ag-type-body);
   line-height: var(--ag-lead-body);
   text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
   box-shadow: none !important;
 }
 :root body :is(.ag-segmented, .tabs) > :is(button, a):is([aria-pressed='true'], [aria-selected='true'], .tab-active):not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-weight: 600; }
@@ -1106,6 +1418,9 @@ html.dark {
   :root body .ag-chart-toolbar > .ag-segmented:not(#ag) { flex: 1 1 0; width: auto; }
   :root body .ag-chart-toolbar-refresh:not(#ag) { margin-left: 0; }
 }
+/* Columns of the widest label (utils/segmentedFit.ts): as many as fit, balanced, a shorter last row sharing the width. */
+:root body :is(.ag-segmented, .tabs)[data-ag-seg-cols]:not(#ag) { grid-auto-flow: row !important; grid-template-columns: repeat(var(--ag-seg-cols), minmax(0, 1fr)) !important; }
+:root body :is(.ag-segmented, .tabs)[data-ag-seg-cols] > *:not(#ag) { grid-column: span var(--ag-seg-span, 1) !important; }
 
 /* Disclosures */
 :root body :is(main, .modal-content) details > summary:not(#ag) {
@@ -1145,8 +1460,12 @@ html.dark {
    and its segments share the width; the manual refresh is an icon in the refresh card's head. */
 .account-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); min-width: 0; }
 @media (min-width: 1280px) { .account-controls { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
-.account-control-slot { min-width: 0; }
-.account-control { display: grid; gap: var(--ag-g-5); min-width: 0; }
+/* The two control cards share a row; when the date ranges take a second row (English in the monospace face from
+   1280px, where seven labels outgrow 61.8% of the row), the refresh card stretches to match. Its caption then sits on
+   the card's foot, on the same line as the date card's, instead of leaving the stretch as a blank strip under it. */
+.account-control-slot { display: flex; flex-direction: column; min-width: 0; }
+.account-control { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--ag-g-5); min-width: 0; }
+:root body .account-control > .account-control-caption:not(.account-control-caption ~ .account-control-caption):not(#ag) { margin-top: auto; }
 .account-control-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); min-height: var(--ag-control-sm); }
 :root body .account-control .ag-segmented:not(#ag) { display: grid; width: 100%; }
 :root body .account-control-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
@@ -1157,6 +1476,7 @@ html.dark {
 .account-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); }
 @media (min-width: 1024px) { .account-overview { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
 :root body .account-hero:not(#ag) { display: flex; flex-direction: column; justify-content: space-between; gap: var(--ag-g-15); min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
+@media (max-width: 639px) { :root body .account-hero:not(#ag) { gap: var(--ag-g-19); padding: var(--ag-g-19) var(--ag-box-x-phone); } }
 :root body .account-caption:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 :root body .account-hero-figure:not(#ag) { margin: var(--ag-g-5) 0 0; font-size: var(--ag-type-display); font-weight: 700; line-height: var(--ag-lead-display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .account-hero-foot { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--ag-g-12) var(--ag-g-24); }
@@ -1172,6 +1492,41 @@ html.dark {
 :root body .account-figures:not(#ag) { gap: 1px; border: 1px solid var(--ag-rule) !important; background: var(--ag-rule) !important; }
 :root body .account-figures .account-metric-tile:not(#ag) { margin: 0 !important; border: 0 !important; background: var(--ag-paper) !important; }
 .account-figures > .account-rates { display: contents; }
+/* The four live figures are four ruled rows at every width, not a 2 x 2 grid of mostly empty tiles (owner, 6 December:
+   "排版严重失衡，再度大量浪费空间" beside the balance, then on the phone "the empty space to actual content ratio is again
+   not 0.618"): the label and its note on the left, the figure on the right. A row's padding is 12px above and below a
+   39px line, so the empty height is 24 / 39 = 0.615 of the content; beside the balance (from 1024px) each row instead
+   centres in a quarter of the balance card's height. An empty note takes no line. */
+.account-figures { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1024px) { .account-figures { grid-auto-rows: minmax(0, 1fr); } }
+:root body .account-figures .account-metric.account-metric-tile:not(#ag) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'label value' 'support value';
+  align-content: center;
+  align-items: center;
+  column-gap: var(--ag-g-24);
+  padding-block: var(--ag-g-12);
+}
+/* Beside the balance each row takes a quarter of the card's height, whatever that is; the figure's line is 61.8% of the
+   row (container query units), so content to row stays on the golden section instead of a 39px figure floating in a
+   tall empty row. */
+@media (min-width: 1024px) {
+  :root body .account-figures .account-metric.account-metric-tile:not(#ag) { container-type: size; padding-block: 0; }
+  :root body .account-figures .account-metric.account-metric-tile > .account-metric-value:not(#ag) { font-size: clamp(var(--ag-type-figure), 49cqh, 64px); line-height: clamp(var(--ag-lead-figure), 61.8cqh, 78px); }
+}
+@media (max-width: 639px) { :root body .account-figures .account-metric.account-metric-tile:not(#ag) { padding-inline: var(--ag-box-x-phone); } }
+:root body .account-figures .account-metric-tile > .account-metric-label:not(#ag) { grid-area: label; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: var(--ag-ink) !important; }
+:root body .account-figures .account-metric-tile > .account-metric-support:not(#ag) { grid-area: support; min-height: 0; }
+:root body .account-figures .account-metric-tile > .account-metric-support:empty:not(#ag) { display: none; }
+/* The label and its note meet at the figure's middle: the label sits on the row line, the note hangs from it; without a
+   note the row is one line and the label centres on the figure. */
+:root body .account-figures .account-metric-tile > .account-metric-label:not(#ag) { align-self: end; }
+:root body .account-figures .account-metric-tile > .account-metric-support:not(#ag) { align-self: start; }
+:root body .account-figures .account-metric.account-metric-tile:has(> .account-metric-support:empty):not(#ag) { grid-template-areas: 'label value'; }
+:root body .account-figures .account-metric.account-metric-tile:has(> .account-metric-support:empty) > .account-metric-label:not(#ag) { align-self: center; }
+:root body .account-figures .account-metric.account-metric-tile:has(> .account-metric-support:empty) > .account-metric-value:not(#ag) { grid-row: 1; }
+:root body .account-figures .account-metric-tile > .account-metric-value:not(#ag) { grid-area: value; grid-row: 1 / span 2; margin: 0; font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); text-align: right; }
 
 /* Card heads and ruled metrics */
 :root body .account-card:not(#ag) { min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
@@ -1183,7 +1538,9 @@ html.dark {
 :root body .account-metric.account-metric-plain:not(#ag) { padding: var(--ag-g-9) 0 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
 :root body .account-metric.account-metric-tile:not(#ag) { justify-content: center; padding: var(--ag-box-y) var(--ag-box-x); }
 :root body .account-metric-label:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .account-metric-value:not(#ag) { margin: var(--ag-g-4) 0 0; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A figure never runs into the next column: values are shortened (formatUsageCount), and anything still too wide is
+   clipped inside its own column, never drawn over its neighbour. */
+:root body .account-metric-value:not(#ag) { min-width: 0; max-width: 100%; margin: var(--ag-g-4) 0 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root body .account-metric-support:not(#ag) { display: flex; flex-wrap: wrap; column-gap: var(--ag-g-7); min-height: var(--ag-lead-caption); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 @media (max-width: 639px) { :root body .account-metric-value:not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); } }
 .account-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-15) var(--ag-g-24); }
@@ -1214,11 +1571,17 @@ html.dark {
 .account-platform-rows { display: grid; margin: 0; padding: 0; list-style: none; }
 .account-platform-row { display: grid; gap: var(--ag-g-15) var(--ag-g-31); padding: var(--ag-g-15) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
 .account-platform-row:first-child { border-top: 0; padding-top: 0; }
-@media (min-width: 1024px) { .account-platform-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr); align-items: start; } }
-.account-platform-name { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+@media (min-width: 768px) { .account-platform-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.618fr); align-items: start; } }
+/* The name over its spend on the 38.2% side; the share bar, the facts and any quota windows on the 61.8% side. */
+.account-platform-name { display: grid; gap: var(--ag-g-4); align-content: start; }
+.account-platform-detail { display: grid; gap: var(--ag-g-9); min-width: 0; }
+.account-platform-share { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-12); }
+:root body .account-platform-share > .ag-share-meter:not(#ag) { width: 100%; }
+:root body .account-platform-share > span:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .account-platform-share > span > strong:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; color: var(--ag-ink) !important; font-variant-numeric: tabular-nums; }
 :root body .account-platform-name h4:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
 :root body .account-platform-name strong:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
-.account-platform-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-12); margin: var(--ag-g-9) 0 0; }
+.account-platform-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-12); margin: 0; }
 .account-platform-facts > div { display: grid; }
 :root body .account-platform-facts dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 /* Quota windows share one row in equal columns; on phones each takes the full width, so no window sits alone. */
@@ -1246,7 +1609,15 @@ html.dark {
 :root body .account-share-name:not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; }
 :root body .account-share-value:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-align: right; font-variant-numeric: tabular-nums; }
 .account-consistency-metrics { --account-strip-columns: 4; }
-:root body .account-consistency-metrics .account-metric-value:not(#ag) { white-space: normal; overflow-wrap: anywhere; }
+/* The 7-day bars on the figures' four columns: the name under the first, the bar across the second and third, the count
+   starting the fourth, so every edge in the card falls on one of the strip's lines. */
+@media (min-width: 768px) {
+  :root body .account-consistency .account-share-row-count:not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: var(--ag-g-24); }
+  :root body .account-consistency .account-share-row-count > .ag-usage-meter:not(#ag) { grid-column: 2 / span 2; }
+  :root body .account-consistency .account-share-row-count > .account-share-value:not(#ag) { text-align: left; }
+}
+/* The 7-day trend word may wrap; figures are shortened and never break between digits. */
+:root body .account-consistency-metrics .account-metric-value:not(#ag) { white-space: normal; }
 
 /* Profile summary on phones: balance, concurrency and join date sit three across instead of stacking with gaps. */
 @media (max-width: 639px) {
@@ -1259,12 +1630,26 @@ html.dark {
    it to manage their money). How many days the balance lasts at the daily spend chosen in the switch, as a bar from 0
    to 90 days with lines at a week and a month: under a week fills in the alert colour, under a month in the warning
    colour, longer in good. The note says which pace it used. */
-.account-runway { display: grid; gap: var(--ag-g-9); min-width: 0; padding-top: var(--ag-g-15); }
+/* The runway on the golden steps: the head (title and basis switch) 15px above the figure, the figure 9px above its
+   meter, the note 12px under the scale; the figure is the section's one large line, so it gets the room around it. */
+.account-runway { display: grid; gap: var(--ag-g-9); min-width: 0; padding-top: var(--ag-g-19); }
+.account-runway-head { margin-bottom: var(--ag-g-15); }
+.account-runway-note { margin-top: var(--ag-g-4) !important; }
 :root body .account-runway:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
-.account-runway-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-15); }
+.account-runway-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-12) var(--ag-g-15); }
 :root body .account-runway-figure:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; }
 :root body .account-runway-figure > strong:not(#ag) { font-size: var(--ag-type-heading); font-weight: 700; line-height: var(--ag-lead-heading); font-variant-numeric: tabular-nums; }
 :root body .account-runway-figure > span:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+/* The runway's pulse (owner, 6 December: "呼吸闪烁 … faster blinking should indicate a faster expense and halted or slower
+   blinking … no concurrency"): it breathes every --ag-pulse-duration (2.4 s at the user's usual pace, down to 0.6 s
+   when spending hard, up to 3.6 s when slow) in the runway's colour, and rests as a still grey dot with no calls. */
+:root body .account-runway-title:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); margin: 0; }
+:root body .ag-spend-pulse:not(#ag) { --ag-pulse-colour: var(--ag-live); --ag-ripple-colour: var(--ag-pulse-colour); position: relative; display: inline-block; flex: none; box-sizing: border-box; width: 8px; height: 8px; border: 0 !important; border-radius: 0 !important; background: var(--ag-pulse-colour); outline: 2px solid transparent; outline-offset: 0; animation: ag-ripple var(--ag-pulse-duration, 2.4s) ease-out infinite; }
+:root body .ag-spend-pulse[data-tone='warn']:not(#ag) { --ag-pulse-colour: var(--ag-warn); }
+:root body .ag-spend-pulse[data-tone='crit']:not(#ag) { --ag-pulse-colour: var(--ag-crit); }
+:root body .ag-spend-pulse[data-tone='unknown']:not(#ag) { --ag-pulse-colour: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
+:root body .ag-spend-pulse[data-speed='halted']:not(#ag) { animation: none; outline-color: transparent; background: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent); }
+@media (prefers-reduced-motion: reduce) { :root body .ag-spend-pulse:not(#ag) { animation: none; } }
 :root body .account-runway-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 @media (max-width: 639px) {
   :root body .account-runway-basis:not(#ag) { width: 100%; }
@@ -1274,12 +1659,15 @@ html.dark {
    calls or tokens (owner, 5 December: "more velocity to twist" the analysis). Each row is a name (a key opens its
    details), a bar of its share in the first series ink, the share, the figure, cost per call and what the account
    price saved against the standard price. Rows past eight fold into one. */
-:root body .account-explorer-totals:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-24); margin: 0; }
-.account-explorer-totals > div { display: grid; }
+:root body .account-explorer-totals:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-24); margin: 0; }
+/* The totals close the list on its foot line (owner, 6 December: in the head's corner they read as "多余" and cost a
+   row): label and figure on one baseline, the figure in ink at body size. */
+.account-explorer-totals > div { display: flex; align-items: baseline; gap: var(--ag-g-7); }
 :root body .account-explorer-totals dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-:root body .account-explorer-totals dd:not(#ag) { display: flex; align-items: baseline; gap: var(--ag-g-5); margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); font-variant-numeric: tabular-nums; }
+:root body .account-explorer-totals dd:not(#ag) { display: flex; align-items: baseline; gap: var(--ag-g-5); margin: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; color: var(--ag-ink) !important; }
 :root body .account-explorer-totals dd > small:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-.account-explorer-controls { display: flex; flex-wrap: wrap; gap: var(--ag-g-12) var(--ag-g-24); margin-bottom: var(--ag-g-15); }
+/* The switches sit on the head's right side, level with the title. */
+.account-explorer-controls { display: flex; flex-wrap: wrap; gap: var(--ag-g-12) var(--ag-g-24); }
 .account-explorer-head, .account-explorer-row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(6rem, 1fr) 3.5rem 7rem 6rem 6rem; align-items: center; gap: var(--ag-g-4) var(--ag-g-15); }
 :root body .account-explorer-head:not(#ag) { padding-bottom: var(--ag-g-7); border-bottom: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 .account-explorer-head > .account-explorer-head-share { grid-column: span 2; }
@@ -1299,7 +1687,8 @@ html.dark {
 :root body .account-explorer-share:not(#ag) { font-size: var(--ag-type-caption); font-weight: 600; line-height: var(--ag-lead-caption); }
 :root body .account-explorer-value:not(#ag) { font-size: var(--ag-type-body); font-weight: 700; line-height: var(--ag-lead-body); }
 :root body .account-explorer-cell:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
-:root body .account-explorer-foot:not(#ag) { margin: var(--ag-g-9) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .account-explorer-foot:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-24); margin: var(--ag-g-9) 0 0; padding-top: var(--ag-g-9); border-top: 1px solid var(--ag-rule) !important; }
+:root body .account-explorer-foot > p:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 @media (max-width: 1023px) {
   .account-explorer-head { display: none; }
   .account-explorer-row { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: 'name share value' 'bar bar bar' 'call saved saved'; }
@@ -1557,41 +1946,75 @@ html.dark {
 }
 
 /* ===================================================================== 19. Refresh button */
-/* The owner, 5 December: "redesign the refresh button". One component (components/common/RefreshButton.vue) for the
-   pages that reload their own data: the account page, its plans card and the ops toolbar. No frame: the word says what
-   it does and the icon turns while it loads. When the page refreshes itself, a 2px ink line under the word runs down
-   to the next refresh; the caption or status beside it keeps the seconds. Hover takes the inset outline every control
-   uses, and nothing fades while loading. */
+/* The owner, 5 December: "redesign the refresh button"; 6 December: "all refresh icons should be standalone and text such
+   as 刷新 or refresh should no longer sit aside them, excessive". Refresh is the turning-arrows icon alone, a square at
+   its size class (31px, 39px for size md), named by aria-label; the icon turns while loading and the automatic
+   countdown lives in the tooltip. Hover is the halo the header uses, never a box. RefreshButton.vue draws it; buttons
+   elsewhere whose whole label is a refresh word are marked by utils/refreshButtons.ts and drawn the same way below. */
 :root body .ag-refresh:not(#ag) {
   position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--ag-gap-icon-sm);
+  justify-content: center;
+  width: var(--ag-control-sm);
+  min-width: var(--ag-control-sm);
   height: var(--ag-control-sm);
   min-height: var(--ag-control-sm);
-  padding: 0 var(--ag-pad-x-sm);
+  padding: 0 !important;
   border: 0 !important;
   background: transparent !important;
-  font-size: var(--ag-type-body);
-  font-weight: 600;
-  line-height: var(--ag-lead-body);
-  white-space: nowrap;
   opacity: 1 !important;
+  transition: filter 140ms linear;
 }
-:root body .ag-refresh[data-size='md']:not(#ag) { gap: var(--ag-gap-icon); height: var(--ag-control); min-height: var(--ag-control); padding: 0 var(--ag-pad-x); }
+:root body .ag-refresh[data-size='md']:not(#ag) { width: var(--ag-control); min-width: var(--ag-control); height: var(--ag-control); min-height: var(--ag-control); }
 :root body .ag-refresh > svg:not(#ag) { flex: none; width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
 :root body .ag-refresh[data-size='md'] > svg:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
-:root body .ag-refresh:hover:not(:disabled):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
-:root body .ag-refresh:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 2px; }
+:root body .ag-refresh:hover:not(:disabled):not(#ag) { outline: 0; filter: var(--ag-halo); }
+:root body .ag-refresh:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
 :root body .ag-refresh:is([data-state='loading'], :disabled):not(#ag) { cursor: progress; }
 :root body .ag-refresh[data-state='loading'] > svg:not(#ag) { animation: ag-refresh-turn 0.9s linear infinite; }
-.ag-refresh-fuse { position: absolute; right: var(--ag-pad-x-sm); bottom: var(--ag-g-5); left: var(--ag-pad-x-sm); height: 2px; transform: scaleX(var(--ag-refresh-left, 1)); transform-origin: left center; }
-:root body .ag-refresh-fuse:not(#ag) { background: var(--ag-ink) !important; }
-:root body .ag-refresh[data-size='md'] .ag-refresh-fuse:not(#ag) { right: var(--ag-pad-x); left: var(--ag-pad-x); }
 @keyframes ag-refresh-turn { to { transform: rotate(360deg); } }
+
+/* Refresh buttons from upstream markup (utils/refreshButtons.ts sets the attribute): the word stays in the DOM and is the
+   accessible name (aria-label), but is not drawn (font-size 0); a button without its own icon gets the refresh glyph as
+   a mask in the text colour. The attribute is doubled to outrank each button family's own hover. */
+:root body [data-ag-refresh-only][data-ag-refresh-only]:not(#ag) {
+  display: inline-flex !important;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0 !important;
+  width: var(--ag-control) !important;
+  min-width: var(--ag-control) !important;
+  height: var(--ag-control) !important;
+  min-height: var(--ag-control) !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  outline: 0;
+  transition: filter 140ms linear;
+}
+:root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-only='sm']:not(#ag) { width: var(--ag-control-sm) !important; min-width: var(--ag-control-sm) !important; height: var(--ag-control-sm) !important; min-height: var(--ag-control-sm) !important; }
+:root body [data-ag-refresh-only][data-ag-refresh-only] > svg:not(#ag) { width: var(--ag-icon-control) !important; height: var(--ag-icon-control) !important; margin: 0 !important; }
+:root body [data-ag-refresh-only][data-ag-refresh-only] > :not(svg):not(#ag) { display: none !important; }
+:root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-mask]:not(#ag)::before {
+  content: '';
+  display: block;
+  width: var(--ag-icon-control);
+  height: var(--ag-icon-control);
+  background: currentColor !important;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+:root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-mask]:disabled:not(#ag)::before { animation: ag-refresh-turn 0.9s linear infinite; }
+:root body [data-ag-refresh-only][data-ag-refresh-only]:hover:not(:disabled):not(#ag) { outline: 0; background: transparent !important; filter: var(--ag-halo); }
+:root body [data-ag-refresh-only][data-ag-refresh-only]:focus-visible:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -1px; }
 @media (prefers-reduced-motion: reduce) {
-  :root body .ag-refresh[data-state='loading'] > svg:not(#ag) { animation: none; }
+  :root body .ag-refresh[data-state='loading'] > svg:not(#ag),
+  :root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-mask]:disabled:not(#ag)::before { animation: none; }
 }
 
 /* ===================================================================== 20. Account notices and the import dialog */
@@ -1621,6 +2044,13 @@ html.dark {
   :root body .ag-notice-actions:not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
   .ag-notice-actions > * { flex: 1 1 100%; }
   :root body .ag-notice-unknown:not(#ag) { margin-inline: var(--ag-box-x-phone); }
+}
+/* From 640px the actions stand to the right of the notices, level with the first title, instead of a row of their own
+   (owner, 6 December: the 充值 button "没必要地多开了一行"). Notices keep the first column; the actions span every row. */
+@media (min-width: 640px) {
+  :root body .ag-notices:not(#ag) { grid-template-columns: minmax(0, 1fr) auto; }
+  :root body .ag-notices > :not(.ag-notice-actions):not(#ag) { grid-column: 1; }
+  :root body .ag-notice-actions:not(#ag) { grid-column: 2; grid-row: 1 / span 12; align-self: start; flex-wrap: nowrap; border-top: 0 !important; }
 }
 
 /* The import dialog: the key it imports on top, then four numbered steps in the order they decide each other (app,
@@ -1661,7 +2091,7 @@ html.dark {
   .ag-import-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ag-import-actions > * { min-width: 0; justify-content: center; }
   .ag-import-actions > .btn-primary { grid-column: 1 / -1; }
-  :root body .ag-import-actions > .ag-refresh:not(#ag) { width: 100%; justify-content: center; }
+  :root body .ag-import-actions > .ag-refresh:not(#ag) { align-self: flex-start; }
 }
 
 /* ===================================================================== 21. Usage Town (用量小镇) */
@@ -1776,27 +2206,26 @@ html.dark {
 :root body .ag-region-field:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-rule); stroke-width: 0.12; }
 :root body .ag-region-grid:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper)); stroke-width: 0.06; }
 :root body .ag-region-link:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); stroke-width: 0.14; }
-:root body .ag-region-link[data-mine]:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.22; }
-/* The customer's links by how the officials get on: dashed when strained, a double line when twinned; ink only. */
+/* Lines stay fine so a crowded county never knots into a black block (owner, 6 December: "糊成一团"). The customer's
+   own links are ink, the rest grey; dashed when strained; twinned is two fine parallel lines, not one heavy bar. */
+:root body .ag-region-link[data-mine]:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.18; }
 :root body .ag-region-link[data-mine][data-relation='strained']:not(#ag) { stroke-dasharray: 0.55 0.4; }
-:root body .ag-region-link[data-mine][data-relation='twinned']:not(#ag) { stroke-width: 0.56; }
-:root body .ag-region-link-gap:not(#ag) { stroke: var(--ag-paper); stroke-width: 0.2; }
+:root body .ag-region-link-twin:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.14; }
 .ag-region-town { cursor: default; outline: none; }
 :root body .ag-region-ring:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.22; }
 /* A name hangs off its anchor on the side placeLabels() chose (town.ts): it covers no other seal or name and stays
-   on the map; a neighbour's name with no room is left to its tooltip. */
+   on the map; a neighbour's name with no room is left to the readout under the map. */
 :root body .ag-region-label:not(#ag) { position: absolute; transform: translateX(-50%); padding: 0 var(--ag-g-4); background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; pointer-events: none; }
 :root body .ag-region-label[data-place='above']:not(#ag) { transform: translate(-50%, -100%); }
 :root body .ag-region-label[data-place='right']:not(#ag) { transform: translateY(-50%); }
 :root body .ag-region-label[data-place='left']:not(#ag) { transform: translate(-100%, -50%); }
 :root body .ag-region-label[data-mine]:not(#ag) { font-weight: 700; }
-:root body .ag-region-tip:not(#ag) { position: absolute; z-index: 2; display: grid; gap: var(--ag-g-4); min-width: 8rem; padding: var(--ag-g-9) var(--ag-g-12); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); transform: translate(var(--ag-g-15), var(--ag-tip-rise, -50%)); pointer-events: none; }
-:root body .ag-region-tip[data-side='left']:not(#ag) { transform: translate(calc(-100% - var(--ag-g-15)), var(--ag-tip-rise, -50%)); }
-/* Near the top or bottom of the map the tooltip hangs down or rises, so it stays over the map. */
-:root body .ag-region-tip[data-rise='up']:not(#ag) { --ag-tip-rise: calc(var(--ag-g-15) - 100%); }
-:root body .ag-region-tip[data-rise='down']:not(#ag) { --ag-tip-rise: calc(-1 * var(--ag-g-15)); }
-:root body .ag-region-tip strong:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .ag-region-tip em:not(#ag) { font-style: normal; font-weight: 700; }
+:root body .ag-region-label[data-active]:not(#ag) { text-decoration: underline; text-underline-offset: 3px; }
+/* What a town is: one line under the map for the town under the pointer or focus, your own when none is. It sits
+   outside the field, so it never covers a seal, and it keeps one height, so nothing below it moves. */
+:root body .ag-region-readout:not(#ag) { display: flex; flex-wrap: nowrap; align-items: baseline; gap: var(--ag-g-12); min-width: 0; min-height: var(--ag-g-24); margin: 0; padding-block: var(--ag-g-4) 0; overflow: hidden; border-top: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; }
+:root body .ag-region-readout strong:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-region-readout em:not(#ag) { font-style: normal; font-weight: 700; }
 :root body .ag-region-tip-state:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
 :root body .ag-region-tip-state[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
 :root body .ag-region-tip-state[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
@@ -1809,9 +2238,30 @@ html.dark {
 :root body .ag-town-enter:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); text-decoration: underline; text-underline-offset: 3px; }
 .ag-town-card-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-19); }
 @media (min-width: 1024px) { .ag-town-card-body { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); align-items: start; } }
+/* The picture grows with the facts beside it (the journal can make them the taller column), so neither side ends in
+   blank space; the island sits in the middle of its own margin, so cover trims only that margin. */
+@media (min-width: 1024px) {
+  .ag-town-card-body { container-type: inline-size; }
+  /* Its own 1200 × 630 height is the floor: the picture column is 1.618 / 2.618 of the body less the gap. */
+  :root body .ag-town-card-body > .ag-town-card-picture:not(#ag) { align-self: stretch; aspect-ratio: auto; min-height: calc((100cqw - var(--ag-g-19)) * 1.618 / 2.618 * 630 / 1200); }
+}
 :root body .ag-town-card-picture:not(#ag) { display: block; aspect-ratio: 1200 / 630; overflow: hidden; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
 :root body .ag-town-card-picture img:not(#ag) { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ag-town-card-facts { display: grid; gap: var(--ag-g-9); align-content: start; min-width: 0; }
+/* The card's journal: the newest three lines of 镇志 under the facts, each a time over its line, ruled apart. */
+.ag-town-card-log { display: grid; gap: var(--ag-g-5); margin-top: var(--ag-g-9); padding-top: var(--ag-g-9); border-top: 1px solid var(--ag-rule); }
+:root body .ag-town-card-log > h4:not(#ag) { margin: 0; font-weight: 600; }
+:root body .ag-town-card-log > ol:not(#ag) { display: grid; margin: 0; padding: 0; list-style: none; }
+:root body .ag-town-card-log li:not(#ag) { display: grid; gap: 0; padding: var(--ag-g-5) 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-town-card-log li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-town-card-log time:not(#ag) { font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-card-log span:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+/* Three lines by default; a wider card has a taller picture, so it shows a fourth, fifth and sixth line as the picture
+   grows (each line is about 53px; the picture is about a third of the body's width tall). */
+.ag-town-card-log li:nth-child(n + 4) { display: none !important; }
+@container (min-width: 1300px) { .ag-town-card-log li:nth-child(4) { display: grid !important; } }
+@container (min-width: 1450px) { .ag-town-card-log li:nth-child(5) { display: grid !important; } }
+@container (min-width: 1560px) { .ag-town-card-log li:nth-child(6) { display: grid !important; } }
 .ag-town-card-identity { display: flex; align-items: center; gap: var(--ag-g-12); }
 :root body .ag-town-card-identity p:not(#ag) { margin: 0; }
 :root body .ag-town-card-name:not(#ag) { font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }
@@ -1840,3 +2290,191 @@ html.dark {
    frozen email and actions columns stay visible and reachable (a 70-character address hid all of them at 1024px).
    Phone cards are not tables and keep the whole address. */
 :root body td .ag-user-email:not(#ag) { display: inline-block; max-width: min(18rem, 33vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+
+/* ===================================================================== Live figures and presence
+   Live figures change with the AG glitch (components/common/GlitchValue.vue; owner, 6 December: no whole-page refresh,
+   then "use glitch effect and ASCII view in the stead" of the split-flap, which also nudged text up and down; "the key is
+   smoothness"). The real value is the first grid item and sets the box and the baseline from the first frame; the noise
+   layer shares its cell, adds no width (width 0, min-width 100%), clips to it, and draws its characters from data
+   attributes. The run inside slips sideways only: the old value tinted coral, then teal signs for the changed
+   characters, then the new value. */
+:root body .ag-gv:not(#ag) { display: inline-grid; white-space: pre; }
+.ag-gv > * { grid-area: 1 / 1; }
+.ag-gv[data-frame] > .ag-gv-value { opacity: 0; }
+.ag-gv-noise { width: 0; min-width: 100%; overflow: hidden; white-space: pre; pointer-events: none; }
+.ag-gv-run { display: block; }
+.ag-gv-run > span::before { content: attr(data-c); }
+:root body .ag-gv[data-frame='slice'] .ag-gv-run:not(#ag) { transform: translateX(0.14em); color: var(--ag-zone-money) !important; }
+:root body .ag-gv[data-frame='slice-back'] .ag-gv-run:not(#ag) { transform: translateX(-0.08em); }
+:root body .ag-gv-run > span[data-noise]:not(#ag) { color: var(--ag-zone-connect) !important; }
+
+/* Presence: a green dot with a breathing ring (呼吸闪烁) for someone calling AG_> in the last five minutes. */
+/* The breath is a square ripple (水波) that grows out of the square and fades (owner, 6 December: squares, not circles,
+   and exactly centred). It is the element's own outline moving outwards: an outline grows evenly on all four sides of
+   the box, so the ripple always shares the square's centre. (Not a shadow or a pseudo-element border: the base reset in
+   goblin.css forces box-shadow: none and the rule colour on every border, and an !important value beats an animation.)
+   The squares have even sizes and are centred with a transform, never on half pixels. */
+@keyframes ag-ripple {
+  0% { outline-offset: 0; outline-color: color-mix(in srgb, var(--ag-ripple-colour) 70%, transparent); }
+  80% { outline-offset: 6px; outline-color: color-mix(in srgb, var(--ag-ripple-colour) 0%, transparent); }
+  100% { outline-offset: 6px; outline-color: color-mix(in srgb, var(--ag-ripple-colour) 0%, transparent); }
+}
+.ag-live-dot { --ag-ripple-colour: var(--ag-live); position: relative; display: inline-block; flex: none; box-sizing: border-box; width: 8px; height: 8px; background: var(--ag-live); vertical-align: middle; outline: 2px solid transparent; outline-offset: 0; animation: ag-ripple 2.4s ease-out infinite; }
+/* On an avatar the square sits flush in its lower right corner, on the avatar's own edges. */
+.ag-avatar-wrap { position: relative; display: inline-flex; flex: none; }
+:root body .ag-avatar-presence:not(#ag) { position: absolute; right: 0; bottom: 0; background: var(--ag-live) !important; }
+/* A chart's live marker: the user's line colour in a 2px paper frame, centred on the line's last point. */
+.ag-live-marker { --ag-ripple-colour: var(--ag-live); position: absolute; box-sizing: border-box; width: 10px; height: 10px; background: var(--ag-key, var(--ag-live)); pointer-events: none; transform: translate(-50%, -50%); outline: 2px solid transparent; outline-offset: 0; animation: ag-ripple 2.4s ease-out infinite; }
+:root body .ag-live-marker:not(#ag) { border: 2px solid var(--ag-paper) !important; }
+@media (prefers-reduced-motion: reduce) {
+  .ag-live-dot, .ag-live-marker { animation: none; }
+}
+/* Presence marks are squares, like every mark in the system. */
+:root body :is(.ag-live-dot, .ag-live-marker, .ag-spend-pulse):not(#ag) { border-radius: 0 !important; }
+
+/* Status forms (components/common/SignalIcon.vue): one pure form in the icon line, coloured by the state it names.
+   Running fills its square green; stopped leaves it empty, red and struck through; caution is an amber diamond. All
+   three share one 12px box on whole pixels at their 18px size. */
+.ag-signal { flex: none; color: var(--ag-ink); }
+/* Colours go on the strokes and fill themselves: the base reset forces color: inherit on every element. */
+:root body .ag-signal[data-aspect='go'] .ag-signal-shape:not(#ag) { fill: var(--ag-live) !important; stroke: none !important; }
+:root body .ag-signal[data-aspect='stop'] :is(.ag-signal-shape, .ag-signal-mark):not(#ag) { fill: none !important; stroke: var(--ag-crit) !important; }
+:root body .ag-signal[data-aspect='caution'] .ag-signal-shape:not(#ag) { fill: none !important; stroke: var(--ag-warn) !important; }
+
+/* ===================================================================== The glitching AG mark
+   components/brand (owner, 6 December 2026): the AG STUDIO mark, glyphs only (it blends into whatever is behind it:
+   ink on paper, paper in dark mode and on the auth terminal), slipping, blinking to outlines and turning into ASCII
+   signs on one shared clock. The slip's ghosts are the Showa coral and teal. */
+.ag-mark { display: block; flex: none; overflow: visible; color: inherit; }
+:root body .ag-mark .ag-mark-glyph:not(#ag), :root body .ag-mark .ag-mark-sign:not(#ag) { fill: currentColor; }
+:root body .ag-mark .ag-mark-glyph[data-outline]:not(#ag) { fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: miter; }
+.ag-mark .ag-mark-ghost-a { fill: var(--ag-zone-money); }
+.ag-mark .ag-mark-ghost-b { fill: var(--ag-zone-connect); }
+.ag-mark .ag-mark-sign { font-family: var(--ag-font-mono); font-size: 104px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.ag-mark .ag-mark-scan { fill: var(--ag-zone-connect); opacity: 0.7; }
+.ag-glitch-text { display: inline-block; white-space: nowrap; }
+.ag-glitch-text-face { display: inline-block; }
+:root body .ag-glitch-text[data-phase='slice'] .ag-glitch-text-face:not(#ag) { transform: translateX(2px); text-shadow: -2px 0 var(--ag-zone-money), 2px 0 var(--ag-zone-connect) !important; }
+:root body .ag-glitch-text[data-phase='slice-back'] .ag-glitch-text-face:not(#ag) { transform: translateX(-2px); text-shadow: 2px 0 var(--ag-zone-money), -2px 0 var(--ag-zone-connect) !important; }
+:root body .ag-glitch-text[data-phase='ascii'] .ag-glitch-text-face:not(#ag) { font-family: var(--ag-font-mono); }
+
+/* ===================================================================== Auth: terminal and paper
+   components/layout/AuthLayout.vue (owner, 6 December 2026). The terminal is one fixed dark surface in both themes;
+   colours are set with !important because the base reset forces colour inheritance on every element. */
+.ag-auth { --ag-term: #0b0b0b; --ag-term-ink: #f2f2f2; --ag-term-dim: rgba(242, 242, 242, 0.78); --ag-term-faint: rgba(242, 242, 242, 0.62); display: grid; min-height: 100vh; min-height: 100dvh; }
+:root body .ag-auth:not(#ag) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
+@media (min-width: 1024px) { .ag-auth { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+:root body .ag-auth-terminal:not(#ag) { position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: var(--ag-g-24); min-width: 0; overflow: hidden; padding: var(--ag-g-31) var(--ag-g-39); background: var(--ag-term) !important; color: var(--ag-term-ink) !important; }
+html.dark .ag-auth-terminal { border-right: 1px solid #262626; }
+:root body .ag-auth-terminal .ag-mark:not(#ag) { color: var(--ag-term-ink) !important; }
+.ag-auth-noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ag-auth-terminal-top, .ag-auth-terminal-body, .ag-auth-terminal-foot { position: relative; }
+.ag-auth-terminal-top { display: flex; justify-content: space-between; gap: var(--ag-g-15); }
+:root body .ag-auth-host:not(#ag) { font: 12px/1.6 var(--ag-font-mono); letter-spacing: 0; color: var(--ag-term-faint) !important; }
+.ag-auth-terminal-body { display: grid; justify-items: start; gap: var(--ag-g-24); }
+.ag-auth-mark { width: clamp(180px, 20vw, 300px); height: auto; }
+:root body .ag-auth-log:not(#ag) { display: grid; gap: var(--ag-g-4); min-height: calc(3 * 1.7em); margin: 0; padding: 0; list-style: none; font: 14px/1.7 var(--ag-font-mono); color: var(--ag-term-dim) !important; }
+:root body .ag-auth-prompt:not(#ag) { color: var(--ag-zone-connect) !important; }
+:root body .ag-auth-caret:not(#ag) { color: var(--ag-term-ink) !important; animation: ag-caret 1s steps(1) infinite; }
+@keyframes ag-caret { 50% { opacity: 0; } }
+:root body .ag-auth-terminal-foot:not(#ag) { font: 12px/1.6 var(--ag-font-mono); color: var(--ag-term-faint) !important; }
+.ag-auth-main { display: flex; flex-direction: column; min-width: 0; padding: var(--ag-g-24) var(--ag-g-39) var(--ag-g-31); }
+.ag-auth-main-top { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-15); }
+:root body .ag-auth-path:not(#ag) { font: 12px/1.6 var(--ag-font-mono); letter-spacing: 0.06em; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+.ag-auth-form { width: 100%; max-width: 24rem; margin: auto; padding: var(--ag-g-39) 0; }
+.ag-auth-footer { width: 100%; max-width: 24rem; margin: 0 auto; }
+/* The views' own title blocks read as a left-aligned heading over a rule, like a section of the console. */
+:root body .ag-auth-form .text-center:first-child:not(#ag) { padding-bottom: var(--ag-g-15); border-bottom: 1px solid var(--ag-ink) !important; text-align: left; }
+:root body .ag-auth-form .text-center:first-child > :is(h1, h2):not(#ag) { font-size: var(--ag-type-title); line-height: var(--ag-lead-title); font-weight: 700; }
+:root body .ag-auth-footer :is(p, div):not(#ag) { text-align: left; }
+@media (prefers-reduced-motion: reduce) { :root body .ag-auth-caret:not(#ag) { animation: none; } }
+/* Phones and tablets: the terminal is a band above the form, the mark beside the wordmark. */
+@media (max-width: 1023px) {
+  :root body .ag-auth-terminal:not(#ag) { gap: var(--ag-g-15); padding: var(--ag-g-19) var(--ag-g-19) var(--ag-g-15); }
+  .ag-auth-terminal-body { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--ag-g-15); row-gap: var(--ag-g-9); }
+  .ag-auth-mark { width: 120px; height: auto; }
+  .ag-auth-log { grid-column: 1 / -1; }
+  :root body .ag-auth-log:not(#ag) { font-size: 12px; min-height: 0; }
+  .ag-auth-terminal-foot { display: none; }
+  .ag-auth-main { padding: var(--ag-g-15) var(--ag-g-19) var(--ag-g-24); }
+  .ag-auth-form { margin: 0 auto; padding: var(--ag-g-24) 0; }
+}
+
+/* Notices on the auth pages (the views' amber and red boxes, and anything marked role="alert"): a hairline frame with
+   a signal bar and an ASCII marker, [!] for a warning and [x] for an error (opencode.ai's bracket markers). */
+:root body .ag-auth :is([role='alert'], [class~='bg-red-50'], [class~='bg-amber-50'], [class~='bg-yellow-50']):not(#ag) { border: 1px solid var(--ag-rule) !important; border-left: 3px solid var(--ag-warn) !important; border-radius: 0 !important; background: var(--ag-paper) !important; }
+:root body .ag-auth :is([role='alert'], [class~='bg-red-50']):not(#ag) { border-left-color: var(--ag-crit) !important; }
+:root body .ag-auth :is([class~='bg-amber-50'], [class~='bg-yellow-50']):not(#ag)::before { content: '[!]'; display: block; margin-bottom: var(--ag-g-4); font: 700 11px/1.4 var(--ag-font-mono); letter-spacing: 0.06em; color: var(--ag-warn-ink) !important; }
+:root body .ag-auth :is([role='alert'], [class~='bg-red-50']):not(#ag)::before { content: '[x]'; flex: none; margin-right: var(--ag-g-5); font: 700 11px/1.7 var(--ag-font-mono); letter-spacing: 0.06em; color: var(--ag-crit-ink) !important; }
+
+/* Terminal windows: auth dialogs (the login agreement, two-step verification) get a title strip with their command. */
+:root body .ag-term-window:not(#ag) { position: relative; padding-top: 28px !important; border: 1px solid var(--ag-ink) !important; border-radius: 0 !important; }
+:root body .ag-term-window:not(#ag)::before { content: attr(data-term); position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; height: 28px; padding: 0 12px; background: #0b0b0b !important; color: #f2f2f2 !important; font: 12px/28px var(--ag-font-mono); letter-spacing: 0.06em; }
+html.dark body .ag-term-window:not(#ag)::before { border-bottom: 1px solid #262626; }
+:root body .ag-term-window.ag-term-window-padded:not(#ag) { padding-top: calc(28px + var(--ag-g-24)) !important; }
+/* Registration's non-public notice (owner, 6 December 2026): an amber rail and a mono [!] heading, the voice of the auth
+   notices, unframed so it never doubles the title's rule above it; in the form, the confirmation no sign-up can skip. */
+:root body .ag-private-notice:not(#ag) {
+  display: grid;
+  gap: var(--ag-g-4);
+  margin: var(--ag-g-15) 0 0 !important;
+  padding: var(--ag-g-4) 0 var(--ag-g-4) var(--ag-g-15);
+  border: 0 !important;
+  border-left: 3px solid var(--ag-warn) !important;
+  font-size: var(--ag-type-caption);
+  line-height: var(--ag-lead-caption);
+  text-align: left;
+}
+:root body .ag-private-notice > p:not(#ag) { margin: 0; }
+:root body .ag-private-notice-title:not(#ag) { font-family: var(--ag-font-mono) !important; font-weight: 700; letter-spacing: 0.02em; }
+:root body .ag-private-notice-title > span:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-private-ack:not(#ag) { display: flex; align-items: flex-start; gap: var(--ag-g-9); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); cursor: pointer; }
+:root body .ag-private-ack > input:not(#ag) { flex: none; width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--ag-ink); cursor: pointer; }
+:root body .ag-private-ack:has(> input[aria-invalid='true']) > span:not(#ag) { color: var(--ag-crit-ink) !important; }
+
+/* Notifications (components/common/Toast.vue): terminal strips, dark in both themes, the tag in its state's colour on
+   the strip (each tag holds 6:1 or more on #0b0b0b). */
+.ag-toast-region { width: min(26rem, calc(100% - 2rem)); overflow-x: clip; }
+/* (The tear moves the strip sideways; the region clips it so an arriving toast never widens the page.) */
+.ag-toast-stack { display: grid; gap: var(--ag-g-9); }
+:root body .ag-toast:not(#ag) { --ag-toast-tag: #b39ddb; position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; column-gap: var(--ag-g-12); padding: var(--ag-g-12) var(--ag-g-12) var(--ag-g-15) var(--ag-g-15); overflow: hidden; border: 1px solid #0b0b0b !important; border-radius: 0 !important; background: #0b0b0b !important; color: #f2f2f2 !important; }
+html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
+:root body .ag-toast[data-type='success']:not(#ag) { --ag-toast-tag: #3cc46a; }
+:root body .ag-toast[data-type='error']:not(#ag) { --ag-toast-tag: #ff6575; }
+:root body .ag-toast[data-type='warning']:not(#ag) { --ag-toast-tag: #f9a03f; }
+:root body .ag-toast-tag:not(#ag) { font: 700 12px/20px var(--ag-font-mono); letter-spacing: 0.04em; color: var(--ag-toast-tag) !important; }
+.ag-toast-body { display: grid; gap: var(--ag-g-4); min-width: 0; }
+:root body .ag-toast-title:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 700; line-height: 20px; }
+:root body .ag-toast-message:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: 20px; overflow-wrap: anywhere; color: rgba(242, 242, 242, 0.86) !important; }
+:root body .ag-toast-close:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -2px -4px 0 0; padding: 0; border: 1px solid transparent !important; background: transparent !important; color: rgba(242, 242, 242, 0.6) !important; }
+:root body .ag-toast-close:hover:not(#ag) { border-color: #f2f2f2 !important; color: #f2f2f2 !important; }
+:root body .ag-toast-close:focus-visible:not(#ag) { outline: 2px solid #f2f2f2; outline-offset: 1px; }
+:root body .ag-toast-timer:not(#ag) { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--ag-toast-tag) !important; transform-origin: left center; animation: ag-toast-timer linear forwards; }
+@keyframes ag-toast-timer { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* In: a sideways tear across the strip that settles in 0.36 s. Out: it folds to nothing. */
+.ag-toast-enter { animation: ag-toast-in 360ms steps(6, end); }
+.ag-toast-leave { animation: ag-toast-out 180ms ease-in forwards; }
+@keyframes ag-toast-in {
+  0% { opacity: 0; transform: translateX(12px); clip-path: inset(0 0 0 100%); }
+  30% { opacity: 1; transform: translateX(-6px); clip-path: inset(30% 0 40% 20%); }
+  55% { transform: translateX(4px); clip-path: inset(0 0 55% 0); }
+  75% { transform: translateX(-2px); clip-path: inset(45% 0 0 0); }
+  100% { transform: none; clip-path: inset(0); }
+}
+@keyframes ag-toast-out { to { opacity: 0; transform: scaleY(0.2); } }
+@media (prefers-reduced-motion: reduce) { .ag-toast-enter, .ag-toast-leave { animation: none; } :root body .ag-toast-timer:not(#ag) { animation: none; } }
+
+/* The sidebar opening (and the header mark appearing when it closes) tears in with the mark's glitch: a few discrete
+   frames of torn bands and a sideways slip over 0.32 s. Only transform and clip-path move, on the panel's own layer, so
+   nothing else relayouts. */
+@keyframes ag-tear-in {
+  0% { clip-path: inset(0 100% 0 0); transform: translateX(-10px); }
+  18% { clip-path: inset(0 35% 62% 0); transform: translateX(5px); }
+  36% { clip-path: inset(28% 8% 22% 0); transform: translateX(-4px); }
+  54% { clip-path: inset(0 0 48% 0); transform: translateX(3px); }
+  72% { clip-path: inset(52% 0 0 0); transform: translateX(-1px); }
+  86% { clip-path: inset(0 0 8% 0); transform: none; }
+  100% { clip-path: inset(0); transform: none; }
+}
+.ag-glitch-in { animation: ag-tear-in 320ms steps(1, end) both; will-change: transform, clip-path; }
+@media (prefers-reduced-motion: reduce) { .ag-glitch-in { animation: none; } }

@@ -44,7 +44,8 @@ interface Rule {
 
 // Longest prefix wins, so specific admin paths are listed alongside their parents.
 const RULES: Rule[] = [
-  { prefix: '/dashboard', section: 'home', exact: true },
+  // 用量与余额 opens the purple 用量 section (owner, 6 December 2026).
+  { prefix: '/dashboard', section: 'usage', exact: true },
   { prefix: '/keys', section: 'connect' },
   { prefix: '/key-usage', section: 'connect' },
   { prefix: '/available-channels', section: 'connect' },

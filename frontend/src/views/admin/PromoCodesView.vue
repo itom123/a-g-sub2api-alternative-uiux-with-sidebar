@@ -21,7 +21,7 @@
           />
 
           <!-- Right: Action buttons -->
-          <div class="flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
             <button
               @click="loadCodes"
               :disabled="loading"
@@ -326,7 +326,7 @@
           class="flex items-center justify-between rounded-lg border border-gray-200 p-3 dark:border-dark-600"
         >
           <div class="flex items-center gap-3">
-            <div class="flex h-8 w-8 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
+            <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
               <Icon name="user" size="sm" class="text-green-600 dark:text-green-400" />
             </div>
             <div>

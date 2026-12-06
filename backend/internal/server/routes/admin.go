@@ -106,6 +106,8 @@ func RegisterAdminRoutes(
 		{
 			openClaw.GET("/instances", h.OpenClaw.AdminListInstances)
 			openClaw.POST("/instances/:instance_id/reconcile", h.OpenClaw.AdminReconcileInstance)
+			openClaw.PUT("/instances/:instance_id/models", h.OpenClaw.AdminSetInstanceModels)
+			openClaw.DELETE("/instances/:instance_id/models", h.OpenClaw.AdminClearInstanceModels)
 			openClaw.DELETE("/instances/:instance_id", h.OpenClaw.AdminDeleteInstance)
 			openClaw.GET("/members", h.OpenClaw.AdminListAccessMembers)
 			openClaw.GET("/access-requests", h.OpenClaw.AdminListAccessRequests)
@@ -314,6 +316,7 @@ func registerDashboardRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		dashboard.GET("/snapshot-v2", h.Admin.Dashboard.GetSnapshotV2)
 		dashboard.GET("/stats", h.Admin.Dashboard.GetStats)
 		dashboard.GET("/realtime", h.Admin.Dashboard.GetRealtimeMetrics)
+		dashboard.GET("/active-users", h.Admin.Dashboard.GetActiveUsers)
 		dashboard.GET("/trend", h.Admin.Dashboard.GetUsageTrend)
 		dashboard.GET("/models", h.Admin.Dashboard.GetModelStats)
 		dashboard.GET("/groups", h.Admin.Dashboard.GetGroupStats)

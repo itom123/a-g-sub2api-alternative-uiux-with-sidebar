@@ -36,6 +36,8 @@ type Result struct {
 	Devices            *openclawgateway.Inventory                   `json:"devices,omitempty"`
 	EnrollmentBindings []openclawgateway.EnrollmentBindingTransport `json:"enrollment_bindings,omitempty"`
 	EnrollmentResult   *openclawgateway.EnrollmentBridgeResult      `json:"enrollment_result,omitempty"`
+	// Channels answers the read-only channels action (cell_channels.go).
+	Channels []ChannelState `json:"channels,omitempty"`
 }
 
 type modelAlias struct {
@@ -100,7 +102,7 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		connectionKind = parts[4]
 		action = "connect"
 	}
-	if action != "create" && action != "start" && action != "stop" && action != "delete" && action != "status" && action != "dashboard" && action != "devices" && action != "connect" && action != "configure" && action != "enrollment" {
+	if action != "create" && action != "start" && action != "stop" && action != "delete" && action != "status" && action != "dashboard" && action != "devices" && action != "connect" && action != "configure" && action != "enrollment" && action != "channels" {
 		http.Error(rw, `{"error":"unsupported action"}`, http.StatusBadRequest)
 		return
 	}
@@ -127,10 +129,13 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	// Only status is read-only. Lifecycle/configuration commands keep the same
+	// Only status and channels are read-only. Lifecycle/configuration commands keep the same
 	// global serialization and create-capacity protection.
 	timeout := 8 * time.Second
-	if action != "status" {
+	if action == "channels" {
+		timeout = 20 * time.Second
+	}
+	if action != "status" && action != "channels" {
 		if !w.mu.TryLock() {
 			http.Error(rw, `{"error":"worker busy; retry shortly"}`, http.StatusConflict)
 			return
@@ -174,6 +179,8 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		}
 		err = w.configure(ctx, tenant, mapping)
 		result = Result{State: "configured"}
+	case "channels":
+		result, err = w.channels(ctx, tenant)
 	default:
 		if action == "dashboard" {
 			result, err = w.dashboard(ctx, tenant)

@@ -1,17 +1,26 @@
 <template>
-  <div v-if="subscriptionFeatureEnabled && visible" ref="containerRef" class="subscription-mini" data-testid="subscription-mini" @focusout="handleFocusOut">
+  <div
+    v-if="subscriptionFeatureEnabled && visible"
+    ref="containerRef"
+    class="subscription-mini"
+    data-testid="subscription-mini"
+    @focusout="handleFocusOut"
+    @mouseenter="panel.enter"
+    @mouseleave="panel.leave"
+  >
     <button
       ref="triggerRef"
       type="button"
       class="subscription-mini-trigger"
       :title="t('subscriptionProgress.viewDetails')"
       :aria-label="triggerLabel"
-      :aria-expanded="tooltipOpen"
+      :aria-expanded="panel.open.value"
       aria-controls="header-subscription-details"
       aria-haspopup="dialog"
-      @click="toggleTooltip"
+      @click="panel.toggle"
     >
-      <!-- A header readout (ag-system.css §4): the plan, and how many more, over what is left. -->
+      <!-- A header readout (ag-system.css §4): the plan, and how many more, over what is left, with the limiting window's
+           meter as a 2px line under it in the same colour as the panel's bar. -->
       <span class="subscription-mini-name">{{ selected ? planName(selected) : t('subscriptionProgress.title') }}<span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ t('subscriptionProgress.morePlans', { count: plans.length - 1 }) }}</span></span>
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
         <template v-if="selected">
@@ -22,41 +31,66 @@
         </template>
         <template v-else>{{ t(`subscriptionProgress.${subscriptionStore.error ? 'unknown' : 'loading'}`) }}</template>
       </span>
+      <span v-if="selected?.limitingWindow && share(selected.limitingWindow) !== null" class="subscription-mini-line" :data-tone="tone(selected.limitingWindow)" aria-hidden="true">
+        <span :style="{ width: `${share(selected.limitingWindow)}%` }" />
+      </span>
     </button>
 
+    <!-- The plans as a panel hanging from the header (owner, 6 December 2026: the layout "需要调整", with "我们已经完成
+         设计的loading bar和对应颜色设计的视觉显示系统"). Each plan leads with its status signal (the tube-station forms:
+         green square, amber diamond, struck red square) and its expiry; each window is a row of what is left over the
+         design system's meter (fill = used: the reading purple, orange from 80%, coral once spent; unlimited is a hatched
+         track), then used / limit and the share. Hover opens it, a press pins it. -->
     <div
-      v-if="tooltipOpen"
+      v-if="panel.open.value"
       id="header-subscription-details"
-      class="subscription-popover"
-      :style="{ '--subscription-popover-top': `${popoverTop}px` }"
+      class="ag-hang-panel subscription-panel"
+      :style="[panel.style.value, { '--ag-hang-width': '23rem' }]"
       role="dialog"
       :aria-label="t('subscriptionProgress.title')"
       tabindex="-1"
     >
-      <div class="subscription-popover-heading">
-        <h3>{{ t('subscriptionProgress.title') }}</h3>
-        <button type="button" class="subscription-close" :aria-label="t('subscriptionProgress.close')" @click="closeTooltip(true)">×</button>
+      <div class="ag-hang-head">
+        <span><span class="ag-hang-prompt" aria-hidden="true">&gt;</span>{{ t('subscriptionProgress.title') }}</span>
+        <button type="button" class="subscription-close" :aria-label="t('subscriptionProgress.close')" @click="closeTooltip(true)"><Icon name="x" size="sm" aria-hidden="true" /></button>
       </div>
-      <p class="subscription-popover-note">{{ t('subscriptionProgress.independentQuotas') }}</p>
-      <p v-if="subscriptionStore.error" role="status" class="subscription-popover-note">
-        {{ t(`subscriptionProgress.${subscriptionStore.loaded ? 'refreshError' : 'loadError'}`) }}
+      <p class="subscription-note">{{ t('subscriptionProgress.independentQuotas') }}</p>
+      <p v-if="subscriptionStore.error" role="status" class="subscription-note" data-tone="warn">
+        [!] {{ t(`subscriptionProgress.${subscriptionStore.loaded ? 'refreshError' : 'loadError'}`) }}
         <button type="button" class="subscription-text-button" :disabled="subscriptionStore.loading" @click="refresh">{{ t('subscriptionProgress.retry') }}</button>
       </p>
-      <p v-else-if="!subscriptionStore.loaded" role="status" class="subscription-popover-note">{{ t('subscriptionProgress.loading') }}</p>
-      <div v-for="plan in plans" :key="plan.id" class="subscription-plan" :data-plan-id="plan.id">
-        <h4>{{ planName(plan) }}</h4>
-        <p class="subscription-expiry">{{ expiryLabel(plan.expiresAt) }}</p>
-        <dl class="subscription-windows">
-          <div v-for="window in plan.windows" :key="window.period" class="subscription-window">
-            <dt>{{ periodLabel(window) }}</dt>
-            <dd>
-              <strong>{{ t('subscriptionProgress.remaining') }} {{ remainingLabel(window) }}</strong>
-              <span>{{ t('subscriptionProgress.used') }} {{ window.used === null ? t('subscriptionProgress.unknown') : money(window.used) }} / {{ t('subscriptionProgress.limit') }} {{ limitLabel(window) }}</span>
-            </dd>
+      <p v-else-if="!subscriptionStore.loaded" role="status" class="subscription-note">{{ t('subscriptionProgress.loading') }}</p>
+      <section v-for="plan in plans" :key="plan.id" class="subscription-plan" :data-plan-id="plan.id">
+        <header class="subscription-plan-head">
+          <SignalIcon v-if="planSignal(plan)" class="subscription-signal" :aspect="planSignal(plan)!" :label="t(`subscriptionProgress.${signalKey[planSignal(plan)!]}`)" />
+          <h4>{{ planName(plan) }}</h4>
+          <span class="subscription-expiry">{{ expiryLabel(plan.expiresAt) }}</span>
+        </header>
+        <div v-for="window in plan.windows" :key="window.period" class="subscription-window" :data-tone="tone(window)">
+          <div class="subscription-window-head">
+            <span class="subscription-window-period">{{ periodLabel(window) }}</span>
+            <strong>{{ t('subscriptionProgress.remaining') }} {{ remainingLabel(window) }}</strong>
           </div>
-        </dl>
-      </div>
-      <router-link to="/subscriptions" class="subscription-view-all" @click="closeTooltip()">{{ t('subscriptionProgress.viewAll') }}</router-link>
+          <div class="ag-meter" data-size="sm" :data-tone="tone(window)" :data-state="window.state">
+            <div
+              class="ag-meter-track"
+              role="meter"
+              :aria-label="`${periodLabel(window)} ${t('subscriptionProgress.used')}`"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-valuenow="share(window) ?? undefined"
+              :aria-valuetext="usedLine(window)"
+            >
+              <span v-if="share(window) !== null" class="ag-meter-fill" :style="{ width: `${share(window)}%` }" />
+            </div>
+          </div>
+          <div class="subscription-window-foot">
+            <span>{{ usedLine(window) }}</span>
+            <span v-if="share(window) !== null">{{ percentLabel(window) }}</span>
+          </div>
+        </div>
+      </section>
+      <router-link to="/subscriptions" class="ag-hang-foot" @click="closeTooltip()"><Icon name="arrowRight" size="sm" aria-hidden="true" />{{ t('subscriptionProgress.viewAll') }}</router-link>
     </div>
   </div>
 </template>
@@ -64,18 +98,20 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import Icon from '@/components/icons/Icon.vue'
+import SignalIcon from '@/components/common/SignalIcon.vue'
+import { useHeaderPanel } from '@/composables/useHeaderPanel'
 import { useSubscriptionStore } from '@/stores'
 import { weeklySubscriptionAllowances } from '@/utils/subscriptionDisplay'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { formatSubscriptionMoney as money, getExpirationDateRelation } from '@/utils/subscriptionQuota'
 import type { SubscriptionAllowance, SubscriptionQuotaWindow } from '@/utils/subscriptionQuota'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const subscriptionStore = useSubscriptionStore()
 const containerRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
-const tooltipOpen = ref(false)
-const popoverTop = ref(72)
+const panel = useHeaderPanel(containerRef)
 const subscriptionFeatureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
 const plans = computed(() => weeklySubscriptionAllowances(subscriptionStore.allowances))
 const selected = computed(() => plans.value[0])
@@ -101,6 +137,32 @@ function remainingLabel(window: SubscriptionQuotaWindow) {
 function limitLabel(window: SubscriptionQuotaWindow) {
   return window.state === 'finite' ? money(window.limit!) : t(`subscriptionProgress.${window.state}`)
 }
+/** Share of the window used, 0–100 along the meter; null when there is no finite limit to measure against. */
+function share(window: SubscriptionQuotaWindow): number | null {
+  if (window.state !== 'finite' || window.used === null || window.limit === null || !(window.limit > 0)) return null
+  const percent = (window.used / window.limit) * 100
+  return Number.isFinite(percent) ? Math.max(0, Math.min(100, Math.round(percent * 10) / 10)) : null
+}
+/** The meter's colour: orange from 80% used, coral once spent, the reading purple below that. */
+function tone(window: SubscriptionQuotaWindow): 'warn' | 'crit' | undefined {
+  if (window.state !== 'finite') return undefined
+  if (window.remaining !== null && window.remaining <= 0) return 'crit'
+  const used = share(window)
+  return used === null ? undefined : used >= 100 ? 'crit' : used >= 80 ? 'warn' : undefined
+}
+const signalKey = { go: 'signalGo', caution: 'signalCaution', stop: 'signalStop' } as const
+function planSignal(plan: SubscriptionAllowance): 'go' | 'caution' | 'stop' | null {
+  if (plan.state === 'unlimited') return 'go'
+  if (plan.state !== 'finite') return null
+  const tones = plan.windows.map(tone)
+  return tones.includes('crit') ? 'stop' : tones.includes('warn') ? 'caution' : 'go'
+}
+function usedLine(window: SubscriptionQuotaWindow) {
+  return `${t('subscriptionProgress.used')} ${window.used === null ? t('subscriptionProgress.unknown') : money(window.used)} / ${t('subscriptionProgress.limit')} ${limitLabel(window)}`
+}
+function percentLabel(window: SubscriptionQuotaWindow) {
+  return `${new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }).format(share(window) ?? 0)}%`
+}
 function expiryLabel(expiresAt: string | null) {
   if (!expiresAt) return t('subscriptionProgress.noExpiry')
   const now = new Date(subscriptionStore.currentTime)
@@ -114,19 +176,13 @@ function expiryLabel(expiresAt: string | null) {
 function refresh() {
   if (subscriptionFeatureEnabled.value) subscriptionStore.fetchActiveSubscriptions(true).catch(() => {})
 }
-function toggleTooltip() {
-  popoverTop.value = (triggerRef.value?.getBoundingClientRect().bottom || 64) + 8
-  tooltipOpen.value = !tooltipOpen.value
-}
 function closeTooltip(restoreFocus = false) {
-  tooltipOpen.value = false
+  panel.close()
   if (restoreFocus) triggerRef.value?.focus()
 }
-function handleClickOutside(event: MouseEvent) {
-  if (containerRef.value && !containerRef.value.contains(event.target as Node)) closeTooltip()
-}
+// The panel closes itself on Escape and on an outside press (useHeaderPanel); Escape also hands focus back here.
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && tooltipOpen.value) {
+  if (event.key === 'Escape' && panel.open.value) {
     event.preventDefault()
     closeTooltip(true)
   }
@@ -139,38 +195,52 @@ watch(subscriptionFeatureEnabled, (enabled) => {
   else subscriptionStore.fetchActiveSubscriptions().catch(() => {})
 })
 onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
   document.addEventListener('keydown', handleKeydown)
   if (subscriptionFeatureEnabled.value) subscriptionStore.fetchActiveSubscriptions().catch(() => {})
 })
 onBeforeUnmount(() => {
-  document.removeEventListener('click', handleClickOutside)
   document.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
 <style scoped>
-.subscription-mini { min-width: 0; max-width: 22rem; color: var(--ag-ink, #000); }
+.subscription-mini { min-width: 0; max-width: 22rem; color: var(--ag-ink, #000) !important; }
 /* No frame: a two-line readout whose type comes from the header rules (ag-system.css §4). */
-.subscription-mini-trigger { display: inline-grid; min-width: 0; max-width: 100%; align-content: center; justify-items: start; padding: 0 0.5rem; border: 0; background: transparent; text-align: left; }
+.subscription-mini-trigger { position: relative; display: inline-grid; min-width: 0; max-width: 100%; align-content: center; justify-items: start; padding: 0 0.5rem; border: 0; background: transparent; text-align: left; }
 .subscription-mini-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subscription-mini-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .subscription-mini-more { margin-inline-start: 0.4rem; }
-.subscription-popover { position: fixed; top: var(--subscription-popover-top); right: 1rem; z-index: 60; width: min(30rem, calc(100vw - 2rem)); max-height: calc(100dvh - var(--subscription-popover-top) - 1rem); overflow-y: auto; border: 1px solid var(--ag-rule, currentColor); background: var(--ag-paper, #fff); padding: 1rem; color: var(--ag-ink, #000); }
-.subscription-popover-heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: 0.875rem; font-weight: 600; }
-.subscription-close { min-width: 2rem; min-height: 2rem; font-size: 1.25rem; }
-.subscription-popover-note, .subscription-expiry { margin-top: 0.4rem; font-size: 0.75rem; line-height: 1.5; }
-.subscription-plan { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--ag-rule, currentColor); }
-.subscription-plan h4 { font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
-.subscription-windows { margin-top: 0.75rem; display: grid; gap: 0.65rem; font-size: 0.75rem; }
-.subscription-window { display: grid; grid-template-columns: minmax(4rem, 1fr) minmax(0, 3fr); gap: 0.5rem; }
-.subscription-window dd { display: flex; flex-direction: column; gap: 0.2rem; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.subscription-window strong { font-weight: 600; }
-.subscription-text-button, .subscription-view-all { text-decoration: underline; text-underline-offset: 3px; }
-.subscription-view-all { display: block; margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--ag-rule, currentColor); font-size: 0.75rem; }
-button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+/* The limiting window's meter in the readout: a 2px line along the control's foot, clear of the figure's descenders;
+   while the panel is open the ink foot takes its place and the panel shows the full meters. */
+.subscription-mini-line { position: absolute; right: var(--ag-g-9, 9px); bottom: 0; left: var(--ag-g-9, 9px); height: 2px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.subscription-mini-line > span { display: block; height: 100%; background: var(--ag-series-1, currentColor); }
+.subscription-mini-line[data-tone='warn'] > span { background: var(--ag-warn, currentColor); }
+.subscription-mini-line[data-tone='crit'] > span { background: var(--ag-crit, currentColor); }
+.subscription-mini-trigger[aria-expanded='true'] .subscription-mini-line { display: none; }
+
+.subscription-close { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: -4px -4px -4px 0; }
+.subscription-close:hover { background: var(--ag-paper-2); }
+.subscription-note { margin: 0 0 var(--ag-g-9, 9px); color: color-mix(in srgb, currentColor 72%, transparent) !important; }
+.subscription-note[data-tone='warn'] { color: var(--ag-warn-ink, currentColor) !important; }
+.subscription-plan { padding-top: var(--ag-g-12, 12px); margin-top: var(--ag-g-12, 12px); border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.subscription-plan:first-of-type { margin-top: var(--ag-g-4, 4px); }
+.subscription-plan-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-7, 7px); margin-bottom: var(--ag-g-9, 9px); }
+.subscription-plan-head h4 { min-width: 0; overflow: hidden; font-size: var(--ag-type-body, 15px); font-weight: 700; line-height: var(--ag-lead-body, 24px); text-overflow: ellipsis; white-space: nowrap; }
+.subscription-signal { width: 15px; height: 15px; }
+.subscription-expiry { color: color-mix(in srgb, currentColor 72%, transparent) !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.subscription-window + .subscription-window { margin-top: var(--ag-g-9, 9px); }
+.subscription-window-head, .subscription-window-foot { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-9, 9px); font-variant-numeric: tabular-nums; }
+.subscription-window-head { margin-bottom: var(--ag-g-4, 4px); }
+.subscription-window-period { color: color-mix(in srgb, currentColor 72%, transparent) !important; }
+.subscription-window-head strong { font-size: var(--ag-type-body, 15px); font-weight: 700; overflow-wrap: anywhere; text-align: right; }
+.subscription-window-foot { margin-top: var(--ag-g-4, 4px); color: color-mix(in srgb, currentColor 72%, transparent) !important; }
+.subscription-window-foot > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.subscription-window[data-tone='crit'] .subscription-window-head strong { color: var(--ag-crit, currentColor) !important; }
+.subscription-text-button { margin-inline-start: 0.5ch; text-decoration: underline; text-underline-offset: 3px; }
+button:focus-visible, a:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 @media (max-width: 639px) {
   .subscription-mini { max-width: min(40vw, 12rem); }
   .subscription-mini-trigger { padding: 0 0.35rem; }
+  .subscription-mini-line { right: 0.35rem; left: 0.35rem; }
 }
 </style>

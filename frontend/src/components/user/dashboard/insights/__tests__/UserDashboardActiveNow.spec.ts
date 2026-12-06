@@ -4,6 +4,7 @@ import UserDashboardActiveNow from '../UserDashboardActiveNow.vue'
 import type { ActiveNowWindow } from '../types'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 
 const windows: ActiveNowWindow[] = (['60m', '12h', '24h'] as const).map((id) => ({ id, requests: 4, tokens: 400, rpm: 2, tpm: 200, modelShares: [{ model: 'model-a', requests: 4, share: 1 }], lastCallAt: '2026-10-31T12:59:00Z' }))
 

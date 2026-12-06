@@ -35,6 +35,9 @@ export default {
     noExpiry: 'No expiry',
     updatedAt: 'Updated {date}',
     independentQuotas: 'Weekly allowance is tracked separately for each subscription.',
+    signalGo: 'Plenty left',
+    signalCaution: 'Running low',
+    signalStop: 'Spent',
     cashBalance: 'Cash'
   },
 
@@ -439,6 +442,9 @@ export default {
       todayOrders: 'Today Orders',
       orderCount: 'Order Count',
       avgAmount: 'Average Amount',
+      statWindowOrders: 'Last {days} days · {count} orders',
+      statPending: '{count} awaiting payment',
+      statPerOrder: 'Per order, last {days} days',
       revenue: 'Revenue',
       dailyRevenue: 'Daily Revenue',
       paymentDistribution: 'Payment Distribution',

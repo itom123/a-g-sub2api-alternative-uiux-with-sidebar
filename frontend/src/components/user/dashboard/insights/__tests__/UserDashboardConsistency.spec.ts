@@ -4,6 +4,7 @@ import UserDashboardConsistency from '../UserDashboardConsistency.vue'
 import type { DashboardConsistency } from '../types'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('@/i18n', () => ({ getLocale: () => 'en' }))
 const summary: DashboardConsistency = { activeDays30: 5, callsPerActiveDay: 2.5, tokensPerCall: 120, trend7d: 'up', recentCalls: 10, priorCalls: 8 }
 
 describe('UserDashboardConsistency', () => {

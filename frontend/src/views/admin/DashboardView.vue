@@ -15,10 +15,10 @@
                   {{ t('admin.dashboard.apiKeys') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.total_api_keys }}
+                  <GlitchValue :value="stats.total_api_keys" />
                 </p>
                 <p class="text-xs text-green-600 dark:text-green-400">
-                  {{ stats.active_api_keys }} {{ t('common.active') }}
+                  <GlitchValue :value="stats.active_api_keys" /> {{ t('common.active') }}
                 </p>
               </div>
             </div>
@@ -32,14 +32,14 @@
                   {{ t('admin.dashboard.accounts') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.total_accounts }}
+                  <GlitchValue :value="stats.total_accounts" />
                 </p>
                 <p class="text-xs">
                   <span class="text-green-600 dark:text-green-400"
-                    >{{ stats.normal_accounts }} {{ t('common.active') }}</span
+                    ><GlitchValue :value="stats.normal_accounts" /> {{ t('common.active') }}</span
                   >
                   <span v-if="stats.error_accounts > 0" class="ml-1 text-red-500"
-                    >{{ stats.error_accounts }} {{ t('common.error') }}</span
+                    ><GlitchValue :value="stats.error_accounts" /> {{ t('common.error') }}</span
                   >
                 </p>
               </div>
@@ -54,10 +54,10 @@
                   {{ t('admin.dashboard.todayRequests') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.today_requests }}
+                  <GlitchValue :value="stats.today_requests" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('common.total') }}: {{ formatNumber(stats.total_requests) }}
+                  {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_requests)" />
                 </p>
               </div>
             </div>
@@ -71,10 +71,10 @@
                   {{ t('admin.dashboard.users') }}
                 </p>
                 <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                  +{{ stats.today_new_users }}
+                  +<GlitchValue :value="stats.today_new_users" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('common.total') }}: {{ formatNumber(stats.total_users) }}
+                  {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_users)" />
                 </p>
               </div>
             </div>
@@ -91,25 +91,25 @@
                   {{ t('admin.dashboard.todayTokens') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ formatTokens(stats.today_tokens) }}
+                  <GlitchValue :value="formatTokens(stats.today_tokens)" />
                 </p>
                 <p class="text-xs">
                   <span
                     class="text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actual')"
-                    >¥{{ formatCost(stats.today_actual_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.today_actual_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-orange-500 dark:text-orange-400"
                     :title="t('admin.dashboard.accountCost')"
-                    >¥{{ formatCost(stats.today_account_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.today_account_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standard')"
-                    >¥{{ formatCost(stats.today_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.today_cost)" /></span
                   >
                 </p>
               </div>
@@ -124,25 +124,25 @@
                   {{ t('admin.dashboard.totalTokens') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ formatTokens(stats.total_tokens) }}
+                  <GlitchValue :value="formatTokens(stats.total_tokens)" />
                 </p>
                 <p class="text-xs">
                   <span
                     class="text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actual')"
-                    >¥{{ formatCost(stats.total_actual_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.total_actual_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-orange-500 dark:text-orange-400"
                     :title="t('admin.dashboard.accountCost')"
-                    >¥{{ formatCost(stats.total_account_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.total_account_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standard')"
-                    >¥{{ formatCost(stats.total_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.total_cost)" /></span
                   >
                 </p>
               </div>
@@ -158,13 +158,13 @@
                 </p>
                 <div class="flex items-baseline gap-2">
                   <p class="text-xl font-bold text-gray-900 dark:text-white">
-                    {{ formatTokens(stats.rpm) }}
+                    <GlitchValue :value="formatTokens(stats.rpm)" />
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
                 </div>
                 <div class="flex items-baseline gap-2">
                   <p class="text-sm font-semibold text-violet-600 dark:text-violet-400">
-                    {{ formatTokens(stats.tpm) }}
+                    <GlitchValue :value="formatTokens(stats.tpm)" />
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">TPM</span>
                 </div>
@@ -180,10 +180,10 @@
                   {{ t('admin.dashboard.avgResponse') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ formatDuration(stats.average_duration_ms) }}
+                  <GlitchValue :value="formatDuration(stats.average_duration_ms)" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ stats.active_users }} {{ t('admin.dashboard.activeUsers') }}
+                  <GlitchValue :value="stats.active_users" /> {{ t('admin.dashboard.activeUsers') }}
                 </p>
               </div>
             </div>
@@ -215,26 +215,25 @@
                 {{ t(option === 'hour' ? 'admin.dashboard.hour' : 'admin.dashboard.day') }}
               </button>
             </div>
-            <RefreshButton class="ag-chart-toolbar-refresh" size="md" :loading="chartsLoading" :disabled="chartsLoading" @refresh="loadDashboardStats" />
+            <!-- Refresh, and beside it a quiet clock that keeps the dashboard current in the background (owner, 6 December:
+                 "seamless hidden auto refresh … a clock icon … nothing too obvious"). Refreshes never blank a chart or a
+                 figure: the figures flip in place and the lines move to their new values. -->
+            <div class="ag-chart-toolbar-refresh ag-dashboard-refresh">
+              <button
+                type="button"
+                class="ag-auto-refresh-toggle"
+                data-testid="dashboard-auto-refresh"
+                :aria-pressed="autoRefresh"
+                :title="autoRefresh ? t('admin.dashboard.autoRefreshOn', { seconds: AUTO_REFRESH_SECONDS }) : t('admin.dashboard.autoRefreshOff')"
+                :aria-label="autoRefresh ? t('admin.dashboard.autoRefreshOn', { seconds: AUTO_REFRESH_SECONDS }) : t('admin.dashboard.autoRefreshOff')"
+                @click="toggleAutoRefresh"
+              >
+                <Icon name="clock" size="sm" aria-hidden="true" />
+              </button>
+              <RefreshButton size="md" :loading="chartsBusy" :disabled="chartsBusy" @refresh="loadDashboardStats" />
+            </div>
           </div>
 
-          <!-- Each primary chart has its own full-width row. -->
-          <ModelDistributionChart
-            data-testid="dashboard-model-distribution"
-            full-width
-            :model-stats="modelStats"
-            :enable-ranking-view="true"
-            :ranking-items="rankingItems"
-            :ranking-total-actual-cost="rankingTotalActualCost"
-            :ranking-total-requests="rankingTotalRequests"
-            :ranking-total-tokens="rankingTotalTokens"
-            :loading="chartsLoading"
-            :ranking-loading="rankingLoading"
-            :ranking-error="rankingError"
-            :start-date="startDate"
-            :end-date="endDate"
-            @ranking-click="goToUserUsage"
-          />
           <TokenUsageTrend
             data-testid="dashboard-token-trend"
             aside
@@ -253,7 +252,26 @@
             :loading="userTrendLoading"
             :refreshing="userTrendRefreshing"
             :limit="selectedUserLimit"
+            :active-users="activeUsers"
             @update:metric="setUserTrendMetric"
+          />
+
+          <!-- The trends are read most, so they come first; the model table closes the page (owner, 6 December). -->
+          <ModelDistributionChart
+            data-testid="dashboard-model-distribution"
+            full-width
+            :model-stats="modelStats"
+            :enable-ranking-view="true"
+            :ranking-items="rankingItems"
+            :ranking-total-actual-cost="rankingTotalActualCost"
+            :ranking-total-requests="rankingTotalRequests"
+            :ranking-total-tokens="rankingTotalTokens"
+            :loading="chartsLoading"
+            :ranking-loading="rankingLoading"
+            :ranking-error="rankingError"
+            :start-date="startDate"
+            :end-date="endDate"
+            @ranking-click="goToUserUsage"
           />
 
         </div>
@@ -282,12 +300,15 @@ import type {
 } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
+import GlitchValue from '@/components/common/GlitchValue.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import AdminQuickActions from '@/components/admin/dashboard/AdminQuickActions.vue'
 import AdminUserTrendPanel from '@/components/admin/dashboard/AdminUserTrendPanel.vue'
+import Icon from '@/components/icons/Icon.vue'
+import { useActiveUsers } from '@/composables/useActiveUsers'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
 
 const appStore = useAppStore()
@@ -295,7 +316,10 @@ const router = useRouter()
 const { refreshBatchImageAccess } = useBatchImageAccess()
 const stats = ref<DashboardStats | null>(null)
 const loading = ref(false)
+/** True only while there is nothing to show yet; a refresh keeps the current charts on screen. */
 const chartsLoading = ref(false)
+/** Any chart load in flight (the refresh button's spinner). */
+const chartsBusy = ref(false)
 const userTrendLoading = ref(false)
 const userTrendRefreshing = ref(false)
 const rankingLoading = ref(false)
@@ -316,8 +340,19 @@ let usersTrendLoadSeq = 0
 let rankingLoadSeq = 0
 const rankingLimit = 12
 const selectedUserLimit = 24
-const dashboardRefreshInterval = 30 * 60 * 1000
-let userTrendRefreshTimer: number | undefined
+// Background refresh, on unless the administrator turns it off; remembered per browser.
+const AUTO_REFRESH_SECONDS = 30
+const AUTO_REFRESH_KEY = 'ag.admin.dashboard.autoRefresh'
+const readAutoRefresh = (): boolean => {
+  try {
+    return localStorage.getItem(AUTO_REFRESH_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+const autoRefresh = ref(readAutoRefresh())
+let autoRefreshTimer: number | undefined
+const { active: activeUsers, refresh: refreshActiveUsers } = useActiveUsers()
 let activeUserTrendRequest: Promise<void> | null = null
 
 // Helper function to format date in local timezone
@@ -427,9 +462,10 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
   if (includeStats && !stats.value) {
     loading.value = true
   }
-  if (!background) {
+  if (!background && !trendData.value.length && !modelStats.value.length) {
     chartsLoading.value = true
   }
+  chartsBusy.value = true
   try {
     const response = await adminAPI.dashboard.getSnapshotV2({
       start_date: startDate.value,
@@ -456,9 +492,8 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
   } finally {
     if (currentSeq === chartLoadSeq) {
       loading.value = false
-      if (!background) {
-        chartsLoading.value = false
-      }
+      chartsLoading.value = false
+      chartsBusy.value = false
     }
   }
 }
@@ -514,7 +549,8 @@ const loadUsersTrend = (force = false): Promise<void> => {
 
 const loadUserSpendingRanking = async () => {
   const currentSeq = ++rankingLoadSeq
-  rankingLoading.value = true
+  // Only the first load shows a loading state; later loads replace the ranking in place.
+  rankingLoading.value = !rankingItems.value.length
   rankingError.value = false
   try {
     const response = await adminAPI.dashboard.getUserSpendingRanking({
@@ -558,24 +594,48 @@ const loadChartData = async () => {
   ])
 }
 
-const refreshDashboardCharts = () => {
+// The quiet refresh: figures, charts, ranking and who is active, with no loading state anywhere.
+const refreshQuietly = () => {
+  if (document.hidden || chartsBusy.value) return
   void Promise.all([
-    loadDashboardSnapshot(false, true),
+    loadDashboardSnapshot(true, true),
     loadUsersTrend(),
-    loadUserSpendingRanking()
+    loadUserSpendingRanking(),
+    refreshActiveUsers()
   ])
+}
+
+const scheduleAutoRefresh = () => {
+  if (autoRefreshTimer !== undefined) window.clearInterval(autoRefreshTimer)
+  autoRefreshTimer = autoRefresh.value ? window.setInterval(refreshQuietly, AUTO_REFRESH_SECONDS * 1000) : undefined
+}
+
+const toggleAutoRefresh = () => {
+  autoRefresh.value = !autoRefresh.value
+  try {
+    localStorage.setItem(AUTO_REFRESH_KEY, autoRefresh.value ? 'on' : 'off')
+  } catch {
+    // Not remembered in this browser; the choice still holds for this visit.
+  }
+  scheduleAutoRefresh()
+  if (autoRefresh.value) refreshQuietly()
+}
+
+// Back on the tab after a while: catch up at once instead of waiting for the next tick.
+const onVisibilityChange = () => {
+  if (!document.hidden && autoRefresh.value) refreshQuietly()
 }
 
 onMounted(() => {
   void refreshBatchImageAccess()
   loadDashboardStats()
-  userTrendRefreshTimer = window.setInterval(refreshDashboardCharts, dashboardRefreshInterval)
+  scheduleAutoRefresh()
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 onUnmounted(() => {
-  if (userTrendRefreshTimer !== undefined) {
-    window.clearInterval(userTrendRefreshTimer)
-  }
+  if (autoRefreshTimer !== undefined) window.clearInterval(autoRefreshTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 

@@ -123,9 +123,9 @@ onBeforeUnmount(removeListeners)
           <div v-for="window in windows" :key="window.id" class="ag-usage-window">
             <div class="ag-usage-window-heading">
               <strong>{{ window.label }}</strong>
-              <span>{{ window.caption }} {{ window.percent }}</span>
+              <span class="ag-usage-window-reading" :data-tone="window.tone"><Icon v-if="window.tone === 'warn' || window.tone === 'crit'" :name="window.tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" aria-hidden="true" />{{ window.caption }} {{ window.percent }}</span>
             </div>
-            <div v-if="window.utilization !== null" class="ag-usage-meter" role="progressbar" :aria-label="`${window.label} · ${window.caption}`" :aria-valuenow="window.utilization" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="window.percent">
+            <div v-if="window.utilization !== null" class="ag-usage-meter" :data-tone="window.tone" role="progressbar" :aria-label="`${window.label} · ${window.caption}`" :aria-valuenow="window.utilization" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="window.percent">
               <span :style="{ width: `${window.utilization}%` }"></span>
             </div>
           </div>

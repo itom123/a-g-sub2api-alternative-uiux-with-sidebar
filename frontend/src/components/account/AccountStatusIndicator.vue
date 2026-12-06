@@ -1,5 +1,7 @@
 <template>
-  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+  <div class="ag-status-indicator flex flex-wrap items-center gap-x-2">
+    <!-- One 7px step between every stacked box (owner, 6 December: the gap under the status badge was 4px but 8px
+         between chips): the row gap and the chip column's gap are the same (ag-system.css, status chips). -->
     <!-- Rate Limit Display (429) - Two-line layout -->
     <div v-if="isRateLimited" class="flex flex-col items-start gap-1">
       <span class="badge text-xs badge-warning">{{ t('admin.accounts.status.rateLimited') }}</span>
@@ -41,24 +43,25 @@
     </HelpTooltip>
 
     <!-- Rate Limit Indicator (429) -->
-    <HelpTooltip v-if="isRateLimited" :spaced="false" width-class="w-56">
+    <HelpTooltip v-if="isRateLimited" :spaced="false" width-class="w-max max-w-[320px]">
       <template #trigger>
         <span
-          class="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+          class="ag-status-chip cursor-help bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
         >
           <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
-          429
+          <span class="ag-status-chip-name">429</span>
         </span>
       </template>
       {{ t('admin.accounts.status.rateLimitedUntil', { time: formatDateTime(account.rate_limit_reset_at) }) }}
     </HelpTooltip>
 
-    <!-- Model Status Indicators (普通限流 / 超量请求中) -->
+    <!-- Model Status Indicators (普通限流 / 超量请求中). Every chip here is one size (ag-system.css, status chips):
+         owner, 6 December, the Fable and other error boxes should be "统一尺寸". -->
     <div
       v-if="activeModelStatuses.length > 0"
       :class="[
         activeModelStatuses.length <= 4
-          ? 'flex flex-col gap-1'
+          ? 'ag-status-chip-stack flex flex-col'
           : activeModelStatuses.length <= 8
             ? 'columns-2 gap-x-2'
             : 'columns-3 gap-x-2'
@@ -67,7 +70,7 @@
       <HelpTooltip
         v-for="item in activeModelStatuses"
         :key="`${item.kind}-${item.model}`"
-        class="mb-1 !flex break-inside-avoid"
+        :class="['!flex break-inside-avoid', activeModelStatuses.length > 4 ? 'mb-[7px]' : '']"
         :spaced="false"
         width-class="w-max max-w-[320px]"
       >
@@ -75,29 +78,29 @@
           <!-- 积分已用尽 -->
           <span
             v-if="item.kind === 'credits_exhausted'"
-            class="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
+            class="ag-status-chip cursor-help bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
           >
             <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
-            {{ t('admin.accounts.status.creditsExhausted') }}
-            <span class="text-[10px] opacity-70">{{ formatCountdown(item.reset_at) }}</span>
+            <span class="ag-status-chip-name">{{ t('admin.accounts.status.creditsExhausted') }}</span>
+            <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
           </span>
           <!-- 正在走积分（模型限流但积分可用）-->
           <span
             v-else-if="item.kind === 'credits_active'"
-            class="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+            class="ag-status-chip cursor-help bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
           >
-            <span>⚡</span>
-            {{ formatScopeName(item.model) }}
-            <span class="text-[10px] opacity-70">{{ formatCountdown(item.reset_at) }}</span>
+            <span aria-hidden="true">⚡</span>
+            <span class="ag-status-chip-name">{{ formatScopeName(item.model) }}</span>
+            <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
           </span>
           <!-- 普通模型限流 -->
           <span
             v-else
-            class="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
+            class="ag-status-chip cursor-help bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
           >
             <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
-            {{ formatScopeName(item.model) }}
-            <span class="text-[10px] opacity-70">{{ formatCountdown(item.reset_at) }}</span>
+            <span class="ag-status-chip-name">{{ formatScopeName(item.model) }}</span>
+            <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
           </span>
         </template>
         {{
@@ -111,13 +114,13 @@
     </div>
 
     <!-- Overload Indicator (529) -->
-    <HelpTooltip v-if="isOverloaded" :spaced="false" width-class="w-56">
+    <HelpTooltip v-if="isOverloaded" :spaced="false" width-class="w-max max-w-[320px]">
       <template #trigger>
         <span
-          class="inline-flex cursor-help items-center gap-1 whitespace-nowrap rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
+          class="ag-status-chip cursor-help bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
         >
           <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
-          529
+          <span class="ag-status-chip-name">529</span>
         </span>
       </template>
       {{ t('admin.accounts.status.overloadedUntil', { time: formatTime(account.overload_until) }) }}

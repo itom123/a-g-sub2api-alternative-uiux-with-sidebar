@@ -7,6 +7,9 @@
  * `.btn` that shows a direct svg and no text, and clears it when a label shows again. A label counts as
  * hidden when it is not displayed or is `sr-only`. Stretched buttons (w-full, flex-1, grow) are never squared.
  */
+import { markRefreshButtons } from './refreshButtons'
+import { fitSegmentedControls } from './segmentedFit'
+
 export const ICON_ONLY_ATTRIBUTE = 'data-ag-icon-only'
 
 const STRETCHED = /(^|\s)(w-full|flex-1|grow)(\s|$)/
@@ -42,6 +45,10 @@ export function observeIconOnlyButtons(root: HTMLElement = document.body): () =>
   const run = () => {
     scheduled = false
     markIconOnlyButtons(root)
+    // Refresh buttons become the icon alone (utils/refreshButtons.ts); attribute writes only, as above.
+    markRefreshButtons(root)
+    // Segmented controls lay out on columns of their widest label, never breaking one (utils/segmentedFit.ts).
+    fitSegmentedControls(root)
   }
   const schedule = () => {
     if (scheduled) return
