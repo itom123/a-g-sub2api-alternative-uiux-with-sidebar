@@ -262,8 +262,8 @@ export interface AdvanceOutput {
 const residentsOf = (w: World) => (w.census.settlers ?? 0) + (w.census.citizens ?? 0)
 
 /** A save file as Inkline writes one, so the viewer and future upgrades read it as any save. */
-const fileOf = (town: Headless, title: string, savedAt: number, development?: ReturnType<typeof developmentOf>): string =>
-  JSON.stringify({ format: SAVE_FORMAT, version: SAVE_VERSION, slot: "manual", savedAt, title, world: town.snapshot(), ...(development ? { agDevelopment: development } : {}) })
+const fileOf = (town: Headless, title: string, savedAt: number, development?: ReturnType<typeof developmentOf>, extensions: Record<string, unknown> = {}): string =>
+  JSON.stringify({ ...extensions, format: SAVE_FORMAT, version: SAVE_VERSION, slot: "manual", savedAt, title, world: town.snapshot(), ...(development ? { agDevelopment: development } : {}) })
 
 const found = (seed: number, rules: Rules): Headless => headless({ ...CHARTER, seed }, { rules })
 
@@ -825,11 +825,17 @@ const builtBetween = (before: Summary, after: Summary): Array<TownEvent> => {
 const round4 = (v: number) => Math.round(v * 10_000) / 10_000
 
 export const advance = (input: AdvanceInput): AdvanceOutput => {
+  // Carry future AG extensions through ordinary advancement, including after an app rollback.
+  // Only the core save fields and development this engine owns are replaced below.
+  const previous = (input.save ? JSON.parse(input.save) : {}) as Record<string, unknown> & {
+    agDevelopment?: { commitment?: number }
+  }
+  delete previous.world // the fresh snapshot replaces it; don't retain a second old world in memory
   const hasDay = input.day !== undefined && Number.isFinite(input.day)
   const day = hasDay ? Math.trunc(input.day!) : 0
   const [ax, ay] = input.area ?? [0, 0]
   const weather = hasDay ? weatherOn(day, ax, ay) : null
-  const priorCommitment = input.save ? (JSON.parse(input.save).agDevelopment?.commitment ?? 0) : 0
+  const priorCommitment = previous.agDevelopment?.commitment ?? 0
   const development = developmentOf(input.points, Math.max(Number.isFinite(input.commitment) ? input.commitment! : 0, Number.isFinite(priorCommitment) ? priorCommitment : 0))
   const fed = fedRules(weatherPatches(weather, development.protection))
   const tier = tierOf(input.points)
@@ -995,7 +1001,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   return {
     goodsApplied: legacy.applied,
     deliveries,
-    save: fileOf(town, name, input.savedAt ?? 0, development),
+    save: fileOf(town, name, input.savedAt ?? 0, development, previous),
     tier: tier.index,
     name,
     growthMinutes: growth,

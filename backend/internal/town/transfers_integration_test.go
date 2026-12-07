@@ -425,7 +425,26 @@ func TestAtomicRealNodeReceiptCommitsWithSavedWorld(t *testing.T) {
 	s, db, public := atomicFixture(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
+	var extensions map[string]any
+	require.NoError(t, json.Unmarshal([]byte(`{"agConstruction":{"version":1,"pendingMinutes":0.0625,"lastFundMinute":37},"agOperations":{"version":1,"through":1800000000000,"minutes":14,"skippedRealMs":0}}`), &extensions))
+	for _, id := range []int64{1, 2} {
+		initial, err := s.store.Town(ctx, id)
+		require.NoError(t, err)
+		file := stockJSON(t, initial.SaveGz)
+		for key, value := range extensions {
+			file[key] = value
+		}
+		blob, err := json.Marshal(file)
+		require.NoError(t, err)
+		_, err = db.Exec(`UPDATE towns SET save_gz=$2 WHERE user_id=$1`, id, stockSave(t, string(blob)))
+		require.NoError(t, err)
+	}
 	require.NoError(t, s.SendGift(ctx, 1, public[2], GoodAmount{"fish", 10}, "real-node-delivery-001"))
+	sender, err := s.store.Town(ctx, 1)
+	require.NoError(t, err)
+	for key, value := range extensions {
+		require.Equal(t, value, stockJSON(t, sender.SaveGz)[key], "debiting real stock preserves future save state")
+	}
 	row, err := s.store.Town(ctx, 2)
 	require.NoError(t, err)
 	sent, err := s.store.PendingDeliveries(ctx, 2, time.Now())
@@ -434,7 +453,7 @@ func TestAtomicRealNodeReceiptCommitsWithSavedWorld(t *testing.T) {
 	engine, err := NewEngine("", t.TempDir(), 20*time.Second)
 	require.NoError(t, err)
 	save := base64.StdEncoding.EncodeToString(row.SaveGz)
-	out, err := engine.Advance(ctx, AdvanceInput{Seed: row.Seed, SaveGzB64: &save, Points: 40, KeptHomes: 20, Vitality: 1, BudgetMinutes: .001, Deliveries: sent})
+	out, err := engine.Advance(ctx, AdvanceInput{Seed: row.Seed, SaveGzB64: &save, Points: 40, GrowthMinutes: row.GrowthMinutes, KeptHomes: 20, Vitality: 1, BudgetMinutes: .001, Deliveries: sent})
 	require.NoError(t, err)
 	require.Equal(t, s.ladder.EngineVersion, out.EngineVersion, "the real receipt comes from the currently bundled engine")
 	require.Equal(t, []DeliveryReceipt{{ID: sent[0].ID, Amount: 10}}, out.Deliveries)
@@ -446,6 +465,9 @@ func TestAtomicRealNodeReceiptCommitsWithSavedWorld(t *testing.T) {
 	next, err := s.store.Town(ctx, 2)
 	require.NoError(t, err)
 	after := stockJSON(t, next.SaveGz)
+	for key, value := range extensions {
+		require.Equal(t, value, after[key], "the real engine receipt and saved-world commit preserve future save state")
+	}
 	charter := func(file map[string]any) any {
 		world := fixtureValue[map[string]any](t, file["world"])
 		return fixtureValue[map[string]any](t, world["resources"])["Town/Charter"]
