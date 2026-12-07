@@ -371,7 +371,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     ...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/monitor', label: t('nav.channelStatus'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor, section: 'usage' },
-    { path: '/town', label: t('town.navTitle'), icon: TownIcon, hideInSimpleMode: true, featureFlag: flagTown, section: 'usage' },
+    ...(!authStore.isAdmin ? [{ path: '/town', label: t('town.navTitle'), icon: TownIcon, hideInSimpleMode: true, featureFlag: flagTown, section: 'usage' as const }] : []),
     { path: '/purchase', label: purchaseNavLabel.value, icon: TopUpIcon, activePaths: ['/purchase', '/subscription'], hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: PlanIcon, hideInSimpleMode: true, featureFlag: flagSubscription, section: 'wallet' },
     { path: '/orders', label: t('nav.myOrders'), icon: OrdersIcon, hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
@@ -461,6 +461,7 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement, section: 'upstream' },
     { path: '/admin/openclaw', label: t('nav.openclawFleet'), icon: TenantsIcon, section: 'apps' },
     { path: '/admin/glaud', label: t('glaud.adminTitle'), icon: GlaudIcon, section: 'apps' },
+    { path: '/admin/town', label: t('town.oversight.title'), icon: TownIcon, featureFlag: flagTown, section: 'apps' },
     { path: '/admin/telegram', label: t('nav.telegramBot'), icon: ChatIcon, section: 'apps' },
     { path: '/admin/orders/dashboard', label: t('nav.ordersHub'), icon: OrdersIcon, activePaths: ['/admin/orders'], hideInSimpleMode: true, featureFlag: flagAdminPayment, section: 'revenue' },
     // 「仅充值」站点连管理端的「订阅」入口也一并收起（路由本身不拦截）。

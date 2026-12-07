@@ -6,9 +6,9 @@
  *
  * Seats of government carry the period names the owner chose (队部, 大队部, 镇委, 市委).
  *
- * Each tier is ten times the last to reach, so a village is earned, not given: about two months of
- * daily use, a town a year or two, a city many years. Within a tier, progress runs on the logarithm
- * of points, so the first days show and every tenfold counts alike.
+ * Thresholds and within-tier construction now follow meaningful volume. Typical reference use
+ * reaches Village in two active days, Town in 18 and City in 175. Heavier use arrives sooner.
+ * Infrastructure and building quality continue developing beyond the finite housing footprint.
  */
 
 export type TierIndex = 0 | 1 | 2 | 3
@@ -43,22 +43,22 @@ export const tiers: ReadonlyArray<Tier> = [
   {
     index: 0, from: 0,
     settlement: { zh: "聚落", en: "Hamlet" }, official: { zh: "组长", en: "Group head" }, seat: { zh: "队部", en: "Team office" },
-    suffix: "屯", hall: 0, rank: 0, homes: [6, 30], minutes: [2, 16]
+    suffix: "屯", hall: 0, rank: 0, homes: [8, 36], minutes: [4, 18]
   },
   {
-    index: 1, from: 1_500,
+    index: 1, from: 150,
     settlement: { zh: "村庄", en: "Village" }, official: { zh: "村书记", en: "Village secretary" }, seat: { zh: "大队部", en: "Brigade office" },
-    suffix: "村", hall: 1, rank: 1, homes: [30, 70], minutes: [16, 35]
+    suffix: "村", hall: 1, rank: 1, homes: [36, 84], minutes: [18, 45]
   },
   {
-    index: 2, from: 15_000,
+    index: 2, from: 1_500,
     settlement: { zh: "城镇", en: "Town" }, official: { zh: "镇长", en: "Town head" }, seat: { zh: "镇委", en: "Town committee" },
-    suffix: "镇", hall: 2, rank: 2, homes: [70, 120], minutes: [35, 55]
+    suffix: "镇", hall: 2, rank: 2, homes: [84, 160], minutes: [45, 85]
   },
   {
-    index: 3, from: 150_000,
+    index: 3, from: 15_000,
     settlement: { zh: "城市", en: "City" }, official: { zh: "市长", en: "Mayor" }, seat: { zh: "市委", en: "City committee" },
-    suffix: "市", hall: 2, rank: 3, homes: [120, 200], minutes: [55, 80]
+    suffix: "市", hall: 2, rank: 3, homes: [160, 240], minutes: [85, 140]
   }
 ]
 
@@ -71,22 +71,18 @@ export const tierOf = (points: number): Tier => {
   return found
 }
 
-/**
- * How far through its tier lifetime points are, 0 → 1. The first tier counts from its first point
- * (log of 1 + points/15); every later tier by tenfolds of its threshold. A city keeps counting
- * past 1 (another tenfold is another span), up to the land's limits.
- */
+/** Linear progress within a tier; a city continues until physical construction limits. */
 export const progressFor = (points: number): number => {
   const v = clean(points)
   const tier = tierOf(v)
-  if (tier.index === 0) return Math.min(1, Math.log10(1 + v / 15) / Math.log10(1 + tiers[1]!.from / 15))
-  return Math.max(0, Math.log10(v / tier.from))
+  const next = tiers[tier.index + 1]
+  return Math.max(0, (v - tier.from) / ((next?.from ?? tier.from * 2) - tier.from))
 }
 
 const lerp = ([a, b]: readonly [number, number], t: number) => a + (b - a) * t
 
 /** The most minutes of building any town is given (the land is full well before). */
-export const MAX_MINUTES = 100
+export const MAX_MINUTES = 180
 /** The most homes on large land the official will build. */
 export const MAX_HOMES = 240
 

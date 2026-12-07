@@ -269,7 +269,7 @@ func isStemTaken(err error) bool {
 // UsersWithoutTown are customers with usage in the ledger and no town yet.
 func (s Store) UsersWithoutTown(ctx context.Context, limit int) ([]int64, error) {
 	return s.ids(ctx, `SELECT DISTINCT d.user_id FROM town_usage_daily d
-		JOIN users u ON u.id = d.user_id AND u.deleted_at IS NULL
+		JOIN users u ON u.id = d.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
 		LEFT JOIN towns t ON t.user_id = d.user_id
 		WHERE t.user_id IS NULL ORDER BY d.user_id LIMIT $1`, limit)
 }
@@ -277,14 +277,14 @@ func (s Store) UsersWithoutTown(ctx context.Context, limit int) ([]int64, error)
 // Candidates are towns that may need the engine: unfinished, new use since they were last looked
 // at, goods waiting, or not looked at for an hour (granaries run out and days close with time).
 // The service decides cheaply whether to run.
-func (s Store) Candidates(ctx context.Context, limit int) ([]int64, error) {
+func (s Store) Candidates(ctx context.Context, limit int, engineVersion string) ([]int64, error) {
 	return s.ids(ctx, `SELECT t.user_id FROM towns t
-		JOIN users u ON u.id = t.user_id AND u.deleted_at IS NULL
-		WHERE t.save_gz IS NULL OR NOT t.caught_up OR t.pending_goods <> '{}'::jsonb
+		JOIN users u ON u.id = t.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
+		WHERE t.engine_version <> $2 OR t.save_gz IS NULL OR NOT t.caught_up OR t.pending_goods <> '{}'::jsonb
 			OR t.advanced_at IS NULL OR t.advanced_at < NOW() - INTERVAL '1 hour'
 			OR EXISTS (SELECT 1 FROM town_usage_daily d WHERE d.user_id = t.user_id AND d.updated_at > t.advanced_at)
 		ORDER BY (t.save_gz IS NULL) DESC, t.advanced_at ASC NULLS FIRST
-		LIMIT $1`, limit)
+		LIMIT $1`, limit, engineVersion)
 }
 
 func (s Store) ids(ctx context.Context, query string, args ...any) ([]int64, error) {
@@ -498,7 +498,7 @@ type RegionTown struct {
 func (s Store) RegionTowns(ctx context.Context) ([]RegionTown, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT t.user_id, t.public_id::text, t.seed, t.name, t.tier, t.condition, t.kept_homes, t.region_x, t.region_y, t.summary, t.save_gz IS NOT NULL,
 		t.disaster_at
-		FROM towns t JOIN users u ON u.id = t.user_id AND u.deleted_at IS NULL ORDER BY t.user_id`)
+		FROM towns t JOIN users u ON u.id = t.user_id AND u.deleted_at IS NULL AND u.role <> 'admin' ORDER BY t.user_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -644,7 +644,7 @@ func (s Store) TryLock(ctx context.Context) (func(), bool, error) {
 func (s Store) RegionNews(ctx context.Context, limit int) ([]RegionNews, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT e.at, e.kind, e.data, t.name, t.public_id::text FROM town_events e
 		JOIN towns t ON t.user_id = e.user_id
-		JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL
+		JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
 		WHERE e.kind IN ('aidSent', 'tradeSent', 'reliefSent') OR (e.kind = 'barter' AND (e.data->>'initiator')::boolean)
 		ORDER BY e.at DESC, e.id DESC LIMIT $1`, limit)
 	if err != nil {

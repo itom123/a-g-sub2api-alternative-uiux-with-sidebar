@@ -125,8 +125,8 @@ const burningIn = (save: string) =>
 
 test("a village meets the weather: a storm damages it, the official repairs it, and no day strikes twice", () => {
   const seed = 4242
-  const village = settle({ seed, save: null, points: 2_000, growthMinutes: 0 })
-  const base: AdvanceInput = { seed, save: village.save, points: 2_000, growthMinutes: village.growthMinutes, rebuildMinutes: 0 }
+  const village = settle({ seed, save: null, points: 200, growthMinutes: 0 })
+  const base: AdvanceInput = { seed, save: village.save, points: 200, growthMinutes: village.growthMinutes, rebuildMinutes: 0 }
   const day = dayOf(seed, "storm", 0.7)
   const struck = advance({ ...base, day, weatherFrom: day - 1 })
   const storm = struck.events.find((e): e is Extract<TownEvent, { kind: "disaster" }> => e.kind === "disaster")
@@ -152,8 +152,8 @@ test("a village meets the weather: a storm damages it, the official repairs it, 
 
 test("a fire burns out within the call, and catching up stops a few days back", () => {
   const seed = 90_001
-  const village = settle({ seed, save: null, points: 2_000, growthMinutes: 0 })
-  const base: AdvanceInput = { seed, save: village.save, points: 2_000, growthMinutes: village.growthMinutes, rebuildMinutes: 0 }
+  const village = settle({ seed, save: null, points: 200, growthMinutes: 0 })
+  const base: AdvanceInput = { seed, save: village.save, points: 200, growthMinutes: village.growthMinutes, rebuildMinutes: 0 }
   const day = dayOf(seed, "fire")
   const out = advance({ ...base, day, weatherFrom: day - 1 })
   const fire = out.events.find((e): e is Extract<TownEvent, { kind: "disaster" }> => e.kind === "disaster")

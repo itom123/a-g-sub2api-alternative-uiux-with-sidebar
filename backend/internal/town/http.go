@@ -18,13 +18,18 @@ const maxPicture = 512 << 10
 
 // Handler serves a customer's own town; nothing here can read another customer's.
 type Handler struct {
-	svc    *Service
-	userID func(*gin.Context) (int64, bool)
+	svc     *Service
+	userID  func(*gin.Context) (int64, bool)
+	isAdmin func(*gin.Context) bool
 }
 
 // NewHandler serves the town for the signed-in customer (userID reads them from the request).
-func NewHandler(svc *Service, userID func(*gin.Context) (int64, bool)) *Handler {
-	return &Handler{svc: svc, userID: userID}
+func NewHandler(svc *Service, userID func(*gin.Context) (int64, bool), admin ...func(*gin.Context) bool) *Handler {
+	h := &Handler{svc: svc, userID: userID}
+	if len(admin) > 0 {
+		h.isAdmin = admin[0]
+	}
+	return h
 }
 
 // Register adds the town's routes to a signed-in group.
@@ -42,6 +47,10 @@ func (h *Handler) user(c *gin.Context) (int64, bool) {
 	id, ok := h.userID(c)
 	if !ok || id <= 0 {
 		response.Unauthorized(c, "User not authenticated")
+		return 0, false
+	}
+	if h.isAdmin != nil && h.isAdmin(c) {
+		response.Forbidden(c, "Administrators use Town oversight")
 		return 0, false
 	}
 	return id, true
@@ -63,6 +72,16 @@ func (h *Handler) Get(c *gin.Context) {
 
 // State is the light check for the sidebar: GET /api/v1/town/state
 func (h *Handler) State(c *gin.Context) {
+	if h.isAdmin != nil && h.isAdmin(c) {
+		id, ok := h.userID(c)
+		if !ok || id <= 0 {
+			response.Unauthorized(c, "User not authenticated")
+			return
+		}
+		c.Header("Cache-Control", "private, no-store")
+		response.Success(c, StateView{Enabled: h.svc.Enabled()})
+		return
+	}
 	id, ok := h.user(c)
 	if !ok {
 		return

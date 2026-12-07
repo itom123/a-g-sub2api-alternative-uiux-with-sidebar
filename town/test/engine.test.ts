@@ -5,7 +5,7 @@ import { advance, type AdvanceInput, type AdvanceOutput } from "../src/engine.ts
 import { nameOf, stemOf } from "../src/names.ts"
 import { ACTIVE_DAY_POINTS, pointsOf, REFERENCE_CNY, REFERENCE_WORK, TYPICAL_DAY_POINTS } from "../src/points.ts"
 import { homesFor, minutesFor, progressFor, tierOf, tiers } from "../src/tiers.ts"
-import { halfLifeDays, keptCap, maintain, sustainableHomes, upkeepFor, type LedgerDay } from "../src/upkeep.ts"
+import { FEED_ANCHOR_POINTS, halfLifeDays, keptCap, maintain, sustainableHomes, upkeepFor, type LedgerDay } from "../src/upkeep.ts"
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex")
 
@@ -36,50 +36,32 @@ const homeDistances = (save: string): Array<number> => {
     .sort((a, b) => b - a)
 }
 
-test("the ladder: ten times each tier, monotonic minutes and homes", () => {
-  assert.deepEqual(tiers.map((t) => t.from), [0, 1_500, 15_000, 150_000])
-  assert.equal(tierOf(1_499.99).index, 0)
-  assert.equal(tierOf(1_500).index, 1)
-  assert.equal(tierOf(14_999).index, 1)
-  assert.equal(tierOf(15_000).index, 2)
-  assert.equal(tierOf(150_000).index, 3)
-  assert.equal(tierOf(Number.NaN).index, 0)
-  let lastMinutes = -1, lastHomes = -1
-  for (const v of [0, 1, 10, 50, 150, 500, 1_000, 1_499, 1_500, 3_000, 14_999, 15_000, 60_000, 150_000, 1_500_000, 1e9]) {
-    const m = minutesFor(v), h = homesFor(v)
-    assert.ok(m >= lastMinutes, `minutes never fall (¥${v})`)
-    assert.ok(h >= lastHomes, `homes never fall (¥${v})`)
-    assert.ok(progressFor(v) >= 0)
-    lastMinutes = m
-    lastHomes = h
+test("the ladder: linear development within tiers, monotonic minutes and homes", () => {
+  assert.deepEqual(tiers.map(t => t.from), [0, 150, 1500, 15000])
+  for (const [points,tier] of [[149.99,0],[150,1],[1499.99,1],[1500,2],[14999.99,2],[15000,3]]) assert.equal(tierOf(points!).index,tier)
+  assert.equal(tierOf(Number.NaN).index,0)
+  let lastMinutes=-1,lastHomes=-1
+  for(const points of [0,1,10,50,149.99,150,500,1499.99,1500,5000,14999.99,15000,30000,1e9]){
+    assert.ok(minutesFor(points)>=lastMinutes);assert.ok(homesFor(points)>=lastHomes)
+    lastMinutes=minutesFor(points);lastHomes=homesFor(points)
   }
-  // Tiers join without a jump.
-  assert.ok(Math.abs(minutesFor(1_499.999) - minutesFor(1_500)) < 0.01)
-  assert.ok(Math.abs(minutesFor(14_999.99) - minutesFor(15_000)) < 0.01)
+  for(const boundary of [150,1500,15000]) assert.ok(Math.abs(minutesFor(boundary-.001)-minutesFor(boundary))<.01)
 })
 
-test("points: any use counts, more use counts less and less, and money and tokens weigh alike", () => {
-  const day = (cny: number, input = 0, output = 0, requests = 1) => ({ requests, cny, inputTokens: input, outputTokens: output, cacheWriteTokens: 0, cacheReadTokens: 0 })
-  assert.equal(pointsOf(day(0, 0, 0, 0)), 0, "no use, no points")
-  assert.equal(pointsOf(day(0, 0, 0, 1)), ACTIVE_DAY_POINTS, "any use, free models too")
-  assert.ok(Math.abs(pointsOf(day(REFERENCE_CNY, REFERENCE_WORK)) - TYPICAL_DAY_POINTS) < 1e-9, "a typical day")
-  let last = 0
-  for (const k of [0.1, 1, 10, 100, 1000]) {
-    const p = pointsOf(day(REFERENCE_CNY * k, REFERENCE_WORK * k))
-    assert.ok(p > last, "more use, more points")
-    last = p
-  }
-  const typical = pointsOf(day(REFERENCE_CNY, REFERENCE_WORK))
-  assert.ok(pointsOf(day(REFERENCE_CNY * 10, REFERENCE_WORK * 10)) < 3 * typical, "ten times the use earns under three times the points")
-  const cheapFlood = pointsOf(day(2, 40_000_000, 4_000_000))
-  const dearFew = pointsOf(day(120, 400_000, 60_000))
-  assert.ok(Math.abs(cheapFlood - dearFew) / Math.max(cheapFlood, dearFew) < 0.2, "a cheap model's flood of tokens and a dear model's few earn about alike")
-  // Spread over days, the same use earns more than in one day: coming back is what counts.
-  assert.ok(7 * pointsOf(day(REFERENCE_CNY, REFERENCE_WORK)) > pointsOf(day(7 * REFERENCE_CNY, 7 * REFERENCE_WORK)))
+test("points: heavier work earns linear credit and the daily grant remains secondary",()=>{
+  const day=(cny:number,input=0,output=0,requests=1)=>({requests,cny,inputTokens:input,outputTokens:output,cacheWriteTokens:0,cacheReadTokens:0})
+  assert.equal(pointsOf(day(0,0,0,0)),0)
+  assert.equal(pointsOf(day(0,0,0,1)),ACTIVE_DAY_POINTS)
+  const typical=pointsOf(day(REFERENCE_CNY,REFERENCE_WORK))
+  assert.equal(typical,TYPICAL_DAY_POINTS)
+  for(const factor of [.1,1,10,100,1000]) assert.ok(Math.abs(pointsOf(day(REFERENCE_CNY*factor,REFERENCE_WORK*factor))-ACTIVE_DAY_POINTS-factor*(typical-ACTIVE_DAY_POINTS))<1e-8)
+  assert.ok(pointsOf(day(REFERENCE_CNY*10,REFERENCE_WORK*10))>7*typical)
+  assert.ok(pointsOf(day(2,40000000,4000000))>pointsOf(day(120,400000,60000)),"substantial token work receives its own credit")
+  assert.equal(7*(typical-ACTIVE_DAY_POINTS),pointsOf(day(7*REFERENCE_CNY,7*REFERENCE_WORK))-ACTIVE_DAY_POINTS)
 })
 
 test("upkeep: superlinear in size, so big towns halve fast and small ones slowly", () => {
-  assert.ok(Math.abs(TYPICAL_DAY_POINTS / upkeepFor(200) - 10) < 1e-9, "a typical day feeds a 200-home city for ten days")
+  assert.ok(Math.abs(FEED_ANCHOR_POINTS / upkeepFor(200) - 10) < 1e-9, "the original feeding cost remains unchanged")
   assert.ok(Math.abs(halfLifeDays(18) - 30) < 1e-9, "an 18-home town halves in thirty days unfed")
   assert.ok(Math.abs(upkeepFor(36) / upkeepFor(18) - 2 ** 1.5) < 1e-12, "twice the homes, 2.8 times the upkeep")
   let lastHalfLife = Infinity
@@ -126,7 +108,7 @@ test("maintain: a full granary, then a decline that slows as the town shrinks", 
 
 test("maintain: a bigger town loses its share faster", () => {
   const big = Array.from({ length: 300 }, (_, day) => ({ day, points: 55 }))
-  const small: Array<LedgerDay> = [{ day: 0, points: 150 }]
+  const small: Array<LedgerDay> = [{ day: 0, points: 15 }]
   const ranOut = (ledger: ReadonlyArray<LedgerDay>) => Array.from({ length: 800 }, (_, d) => d).find((d) => !maintain(ledger, d).fed)!
   const bigOut = ranOut(big)
   const smallOut = ranOut(small)
@@ -196,7 +178,7 @@ const ACTIONS = ["reopen", "buy", "sell", "merge", "close", "upgrade", "wait"]
 
 test("a council session tends the town from its purse and builds nothing new", () => {
   const town = settle({ seed: 31, save: null, points: 1_200, growthMinutes: 0, purse: 500 })
-  assert.ok(town.spent > 0, "growth is paid from the purse")
+  assert.equal(town.spent, 0, "earned growth has a separate material allocation")
   const council = advance({ seed: 31, save: town.save, points: 1_200, growthMinutes: town.growthMinutes, council: true, purse: 40 })
   assert.ok(council.spent <= 40 + 1e-9, "never more than the purse")
   assert.ok(council.summary.buildings <= town.summary.buildings, "no new building in a council session")
@@ -230,12 +212,12 @@ test("the same input makes the same town", () => {
 })
 
 test("points grow a town within its tier's homes; a tier raises its seat", () => {
-  const hamlet = settle({ seed: 7, save: null, points: 150, growthMinutes: 0 })
+  const hamlet = settle({ seed: 7, save: null, points: 15, growthMinutes: 0 })
   assert.equal(hamlet.tier, 0)
-  assert.ok(hamlet.summary.homes > 0 && hamlet.summary.homes <= homesFor(150))
+  assert.ok(hamlet.summary.homes > 0 && hamlet.summary.homes <= homesFor(15))
   assert.equal(hamlet.summary.hall, 0)
   assert.equal(hamlet.rebuildMinutes, 0)
-  const village = settle({ seed: 7, save: hamlet.save, points: 1_600, growthMinutes: hamlet.growthMinutes })
+  const village = settle({ seed: 7, save: hamlet.save, points: 160, growthMinutes: hamlet.growthMinutes })
   assert.equal(village.tier, 1)
   assert.equal(village.summary.rank, 1)
   assert.equal(village.summary.hall, 1, "the village committee (guildhall) stands")
@@ -304,8 +286,8 @@ test("a town hall at its last level is never wished a third raising (cities save
   assert.ok(nextUpgrade(kinds.townhall, 1), "a guildhall can still become a city hall")
   assert.equal(nextUpgrade(kinds.townhall, 2), undefined, "nothing past the city hall")
   // A city: grown to its tier and saved without an unencodable third raising.
-  let out = advance({ seed: 777001, save: null, points: 170_000, growthMinutes: 0 })
-  for (let i = 0; i < 60 && !out.done; i++) out = advance({ seed: 777001, save: out.save, points: 170_000, growthMinutes: out.growthMinutes })
+  let out = advance({ seed: 777001, save: null, points: 17_000, growthMinutes: 0 })
+  for (let i = 0; i < 60 && !out.done; i++) out = advance({ seed: 777001, save: out.save, points: 17_000, growthMinutes: out.growthMinutes })
   assert.ok(out.done)
   assert.equal(out.tier, 3)
   assert.equal(out.summary.rank, 3)

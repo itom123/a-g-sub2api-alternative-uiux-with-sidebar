@@ -1,3 +1,5 @@
+import { developmentOf } from "./development.ts"
+
 /**
  * The engine: advances one customer's town from what AG knows about them, and nothing else.
  * Same input, same town: the simulation replays exactly, and nothing here reads the clock or
@@ -13,7 +15,7 @@
  * - An empty granary halts the town's work. Fed again, the official reopens the works, clears the
  *   ruins and rebuilds, with those owed minutes, as many homes as upkeep keeps.
  * - The town's public fund (公积金: the customer's points beyond what the granary holds, kept by AG) pays
- *   for what the official does: the building growth calls for, and its huddles (碰头会, council sessions), where
+ *   for the official's huddles (碰头会, council sessions), where
  *   it tends what the town's "!" markers and upgrade arrows show (reopening works, buying what a
  *   workshop waits on, selling what piles up, closing what nobody can staff or work, upgrading) and
  *   lays parks and paving, without building anything new. Each session goes in the journal.
@@ -122,6 +124,7 @@ export interface AdvanceInput {
 }
 
 export interface Summary {
+  readonly development?: ReturnType<typeof developmentOf>
   readonly homes: number
   readonly residents: number
   readonly settlers: number
@@ -247,8 +250,8 @@ export interface AdvanceOutput {
 const residentsOf = (w: World) => (w.census.settlers ?? 0) + (w.census.citizens ?? 0)
 
 /** A save file as Inkline writes one, so the viewer and future upgrades read it as any save. */
-const fileOf = (town: Headless, title: string, savedAt: number): string =>
-  JSON.stringify({ format: SAVE_FORMAT, version: SAVE_VERSION, slot: "manual", savedAt, title, world: town.snapshot() })
+const fileOf = (town: Headless, title: string, savedAt: number, development?: ReturnType<typeof developmentOf>): string =>
+  JSON.stringify({ format: SAVE_FORMAT, version: SAVE_VERSION, slot: "manual", savedAt, title, world: town.snapshot(), ...(development ? { agDevelopment: development } : {}) })
 
 const found = (seed: number, rules: Rules): Headless => headless({ ...CHARTER, seed }, { rules })
 
@@ -800,7 +803,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const day = hasDay ? Math.trunc(input.day!) : 0
   const [ax, ay] = input.area ?? [0, 0]
   const weather = hasDay ? weatherOn(day, ax, ay) : null
-  const fed = fedRules(weatherPatches(weather))
+  const development = developmentOf(input.points)
+  const fed = fedRules(weatherPatches(weather, development.protection))
   const tier = tierOf(input.points)
   const term = hasDay ? termOf(input.seed, day) : 0
   const official = hasDay ? temperamentOf(input.seed, tier.index, term) : IDEAL
@@ -853,9 +857,11 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const owed = target - growth
   const wanted = Math.min(budget, Math.max(owed, raising ? RAISING_MINUTES : 0))
   if (wanted > 0.01) {
-    // Growth the customer's use has earned is paid from the purse, so a broke treasury never stalls it.
-    fund(town, tier.index, purse)
-    const minutes = govern(town, fed, founding ? earned : cap, wanted, true, watches)
+    // Earned construction has its own material allocation. The public fund pays for discretionary
+    // councils; filling the granary must never confiscate the development the customer's use earned.
+    fund(town, tier.index, { left: Number.POSITIVE_INFINITY, spent: 0 })
+    // Historical growth is still built before applying hunger, even when catch-up spans calls.
+    const minutes = govern(town, fed, founding || hungry ? earned : cap, wanted, true, watches)
     growth = Math.min(target, growth + minutes)
     budget -= minutes
     raising = raising && townHallRaising(town.snapshot())
@@ -877,7 +883,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
       const w = d === day ? weather : weatherOn(d, ax, ay)
       const hit = disasterOn(input.seed, w)
       if (!hit) continue
-      const severity = round4(hit.severity * preparedFactor(official))
+      const severity = round4(hit.severity * preparedFactor(official) * (1 - development.protection))
       const struck = strike(town, hit, w, severity, input.seed, name, fed)
       town = struck.town
       if (struck.lost > 0) repair += Math.max(0.5, struck.lost * REBUILD_PER_LOSS)
@@ -949,7 +955,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const done = growth >= minutesFor(input.points) - 1e-9 && !townHallRaising(snapshot) && after.hall >= tier.hall && !rebuilding()
   const wish = createMayor({ rules: fed, homesCap: cap, build: false, watches }).upgradeWish(read(snapshot))
   return {
-    save: fileOf(town, name, input.savedAt ?? 0),
+    save: fileOf(town, name, input.savedAt ?? 0, development),
     tier: tier.index,
     name,
     growthMinutes: growth,
@@ -959,7 +965,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     repairMinutes: round4(repair),
     weatherDay: hasDay ? day : null,
     official: hasDay ? { temperament: official.id, term } : null,
-    summary: { ...after, wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
+    summary: { ...after, development, wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
     events
   }
 }

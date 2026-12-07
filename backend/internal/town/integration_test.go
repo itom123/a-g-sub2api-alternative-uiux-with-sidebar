@@ -53,7 +53,7 @@ func TestTownEndToEnd(t *testing.T) {
 
 	// Just enough of AG's schema: users, settings and usage_logs.
 	_, err = db.Exec(`
-CREATE TABLE users (id BIGINT PRIMARY KEY, balance DECIMAL(20,8) NOT NULL DEFAULT 0, total_recharged DECIMAL(20,8) NOT NULL DEFAULT 0, deleted_at TIMESTAMPTZ);
+CREATE TABLE users (id BIGINT PRIMARY KEY, role TEXT NOT NULL DEFAULT 'user', email TEXT NOT NULL DEFAULT '', balance DECIMAL(20,8) NOT NULL DEFAULT 0, total_recharged DECIMAL(20,8) NOT NULL DEFAULT 0, deleted_at TIMESTAMPTZ);
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL,
 	input_tokens INT NOT NULL DEFAULT 0, output_tokens INT NOT NULL DEFAULT 0, cache_creation_tokens INT NOT NULL DEFAULT 0,
@@ -145,7 +145,7 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 		require.NoError(t, err)
 		require.True(t, svc.councilDue(st), "caught up, but for a huddle")
 	}
-	require.Equal(t, 0, one.Tier.Index)
+	require.Equal(t, 1, one.Tier.Index)
 	require.Equal(t, "thriving", one.Condition)
 	require.NotEmpty(t, one.Name)
 	require.Greater(t, one.Provisions.Treasury, 0.0, "what the granary cannot hold goes to the public fund")

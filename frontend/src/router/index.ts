@@ -292,6 +292,12 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/admin/town',
+    name: 'TownOversight',
+    component: () => import('@/views/admin/TownOversightView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'town.oversight.title', descriptionKey: 'town.oversight.description' }
+  },
+  {
     path: '/telegram',
     name: 'Telegram',
     component: () => import('@/views/user/TelegramView.vue'),
@@ -997,6 +1003,10 @@ router.beforeEach(async (to, _from, next) => {
   }
 
   // Check admin requirement
+  if (to.path === '/town' && authStore.isAdmin) {
+    next('/admin/town')
+    return
+  }
   if (requiresAdmin && !authStore.isAdmin) {
     // User is authenticated but not admin, redirect to user dashboard
     next('/dashboard')

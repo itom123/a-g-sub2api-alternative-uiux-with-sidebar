@@ -156,9 +156,12 @@ export const growthFactors = (w: Weather): { readonly field: number; readonly tr
 }
 
 /** The rule patches for a day's weather (rules are chosen per run of the engine, never saved). */
-export const weatherPatches = (w: Weather | null): Array<RulePatch> => {
+export const weatherPatches = (w: Weather | null, protection = 0): Array<RulePatch> => {
   if (!w) return []
-  const f = growthFactors(w)
+  const raw = growthFactors(w)
+  const resilience = Math.max(0, Math.min(.7, protection))
+  const f = { field: raw.field > 1 ? 1 + (raw.field - 1) * (1 - resilience) : raw.field,
+    tree: raw.tree > 1 ? 1 + (raw.tree - 1) * (1 - resilience) : raw.tree }
   const patches: Array<RulePatch> = []
   if (f.field !== 1) patches.push({ path: "grown.field", value: Math.round(shippedRules.grown.field * f.field) })
   if (f.tree !== 1) patches.push({ path: "grown.tree", value: Math.round(shippedRules.grown.tree * f.tree) })

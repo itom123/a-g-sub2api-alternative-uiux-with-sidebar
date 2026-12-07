@@ -59,7 +59,7 @@ per signed-in user, hidden while unknown. A customer who has never opened the to
 | `name` | string | Generated name, unique in the region: stem + tier suffix (青溪屯 → 青溪村 → 青溪镇 → 青溪市). Empty until founded |
 | `tier` | Tier | The tier the spend stands at (see below) |
 | `next` | Tier or absent | The next tier; absent at the top |
-| `progress` | number | Progress through the tier, 0 → 1 on the engine's log scale (the top tier keeps counting past 1) |
+| `progress` | number | Progress through the tier, 0 → 1 on the engine's linear scale (the top tier keeps counting past 1) |
 | `points` | number | Lifetime points: the town's own unit, earned by using AG (see Points). What grows the town |
 | `pointsToday` | number | Points earned today so far (Asia/Shanghai day) |
 | `condition` | string | `founding`, `thriving`, `recovering`, `hungry`, `famine`, `ruined`, `abandoned` (see Upkeep) |
@@ -87,9 +87,9 @@ per signed-in user, hidden while unknown. A customer who has never opened the to
 | index | from | settlement | official | seat | suffix |
 | --- | ---: | --- | --- | --- | --- |
 | 0 | 0 | 聚落 Hamlet | 组长 Group head | 队部 Team office | 屯 |
-| 1 | 1,500 | 村庄 Village | 村书记 Village secretary | 大队部 Brigade office | 村 |
-| 2 | 15,000 | 城镇 Town | 镇长 Town head | 镇委 Town committee | 镇 |
-| 3 | 150,000 | 城市 City | 市长 Mayor | 市委 City committee | 市 |
+| 1 | 150 | 村庄 Village | 村书记 Village secretary | 大队部 Brigade office | 村 |
+| 2 | 1,500 | 城镇 Town | 镇长 Town head | 镇委 Town committee | 镇 |
+| 3 | 15,000 | 城市 City | 市长 Mayor | 市委 City committee | 市 |
 
 Seat names follow the period's standing administrative names, at the owner's choice.
 
@@ -104,21 +104,20 @@ decision.
 工分 ("work points"), the owner's choice; the API calls them points.
 
 - Each day of use earns 6 points, free models included.
-- On top of that, 10·ln(1 + spend/¥15) + 10·ln(1 + work/5M) points, where:
-  - work = input + 4·output + 1.25·cache writes + 0.1·cache reads;
-  - ¥15 and 5M are production's typical active day (December 2026 medians).
-- A typical day earns about 20 points, a heavy day (p90) about 55, and the heaviest days (p99)
-  about 78.
-- A cheap model's flood of tokens and a dear model's few earn about the same: ¥2 with 56M of work
-  earns 32 points; ¥120 with 0.64M earns 29.
-- Spread over days, the same use earns more than in one day: coming back is what counts.
-- Typical daily use reaches 村庄 in about 75 days and 城镇 in about 2 years. Heavy daily use takes
-  27 days and 9 months. A city takes years, whoever you are.
+- Volume adds `40 * spend/15 + 40 * work/5M`; work remains input + 4*output +
+  1.25*cache writes + 0.1*cache reads. Top-ups never count.
+- A reference day earns 86. Ten times that work earns 806, one hundred times earns 8,006.
+  Spreading identical work changes only the small six-point presence grant per active day.
+- The permanent ledger is recalculated under this monotone rule. No historical daily reward falls.
+- Village begins at 150, Town at 1,500 and City at 15,000. Within-tier construction is linear.
+  Two reference days reach Village; heavy use reaches materially larger settlements sooner.
+- Earned construction receives its own virtual materials. The resident-goal planner cannot suppress
+  homes already earned; a final partial batch can complete the allocation.
 
 **Upkeep** (the engine's `town/src/upkeep.ts`, in points):
 
 - A town keeping S homes eats u·S^1.5 points a day, so twice the homes eat 2.8 times as much.
-- A typical day of use feeds a 200-home city for 10 days, and an 18-home town for a year.
+- The legacy reference reward of about 19.86 points feeds a 200-home city for 10 days, and an 18-home town for a year.
 - Points fill the granary, which holds at most 120 days of the earned town's upkeep.
 - Weekly use, even light, keeps any town fed. A light visit once a month keeps about 48 homes;
   a bigger town shrinks to that.
@@ -451,3 +450,23 @@ mountTown(element: HTMLElement, options: {
 - The element must have a size; the viewer fills it and follows its resizes.
 - Under AG's CSP the viewer needs nothing extra: it ships Pixi's no-eval mode with AG's patch and
   checks it at start-up (a mismatch throws a clear error rather than drawing nothing).
+
+
+## Renewal v8 additions
+
+`GET /api/v1/town` adds `growth`: `rule`, `builtHomes`, `earnedHomes`, `pendingHomes`,
+`waterworks`, `power`, `industry`, `protection`. Built homes come from the saved-world summary.
+The save keeps its original format and adds optional `agDevelopment` metadata, understood by
+new viewers and safely ignored by older viewers. Weather is deterministic simulated climate;
+waterworks and power reduce harmful growth delays and disaster severity, capped at 70% protection.
+
+Administrators use `GET /api/v1/admin/town?page=1&search=...` (50 customers/page),
+`GET /api/v1/admin/town/:id` and `GET /api/v1/admin/town/:id/save`. These require trusted
+server-side admin authorization, exclude admin/deleted targets, use private caching and do not
+create or mutate customer towns. Private customer identifiers and emails appear only here.
+Admin personal Town APIs reject access except the read-only feature-state check used by navigation.
+Customers retain their own private Town API and generated-name-only regional map.
+
+See [Hamlet Town renewal](HAMLET-TOWN-RENEWAL.md) for original artwork, historical references,
+compatibility and acceptance requirements. Older dated performance results below describe their
+original engine and must not be taken as v8 calibration.
