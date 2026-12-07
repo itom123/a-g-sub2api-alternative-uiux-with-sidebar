@@ -1,8 +1,8 @@
 /**
  * The town in a customer's browser: Inkline's renderer and simulation, with none of the game's page
  * around it. Watch-only: the camera moves (drag, pinch, wheel, rotate), the town lives on (carts,
- * walkers, smoke, seasons), and nothing the visitor does reaches it. Nothing is saved; the next
- * town AG serves replaces it.
+ * walkers, smoke, seasons), and nothing the visitor does reaches it. A tap picks a building or home
+ * to read (`onInspect`); reading changes nothing. Nothing is saved; the next town AG serves replaces it.
  *
  * AG's page imports this module (built to `frontend/public/town-viewer/viewer.js`) and calls `mountTown`.
  */
@@ -36,6 +36,9 @@ import { lookKey, siteLooks, type SiteLook } from "../inkline/src/render/pixi3d/
 export type { SiteLook, SiteState } from "../inkline/src/render/pixi3d/assets/site-look.ts"
 import { GRID } from "../inkline/src/game/world/iso.ts"
 import { weatherPatches } from "./weather.ts"
+import { inspect, ledger, type Inspection, type TownLedger, type WorldData } from "./inspect.ts"
+
+export type { Inspection, TownLedger } from "./inspect.ts"
 
 /**
  * AG's CSP forbids eval, so Pixi runs its no-eval polyfill, which looks uniform functions up by
@@ -364,6 +367,12 @@ export interface TownViewerOptions {
   readonly onCamera?: (camera: TownCamera) => void
   /** Today's weather over the town (`weather.today` from AG's API); none drawn when absent. */
   readonly weather?: TownWeather | null
+  /**
+   * Called when the visitor taps a building, home, ruin or park (its reading, see `inspect.ts`), taps
+   * open ground (null), and every couple of seconds while one is picked and the town runs, so a page
+   * can show what it is doing. Reading changes nothing.
+   */
+  readonly onInspect?: (inspection: Inspection | null) => void
 }
 
 /** The town's policy line and what it has planned, for a page that wants to name them. */
@@ -386,6 +395,12 @@ export interface TownViewer {
    * drawn as always, and an empty report clears them all.
    */
   setSiteLooks?(report: { readonly sites?: ReadonlyArray<{ readonly entity: number; readonly look: SiteLook }>; readonly works?: Partial<Record<LandmarkKind, SiteLook>> }): void
+  /** The whole town's figures as the town stands now (see `inspect.ts`). */
+  ledger?(): TownLedger
+  /** What is picked now, or null. */
+  inspection?(): Inspection | null
+  /** Picks a building or home by its id, or lets go (null), as a tap would. */
+  select?(id: number | null): void
   /** Shows a newer save of the same town, keeping where the camera looks. */
   setSave(save: string): void
   setSpeed(speed: number): void
@@ -464,6 +479,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   applyPalette({ ...(options.theme === "dark" ? darkPalette : {}), ...options.palette })
   const words: WordsValue = { current: await loadWords(options.locale ?? "zh") }
   let file = readSave(options.save)
+  let settledWorld = structuredClone(file.world) as unknown as WorldData
   let shownWeather = options.weather ?? null
   // A mutable service shell keeps the browser's crop timing aligned with the saved engine rules.
   const simulationRules = structuredClone(fedRules(weatherPatches(shownWeather, file.agDevelopment?.protection ?? 0)))
@@ -614,6 +630,20 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   const sky = weatherLayer(mount, options.theme === "dark")
   sky.set(options.weather ?? null)
 
+  /** Quantities come from the server save; local walkers, weather and production are animation. */
+  const world = (): WorldData => settledWorld
+  /** The pick the page was last told of, and when it was last read again. */
+  let told: number | null = null
+  let readAt = 0
+  const INSPECT_EVERY = 2
+  const tell = () => {
+    const picked = interaction.selected
+    const reading = picked === null ? null : inspect(world(), picked)
+    told = picked
+    readAt = clock.elapsed
+    options.onInspect?.(reading)
+  }
+
   let ready = false
   let stopped = false
   let reported = { zoom: Number.NaN, minZoom: Number.NaN }
@@ -638,6 +668,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     },
     render: ({ elapsedSeconds }) => {
       input.frame(elapsedSeconds)
+      // A tap is read by the view even while the town is paused.
+      if (interaction.gestures.length > 0) presentationDirty = true
       stage.presentationPaused = interaction.speed === 0
       if (interaction.speed > 0 || presentationDirty) {
         clock.deltaSeconds = interaction.speed > 0 ? elapsedSeconds : 0
@@ -649,6 +681,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
         if (!drawn.ok) throw new Error(`The town view stopped: ${JSON.stringify(drawn.error)}`)
         presentationDirty = false
         stage.invalidate()
+        if (options.onInspect && (interaction.selected !== told || (told !== null && clock.elapsed - readAt >= INSPECT_EVERY))) tell()
       }
       sky.pause(interaction.speed === 0)
       sky.frame(elapsedSeconds)
@@ -684,9 +717,16 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       drawWorks()
       presentationDirty = true
     },
+    ledger: () => ledger(world()),
+    inspection: () => (interaction.selected === null ? null : inspect(world(), interaction.selected)),
+    select: (id) => {
+      interaction.selected = id
+      presentationDirty = true
+    },
     policy: () => ({ id: plan.policy.id, zh: plan.policy.zh, en: plan.policy.en, works: plan.placed.map((p) => ({ kind: p.kind as LandmarkKind, ...works[p.kind as LandmarkKind] })).map(({ kind, zh, en, sector }) => ({ kind, zh, en, sector })) }),
     setSave: (text) => {
       const next = readSave(text)
+      settledWorld = structuredClone(next.world) as unknown as WorldData
       const camera = stage.view()
       waterHints(next)
       file = next

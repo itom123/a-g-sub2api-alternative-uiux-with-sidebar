@@ -1,4 +1,4 @@
-/** Real viewer/CSP review with synthetic saves, separate from the page tests' stub viewer: overview, close-up (crisp 2px pixel art), pause, export, lifecycle, weather. */
+/** Real viewer/CSP review with synthetic saves, separate from the page tests' stub viewer: overview, close-up (crisp 2px pixel art), pause, export, lifecycle, weather, and reading a picked building and the town's ledger. */
 import { chromium } from '@playwright/test'
 import { createServer } from 'node:http'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
@@ -20,7 +20,7 @@ const server = createServer(async (request, response) => {
       response.setHeader('Content-Type', 'text/css'); response.end('html,body{margin:0;width:100%;height:100%;overflow:hidden}#town{position:relative;width:100%;height:100%}')
     } else if (url.pathname === '/review.js') {
       response.setHeader('Content-Type', 'text/javascript')
-      response.end(`import{mountTown}from'/town-viewer/viewer.js';const p=new URLSearchParams(location.search);const theme=p.get('theme')||'light';document.body.style.background=theme==='dark'?'#000':'#f5f5f2';const save=await(await fetch('/save/'+p.get('points'))).text();try{window.viewer=await mountTown(document.querySelector('#town'),{save,theme,locale:'zh',speed:0,weather:{day:20794,month:12,sky:p.get('sky')||'clear',spell:null,typhoon:false},onReady(){window.ready=true},onError(e){window.failure=String(e.stack||e)}})}catch(e){window.failure=String(e.stack||e)}`)
+      response.end(`import{mountTown}from'/town-viewer/viewer.js';const p=new URLSearchParams(location.search);const theme=p.get('theme')||'light';document.body.style.background=theme==='dark'?'#000':'#f5f5f2';const save=await(await fetch('/save/'+p.get('points'))).text();try{window.viewer=await mountTown(document.querySelector('#town'),{save,theme,locale:'zh',speed:0,weather:{day:20794,month:12,sky:p.get('sky')||'clear',spell:null,typhoon:false},onReady(){window.ready=true},onInspect(r){window.inspected=r;window.inspections=(window.inspections||0)+1},onError(e){window.failure=String(e.stack||e)}})}catch(e){window.failure=String(e.stack||e)}`)
     } else if (/^\/save\/\d+$/.test(url.pathname)) {
       response.setHeader('Content-Type', 'application/json'); response.end(await readFile(resolve(directory, `town-${url.pathname.split('/').at(-1)}.json`)))
     } else {
@@ -155,6 +155,56 @@ try {
       if (!sites.changed) failures.push({ width, theme, points, error: 'reported site states did not show', sites })
       if (!sites.restored) failures.push({ width, theme, points, error: 'clearing the report did not bring back the picture before', sites })
     }
+    // Reading the town: the hall picked through the API reads as the hall, the ledger counts what the engine's census does,
+    // and a real tap in the middle of the town picks what is there (or nothing) through the renderer's own picking.
+    let inspect = null
+    if (points === 260 || process.env.TOWN_QUICK) {
+      inspect = await page.evaluate(async () => {
+        const save = await (await fetch('/save/' + new URLSearchParams(location.search).get('points'))).json()
+        const hall = save.world.entities.find((e) => e.components['Town/TownHall'])
+        const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+        window.viewer.select(hall.id)
+        await frames()
+        const picked = window.inspected
+        const ledger = window.viewer.ledger()
+        const census = save.world.resources['Town/Census']
+        return { picked: picked && { type: picked.type, hall: picked.hall, kind: picked.kind, status: picked.status }, homes: ledger.homes, censusHomes: census.homes, people: ledger.people.total, censusPeople: census.settlers + census.citizens, policy: window.viewer.policy().id }
+      })
+      await page.waitForTimeout(150)
+      inspect.file = resolve(directory, `inspect-${points}-${theme}-${width}.png`)
+      await page.screenshot({ path: inspect.file })
+      if (!inspect.picked?.hall) failures.push({ width, theme, points, error: 'the picked hall did not read as the hall', inspect })
+      if (inspect.homes !== inspect.censusHomes || inspect.people !== inspect.censusPeople) failures.push({ width, theme, points, error: 'the ledger does not count as the census does', inspect })
+      await page.evaluate(() => { window.viewer.select(null) })
+      await page.waitForTimeout(100)
+      const before = await page.evaluate(() => window.inspections || 0)
+      await page.mouse.click(Math.round(width / 2), Math.round(height / 2))
+      await page.waitForTimeout(250)
+      inspect.tap = await page.evaluate((n) => ({ calls: (window.inspections || 0) - n, picked: window.inspected ? window.inspected.type : null }), before)
+      await page.evaluate(() => { window.viewer.select(null) })
+      // Animation is local presentation. Neither the ledger nor a picked building may read its
+      // speculative inventories; a newly received server save must replace their facts together.
+      inspect.settlement = await page.evaluate(async () => {
+        const save = await (await fetch('/save/' + new URLSearchParams(location.search).get('points'))).json()
+        window.viewer.setSave(JSON.stringify(save))
+        const hall = save.world.entities.find(e => e.components['Town/TownHall'])
+        window.viewer.select(hall.id)
+        const before = JSON.stringify(window.viewer.ledger())
+        const picked = JSON.stringify(window.viewer.inspection())
+        window.viewer.setSpeed(4)
+        await new Promise(resolve => setTimeout(resolve, 1200))
+        window.viewer.setSpeed(0)
+        const stable = JSON.stringify(window.viewer.ledger()) === before && JSON.stringify(window.viewer.inspection()) === picked
+        const inventory = hall.components['Town/Inventory']
+        const original = window.viewer.ledger().stores.find(x => x.good === 'wool')?.amount ?? 0
+        inventory.stock.wool += 17
+        window.viewer.setSave(JSON.stringify(save))
+        const replaced = (window.viewer.ledger().stores.find(x => x.good === 'wool')?.amount ?? 0) === original + 17
+        return { stable, replaced }
+      })
+      if (!inspect.settlement.stable || !inspect.settlement.replaced) failures.push({ width,theme,points,error:'server settlement was replaced by local animation or failed to refresh',settlement:inspect.settlement })
+      await page.evaluate(async () => { window.viewer.setSave(await (await fetch('/save/' + new URLSearchParams(location.search).get('points'))).text()); window.viewer.select(null) })
+    }
     let commitment = null
     if (points === 26000 && process.env.TOWN_COMMITMENT_REVIEW) {
       await page.evaluate(async () => {
@@ -199,7 +249,7 @@ try {
       return { stats, gpu:ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unavailable' }
     })
     if(errors.length && !failure) failures.push({width,theme,points,error:'viewer lifecycle emitted browser errors',errors})
-    results.push({ width,height,theme,points,file,errors,failure,paused,pixelGrid,exported,frameMs,diagnostics,lifecycle,sites,commitment })
+    results.push({ width,height,theme,points,file,errors,failure,paused,pixelGrid,exported,frameMs,diagnostics,lifecycle,sites,inspect,commitment })
     await page.close()
     console.log(JSON.stringify(results.at(-1)))
   }

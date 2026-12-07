@@ -68,6 +68,10 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err, "the migration can run twice")
+	migration, err = os.ReadFile(filepath.Join("..", "..", "migrations", "904_fork_town_transfers.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(migration))
+	require.NoError(t, err)
 
 	// Customer 1 used AG on two days a few days ago. Customer 2 used it once, 150 days ago: a day of
 	// use fills a hamlet's granary for 120 days, so it has gone without for about 30. Customer 3 never
@@ -321,10 +325,8 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 
 	// Neighbours trade: customer 1 has wool to spare and wants for tools; customer 4 the other way
 	// round. They swap, whoever is in office, and a relation that was close to warming tips over.
-	_, err = db.Exec(`UPDATE towns SET summary = jsonb_set(summary, '{stock}', '{"wool": 80, "tools": 2, "planks": 40}'::jsonb) WHERE user_id = 1`)
-	require.NoError(t, err)
-	_, err = db.Exec(`UPDATE towns SET summary = jsonb_set(summary, '{stock}', '{"wool": 3, "tools": 75, "planks": 5}'::jsonb) WHERE user_id = 4`)
-	require.NoError(t, err)
+	setTestWarehouseStock(t, svc.store, 1, map[string]int{"wool": 80, "tools": 2, "planks": 40})
+	setTestWarehouseStock(t, svc.store, 4, map[string]int{"wool": 3, "tools": 75, "planks": 5})
 	_, err = db.Exec(`INSERT INTO town_relations (a_user, b_user, score, deals, updated_at) VALUES (1, 4, 18.5, 3, NOW())
 		ON CONFLICT (a_user, b_user) DO UPDATE SET score = 18.5, deals = 3, updated_at = NOW()`)
 	require.NoError(t, err)
@@ -366,11 +368,10 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.Equal(t, "tools", swap.Got.Good)
 	require.Equal(t, tradeAmount, swap.Gave.Amount)
 	require.InDelta(t, tradeAmount, swap.Got.Amount, 4, "the shrewder official gets a little more")
-	var pendingOne, pendingFour []byte
-	require.NoError(t, db.QueryRow(`SELECT pending_goods FROM towns WHERE user_id = 1`).Scan(&pendingOne))
-	require.NoError(t, db.QueryRow(`SELECT pending_goods FROM towns WHERE user_id = 4`).Scan(&pendingFour))
-	require.Contains(t, string(pendingOne), `"wool": -`, "the goods go out with the next engine call")
-	require.Contains(t, string(pendingFour), `"wool": `)
+	require.Equal(t, 80-swap.Gave.Amount, savedStock(t, svc.store, 1, "wool"), "outgoing goods have already left the real saved warehouses")
+	var incoming int
+	require.NoError(t, db.QueryRow(`SELECT COALESCE(SUM(amount-delivered),0) FROM town_transfer_deliveries WHERE user_id=4 AND good='wool'`).Scan(&incoming))
+	require.Equal(t, swap.Gave.Amount, incoming, "incoming goods are durable until the saved-world receipt commits")
 	warmed := eventWith(1, "relationChanged", nameOf[4])
 	require.NotNil(t, warmed, "the swap tipped the relation over")
 	require.Contains(t, string(warmed), `"level": "acquainted"`)

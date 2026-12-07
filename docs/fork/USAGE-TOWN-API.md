@@ -53,6 +53,19 @@ panel's global and heavy rate limits.
 | `GET /api/v1/town/region` | `RegionView` in the envelope |
 | `PUT /api/v1/town/picture` | Body: the picture bytes. `image/jpeg`, `image/png` or `image/webp`, checked by magic bytes, at most 512 KiB (`413` above, `400` for anything else). One per customer, replaced each time. For the dashboard card |
 | `GET /api/v1/town/picture` | The kept picture, only to its owner, `private, max-age=60`. `404` when none |
+| `GET /api/v1/town/dealings` | `DealingsView` (below): the customer's own hand with their neighbours |
+| `POST /api/v1/town/dealings/aid` | `{to, days}` (`to` a neighbour's public id; `days` 0.25–0.5): grain from the public fund for a hungry neighbour. Answers the `DealingsView` after it |
+| `POST /api/v1/town/dealings/gift` | `{to, good, amount}` (1–10): goods from the town's store. Answers the `DealingsView` |
+| `POST /api/v1/town/dealings/offers` | `{to, give: {good, amount}, want: {good, amount}}` (1–20 each): reserves the offered goods until accepted, declined, withdrawn or expired. Answers the `DealingsView` |
+| `POST /api/v1/town/dealings/offers/:id/accept`, `/decline`, `/withdraw` | The offered town accepts or declines; the offering town withdraws. The first answer settles it. Answers the `DealingsView` |
+
+A dealing the rules refuse answers `409` with `reason` (`notFounded`, `notNeighbour`, `notNeeded`,
+`noFund`, `full`, `waiting`, `noGoods`, `theyLack`, `badGood`, `badAmount`, `sameGood`, `noOffer`,
+`expired`, `settled`, `requestKey`, `requestMismatch`) and, for `waiting`, `metadata.next` (RFC 3339): when it opens again.
+All dealing POSTs require `Idempotency-Key` (16–64 ASCII letters, digits, `_` or `-`). Retry an uncertain
+response with the same key and payload. Receipts are durable and scoped to the authenticated customer;
+reusing a key with a different payload is refused. The response panel is a fresh read after settlement.
+Administrators get `403`: they oversee towns, never deal for one.
 
 Polling: `GET /api/v1/town` every 60 s, every 10 s while `catchingUp` or not `ready`. When
 `version` changes, fetch the save and call the viewer's `setSave`. Usage reaches the ledger about
@@ -97,6 +110,7 @@ per signed-in user, hidden while unknown. A customer who has never opened the to
 | `summary` | Summary or absent | The town as the engine last saved it |
 | `version` | number | Bumps on every engine save |
 | `updatedAt` | time or absent | When the town was last advanced or looked at |
+| `settledAt` | time or absent | Timestamp of the saved settlement, including warehouse reservations; viewer inspection and ledger use this server snapshot, never local animation |
 | `picture` | bool | A picture is kept for the card |
 | `journal` | Event[] | Newest first, up to 40 |
 | `credit` | string | Inkline Town's NOTICE (English). Show it, or the zh/en wording of it, on the page |
@@ -348,6 +362,56 @@ A tight-fisted official may leave a neighbour in need without help, which cools 
 Others' towns never carry points, spend, provisions, home counts, account data or times finer than
 a day.
 
+## Neighbourly dealings (邻里互助): the customer's own hand
+
+**ag-town-10 candidate contract; not a production status claim.** Customer and official commands share
+one short database transaction for actual warehouse escrow, quotas, aid/fund accounting, relations,
+journals, durable request receipts and delivery dispatch. Engine execution holds no settlement lock.
+Its result commits only against the same saved-town version, together with actual delivery receipts.
+This requires the separately reviewed additive `904_fork_town_transfers.sql` rollout; migration903,
+permanent usage, balances, seeds and existing saved towns remain intact. See
+[the rollout and rollback plan](HAMLET-TOWN-TRANSFERS-ROLLOUT.md).
+
+Beside the officials' own dealings, a customer may deal with the towns **linked with theirs on the
+region map** (its nearest three, and any town whose nearest three include it) through
+`/api/v1/town/dealings` (`backend/internal/town/dealings.go`). The town itself stays watch-only:
+its official builds it as the customer's use earns. Rules:
+- **Anonymous.** Neighbours are generated names and public ids. Nobody invites or names anyone,
+  and no customer sees another's account, spend or saves.
+- **In-game only.** Grain comes from the public fund (公积金), point for point, into the neighbour's
+  granary (its food, never its growth). Gifts and trades use the goods in the town's store. Nothing
+  touches points, balances or anything paid. The tests check points and balances stay untouched.
+- **Grain** goes only to a hungry, famine or ruined neighbour: a quarter or half a day of its
+  upkeep, within the sender's fund and the receiver's half-a-day-a-day limit (shared with the
+  officials' grain).
+- **Gifts:** 1–10 of one good the town has (in store, less what it has already promised).
+- **Trades:** 1–20 of a good the town has, for 1–20 of another. Creating an offer removes its goods
+  from actual warehouses into escrow. Accepting reserves the requested goods and dispatches both
+  legs atomically. Decline, withdrawal or two-day expiry queues exactly one refund. The first answer
+  wins. A deleted peer does not discard goods already dispatched to the surviving recipient.
+- **Pace:** each kind once a day per pair. Grain and gifts share their turn with the officials'
+  own (`aid`, `trade` links), and offers have their own (`offer`).
+- Delivered goods enter accepting warehouses at the next engine call. Partial/full stores retain
+  the unreceived remainder in a durable outbox with five-minute capacity retry; they never clamp it
+  away. Legacy `pending_goods` removes only quantities the engine actually applied. Grain arrives at
+  once. Each dealing warms the relation as the officials' do. Both journals and
+  the region news carry it, marked `chosen: true` when a customer chose it.
+- Migration904 adds `town_transfers`, `town_transfer_deliveries`, `town_transfer_requests`. It does
+  not edit903 or rebuild existing towns. Request receipts survive transfer expiry and restarts.
+
+`DealingsView`: `enabled`, `ready`, `fund` (points), `stock` (`{good: amount}`, what can be dealt),
+`giftMost`, `barterMost`, `aidDays` (`[0.25, 0.5]`), `neighbours`, `offers`, `inTransit` (the customer's
+own pending `{good, amount, state: 'arriving' | 'storage'}` totals; no internal delivery IDs).
+`neighbours[]`: `id`, `name`, `tier`, `condition`, `relation`, `short` and `spare` (good ids it is
+short of, and has plenty of, with no amounts), `aid` (`{can, why?, next?, points, days, mostPoints,
+mostDays}`), `gift` and `offer` (`{can, why?, next?}`). `offers[]`: `id`, `incoming`, `with`,
+`withId`, `give`, `want` (`{good, amount}`: `give` is what the offering town sends), `at`, `until`.
+
+New journal events: `offerMade` and `offerReceived` (`offer`, `with`, `withId`, `give`, `want`,
+`until`), `offerDeclined` and `offerWithdrawn` (`offer`, `with`, `withId`). `aidSent`,
+`aidReceived`, `tradeSent`, `tradeReceived` and `barter` carry `chosen: true` when a customer chose
+them.
+
 ## Viewer
 
 `/town-viewer/viewer.js` (built from `town/` by `pnpm build:viewer`, with its chunks, `LICENSE` and
@@ -378,6 +442,7 @@ mountTown(element: HTMLElement, options: {
   onReady?: () => void         // first frame drawn (the town is framed then, at the element's real size)
   onError?: (error: Error) => void
   onCamera?: (camera: { zoom: number; minZoom: number; maxZoom: number }) => void  // any zoom or limit change, buttons, gestures or a refit, at most once a frame
+  onInspect?: (inspection: Inspection | null) => void  // a tap picked a building, home, ruin or green (null: let go); read again every 2 s while the town runs
 }): Promise<{
   setSave(save: string): void  // a newer save of the same town; keeps the visitor's camera, or frames the town afresh if still framed
   setSpeed(speed: number): void
@@ -393,10 +458,29 @@ mountTown(element: HTMLElement, options: {
     sites?: Array<{ entity: number; look: SiteLook }>   // buildings and homes by saved entity id
     works?: { [kind: string]: SiteLook }                // the planned works by kind
   }): void                     // SiteLook: { state: 'working'|'idle'|'stopped'|'repair'|'unknown', water, wet, snow (0–1), pumping?, repair? (0–1) }; {} clears
+  ledger?(): TownLedger        // facts from the latest server save (town/src/inspect.ts)
+  inspection?(): Inspection | null  // what is picked now
+  select?(id: number | null): void  // picks by entity id, or lets go, as a tap would
   picture(width, height, type?: 'image/jpeg' | 'image/png', quality?: number, frame?: 'camera' | 'overview'): Promise<Blob>
   destroy(): void
 }>
 ```
+
+Reading the town (`town/src/inspect.ts`) changes nothing; the page words it in its own period terms
+(队部, 社员, 出工, 口粮; never Inkline's game words or money). `Inspection` is one of:
+- `{type: 'building', id, kind, sector (1–3), level, hall, status, staff: {needed, assigned} | null,
+  makes: {input, inputs, output, batch, seconds, progress (0–1), made} | null, serves, stock: [{good,
+  amount}], cap, carriers, site, condition, fire, health, order (0–1), burning}`;
+- `{type: 'home', id, tier, residents, crew ('settlers' | 'citizens'), needs: [{need, met, left
+  (0–1)}], sick, site, condition, fire, health, order, burning}`;
+- `{type: 'ruin', id, cause}` or `{type: 'park', id, ground, prop}`.
+
+`TownLedger`: `homes`, `people` (`settlers`, `citizens`, `burghers`, `total`), `labour` (`jobs`,
+`employed`), `needs` (`[{need, met, of}]`, homes whose tier needs it), `larder` (`stored`, `eaten`
+and `rotted` in the last game minute), `stores` (`[{good, amount}]` in the hall, warehouses and
+granaries), `spirit` (-100 to 100), `sectors` (`{1, 2, 3}` workplaces), `works` (workplaces by
+status), `sites`, `sick`, `burning`, `fields`, `parks`, `ruins`. These are the viewer's live figures,
+which move as the town lives on. The next save is what counts.
 
 - Watch-only: the camera pans, zooms and turns (drag, wheel, pinch, two-finger twist, and the keys
   Q/E, arrows and Home while the pointer is over the town and nothing editable has focus); nothing

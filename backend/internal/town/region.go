@@ -3,6 +3,7 @@ package town
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"math"
 	"sort"
 	"time"
@@ -223,27 +224,14 @@ func (s *Service) RegionTick(ctx context.Context) error {
 		lo, hi := pairOf(a, b)
 		return drifted(relations[[2]int64{lo, hi}], now)
 	}
-	// bump changes a pair's relation, and tells both towns when its level changes.
-	bump := func(a, b RegionTown, change float64, reason string) error {
-		lo, hi := pairOf(a.UserID, b.UserID)
-		r := relationOf(a.UserID, b.UserID)
-		was := relationLevel(r.Score)
-		r.Score = math.Max(-100, math.Min(100, r.Score+change))
-		if change > 0 {
-			r.Deals++
-		}
-		relations[[2]int64{lo, hi}] = r
-		if err := s.store.SetRelation(ctx, a.UserID, b.UserID, r); err != nil {
-			return err
-		}
-		level := relationLevel(r.Score)
-		if level == was {
+	// Stale policy proposals may be refused after a customer or another gateway acts. Only
+	// unexpected storage failures abort this region tick; every accepted command settles atomically.
+	attempt := func(err error) error {
+		var refused *DealingError
+		if errors.As(err, &refused) {
 			return nil
 		}
-		score := math.Round(r.Score)
-		_ = s.store.AppendEvents(ctx, a.UserID, []Event{{At: now, Kind: "relationChanged", Data: eventData(map[string]any{"kind": "relationChanged", "with": b.Name, "withId": b.PublicID, "level": level, "was": was, "score": score, "reason": reason})}})
-		_ = s.store.AppendEvents(ctx, b.UserID, []Event{{At: now, Kind: "relationChanged", Data: eventData(map[string]any{"kind": "relationChanged", "with": a.Name, "withId": a.PublicID, "level": level, "was": was, "score": score, "reason": reason})}})
-		return nil
+		return err
 	}
 	for _, t := range towns {
 		if !t.Founded {
@@ -255,47 +243,17 @@ func (s *Service) RegionTick(ctx context.Context) error {
 				continue
 			}
 			rel := relationOf(t.UserID, n.UserID)
-			// Grain for a hungry neighbour, from an official who gives (or a friend).
 			if starvingCondition(n.Condition) && helpingCondition(t.Condition) {
-				upkeep := s.ladder.UpkeepFor(n.KeptHomes)
-				if upkeep <= 0 {
-					continue
-				}
-				due, err := s.store.LinkDue(ctx, t.UserID, n.UserID, "aid", interactEvery)
-				if err != nil {
-					return err
-				}
-				if !due {
-					continue
-				}
-				sender, err := s.state(ctx, t.UserID)
-				if err != nil {
-					return err
-				}
-				if sender == nil || sender.up.Purse <= 1e-4 {
+				if s.ladder.UpkeepFor(n.KeptHomes) <= 0 {
 					continue
 				}
 				if ot.Generosity < 0.3 && rel.Score < 50 {
-					// A neighbour in need, left without help.
-					if err := bump(t, n, -snubLoss, "snub"); err != nil {
+					if err := attempt(s.snubNeighbour(ctx, t, n, "aid", now)); err != nil {
 						return err
 					}
-					continue
-				}
-				share := aidShareOfUpkeep * (0.5 + ot.Generosity) * (1 + math.Max(0, rel.Score)/100)
-				points, err := s.store.AddAid(ctx, n.UserID, now, math.Min(share*upkeep, sender.up.Purse), aidLimitOfUpkeep*upkeep)
-				if err != nil {
-					return err
-				}
-				if points > 0 {
-					if err := s.store.AddSpend(ctx, t.UserID, now, "aid", points); err != nil {
-						return err
-					}
-					// Also as days of the receiver's food, which reads better than a few hundredths of a point.
-					days := math.Round(points/upkeep*100) / 100
-					_ = s.store.AppendEvents(ctx, t.UserID, []Event{{At: now, Kind: "aidSent", Data: eventData(map[string]any{"kind": "aidSent", "to": n.Name, "toId": n.PublicID, "points": points, "days": days})}})
-					_ = s.store.AppendEvents(ctx, n.UserID, []Event{{At: now, Kind: "aidReceived", Data: eventData(map[string]any{"kind": "aidReceived", "from": t.Name, "fromId": t.PublicID, "points": points, "days": days})}})
-					if err := bump(t, n, aidGain, "aid"); err != nil {
+				} else {
+					share := aidShareOfUpkeep * (0.5 + ot.Generosity) * (1 + math.Max(0, rel.Score)/100)
+					if err := attempt(s.transferAid(ctx, t.UserID, n.PublicID, share, systemRequestKey("aid", t.UserID, n.UserID, now), false)); err != nil {
 						return err
 					}
 				}
@@ -304,7 +262,6 @@ func (s *Service) RegionTick(ctx context.Context) error {
 			if !helpingCondition(t.Condition) {
 				continue
 			}
-			// Building materials for a neighbour a disaster hurt in the last two days.
 			if n.DisasterAt.Valid && now.Sub(n.DisasterAt.Time) <= reliefWindow {
 				good := ""
 				for _, g := range []string{"planks", "stone"} {
@@ -313,28 +270,15 @@ func (s *Service) RegionTick(ctx context.Context) error {
 					}
 				}
 				if good != "" {
-					due, err := s.store.LinkDue(ctx, t.UserID, n.UserID, "relief", interactEvery)
-					if err != nil {
-						return err
-					}
-					if due {
-						if ot.Generosity < 0.25 && rel.Score < 20 {
-							if err := bump(t, n, -snubLoss, "snub"); err != nil {
-								return err
-							}
-						} else {
-							amount := int(math.Round(4 + 8*ot.Generosity))
-							if err := s.store.AddGoods(ctx, t.UserID, map[string]int{good: -amount}); err != nil {
-								return err
-							}
-							if err := s.store.AddGoods(ctx, n.UserID, map[string]int{good: amount}); err != nil {
-								return err
-							}
-							_ = s.store.AppendEvents(ctx, t.UserID, []Event{{At: now, Kind: "reliefSent", Data: eventData(map[string]any{"kind": "reliefSent", "to": n.Name, "toId": n.PublicID, "good": good, "amount": amount})}})
-							_ = s.store.AppendEvents(ctx, n.UserID, []Event{{At: now, Kind: "reliefReceived", Data: eventData(map[string]any{"kind": "reliefReceived", "from": t.Name, "fromId": t.PublicID, "good": good, "amount": amount})}})
-							if err := bump(t, n, reliefGain, "relief"); err != nil {
-								return err
-							}
+					if ot.Generosity < 0.25 && rel.Score < 20 {
+						if err := attempt(s.snubNeighbour(ctx, t, n, "relief", now)); err != nil {
+							return err
+						}
+					} else {
+						amount := int(math.Round(4 + 8*ot.Generosity))
+						if err := attempt(s.dispatchGoods(ctx, t.UserID, n.PublicID, GoodAmount{Good: good, Amount: amount}, GoodAmount{},
+							systemRequestKey("relief", t.UserID, n.UserID, now), "relief", "relief", false, reliefGain)); err != nil {
+							return err
 						}
 					}
 				}
@@ -342,56 +286,23 @@ func (s *Service) RegionTick(ctx context.Context) error {
 			if !helpingCondition(n.Condition) {
 				continue
 			}
-			// Two-way trade: what each has too much of for what each is short of. The shrewder
-			// official gets a little more; a lopsided bargain warms the relation less.
 			if gave, got, ok := barterFor(t.Summary, n.Summary); ok {
-				lo, hi := pairOf(t.UserID, n.UserID)
-				due, err := s.store.LinkDue(ctx, lo, hi, "barter", interactEvery)
-				if err != nil {
-					return err
-				}
-				if !due {
-					continue
-				}
 				tilt := math.Round(5 * (ot.Shrewdness - officials[n.UserID].Shrewdness))
 				gets := int(math.Max(6, math.Min(14, tradeAmount+tilt)))
-				if err := s.store.AddGoods(ctx, t.UserID, map[string]int{gave: -tradeAmount, got: gets}); err != nil {
-					return err
-				}
-				if err := s.store.AddGoods(ctx, n.UserID, map[string]int{gave: tradeAmount, got: -gets}); err != nil {
-					return err
-				}
-				_ = s.store.AppendEvents(ctx, t.UserID, []Event{{At: now, Kind: "barter", Data: eventData(map[string]any{"kind": "barter", "with": n.Name, "withId": n.PublicID, "initiator": true,
-					"gave": map[string]any{"good": gave, "amount": tradeAmount}, "got": map[string]any{"good": got, "amount": gets}})}})
-				_ = s.store.AppendEvents(ctx, n.UserID, []Event{{At: now, Kind: "barter", Data: eventData(map[string]any{"kind": "barter", "with": t.Name, "withId": t.PublicID, "initiator": false,
-					"gave": map[string]any{"good": got, "amount": gets}, "got": map[string]any{"good": gave, "amount": tradeAmount}})}})
-				if err := bump(t, n, math.Max(1, barterGain-0.5*math.Abs(tilt)), "barter"); err != nil {
+				lo, hi := pairOf(t.UserID, n.UserID)
+				if err := attempt(s.dispatchGoods(ctx, t.UserID, n.PublicID, GoodAmount{Good: gave, Amount: tradeAmount}, GoodAmount{Good: got, Amount: gets},
+					systemRequestKey("barter", lo, hi, now), "barter", "barter", false, math.Max(1, barterGain-0.5*math.Abs(tilt)))); err != nil {
 					return err
 				}
 				continue
 			}
-			// A gift of what piles up, from an official who gives (or a friend).
 			good, ok := tradeFor(t.Summary, n.Summary)
 			if !ok || (ot.Generosity < 0.45 && rel.Score < 50) {
 				continue
 			}
-			due, err := s.store.LinkDue(ctx, t.UserID, n.UserID, "trade", interactEvery)
-			if err != nil {
-				return err
-			}
-			if !due {
-				continue
-			}
 			amount := int(math.Round(tradeAmount * (0.5 + ot.Generosity)))
-			if err := s.store.AddGoods(ctx, t.UserID, map[string]int{good: -amount}); err != nil {
-				return err
-			}
-			if err := s.store.AddGoods(ctx, n.UserID, map[string]int{good: amount}); err != nil {
-				return err
-			}
-			_ = s.store.AppendEvents(ctx, t.UserID, []Event{{At: now, Kind: "tradeSent", Data: eventData(map[string]any{"kind": "tradeSent", "to": n.Name, "toId": n.PublicID, "good": good, "amount": amount})}})
-			_ = s.store.AppendEvents(ctx, n.UserID, []Event{{At: now, Kind: "tradeReceived", Data: eventData(map[string]any{"kind": "tradeReceived", "from": t.Name, "fromId": t.PublicID, "good": good, "amount": amount})}})
-			if err := bump(t, n, giftGain, "gift"); err != nil {
+			if err := attempt(s.dispatchGoods(ctx, t.UserID, n.PublicID, GoodAmount{Good: good, Amount: amount}, GoodAmount{},
+				systemRequestKey("gift", t.UserID, n.UserID, now), "gift", "trade", false, giftGain)); err != nil {
 				return err
 			}
 		}

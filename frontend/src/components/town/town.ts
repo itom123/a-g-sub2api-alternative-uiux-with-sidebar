@@ -129,10 +129,18 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'termBegan': return t('town.journal.termBegan', { official: t(`town.tiers.${Math.max(0, Math.min(3, count(d.tier)))}.official`), phrase: temperWords(d.temperament, t, text(d.zh)).phrase })
     case 'barter': {
       const gave = (d.gave ?? {}) as Record<string, unknown>, got = (d.got ?? {}) as Record<string, unknown>
-      return t('town.journal.barter', { with: text(d.with), gave: good(gave.good), gaveAmount: count(gave.amount), got: good(got.good), gotAmount: count(got.amount) })
+      return t(d.pending === true ? 'town.journal.barterDispatched' : d.chosen === true ? 'town.journal.barterChosen' : 'town.journal.barter', { with: text(d.with), gave: good(gave.good), gaveAmount: count(gave.amount), got: good(got.good), gotAmount: count(got.amount) })
     }
+    // A barter offered between neighbours' customers (see TownDealings): made, received, declined or withdrawn.
+    case 'offerMade':
+    case 'offerReceived': {
+      const give = (d.give ?? {}) as Record<string, unknown>, want = (d.want ?? {}) as Record<string, unknown>
+      return t(`town.journal.${event.kind}`, { with: text(d.with), give: good(give.good), giveAmount: count(give.amount), want: good(want.good), wantAmount: count(want.amount) })
+    }
+    case 'offerDeclined': return t('town.journal.offerDeclined', { with: text(d.with) })
+    case 'offerWithdrawn': return t('town.journal.offerWithdrawn', { with: text(d.with) })
     case 'reliefSent': return t('town.journal.reliefSent', { to: text(d.to), good: good(d.good), amount: count(d.amount) })
-    case 'reliefReceived': return t('town.journal.reliefReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
+    case 'reliefReceived': return t(d.pending === true ? 'town.journal.goodsDispatched' : 'town.journal.reliefReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
     case 'relationChanged': return t('town.journal.relationChanged', { with: text(d.with), level: t(`town.relation.levels.${text(d.level) || 'distant'}`), reason: t(`town.relation.reasons.${text(d.reason) || 'barter'}`) })
     case 'shrank':
       return count(d.buildings) > 0
@@ -144,10 +152,10 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
         ? t('town.journal.goodsIn', { good: good(d.good), amount: count(d.delta) })
         : t('town.journal.goodsOut', { good: good(d.good), amount: -count(d.delta) })
     // Aid carries points (tiny) and days of the receiving town's food: the days are what reads.
-    case 'aidSent': return t('town.journal.aidSent', { to: text(d.to), days: daysText(count(d.days)) })
+    case 'aidSent': return t(d.chosen === true ? 'town.journal.aidSentChosen' : 'town.journal.aidSent', { to: text(d.to), days: daysText(count(d.days)) })
     case 'aidReceived': return t('town.journal.aidReceived', { from: text(d.from), days: daysText(count(d.days)) })
-    case 'tradeSent': return t('town.journal.tradeSent', { to: text(d.to), good: good(d.good), amount: count(d.amount) })
-    case 'tradeReceived': return t('town.journal.tradeReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
+    case 'tradeSent': return t(d.chosen === true ? 'town.journal.tradeSentChosen' : 'town.journal.tradeSent', { to: text(d.to), good: good(d.good), amount: count(d.amount) })
+    case 'tradeReceived': return t(d.pending === true ? 'town.journal.goodsDispatched' : 'town.journal.tradeReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
     default: return null
   }
 }
@@ -431,6 +439,87 @@ export interface TownCamera {
   maxZoom: number
 }
 
+/** A tapped building, home, ruin or green as the viewer reads it (town/src/inspect.ts): plain numbers and ids; the page words them. */
+export type TownSector = 1 | 2 | 3
+export interface TownGoodCount { good: string; amount: number }
+interface TownKeeping { condition: number; fire: number; health: number; order: number; burning: boolean }
+export interface TownSiteRead { share: number; owed: TownGoodCount[]; rising: boolean }
+export interface TownBuildingInspection extends TownKeeping {
+  type: 'building'
+  id: number
+  kind: string
+  sector: TownSector
+  level: number
+  hall: boolean
+  status: string
+  staff: { needed: number; assigned: number } | null
+  makes: { input: string | null; inputs: number; output: string; batch: number; seconds: number; progress: number; made: number } | null
+  serves: string | null
+  stock: TownGoodCount[]
+  cap: number | null
+  carriers: number
+  site: TownSiteRead | null
+}
+export interface TownHomeInspection extends TownKeeping {
+  type: 'home'
+  id: number
+  tier: 1 | 2 | 3
+  residents: number
+  crew: 'settlers' | 'citizens'
+  needs: Array<{ need: string; met: boolean; left: number }>
+  sick: boolean
+  site: TownSiteRead | null
+}
+export type TownInspection =
+  | TownBuildingInspection
+  | TownHomeInspection
+  | { type: 'ruin'; id: number; cause: string }
+  | { type: 'park'; id: number; ground: string; prop: string }
+
+/** The whole town's figures as the viewer counts them (town/src/inspect.ts `ledger`). */
+export interface TownLedger {
+  homes: number
+  people: { settlers: number; citizens: number; burghers: number; total: number }
+  labour: { jobs: number; employed: number }
+  needs: Array<{ need: string; met: number; of: number }>
+  larder: { stored: number; eaten: number; rotted: number }
+  stores: TownGoodCount[]
+  spirit: number
+  sectors: Record<TownSector, number>
+  works: Record<string, number>
+  sites: number
+  sick: number
+  burning: number
+  fields: number
+  parks: number
+  ruins: number
+}
+
+/** The town's policy line (大方针) and the works it has planned on open land, as the viewer names them. */
+export interface TownPolicyLine {
+  id: string
+  zh: string
+  en: string
+  works: Array<{ kind: string; zh: string; en: string; sector: TownSector }>
+}
+
+/** The town's spirit (干劲, -100 to 100) in a word. */
+export function spiritWord(spirit: number): 'high' | 'steady' | 'low' | 'slack' {
+  if (spirit >= 50) return 'high'
+  if (spirit >= 10) return 'steady'
+  if (spirit >= -30) return 'low'
+  return 'slack'
+}
+
+/** Why a dealing was refused, in the page's words; `when` formats the time it opens again. */
+export function dealingWhy(error: unknown, t: Translate, when: (at: string) => string): string {
+  const e = (error ?? {}) as { reason?: unknown; metadata?: Record<string, unknown> }
+  const reason = typeof e.reason === 'string' ? e.reason : ''
+  const known = ['notFounded', 'notNeighbour', 'notNeeded', 'noFund', 'full', 'waiting', 'noGoods', 'theyLack', 'badGood', 'badAmount', 'sameGood', 'noOffer', 'expired', 'settled', 'requestKey', 'requestMismatch']
+  if (reason === 'waiting' && typeof e.metadata?.next === 'string') return t('town.dealings.why.waitingUntil', { when: when(e.metadata.next) })
+  return t(`town.dealings.why.${known.includes(reason) ? reason : 'unknown'}`)
+}
+
 /** What the viewer hands back (contract: docs/fork/USAGE-TOWN-API.md, the town engine's). */
 export interface TownViewer {
   setSave(save: string): void
@@ -446,6 +535,12 @@ export interface TownViewer {
   setWeather?(day: TownWeatherDay | null): void
   /** `frame`: 'camera' (as the visitor sees it, the default) or 'overview' (the whole town, camera left as it was). */
   picture(width: number, height: number, type?: 'image/jpeg' | 'image/png', quality?: number, frame?: 'camera' | 'overview'): Promise<Blob>
+  /** The whole town's figures now (viewers before the dealings release lack it). */
+  ledger?(): TownLedger
+  /** The policy line and its planned works. */
+  policy?(): TownPolicyLine
+  /** Picks a building or home by id, or lets go (null). */
+  select?(id: number | null): void
   destroy(): void
 }
 
@@ -462,6 +557,8 @@ export interface TownViewerOptions {
   weather?: TownWeatherDay | null
   /** Any zoom change, from the stage's controls or the visitor's gestures (at most once a frame). */
   onCamera?: (camera: TownCamera) => void
+  /** A tap read a building or home (null: let go); read again every couple of seconds while the town runs. */
+  onInspect?: (inspection: TownInspection | null) => void
 }
 
 interface ViewerModule {

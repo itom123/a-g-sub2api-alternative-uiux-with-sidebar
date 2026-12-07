@@ -40,6 +40,7 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/region", h.Region)
 	g.GET("/picture", h.GetPicture)
 	g.PUT("/picture", h.PutPicture)
+	h.registerDealings(g)
 }
 
 func (h *Handler) user(c *gin.Context) (int64, bool) {

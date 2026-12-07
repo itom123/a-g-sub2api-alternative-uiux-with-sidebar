@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { mount } from '@vue/test-utils'
+import { createI18n } from 'vue-i18n'
+import zh from '@/i18n/locales/zh'
+import en from '@/i18n/locales/en'
+import TownInspector from '../TownInspector.vue'
+import type { TownInspection } from '../town'
+
+const i18n = (locale: 'zh' | 'en') => createI18n({ legacy: false, locale, messages: { zh, en } })
+const render = (inspection: TownInspection, locale: 'zh' | 'en' = 'zh') =>
+  mount(TownInspector, { props: { inspection, seat: locale === 'zh' ? '大队部' : 'Brigade office', locale }, global: { plugins: [i18n(locale)] } })
+
+const keep = { condition: 0.9, fire: 0.05, health: 0.4, order: 0.7, burning: false }
+const mill = {
+  type: 'building', id: 7, kind: 'mill', sector: 2, level: 1, hall: false, status: 'starved',
+  staff: { needed: 4, assigned: 3 }, makes: { input: 'wheat', inputs: 2, output: 'flour', batch: 1, seconds: 4, progress: 0.5, made: 1234 },
+  serves: null, stock: [{ good: 'flour', amount: 6 }], cap: 8, carriers: 2, site: null, ...keep,
+} as const
+
+describe('TownInspector', () => {
+  it('reads a workplace in the period’s words: its sector, hands at work, what it makes and holds, and its risks', () => {
+    const wrapper = render(mill as unknown as TownInspection)
+    expect(wrapper.get('[data-testid="town-inspector-title"]').text()).toBe('碾坊')
+    expect(wrapper.text()).toContain('工矿制造 · 第 1 次扩建')
+    expect(wrapper.text()).toContain('等原料')
+    expect(wrapper.get('[data-row="staff"]').text()).toContain('3/4 人')
+    expect(wrapper.get('[data-row="makes"]').text()).toContain('2 小麦 → 1 面粉')
+    expect(wrapper.get('[data-row="makes"]').text()).toContain('每 4 秒一批')
+    expect(wrapper.get('[data-row="makes"]').text()).toContain('累计 1,234')
+    expect(wrapper.get('[data-row="stock"]').text()).toContain('面粉 6')
+    expect(wrapper.get('[data-row="stock"]').text()).toContain('运输员 2 人')
+    const keeping = wrapper.get('[data-row="keeping"]')
+    expect(keeping.text()).toContain('完好90%')
+    expect(keeping.find('[data-tone="crit"]').text()).toContain('治安')
+    expect(keeping.find('[data-tone="warn"]').text()).toContain('卫生')
+    // No money, no game words.
+    for (const word of ['¥', '金币', '王室', '传教士']) expect(wrapper.text()).not.toContain(word)
+  })
+
+  it('names the hall by the town’s seat, and a home by its household and needs', () => {
+    const hall = render({ ...mill, kind: 'townhall', hall: true, status: 'working', makes: null, serves: 'goods', staff: { needed: 0, assigned: 0 } } as unknown as TownInspection)
+    expect(hall.get('[data-testid="town-inspector-title"]').text()).toBe('大队部')
+    expect(hall.text()).toContain('配送日用品')
+    expect(hall.find('[data-row="staff"]').exists()).toBe(false)
+    const home = render({ type: 'home', id: 9, tier: 2, residents: 8, crew: 'citizens', sick: true, site: null, ...keep,
+      needs: [{ need: 'bread', met: true, left: 0.6 }, { need: 'cloth', met: true, left: 0.1 }, { need: 'faith', met: false, left: 0 }] } as TownInspection)
+    expect(home.get('[data-testid="town-inspector-title"]').text()).toBe('职工户 · 8 口人')
+    expect(home.text()).toContain('有病号')
+    expect(home.get('[data-row="need-bread"]').text()).toContain('还够 60%')
+    expect(home.get('[data-row="need-faith"]').text()).toContain('断了')
+    expect(home.get('[data-row="need-cloth"] .ag-meter').attributes('data-tone')).toBe('warn')
+    expect(home.get('[data-row="need-faith"] .ag-meter').attributes('data-tone')).toBe('crit')
+  })
+
+  it('reads a ruin and closes on request, in English too', async () => {
+    const ruin = render({ type: 'ruin', id: 3, cause: 'burnt' }, 'en')
+    expect(ruin.get('[data-testid="town-inspector-title"]').text()).toBe('Ruin')
+    expect(ruin.text()).toContain('burnt down')
+    expect(ruin.find('[data-row="keeping"]').exists()).toBe(false)
+    await ruin.get('[data-testid="town-inspector-close"]').trigger('click')
+    expect(ruin.emitted('close')).toHaveLength(1)
+    const en = render(mill as unknown as TownInspection, 'en')
+    expect(en.text()).toContain('Mining and manufacturing · Extended 1×')
+    expect(en.text()).toContain('2 wheat → 1 flour')
+  })
+})

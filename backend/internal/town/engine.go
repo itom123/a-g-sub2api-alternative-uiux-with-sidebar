@@ -47,6 +47,7 @@ type AdvanceInput struct {
 	Purse          float64        `json:"purse"`
 	Council        bool           `json:"council"`
 	Goods          map[string]int `json:"goods,omitempty"`
+	Deliveries     []Delivery     `json:"deliveries,omitempty"`
 	BudgetMinutes  float64        `json:"budgetMinutes,omitempty"`
 	SavedAt        int64          `json:"savedAt"`
 	// Day is today's calendar day (Asia/Shanghai): the weather and the official in office. Area is
@@ -80,15 +81,17 @@ type Summary struct {
 
 // AdvanceOutput is the engine's answer.
 type AdvanceOutput struct {
-	EngineVersion  string  `json:"engineVersion"`
-	Tier           int     `json:"tier"`
-	Name           string  `json:"name"`
-	GrowthMinutes  float64 `json:"growthMinutes"`
-	RebuildMinutes float64 `json:"rebuildMinutes"`
-	Done           bool    `json:"done"`
-	Spent          float64 `json:"spent"`
-	RepairMinutes  float64 `json:"repairMinutes"`
-	WeatherDay     *int64  `json:"weatherDay"`
+	GoodsApplied   map[string]int    `json:"goodsApplied"`
+	Deliveries     []DeliveryReceipt `json:"deliveries"`
+	EngineVersion  string            `json:"engineVersion"`
+	Tier           int               `json:"tier"`
+	Name           string            `json:"name"`
+	GrowthMinutes  float64           `json:"growthMinutes"`
+	RebuildMinutes float64           `json:"rebuildMinutes"`
+	Done           bool              `json:"done"`
+	Spent          float64           `json:"spent"`
+	RepairMinutes  float64           `json:"repairMinutes"`
+	WeatherDay     *int64            `json:"weatherDay"`
 	Official       *struct {
 		Temperament string `json:"temperament"`
 		Term        int64  `json:"term"`

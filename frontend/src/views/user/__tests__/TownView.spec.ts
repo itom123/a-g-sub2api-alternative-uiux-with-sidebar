@@ -10,12 +10,13 @@ import neverUsed from '@/components/town/__tests__/fixtures/town-never-used.json
 import recovering from '@/components/town/__tests__/fixtures/town-recovering.json'
 import regionThriving from '@/components/town/__tests__/fixtures/region-as-thriving.json'
 import regionFamine from '@/components/town/__tests__/fixtures/region-as-famine.json'
+import dealings from '@/components/town/__tests__/fixtures/dealings.json'
 
-const api = vi.hoisted(() => ({ getTown: vi.fn(), getTownSave: vi.fn(), getRegion: vi.fn(), putTownPicture: vi.fn(), getTownPicture: vi.fn() }))
+const api = vi.hoisted(() => ({ getTown: vi.fn(), getTownSave: vi.fn(), getRegion: vi.fn(), putTownPicture: vi.fn(), getTownPicture: vi.fn(), getDealings: vi.fn(), sendAid: vi.fn(), sendGift: vi.fn(), offerBarter: vi.fn(), answerOffer: vi.fn() }))
 vi.mock('@/api/town', () => api)
 const viewer = vi.hoisted(() => ({
   mountTown: vi.fn(),
-  instance: { setSave: vi.fn(), setSpeed: vi.fn(), overview: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), turn: vi.fn(), camera: vi.fn(), setWeather: vi.fn(), picture: vi.fn(), destroy: vi.fn() },
+  instance: { setSave: vi.fn(), setSpeed: vi.fn(), overview: vi.fn(), zoomIn: vi.fn(), zoomOut: vi.fn(), turn: vi.fn(), camera: vi.fn(), setWeather: vi.fn(), picture: vi.fn(), destroy: vi.fn(), ledger: vi.fn(), policy: vi.fn(), select: vi.fn() },
 }))
 vi.mock('@/components/town/town', async (original) => ({
   ...(await original<typeof import('@/components/town/town')>()),
@@ -31,6 +32,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   api.getTownSave.mockResolvedValue('{"format":"inkline-town"}')
   api.putTownPicture.mockResolvedValue(undefined)
+  api.getDealings.mockResolvedValue(structuredClone(dealings))
+  viewer.instance.ledger.mockReturnValue(null)
+  viewer.instance.policy.mockReturnValue(null)
   viewer.instance.picture.mockResolvedValue(new Blob(['x'], { type: 'image/jpeg' }))
   viewer.instance.camera.mockReturnValue({ zoom: 1, minZoom: 0.35, maxZoom: 4 })
   viewer.mountTown.mockImplementation(async (_el: HTMLElement, options: { onReady?: () => void }) => {
@@ -254,5 +258,33 @@ describe('TownView', () => {
     expect(off.find('[data-testid="town-disabled"]').exists()).toBe(true)
     expect(off.find('[data-testid="town-head"]').exists()).toBe(false)
     off.unmount()
+  })
+
+  it('reads what the visitor taps in the town, and the whole town’s ledger and dealings beside it (read only)', async () => {
+    api.getTown.mockResolvedValue(thriving)
+    api.getRegion.mockResolvedValue(regionThriving)
+    viewer.instance.ledger.mockReturnValue({
+      homes: 5, people: { settlers: 20, citizens: 0, burghers: 0, total: 20 }, labour: { jobs: 6, employed: 6 }, needs: [{ need: 'food', met: 5, of: 5 }],
+      larder: { stored: 12, eaten: 5, rotted: 0 }, stores: [{ good: 'planks', amount: 9 }], spirit: 12, sectors: { 1: 3, 2: 1, 3: 1 },
+      works: { working: 5 }, sites: 0, sick: 0, burning: 0, fields: 4, parks: 0, ruins: 0,
+    })
+    viewer.instance.policy.mockReturnValue({ id: 'grain', zh: '以粮为纲', en: 'Grain first', works: [] })
+    const wrapper = render()
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushPromises()
+    expect(wrapper.get('[data-testid="town-ledger"]').text()).toContain('20 人 · 5 户')
+    expect(wrapper.get('[data-testid="town-policy"]').text()).toContain('以粮为纲')
+    expect(wrapper.get('[data-testid="town-dealings"]').text()).toContain('碧川屯')
+    const options = viewer.mountTown.mock.calls[0][1] as { onInspect?: (reading: unknown) => void }
+    expect(typeof options.onInspect).toBe('function')
+    options.onInspect?.({ type: 'ruin', id: 4, cause: 'collapsed' })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="town-inspector"]').text()).toContain('年久倒塌')
+    await wrapper.get('[data-testid="town-inspector-close"]').trigger('click')
+    expect(viewer.instance.select).toHaveBeenCalledWith(null)
+    expect(wrapper.find('[data-testid="town-inspector"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('¥')
+    wrapper.unmount()
   })
 })

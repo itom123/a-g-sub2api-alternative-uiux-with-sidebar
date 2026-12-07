@@ -27,6 +27,7 @@ type TownView struct {
 	Summary     json.RawMessage `json:"summary,omitempty"`
 	Version     int64           `json:"version"`
 	UpdatedAt   *time.Time      `json:"updatedAt,omitempty"`
+	SettledAt   *time.Time      `json:"settledAt,omitempty"`
 	Picture     bool            `json:"picture"`
 	Journal     []Event         `json:"journal"`
 	Credit      string          `json:"credit"`
@@ -195,6 +196,10 @@ func (s *Service) townView(ctx context.Context, userID int64, create bool) (Town
 		view.Summary = t.Summary
 	}
 	view.Version = t.Version
+	if t.SaveGz != nil && !t.UpdatedAt.IsZero() {
+		at := t.UpdatedAt
+		view.SettledAt = &at
+	}
 	if t.AdvancedAt.Valid {
 		at := t.AdvancedAt.Time
 		view.UpdatedAt = &at

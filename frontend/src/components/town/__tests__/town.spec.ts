@@ -10,7 +10,7 @@ import community1 from './fixtures/journal-community-1.json'
 import community4 from './fixtures/journal-community-4.json'
 import {
   conditionIcon, conditionTone, journalLine, neighbourIds, newsParts, placeLabels, spreadTowns, provisionsTone, sealChars, sizeOf, stemOf,
-  pointsAmount, pointsText, pointsToNext, sustainTone, townLook, townPalette, viewerUrl, vitalityTone, wordsIn,
+  pointsAmount, pointsText, pointsToNext, sustainTone, townLook, townPalette, viewerUrl, vitalityTone, wordsIn, spiritWord, dealingWhy,
 } from '../town'
 
 const i18n = createI18n({ legacy: false, locale: 'zh', messages: { zh } })
@@ -240,5 +240,35 @@ describe('spreadTowns', () => {
     expect(spreadTowns(open, 48, 2.8)).toEqual(open)
     const crowd = [spot('a', 24, 24), spot('b', 24, 24), spot('c', 25, 24)]
     expect(spreadTowns(crowd, 48, 2.8)).toEqual(spreadTowns(crowd, 48, 2.8))
+  })
+})
+
+describe('neighbourly dealings (邻里互助)', () => {
+  const line = (kind: string, data: Record<string, unknown>) => journalLine({ at: '', kind, data: { kind, ...data } }, t)
+  it('words the customer’s own dealings apart from the official’s, and every step of a trade offer', () => {
+    expect(line('aidSent', { to: '银山屯', days: 0.5, chosen: true })).toBe('你批准向银山屯送去 0.5 天口粮。')
+    expect(line('tradeSent', { to: '银山屯', good: 'planks', amount: 10, chosen: true })).toBe('你批准向银山屯赠送木板 10。')
+    expect(line('tradeSent', { to: '银山屯', good: 'planks', amount: 10 })).toBe('向银山屯运去木板 10。')
+    expect(line('barter', { with: '碧川屯', chosen: true, gave: { good: 'fish', amount: 10 }, got: { good: 'wool', amount: 8 } })).toBe('与碧川屯谈成互换：用鲜鱼 10 换来羊毛 8。')
+    expect(line('barter', { with: '碧川屯', pending: true, gave: { good: 'fish', amount: 10 }, got: { good: 'wool', amount: 8 } })).toContain('正在调运')
+    expect(line('tradeReceived', { from: '碧川屯', good: 'fish', amount: 10, pending: true })).toContain('入库后计入台账')
+    expect(line('offerMade', { with: '碧川屯', give: { good: 'fish', amount: 10 }, want: { good: 'wool', amount: 8 } })).toBe('你向碧川屯提议：拿鲜鱼 10 换羊毛 8。')
+    expect(line('offerReceived', { with: '碧川屯', give: { good: 'fish', amount: 10 }, want: { good: 'wool', amount: 8 } })).toBe('碧川屯提议：拿鲜鱼 10 换你的羊毛 8。')
+    expect(line('offerDeclined', { with: '碧川屯' })).toBe('碧川屯婉拒了你的互换提议。')
+    expect(line('offerWithdrawn', { with: '碧川屯' })).toBe('碧川屯撤回了互换提议。')
+  })
+
+  it('words a refused dealing, with when it opens again', () => {
+    expect(dealingWhy({ reason: 'notNeeded' }, t, (at) => at)).toBe('他们不缺粮。')
+    expect(dealingWhy({ reason: 'waiting', metadata: { next: 'T' } }, t, (at) => `[${at}]`)).toBe('[T]后可以再来。')
+    expect(dealingWhy({ reason: 'mystery' }, t, (at) => at)).toBe('没办成，请稍后再试。')
+    expect(dealingWhy(undefined, t, (at) => at)).toBe('没办成，请稍后再试。')
+  })
+
+  it('puts the town’s spirit in a word', () => {
+    expect(spiritWord(80)).toBe('high')
+    expect(spiritWord(40)).toBe('steady')
+    expect(spiritWord(0)).toBe('low')
+    expect(spiritWord(-60)).toBe('slack')
   })
 })

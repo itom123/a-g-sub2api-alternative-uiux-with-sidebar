@@ -28,7 +28,22 @@ var shanghai = func() *time.Location {
 }()
 
 // Store is the town's SQL.
-type Store struct{ DB *sql.DB }
+type townReader interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+type Store struct {
+	DB       *sql.DB
+	txReader townReader
+}
+
+func (s Store) read() townReader {
+	if s.txReader != nil {
+		return s.txReader
+	}
+	return s.DB
+}
 
 // TownRow is one customer's town as kept.
 type TownRow struct {
@@ -80,7 +95,7 @@ type Event struct {
 // CNYRate is the weekly rate in force, else the last usable one the ledger saw, else 0.
 func (s Store) CNYRate(ctx context.Context) (float64, error) {
 	var raw sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT value FROM settings WHERE key = $1`, settingCNYRate).Scan(&raw)
+	err := s.read().QueryRowContext(ctx, `SELECT value FROM settings WHERE key = $1`, settingCNYRate).Scan(&raw)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
 	}
@@ -88,7 +103,7 @@ func (s Store) CNYRate(ctx context.Context) (float64, error) {
 		return rate, nil
 	}
 	var last float64
-	if err := s.DB.QueryRowContext(ctx, `SELECT last_cny_rate FROM town_ledger_state WHERE id = 1`).Scan(&last); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	if err := s.read().QueryRowContext(ctx, `SELECT last_cny_rate FROM town_ledger_state WHERE id = 1`).Scan(&last); err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
 	}
 	return last, nil
@@ -175,13 +190,13 @@ SELECT COALESCE((SELECT MAX(id) FROM batch), $1), (SELECT COUNT(*) FROM batch)`,
 // SpendCNY is a customer's lifetime spend in yuan, from the ledger (a ledger check; the town grows by points).
 func (s Store) SpendCNY(ctx context.Context, userID int64) (float64, error) {
 	var v sql.NullFloat64
-	err := s.DB.QueryRowContext(ctx, `SELECT SUM(actual_cost_cny)::float8 FROM town_usage_daily WHERE user_id = $1`, userID).Scan(&v)
+	err := s.read().QueryRowContext(ctx, `SELECT SUM(actual_cost_cny)::float8 FROM town_usage_daily WHERE user_id = $1`, userID).Scan(&v)
 	return v.Float64, err
 }
 
 // Days is a customer's ledger, oldest first.
 func (s Store) Days(ctx context.Context, userID int64) ([]DayUse, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT bucket_date, requests::float8, actual_cost_cny::float8, input_tokens::float8, output_tokens::float8,
+	rows, err := s.read().QueryContext(ctx, `SELECT bucket_date, requests::float8, actual_cost_cny::float8, input_tokens::float8, output_tokens::float8,
 		cache_creation_tokens::float8, cache_read_tokens::float8 FROM town_usage_daily WHERE user_id = $1 ORDER BY bucket_date`, userID)
 	if err != nil {
 		return nil, err
@@ -206,7 +221,7 @@ func (s Store) DaysMany(ctx context.Context, ids []int64) (map[int64][]DayUse, e
 	if len(ids) == 0 {
 		return out, nil
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT user_id, bucket_date, requests::float8, actual_cost_cny::float8, input_tokens::float8, output_tokens::float8,
+	rows, err := s.read().QueryContext(ctx, `SELECT user_id, bucket_date, requests::float8, actual_cost_cny::float8, input_tokens::float8, output_tokens::float8,
 		cache_creation_tokens::float8, cache_read_tokens::float8 FROM town_usage_daily WHERE user_id=ANY($1) ORDER BY user_id,bucket_date`, pq.Array(ids))
 	if err != nil {
 		return nil, err
@@ -246,7 +261,7 @@ func scanTown(row interface{ Scan(...any) error }) (*TownRow, error) {
 
 // Town is a customer's town, or nil when they have none yet.
 func (s Store) Town(ctx context.Context, userID int64) (*TownRow, error) {
-	t, err := scanTown(s.DB.QueryRowContext(ctx, `SELECT `+townColumns+` FROM towns WHERE user_id = $1`, userID))
+	t, err := scanTown(s.read().QueryRowContext(ctx, `SELECT `+townColumns+` FROM towns WHERE user_id = $1`, userID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -256,13 +271,13 @@ func (s Store) Town(ctx context.Context, userID int64) (*TownRow, error) {
 // HasTown says whether a customer's town row exists.
 func (s Store) HasTown(ctx context.Context, userID int64) (bool, error) {
 	var ok bool
-	err := s.DB.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM towns WHERE user_id = $1)`, userID).Scan(&ok)
+	err := s.read().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM towns WHERE user_id = $1)`, userID).Scan(&ok)
 	return ok, err
 }
 
 // UsedStems are the name stems towns already have.
 func (s Store) UsedStems(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT stem FROM towns WHERE stem <> ''`)
+	rows, err := s.read().QueryContext(ctx, `SELECT stem FROM towns WHERE stem <> ''`)
 	if err != nil {
 		return nil, err
 	}
@@ -308,12 +323,13 @@ func (s Store) Candidates(ctx context.Context, limit int, engineVersion string) 
 		WHERE t.engine_version <> $2 OR t.save_gz IS NULL OR NOT t.caught_up OR t.pending_goods <> '{}'::jsonb
 			OR t.advanced_at IS NULL OR t.advanced_at < NOW() - INTERVAL '1 hour'
 			OR EXISTS (SELECT 1 FROM town_usage_daily d WHERE d.user_id = t.user_id AND d.updated_at > t.advanced_at)
+			OR EXISTS (SELECT 1 FROM town_transfer_deliveries d WHERE d.user_id=t.user_id AND d.delivered<d.amount AND d.next_attempt_at<=NOW())
 		ORDER BY (t.save_gz IS NULL) DESC, t.advanced_at ASC NULLS FIRST
 		LIMIT $1`, limit, engineVersion)
 }
 
 func (s Store) ids(ctx context.Context, query string, args ...any) ([]int64, error) {
-	rows, err := s.DB.QueryContext(ctx, query, args...)
+	rows, err := s.read().QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -343,15 +359,23 @@ type Applied struct {
 
 // Advanced records an engine answer: the new town, what AG shows beside it, and its journal.
 // Goods waiting for it are cleared only when they were the ones handed to the engine.
-func (s Store) Advanced(ctx context.Context, userID int64, out AdvanceOutput, saveGz []byte, points float64, appliedGoods map[string]int, applied Applied, events []Event) error {
+func (s Store) Advanced(ctx context.Context, userID int64, out AdvanceOutput, saveGz []byte, points float64, appliedGoods map[string]int, applied Applied, events []Event, expectedVersion int64, deliveries []Delivery) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var pending []byte
-	if err := tx.QueryRowContext(ctx, `SELECT pending_goods FROM towns WHERE user_id = $1 FOR UPDATE`, userID).Scan(&pending); err != nil {
+	if err := settlementLock(ctx, tx); err != nil {
 		return err
+	}
+	var pending []byte
+	var currentVersion int64
+	if err := tx.QueryRowContext(ctx, `SELECT t.version,t.pending_goods FROM towns t JOIN users u ON u.id=t.user_id
+		WHERE t.user_id=$1 AND u.deleted_at IS NULL AND u.role<>'admin' FOR UPDATE OF t,u`, userID).Scan(&currentVersion, &pending); err != nil {
+		return err
+	}
+	if currentVersion != expectedVersion {
+		return ErrTownChanged
 	}
 	left := map[string]int{}
 	_ = json.Unmarshal(pending, &left)
@@ -391,20 +415,32 @@ func (s Store) Advanced(ctx context.Context, userID int64, out AdvanceOutput, sa
 	if err := insertEvents(ctx, tx, userID, events); err != nil {
 		return err
 	}
+	if err := confirmDeliveries(ctx, tx, userID, deliveries, out.Deliveries, time.Now()); err != nil {
+		return err
+	}
 	return tx.Commit()
 }
 
 // Looked marks a town as looked at without running the engine (the homes it keeps and its works
 // stay as they are): its condition today, the homes kept to the hundredth, and the journal lines a
 // change of condition writes.
-func (s Store) Looked(ctx context.Context, userID int64, condition string, keptHomes float64, events []Event) error {
+func (s Store) Looked(ctx context.Context, userID int64, condition string, keptHomes float64, events []Event, expectedVersion int64) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(ctx, `UPDATE towns SET advanced_at = NOW(), condition = $2, kept_homes = $3 WHERE user_id = $1`, userID, condition, keptHomes); err != nil {
+	res, err := tx.ExecContext(ctx, `UPDATE towns t SET advanced_at=NOW(),condition=$2,kept_homes=$3
+		WHERE user_id=$1 AND version=$4 AND EXISTS(SELECT 1 FROM users u WHERE u.id=t.user_id AND u.deleted_at IS NULL AND u.role<>'admin')`, userID, condition, keptHomes, expectedVersion)
+	if err != nil {
 		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrTownChanged
 	}
 	if err := insertEvents(ctx, tx, userID, events); err != nil {
 		return err
@@ -447,7 +483,7 @@ func (s Store) AppendEvents(ctx context.Context, userID int64, events []Event) e
 
 // Events are a town's latest journal lines, newest first.
 func (s Store) Events(ctx context.Context, userID int64, limit int) ([]Event, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT at, kind, data FROM town_events WHERE user_id = $1 ORDER BY at DESC, id DESC LIMIT $2`, userID, limit)
+	rows, err := s.read().QueryContext(ctx, `SELECT at, kind, data FROM town_events WHERE user_id = $1 ORDER BY at DESC, id DESC LIMIT $2`, userID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -485,7 +521,7 @@ func (s Store) AddSpend(ctx context.Context, userID int64, at time.Time, kind st
 
 // Spent is what a town's official has drawn from its purse, by day, oldest first.
 func (s Store) Spent(ctx context.Context, userID int64) ([]DaySpent, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT bucket_date, SUM(points)::float8 FROM town_spend_daily WHERE user_id = $1 GROUP BY bucket_date ORDER BY bucket_date`, userID)
+	rows, err := s.read().QueryContext(ctx, `SELECT bucket_date, SUM(points)::float8 FROM town_spend_daily WHERE user_id = $1 GROUP BY bucket_date ORDER BY bucket_date`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +557,7 @@ type RegionTown struct {
 
 // RegionTowns are every live customer's town.
 func (s Store) RegionTowns(ctx context.Context) ([]RegionTown, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT t.user_id, t.public_id::text, t.seed, t.name, t.tier, t.condition, t.kept_homes, t.region_x, t.region_y, t.summary, t.save_gz IS NOT NULL,
+	rows, err := s.read().QueryContext(ctx, `SELECT t.user_id, t.public_id::text, t.seed, t.name, t.tier, t.condition, t.kept_homes, t.region_x, t.region_y, t.summary, t.save_gz IS NOT NULL,
 		t.disaster_at
 		FROM towns t JOIN users u ON u.id = t.user_id AND u.deleted_at IS NULL AND u.role <> 'admin' ORDER BY t.user_id`)
 	if err != nil {
@@ -586,7 +622,7 @@ func (s Store) AddAid(ctx context.Context, userID int64, at time.Time, points, l
 
 // Aid is the grain neighbours have sent a town, by day, oldest first.
 func (s Store) Aid(ctx context.Context, userID int64) ([]DayAid, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT bucket_date, aid_points::float8 FROM town_aid_daily WHERE user_id = $1 ORDER BY bucket_date`, userID)
+	rows, err := s.read().QueryContext(ctx, `SELECT bucket_date, aid_points::float8 FROM town_aid_daily WHERE user_id = $1 ORDER BY bucket_date`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -641,7 +677,7 @@ func (s Store) Picture(ctx context.Context, userID int64) ([]byte, string, time.
 	var picture []byte
 	var kind sql.NullString
 	var at sql.NullTime
-	err := s.DB.QueryRowContext(ctx, `SELECT picture, picture_type, picture_at FROM towns WHERE user_id = $1`, userID).Scan(&picture, &kind, &at)
+	err := s.read().QueryRowContext(ctx, `SELECT picture, picture_type, picture_at FROM towns WHERE user_id = $1`, userID).Scan(&picture, &kind, &at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, "", time.Time{}, nil
 	}
@@ -667,7 +703,7 @@ func (s Store) TryLock(ctx context.Context) (func(), bool, error) {
 
 // RegionNews are the latest dealings between neighbours, by town names only.
 func (s Store) RegionNews(ctx context.Context, limit int) ([]RegionNews, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT e.at, e.kind, e.data, t.name, t.public_id::text FROM town_events e
+	rows, err := s.read().QueryContext(ctx, `SELECT e.at, e.kind, e.data, t.name, t.public_id::text FROM town_events e
 		JOIN towns t ON t.user_id = e.user_id
 		JOIN users u ON u.id = e.user_id AND u.deleted_at IS NULL AND u.role <> 'admin'
 		WHERE e.kind IN ('aidSent', 'tradeSent', 'reliefSent') OR (e.kind = 'barter' AND (e.data->>'initiator')::boolean)
@@ -730,7 +766,7 @@ func pairOf(a, b int64) (int64, int64) {
 
 // Relations are every pair's relation, by the pair (lower user id first).
 func (s Store) Relations(ctx context.Context) (map[[2]int64]Relation, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT a_user, b_user, score, deals, updated_at FROM town_relations`)
+	rows, err := s.read().QueryContext(ctx, `SELECT a_user, b_user, score, deals, updated_at FROM town_relations`)
 	if err != nil {
 		return nil, err
 	}
