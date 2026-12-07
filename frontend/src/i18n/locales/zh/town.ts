@@ -1,4 +1,15 @@
 export default {
+  prosperity: {
+    title: '建设实绩', stages: { starting: '起步建设', growing: '建设发展中', established: '建设成势', prosperous: '生产兴旺' },
+    contribution: '近30天有效用量贡献', continuity: '近12周持续投入', facilities: '持续投入等级',
+    production: '可运转生产设施', verifying: '正在核验',
+    points: '{count} {unit}', weeks: '{count} 个有效投入周', level: '{count} 级',
+    explain: '有效用量决定规模。持续投入解锁额外水利、电力和工业设施；签到赠分不计入持续投入，已挣得的设施等级保留。',
+    requirements: '怎样才算兴旺',
+    rule: '近30天有效贡献至少 {amount} {unit}，近12周至少 {weeks} 个有效投入周，投入历史满{tenure}天；每周有效贡献达{weekly}工分才计一周。实际建成至少{homes}户、{residents}人口、{workplaces}处可运转的生产设施，水利4级、电力2级、工业1级，且供给正常、施工完成。',
+    checks: { volume: '近期有效用量', continuity: '持续投入历史', construction: '实际住房与人口', production: '可运转的生产设施', infrastructure: '水利、电力与工业', supply: '基本供给' },
+    met: '已达到', pending: '待发展', upgrading: '已获得的额外设施正在安排施工。',
+  },
   oversight: {
     title: '县域建设总览', description: '查看各位用户的小镇与实际建设进展。', refresh: '刷新', customers: '用户小镇', search: '搜索镇名或邮箱', disabled: '小镇尚未开放。', empty: '没有匹配的用户。', unfounded: '尚未建镇', homes: '{count} 户住宅', homesLabel: '住宅', buildings: '公共建筑', state: '现状', previous: '上一页', next: '下一页', select: '选择一位用户，查看其小镇。', readOnly: '此处仅作查看，不会创建或改动用户的小镇。', failed: '暂时无法加载小镇，请重试。'
   },
@@ -53,7 +64,7 @@ export default {
   },
   status: {
     founding: '建镇中',
-    thriving: '兴旺',
+    thriving: '运转正常',
     recovering: '重建中',
     hungry: '缺粮',
     // Not 饥荒: beside 工分 and the commune-era halls it would point at the Great Famine; 断粮 is what the state means.

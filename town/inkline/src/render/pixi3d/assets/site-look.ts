@@ -39,9 +39,9 @@ const quarter = (x: number | undefined) => Math.round(Math.max(0, Math.min(1, Nu
 
 /** A look at the levels the renderer draws (quarters), or null when it changes nothing. */
 export function quantised(look: SiteLook | null | undefined): SiteLook | null {
-  if (!look) return null
+  if (!look || !["working", "idle", "stopped", "repair"].includes(look.state)) return null
   const q: SiteLook = { state: look.state, water: quarter(look.water), wet: quarter(look.wet), snow: quarter(look.snow), pumping: !!look.pumping, repair: quarter(look.repair) }
-  const plain = (q.state === "working" || q.state === "unknown") && !q.water && !q.wet && !q.snow && !q.pumping
+  const plain = q.state === "working" && !q.water && !q.wet && !q.snow && !q.pumping
   return plain ? null : q
 }
 

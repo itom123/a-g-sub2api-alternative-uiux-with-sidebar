@@ -4,8 +4,12 @@ Owner steering, 7 December 2026: drop the ASCII treatment, redesign the architec
 style (cozy pixel art was chosen), and start from a couple of hundred references to actual
 historical buildings of the period so towns stop looking boring and uniform.
 
-This file is the reference library the town's building families are derived from. It lists real,
-named sites with the dates and places their official listings give, then the physical features of
+This file is a research index for the town's building families. Its catalogue was assembled from
+secondary transcriptions of heritage lists, with only the first architectural-heritage batch
+cross-checked against the article below. It is not evidence that 230 original buildings, photographs
+or primary listings have each been independently reviewed. Verify a site's primary record and
+dated physical evidence before claiming a historically accurate reconstruction. It lists
+named sites with reported dates and places, then the physical features of
 the vernacular and industrial types that those listings rarely describe. The town's models are
 original AG pixel art: stylized readings of these types, not reconstructions of any one building,
 and no claim is made that the game represents historical outcomes.
@@ -15,6 +19,23 @@ added. Dates are as the source gives them. "Summary" marks rows a reader took fr
 rather than verbatim text; verify those before citing them elsewhere.
 
 ## Sources read
+
+Parent integration review, 7 December 2026: the primary seventh-batch catalogue is available at
+<https://www.gov.cn/guoqing/2014-07/21/dqpqgzdwwbhdwmd.pdf>; the Ministry of Culture's notice is at
+<https://zwgk.mct.gov.cn/zfxxgkml/qt/202012/t20201206_918449.html>.
+These provide a primary verification route; adding their URLs does not mean every row below has
+already been compared against the original. The owner's pixel-art reference was directly supplied
+as <https://80.lv/articles/pixel-art-city-building-simulator-that-combines-retro-modern-day-features>
+(Metropolis 1998). It guides readability and atmosphere, not Chinese historical evidence.
+
+Proportion sources: the child's CNS-82 URL
+<https://archive.unu.edu/unupress/food2/UID10E/uid10e16.htm> was unavailable to the parent's fetch.
+Keep the figures' 1.64/1.53 m as drawing targets rather than claiming a verified period-wide mean.
+Six heads, a 3 m storey and 2.25 m doors are coherent scene choices, not universal industry or
+period building standards. The cited FAO `i2686e` document is a 2012 phenotypic measurement guide,
+not the claimed sheep breed-size table. FAO's actual breed reference
+<https://www.fao.org/4/u4900t/u4900T07.htm> can inform sheep variation; exact breed/sex/age rows must
+be distinguished before asserting a numerical breed standard.
 
 - S7: State Council notice, 7th batch of national key heritage sites (2013), section 近现代重要史迹及代表性建筑:
   <https://zh.wikisource.org/wiki/国务院关于核定并公布第七批全国重点文物保护单位的通知>
@@ -166,7 +187,8 @@ the town's earned development, so a heavier user's town moves through the later 
   houses → white-walled red-tile rows (after 曹杨新村) → Soviet-style brick blocks (after 涧西, 团结里, 八街坊) →
   corridor slabs (筒子楼) → late slab blocks (after 前三门).
 - Grain: cylindrical granaries with six-sided grey tile caps in staggered rows (after 王店); long barns.
-- Offices and halls: symmetric brigade/commune offices with a red star over the door (after 大寨/卫星 commune
+- Offices and halls: symmetric brigade/commune offices with plain entrances or clocks, without stars,
+  flags, slogans or wall writing as the owner requested (inspired by 大寨/卫星 commune
   sites, 滑县 and 固镇 county compounds); gable-fronted assembly halls (after 西安市委礼堂, 洪山礼堂, 佛山人民礼堂);
   colonnaded halls and exhibition halls with a spire at city scale (after 重庆人民大礼堂, 四川/浙江展览馆).
 - Work: backyard furnaces (after 五更寮) and kilns (after 醴陵群力瓷厂) in a village; sawtooth and gable

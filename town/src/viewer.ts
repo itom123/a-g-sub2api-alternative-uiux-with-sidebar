@@ -156,6 +156,7 @@ const waterHints = (file: SaveFile) => {
   townHints.waterworks = file.agDevelopment?.waterworks ?? ((fate?.rank ?? 0) > 0 ? 1 : 0)
   townHints.power = file.agDevelopment?.power ?? ((fate?.rank ?? 0) > 1 ? 1 : 0)
   townHints.industry = file.agDevelopment?.industry ?? 0
+  townHints.commitment = file.agDevelopment?.commitment ?? 0
 }
 
 /**
@@ -430,7 +431,7 @@ export interface TownViewer {
 }
 
 interface SaveFile {
-  readonly agDevelopment?: { readonly points: number; readonly waterworks: number; readonly power: number; readonly industry: number; readonly protection: number }
+  readonly agDevelopment?: { readonly points: number; readonly waterworks: number; readonly power: number; readonly industry: number; readonly protection: number; readonly commitment?: number }
   readonly format: string
   readonly version: number
   readonly world: { readonly entities: ReadonlyArray<{ readonly components: Record<string, unknown> }> }

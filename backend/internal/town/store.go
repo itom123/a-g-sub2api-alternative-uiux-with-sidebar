@@ -200,6 +200,31 @@ func (s Store) Days(ctx context.Context, userID int64) ([]DayUse, error) {
 	return out, rows.Err()
 }
 
+// DaysMany supplies one authorized admin page without one query per customer.
+func (s Store) DaysMany(ctx context.Context, ids []int64) (map[int64][]DayUse, error) {
+	out := map[int64][]DayUse{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT user_id, bucket_date, requests::float8, actual_cost_cny::float8, input_tokens::float8, output_tokens::float8,
+		cache_creation_tokens::float8, cache_read_tokens::float8 FROM town_usage_daily WHERE user_id=ANY($1) ORDER BY user_id,bucket_date`, pq.Array(ids))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var id int64
+		var d time.Time
+		var day DayUse
+		if err := rows.Scan(&id, &d, &day.Requests, &day.CNY, &day.InputTokens, &day.OutputTokens, &day.CacheWriteTokens, &day.CacheReadTokens); err != nil {
+			return nil, err
+		}
+		day.Date = time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, shanghai)
+		out[id] = append(out[id], day)
+	}
+	return out, rows.Err()
+}
+
 const townColumns = `user_id, public_id::text, seed, stem, name, tier, condition, points, growth_minutes, rebuild_minutes, kept_homes, hungry, council_at,
 	repair_minutes, weather_day, disaster_at, official, official_term, pending_goods, summary, save_gz, engine_version, version, caught_up, region_x, region_y, picture_at, advanced_at, updated_at`
 

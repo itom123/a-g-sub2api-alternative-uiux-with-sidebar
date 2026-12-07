@@ -142,7 +142,7 @@ const extent = (a: InkAsset) => {
   return { long: (u1 - u0) / C, wide: (v1 - v0) / C, low: z0 / Z, high: z1 / Z }
 }
 
-test("people stand at the period's measured height in a six-head canon, against a door and a storey", () => {
+test("people keep the chosen adult scale, six-head proportions and door/storey clearances", () => {
   for (const [long, stature] of [[false, MAN], [true, WOMAN]] as const) {
     const d = new Drawing("p", "p", "")
     const rig = person(d, 0, 0, { coat: palette.workBlue, hat: "none", long }, 0, "swing")
@@ -202,6 +202,10 @@ test("a site is drawn in the state the server reports, and as always when it rep
   assert.equal(quantised(dry), null)
   assert.equal(sitedAsset(home, null, 0.46, 0.34, 28), home)
   assert.equal(weathered(home, { ...dry, state: "unknown" }), home, "an unknown state is never drawn as a guess")
+  const unknown: SiteLook = { state: "unknown", water: 1, wet: 1, snow: 1, pumping: true }
+  assert.equal(lookKey(unknown), "", "unverified levels cannot select a flooded or snowy model")
+  assert.equal(weathered(home, unknown), home)
+  assert.equal(sitedAsset(home, unknown, 0.46, 0.34, 28), home)
   // Snow whitens what faces the sky, and only that; wet darkens; a walker's sentinel colours stay exact.
   const snowy = weathered(home, { ...dry, snow: 1 }), wet = weathered(home, { ...dry, wet: 1 })
   const light = (c: number) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)

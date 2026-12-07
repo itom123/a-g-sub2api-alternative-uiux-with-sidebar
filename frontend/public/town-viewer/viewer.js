@@ -26644,13 +26644,13 @@ function wB(e) {
 	return _W(e);
 }
 // inkline/src/i18n/en/grammar.ts
-var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "conjunction" }), DB = new Intl.ListFormat("en", { type: "disjunction" }), OB = new Intl.NumberFormat("en"), V = (e, t = `${e}s`) => ({
+var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "conjunction" }), DB = new Intl.ListFormat("en", { type: "disjunction" }), OB = new Intl.NumberFormat("en"), kB = (e, t = `${e}s`) => ({
 	one: e,
 	other: t
-}), kB = (e) => ({
+}), AB = (e) => ({
 	one: e,
 	other: e
-}), AB = (e, t) => TB.select(e) === "one" ? t.one : t.other, jB = (e, t) => `${e} ${AB(e, t)}`, MB = (e, t) => `${e <= 10 ? [
+}), jB = (e, t) => TB.select(e) === "one" ? t.one : t.other, MB = (e, t) => `${e} ${jB(e, t)}`, NB = (e, t) => `${e <= 10 ? [
 	"no",
 	"one",
 	"two",
@@ -26662,7 +26662,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	"eight",
 	"nine",
 	"ten"
-][e] : e} ${AB(e, t)}`, NB = (e) => `${/^[aeiou]/i.test(e) ? "an" : "a"} ${e}`, PB = (e) => e.charAt(0).toLocaleUpperCase("en") + e.slice(1), FB = (e) => EB.format(e), IB = (e) => DB.format(e), LB = (e) => OB.format(e), RB = (e) => `${e > 0 ? "+" : e < 0 ? "−" : ""}${Math.abs(e)}`, H = (e, t) => dr(e, t), zB = (e, t) => rr(e, t), BB = Gn, VB = hr, HB = An("tap", "click"), UB = An("Tap", "Click"), WB = {
+][e] : e} ${jB(e, t)}`, PB = (e) => `${/^[aeiou]/i.test(e) ? "an" : "a"} ${e}`, FB = (e) => e.charAt(0).toLocaleUpperCase("en") + e.slice(1), IB = (e) => EB.format(e), LB = (e) => DB.format(e), RB = (e) => OB.format(e), zB = (e) => `${e > 0 ? "+" : e < 0 ? "−" : ""}${Math.abs(e)}`, V = (e, t) => dr(e, t), BB = (e, t) => rr(e, t), VB = Gn, HB = hr, UB = An("tap", "click"), WB = An("Tap", "Click"), GB = {
 	chapters: {
 		founding: "Founding",
 		standing: "Keeping it standing",
@@ -26671,83 +26671,83 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	},
 	steps: {
 		homes: {
-			action: `Pick ${BB("homes")} and drag along the grey road around the town hall${An(", then tap Build", "")}.`,
+			action: `Pick ${VB("homes")} and drag along the grey road around the town hall${An(", then tap Build", "")}.`,
 			why: "Settlers move into homes that touch a road, and every home pays taxes: the town's income.",
 			goal: "a home stands"
 		},
 		road: {
-			action: `Pick ${BB("road")} and drag a road from the town hall's road towards the water.`,
-			why: `Every building needs a road touching the middle of one of its sides, or nobody can reach it. The ${H("fishery")} comes next, and it needs water nearby.`,
+			action: `Pick ${VB("road")} and drag a road from the town hall's road towards the water.`,
+			why: `Every building needs a road touching the middle of one of its sides, or nobody can reach it. The ${V("fishery")} comes next, and it needs water nearby.`,
 			goal: "a road comes within two cells of water"
 		},
 		fishery: {
-			action: `${UB} ${H("fishery")}, then place it on that road, with water no more than two cells away.`,
-			why: `Settlers eat ${zB("fish")}. The town starts with a little, and ${zB("fish")} rots in store.`,
-			goal: `a ${H("fishery")} stands`
+			action: `${WB} ${V("fishery")}, then place it on that road, with water no more than two cells away.`,
+			why: `Settlers eat ${BB("fish")}. The town starts with a little, and ${BB("fish")} rots in store.`,
+			goal: `a ${V("fishery")} stands`
 		},
 		look: {
-			action: `Pick ${BB("select")} and ${HB} the ${H("fishery")} to open its panel.`,
+			action: `Pick ${VB("select")} and ${UB} the ${V("fishery")} to open its panel.`,
 			why: "A building needs workers from homes within 15 road cells; its panel says how many it has, and what holds it back. The jobs counter at the top adds them all up.",
 			goal: "you open a building's panel"
 		},
 		lumberjack: {
-			action: `Build a ${H("lumberjack")} on a road beside the trees.`,
-			why: `${zB("planks", "Planks")} are running low, and every home and building costs some. ${zB("wood", "Wood")} is where ${zB("planks")} start.`,
-			goal: `a ${H("lumberjack")} stands`
+			action: `Build a ${V("lumberjack")} on a road beside the trees.`,
+			why: `${BB("planks", "Planks")} are running low, and every home and building costs some. ${BB("wood", "Wood")} is where ${BB("planks")} start.`,
+			goal: `a ${V("lumberjack")} stands`
 		},
 		sawmill: {
-			action: `Build a ${H("sawmill")} on a road near the ${H("lumberjack")}.`,
-			why: `Goods come in chains: the ${H("lumberjack")} fells ${zB("wood")}, and the ${H("sawmill")} saws it into ${zB("planks")}. Carriers walk the goods between them along the roads.`,
-			goal: `a ${H("sawmill")} stands`
+			action: `Build a ${V("sawmill")} on a road near the ${V("lumberjack")}.`,
+			why: `Goods come in chains: the ${V("lumberjack")} fells ${BB("wood")}, and the ${V("sawmill")} saws it into ${BB("planks")}. Carriers walk the goods between them along the roads.`,
+			goal: `a ${V("sawmill")} stands`
 		},
 		term: {
-			action: `Open the ${BB("town")} panel and read the goals at its top.`,
-			why: `Meeting them raises the town from hamlet to village, town, and city, each with a reward from the crown. ${BB("pause")} stops the clock whenever you need to think.`,
+			action: `Open the ${VB("town")} panel and read the goals at its top.`,
+			why: `Meeting them raises the town from hamlet to village, town, and city, each with a reward from the crown. ${VB("pause")} stops the clock whenever you need to think.`,
 			goal: "you open the town panel"
 		},
 		grow: {
 			action: "Lay more roads and homes until ten homes stand.",
-			why: `More people pay more taxes, and unlock new buildings in ${BB("build")}. The guide asks for a building only once the town needs it.`,
+			why: `More people pay more taxes, and unlock new buildings in ${VB("build")}. The guide asks for a building only once the town needs it.`,
 			goal: "10 homes stand"
 		},
 		quarry: {
-			action: `Build a ${H("quarry")} on a road beside the pale rocks.`,
-			why: `${zB("stone", "Stone")} is running low, and the workshops citizens need cost some. The dark rocks are ${zB("ore")}, for later.`,
-			goal: `a ${H("quarry")} stands`
+			action: `Build a ${V("quarry")} on a road beside the pale rocks.`,
+			why: `${BB("stone", "Stone")} is running low, and the workshops citizens need cost some. The dark rocks are ${BB("ore")}, for later.`,
+			goal: `a ${V("quarry")} stands`
 		},
 		cloth: {
-			action: `Build a ${H("sheep")} and a ${H("weaver")}, on roads near each other.`,
-			why: `A home becomes a citizens' home with ${zB("bread")}, ${zB("cloth")}, and faith. The ${H("sheep")} shears ${zB("wool")}, and the ${H("weaver")} weaves it into ${zB("cloth")}.`,
-			goal: `a ${H("sheep")} and a ${H("weaver")} stand`
+			action: `Build a ${V("sheep")} and a ${V("weaver")}, on roads near each other.`,
+			why: `A home becomes a citizens' home with ${BB("bread")}, ${BB("cloth")}, and faith. The ${V("sheep")} shears ${BB("wool")}, and the ${V("weaver")} weaves it into ${BB("cloth")}.`,
+			goal: `a ${V("sheep")} and a ${V("weaver")} stand`
 		},
 		chapel: {
-			action: `Build a ${H("chapel")} on a road among the homes.`,
-			why: `Faith is the second need. The ${H("chapel")}'s walker brings it to the homes it passes, and the ${H("chapel")} makes its street nicer to live on.`,
-			goal: `a ${H("chapel")} stands`
+			action: `Build a ${V("chapel")} on a road among the homes.`,
+			why: `Faith is the second need. The ${V("chapel")}'s walker brings it to the homes it passes, and the ${V("chapel")} makes its street nicer to live on.`,
+			goal: `a ${V("chapel")} stands`
 		},
 		wheat: {
-			action: `Build a ${H("farm")} and a ${H("mill")}.`,
-			why: `${zB("bread", "Bread")} is the third need, and the longest chain: the ${H("farm")} grows ${zB("wheat")}, and the ${H("mill")} grinds it into ${zB("flour")}.`,
-			goal: `a ${H("farm")} and a ${H("mill")} stand`
+			action: `Build a ${V("farm")} and a ${V("mill")}.`,
+			why: `${BB("bread", "Bread")} is the third need, and the longest chain: the ${V("farm")} grows ${BB("wheat")}, and the ${V("mill")} grinds it into ${BB("flour")}.`,
+			goal: `a ${V("farm")} and a ${V("mill")} stand`
 		},
 		bakery: {
-			action: `Build a ${H("bakery")} near the ${H("mill")}.`,
-			why: `It bakes the ${H("mill")}'s ${zB("flour")} into ${zB("bread")}. Even a settlers' cottage with ${zB("bread")} on the table pays half again.`,
-			goal: `a ${H("bakery")} stands`
+			action: `Build a ${V("bakery")} near the ${V("mill")}.`,
+			why: `It bakes the ${V("mill")}'s ${BB("flour")} into ${BB("bread")}. Even a settlers' cottage with ${BB("bread")} on the table pays half again.`,
+			goal: `a ${V("bakery")} stands`
 		},
 		citizens: {
-			action: `Pick ${BB("select")} and ${HB} a home to see what it still lacks to hold citizens.`,
-			why: `With ${zB("bread")}, ${zB("cloth")}, faith, and a street of desirability 5, a home rises once the store pays its ${zB("planks")} and ${zB("stone")}. Its panel lists what is missing.`,
+			action: `Pick ${VB("select")} and ${UB} a home to see what it still lacks to hold citizens.`,
+			why: `With ${BB("bread")}, ${BB("cloth")}, faith, and a street of desirability 5, a home rises once the store pays its ${BB("planks")} and ${BB("stone")}. Its panel lists what is missing.`,
 			goal: "the first home holds citizens"
 		},
 		goals: {
-			action: `Open the ${BB("town")} panel to see how close the goals are.`,
+			action: `Open the ${VB("town")} panel to see how close the goals are.`,
 			why: "The first citizens have moved in, and each rank asks for a bigger share of them.",
 			goal: "you open the town panel"
 		},
 		ranks: {
-			action: `Meet every goal in the ${BB("town")} panel to raise the town's rank.`,
-			why: `Hold them for two minutes and the town rises, up to a city. The town rank opens upgrades for the ${H("market")} and the ${H("chapel")}. The guide speaks up when something needs you.`,
+			action: `Meet every goal in the ${VB("town")} panel to raise the town's rank.`,
+			why: `Hold them for two minutes and the town rises, up to a city. The town rank opens upgrades for the ${V("market")} and the ${V("chapel")}. The guide speaks up when something needs you.`,
 			goal: "the town is a city"
 		},
 		crown: {
@@ -26756,165 +26756,165 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			goal: "the goods are sent"
 		},
 		winter: {
-			action: `Build a ${H("granary")} or a ${H("smokehouse")} before winter comes.`,
-			why: `In winter fishing slows, homes eat more, and ${zB("fish")} rots in store. A ${H("granary")} keeps it five times as long, and ${zB("smoked")} keeps all winter.`,
-			goal: `a ${H("granary")} or a ${H("smokehouse")} stands`
+			action: `Build a ${V("granary")} or a ${V("smokehouse")} before winter comes.`,
+			why: `In winter fishing slows, homes eat more, and ${BB("fish")} rots in store. A ${V("granary")} keeps it five times as long, and ${BB("smoked")} keeps all winter.`,
+			goal: `a ${V("granary")} or a ${V("smokehouse")} stands`
 		},
 		tools: {
-			action: `In the ${BB("town")} panel, under goods and trade, set ${zB("tools")} to buy.`,
-			why: `Workshops use up ${zB("tools")}, and only a ${H("smithy")} makes new ones, which opens at 10 citizens.`,
-			goal: `the town buys ${zB("tools")}, or a ${H("smithy")} stands`
+			action: `In the ${VB("town")} panel, under goods and trade, set ${BB("tools")} to buy.`,
+			why: `Workshops use up ${BB("tools")}, and only a ${V("smithy")} makes new ones, which opens at 10 citizens.`,
+			goal: `the town buys ${BB("tools")}, or a ${V("smithy")} stands`
 		},
 		forester: {
-			action: `Build a ${H("forester")} next to the ${H("lumberjack")}.`,
-			why: `The ${H("lumberjack")} is running out of trees, and a ${H("forester")} plants new ones for it.`,
-			goal: `a ${H("forester")} stands`
+			action: `Build a ${V("forester")} next to the ${V("lumberjack")}.`,
+			why: `The ${V("lumberjack")} is running out of trees, and a ${V("forester")} plants new ones for it.`,
+			goal: `a ${V("forester")} stands`
 		},
 		firewatch: {
-			action: `Build a ${H("firewatch")} on a road among the homes.`,
-			why: `Wooden cottages catch fire, and a fire spreads to the neighbours. Its watchman keeps the risk down, and its firefighters put fires out. ${VB("fire")} shows the risk.`,
-			goal: `a ${H("firewatch")} stands`
+			action: `Build a ${V("firewatch")} on a road among the homes.`,
+			why: `Wooden cottages catch fire, and a fire spreads to the neighbours. Its watchman keeps the risk down, and its firefighters put fires out. ${HB("fire")} shows the risk.`,
+			goal: `a ${V("firewatch")} stands`
 		},
 		builder: {
-			action: `Build a ${H("builder")} near the worn buildings.`,
-			why: `A run-down building works at half pace and can fall down. Its builder mends what it passes, with ${zB("planks")} and ${zB("stone")}. ${VB("condition")} shows their state.`,
-			goal: `a ${H("builder")} stands`
+			action: `Build a ${V("builder")} near the worn buildings.`,
+			why: `A run-down building works at half pace and can fall down. Its builder mends what it passes, with ${BB("planks")} and ${BB("stone")}. ${HB("condition")} shows their state.`,
+			goal: `a ${V("builder")} stands`
 		},
 		market: {
-			action: `Build a ${H("market")} among the homes furthest from the town hall.`,
-			why: `Some homes are beyond the town hall's walker, which only reaches 20 road cells, and get no food. A ${H("market")}'s walker carries it further.`,
-			goal: `a ${H("market")} stands`
+			action: `Build a ${V("market")} among the homes furthest from the town hall.`,
+			why: `Some homes are beyond the town hall's walker, which only reaches 20 road cells, and get no food. A ${V("market")}'s walker carries it further.`,
+			goal: `a ${V("market")} stands`
 		},
 		markethall: {
-			action: `${UB} the ${H("market")} (the gold arrow over it) and begin its ${H("market", "market hall")} from its panel.`,
-			why: `Some homes are beyond every food walker. A ${H("market", "market hall")}'s walker goes further and more often, without a second ${H("market")}'s upkeep.`,
-			goal: `a ${H("market", "market hall")} stands`
+			action: `${WB} the ${V("market")} (the gold arrow over it) and begin its ${V("market", "market hall")} from its panel.`,
+			why: `Some homes are beyond every food walker. A ${V("market", "market hall")}'s walker goes further and more often, without a second ${V("market")}'s upkeep.`,
+			goal: `a ${V("market", "market hall")} stands`
 		},
 		street: {
-			action: `Raise this home's street to desirability 5: add a ${H("chapel")}, a ${H("market")}, or a park nearby, and keep workshops away.`,
-			why: `It has ${zB("bread")}, ${zB("cloth")}, and faith, but citizens only live on a decent street. ${VB("appeal")} shows desirability.`,
+			action: `Raise this home's street to desirability 5: add a ${V("chapel")}, a ${V("market")}, or a park nearby, and keep workshops away.`,
+			why: `It has ${BB("bread")}, ${BB("cloth")}, and faith, but citizens only live on a decent street. ${HB("appeal")} shows desirability.`,
 			goal: "a home on a fine street holds citizens"
 		},
 		carpenter: {
-			action: `Build a ${H("carpenter")}: it makes ${zB("furniture")} from ${zB("planks")}.`,
-			why: `Burghers live in townhouses, and a townhouse wants ${zB("furniture")}: two pieces to rise to one, and a fresh piece from the ${H("market")} now and then to stay one. Townhouses pay the most and hold the most people.`,
-			goal: `a ${H("carpenter")} stands`
+			action: `Build a ${V("carpenter")}: it makes ${BB("furniture")} from ${BB("planks")}.`,
+			why: `Burghers live in townhouses, and a townhouse wants ${BB("furniture")}: two pieces to rise to one, and a fresh piece from the ${V("market")} now and then to stay one. Townhouses pay the most and hold the most people.`,
+			goal: `a ${V("carpenter")} stands`
 		},
 		healer: {
-			action: `Build a ${H("healer")} on a road among the homes.`,
-			why: `Sickness is spreading, and a sick home holds half as many people. The ${H("healer")}'s physician calls on homes and cures them. ${VB("health")} shows the risk.`,
-			goal: `a ${H("healer")} stands`
+			action: `Build a ${V("healer")} on a road among the homes.`,
+			why: `Sickness is spreading, and a sick home holds half as many people. The ${V("healer")}'s physician calls on homes and cures them. ${HB("health")} shows the risk.`,
+			goal: `a ${V("healer")} stands`
 		},
 		watchhouse: {
-			action: `Build a ${H("watchhouse")} on a road among the homes.`,
-			why: `Poor streets, half-empty homes, and low approval breed thieves. Its constable walks the streets and keeps order. ${VB("order")} shows the risk.`,
-			goal: `a ${H("watchhouse")} stands`
+			action: `Build a ${V("watchhouse")} on a road among the homes.`,
+			why: `Poor streets, half-empty homes, and low approval breed thieves. Its constable walks the streets and keeps order. ${HB("order")} shows the risk.`,
+			goal: `a ${V("watchhouse")} stands`
 		},
 		trade: {
-			action: `In the ${BB("town")} panel, under goods and trade, sell a good that piles up, or buy one that runs short.`,
+			action: `In the ${VB("town")} panel, under goods and trade, sell a good that piles up, or buy one that runs short.`,
 			why: "The town trades nothing until you tell it to, and spare goods are coins waiting to be made.",
 			goal: "the town sells or buys something"
 		},
 		taxes: {
-			action: `Raise taxes a little in the ${BB("town")} panel.`,
+			action: `Raise taxes a little in the ${VB("town")} panel.`,
 			why: "The town is content but losing coins, and approval can carry higher taxes. Above 125% leaves a grudge that lasts.",
 			goal: "a tax rate is changed"
 		},
 		smithy: {
-			action: `Build a ${H("mine")} beside the dark, rust-veined rocks, and a ${H("smithy")}.`,
-			why: `${zB("tools", "Tools")} are running low, and every workshop uses them up. The ${H("mine")} digs ${zB("ore")}, and the ${H("smithy")} forges it into ${zB("tools")}.`,
-			goal: `a ${H("mine")} and a ${H("smithy")} stand`
+			action: `Build a ${V("mine")} beside the dark, rust-veined rocks, and a ${V("smithy")}.`,
+			why: `${BB("tools", "Tools")} are running low, and every workshop uses them up. The ${V("mine")} digs ${BB("ore")}, and the ${V("smithy")} forges it into ${BB("tools")}.`,
+			goal: `a ${V("mine")} and a ${V("smithy")} stand`
 		}
 	},
 	waiting: {
-		homesNoPlanks: () => `The homes wait for ${zB("planks")}, and the store has none.`,
-		homesRising: () => `Builders are carrying ${zB("planks")} from the store to the new homes, and settlers move in once one stands. ${BB("speed")} makes time run faster.`,
-		siteNoPlanks: () => `The store has no ${zB("planks")} left, so the site waits: sell something in the ${BB("town")} panel, or buy ${zB("planks")} there.`,
-		siteRising: () => `It is a building site for now: carriers bring its ${zB("planks")} and ${zB("stone")} from the store, then builders put it up. ${BB("speed")} makes time run faster.`,
+		homesNoPlanks: () => `The homes wait for ${BB("planks")}, and the store has none.`,
+		homesRising: () => `Builders are carrying ${BB("planks")} from the store to the new homes, and settlers move in once one stands. ${VB("speed")} makes time run faster.`,
+		siteNoPlanks: () => `The store has no ${BB("planks")} left, so the site waits: sell something in the ${VB("town")} panel, or buy ${BB("planks")} there.`,
+		siteRising: () => `It is a building site for now: carriers bring its ${BB("planks")} and ${BB("stone")} from the store, then builders put it up. ${VB("speed")} makes time run faster.`,
 		homesLaid: () => "Ten homes are laid: builders are putting them up."
 	},
 	locked: {
-		residents: (e) => `The ${H(e.kind)} opens at ${e.needs} residents (${e.now} now): lay more ${BB("homes")} and keep them fed.`,
-		citizens: (e) => `The ${H(e.kind)} opens at ${e.needs} citizens (${e.now} now).`,
-		coins: (e) => `Save up: the ${H(e.kind)} costs ${e.cost} coins (${e.now} now). Homes pay taxes every minute.`
+		residents: (e) => `The ${V(e.kind)} opens at ${e.needs} residents (${e.now} now): lay more ${VB("homes")} and keep them fed.`,
+		citizens: (e) => `The ${V(e.kind)} opens at ${e.needs} citizens (${e.now} now).`,
+		coins: (e) => `Save up: the ${V(e.kind)} costs ${e.cost} coins (${e.now} now). Homes pay taxes every minute.`
 	},
 	upcoming: {
-		lumberjack: (e) => `Next: a ${H("lumberjack")} and a ${H("sawmill")}, once ${zB("planks")} fall below ${e.below} (${e.now} now).`,
-		sawmill: (e) => `Next: a ${H("sawmill")}, once ${zB("planks")} fall below ${e.below} (${e.now} now).`,
-		quarry: (e) => `Next: a ${H("quarry")}, once ${zB("stone")} falls below ${e.below} (${e.now} now).`
+		lumberjack: (e) => `Next: a ${V("lumberjack")} and a ${V("sawmill")}, once ${BB("planks")} fall below ${e.below} (${e.now} now).`,
+		sawmill: (e) => `Next: a ${V("sawmill")}, once ${BB("planks")} fall below ${e.below} (${e.now} now).`,
+		quarry: (e) => `Next: a ${V("quarry")}, once ${BB("stone")} falls below ${e.below} (${e.now} now).`
 	}
-}, GB = (e, t) => ({
+}, KB = (e, t) => ({
 	noun: e,
 	blurb: t
-}), KB = {
+}), qB = {
 	townhall: [
-		GB(V("town hall"), "the heart of the town: storage, taxes, and a walker with provisions"),
-		GB(V("guildhall"), "the town hall with a clock tower: it holds twice as much, sends more carriers, its walker goes further, and it runs the town for a tenth less"),
-		GB(V("city hall"), "a domed seat of the city: it holds the most, sends the most carriers, walks furthest, and runs the city for a fifth less")
+		KB(kB("town hall"), "the heart of the town: storage, taxes, and a walker with provisions"),
+		KB(kB("guildhall"), "the town hall with a clock tower: it holds twice as much, sends more carriers, its walker goes further, and it runs the town for a tenth less"),
+		KB(kB("city hall"), "a domed seat of the city: it holds the most, sends the most carriers, walks furthest, and runs the city for a fifth less")
 	],
-	warehouse: [GB(V("warehouse"), "stores goods nearer where they are made and used"), GB(V("depot"), "a loading yard and a hoist: it holds more than twice as much, and sends two more carriers")],
-	granary: [GB(V("granary", "granaries"), "stores food, and keeps fish and bread five times as long")],
-	lumberjack: [GB(V("lumberjack"), "fells grown trees nearby for wood")],
-	forester: [GB(V("forester"), "plants trees on free ground nearby")],
-	quarry: [GB(V("quarry", "quarries"), "cuts stone from rocks nearby"), GB(V("masonry", "masonries"), "a derrick and a mason's shed: it goes on cutting worked-out rock at full pace, not a third of it; a dustier neighbour")],
-	mine: [GB(V("mine"), "digs ore from a deposit nearby")],
-	fishery: [GB(V("fishery", "fisheries"), "catches fish; needs its own stretch of water within two cells")],
-	smokehouse: [GB(V("smokehouse"), "smokes fish, which then keeps all winter")],
-	sawmill: [GB(V("sawmill"), "saws wood into planks")],
-	smithy: [GB(V("smithy", "smithies"), "forges ore into tools")],
-	farm: [GB(V("farm"), "sows fields around it and harvests the wheat"), GB(V("estate"), "a barn and a dovecote: a third hand reaps the same fields half again as fast")],
-	mill: [GB(V("mill"), "grinds wheat into flour")],
-	bakery: [GB(V("bakery", "bakeries"), "bakes flour into bread"), GB(kB("ovenworks"), "a second oven and a third baker: bread every four seconds instead of six")],
-	sheep: [GB(V("sheep farm"), "shears sheep for wool")],
-	weaver: [GB(V("weaver"), "weaves wool into cloth")],
-	carpenter: [GB(V("carpenter"), "makes furniture from planks, for the burghers' townhouses")],
-	market: [GB(V("market"), "a walker carries fish, bread, cloth, and furniture to the homes it passes"), GB(V("market hall"), "a covered hall: its walker goes further, more often, and the street around it is finer")],
-	chapel: [GB(V("chapel"), "a walker brings faith to the homes it passes"), GB(V("church", "churches"), "a church with a tower: its priest walks further, more often, and the streets around it are the finest")],
-	firewatch: [GB(V("fire watch", "fire watches"), "a watchman checks homes and workshops along the way for fire; firefighters run to any blaze"), GB(V("fire brigade"), "a bell tower and a pump: its watchman walks further, more often, and four firefighters run instead of two")],
-	healer: [GB(V("healer"), "a physician calls on the homes along the way and cures the sick")],
-	hospital: [GB(V("hospital"), "physicians call more often and walk further")],
-	watchhouse: [GB(V("watch house"), "a constable walks the streets, keeping order in the homes along the way")],
-	builder: [GB(V("builder's yard"), "a builder mends the homes and buildings along the way, with planks and stone")]
-}, qB = (e, t = 0) => {
-	let n = KB[e];
+	warehouse: [KB(kB("warehouse"), "stores goods nearer where they are made and used"), KB(kB("depot"), "a loading yard and a hoist: it holds more than twice as much, and sends two more carriers")],
+	granary: [KB(kB("granary", "granaries"), "stores food, and keeps fish and bread five times as long")],
+	lumberjack: [KB(kB("lumberjack"), "fells grown trees nearby for wood")],
+	forester: [KB(kB("forester"), "plants trees on free ground nearby")],
+	quarry: [KB(kB("quarry", "quarries"), "cuts stone from rocks nearby"), KB(kB("masonry", "masonries"), "a derrick and a mason's shed: it goes on cutting worked-out rock at full pace, not a third of it; a dustier neighbour")],
+	mine: [KB(kB("mine"), "digs ore from a deposit nearby")],
+	fishery: [KB(kB("fishery", "fisheries"), "catches fish; needs its own stretch of water within two cells")],
+	smokehouse: [KB(kB("smokehouse"), "smokes fish, which then keeps all winter")],
+	sawmill: [KB(kB("sawmill"), "saws wood into planks")],
+	smithy: [KB(kB("smithy", "smithies"), "forges ore into tools")],
+	farm: [KB(kB("farm"), "sows fields around it and harvests the wheat"), KB(kB("estate"), "a barn and a dovecote: a third hand reaps the same fields half again as fast")],
+	mill: [KB(kB("mill"), "grinds wheat into flour")],
+	bakery: [KB(kB("bakery", "bakeries"), "bakes flour into bread"), KB(AB("ovenworks"), "a second oven and a third baker: bread every four seconds instead of six")],
+	sheep: [KB(kB("sheep farm"), "shears sheep for wool")],
+	weaver: [KB(kB("weaver"), "weaves wool into cloth")],
+	carpenter: [KB(kB("carpenter"), "makes furniture from planks, for the burghers' townhouses")],
+	market: [KB(kB("market"), "a walker carries fish, bread, cloth, and furniture to the homes it passes"), KB(kB("market hall"), "a covered hall: its walker goes further, more often, and the street around it is finer")],
+	chapel: [KB(kB("chapel"), "a walker brings faith to the homes it passes"), KB(kB("church", "churches"), "a church with a tower: its priest walks further, more often, and the streets around it are the finest")],
+	firewatch: [KB(kB("fire watch", "fire watches"), "a watchman checks homes and workshops along the way for fire; firefighters run to any blaze"), KB(kB("fire brigade"), "a bell tower and a pump: its watchman walks further, more often, and four firefighters run instead of two")],
+	healer: [KB(kB("healer"), "a physician calls on the homes along the way and cures the sick")],
+	hospital: [KB(kB("hospital"), "physicians call more often and walk further")],
+	watchhouse: [KB(kB("watch house"), "a constable walks the streets, keeping order in the homes along the way")],
+	builder: [KB(kB("builder's yard"), "a builder mends the homes and buildings along the way, with planks and stone")]
+}, JB = (e, t = 0) => {
+	let n = qB[e];
 	return n[Math.max(0, Math.min(t, n.length - 1))] ?? n[0];
-}, JB = {
-	wood: kB("wood"),
-	planks: V("plank"),
-	stone: kB("stone"),
-	ore: kB("ore"),
-	tools: V("tool"),
-	fish: kB("fish"),
-	smoked: kB("smoked fish"),
-	wheat: kB("wheat"),
-	flour: kB("flour"),
-	bread: kB("bread"),
-	wool: kB("wool"),
-	cloth: kB("cloth"),
-	furniture: kB("furniture")
 }, YB = {
+	wood: AB("wood"),
+	planks: kB("plank"),
+	stone: AB("stone"),
+	ore: AB("ore"),
+	tools: kB("tool"),
+	fish: AB("fish"),
+	smoked: AB("smoked fish"),
+	wheat: AB("wheat"),
+	flour: AB("flour"),
+	bread: AB("bread"),
+	wool: AB("wool"),
+	cloth: AB("cloth"),
+	furniture: AB("furniture")
+}, XB = {
 	1: {
 		people: "settlers",
-		home: V("settlers' cottage")
+		home: kB("settlers' cottage")
 	},
 	2: {
 		people: "citizens",
-		home: V("citizens' home")
+		home: kB("citizens' home")
 	},
 	3: {
 		people: "burghers",
-		home: V("townhouse")
+		home: kB("townhouse")
 	}
-}, XB = [
-	V("hamlet"),
-	V("village"),
-	V("town"),
-	V("city", "cities")
-], ZB = {
+}, ZB = [
+	kB("hamlet"),
+	kB("village"),
+	kB("town"),
+	kB("city", "cities")
+], QB = {
 	small: "small",
 	medium: "medium",
 	large: "large"
-}, QB = {
+}, $B = {
 	rich: {
 		name: "rich",
 		blurb: "deep forests, plenty of stone and ore, two lakes, a full treasury"
@@ -26927,26 +26927,26 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		name: "harsh",
 		blurb: "thin woods, little stone, one deposit of ore, one lake"
 	}
-}, $B = {
+}, eV = {
 	mild: "mild",
 	normal: "normal",
 	hard: "hard"
-}, eV = {
-	lawn: GB(V("lawn"), "grass to lay a park out on"),
-	flowers: GB(V("flower bed"), "planted borders: prettier than lawn"),
-	path: GB(V("gravel path"), "a walk through the park"),
-	square: GB(V("paved square"), "stone setts, for a statue or a fountain to stand on")
 }, tV = {
-	lamp: GB(V("lamp"), "an iron lamp post along the walk"),
-	fountain: GB(V("fountain"), "a stone basin of fresh water"),
-	statue: GB(V("statue"), "a founder in stone, the pride of the park")
+	lawn: KB(kB("lawn"), "grass to lay a park out on"),
+	flowers: KB(kB("flower bed"), "planted borders: prettier than lawn"),
+	path: KB(kB("gravel path"), "a walk through the park"),
+	square: KB(kB("paved square"), "stone setts, for a statue or a fountain to stand on")
 }, nV = {
+	lamp: KB(kB("lamp"), "an iron lamp post along the walk"),
+	fountain: KB(kB("fountain"), "a stone basin of fresh water"),
+	statue: KB(kB("statue"), "a founder in stone, the pride of the park")
+}, rV = {
 	food: "food",
 	bread: "bread",
 	cloth: "cloth",
 	faith: "faith",
 	furniture: "furniture"
-}, rV = {
+}, iV = {
 	townhall: "Hall",
 	warehouse: "Warehouse",
 	granary: "Granary",
@@ -26971,56 +26971,56 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	watchhouse: "Constable",
 	builder: "Builder",
 	carpenter: "Joiner"
-}, iV = [
+}, aV = [
 	"Lane",
 	"Street",
 	"Row",
 	"Way",
 	"Close",
 	"Walk"
-], aV = (e) => e === null ? "the edge of town" : `${rV[e.kind]} ${e.kind === "townhall" ? "Square" : iV[e.way % iV.length]}`, oV = {
+], oV = (e) => e === null ? "the edge of town" : `${iV[e.kind]} ${e.kind === "townhall" ? "Square" : aV[e.way % aV.length]}`, sV = {
 	kind: {
-		title: (e, t = 0) => PB(qB(e, t).noun.one),
-		name: (e, t = 0) => qB(e, t).noun.one,
-		blurb: (e, t = 0) => qB(e, t).blurb
+		title: (e, t = 0) => FB(JB(e, t).noun.one),
+		name: (e, t = 0) => JB(e, t).noun.one,
+		blurb: (e, t = 0) => JB(e, t).blurb
 	},
-	good: { name: (e) => JB[e].other },
+	good: { name: (e) => YB[e].other },
 	tier: {
-		people: (e) => YB[e].people,
-		home: (e) => YB[e].home.one
+		people: (e) => XB[e].people,
+		home: (e) => XB[e].home.one
 	},
-	rank: (e) => (XB[Math.max(0, Math.min(e, XB.length - 1))] ?? XB[0]).one,
-	size: (e) => ZB[e],
+	rank: (e) => (ZB[Math.max(0, Math.min(e, ZB.length - 1))] ?? ZB[0]).one,
+	size: (e) => QB[e],
 	land: {
-		name: (e) => QB[e].name,
-		blurb: (e) => QB[e].blurb
+		name: (e) => $B[e].name,
+		blurb: (e) => $B[e].blurb
 	},
-	winter: (e) => $B[e],
+	winter: (e) => eV[e],
 	ground: {
-		title: (e) => PB(eV[e].noun.one),
-		name: (e) => eV[e].noun.one,
-		blurb: (e) => eV[e].blurb
-	},
-	prop: {
-		title: (e) => PB(tV[e].noun.one),
+		title: (e) => FB(tV[e].noun.one),
 		name: (e) => tV[e].noun.one,
 		blurb: (e) => tV[e].blurb
 	},
-	need: (e) => nV[e],
-	place: aV
-}, sV = (e) => oV.rank(e), cV = (e) => `${e > 0 ? "+" : ""}${e}`, lV = (e, t) => ({
+	prop: {
+		title: (e) => FB(nV[e].noun.one),
+		name: (e) => nV[e].noun.one,
+		blurb: (e) => nV[e].blurb
+	},
+	need: (e) => rV[e],
+	place: oV
+}, cV = (e) => sV.rank(e), lV = (e) => `${e > 0 ? "+" : ""}${e}`, uV = (e, t) => ({
 	lead: e,
 	text: t
-}), uV = (e, t, n, r) => ({
+}), dV = (e, t, n, r) => ({
 	title: e,
 	text: t,
 	saveThen: n,
 	without: r
-}), dV = {
+}), fV = {
 	chips: {
-		goTo: (e) => `Go to the ${qB(e).noun.one}`,
-		place: (e) => `Build ${NB(qB(e).noun.one)}`,
-		build: (e) => `Build ${NB(qB(e).noun.one)}: ${qB(e).blurb}`
+		goTo: (e) => `Go to the ${JB(e).noun.one}`,
+		place: (e) => `Build ${PB(JB(e).noun.one)}`,
+		build: (e) => `Build ${PB(JB(e).noun.one)}: ${JB(e).blurb}`
 	},
 	ago: {
 		now: "just now",
@@ -27040,16 +27040,16 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	},
 	map: {
 		place: (e) => {
-			let t = qB(e).noun.one;
-			return An(`Tap a spot for the ${t}, then tap it again to build it`, `Click to place ${NB(t)} · Esc to stop`);
+			let t = JB(e).noun.one;
+			return An(`Tap a spot for the ${t}, then tap it again to build it`, `Click to place ${PB(t)} · Esc to stop`);
 		},
 		layGround: (e) => {
-			let t = eV[e].noun.one;
+			let t = tV[e].noun.one;
 			return An(`Drag a rectangle to lay ${t}, then tap Build`, `Drag a rectangle to lay ${t} · Esc to stop`);
 		},
 		furnish: (e) => {
-			let t = tV[e].noun.one;
-			return An(`Tap a cell of park for the ${t}, then tap it again to set it`, `Click a cell of park to set ${NB(t)} · Esc to stop`);
+			let t = nV[e].noun.one;
+			return An(`Tap a cell of park for the ${t}, then tap it again to set it`, `Click a cell of park to set ${PB(t)} · Esc to stop`);
 		},
 		tapAgain: {
 			remove: "tap it again to remove it",
@@ -27111,8 +27111,8 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			tip: "Back to the original angle and centre"
 		},
 		leave: {
-			load: uV("load the latest save?", "The town as it is now is replaced by the latest save (yours or the autosave).", "Save, then load", "Load without saving"),
-			newTown: uV("found a new town?", "This town is left behind for good unless it is saved first.", "Save, then choose new land", "Choose new land without saving"),
+			load: dV("load the latest save?", "The town as it is now is replaced by the latest save (yours or the autosave).", "Save, then load", "Load without saving"),
+			newTown: dV("found a new town?", "This town is left behind for good unless it is saved first.", "Save, then choose new land", "Choose new land without saving"),
 			stay: "Keep playing"
 		}
 	},
@@ -27168,15 +27168,15 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		folk: "Open the town's numbers, goals, and levers (T)",
 		treasury: {
 			plain: "Coins in the treasury, and what it gains (or loses) a minute at the current rates · click for the town's last minute",
-			counted: (e) => `Coins in the treasury · click for the town's last minute\nLast minute: ${RB(e.change)} (made ${e.made}, used ${e.used}${e.traded === 0 ? "" : `, traded ${RB(e.traded)}`})\nAt the current rates: ${RB(e.net)}/min (taxes, trade, upkeep, administration)`
+			counted: (e) => `Coins in the treasury · click for the town's last minute\nLast minute: ${zB(e.change)} (made ${e.made}, used ${e.used}${e.traded === 0 ? "" : `, traded ${zB(e.traded)}`})\nAt the current rates: ${zB(e.net)}/min (taxes, trade, upkeep, administration)`
 		},
 		clock: {
 			paused: "paused",
 			year: (e, t) => `year ${e} · ${t}`,
-			winter: (e, t) => `${$B[e]} winter · spring in ${t}`,
-			winterIn: (e, t) => `winter in ${e} (${$B[t]})`,
+			winter: (e, t) => `${eV[e]} winter · spring in ${t}`,
+			winterIn: (e, t) => `winter in ${e} (${eV[t]})`,
 			noMoreWinters: "no more winters this term",
-			title: (e) => `${e.winter ? "Winter: fields lie still, fishing is slow, and homes eat faster" : "Time left in the term"}\nThe almanac: the coming winter is ${e.coming === null ? "beyond the term" : $B[e.coming]}, the one after ${e.after === null ? "beyond the term" : $B[e.after]}.\nMild: fishing at ${e.fishing.mild}%. Normal: ${e.fishing.normal}%. Hard: half as long again, fishing at ${e.fishing.hard}%, and homes heating are a fire risk.`
+			title: (e) => `${e.winter ? "Winter: fields lie still, fishing is slow, and homes eat faster" : "Time left in the term"}\nThe almanac: the coming winter is ${e.coming === null ? "beyond the term" : eV[e.coming]}, the one after ${e.after === null ? "beyond the term" : eV[e.after]}.\nMild: fishing at ${e.fishing.mild}%. Normal: ${e.fishing.normal}%. Hard: half as long again, fishing at ${e.fishing.hard}%, and homes heating are a fire risk.`
 		},
 		approval: "approval",
 		settlers: "settlers",
@@ -27217,17 +27217,17 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			terms: (e, t, n) => `${e} · due in ${t} · ${n}`,
 			reward: (e) => `+${e} coins`,
 			send: "send",
-			sendTitle: (e, t, n) => `Send ${t} ${JB[e].other} to the crown for ${n} coins`,
-			notEnough: (e) => `Not enough ${JB[e].other} in store yet`
+			sendTitle: (e, t, n) => `Send ${t} ${YB[e].other} to the crown for ${n} coins`,
+			notEnough: (e) => `Not enough ${YB[e].other} in store yet`
 		},
 		warnings: {
-			bankruptIn: (e) => lV("In debt:", `bankrupt in ${e} unless the treasury recovers`),
-			debt: lV("In debt:", "wages are going unpaid"),
-			revoltIn: (e) => lV("Uproar:", `the town turns the mayor out in ${e}`),
-			restless: lV("Restless:", "approval is falling towards revolt"),
-			emptying: lV("Emptying:", "people are leaving the town"),
-			patience: (e) => lV("The crown's patience:", `${e} requests missed in a row; one more and the mayor is dismissed`),
-			rises: (e, t) => lV("Every goal met:", `the town is ${NB(sV(e))} in ${t}`)
+			bankruptIn: (e) => uV("In debt:", `bankrupt in ${e} unless the treasury recovers`),
+			debt: uV("In debt:", "wages are going unpaid"),
+			revoltIn: (e) => uV("Uproar:", `the town turns the mayor out in ${e}`),
+			restless: uV("Restless:", "approval is falling towards revolt"),
+			emptying: uV("Emptying:", "people are leaving the town"),
+			patience: (e) => uV("The crown's patience:", `${e} requests missed in a row; one more and the mayor is dismissed`),
+			rises: (e, t) => uV("Every goal met:", `the town is ${PB(cV(e))} in ${t}`)
 		}
 	},
 	ticker: {
@@ -27252,14 +27252,14 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	},
 	town: {
 		title: "town",
-		sub: (e) => `${ZB[e.size]}, ${QB[e.land].name} land · ${NB(sV(e.rank))} · term ${e.term}, ${e.minutes} minutes`,
+		sub: (e) => `${QB[e.size]}, ${$B[e.land].name} land · ${PB(cV(e.rank))} · term ${e.term}, ${e.minutes} minutes`,
 		seed: (e) => `seed ${e}`,
 		goals: {
 			title: "goals",
 			help: "The town rises from a hamlet to a village, a town, and a city. Meet every goal of the next rank at once and hold them for two minutes: the crown sends a reward, and the game goes on. A rank is never lost.",
-			top: (e) => `${PB(NB(sV(e)))}, the highest rank: keep it standing, term after term.`,
-			holding: (e, t) => `All met: hold them ${t} more and the ${sV(e)} is ${NB(sV(e + 1))}.`,
-			toward: (e) => `${PB(NB(sV(e)))} now: these make it ${NB(sV(e + 1))}.`
+			top: (e) => `${FB(PB(cV(e)))}, the highest rank: keep it standing, term after term.`,
+			holding: (e, t) => `All met: hold them ${t} more and the ${cV(e)} is ${PB(cV(e + 1))}.`,
+			toward: (e) => `${FB(PB(cV(e)))} now: these make it ${PB(cV(e + 1))}.`
 		},
 		approval: {
 			title: "approval",
@@ -27275,14 +27275,14 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			upkeep: "upkeep",
 			admin: "administration",
 			net: "a minute",
-			netCoins: (e) => `${RB(e)} coins`,
+			netCoins: (e) => `${zB(e)} coins`,
 			leftOnTable: (e) => `${e} coins a minute left on the table: a hungry home pays nothing, a cottage with bread pays half again, a fine street a quarter more`
 		},
 		taxes: {
 			title: "tax rates",
 			help: `Lower taxes raise approval, higher ones lower it, weighed by how many of each tier there are. Above 100% some residents also move away, settlers sooner than citizens, so a higher rate does not always bring in more: under each rate is what the homes would pay at each step once they settle there. Above ${Mn.grudge.above}% the town also keeps a grudge that outlasts the rate: cutting taxes at the end does not undo a term of squeezing.`,
 			slider: "Drag to set the rate; double-click for the usual 100%",
-			effect: (e, t) => `${e === 0 ? "the usual rate" : `${RB(e)} approval`}${t ? " · a grudge builds while it stays this high, and fades slowly" : ""}`,
+			effect: (e, t) => `${e === 0 ? "the usual rate" : `${zB(e)} approval`}${t ? " · a grudge builds while it stays this high, and fades slowly" : ""}`,
 			outlook: (e, t) => `taxes a minute, once settled: ${e.map((e) => `${e.rate}% ${e.taxes}`).join(" · ")} · most at ${t}%`,
 			outlookTitle: "Taxes a minute from every home if this rate stayed there and the homes settled: residents move away above 100%, and approval follows the rate"
 		},
@@ -27309,7 +27309,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			help: "Sending what the crown asks for earns coins. A missed request is a fine, and the town remembers the snub for a while; too many missed in a row and the crown dismisses the mayor.",
 			tally: "requests met · missed",
 			wants: (e, t, n) => `Wants ${e} · ${t} left · ${n}`,
-			what: (e, t) => `${t} ${JB[e].other}`,
+			what: (e, t) => `${t} ${YB[e].other}`,
 			reward: (e) => `+${e} coins`,
 			next: (e, t) => `Next request in ${e} · ${t} missed in a row ends the term`
 		},
@@ -27319,7 +27319,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			keep: "keep in store",
 			keepTitle: "How much of each good the town keeps: it sells only beyond this, and buys only up to it",
 			keepNote: "of each good: sold only above this, bought only up to it",
-			deal: (e) => `Drag left to sell ${JB[e].other}, right to buy it; the further, the more each time the traders call. Double-click to stop trading it.`,
+			deal: (e) => `Drag left to sell ${YB[e].other}, right to buy it; the further, the more each time the traders call. Double-click to stop trading it.`,
 			none: "no trade",
 			sell: (e) => `sell ≤${e}/min`,
 			buy: (e) => `buy ≤${e}/min`,
@@ -27343,13 +27343,13 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		does: "does",
 		needsResidents: (e) => `needs ${e} residents`,
 		needsCitizens: (e) => `needs ${e} citizens`,
-		recipe: (e) => `${e.input ? `turns ${e.inputs} ${JB[e.input].other} into ${e.batch} ${JB[e.output].other}` : `makes ${e.batch} ${JB[e.output].other}`} every ${e.seconds} s`,
+		recipe: (e) => `${e.input ? `turns ${e.inputs} ${YB[e.input].other} into ${e.batch} ${YB[e.output].other}` : `makes ${e.batch} ${YB[e.output].other}`} every ${e.seconds} s`,
 		serves: (e) => `its walkers serve the homes within ${e} road cells of its door`,
 		holds: (e, t) => `holds up to ${e} of each good${t === null ? "" : `, and keeps food ${t} times as long`}`,
-		crew: (e, t) => `${e} ${YB[t].people} to work it, from homes within 15 road cells`,
-		appeal: (e, t) => `desirability ${cV(e)} beside it, out to ${t} cells${e < 0 ? ": keep homes away" : ": homes like it"}`,
+		crew: (e, t) => `${e} ${XB[t].people} to work it, from homes within 15 road cells`,
+		appeal: (e, t) => `desirability ${lV(e)} beside it, out to ${t} cells${e < 0 ? ": keep homes away" : ": homes like it"}`,
 		upkeep: "upkeep: coins a minute while it stands (a quarter when paused)",
-		option: (e, t) => `${oV.kind.title(e)}: ${qB(e).blurb}${t.workers > 0 ? ` · ${t.workers} ${t.citizens ? "citizen" : "settler"} workers from within 15 road cells` : ""}${t.range === null ? "" : ` · walkers reach ${t.range} road cells`}${t.appeal ? ` · desirability ${cV(t.appeal.value)} out to ${t.appeal.reach} cells` : ""} · ${t.upkeep} coins a minute`,
+		option: (e, t) => `${sV.kind.title(e)}: ${JB(e).blurb}${t.workers > 0 ? ` · ${t.workers} ${t.citizens ? "citizen" : "settler"} workers from within 15 road cells` : ""}${t.range === null ? "" : ` · walkers reach ${t.range} road cells`}${t.appeal ? ` · desirability ${lV(t.appeal.value)} out to ${t.appeal.reach} cells` : ""} · ${t.upkeep} coins a minute`,
 		parks: {
 			title: "parks",
 			help: `Lay ground, then set furnishings on it. Ground that touches is one park: the more it holds the nicer the streets around it (citizens need ${_n.tiers[2].appeal}, townhouses ${_n.tiers[3].appeal}). One furnishing counts for every ${Xt.cellsPerProp} cells; where parks meet, the finest counts in full.`,
@@ -27386,7 +27386,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			collapsed: "collapsed",
 			derelict: "derelict"
 		},
-		parkWorth: (e, t) => `${cV(e)} out to ${t} cells`,
+		parkWorth: (e, t) => `${lV(e)} out to ${t} cells`,
 		whatMakesIt: "what makes it",
 		whatIsLeft: "what is left",
 		pause: "Pause work",
@@ -27398,8 +27398,8 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		remove: "Remove"
 	},
 	upgrade: {
-		title: (e, t) => `upgrade to ${qB(e, t).noun.one}`,
-		begin: (e, t) => `Begin the ${qB(e, t).noun.one}`,
+		title: (e, t) => `upgrade to ${JB(e, t).noun.one}`,
+		begin: (e, t) => `Begin the ${JB(e, t).noun.one}`,
 		needed: (e) => `needed now: ${e}`,
 		notNeeded: "not needed yet: the gold arrow shows when it is",
 		pay: "you pay",
@@ -27474,10 +27474,10 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		shareTitle: "A picture of the town and its verdict, or a link anyone can open"
 	},
 	card: {
-		lost: (e) => PB(e),
-		over: (e, t, n) => `${PB(NB(sV(e)))}: term ${t} is over, ${n}`,
-		playing: (e, t, n) => `${PB(NB(sV(e)))} · year ${t} · term ${n}`,
-		land: (e, t, n) => `${PB(ZB[e])}, ${QB[t].name} land · ${n}-minute term`,
+		lost: (e) => FB(e),
+		over: (e, t, n) => `${FB(PB(cV(e)))}: term ${t} is over, ${n}`,
+		playing: (e, t, n) => `${FB(PB(cV(e)))} · year ${t} · term ${n}`,
+		land: (e, t, n) => `${FB(QB[e])}, ${$B[t].name} land · ${n}-minute term`,
 		residents: "residents",
 		citizens: "citizens",
 		coins: "coins",
@@ -27521,7 +27521,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	save: {
 		notReady: "Not ready",
 		saved: "Saved",
-		title: (e) => `${ZB[e.size]}, ${QB[e.land].name} land · year ${e.year} · ${e.minutes} min in`,
+		title: (e) => `${QB[e.size]}, ${$B[e.land].name} land · year ${e.year} · ${e.minutes} min in`,
 		untitled: "a town",
 		earlier: "an earlier save",
 		loaded: (e) => `Loaded ${e}`,
@@ -27561,16 +27561,16 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		stopped: "The town stopped after a system failure.",
 		loop: (e) => `Invalid fixed-loop option: ${e}`
 	}
-}, fV = (e) => oV.rank(e), pV = (e, t = 0) => dr(e, qB(e, t).noun.one), mV = (e) => rr(e), hV = (e) => Object.entries(e).filter(([, e]) => e > 0), gV = (e) => [...e.coins > 0 ? [lr(e.coins)] : [], ...hV(e.materials).map(([e, t]) => tr(e, t))].join(" · "), _V = (e) => {
-	let t = hV(e.back).map(([e, t]) => tr(e, t)).join(", ");
+}, pV = (e) => sV.rank(e), mV = (e, t = 0) => dr(e, JB(e, t).noun.one), hV = (e) => rr(e), gV = (e) => Object.entries(e).filter(([, e]) => e > 0), _V = (e) => [...e.coins > 0 ? [lr(e.coins)] : [], ...gV(e.materials).map(([e, t]) => tr(e, t))].join(" · "), vV = (e) => {
+	let t = gV(e.back).map(([e, t]) => tr(e, t)).join(", ");
 	return [...e.fee === 0 ? [] : [lr(-e.fee, !0)], ...t ? [`${t} back`] : []].join(" · ");
-}, vV = V("coin"), yV = (e, t) => t ? RB(e) : `${e}`, bV = {
-	coins: (e, t = !1) => `${yV(e, t)} ${AB(Math.abs(e), vV)}`,
-	rate: (e, t = !1) => `${yV(e, t)} ${AB(Math.abs(e), vV)} a minute`,
-	good: (e, t) => `${t} ${AB(t, JB[e])}`,
+}, yV = kB("coin"), bV = (e, t) => t ? zB(e) : `${e}`, xV = {
+	coins: (e, t = !1) => `${bV(e, t)} ${jB(Math.abs(e), yV)}`,
+	rate: (e, t = !1) => `${bV(e, t)} ${jB(Math.abs(e), yV)} a minute`,
+	good: (e, t) => `${t} ${jB(t, YB[e])}`,
 	perMinute: "/min"
-}, xV = {
-	founded: (e) => `Founded on ${ZB[e.size]}, ${QB[e.land].name} land, for a term of ${e.term} minutes.`,
+}, SV = {
+	founded: (e) => `Founded on ${QB[e.size]}, ${$B[e.land].name} land, for a term of ${e.term} minutes.`,
 	nextTerm: (e) => `Term ${e.term}: the mayor stands for another ${e.minutes} minutes.`,
 	residents: (e) => `${e.mark} residents.`,
 	treasuryEmpty: () => "The treasury is empty: wages go unpaid.",
@@ -27579,56 +27579,56 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	revolt: () => "Revolt: the town has turned the mayor out.",
 	abandoned: () => "Abandoned: the people have left the town.",
 	dismissed: (e) => `Dismissed: the crown has replaced a mayor who left ${e.patience} of its requests unanswered.`,
-	termOver: (e) => `Term ${e.term} is over; the ${fV(e.rank)} stands.`,
-	goalsMet: (e) => `Every goal of ${NB(fV(e.rank))} is met: the town needs only to hold them.`,
-	rankReached: (e) => `The town is now ${NB(fV(e.rank))}: the crown sends ${e.reward} coins.`,
-	crownAsks: (e) => `The crown asks for ${e.amount} ${mV(e.good)} within ${e.minutes} minutes, for ${e.reward} coins.`,
-	crownUnanswered: (e) => `The crown's request for ${e.amount} ${mV(e.good)} went unanswered: a fine of ${e.fine} coins.`,
-	crownSent: (e) => `Sent the crown ${e.amount} ${mV(e.good)}, for ${e.reward} coins.`,
-	winter: (e) => `${PB(NB($B[e.severity]))} winter, year ${e.year}: the fields lie still and fisheries catch ${e.fishing}%${e.heating ? "; homes burn fires to keep warm" : ""}.`,
+	termOver: (e) => `Term ${e.term} is over; the ${pV(e.rank)} stands.`,
+	goalsMet: (e) => `Every goal of ${PB(pV(e.rank))} is met: the town needs only to hold them.`,
+	rankReached: (e) => `The town is now ${PB(pV(e.rank))}: the crown sends ${e.reward} coins.`,
+	crownAsks: (e) => `The crown asks for ${e.amount} ${hV(e.good)} within ${e.minutes} minutes, for ${e.reward} coins.`,
+	crownUnanswered: (e) => `The crown's request for ${e.amount} ${hV(e.good)} went unanswered: a fine of ${e.fine} coins.`,
+	crownSent: (e) => `Sent the crown ${e.amount} ${hV(e.good)}, for ${e.reward} coins.`,
+	winter: (e) => `${FB(PB(eV[e.severity]))} winter, year ${e.year}: the fields lie still and fisheries catch ${e.fishing}%${e.heating ? "; homes burn fires to keep warm" : ""}.`,
 	spring: (e) => `Spring of year ${e.year}.`,
-	winterComing: (e) => `Winter in a minute, and the almanac says it will be ${$B[e.severity]}: ${e.larder} food in store; the town eats ${e.eats} a minute.`,
-	fire: (e) => `Fire on ${aV(e.place)}!`,
+	winterComing: (e) => `Winter in a minute, and the almanac says it will be ${eV[e.severity]}: ${e.larder} food in store; the town eats ${e.eats} a minute.`,
+	fire: (e) => `Fire on ${oV(e.place)}!`,
 	fireOver: (e) => {
-		let t = [...e.homes > 0 ? [MB(e.homes, V("home"))] : [], ...e.buildings > 0 ? [MB(e.buildings, V("building"))] : []];
-		return `Fire on ${aV(e.place)}: ${t.length > 0 ? `${FB(t)} lost` : "put out"}.`;
+		let t = [...e.homes > 0 ? [NB(e.homes, kB("home"))] : [], ...e.buildings > 0 ? [NB(e.buildings, kB("building"))] : []];
+		return `Fire on ${oV(e.place)}: ${t.length > 0 ? `${IB(t)} lost` : "put out"}.`;
 	},
-	sickness: (e) => `Sickness on ${aV(e.place)}: a physician can cure it.`,
-	theftCoins: (e) => `Thieves on ${aV(e.place)} made off with ${e.coins} coins.`,
-	theftGoods: (e) => `Thieves on ${aV(e.place)} made off with ${mV(e.good)}.`,
-	derelict: (e) => `A home on ${aV(e.place)} stood empty after its thefts, and is left derelict.`,
-	collapsed: (e) => `${e.kind === null ? "A home" : `The ${pV(e.kind)}`} on ${aV(e.place)} fell down: nobody mended it.`,
-	rotted: (e) => `${PB(MB(e.rotted, V("fish or loaf", "fish and loaves")))} rotted in store this minute: ${e.made === null ? `a ${pV("granary")} keeps ${mV("fish")} and ${mV("bread")} five times as long, and ${mV("smoked")} keeps` : `the town makes about ${e.made} food a minute and eats ${e.eaten}: fewer ${dr("fishery", qB("fishery").noun.other)}, a ${pV("smokehouse")}, or selling ${mV("fish")} would stop the waste`}.`,
-	lastRock: (e) => e.ore ? `The last of the open ${mV("ore")} is dug: the worked faces still give a little, slowly. Traders sell ${mV("ore")} and ${mV("tools")}.` : `The last of the open ${mV("stone")} is quarried: the worked faces still give a little, slowly. Traders sell ${mV("stone")}.`,
-	worksBegin: (e) => `Works begin on the ${pV(e.kind, e.level - 1)}: it is to be ${NB(qB(e.kind, e.level).noun.one)}.`,
-	upgraded: (e) => `The ${pV(e.kind, e.level - 1)} is now ${NB(qB(e.kind, e.level).noun.one)}.`,
+	sickness: (e) => `Sickness on ${oV(e.place)}: a physician can cure it.`,
+	theftCoins: (e) => `Thieves on ${oV(e.place)} made off with ${e.coins} coins.`,
+	theftGoods: (e) => `Thieves on ${oV(e.place)} made off with ${hV(e.good)}.`,
+	derelict: (e) => `A home on ${oV(e.place)} stood empty after its thefts, and is left derelict.`,
+	collapsed: (e) => `${e.kind === null ? "A home" : `The ${mV(e.kind)}`} on ${oV(e.place)} fell down: nobody mended it.`,
+	rotted: (e) => `${FB(NB(e.rotted, kB("fish or loaf", "fish and loaves")))} rotted in store this minute: ${e.made === null ? `a ${mV("granary")} keeps ${hV("fish")} and ${hV("bread")} five times as long, and ${hV("smoked")} keeps` : `the town makes about ${e.made} food a minute and eats ${e.eaten}: fewer ${dr("fishery", JB("fishery").noun.other)}, a ${mV("smokehouse")}, or selling ${hV("fish")} would stop the waste`}.`,
+	lastRock: (e) => e.ore ? `The last of the open ${hV("ore")} is dug: the worked faces still give a little, slowly. Traders sell ${hV("ore")} and ${hV("tools")}.` : `The last of the open ${hV("stone")} is quarried: the worked faces still give a little, slowly. Traders sell ${hV("stone")}.`,
+	worksBegin: (e) => `Works begin on the ${mV(e.kind, e.level - 1)}: it is to be ${PB(JB(e.kind, e.level).noun.one)}.`,
+	upgraded: (e) => `The ${mV(e.kind, e.level - 1)} is now ${PB(JB(e.kind, e.level).noun.one)}.`,
 	legacy: (e) => e.text
-}, SV = {
+}, CV = {
 	bankrupt: "bankrupt",
 	revolt: "revolt",
 	abandoned: "abandoned",
 	dismissed: "dismissed",
 	over: "the term is over"
-}, CV = {
+}, wV = {
 	residents: (e) => `needs ${e.needs} residents (the town has ${e.has})`,
 	citizens: (e) => `needs ${e.needs} citizens (the town has ${e.has})`
-}, wV = (e) => `needs the town to be ${NB(fV(e))}`, TV = {
-	locked: (e) => `${oV.kind.title(e.kind)} ${pr(CV, e.lock)}`,
-	pieceLocked: (e) => `${PB(tV[e.prop].noun.one)} needs a bigger town`,
+}, TV = (e) => `needs the town to be ${PB(pV(e))}`, EV = {
+	locked: (e) => `${sV.kind.title(e.kind)} ${pr(wV, e.lock)}`,
+	pieceLocked: (e) => `${FB(nV[e.prop].noun.one)} needs a bigger town`,
 	noRoom: () => "No room there",
-	short: (e) => `Not enough ${e.of === "coins" ? "coins" : JB[e.of].other}`,
+	short: (e) => `Not enough ${e.of === "coins" ? "coins" : YB[e.of].other}`,
 	parkFirst: () => "Lay park ground first",
 	rockUnworked: () => "Quarry it down first: only a worked face can be cleared",
 	hallStays: () => "The town hall stays",
 	salvageFee: (e) => `Pulling it down costs ${lr(e.fee)}`,
-	pulledDown: (e) => `${e.cancelled ? "Cancelled" : "Pulled down"} · ${_V(e.salvage)}${e.lost > 0 ? ` (${e.lost} found no room in storage)` : ""}`,
+	pulledDown: (e) => `${e.cancelled ? "Cancelled" : "Pulled down"} · ${vV(e.salvage)}${e.lost > 0 ? ` (${e.lost} found no room in storage)` : ""}`,
 	crownSent: (e) => `Sent · ${lr(e.reward, !0)}`,
-	upgradeBlocked: (e) => `${oV.kind.title(e.kind, e.level)} ${wV(e.rank)}`,
-	worksBegun: (e) => `${oV.kind.title(e.kind, e.level)} · ${lr(-e.coins, !0)} · carriers bring ${gV({
+	upgradeBlocked: (e) => `${sV.kind.title(e.kind, e.level)} ${TV(e.rank)}`,
+	worksBegun: (e) => `${sV.kind.title(e.kind, e.level)} · ${lr(-e.coins, !0)} · carriers bring ${_V({
 		coins: 0,
 		materials: e.materials
 	})}`
-}, EV = {
+}, DV = {
 	select: {
 		label: "select",
 		title: "Select: pick a building or home to see what it does"
@@ -27665,14 +27665,14 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		label: "pause",
 		title: "Pause the town, or run it again"
 	}
-}, DV = {
+}, OV = {
 	select: "Click a building or home to see what it does · drag to pan · wheel to zoom",
 	road: `Drag to lay a road · ${lr(2)} a cell`,
 	pave: `Drag along a road to pave it: carriers and walkers go ${dn}× as fast on it, and homes beside it like it · ${lr(Tr.coins)} and ${tr("stone", Tr.stone)} a cell`,
-	homes: `Drag to lay a row of homes along a road · ${gV(_n.cost)} each`,
+	homes: `Drag to lay a row of homes along a road · ${_V(_n.cost)} each`,
 	build: "Choose a building, then click to place it · Esc to stop",
 	bulldoze: "Click a building, home, road, tree, or field to remove it"
-}, OV = {
+}, kV = {
 	appeal: {
 		label: "desirability",
 		chip: "desirability map",
@@ -27703,8 +27703,8 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		chip: "condition map",
 		title: "Colour the map by the condition of buildings"
 	}
-}, kV = V("home"), AV = V("cell"), jV = V("road cell"), MV = V("resident"), NV = (e, t = 0) => qB(e, t).noun.one, PV = (e, t) => dr(e, t), FV = Gn("town"), IV = (e) => YB[e === "citizens" ? 2 : 1].people, LV = (e) => `${Math.round(e * 10) / 10} s`, RV = {
-	kind: (e) => NV(e.kind, e.level),
+}, AV = kB("home"), jV = kB("cell"), MV = kB("road cell"), NV = kB("resident"), PV = (e, t = 0) => JB(e, t).noun.one, FV = (e, t) => dr(e, t), IV = Gn("town"), LV = (e) => XB[e === "citizens" ? 2 : 1].people, RV = (e) => `${Math.round(e * 10) / 10} s`, zV = {
+	kind: (e) => PV(e.kind, e.level),
 	homes: () => "fine homes beside it",
 	water: () => "water",
 	woods: () => "woods",
@@ -27712,64 +27712,64 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	ruin: () => "ruin",
 	worn: () => "a run-down home",
 	park: () => "park"
-}, zV = (e, t = 2) => e.filter((e) => e.value < 0).slice(0, t).map((e) => `${pr(RV, e.label)} ${RB(e.value)}`).join(", "), BV = {
-	source: RV,
-	against: zV,
+}, BV = (e, t = 2) => e.filter((e) => e.value < 0).slice(0, t).map((e) => `${pr(zV, e.label)} ${zB(e.value)}`).join(", "), VV = {
+	source: zV,
+	against: BV,
 	short: (e, t) => {
-		let n = zV(e.parts);
-		return `${RB(e.desirability)} here, ${t} needed${n ? `: ${n}` : ""}`;
+		let n = BV(e.parts);
+		return `${zB(e.desirability)} here, ${t} needed${n ? `: ${n}` : ""}`;
 	},
-	advice: (e) => e ? `move industry away, or add a park, a ${PV("chapel")}, or paving` : `a park, a ${PV("chapel")}, or a paved street beside it`
-}, VV = {
+	advice: (e) => e ? `move industry away, or add a park, a ${FV("chapel")}, or paving` : `a park, a ${FV("chapel")}, or a paved street beside it`
+}, HV = {
 	food: "the market's walker has not passed lately",
 	bread: "the market's walker has not passed with bread lately",
 	cloth: "the market's walker has not passed with cloth lately",
 	faith: "the chapel's walker has not passed lately",
 	furniture: "the market's walker has not passed with furniture lately"
-}, HV = {
+}, UV = {
 	food: {
 		why: "the town has no food in store",
-		fix: `build a ${PV("fishery")} by the water: it is the quickest`
+		fix: `build a ${FV("fishery")} by the water: it is the quickest`
 	},
 	bread: {
 		why: "the town has no bread",
-		fix: `build a ${PV("bakery")}: a ${PV("farm")}'s ${rr("wheat")} goes to a ${PV("mill")}, and its ${rr("flour")} to a ${PV("bakery")}`
+		fix: `build a ${FV("bakery")}: a ${FV("farm")}'s ${rr("wheat")} goes to a ${FV("mill")}, and its ${rr("flour")} to a ${FV("bakery")}`
 	},
 	cloth: {
 		why: "the town has no cloth",
-		fix: `build a ${PV("weaver")}: it weaves a ${PV("sheep")}'s ${rr("wool")}`
+		fix: `build a ${FV("weaver")}: it weaves a ${FV("sheep")}'s ${rr("wool")}`
 	},
 	furniture: {
 		why: "the town has no furniture",
-		fix: `build a ${PV("carpenter")}: it makes ${rr("furniture")} from ${rr("planks")}`
+		fix: `build a ${FV("carpenter")}: it makes ${rr("furniture")} from ${rr("planks")}`
 	}
-}, UV = {
+}, WV = {
 	fire: "fire",
 	health: "health",
 	order: "order"
-}, WV = {
+}, GV = {
 	noWalker: (e) => e.service === "market" ? {
 		why: "no market walker reaches this street",
-		fix: `build a ${PV("market")}: its walker walks ${e.range} road cells, the ${PV("townhall")}'s ${e.hallRange}`
+		fix: `build a ${FV("market")}: its walker walks ${e.range} road cells, the ${FV("townhall")}'s ${e.hallRange}`
 	} : {
 		why: "no chapel walker reaches this street",
-		fix: `build a ${PV("chapel")}: its walker walks ${e.range} road cells`
+		fix: `build a ${FV("chapel")}: its walker walks ${e.range} road cells`
 	},
 	tooPoor: (e) => ({
-		why: `${nV[e.need]} is not brought here: only to a street of ${e.needed} or more, and this one is ${RB(e.desirability)}`,
+		why: `${rV[e.need]} is not brought here: only to a street of ${e.needed} or more, and this one is ${zB(e.desirability)}`,
 		fix: "raise the street (see street)"
 	}),
-	noneInTown: (e) => HV[e.need],
-	notLately: (e) => ({ why: VV[e.need] }),
+	noneInTown: (e) => UV[e.need],
+	notLately: (e) => ({ why: HV[e.need] }),
 	unkept: (e) => ({
-		why: `${e.high.map((e) => UV[e]).join(", ")} not kept down`,
-		fix: `a ${PV("firewatch")}, a ${PV("healer")}, and a ${PV("watchhouse")} must all call here`
+		why: `${e.high.map((e) => WV[e]).join(", ")} not kept down`,
+		fix: `a ${FV("firewatch")}, a ${FV("healer")}, and a ${FV("watchhouse")} must all call here`
 	})
-}, GV = {
+}, KV = {
 	stone: "stone",
 	ore: "ore",
 	field: "ripe fields"
-}, KV = {
+}, qV = {
 	unconnected: () => ({
 		label: "no road",
 		why: "it needs a road at the middle of one of its sides",
@@ -27788,7 +27788,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	full: () => ({
 		label: "full",
 		why: "nowhere to take what it makes",
-		fix: `build a ${PV("warehouse")} nearby, or sell the surplus in the ${FV} panel`
+		fix: `build a ${FV("warehouse")} nearby, or sell the surplus in the ${IV} panel`
 	}),
 	paused: () => ({
 		label: "paused",
@@ -27798,7 +27798,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	fishedOut: (e) => ({
 		label: "no fish",
 		why: `the water in reach is fished out: each stretch rests ${e.seconds} s after a catch`,
-		fix: `give it a longer shore of its own, or fewer ${PV("fishery", qB("fishery").noun.other)} on this water`
+		fix: `give it a longer shore of its own, or fewer ${FV("fishery", JB("fishery").noun.other)} on this water`
 	}),
 	noWater: (e) => ({
 		label: "no water",
@@ -27807,8 +27807,8 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	}),
 	workedOut: (e) => ({
 		label: "worked out",
-		why: `the worked faces in reach give a little ${JB[e.source].other} now and then`,
-		fix: `build it by fresh rock, or buy ${rr(e.source)} in the ${FV} panel`
+		why: `the worked faces in reach give a little ${YB[e.source].other} now and then`,
+		fix: `build it by fresh rock, or buy ${rr(e.source)} in the ${IV} panel`
 	}),
 	growing: (e) => ({
 		label: "waiting",
@@ -27817,17 +27817,17 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	noTrees: (e) => ({
 		label: "no trees",
 		why: `no grown trees within ${e.radius} cells`,
-		fix: `build a ${PV("forester")} nearby: it replants`
+		fix: `build a ${FV("forester")} nearby: it replants`
 	}),
 	noSource: (e) => ({
-		label: `no ${GV[e.source]}`,
-		why: `no ${GV[e.source]} within ${e.radius} cells`,
+		label: `no ${KV[e.source]}`,
+		why: `no ${KV[e.source]} within ${e.radius} cells`,
 		fix: "rebuild it nearer"
 	}),
 	noInput: (e) => ({
-		label: `no ${JB[e.good].other}`,
-		why: `waiting for ${JB[e.good].other}`,
-		fix: e.maker ? `build a ${PV(e.maker)}, or buy ${rr(e.good)} in the ${FV} panel` : `buy ${rr(e.good)} in the ${FV} panel`
+		label: `no ${YB[e.good].other}`,
+		why: `waiting for ${YB[e.good].other}`,
+		fix: e.maker ? `build a ${FV(e.maker)}, or buy ${rr(e.good)} in the ${IV} panel` : `buy ${rr(e.good)} in the ${IV} panel`
 	}),
 	nothingToHandOut: () => ({
 		label: "nothing to hand out",
@@ -27837,7 +27837,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	noPlanks: () => ({
 		label: "no planks",
 		why: "nothing to mend with",
-		fix: `build a ${PV("sawmill")}`
+		fix: `build a ${FV("sawmill")}`
 	}),
 	waiting: () => ({
 		label: "waiting",
@@ -27846,12 +27846,12 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	onFire: () => ({
 		label: "on fire!",
 		why: "its crew has fled",
-		fix: `a ${PV("firewatch")}'s watchmen put fires out`
+		fix: `a ${FV("firewatch")}'s watchmen put fires out`
 	})
-}, qV = {
+}, JV = {
 	output: (e) => ({
-		label: JB[e.good].other,
-		value: `${e.from} → ${e.to} a minute (a job every ${LV(e.secondsFrom)} → ${LV(e.secondsTo)})`
+		label: YB[e.good].other,
+		value: `${e.from} → ${e.to} a minute (a job every ${RV(e.secondsFrom)} → ${RV(e.secondsTo)})`
 	}),
 	workers: (e) => ({
 		label: "workers",
@@ -27875,7 +27875,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	}),
 	calls: (e) => ({
 		label: "a walker every",
-		value: `${LV(e.from)} → ${LV(e.to)}`
+		value: `${RV(e.from)} → ${RV(e.to)}`
 	}),
 	deep: () => ({ label: "cuts worked-out rock at full pace, not a third" }),
 	admin: (e) => ({
@@ -27884,57 +27884,57 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 	}),
 	appeal: (e) => ({
 		label: "desirability nearby",
-		value: `${e.from === null ? "0" : RB(e.from)} → ${RB(e.to)}`,
+		value: `${e.from === null ? "0" : zB(e.from)} → ${zB(e.to)}`,
 		...e.reach === null ? {} : { note: `out to ${e.reach} cells` }
 	}),
 	upkeep: (e) => ({
 		label: "upkeep",
 		value: `${e.from} → ${Zn(e.to)}`
 	})
-}, JV = {
+}, YV = {
 	nextRank: "the next rank asks for it",
 	shelvesFull: "its shelves are full",
 	rockWorked: "it has worked its rock down",
-	millsWait: `the ${PV("mill", qB("mill").noun.other)} wait on ${rr("wheat")}`,
+	millsWait: `the ${FV("mill", JB("mill").noun.other)} wait on ${rr("wheat")}`,
 	breadShort: `homes go without ${rr("bread")} while it works flat out`,
 	unreached: "homes lie beyond every food walker",
 	beyondPriest: "homes lie beyond its priest",
 	fireRisk: "homes on its streets are at high fire risk"
-}, YV = {
-	change: qV,
+}, XV = {
+	change: JV,
 	line: (e) => `${[e.label, ...e.value === void 0 ? [] : [e.value]].join(" ")}${e.note === void 0 ? "" : `, ${e.note}`}`,
 	price: (e) => {
-		let t = gV({
+		let t = _V({
 			coins: 0,
 			materials: e.materials
 		});
 		return `${lr(e.coins)} now${t ? ` · carriers bring ${t}` : ""}`;
 	},
 	short: (e) => `${lr(e)} short`,
-	wanted: JV,
-	hint: (e) => `${JV[e.reason]}: the ${PV(e.kind, NV(e.kind, e.level))} can become ${NB(NV(e.kind, e.level + 1))}. ${An("Tap", "Click")} it, under its gold arrow, to begin`,
-	path: (e, t) => `${NV(e, t)} → ${NV(e, t + 1)}`,
+	wanted: YV,
+	hint: (e) => `${YV[e.reason]}: the ${FV(e.kind, PV(e.kind, e.level))} can become ${PB(PV(e.kind, e.level + 1))}. ${An("Tap", "Click")} it, under its gold arrow, to begin`,
+	path: (e, t) => `${PV(e, t)} → ${PV(e, t + 1)}`,
 	underWay: "under way: carriers are bringing its materials",
 	begin: "click to begin: it goes on working meanwhile",
-	pick: (e) => `upgrade: pick ${NB(NV(e))} · Esc to stop`,
+	pick: (e) => `upgrade: pick ${PB(PV(e))} · Esc to stop`,
 	pickOne: "Pick a building to upgrade",
-	already: (e) => `The ${NV(e)} is already being upgraded`,
-	becoming: (e, t) => `becoming ${NB(NV(e, t))}`,
+	already: (e) => `The ${PV(e)} is already being upgraded`,
+	becoming: (e, t) => `becoming ${PB(PV(e, t))}`,
 	built: "built",
 	stillBring: (e) => `carriers still bring ${e}; it works on meanwhile`,
 	allIn: "every material is in; the builders are working it in, and it works on meanwhile"
-}, XV = {
+}, ZV = {
 	tree: "trees",
 	stone: "pale stone rocks",
 	ore: "dark ore rocks",
 	water: "water"
-}, ZV = {
+}, QV = {
 	problem: {
 		noRoad: () => "needs a road at the middle of one side",
-		nothingNear: (e) => `no ${XV[e.source]} within ${e.radius} cells`
+		nothingNear: (e) => `no ${ZV[e.source]} within ${e.radius} cells`
 	},
-	refused: (e, t) => `${PB(NB(NV(e)))} ${t}`
-}, QV = {
+	refused: (e, t) => `${FB(PB(PV(e)))} ${t}`
+}, $V = {
 	appeal: {
 		title: "desirability",
 		keys: {
@@ -27993,11 +27993,11 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		},
 		note: "A builder's yard mends what its builder passes with planks and stone. At nothing it falls down."
 	}
-}, $V = (e, t) => `desirability ${RB(e)} out to ${t} cells`, eH = {
+}, eH = (e, t) => `desirability ${zB(e)} out to ${t} cells`, tH = {
 	burnt: "burnt",
 	collapsed: "collapsed",
 	derelict: "derelict"
-}, tH = {
+}, nH = {
 	status: {
 		building: "building",
 		idle: "idle",
@@ -28008,21 +28008,21 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		unconnected: "unconnected",
 		paused: "paused"
 	},
-	street: BV,
-	cause: WV,
+	street: VV,
+	cause: GV,
 	causeLine: (e) => e.fix === void 0 ? e.why : `${e.why}: ${e.fix}`,
-	problem: KV,
+	problem: qV,
 	problemLine: (e) => `${e.label}: ${e.why}`,
-	upgrade: YV,
-	place: ZV,
-	legend: QV,
+	upgrade: XV,
+	place: QV,
+	legend: $V,
 	risk: {
 		ok: "ok",
 		some: (e) => `${e}%`,
 		high: (e) => `high, ${e}%`
 	},
 	salvage: (e) => {
-		let t = _V(e.salvage);
+		let t = vV(e.salvage);
 		return `${e.cancelled ? "cancel" : "pull down"}${t ? `: ${t}` : ""}`;
 	},
 	mood: {
@@ -28041,7 +28041,7 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			burghers: (e) => `${e}% of them burghers`,
 			approval: (e) => `approval ${e} or more`,
 			income: (e) => `${e} coins a minute, out of debt`,
-			hall: (e) => NB(NV("townhall", e))
+			hall: (e) => PB(PV("townhall", e))
 		},
 		value: {
 			residents: (e) => `${e}`,
@@ -28053,11 +28053,11 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		}
 	},
 	alerts: {
-		fire: (e, t) => `${e} on fire: ${t ? `the ${PV("firewatch")}'s firefighters are on their way` : `build a ${PV("firewatch")} nearby, whose firefighters put fires out`}`,
-		sick: (e, t) => `${jB(e, kV)} sick, holding half as many people: ${t ? `a ${PV("healer")} within reach of its road cures it` : `build a ${PV("healer")} among the homes`}`,
-		idle: (e) => `idle: the ${e.map((e) => `${PV(e.kind)} needs ${rr(e.good)}${e.n > 1 ? ` ×${e.n}` : ""}`).join(", ")}. Build more of what makes it, or buy it in the ${FV} panel`,
-		remote: (e) => `no workers for the ${e.map((e) => `${PV(e.kind)}${e.n > 1 ? ` ×${e.n}` : ""}`).join(", ")}: lay ${Gn("homes")} within 15 road cells of it, or a road to homes nearby`,
-		hungry: `no food in store, so homes go hungry and pay no taxes: build another ${PV("fishery")}, or buy ${rr("fish")} in the ${FV} panel`
+		fire: (e, t) => `${e} on fire: ${t ? `the ${FV("firewatch")}'s firefighters are on their way` : `build a ${FV("firewatch")} nearby, whose firefighters put fires out`}`,
+		sick: (e, t) => `${MB(e, AV)} sick, holding half as many people: ${t ? `a ${FV("healer")} within reach of its road cures it` : `build a ${FV("healer")} among the homes`}`,
+		idle: (e) => `idle: the ${e.map((e) => `${FV(e.kind)} needs ${rr(e.good)}${e.n > 1 ? ` ×${e.n}` : ""}`).join(", ")}. Build more of what makes it, or buy it in the ${IV} panel`,
+		remote: (e) => `no workers for the ${e.map((e) => `${FV(e.kind)}${e.n > 1 ? ` ×${e.n}` : ""}`).join(", ")}: lay ${Gn("homes")} within 15 road cells of it, or a road to homes nearby`,
+		hungry: `no food in store, so homes go hungry and pay no taxes: build another ${FV("fishery")}, or buy ${rr("fish")} in the ${IV} panel`
 	},
 	building: {
 		beingBuilt: "being built",
@@ -28067,14 +28067,14 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		atWork: "at work",
 		workers: "workers",
 		staffed: (e, t) => `${e} of ${t}`,
-		nobodyNear: (e) => `no ${IV(e)} live within 15 road cells: lay homes nearer`,
+		nobodyNear: (e) => `no ${LV(e)} live within 15 road cells: lay homes nearer`,
 		allTaken: "everyone nearby has a job: lay more homes within 15 road cells",
 		apprentices: "settlers stand in for citizens, at three-quarters pace",
 		makes: "makes",
-		recipe: (e, t) => e ? `${rr(e)} → ${rr(t)}` : JB[t].other,
+		recipe: (e, t) => e ? `${rr(e)} → ${rr(t)}` : YB[t].other,
 		walkersOut: "walkers out",
 		handedOut: "handed out, last minute",
-		handedTo: (e) => `to ${jB(e, kV)} on its walks`,
+		handedTo: (e) => `to ${MB(e, AV)} on its walks`,
 		nothing: "nothing",
 		nobodyNeeded: "no home on its walks needed what it had",
 		shelf: "on the shelf now",
@@ -28127,22 +28127,22 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		hungryNote: "hungry: no food, no taxes",
 		could: (e) => `${Zn(e)} with every need met`,
 		worksAt: "works at",
-		workplace: (e) => NV(e),
+		workplace: (e) => PV(e),
 		nothingNearby: "nothing nearby",
 		needs: "needs",
 		met: "✓",
 		missing: "missing",
-		forTier: (e) => `for ${YB[e].people}`,
+		forTier: (e) => `for ${XB[e].people}`,
 		street: "street",
-		streetOf: (e, t) => `${RB(e)} of ${t}`,
-		desirability: (e) => RB(e),
+		streetOf: (e, t) => `${zB(e)} of ${t}`,
+		desirability: (e) => zB(e),
 		services: "services",
 		rebuilding: "rebuilding",
 		rebuilt: "done ✓",
 		shortOf: (e) => `the town is short of ${[...e.coins > 0 ? [lr(e.coins)] : [], ...Object.entries(e.materials).map(([e, t]) => tr(e, t))].join(", ")}`,
-		waitsForStore: `it waits at its tier until the store holds it: make it, or buy it in the ${FV} panel`,
+		waitsForStore: `it waits at its tier until the store holds it: make it, or buy it in the ${IV} panel`,
 		rebuiltAlready: "rebuilt already: it rises back for nothing",
-		readyFor: (e) => `ready for ${YB[e].people}`,
+		readyFor: (e) => `ready for ${XB[e].people}`,
 		readyNote: "it grows as the next resident moves in, and pays for its rebuilding then",
 		safety: "risks and wear",
 		risks: "risks",
@@ -28168,17 +28168,17 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 			3: "Red: it needs this now, or goes back to citizens."
 		},
 		safetyHelp: "Every home's risk of fire, sickness, and theft rises slowly; a walker from the matching service lowers it as it passes.",
-		summary: (e) => jB(e, MV)
+		summary: (e) => MB(e, NV)
 	},
 	park: {
-		worth: $V,
+		worth: eH,
 		part: {
 			ground: (e) => e.capped ? "ground (all it counts for)" : "ground",
 			ways: (e) => `way${e.count === 1 ? "" : "s"} in from the street`,
-			prop: (e) => tV[e.prop].noun.one
+			prop: (e) => nV[e.prop].noun.one
 		},
 		size: "size",
-		sizeOf: (e, t) => `${jB(e, AV)} · beauty ${t}`,
+		sizeOf: (e, t) => `${MB(e, jV)} · beauty ${t}`,
 		madeOf: "made of",
 		parts: (e) => e.map((e) => `${e.label} ${e.value}`).join(", ") || "nothing yet",
 		streets: "the streets around",
@@ -28190,12 +28190,12 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		furnished: (e, t) => `${e} of ${t}`,
 		crowded: (e) => `${e} too many: one counts for every 2 cells of park, so lay more ground`,
 		nicerWith: "nicer with",
-		missing: (e) => e.map((e) => tV[e].noun.one).join(", "),
+		missing: (e) => e.map((e) => nV[e].noun.one).join(", "),
 		upkeep: "upkeep",
 		upkeepValue: (e) => Zn(e)
 	},
 	ruin: {
-		cause: eH,
+		cause: tH,
 		happened: "what happened",
 		what: {
 			burnt: "it burned down",
@@ -28206,63 +28206,63 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		untilCleared: "until it is cleared: bulldoze it"
 	},
 	tooltip: {
-		building: (e) => `${NV(e.kind, e.level)} · ${e.state}${e.works ? ` · becoming ${NB(NV(e.kind, e.works.level))}, ${e.works.percent}% built` : ""}`,
-		bulldozeBuilding: (e, t, n) => `${NV(e, t)} · ${n}`,
+		building: (e) => `${PV(e.kind, e.level)} · ${e.state}${e.works ? ` · becoming ${PB(PV(e.kind, e.works.level))}, ${e.works.percent}% built` : ""}`,
+		bulldozeBuilding: (e, t, n) => `${PV(e, t)} · ${n}`,
 		hallStays: "the town hall stays",
-		bulldozeHome: (e, t) => `${YB[e].home.one} · ${t}`,
-		homeClosed: (e) => `${YB[e].home.one} · closed`,
-		home: (e) => `${YB[e.tier].home.one} · ${jB(e.residents, MV)} · desirability ${e.desirability}${e.burning ? " · on fire!" : e.sick ? " · sick" : ""}`,
-		ruin: (e) => `ruin · ${eH[e]} · bulldoze to clear`,
-		park: (e, t) => `park · ${"prop" in e ? tV[e.prop].noun.one : eV[e.ground].noun.one}${t ? ` · ${t.cells} cells · ${$V(t.value, t.reach)}` : ""}`,
-		placeLocked: (e, t) => `${NV(e)} · ${pr(CV, t)}`,
-		placeNoRoom: (e) => `${NV(e)} · no room here`,
-		placeProblem: (e, t) => `${NV(e)} · ${t}`,
-		placeCost: (e, t) => `${NV(e)} · ${gV(t)}`,
+		bulldozeHome: (e, t) => `${XB[e].home.one} · ${t}`,
+		homeClosed: (e) => `${XB[e].home.one} · closed`,
+		home: (e) => `${XB[e.tier].home.one} · ${MB(e.residents, NV)} · desirability ${e.desirability}${e.burning ? " · on fire!" : e.sick ? " · sick" : ""}`,
+		ruin: (e) => `ruin · ${tH[e]} · bulldoze to clear`,
+		park: (e, t) => `park · ${"prop" in e ? nV[e.prop].noun.one : tV[e.ground].noun.one}${t ? ` · ${t.cells} cells · ${eH(t.value, t.reach)}` : ""}`,
+		placeLocked: (e, t) => `${PV(e)} · ${pr(wV, t)}`,
+		placeNoRoom: (e) => `${PV(e)} · no room here`,
+		placeProblem: (e, t) => `${PV(e)} · ${t}`,
+		placeCost: (e, t) => `${PV(e)} · ${_V(t)}`,
 		pave: (e) => `pave · ${lr(e.coins)} and ${tr("stone", e.stone)} a cell · faster walking`,
 		desirability: (e) => `desirability ${e}`,
 		cancel: "let go here to cancel",
 		homesWorth: (e) => e > 0 ? ` · ${Zn(e, !0)} once fed` : " · costs more to run than it pays: finer homes pay better",
-		homes: (e, t) => `homes · ${gV(e)} each${t ?? " · lay them beside a road"}`,
+		homes: (e, t) => `homes · ${_V(e)} each${t ?? " · lay them beside a road"}`,
 		road: (e) => `road · ${lr(e)} a cell`,
-		roadStroke: (e, t) => `${jB(e, jV)} · ${gV(t)}`,
-		homesStroke: (e, t, n) => `${jB(e, kV)} · ${gV(t)}${n}`,
-		paveStroke: (e, t) => `pave ${jB(e, AV)} · ${gV(t)}`,
-		groundStroke: (e, t, n) => `${eV[e].noun.one} · ${jB(t, AV)} · ${gV(n)}`,
-		ground: (e, t, n) => `${eV[e].noun.one} · ${gV(t)}${n === null ? "" : ` · park ${RB(n)} desirability`}`,
-		prop: (e, t, n) => `${tV[e].noun.one} · ${gV(t)}${n ? ` · park ${RB(n.value)} desirability${n.before === null ? "" : ` (now ${RB(n.before)})`}` : ""}${n?.crowded ? " · too crowded" : ""}`,
-		propNeedsPark: (e) => `${tV[e].noun.one} · lay park ground first`,
-		removeProp: (e) => `remove the ${tV[e].noun.one}`,
-		removeGround: (e) => `remove the ${eV[e].noun.one}`,
+		roadStroke: (e, t) => `${MB(e, MV)} · ${_V(t)}`,
+		homesStroke: (e, t, n) => `${MB(e, AV)} · ${_V(t)}${n}`,
+		paveStroke: (e, t) => `pave ${MB(e, jV)} · ${_V(t)}`,
+		groundStroke: (e, t, n) => `${tV[e].noun.one} · ${MB(t, jV)} · ${_V(n)}`,
+		ground: (e, t, n) => `${tV[e].noun.one} · ${_V(t)}${n === null ? "" : ` · park ${zB(n)} desirability`}`,
+		prop: (e, t, n) => `${nV[e].noun.one} · ${_V(t)}${n ? ` · park ${zB(n.value)} desirability${n.before === null ? "" : ` (now ${zB(n.before)})`}` : ""}${n?.crowded ? " · too crowded" : ""}`,
+		propNeedsPark: (e) => `${nV[e].noun.one} · lay park ground first`,
+		removeProp: (e) => `remove the ${nV[e].noun.one}`,
+		removeGround: (e) => `remove the ${tV[e].noun.one}`,
 		workedFace: (e) => `worked ${e ? "ore" : "stone"} face · bulldoze to clear it`,
 		rock: (e, t) => `${e ? "ore" : "stone"} · ${t} left`,
 		walkersReach: (e) => `its walkers reach ${e} road cells from the door`,
 		workersFrom: "its workers come from homes within 15 road cells",
 		residentsWalk: "residents walk to work within 15 road cells"
 	}
-}, nH = {
+}, rH = {
 	locale: "en",
 	format: {
-		signed: RB,
-		grouping: LB,
-		and: FB,
-		or: IB
+		signed: zB,
+		grouping: RB,
+		and: IB,
+		or: LB
 	},
-	...oV,
-	cost: gV,
-	salvage: _V,
-	amount: bV,
-	chronicle: xV,
-	ended: SV,
-	notice: TV,
-	lock: CV,
-	needsRank: wV,
-	commands: EV,
-	toolbar: DV,
-	mapViews: OV,
-	guide: WB,
-	view: tH,
-	page: dV
-}, rH = (e, t) => {
+	...sV,
+	cost: _V,
+	salvage: vV,
+	amount: xV,
+	chronicle: SV,
+	ended: CV,
+	notice: EV,
+	lock: wV,
+	needsRank: TV,
+	commands: DV,
+	toolbar: OV,
+	mapViews: kV,
+	guide: GB,
+	view: nH,
+	page: fV
+}, iH = (e, t) => {
 	switch (t.type) {
 		case "text": return t.text;
 		case "coins": return e.amount.coins(t.n, t.signed);
@@ -28274,10 +28274,10 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		case "view": return e.mapViews[t.view].chip;
 		case "key": return `(${t.key})`;
 	}
-}, iH = (e, t) => Pn(t).map((t) => rH(e, t)).join(""), aH = {
+}, aH = (e, t) => Pn(t).map((t) => iH(e, t)).join(""), oH = {
 	en: {
 		name: "English",
-		load: () => Promise.resolve(nH)
+		load: () => Promise.resolve(rH)
 	},
 	it: {
 		name: "Italiano",
@@ -28304,25 +28304,25 @@ var TB = new Intl.PluralRules("en"), EB = new Intl.ListFormat("en", { type: "con
 		load: () => import("./chunks/zh-DNAgWGiJ.js").then((e) => e.zh)
 	}
 };
-Object.keys(aH);
-var oH = (e) => aH[e].load(), sH = [
+Object.keys(oH);
+var sH = (e) => oH[e].load(), cH = [
 	"mine",
 	"smithy",
 	"sawmill"
-], cH = (e) => sH.some((t) => t === e), lH = [
+], lH = (e) => cH.some((t) => t === e), uH = [
 	15323816,
 	13677964,
 	11569758
-], U = [
+], H = [
 	15658986,
 	14474967,
 	13225156
-], uH = [
+], dH = [
 	10792358,
 	7963773,
 	5923934
-], dH = 32 * Math.SQRT2, fH = 1 / Math.cos(Math.PI / 6);
-function pH(e, t) {
+], fH = 32 * Math.SQRT2, pH = 1 / Math.cos(Math.PI / 6);
+function mH(e, t) {
 	let n = [
 		"left",
 		"right",
@@ -28348,30 +28348,30 @@ function pH(e, t) {
 		default: return e;
 	}
 }
-function mH(e, t) {
-	return e === "smithy" ? pH([
+function hH(e, t) {
+	return e === "smithy" ? mH([
 		-6 * L,
 		2 * L,
 		49.3
 	], t) : null;
 }
-function hH(e, t) {
-	for (let n of e.faces) n.points = n.points.map((e) => pH(e, t));
-	for (let n of e.strokes) n.points = n.points.map((e) => pH(e, t));
+function gH(e, t) {
+	for (let n of e.faces) n.points = n.points.map((e) => mH(e, t));
+	for (let n of e.strokes) n.points = n.points.map((e) => mH(e, t));
 	return e;
 }
-function W(e, t, n, r, i, a, o, s = lH, c = .8) {
+function U(e, t, n, r, i, a, o, s = uH, c = .8) {
 	e.box(t, n, r, i, a, o, ...s, c);
 }
-function G(e, t, n, r = 1.5, i = lH) {
+function W(e, t, n, r = 1.5, i = uH) {
 	let a = [
-		t[0] * dH,
-		t[1] * dH,
-		t[2] * fH
+		t[0] * fH,
+		t[1] * fH,
+		t[2] * pH
 	], o = [
-		n[0] * dH,
-		n[1] * dH,
-		n[2] * fH
+		n[0] * fH,
+		n[1] * fH,
+		n[2] * pH
 	], s = o.map((e, t) => e - a[t]), c = Math.hypot(...s);
 	if (c < .001) return;
 	let l = s.map((e) => e / c), u = (e, t) => [
@@ -28394,9 +28394,9 @@ function G(e, t, n, r = 1.5, i = lH) {
 	].map(([t, n]) => {
 		let r = e.map((e, r) => e + t * p[r] + n * m[r]);
 		return [
-			r[0] / dH,
-			r[1] / dH,
-			r[2] / fH
+			r[0] / fH,
+			r[1] / fH,
+			r[2] / pH
 		];
 	}), g = h(a), _ = h(o);
 	for (let t = 0; t < 4; t++) e.face([
@@ -28407,10 +28407,10 @@ function G(e, t, n, r = 1.5, i = lH) {
 	], i[t % 3], .65);
 	e.face([...g].reverse(), i[2], .65), e.face(_, i[0], .65);
 }
-function gH(e, t, n, r, i = 2) {
-	W(e, t, n, .8 * L, .8 * L, 0, i, U), r > i && W(e, t, n, .55 * L, .55 * L, i, r - i);
+function _H(e, t, n, r, i = 2) {
+	U(e, t, n, .8 * L, .8 * L, 0, i, H), r > i && U(e, t, n, .55 * L, .55 * L, i, r - i);
 }
-function _H(e, t, n, r, i, a, o, s = 0) {
+function vH(e, t, n, r, i, a, o, s = 0) {
 	let c = e.asset.faces.length, l = e.asset.strokes.length;
 	e.face([
 		[
@@ -28503,13 +28503,13 @@ function _H(e, t, n, r, i, a, o, s = 0) {
 		for (let n of e.asset.strokes.slice(l)) n.points = n.points.map(t);
 	}
 }
-function vH(e, t, n, r, i, a = !0) {
+function yH(e, t, n, r, i, a = !0) {
 	let o = (e, i, a) => {
 		let o = e / 20 * Math.PI * 2;
 		return [
 			t + a,
-			n + Math.cos(o) * i / dH,
-			r + Math.sin(o) * i / fH
+			n + Math.cos(o) * i / fH,
+			r + Math.sin(o) * i / pH
 		];
 	};
 	for (let t = 0; t < 20; t++) {
@@ -28519,24 +28519,24 @@ function vH(e, t, n, r, i, a = !0) {
 			o(n, i, r),
 			o(n, i * .77, r),
 			o(t, i * .77, r)
-		], uH[1], 0);
+		], dH[1], 0);
 		e.face([
 			o(t, i, -.2 * L),
 			o(n, i, -.2 * L),
 			o(n, i, .2 * L),
 			o(t, i, .2 * L)
-		], uH[2], 0);
+		], dH[2], 0);
 	}
 	let s = Array.from({ length: 21 }, (e, t) => o(t, i, .2 * L));
-	if (e.line(s, .7), a) for (let a = 0; a < 4; a++) G(e, [
+	if (e.line(s, .7), a) for (let a = 0; a < 4; a++) W(e, [
 		t,
 		n,
 		r
-	], o(a * 20 / 4, i * .9, 0), .9, uH);
-	W(e, t, n, .35 * L, .35 * L, r - .6, 1.2, uH, .6);
+	], o(a * 20 / 4, i * .9, 0), .9, dH);
+	U(e, t, n, .35 * L, .35 * L, r - .6, 1.2, dH, .6);
 }
-function yH(e, t = {}) {
-	let n = new pR(e, nH.kind.title(e), {
+function bH(e, t = {}) {
+	let n = new pR(e, rH.kind.title(e), {
 		mine: "Timber headframe and recessed adit, with rails, ore cart and an open sorting yard. The 2×2 plot stays unchanged.",
 		smithy: "An open-sided forge shed: stone hearth, tapered smoke hood, horned anvil and tool bench. The 2×2 plot stays unchanged.",
 		sawmill: "An open saw yard with a roofed frame saw, flywheel, log supports and separate plank stacks. The 2×2 plot stays unchanged."
@@ -28544,12 +28544,12 @@ function yH(e, t = {}) {
 	n.asset.category = "buildings", n.asset.reference = {
 		type: "building",
 		kind: e
-	}, n.asset.footprint = Cn[e].size, t.plate !== !1 && n.plate(Cn[e].size), W(n, 0, 0, 13.5 * L, 13.5 * L, 0, 1, U, 0), e === "mine" ? bH(n, r) : e === "smithy" ? xH(n, r, t.open ?? 0) : CH(n, r);
-	let i = hH(n.asset, t.doors), a = mH(e, t.doors);
+	}, n.asset.footprint = Cn[e].size, t.plate !== !1 && n.plate(Cn[e].size), U(n, 0, 0, 13.5 * L, 13.5 * L, 0, 1, H, 0), e === "mine" ? xH(n, r) : e === "smithy" ? SH(n, r, t.open ?? 0) : wH(n, r);
+	let i = gH(n.asset, t.doors), a = hH(e, t.doors);
 	return a && t.motion !== !1 && r > .75 && (i.smokeEffect = { origin: a }), i;
 }
-function bH(e, t) {
-	SB(e, -9 * L, -6 * L, 4.5 * L, 27, !0, 1), SB(e, 9 * L, -6 * L, 4.5 * L, 31, !0, 3), W(e, 0, -11 * L, 5 * L, L, 1, 27, U), e.face([
+function xH(e, t) {
+	SB(e, -9 * L, -6 * L, 4.5 * L, 27, !0, 1), SB(e, 9 * L, -6 * L, 4.5 * L, 31, !0, 3), U(e, 0, -11 * L, 5 * L, L, 1, 27, H), e.face([
 		[
 			-4 * L,
 			-10 * L,
@@ -28571,10 +28571,10 @@ function bH(e, t) {
 			24
 		]
 	], 5726557, 0);
-	for (let t of [-4.5 * L, 4.5 * L]) W(e, t, -5 * L, .7 * L, 6 * L, 1, 24, U), gH(e, t, L, 25);
-	W(e, 0, -5 * L, 5.2 * L, 6 * L, 25, 3, U), W(e, 0, 1.1 * L, 5.6 * L, L, 25, 3);
-	for (let t of [-6 * L, 6 * L]) for (let n of [-10 * L, -3 * L]) gH(e, t, n, 49);
-	for (let t of [-10 * L, -3 * L]) G(e, [
+	for (let t of [-4.5 * L, 4.5 * L]) U(e, t, -5 * L, .7 * L, 6 * L, 1, 24, H), _H(e, t, L, 25);
+	U(e, 0, -5 * L, 5.2 * L, 6 * L, 25, 3, H), U(e, 0, 1.1 * L, 5.6 * L, L, 25, 3);
+	for (let t of [-6 * L, 6 * L]) for (let n of [-10 * L, -3 * L]) _H(e, t, n, 49);
+	for (let t of [-10 * L, -3 * L]) W(e, [
 		-6 * L,
 		t,
 		49
@@ -28582,7 +28582,7 @@ function bH(e, t) {
 		6 * L,
 		t,
 		49
-	], 2.3), G(e, [
+	], 2.3), W(e, [
 		-6 * L,
 		t,
 		29
@@ -28591,7 +28591,7 @@ function bH(e, t) {
 		t,
 		45
 	], 1.4);
-	for (let t of [-6 * L, 6 * L]) G(e, [
+	for (let t of [-6 * L, 6 * L]) W(e, [
 		t,
 		-10 * L,
 		49
@@ -28599,7 +28599,7 @@ function bH(e, t) {
 		t,
 		-3 * L,
 		49
-	], 1.8), G(e, [
+	], 1.8), W(e, [
 		t,
 		-10 * L,
 		31
@@ -28608,8 +28608,8 @@ function bH(e, t) {
 		-3 * L,
 		46
 	], 1.4);
-	if (t > 0 && _H(e, 7.5 * L, 4.8 * L, -6.5 * L, 50, 6 * t, 5923961), t <= .4) return;
-	G(e, [
+	if (t > 0 && vH(e, 7.5 * L, 4.8 * L, -6.5 * L, 50, 6 * t, 5923961), t <= .4) return;
+	W(e, [
 		-6 * L,
 		-6.5 * L,
 		45
@@ -28617,7 +28617,7 @@ function bH(e, t) {
 		6 * L,
 		-6.5 * L,
 		45
-	], 1.2, uH), vH(e, 0, -6.5 * L, 45, 2.7), e.line([[
+	], 1.2, dH), yH(e, 0, -6.5 * L, 45, 2.7), e.line([[
 		0,
 		-5.5 * L,
 		45
@@ -28625,7 +28625,7 @@ function bH(e, t) {
 		0,
 		-5.5 * L,
 		3
-	]], .65, 6845036), W(e, 0, -5.5 * L, 1.2 * L, 1.2 * L, 1, 3, uH);
+	]], .65, 6845036), U(e, 0, -5.5 * L, 1.2 * L, 1.2 * L, 1, 3, dH);
 	for (let t of [
 		-8,
 		-5,
@@ -28635,8 +28635,8 @@ function bH(e, t) {
 		7,
 		10,
 		13
-	]) W(e, 0, t * L, 3.5 * L, .5 * L, 1, .8, lH, .6);
-	for (let t of [-2 * L, 2 * L]) G(e, [
+	]) U(e, 0, t * L, 3.5 * L, .5 * L, 1, .8, uH, .6);
+	for (let t of [-2 * L, 2 * L]) W(e, [
 		t,
 		-9 * L,
 		2
@@ -28644,22 +28644,22 @@ function bH(e, t) {
 		t,
 		14 * L,
 		2
-	], .85, uH);
+	], .85, dH);
 	if (t <= .75) return;
 	let n = 7.5 * L;
-	for (let t of [-2.9 * L, 2.9 * L]) for (let r of [n - 2 * L, n + 2 * L]) vH(e, t, r, 3, 1.8, !1);
-	W(e, 0, n, 3.1 * L, 3 * L, 4, 1, uH);
-	for (let t of [-3.1 * L, 3.1 * L]) W(e, t, n, .3 * L, 3.1 * L, 5, 5, uH);
-	for (let t of [n - 3 * L, n + 3 * L]) W(e, 0, t, 3.1 * L, .3 * L, 5, 5, uH);
+	for (let t of [-2.9 * L, 2.9 * L]) for (let r of [n - 2 * L, n + 2 * L]) yH(e, t, r, 3, 1.8, !1);
+	U(e, 0, n, 3.1 * L, 3 * L, 4, 1, dH);
+	for (let t of [-3.1 * L, 3.1 * L]) U(e, t, n, .3 * L, 3.1 * L, 5, 5, dH);
+	for (let t of [n - 3 * L, n + 3 * L]) U(e, 0, t, 3.1 * L, .3 * L, 5, 5, dH);
 	for (let [t, r] of [
 		[-1, 0],
 		[1, 1],
 		[0, -1.5]
 	]) e.ellipsoid(t * L, n + r * L, 8.5, 1.5 * L, 1.5 * L, 2, 7568012, .7, 11120315, 8);
-	W(e, 10 * L, 8 * L, 2.5 * L, 3.5 * L, 1, 2, lH);
-	for (let t of [8 * L, 12 * L]) W(e, t, 8 * L, .4 * L, 3.5 * L, 3, 5);
-	for (let t of [4.5 * L, 11.5 * L]) W(e, 10 * L, t, 2.5 * L, .4 * L, 3, 5);
-	e.ellipsoid(10 * L, 8 * L, 5.5, 1.7 * L, 2.7 * L, 2.5, 7568012, .7, 11120315, 8), gH(e, -11 * L, 8 * L, 10), G(e, [
+	U(e, 10 * L, 8 * L, 2.5 * L, 3.5 * L, 1, 2, uH);
+	for (let t of [8 * L, 12 * L]) U(e, t, 8 * L, .4 * L, 3.5 * L, 3, 5);
+	for (let t of [4.5 * L, 11.5 * L]) U(e, 10 * L, t, 2.5 * L, .4 * L, 3, 5);
+	e.ellipsoid(10 * L, 8 * L, 5.5, 1.7 * L, 2.7 * L, 2.5, 7568012, .7, 11120315, 8), _H(e, -11 * L, 8 * L, 10), W(e, [
 		-11 * L,
 		8 * L,
 		5
@@ -28667,7 +28667,7 @@ function bH(e, t) {
 		-8 * L,
 		8 * L,
 		13
-	], 1.1), G(e, [
+	], 1.1), W(e, [
 		-10 * L,
 		8 * L,
 		12
@@ -28675,12 +28675,12 @@ function bH(e, t) {
 		-6 * L,
 		8 * L,
 		13
-	], 1.3, uH);
+	], 1.3, dH);
 }
-function xH(e, t, n) {
-	W(e, -5.5 * L, -12 * L, 6.5 * L, .7 * L, 1, 26, U), W(e, -12 * L, -5.5 * L, .7 * L, 6.5 * L, 1, 26, U);
-	for (let t of [-12 * L, L]) gH(e, t, L, 27);
-	gH(e, L, -12 * L, 27), G(e, [
+function SH(e, t, n) {
+	U(e, -5.5 * L, -12 * L, 6.5 * L, .7 * L, 1, 26, H), U(e, -12 * L, -5.5 * L, .7 * L, 6.5 * L, 1, 26, H);
+	for (let t of [-12 * L, L]) _H(e, t, L, 27);
+	_H(e, L, -12 * L, 27), W(e, [
 		-12 * L,
 		L,
 		26
@@ -28688,7 +28688,7 @@ function xH(e, t, n) {
 		L,
 		L,
 		26
-	], 1.6), G(e, [
+	], 1.6), W(e, [
 		-12 * L,
 		L,
 		20
@@ -28696,7 +28696,7 @@ function xH(e, t, n) {
 		-8 * L,
 		L,
 		26
-	], 1.3), G(e, [
+	], 1.3), W(e, [
 		L,
 		L,
 		20
@@ -28704,10 +28704,10 @@ function xH(e, t, n) {
 		-3 * L,
 		L,
 		26
-	], 1.3), t > 0 && _H(e, 8 * L, 8 * L, -5.5 * L, 27, 9 * t, 11553337, -5.5 * L);
+	], 1.3), t > 0 && vH(e, 8 * L, 8 * L, -5.5 * L, 27, 9 * t, 11553337, -5.5 * L);
 	let r = -6 * L, i = 2 * L;
-	W(e, r, i, 4 * L, 4 * L, 1, 7, U), W(e, r, i - 3.2 * L, 4 * L, .8 * L, 8, 13, U);
-	for (let t of [r - 3.3 * L, r + 3.3 * L]) W(e, t, i, .7 * L, 3 * L, 8, 13, U);
+	U(e, r, i, 4 * L, 4 * L, 1, 7, H), U(e, r, i - 3.2 * L, 4 * L, .8 * L, 8, 13, H);
+	for (let t of [r - 3.3 * L, r + 3.3 * L]) U(e, t, i, .7 * L, 3 * L, 8, 13, H);
 	if (e.face([
 		[
 			r - 2.6 * L,
@@ -28754,7 +28754,7 @@ function xH(e, t, n) {
 				s(a[t], 29)
 			], t % 2 ? 10331803 : 12897216, .8);
 		}
-		W(e, r, i, 1.7 * L, 1.7 * L, 29, 20 * t, U), W(e, r, i, 2 * L, 2 * L, 29 + 20 * t - 2, 2, U), e.face([
+		U(e, r, i, 1.7 * L, 1.7 * L, 29, 20 * t, H), U(e, r, i, 2 * L, 2 * L, 29 + 20 * t - 2, 2, H), e.face([
 			[
 				r - 1.2 * L,
 				i - 1.2 * L,
@@ -28778,11 +28778,11 @@ function xH(e, t, n) {
 		], 6845036, 0);
 	}
 	if (t <= .75) return;
-	W(e, r, i, 2.4 * L, 2.8 * L, 8, .4, [
+	U(e, r, i, 2.4 * L, 2.8 * L, 8, .4, [
 		n > .25 ? 14199390 : 9074784,
 		9074784,
 		7173225
-	], 0), e.cylinder(5 * L, 5 * L, 2.3 * L, 1, 5, lH[2], lH[0], .8, 12), W(e, 5 * L, 5 * L, 2.2 * L, 1.4 * L, 6, 1, uH), W(e, 5 * L, 5 * L, L, .8 * L, 7, 2.5, uH);
+	], 0), e.cylinder(5 * L, 5 * L, 2.3 * L, 1, 5, uH[2], uH[0], .8, 12), U(e, 5 * L, 5 * L, 2.2 * L, 1.4 * L, 6, 1, dH), U(e, 5 * L, 5 * L, L, .8 * L, 7, 2.5, dH);
 	let a = [
 		[-2.5, -1.2],
 		[1.7, -1.2],
@@ -28799,8 +28799,8 @@ function xH(e, t, n) {
 		s[(t + 1) % a.length],
 		c[(t + 1) % a.length],
 		c[t]
-	], uH[1], .7);
-	e.face(c, uH[0], .8), SH(e, -6 * L, 9 * L), G(e, [
+	], dH[1], .7);
+	e.face(c, dH[0], .8), CH(e, -6 * L, 9 * L), W(e, [
 		-7 * L,
 		9 * L,
 		7
@@ -28808,15 +28808,15 @@ function xH(e, t, n) {
 		-4 * L,
 		9 * L,
 		7
-	], 1.1), W(e, -4 * L, 9 * L, .7 * L, 1.3 * L, 6.6, 1.8, uH), e.barrel(10 * L, -7 * L, 1.5 * L, 1, 6, 6845036);
+	], 1.1), U(e, -4 * L, 9 * L, .7 * L, 1.3 * L, 6.6, 1.8, dH), e.barrel(10 * L, -7 * L, 1.5 * L, 1, 6, 6845036);
 }
-function SH(e, t, n) {
-	for (let r of [-2.5 * L, 2.5 * L]) for (let i of [-L, L]) W(e, t + r, n + i, .35 * L, .35 * L, 1, 6);
-	W(e, t, n, 3.2 * L, 1.7 * L, 7, 1);
+function CH(e, t, n) {
+	for (let r of [-2.5 * L, 2.5 * L]) for (let i of [-L, L]) U(e, t + r, n + i, .35 * L, .35 * L, 1, 6);
+	U(e, t, n, 3.2 * L, 1.7 * L, 7, 1);
 }
-function CH(e, t) {
-	W(e, 0, -12 * L, 12 * L, .6 * L, 1, 29, U);
-	for (let t of [-12 * L, 12 * L]) gH(e, t, -12 * L, 30), gH(e, t, 4 * L, 26), G(e, [
+function wH(e, t) {
+	U(e, 0, -12 * L, 12 * L, .6 * L, 1, 29, H);
+	for (let t of [-12 * L, 12 * L]) _H(e, t, -12 * L, 30), _H(e, t, 4 * L, 26), W(e, [
 		t,
 		-12 * L,
 		30
@@ -28824,7 +28824,7 @@ function CH(e, t) {
 		t,
 		4 * L,
 		26
-	], 1.4), G(e, [
+	], 1.4), W(e, [
 		t,
 		4 * L,
 		20
@@ -28833,7 +28833,7 @@ function CH(e, t) {
 		-L,
 		27.25
 	], 1.2);
-	if (G(e, [
+	if (W(e, [
 		-12 * L,
 		4 * L,
 		26
@@ -28875,13 +28875,13 @@ function CH(e, t) {
 			t[(r + 1) % 4],
 			t[r]
 		], uR(9071173, .58), .6);
-		W(e, 0, 4.8 * L, 13.5 * L, .35 * L, 25, 1.3, [
+		U(e, 0, 4.8 * L, 13.5 * L, .35 * L, 25, 1.3, [
 			uR(13793844, .4),
 			uR(13793844, .4),
 			uR(13793844, .25)
 		]);
 	}
-	for (let t of [-4 * L, 4 * L]) gH(e, t, 3 * L, 25), G(e, [
+	for (let t of [-4 * L, 4 * L]) _H(e, t, 3 * L, 25), W(e, [
 		t,
 		3 * L,
 		4
@@ -28890,12 +28890,12 @@ function CH(e, t) {
 		-2 * L,
 		1
 	], 1.5);
-	if (W(e, 0, 3 * L, 5 * L, .6 * L, 23, 2), W(e, 0, 3 * L, 5 * L, .7 * L, 7, 1.5), !(t <= .4)) {
+	if (U(e, 0, 3 * L, 5 * L, .6 * L, 23, 2), U(e, 0, 3 * L, 5 * L, .7 * L, 7, 1.5), !(t <= .4)) {
 		for (let t of [-6 * L, 10 * L]) {
-			for (let n of [-2.2 * L, 2.2 * L]) gH(e, n, t, 6);
-			W(e, 0, t, 3 * L, .8 * L, 6, 1.2);
+			for (let n of [-2.2 * L, 2.2 * L]) _H(e, n, t, 6);
+			U(e, 0, t, 3 * L, .8 * L, 6, 1.2);
 		}
-		e.log("v", 0, -9 * L, 13 * L, 7, 2.8, 11569758, 15323816), W(e, 0, 3 * L, .35 * L, .18 * L, 8.5, 14.5, uH, .6);
+		e.log("v", 0, -9 * L, 13 * L, 7, 2.8, 11569758, 15323816), U(e, 0, 3 * L, .35 * L, .18 * L, 8.5, 14.5, dH, .6);
 		for (let t = 10; t < 23; t += 2) e.face([
 			[
 				-.35 * L,
@@ -28912,8 +28912,8 @@ function CH(e, t) {
 				3.2 * L,
 				t + 1.2
 			]
-		], uH[1], 0);
-		if (G(e, [
+		], dH[1], 0);
+		if (W(e, [
 			4 * L,
 			3 * L,
 			10
@@ -28921,18 +28921,18 @@ function CH(e, t) {
 			7 * L,
 			3 * L,
 			10
-		], 1.5, uH), vH(e, 7 * L, 3 * L, 10, 5.5), !(t <= .75)) {
+		], 1.5, dH), yH(e, 7 * L, 3 * L, 10, 5.5), !(t <= .75)) {
 			for (let [t, n] of [
 				[8, 1],
 				[11, 1],
 				[9.5, 5]
-			]) e.log("v", t * L, 6 * L, 13 * L, n, 2, lH[2], lH[0]);
-			for (let t = 0; t < 4; t++) W(e, -8 * L, 8.5 * L, 2.5 * L, 5 * L, 1 + t * 1.8, 1.4, [
+			]) e.log("v", t * L, 6 * L, 13 * L, n, 2, uH[2], uH[0]);
+			for (let t = 0; t < 4; t++) U(e, -8 * L, 8.5 * L, 2.5 * L, 5 * L, 1 + t * 1.8, 1.4, [
 				15779226,
 				14854259,
 				13800540
 			], .7);
-			SH(e, -7 * L, -7 * L), G(e, [
+			CH(e, -7 * L, -7 * L), W(e, [
 				-8 * L,
 				-7 * L,
 				7
@@ -28940,14 +28940,14 @@ function CH(e, t) {
 				-5 * L,
 				-7 * L,
 				7
-			], .9, uH);
+			], .9, dH);
 		}
 	}
 }
-function wH(e, t, n, r, i) {
-	let a = (i, a, o = .01) => e.wall(t, n, i, a * r, o), o = (i, a, o, s, c, l, u = U) => {
+function TH(e, t, n, r, i) {
+	let a = (i, a, o = .01) => e.wall(t, n, i, a * r, o), o = (i, a, o, s, c, l, u = H) => {
 		let [d, f] = e.wall(t, n, i, 0, a);
-		W(e, d, f, t === "right" || t === "backRight" ? s : o, t === "right" || t === "backRight" ? o : s, c * r, l * r, u);
+		U(e, d, f, t === "right" || t === "backRight" ? s : o, t === "right" || t === "backRight" ? o : s, c * r, l * r, u);
 	};
 	o(0, 1.4 * L, 5.4 * L, 1.4 * L, 0, 1.2), o(0, .9 * L, 4.8 * L, .9 * L, 1.2, 1.2), e.face([
 		a(-3.2 * L, 2.4),
@@ -28986,15 +28986,16 @@ function wH(e, t, n, r, i) {
 	], z.left, .8);
 }
 // inkline/src/render/pixi3d/assets/period.ts
-var TH = () => {
-	let e = U;
+var EH = () => {
+	let e = H;
 	e[0] = z.brickTop, e[1] = z.brick, e[2] = z.brickShade;
-}, EH = {
+}, G = {
 	city: !1,
 	development: 0,
 	waterworks: 0,
 	power: 0,
-	industry: 0
+	industry: 0,
+	commitment: 0
 }, DH = {
 	frost: null,
 	month: 6
@@ -29795,8 +29796,8 @@ function oU(e, t, n, r, i, a) {
 		long: n.long
 	};
 	if (i) {
-		let e = r.kind === "cart" && r.count > 0 ? r : null, t = EH.development;
-		if (t >= 3 || EH.city && t >= 2) cU(o, e);
+		let e = r.kind === "cart" && r.count > 0 ? r : null, t = G.development;
+		if (t >= 3 || G.city && t >= 2) cU(o, e);
 		else if (t >= 2) sU(o, e, a);
 		else if (i.wheels === 1) {
 			let t = iU(o, -.55 * X, 0, s, a, "forward");
@@ -30089,7 +30090,7 @@ function hU(e) {
 		1
 	]);
 	for (let e of [-1, 1]) J(t, e * .47, 0, .012, .48, 0, .8, K.earth(), K.earth());
-	if (EH.waterworks > 0 && q(t, [
+	if (G.waterworks > 0 && q(t, [
 		[
 			-.46,
 			.43,
@@ -30247,16 +30248,16 @@ var bU = (e, t) => {
 function DU(e, t, n, r) {
 	return e <= 1 ? n === 0 && t < .18 ? "dugout" : t < .55 ? "cottage" : "kilnRow" : e === 2 ? t < .5 ? "courtyard" : "whiteRow" : r && n >= 3 && t < .35 ? "slab" : t < .55 ? "sovietBlock" : "tube";
 }
-function OU(e, t = .3, n = EH.development, r = EH.city) {
+function OU(e, t = .3, n = G.development, r = G.city) {
 	let i = DU(kU(e, t, n), t, n, r);
 	return i === "dugout" ? 8 : i === "cottage" ? 16 : i === "kilnRow" || i === "courtyard" ? 19 : i === "whiteRow" ? 28 : i === "sovietBlock" ? EU * (3 + Math.min(1, Math.max(0, n - 1))) : i === "tube" ? EU * (r ? 5 : 4) : 72;
 }
-function kU(e, t, n = EH.development) {
+function kU(e, t, n = G.development) {
 	let r = n >= 5 ? 2 : n >= 4 ? wU(t, 51) < .5 ? 2 : 1 : n >= 3 ? 1 : n >= 2 ? +(wU(t, 52) < .5) : 0;
 	return Math.min(3, e + r);
 }
 function AU(e, t, n, r = 1) {
-	let i = kU(e, t), a = DU(i, t, EH.development, EH.city), o = new pR(`commune-home-${a}`, jU[a], "AG pixel-art home after the period's housing types; see HAMLET-TOWN-ARCHITECTURE-REFERENCES.md.");
+	let i = kU(e, t), a = DU(i, t, G.development, G.city), o = new pR(`commune-home-${a}`, jU[a], "AG pixel-art home after the period's housing types; see HAMLET-TOWN-ARCHITECTURE-REFERENCES.md.");
 	o.asset.category = "homes", o.asset.footprint = 1, o.asset.reference = {
 		type: "house",
 		tier: i,
@@ -30332,7 +30333,7 @@ var jU = {
 		GH(e, "+v", 0, -.05, i, a, -.27, .045, 9, z.doorGreen, K.redTile()), J(e, 0, .19, i * .98, .012, 13, 1, K.plain(z.limeShade)), Y(e, 0, -.05, i, a, o + 6), LU(e, .25, .3), wU(t, 4) < .6 && RU(e, -.3, .33);
 	},
 	sovietBlock(e, t, n, r) {
-		let i = 3 + Math.min(1, Math.max(0, EH.development - 1)), a = .46, o = .28, s = i * EU * r, c = wU(t, 5) < .55 ? K.redBrick() : K.greyBrick();
+		let i = 3 + Math.min(1, Math.max(0, G.development - 1)), a = .46, o = .28, s = i * EU * r, c = wU(t, 5) < .55 ? K.redBrick() : K.greyBrick();
 		J(e, 0, 0, a, o, 0, s, c, null), J(e, 0, 0, .47200000000000003, .29200000000000004, s - 2, 2, K.cream(), null), LH(e, 0, 0, .47000000000000003, .29000000000000004, s, 11, "u", K.tile(), .035, null, a * .55);
 		for (let t = 0; t < i; t++) for (let n of [
 			"+v",
@@ -30345,7 +30346,7 @@ var jU = {
 		Y(e, 0, 0, a, o, s + 8);
 	},
 	tube(e, t, n, r) {
-		let i = EH.city ? 5 : 4, a = .47, o = .22, s = i * EU * r, c = wU(t, 6) < .5 ? K.greyBrick() : K.concrete();
+		let i = G.city ? 5 : 4, a = .47, o = .22, s = i * EU * r, c = wU(t, 6) < .5 ? K.greyBrick() : K.concrete();
 		J(e, 0, 0, a, o, 0, s, c, null), zH(e, 0, 0, a, o, s, 2.5, c), J(e, a * .55, 0, .06, .05, s, 7, K.concrete());
 		for (let t = 0; t < i; t++) {
 			WH(e, "+v", 0, 0, a, o, 8, 3.5 + t * EU, 6, .024, z.brickShade, z.glass, (e) => t === 0 && (e === 0 || e === 7)), WH(e, "-v", 0, 0, a, o, 8, 3.5 + t * EU, 6, .024, z.brickShade);
@@ -30485,9 +30486,9 @@ function WU(e, t, n) {
 	J(e, t, n, .09, .006, 5, 6, K.plain(z.doorGreen)), J(e, t, n + .007, .075, .002, 6, 4, K.plain(z.lime), null);
 }
 function GU(e, t = 0, n = .5) {
-	let r = Math.min(3, EH.development);
+	let r = Math.min(3, G.development);
 	switch (e) {
-		case "townhall": return r >= 3 || EH.city ? 94 + t * EU : r >= 1 ? 42 + t * 6 : 30;
+		case "townhall": return r >= 3 || G.city ? 94 + t * EU : r >= 1 ? 42 + t * 6 : 30;
 		case "chapel": return 34 + t * 8;
 		case "hospital": return (2 + Math.min(1, t)) * EU + 12;
 		case "market": return r >= 2 ? 29 : 30;
@@ -30534,7 +30535,7 @@ function KU(e) {
 			i,
 			.04
 		]
-	], EH.development >= 2 ? K.paving() : K.plain(z.plate), [
+	], G.development >= 2 ? K.paving() : K.plain(z.plate), [
 		0,
 		0,
 		1
@@ -30566,7 +30567,7 @@ var qU = {
 	builder: "砖瓦厂 / Brickworks",
 	carpenter: "木工厂 / Joinery"
 }, JU = (e, t, n) => {
-	let r = EH.development, i = (r >= 1 ? 22 : 18) * t.fit, a = n * .8, o = wU(t.variant, 11) < .5 ? K.greyBrick() : K.redBrick();
+	let r = G.development, i = (r >= 1 ? 22 : 18) * t.fit, a = n * .8, o = wU(t.variant, 11) < .5 ? K.greyBrick() : K.redBrick();
 	if (J(e, 0, 0, n, a, 0, i, o, null), r >= 1) {
 		zH(e, 0, 0, n, a, i, 0, o);
 		let t = 2 * n / 3;
@@ -30659,7 +30660,7 @@ function XU(e, t, n, r, i) {
 }
 var ZU = {
 	townhall(e, t, n) {
-		let r = Math.min(3, EH.development), i = EH.city;
+		let r = Math.min(3, G.development), i = G.city;
 		if (r === 0 && !i) {
 			let r = n * .5, i = 18 * t.fit;
 			J(e, 0, -n * .3, n, r, 0, i, K.whitewash(), null), LH(e, 0, -n * .3, n, r, i, 12, "u", K.tile(), .05, K.whitewash()), BU(e, 0, -n * .3, n, r, i, 12, "u"), WH(e, "+v", 0, -n * .3, n, r, 6, 6, 7, .045, z.doorGreen, z.glass, (e) => e === 2 || e === 3), GH(e, "+v", 0, -n * .3, n, r, 0, .06, 12, z.lacquer, K.tile()), KH(e, "+v", 0, -n * .3, n, r, 0, 15.5, 2.4), qH(e, 0, 0, n, n, 6, K.whitewash(), "+v", .12), UU(e, n * .6, n * .5), WU(e, -n * .5, n * .5), Y(e, 0, -n * .3, n, r, i + 8);
@@ -30699,7 +30700,7 @@ var ZU = {
 		Y(e, 0, 0, a, o, s + 14);
 	},
 	market(e, t, n) {
-		let r = EH.development, i = n * .62, a = r >= 2 ? 2 : 1, o = (a * EU + (a > 1 ? 5 : 8)) * t.fit, s = SU(t.doors), c = a > 1 ? K.cream() : K.whitewash();
+		let r = G.development, i = n * .62, a = r >= 2 ? 2 : 1, o = (a * EU + (a > 1 ? 5 : 8)) * t.fit, s = SU(t.doors), c = a > 1 ? K.cream() : K.whitewash();
 		J(e, 0, 0, n, i, 0, o, c, null), a > 1 ? zH(e, 0, 0, n, i, o, 3, c) : LH(e, 0, 0, n, i, o, 10, "u", K.tile(), .04, c);
 		for (let t of [
 			"+u",
@@ -30792,7 +30793,7 @@ var ZU = {
 		J(e, n * .85, -n * .7, .07, .07, 34, 1.4, K.timber()), LH(e, n * .85, -n * .7, .07, .07, 42, 5, "u", K.tile(), .02), Y(e, 0, 0, n * .8, r, i + 6);
 	},
 	smithy(e, t, n, r) {
-		EH.development === 0 ? (FH(e, n * .3, -n * .35, .15, 0, 18, K.redBrick(), null, 10), IH(e, n * .3, -n * .35, .15, 18, 6, K.redBrick(), 10), FH(e, n * .3, -n * .35, .05, 24, 10, K.redBrick(), K.plain(z.wheat), 8), UH(e, "+v", n * .3, -n * .35, .15, .15, 0, .04, 2, 7, K.plain(z.wheat), .03), QU(e, -n * .35, n * .2, n * .5, n * .45, 16), FU(e, n * .7, n * .6, 5)) : JU(e, t, n, r);
+		G.development === 0 ? (FH(e, n * .3, -n * .35, .15, 0, 18, K.redBrick(), null, 10), IH(e, n * .3, -n * .35, .15, 18, 6, K.redBrick(), 10), FH(e, n * .3, -n * .35, .05, 24, 10, K.redBrick(), K.plain(z.wheat), 8), UH(e, "+v", n * .3, -n * .35, .15, .15, 0, .04, 2, 7, K.plain(z.wheat), .03), QU(e, -n * .35, n * .2, n * .5, n * .45, 16), FU(e, n * .7, n * .6, 5)) : JU(e, t, n, r);
 	},
 	builder(e, t, n) {
 		let r = n * .35;
@@ -30849,7 +30850,7 @@ var ZU = {
 			[n * .15, n * .25]
 		]) FU(e, t, r, 9, !0);
 		let r = n * .35;
-		J(e, n * .1, -n * .55, n * .75, r, 0, 16, K.earth(), null), LH(e, n * .1, -n * .55, n * .75, r, 16, 10, "u", wU(t.variant, 41) < .5 ? K.thatch() : K.tile(), .05, K.earth()), YU(e, "+v", n * .1, -n * .55, n * .75, r, 0, .08, 11), Y(e, n * .1, -n * .55, n * .75, r, 22), EH.development >= 2 && lW(e, n * .7, n * .5);
+		J(e, n * .1, -n * .55, n * .75, r, 0, 16, K.earth(), null), LH(e, n * .1, -n * .55, n * .75, r, 16, 10, "u", wU(t.variant, 41) < .5 ? K.thatch() : K.tile(), .05, K.earth()), YU(e, "+v", n * .1, -n * .55, n * .75, r, 0, .08, 11), Y(e, n * .1, -n * .55, n * .75, r, 22), G.development >= 2 && lW(e, n * .7, n * .5);
 	},
 	sheep(e, t, n) {
 		let r = n * .3;
@@ -31027,8 +31028,8 @@ function lW(e, t, n) {
 }
 function uW(e, t, n) {
 	let { id: r } = t;
-	if (r === "townhall" && EH.waterworks > 0) {
-		let t = -n * .75, r = n * .7, i = 26 + Math.min(8, EH.waterworks) * 3;
+	if (r === "townhall" && G.waterworks > 0) {
+		let t = -n * .75, r = n * .7, i = 26 + Math.min(16, G.waterworks) * 3;
 		for (let [n, a] of [
 			[-.05, -.05],
 			[.05, -.05],
@@ -31036,8 +31037,12 @@ function uW(e, t, n) {
 			[.05, .05]
 		]) J(e, t + n, r + a, .008, .008, 0, i, K.concrete());
 		FH(e, t, r, .09, i, 9, K.concrete(), K.cement(), 10), IH(e, t, r, .095, i + 9, 3, K.plain(z.concreteShade), 10), Y(e, t, r, .06, .06, i + 10, .8);
+		for (let t = 0; t < Math.min(4, G.commitment); t++) {
+			let r = -n * .6 + t * n * .35, i = n * .88;
+			FH(e, r, i, n * .06, 0, 4.5, K.plain(z.workBlue), K.concrete(), 8), J(e, r, i - n * .09, n * .018, n * .12, 1, 1.4, K.plain(z.concreteShade));
+		}
 	}
-	if (EH.industry > 0 && [
+	if (G.industry > 0 && [
 		"smithy",
 		"sawmill",
 		"weaver",
@@ -31045,8 +31050,12 @@ function uW(e, t, n) {
 		"bakery",
 		"smokehouse"
 	].includes(r)) {
-		for (let t = 0; t < Math.min(12, EH.industry); t++) FH(e, -n * .75 + t % 4 * n * .5, n * .86 - Math.floor(t / 4) * .075, .032, 0, 8 + t % 3 * 2, K.plain(t % 2 ? z.workBlue : z.concrete), K.plain(z.concreteShade), 8);
-		EH.industry >= 6 && J(e, 0, n * .8, n * .9, .006, 16, 1.2, K.plain(z.workBlue));
+		for (let t = 0; t < Math.min(12, G.industry); t++) FH(e, -n * .75 + t % 4 * n * .5, n * .86 - Math.floor(t / 4) * .075, .032, 0, 8 + t % 3 * 2, K.plain(t % 2 ? z.workBlue : z.concrete), K.plain(z.concreteShade), 8);
+		G.industry >= 6 && J(e, 0, n * .8, n * .9, .006, 16, 1.2, K.plain(z.workBlue));
+		for (let t = 0; t < Math.min(4, G.commitment); t++) {
+			let r = -n * .65 + t * n * .4;
+			J(e, r, -n * .9, n * .12, n * .05, 0, 4, K.plain(z.workBlue)), J(e, r, -n * .96, n * .075, n * .008, 2.8, .6, K.plain(z.concrete));
+		}
 	}
 }
 // inkline/src/render/pixi3d/assets/renewal.ts
@@ -31064,13 +31073,13 @@ var dW = /* @__PURE__ */ new Set([
 		-t * .6,
 		64
 	];
-	if (e === "smithy" && EH.development === 0) return [
+	if (e === "smithy" && G.development === 0) return [
 		t * .3,
 		-t * .35,
 		36
 	];
 	if (!dW.has(e)) return null;
-	let n = EH.development;
+	let n = G.development;
 	return [
 		-t * .7,
 		-t * .8 * .6,
@@ -31136,13 +31145,13 @@ function wW(e, t, n, r, i, a = 0) {
 	e.ellipsoid(t, n, r + o + .12, .22 * L, .22 * L, .2, 14071403, 0, void 0, 6);
 }
 function TW(e, t, n, r = 3, i = 13075316) {
-	W(e, t, n, r * L, 1.3 * L, 0, .65, [
+	U(e, t, n, r * L, 1.3 * L, 0, .65, [
 		10984836,
 		10984836,
 		9800566
 	], 0);
-	for (let i of [-1.3, 1.3]) W(e, t, n + i * L, (r + .25) * L, .22 * L, 0, 1.1, U, .4);
-	for (let i of [-r, r]) W(e, t + i * L, n, .25 * L, 1.3 * L, 0, 1.1, U, .4);
+	for (let i of [-1.3, 1.3]) U(e, t, n + i * L, (r + .25) * L, .22 * L, 0, 1.1, H, .4);
+	for (let i of [-r, r]) U(e, t + i * L, n, .25 * L, 1.3 * L, 0, 1.1, H, .4);
 	for (let a = -1; a <= 1; a++) {
 		let o = t + a * r * .62 * L;
 		wW(e, o, n + Math.sin(a * 2) * .3 * L, .65, i, a * 1.7 + 1), CW(e, o, n, .7, a + 3, 1.2);
@@ -31196,13 +31205,13 @@ function DW(e, t, n, r, i, a) {
 	}
 }
 function OW(e, t, n, r, i, a) {
-	W(e, t, n, .32, .32, r, .55, [
+	U(e, t, n, .32, .32, r, .55, [
 		11905677,
 		11905677,
 		10130558
 	], 0);
 	for (let i of [-1, 1]) {
-		W(e, t, n + i * .33, .35, .018, r, 1.05, U, .4), W(e, t + i * .33, n, .018, .33, r, 1.05, U, .4);
+		U(e, t, n + i * .33, .35, .018, r, 1.05, H, .4), U(e, t + i * .33, n, .018, .33, r, 1.05, H, .4);
 		for (let a of [-.17, .17]) e.line([[
 			t + a,
 			n + i * .313,
@@ -31246,12 +31255,12 @@ function kW(e, t, n, r, i, a, o) {
 			], c, 0);
 			for (let t of [-1, 1]) {
 				let n = i((s + l) / 2, t * .21300000000000002);
-				W(e, n[0], n[1], a ? (l - s) / 2 : .013, o ? (l - s) / 2 : .013, r, .55, U, .3);
+				U(e, n[0], n[1], a ? (l - s) / 2 : .013, o ? (l - s) / 2 : .013, r, .55, H, .3);
 				for (let n = .33; n < l; n += .16) e.line([i(n, t * s, r + .56), i(n, t * .226, r + .56)], .25, 10267281);
 			}
 		} else {
 			let t = i(.21300000000000002, 0);
-			W(e, t[0], t[1], a ? .013 : .226, o ? .013 : .226, r, .55, U, .3);
+			U(e, t[0], t[1], a ? .013 : .226, o ? .013 : .226, r, .55, H, .3);
 		}
 	}
 	for (let s = 0; s < 15; s++) {
@@ -31261,10 +31270,10 @@ function kW(e, t, n, r, i, a, o) {
 }
 // inkline/src/render/pixi3d/assets/period-pieces.ts
 function AW(e, t, n) {
-	e.cylinder(t, n, .8 * L, 0, 6.4, U[2], U[1], .5, 14), e.cylinder(t, n, 2.3 * L, 6.4, 1.2, U[1], U[0], .6, 20);
+	e.cylinder(t, n, .8 * L, 0, 6.4, H[2], H[1], .5, 14), e.cylinder(t, n, 2.3 * L, 6.4, 1.2, H[1], H[0], .6, 20);
 	for (let r = 0; r < 4; r++) {
 		let i = r * Math.PI / 2 + Math.PI / 4;
-		e.cylinder(t + Math.cos(i) * 3.6 * L, n + Math.sin(i) * 3.6 * L, .85 * L, 0, 4.2, U[2], U[0], .5, 12);
+		e.cylinder(t + Math.cos(i) * 3.6 * L, n + Math.sin(i) * 3.6 * L, .85 * L, 0, 4.2, H[2], H[0], .5, 12);
 	}
 }
 // inkline/src/render/pixi3d/assets/town-props.ts
@@ -31364,9 +31373,9 @@ var zW = [
 	chapel: "Pointed timber entrances beneath small stone porches, with blue lancet windows, a quiet pale roof and the original cupola.",
 	granary: "A raised loading threshold, boarded grain doors, framed upper-store louvres, timber braces and the sack hoist."
 };
-function HW(e, t, n, r, i, a, o, s, c, l = U) {
+function HW(e, t, n, r, i, a, o, s, c, l = H) {
 	let [u, d] = e.wall(t, n, r, 0, i), f = t === "right" || t === "backRight";
-	W(e, u, d, f ? o : a, f ? a : o, s, c, l);
+	U(e, u, d, f ? o : a, f ? a : o, s, c, l);
 }
 function UW(e, t, n, r, i, a) {
 	let o = (t === "farm" || t === "sheep" ? 4.5 : t === "granary" ? 4 : t === "forester" ? 2.5 : 3.2) * L, s = t === "granary" ? 3 : .5, c = t === "granary" ? 22 : dB.door, l = (t, a, o = .02) => e.wall(n, r, t, a * i, o);
@@ -31384,25 +31393,25 @@ function UW(e, t, n, r, i, a) {
 			i(1, s),
 			i(1, s + c),
 			i(0, s + c)
-		], lH[1], .8);
+		], uH[1], .8);
 		for (let t = 1; t < 4; t++) e.line([i(t / 4, s, .005), i(t / 4, s + c, .005)], .45, 9992788);
-		for (let t of [s + 2, s + c - 2]) G(e, i(0, t, .01), i(1, t, .01), .8);
-		t !== "forester" && G(e, i(.06, s + 2, .015), i(.94, s + c - 2, .015), .9), e.line([i(.88, s + 7, .03), i(.88, s + 10, .03)], .9, uH[2]);
-		for (let t of [s + 4, s + c - 4]) e.line([i(0, t, .025), i(.22, t, .025)], .9, uH[1]);
+		for (let t of [s + 2, s + c - 2]) W(e, i(0, t, .01), i(1, t, .01), .8);
+		t !== "forester" && W(e, i(.06, s + 2, .015), i(.94, s + c - 2, .015), .9), e.line([i(.88, s + 7, .03), i(.88, s + 10, .03)], .9, dH[2]);
+		for (let t of [s + 4, s + c - 4]) e.line([i(0, t, .025), i(.22, t, .025)], .9, dH[1]);
 	}
-	for (let t of [-1, 1]) G(e, l(t * (o + .6 * L), s, .4 * L), l(t * (o + .6 * L), s + c + 1, .4 * L), 1.25);
-	G(e, l(-o - 1.1 * L, s + c + 1, .4 * L), l(o + 1.1 * L, s + c + 1, .4 * L), 1.4), t === "granary" && (HW(e, n, r, 0, 2 * L, 5.4 * L, 2 * L, 0, i), HW(e, n, r, 0, 1.4 * L, 5 * L, 1.4 * L, i, i), HW(e, n, r, 0, .8 * L, 4.6 * L, .8 * L, 2 * i, i));
+	for (let t of [-1, 1]) W(e, l(t * (o + .6 * L), s, .4 * L), l(t * (o + .6 * L), s + c + 1, .4 * L), 1.25);
+	W(e, l(-o - 1.1 * L, s + c + 1, .4 * L), l(o + 1.1 * L, s + c + 1, .4 * L), 1.4), t === "granary" && (HW(e, n, r, 0, 2 * L, 5.4 * L, 2 * L, 0, i), HW(e, n, r, 0, 1.4 * L, 5 * L, 1.4 * L, i, i), HW(e, n, r, 0, .8 * L, 4.6 * L, .8 * L, 2 * i, i));
 }
 function WW(e, t, n, r) {
 	let i = (i, a, o) => e.wall(t, n, i, a * r, o);
 	HW(e, t, n, 0, 1.3 * L, 5.4 * L, 1.3 * L, 0, 1.1 * r), HW(e, t, n, 0, .8 * L, 4.8 * L, .8 * L, 1.1 * r, 1.1 * r);
-	for (let t of [-1, 1]) G(e, i(t * 4.7 * L, 1.1, 2 * L), i(t * 4.7 * L, 24.5, 2 * L), 1.1, U);
+	for (let t of [-1, 1]) W(e, i(t * 4.7 * L, 1.1, 2 * L), i(t * 4.7 * L, 24.5, 2 * L), 1.1, H);
 	for (let t of [-1, 1]) e.face([
 		i(t * 5.4 * L, 24, .02),
 		i(t * 5.4 * L, 24, 2.8 * L),
 		i(0, 29, 2.8 * L),
 		i(0, 29, .02)
-	], t < 0 ? z.roof : z.left, .8), G(e, i(t * 5.4 * L, 24, 2.8 * L), i(0, 29, 2.8 * L), .8, U);
+	], t < 0 ? z.roof : z.left, .8), W(e, i(t * 5.4 * L, 24, 2.8 * L), i(0, 29, 2.8 * L), .8, H);
 	e.face([
 		i(-5.4 * L, 24, 2.8 * L),
 		i(5.4 * L, 24, 2.8 * L),
@@ -31423,21 +31432,21 @@ function GW(e, t, n) {
 			r(t + 2.2 * L, 43),
 			r(t - 2.2 * L, 43)
 		], 7305581, .7);
-		for (let n of [-2.4 * L, 2.4 * L]) G(e, r(t + n, 32.5, .04), r(t + n, 43.5, .04), .75);
-		for (let n of [33, 43]) G(e, r(t - 2.4 * L, n, .04), r(t + 2.4 * L, n, .04), .75);
+		for (let n of [-2.4 * L, 2.4 * L]) W(e, r(t + n, 32.5, .04), r(t + n, 43.5, .04), .75);
+		for (let n of [33, 43]) W(e, r(t - 2.4 * L, n, .04), r(t + 2.4 * L, n, .04), .75);
 		for (let n of [
 			35,
 			37.5,
 			40
-		]) G(e, r(t - 2.1 * L, n, .055), r(t + 2.1 * L, n, .055), 1.1);
+		]) W(e, r(t - 2.1 * L, n, .055), r(t + 2.1 * L, n, .055), 1.1);
 	}
 }
 function KW(e, t, n) {
 	let r = (t + n) / 2;
-	for (let i of [t + .8 * L, n - .8 * L]) W(e, r, i, 2.3 * L, .35 * L, 0, 1.5);
+	for (let i of [t + .8 * L, n - .8 * L]) U(e, r, i, 2.3 * L, .35 * L, 0, 1.5);
 	for (let i of [r - 2.3 * L, r + 2.1 * L]) {
-		for (let r of [t + .6 * L, n - .6 * L]) W(e, i, r, .3 * L, .3 * L, 0, 8.5);
-		G(e, [
+		for (let r of [t + .6 * L, n - .6 * L]) U(e, i, r, .3 * L, .3 * L, 0, 8.5);
+		W(e, [
 			i,
 			t + .6 * L,
 			7
@@ -31450,13 +31459,13 @@ function KW(e, t, n) {
 }
 function qW(e, t, n) {
 	let r = (t + n) / 2, i = -5 * L, a = r, o = 3.6 * L, s = 1.8 * L;
-	W(e, i, a, o, s, 0, 1.5, [
+	U(e, i, a, o, s, 0, 1.5, [
 		10327934,
 		10327934,
 		10327934
 	], 0);
-	for (let t of [-o, o]) W(e, i + t, a, .3 * L, s, 0, 2.4);
-	for (let t of [-s, s]) W(e, i, a + t, o, .3 * L, 0, 2.4);
+	for (let t of [-o, o]) U(e, i + t, a, .3 * L, s, 0, 2.4);
+	for (let t of [-s, s]) U(e, i, a + t, o, .3 * L, 0, 2.4);
 	for (let t of [
 		-2,
 		0,
@@ -31466,9 +31475,9 @@ function qW(e, t, n) {
 }
 function JW(e, t) {
 	let n = t - L, r = 19 * L;
-	W(e, n, r, 1.2 * L, 2.5 * L, 0, .8);
-	for (let t of [-1.2 * L, 1.2 * L]) W(e, n + t, r, .25 * L, 2.5 * L, .8, 2.8);
-	for (let t of [-2.5 * L, 2.5 * L]) W(e, n, r + t, 1.2 * L, .25 * L, .8, 2.8);
+	U(e, n, r, 1.2 * L, 2.5 * L, 0, .8);
+	for (let t of [-1.2 * L, 1.2 * L]) U(e, n + t, r, .25 * L, 2.5 * L, .8, 2.8);
+	for (let t of [-2.5 * L, 2.5 * L]) U(e, n, r + t, 1.2 * L, .25 * L, .8, 2.8);
 	e.face([
 		[
 			n - L,
@@ -31494,8 +31503,8 @@ function JW(e, t) {
 }
 function YW(e, t, n, r) {
 	let i = r + 7, a = i + 1.5, o = -4.5 * L;
-	W(e, 11.25 * L, o, 1.25 * L, 1.6 * L, i, 1.5);
-	for (let n of [-6 * L, -3 * L]) gH(e, 12 * L, n, i), G(e, [
+	U(e, 11.25 * L, o, 1.25 * L, 1.6 * L, i, 1.5);
+	for (let n of [-6 * L, -3 * L]) _H(e, 12 * L, n, i), W(e, [
 		t,
 		n,
 		17
@@ -31505,7 +31514,7 @@ function YW(e, t, n, r) {
 		i
 	], 1.2);
 	let s = n - L, c = 12.5 * L;
-	for (let t of [-1.1, 1.1]) G(e, [
+	for (let t of [-1.1, 1.1]) W(e, [
 		s,
 		o + t * L,
 		0
@@ -31516,7 +31525,7 @@ function YW(e, t, n, r) {
 	], 1.1);
 	for (let t = 2.5; t < a; t += 2.5) {
 		let n = s + (c - s) * t / a;
-		G(e, [
+		W(e, [
 			n,
 			o - 1.1 * L,
 			t
@@ -31532,13 +31541,13 @@ function YW(e, t, n, r) {
 		a + 6 * e + n
 	];
 	for (let t of [-1, 1]) {
-		G(e, l(0, t, -.5), l(1, t, -.5), 1.2), G(e, l(0, t, 8), l(1, t, 8), .8);
+		W(e, l(0, t, -.5), l(1, t, -.5), 1.2), W(e, l(0, t, 8), l(1, t, 8), .8);
 		for (let n of [
 			0,
 			.5,
 			1
-		]) G(e, l(n, t, 0), l(n, t, 8), .8);
-		G(e, [
+		]) W(e, l(n, t, 0), l(n, t, 8), .8);
+		W(e, [
 			10 * L,
 			o + t * 1.6 * L,
 			a + 8
@@ -31547,7 +31556,7 @@ function YW(e, t, n, r) {
 			o + t * 1.6 * L,
 			a + 8
 		], .8);
-		for (let n of [10 * L, 12.5 * L]) G(e, [
+		for (let n of [10 * L, 12.5 * L]) W(e, [
 			n,
 			o + t * 1.6 * L,
 			a
@@ -31559,9 +31568,9 @@ function YW(e, t, n, r) {
 	}
 	for (let t = 0; t < 7; t++) {
 		let n = (t + .5) / 7;
-		W(e, (11 - 7 * n) * L, (-4.5 + 2.7 * n) * L, .55 * L, 1.2 * L, a + 6 * (t + 1) / 7 - .55, .55);
+		U(e, (11 - 7 * n) * L, (-4.5 + 2.7 * n) * L, .55 * L, 1.2 * L, a + 6 * (t + 1) / 7 - .55, .55);
 	}
-	for (let t of [-3 * L, 3 * L]) for (let n of [-3 * L, 3 * L]) G(e, [
+	for (let t of [-3 * L, 3 * L]) for (let n of [-3 * L, 3 * L]) W(e, [
 		t,
 		n,
 		r
@@ -31995,12 +32004,12 @@ function rG(e, t, n, r, i, a, o = !1) {
 			d(u, r),
 			d(u, r + i),
 			d(l, r + i)
-		], lH[1], .9);
-		for (let t of [r + 2, r + i - 2]) G(e, d(l, t), d(u, t), .8);
-		G(e, d(l + .3 * L, r + 2), d(u - .3 * L, r + i - 2), .8);
+		], uH[1], .9);
+		for (let t of [r + 2, r + i - 2]) W(e, d(l, t), d(u, t), .8);
+		W(e, d(l + .3 * L, r + 2), d(u - .3 * L, r + i - 2), .8);
 		for (let t of [1, 2]) e.line([d(l + n * t / 3, r), d(l + n * t / 3, r + i)], .45, 9992788);
 		let f = s < 0 ? u - .5 * L : l + .5 * L;
-		if (e.line([t(f, r + 8, .05), t(f, r + 11, .05)], 1, uH[2]), o) {
+		if (e.line([t(f, r + 8, .05), t(f, r + 11, .05)], 1, dH[2]), o) {
 			let n = (l + u) / 2, a = r + i - 7;
 			e.face([
 				t(n - L, a, .055),
@@ -32012,19 +32021,19 @@ function rG(e, t, n, r, i, a, o = !1) {
 				-.6,
 				0,
 				.6
-			]) e.line([t(n + r * L, a, .06), t(n + r * L, a + 4, .06)], .65, uH[0]);
+			]) e.line([t(n + r * L, a, .06), t(n + r * L, a + 4, .06)], .65, dH[0]);
 		}
 	}
 }
 function iG(e, t, n, r, i, a) {
 	let o = (t, a, o = .02) => e.wall(n, r, t, a * i, o), s = (t === "mill" ? 3.5 : 3) * L, c = t === "mill" ? 23 : 20;
 	rG(e, o, s, 1, c, a * (t === "mill" ? 1 : .25), t === "watchhouse");
-	for (let n of [-1, 1]) G(e, o(n * (s + .6 * L), 0, .5 * L), o(n * (s + .6 * L), c + 2, .5 * L), 1.6, t === "mill" ? lH : U);
-	G(e, o(-s - 1.3 * L, c + 2, .5 * L), o(s + 1.3 * L, c + 2, .5 * L), 1.8, t === "mill" ? lH : U), G(e, o(-s - L, .5, .6 * L), o(s + L, .5, .6 * L), 1.2, U);
+	for (let n of [-1, 1]) W(e, o(n * (s + .6 * L), 0, .5 * L), o(n * (s + .6 * L), c + 2, .5 * L), 1.6, t === "mill" ? uH : H);
+	W(e, o(-s - 1.3 * L, c + 2, .5 * L), o(s + 1.3 * L, c + 2, .5 * L), 1.8, t === "mill" ? uH : H), W(e, o(-s - L, .5, .6 * L), o(s + L, .5, .6 * L), 1.2, H);
 }
 function aG(e, t) {
 	let n = -4.5 * L, r = 13 * L;
-	G(e, [
+	W(e, [
 		n,
 		t,
 		36
@@ -32032,7 +32041,7 @@ function aG(e, t) {
 		n,
 		r,
 		36
-	], 1.8), G(e, [
+	], 1.8), W(e, [
 		n,
 		t,
 		27
@@ -32040,7 +32049,7 @@ function aG(e, t) {
 		n,
 		r,
 		35
-	], 1.2), vH(e, n, r - 1.25 * L, 34.5, 1.75), e.line([[
+	], 1.2), yH(e, n, r - 1.25 * L, 34.5, 1.75), e.line([[
 		n,
 		r,
 		34.5
@@ -32067,34 +32076,34 @@ function aG(e, t) {
 	], .65, 9071173), e.sack(-11 * L, 7 * L);
 }
 function oG(e, t) {
-	return e === "bakery" ? pH([
+	return e === "bakery" ? mH([
 		-8 * L,
 		-2 * L,
 		43.3
 	], t) : null;
 }
 function sG(e, t = {}) {
-	let n = new pR(e, nH.kind.title(e), nG[e]), r = Math.max(0, Math.min(1, t.fit ?? 1));
+	let n = new pR(e, rH.kind.title(e), nG[e]), r = Math.max(0, Math.min(1, t.fit ?? 1));
 	n.asset.category = "buildings", n.asset.reference = {
 		type: "building",
 		kind: e
 	}, n.asset.footprint = Cn[e].size, t.plate !== !1 && n.plate(Cn[e].size);
 	let i = (e === "warehouse" ? 21 : 13.5) * L;
-	W(n, 0, 0, i, i, 0, 1, U, 0), e === "warehouse" ? cG(n, r, t.open ?? 0) : e === "fishery" ? uG(n, r) : e === "bakery" ? fG(n, r, t.open ?? 0) : pG(n, r);
-	let a = hH(n.asset, t.doors), o = oG(e, t.doors);
+	U(n, 0, 0, i, i, 0, 1, H, 0), e === "warehouse" ? cG(n, r, t.open ?? 0) : e === "fishery" ? uG(n, r) : e === "bakery" ? fG(n, r, t.open ?? 0) : pG(n, r);
+	let a = gH(n.asset, t.doors), o = oG(e, t.doors);
 	return o && t.motion !== !1 && r > .75 && (a.smokeEffect = { origin: o }), a;
 }
 function cG(e, t, n) {
-	W(e, 0, -19 * L, 19 * L, .65 * L, 1, 27, U);
-	for (let t of [-19 * L, 19 * L]) W(e, t, -7 * L, .65 * L, 12 * L, 1, 27, U);
-	for (let t of [-13 * L, 13 * L]) W(e, t, 5 * L, 6 * L, .65 * L, 1, 27, U);
-	if (W(e, 0, 5 * L, 6 * L, .65 * L, 26, 2, U), t > 0 && _H(e, 20.5 * L, 13.5 * L, -7 * L, 28, 9 * t, 9066664), !(t <= .4)) {
+	U(e, 0, -19 * L, 19 * L, .65 * L, 1, 27, H);
+	for (let t of [-19 * L, 19 * L]) U(e, t, -7 * L, .65 * L, 12 * L, 1, 27, H);
+	for (let t of [-13 * L, 13 * L]) U(e, t, 5 * L, 6 * L, .65 * L, 1, 27, H);
+	if (U(e, 0, 5 * L, 6 * L, .65 * L, 26, 2, H), t > 0 && vH(e, 20.5 * L, 13.5 * L, -7 * L, 28, 9 * t, 9066664), !(t <= .4)) {
 		rG(e, (e, t, n = .02) => [
 			e,
 			5.7 * L + n,
 			t
 		], 6 * L, 4, 22, n);
-		for (let t of [-6.7 * L, 6.7 * L]) G(e, [
+		for (let t of [-6.7 * L, 6.7 * L]) W(e, [
 			t,
 			5.9 * L,
 			3
@@ -32103,7 +32112,7 @@ function cG(e, t, n) {
 			5.9 * L,
 			27
 		], 1.4);
-		G(e, [
+		W(e, [
 			-11 * L,
 			5.9 * L,
 			27
@@ -32111,7 +32120,7 @@ function cG(e, t, n) {
 			11 * L,
 			5.9 * L,
 			27
-		], 1.2, uH), W(e, 0, 10.5 * L, 18 * L, 5 * L, 1, 3, U), W(e, 0, 17 * L, 5 * L, 1.5 * L, 1, 1.5, U), t <= .75 || (e.crate(11 * L, 9 * L, 4, 9066664, 2.5 * L, 8), e.crate(15 * L, 12 * L, 4, 13793844, 1.5 * L, 6), e.barrel(-10 * L, 9 * L, 1.8 * L, 4, 8), e.crate(-10 * L, -9 * L, 1, 3116167, 2 * L, 7), gH(e, -15 * L, 9 * L, 40), G(e, [
+		], 1.2, dH), U(e, 0, 10.5 * L, 18 * L, 5 * L, 1, 3, H), U(e, 0, 17 * L, 5 * L, 1.5 * L, 1, 1.5, H), t <= .75 || (e.crate(11 * L, 9 * L, 4, 9066664, 2.5 * L, 8), e.crate(15 * L, 12 * L, 4, 13793844, 1.5 * L, 6), e.barrel(-10 * L, 9 * L, 1.8 * L, 4, 8), e.crate(-10 * L, -9 * L, 1, 3116167, 2 * L, 7), _H(e, -15 * L, 9 * L, 40), W(e, [
 			-15 * L,
 			9 * L,
 			39
@@ -32119,7 +32128,7 @@ function cG(e, t, n) {
 			-15 * L,
 			17 * L,
 			39
-		], 1.4), G(e, [
+		], 1.4), W(e, [
 			-15 * L,
 			9 * L,
 			28
@@ -32127,7 +32136,7 @@ function cG(e, t, n) {
 			-15 * L,
 			15 * L,
 			38
-		], 1.2), vH(e, -15 * L, 15 * L, 37.5, 1.4), e.line([[
+		], 1.2), yH(e, -15 * L, 15 * L, 37.5, 1.4), e.line([[
 			-15 * L,
 			16 * L,
 			37.5
@@ -32155,11 +32164,11 @@ function cG(e, t, n) {
 	}
 }
 function lG(e, t, n, r, i, a = 7) {
-	for (let o of [-r + .5 * L, r - .5 * L]) for (let r of [-i + .5 * L, i - .5 * L]) W(e, t + o, n + r, .35 * L, .35 * L, 1, a - 1);
-	W(e, t, n, r, i, a, 1);
+	for (let o of [-r + .5 * L, r - .5 * L]) for (let r of [-i + .5 * L, i - .5 * L]) U(e, t + o, n + r, .35 * L, .35 * L, 1, a - 1);
+	U(e, t, n, r, i, a, 1);
 }
 function uG(e, t) {
-	if (W(e, -5 * L, -6 * L, 7 * L, 6 * L, 1, 23, U), t > 0 && _H(e, 8 * L, 7 * L, -6 * L, 24, 10 * t, 3116167, -5 * L), !(t <= .4)) {
+	if (U(e, -5 * L, -6 * L, 7 * L, 6 * L, 1, 23, H), t > 0 && vH(e, 8 * L, 7 * L, -6 * L, 24, 10 * t, 3116167, -5 * L), !(t <= .4)) {
 		rG(e, (e, t, n = .02) => [
 			e - 5 * L,
 			n,
@@ -32186,8 +32195,8 @@ function uG(e, t) {
 				14
 			]
 		], z.glass, .8);
-		for (let t of [-11 * L, L]) gH(e, 10 * L, t, 21);
-		G(e, [
+		for (let t of [-11 * L, L]) _H(e, 10 * L, t, 21);
+		W(e, [
 			10 * L,
 			-11 * L,
 			20
@@ -32195,7 +32204,7 @@ function uG(e, t) {
 			10 * L,
 			L,
 			20
-		], 1.5), G(e, [
+		], 1.5), W(e, [
 			10 * L,
 			-11 * L,
 			3
@@ -32253,7 +32262,7 @@ function uG(e, t) {
 	}
 }
 function dG(e, t, n, r) {
-	W(e, t, n, 4.5 * L, 4 * L, 1, 5, U);
+	U(e, t, n, 4.5 * L, 4 * L, 1, 5, H);
 	let i = (e, r, i) => [
 		t + Math.cos(e) * (r ? 3 : 4.3) * L,
 		n + (i ? -3 : 4) * L,
@@ -32278,7 +32287,7 @@ function dG(e, t, n, r) {
 			i(n, !0, !0)
 		], 9274742, .3);
 	}
-	for (let r of [-3.65 * L, 3.65 * L]) W(e, t + r, n + .5 * L, .65 * L, 3.5 * L, 6, 6, U);
+	for (let r of [-3.65 * L, 3.65 * L]) U(e, t + r, n + .5 * L, .65 * L, 3.5 * L, 6, 6, H);
 	let a = [
 		[
 			t - 4.3 * L,
@@ -32311,21 +32320,21 @@ function dG(e, t, n, r) {
 				n[2]
 			];
 		})
-	], 5330252, 0), W(e, t, n + .5 * L, 3 * L, 3.5 * L, 6, .2, [
+	], 5330252, 0), U(e, t, n + .5 * L, 3 * L, 3.5 * L, 6, .2, [
 		r ? 14068327 : 9731164,
 		9731164,
 		9731164
 	], 0);
 }
 function fG(e, t, n) {
-	if (W(e, 0, -7 * L, 12 * L, 6 * L, 1, 25, U), t > 0 && _H(e, 13 * L, 7 * L, -7 * L, 26, 9 * t, 12866111), t <= .4) return;
+	if (U(e, 0, -7 * L, 12 * L, 6 * L, 1, 25, H), t > 0 && vH(e, 13 * L, 7 * L, -7 * L, 26, 9 * t, 12866111), t <= .4) return;
 	rG(e, (e, t, n = .02) => [
 		e + 7 * L,
 		-L + n,
 		t
 	], 2.5 * L, 1, 20, n * .5), dG(e, -6 * L, 2 * L, n > .25);
 	let r = 18 + 25 * t;
-	if (W(e, -8 * L, -2 * L, 1.6 * L, 1.6 * L, 18, 25 * t, U), W(e, -8 * L, -2 * L, 2 * L, 2 * L, r - 2, 2, U), e.face([
+	if (U(e, -8 * L, -2 * L, 1.6 * L, 1.6 * L, 18, 25 * t, H), U(e, -8 * L, -2 * L, 2 * L, 2 * L, r - 2, 2, H), e.face([
 		[
 			-9.2 * L,
 			-3.2 * L,
@@ -32348,7 +32357,7 @@ function fG(e, t, n) {
 		]
 	], 6845036, 0), t <= .75) return;
 	lG(e, 6 * L, 8 * L, 5.2 * L, 2.3 * L);
-	for (let t of [1 * L, 11 * L]) gH(e, t, 10.8 * L, 21);
+	for (let t of [1 * L, 11 * L]) _H(e, t, 10.8 * L, 21);
 	let i = [
 		[
 			0,
@@ -32371,7 +32380,7 @@ function fG(e, t, n) {
 			21
 		]
 	];
-	e.face(i, uR(12866111, .68), .8), G(e, [
+	e.face(i, uR(12866111, .68), .8), W(e, [
 		0,
 		11 * L,
 		21
@@ -32393,7 +32402,7 @@ function fG(e, t, n) {
 		(n + .4) * L,
 		9.4
 	]], .4, 10846287);
-	e.barrel(-11 * L, 10 * L, L, 1, 7, 15854037), e.barrel(-8 * L, 11 * L, L, 1, 6), G(e, [
+	e.barrel(-11 * L, 10 * L, L, 1, 7, 15854037), e.barrel(-8 * L, 11 * L, L, 1, 6), W(e, [
 		9 * L,
 		-L,
 		29
@@ -32401,7 +32410,7 @@ function fG(e, t, n) {
 		9 * L,
 		3 * L,
 		29
-	], .9, uH), e.line([[
+	], .9, dH), e.line([[
 		9 * L,
 		2.5 * L,
 		29
@@ -32425,9 +32434,9 @@ function fG(e, t, n) {
 	]], .45, 10253638);
 }
 function pG(e, t) {
-	W(e, 0, -12 * L, 12 * L, .65 * L, 1, 25, U), W(e, -12 * L, -6 * L, .65 * L, 6 * L, 1, 25, U), W(e, 6 * L, -9 * L, 6 * L, 3 * L, 1, 25, U);
-	for (let t of [-12 * L, 12 * L]) gH(e, t, L, 26);
-	if (G(e, [
+	U(e, 0, -12 * L, 12 * L, .65 * L, 1, 25, H), U(e, -12 * L, -6 * L, .65 * L, 6 * L, 1, 25, H), U(e, 6 * L, -9 * L, 6 * L, 3 * L, 1, 25, H);
+	for (let t of [-12 * L, 12 * L]) _H(e, t, L, 26);
+	if (W(e, [
 		-12 * L,
 		L,
 		26
@@ -32435,13 +32444,13 @@ function pG(e, t) {
 		12 * L,
 		L,
 		26
-	], 1.4), t > 0 && _H(e, 13.5 * L, 7.5 * L, -6 * L, 26, 8 * t, 9066664), !(t <= .4)) {
+	], 1.4), t > 0 && vH(e, 13.5 * L, 7.5 * L, -6 * L, 26, 8 * t, 9066664), !(t <= .4)) {
 		rG(e, (e, t, n = .02) => [
 			e + 6 * L,
 			-6 * L + n,
 			t
 		], 2.5 * L, 1, 20, 0);
-		for (let t of [-4 * L, 4 * L]) gH(e, t, 4 * L, 22), gH(e, t, -L, 19), G(e, [
+		for (let t of [-4 * L, 4 * L]) _H(e, t, 4 * L, 22), _H(e, t, -L, 19), W(e, [
 			t,
 			-L,
 			19
@@ -32449,7 +32458,7 @@ function pG(e, t) {
 			t,
 			7 * L,
 			8
-		], 1.1), G(e, [
+		], 1.1), W(e, [
 			t,
 			4 * L,
 			2
@@ -32462,7 +32471,7 @@ function pG(e, t) {
 			[-1, 19],
 			[4, 22],
 			[7, 8]
-		]) G(e, [
+		]) W(e, [
 			-4 * L,
 			t * L,
 			n
@@ -32514,7 +32523,7 @@ function pG(e, t) {
 					8.03
 				]], .3, 14997995);
 			}
-			for (let t of [-3.5 * L, 3.5 * L]) G(e, [
+			for (let t of [-3.5 * L, 3.5 * L]) W(e, [
 				t,
 				4 * L,
 				10
@@ -32523,7 +32532,7 @@ function pG(e, t) {
 				4 * L,
 				21
 			], .8);
-			for (let t of [10, 21]) G(e, [
+			for (let t of [10, 21]) W(e, [
 				-3.5 * L,
 				4 * L,
 				t
@@ -32532,7 +32541,7 @@ function pG(e, t) {
 				4 * L,
 				t
 			], .8);
-			G(e, [
+			W(e, [
 				-4 * L,
 				2 * L,
 				16
@@ -32541,7 +32550,7 @@ function pG(e, t) {
 				2 * L,
 				16
 			], .9);
-			for (let t of [-L, L]) G(e, [
+			for (let t of [-L, L]) W(e, [
 				t,
 				-L,
 				4
@@ -32550,25 +32559,25 @@ function pG(e, t) {
 				7 * L,
 				1.5
 			], 1.1);
-			e.cylinder(-8 * L, 8 * L, 1.6 * L, 1, 5, lH[2], lH[0], .7, 12), lG(e, 9 * L, 7 * L, 2.7 * L, 3 * L);
+			e.cylinder(-8 * L, 8 * L, 1.6 * L, 1, 5, uH[2], uH[0], .7, 12), lG(e, 9 * L, 7 * L, 2.7 * L, 3 * L);
 			for (let [t, n] of [
 				[5, 9066664],
 				[7, 13217117],
 				[9, 7378869]
-			]) e.cylinder(9 * L, t * L, L, 8, .7, lH[2], lH[0], .6, 12), e.cylinder(9 * L, t * L, .65 * L, 8.7, 2.2, uR(n, .2), uR(n, .5), .4, 12), e.cylinder(9 * L, t * L, L, 10.9, .5, lH[2], lH[0], .6, 12);
+			]) e.cylinder(9 * L, t * L, L, 8, .7, uH[2], uH[0], .6, 12), e.cylinder(9 * L, t * L, .65 * L, 8.7, 2.2, uR(n, .2), uR(n, .5), .4, 12), e.cylinder(9 * L, t * L, L, 10.9, .5, uH[2], uH[0], .6, 12);
 		}
 	}
 }
 // inkline/src/render/pixi3d/assets/furniture.ts
 function mG(e, t, n, r = 0) {
-	for (let i of [-.7, .7]) for (let a of [-.7, .7]) W(e, t + i * L, n + a * L, .15 * L, .15 * L, r, a < 0 ? 9.5 : dB.seat, lH, .45);
-	W(e, t, n, L, L, r + dB.seat, .65, lH, .55);
-	for (let i of [7, 9]) W(e, t, n - .7 * L, .7 * L, .15 * L, r + i, .5, lH, .45);
+	for (let i of [-.7, .7]) for (let a of [-.7, .7]) U(e, t + i * L, n + a * L, .15 * L, .15 * L, r, a < 0 ? 9.5 : dB.seat, uH, .45);
+	U(e, t, n, L, L, r + dB.seat, .65, uH, .55);
+	for (let i of [7, 9]) U(e, t, n - .7 * L, .7 * L, .15 * L, r + i, .5, uH, .45);
 }
 function hG(e, t, n, r = 0) {
-	W(e, t, n, 1.8 * L, 1.1 * L, r + .35, 3.6, lH, .65), W(e, t, n, 1.95 * L, 1.25 * L, r + 3.95, .7, lH, .65);
-	for (let i of [-1.2, 1.2]) W(e, t + i * L, n + 1.12 * L, .12 * L, .06 * L, r + .5, 3.4, uH, .3);
-	W(e, t, n + 1.3 * L, .25 * L, .08 * L, r + 3.1, 1, uH, .4);
+	U(e, t, n, 1.8 * L, 1.1 * L, r + .35, 3.6, uH, .65), U(e, t, n, 1.95 * L, 1.25 * L, r + 3.95, .7, uH, .65);
+	for (let i of [-1.2, 1.2]) U(e, t + i * L, n + 1.12 * L, .12 * L, .06 * L, r + .5, 3.4, dH, .3);
+	U(e, t, n + 1.3 * L, .25 * L, .08 * L, r + 3.1, 1, dH, .4);
 }
 // inkline/src/render/pixi3d/assets/carpenter.ts
 function gG(e = {}) {
@@ -32576,13 +32585,13 @@ function gG(e = {}) {
 	t.asset.category = "buildings", t.asset.reference = {
 		type: "building",
 		kind: "carpenter"
-	}, t.asset.footprint = 2, e.plate !== !1 && t.plate(2), W(t, 0, 0, 13.5 * L, 13.5 * L, 0, .5, U, 0), W(t, 0, -11 * L, 12 * L, .5 * L, .5, 27.5, U), W(t, -11.5 * L, -6 * L, .5 * L, 5 * L, .5, 27.5, U);
+	}, t.asset.footprint = 2, e.plate !== !1 && t.plate(2), U(t, 0, 0, 13.5 * L, 13.5 * L, 0, .5, H, 0), U(t, 0, -11 * L, 12 * L, .5 * L, .5, 27.5, H), U(t, -11.5 * L, -6 * L, .5 * L, 5 * L, .5, 27.5, H);
 	for (let e of [
 		-11 * L,
 		3 * L,
 		11 * L
-	]) gH(t, e, L, 28, .5);
-	G(t, [
+	]) _H(t, e, L, 28, .5);
+	W(t, [
 		-11 * L,
 		L,
 		27.5
@@ -32595,7 +32604,7 @@ function gG(e = {}) {
 		[-11, 1],
 		[3, -1],
 		[11, -1]
-	]) G(t, [
+	]) W(t, [
 		e * L,
 		L,
 		21
@@ -32605,7 +32614,7 @@ function gG(e = {}) {
 		27.5
 	], 1.1);
 	if (n > .4) {
-		W(t, 7 * L, -.1 * L, 3.2 * L, .35 * L, .5, 26.5, U);
+		U(t, 7 * L, -.1 * L, 3.2 * L, .35 * L, .5, 26.5, H);
 		let e = (e, t) => [
 			(7 + e) * L,
 			.3 * L,
@@ -32616,14 +32625,14 @@ function gG(e = {}) {
 			e(2.5, .5),
 			e(2.5, 20.5),
 			e(-2.5, 20.5)
-		], lH[1], .8);
+		], uH[1], .8);
 		for (let n of [
 			-1.25,
 			0,
 			1.25
-		]) t.line([e(n, .5), e(n, 20.5)], .45, lH[2]);
-		for (let n of [3, 17]) G(t, e(-2.5, n), e(2.5, n), .7);
-		t.line([e(1.5, 9), e(1.5, 11)], .8, uH[2]), t.face([
+		]) t.line([e(n, .5), e(n, 20.5)], .45, uH[2]);
+		for (let n of [3, 17]) W(t, e(-2.5, n), e(2.5, n), .7);
+		t.line([e(1.5, 9), e(1.5, 11)], .8, dH[2]), t.face([
 			[
 				-8 * L,
 				-10.45 * L,
@@ -32646,9 +32655,9 @@ function gG(e = {}) {
 			]
 		], z.glass, .7);
 	}
-	if (n > 0 && _H(t, 12.8 * L, 6.8 * L, -5.5 * L, 28, 10 * n, 10119999), n > .75) {
-		for (let e of [-8, -2]) for (let n of [-5, -2]) W(t, e * L, n * L, .3 * L, .3 * L, .5, 7.5, lH, .5);
-		W(t, -5 * L, -3.5 * L, 4 * L, 2 * L, 8, .8), W(t, -6 * L, -3 * L, 1.2 * L, .4 * L, 8.8, .7, uH, .5), W(t, -2 * L, -1.2 * L, .7 * L, .4 * L, 7, 2.3, uH, .5), G(t, [
+	if (n > 0 && vH(t, 12.8 * L, 6.8 * L, -5.5 * L, 28, 10 * n, 10119999), n > .75) {
+		for (let e of [-8, -2]) for (let n of [-5, -2]) U(t, e * L, n * L, .3 * L, .3 * L, .5, 7.5, uH, .5);
+		U(t, -5 * L, -3.5 * L, 4 * L, 2 * L, 8, .8), U(t, -6 * L, -3 * L, 1.2 * L, .4 * L, 8.8, .7, dH, .5), U(t, -2 * L, -1.2 * L, .7 * L, .4 * L, 7, 2.3, dH, .5), W(t, [
 			-2 * L,
 			-.7 * L,
 			8
@@ -32656,7 +32665,7 @@ function gG(e = {}) {
 			-2 * L,
 			.5 * L,
 			8
-		], .6, uH), G(t, [
+		], .6, dH), W(t, [
 			-L,
 			-10.3 * L,
 			14
@@ -32669,7 +32678,7 @@ function gG(e = {}) {
 			1,
 			4,
 			6
-		]) G(t, [
+		]) W(t, [
 			e * L,
 			-10 * L,
 			10
@@ -32677,8 +32686,8 @@ function gG(e = {}) {
 			e * L,
 			-10 * L,
 			16
-		], .5), W(t, e * L, -10 * L, .7 * L, .15 * L, 15.5, .7, uH, .4);
-		for (let e of [6, 10]) G(t, [
+		], .5), U(t, e * L, -10 * L, .7 * L, .15 * L, 15.5, .7, dH, .4);
+		for (let e of [6, 10]) W(t, [
 			-7 * L,
 			e * L,
 			.5
@@ -32686,7 +32695,7 @@ function gG(e = {}) {
 			-5 * L,
 			e * L,
 			7.5
-		], .85), G(t, [
+		], .85), W(t, [
 			-3 * L,
 			e * L,
 			.5
@@ -32694,7 +32703,7 @@ function gG(e = {}) {
 			-5 * L,
 			e * L,
 			7.5
-		], .85), G(t, [
+		], .85), W(t, [
 			-6 * L,
 			e * L,
 			4
@@ -32703,12 +32712,12 @@ function gG(e = {}) {
 			e * L,
 			4
 		], .6);
-		W(t, -5 * L, 8 * L, .6 * L, 4 * L, 7.5, .7), W(t, -5 * L, 8 * L, 1.6 * L, 5 * L, 8.2, .55);
-		for (let e of [-9, -3]) W(t, 11.5 * L, e * L, 1.5 * L, .5 * L, .5, 1);
-		for (let e = 0; e < 4; e++) W(t, 11.5 * L, -5.5 * L, 1.2 * L, 4.5 * L, 1.5 + e * .7, .5, lH, .45);
+		U(t, -5 * L, 8 * L, .6 * L, 4 * L, 7.5, .7), U(t, -5 * L, 8 * L, 1.6 * L, 5 * L, 8.2, .55);
+		for (let e of [-9, -3]) U(t, 11.5 * L, e * L, 1.5 * L, .5 * L, .5, 1);
+		for (let e = 0; e < 4; e++) U(t, 11.5 * L, -5.5 * L, 1.2 * L, 4.5 * L, 1.5 + e * .7, .5, uH, .45);
 		hG(t, L, 9 * L, .5), mG(t, 7 * L, 8 * L, .5), mG(t, 11 * L, 9 * L, .5);
 	}
-	return hH(t.asset, e.doors);
+	return gH(t.asset, e.doors);
 }
 // inkline/src/render/pixi3d/assets/buildings.ts
 var _G = {
@@ -32801,10 +32810,10 @@ var _G = {
 ]);
 function yG(e, t = {}) {
 	if (e === "carpenter") return gG(t);
-	if (cH(e)) return yH(e, t);
+	if (lH(e)) return bH(e, t);
 	if (tG(e)) return sG(e, t);
 	if (e === "quarry") return ZW(t);
-	let n = t.fit ?? 1, r = Cn[e], i = (hB(e).half ?? r.half) * L, a = hB(e).height, o = (r.size * 8 - 1) * L, s = vG.has(e) ? z.workBlue : z.doorGreen, c = z.glass, l = new pR(e, nH.kind.title(r.id), VW[e] ?? QW[e] ?? (e === "mill" ? "Upright lattice sails and a tapered roof, with braced grain-loading doors, a sack hoist and coopered flour barrels." : e === "market" ? "Striped canopy, coloured goods crates and roof flag, all built as geometry." : e === "townhall" ? "Civic timber double doors beneath stone porches, with broad steps, clocks, violet trim, three skylights and a red flag." : "Original footprint, palette and yard details, with complete walls and roof geometry."));
+	let n = t.fit ?? 1, r = Cn[e], i = (hB(e).half ?? r.half) * L, a = hB(e).height, o = (r.size * 8 - 1) * L, s = vG.has(e) ? z.workBlue : z.doorGreen, c = z.glass, l = new pR(e, rH.kind.title(r.id), VW[e] ?? QW[e] ?? (e === "mill" ? "Upright lattice sails and a tapered roof, with braced grain-loading doors, a sack hoist and coopered flour barrels." : e === "market" ? "Striped canopy, coloured goods crates and roof flag, all built as geometry." : e === "townhall" ? "Civic timber double doors beneath stone porches, with broad steps, clocks, violet trim, three skylights and a red flag." : "Original footprint, palette and yard details, with complete walls and roof geometry."));
 	l.asset.category = "buildings", l.asset.reference = {
 		type: "building",
 		kind: e
@@ -32833,7 +32842,7 @@ function yG(e, t = {}) {
 				} else l.window(o, i, n, t * a / r.stories + 10, 8, c, !0);
 			}
 		}
-		u && n > .15 && (e === "townhall" ? wH(l, o, i, n, t.open ?? 0) : e === "mill" || e === "watchhouse" ? iG(l, e, o, i, n, t.open ?? 0) : BW(e) ? UW(l, e, o, i, n, t.open ?? 0) : e === "chapel" || e === "hospital" ? (XW(l, o, i, e, n), e === "chapel" && WW(l, o, i, n)) : l.door(o, i, Math.max(2, dB.door * n), 2.8 * L, 3.5 * L, 1.5 * L, s, !0, t.open ?? 0)), r.roof === "gable" && !u && n > .4 && l.window(o, i, 0, 9, 7), e === "townhall" && n > .8 && l.circle(o, i, 40, 4);
+		u && n > .15 && (e === "townhall" ? TH(l, o, i, n, t.open ?? 0) : e === "mill" || e === "watchhouse" ? iG(l, e, o, i, n, t.open ?? 0) : BW(e) ? UW(l, e, o, i, n, t.open ?? 0) : e === "chapel" || e === "hospital" ? (XW(l, o, i, e, n), e === "chapel" && WW(l, o, i, n)) : l.door(o, i, Math.max(2, dB.door * n), 2.8 * L, 3.5 * L, 1.5 * L, s, !0, t.open ?? 0)), r.roof === "gable" && !u && n > .4 && l.window(o, i, 0, 9, 7), e === "townhall" && n > .8 && l.circle(o, i, 40, 4);
 	}
 	if (e === "mill") {
 		n > 0 && l.pyramid(i, a, 16 * n, uR(9071173, .7), uR(9071173, .52)), t.motion !== !1 && n > .6 && SG(l, i, a, 1.2);
@@ -32920,7 +32929,7 @@ function bG(e) {
 	};
 	let t = Cn[e], n = hB(e).height, r = t.topper === "chimney" ? 16 : t.topper === "flag" ? 24 : t.topper === "cupola" ? 25 : t.topper === "sails" ? 22 : 10;
 	return {
-		half: cH(e) ? 13.5 * L : (hB(e).half ?? t.half) * L,
+		half: lH(e) ? 13.5 * L : (hB(e).half ?? t.half) * L,
 		height: n,
 		top: e === "quarry" ? 43 : e === "farm" ? 37 : e === "firewatch" ? 64 : e === "sawmill" ? 30.7 : e === "mine" ? 56 : e === "smithy" ? 49.3 : n + r
 	};
@@ -33668,16 +33677,16 @@ function GG(e, t, n, r, i, a = 1.7 * L, o = 14) {
 		s(a + .45 * L, i + o - 3),
 		s(0, i + o + 1),
 		s(-a - .45 * L, i + o - 3)
-	], U[1], .65), e.face([
+	], H[1], .65), e.face([
 		s(-a, i, .04),
 		s(a, i, .04),
 		s(a, i + o - 4, .04),
 		s(0, i + o - 1, .04),
 		s(-a, i + o - 4, .04)
-	], 14214119, .65), e.line([s(0, i, .05), s(0, i + o - 1, .05)], .65), e.line([s(-a, i + o * .45, .05), s(a, i + o * .45, .05)], .55), G(e, s(-a - .6 * L, i - 1, .06), s(a + .6 * L, i - 1, .06), 1, U);
+	], 14214119, .65), e.line([s(0, i, .05), s(0, i + o - 1, .05)], .65), e.line([s(-a, i + o * .45, .05), s(a, i + o * .45, .05)], .55), W(e, s(-a - .6 * L, i - 1, .06), s(a + .6 * L, i - 1, .06), 1, H);
 }
 function KG(e, t, n, r, i) {
-	G(e, [
+	W(e, [
 		t,
 		n - .8 * L,
 		r + 1
@@ -33740,14 +33749,14 @@ function qG(e, t, n, r) {
 		t + .02,
 		n
 	];
-	W(e, 0, t + L, n + 2 * L, L, 0, 2, U), e.face([
+	U(e, 0, t + L, n + 2 * L, L, 0, 2, H), e.face([
 		i(-n, 2),
 		i(n, 2),
 		i(n, r),
 		i(0, r + 4),
 		i(-n, r)
 	], 12428931, .8);
-	for (let i of [-n - .6 * L, n + .6 * L]) W(e, i, t + .5 * L, .6 * L, .5 * L, 2, r, U);
+	for (let i of [-n - .6 * L, n + .6 * L]) U(e, i, t + .5 * L, .6 * L, .5 * L, 2, r, H);
 	for (let t of [-1, 1]) {
 		let n = t * .7 * L;
 		e.line([i(n, 10), i(n, 13)], 1, HG[2]);
@@ -33756,16 +33765,16 @@ function qG(e, t, n, r) {
 	for (let t of [7, r - 4]) e.line([i(-n, t), i(n, t)], .6, 9071173);
 }
 function JG(e) {
-	W(e, 0, 0, 18 * L, 16 * L, 0, 58, U, 1.4), W(e, 0, 0, 18.5 * L, 16.5 * L, 0, 3, U), _H(e, 19 * L, 17 * L, 0, 58, 23, BG);
+	U(e, 0, 0, 18 * L, 16 * L, 0, 58, H, 1.4), U(e, 0, 0, 18.5 * L, 16.5 * L, 0, 3, H), vH(e, 19 * L, 17 * L, 0, 58, 23, BG);
 	for (let t of fR) {
 		let n = (t === "left" || t === "backLeft" ? 16 : 18) * L;
 		for (let r of [-11 * L, 11 * L]) GG(e, t, n, r, 10, 1.6 * L, 13), GG(e, t, n, r, 36, 1.6 * L, 14);
 		let r = (r, i) => e.wall(t, n, r, i, .04);
-		G(e, r(-n, 28), r(n, 28), 1.3, U), G(e, r(-n, 55), r(n, 55), 1.5, U);
+		W(e, r(-n, 28), r(n, 28), 1.3, H), W(e, r(-n, 55), r(n, 55), 1.5, H);
 	}
-	for (let t of [-17 * L, 17 * L]) for (let n of [-15 * L, 15 * L]) W(e, t, n, .75 * L, .75 * L, 0, 58, U);
+	for (let t of [-17 * L, 17 * L]) for (let n of [-15 * L, 15 * L]) U(e, t, n, .75 * L, .75 * L, 0, 58, H);
 	let t = 12.5 * L, n = 5 * L;
-	W(e, 0, t, n, n, 0, 108, U, 1.3), W(e, 0, t, 5.6 * L, 5.6 * L, 79, 2.5, U), W(e, 0, t, 5.6 * L, 5.6 * L, 106, 2, U);
+	U(e, 0, t, n, n, 0, 108, H, 1.3), U(e, 0, t, 5.6 * L, 5.6 * L, 79, 2.5, H), U(e, 0, t, 5.6 * L, 5.6 * L, 106, 2, H);
 	for (let r of fR) {
 		let i = (i, a) => {
 			let o = e.wall(r, n, i, a, .025);
@@ -33788,7 +33797,7 @@ function JG(e) {
 		]) e.line([o(t, .84), o(t, .94)], .65);
 	}
 	UG(e, 0, t, 6.3 * L, 108, 23, BG), e.cylinder(0, t, .45 * L, 130, 6, HG[1], HG[0], .65, 12), qG(e, 17.5 * L, 3 * L, 25);
-	for (let t of [-5.5 * L, 5.5 * L]) W(e, t, 20.5 * L, .65 * L, .65 * L, 2, 30, U), G(e, [
+	for (let t of [-5.5 * L, 5.5 * L]) U(e, t, 20.5 * L, .65 * L, .65 * L, 2, 30, H), W(e, [
 		t,
 		17.5 * L,
 		24
@@ -33796,8 +33805,8 @@ function JG(e) {
 		t,
 		20.5 * L,
 		31
-	], 1.2, U);
-	W(e, 0, 19 * L, 6.3 * L, 2.2 * L, 31, 1.8, U);
+	], 1.2, H);
+	U(e, 0, 19 * L, 6.3 * L, 2.2 * L, 31, 1.8, H);
 	for (let t of [
 		-5.5,
 		-3.3,
@@ -33805,8 +33814,8 @@ function JG(e) {
 		1.1,
 		3.3,
 		5.5
-	]) W(e, t * L, 21 * L, .2 * L, .2 * L, 33, 8, U, .55);
-	G(e, [
+	]) U(e, t * L, 21 * L, .2 * L, .2 * L, 33, 8, H, .55);
+	W(e, [
 		-6 * L,
 		21 * L,
 		41
@@ -33814,16 +33823,16 @@ function JG(e) {
 		6 * L,
 		21 * L,
 		41
-	], .9, U), GG(e, "left", 17.55 * L, 0, 33, 1.8 * L, 20), KG(e, -7.5 * L, 16.1 * L, 51, BG), KG(e, 7.5 * L, 16.1 * L, 51, BG);
-	for (let t of [-1, 1]) for (let n of [-9 * L, 2 * L]) W(e, t * 10 * L, n, 2 * L, 2 * L, 66, 8, U), UG(e, t * 10 * L, n, 2.7 * L, 74, 6, BG);
+	], .9, H), GG(e, "left", 17.55 * L, 0, 33, 1.8 * L, 20), KG(e, -7.5 * L, 16.1 * L, 51, BG), KG(e, 7.5 * L, 16.1 * L, 51, BG);
+	for (let t of [-1, 1]) for (let n of [-9 * L, 2 * L]) U(e, t * 10 * L, n, 2 * L, 2 * L, 66, 8, H), UG(e, t * 10 * L, n, 2.7 * L, 74, 6, BG);
 }
 function YG(e) {
-	W(e, 0, 0, 10 * L, 16 * L, 0, 80, U, 1.4);
+	U(e, 0, 0, 10 * L, 16 * L, 0, 80, H, 1.4);
 	for (let t of [-15 * L, 15 * L]) {
-		W(e, t, 0, 5 * L, 15 * L, 0, 46, U, 1.2), W(e, t, 0, 5.5 * L, 15.5 * L, 43, 3, U), _H(e, 5.5 * L, 15.5 * L, 0, 46, 10, VG, t);
-		for (let n of [-11 * L, 11 * L]) W(e, t, n, 4.2 * L, 4.2 * L, 0, 54, U, 1.2), W(e, t, n, 4.7 * L, 4.7 * L, 52, 2, U), UG(e, t, n, 5 * L, 54, 12, VG), e.cylinder(t, n, .45 * L, 65.5, 3.5, HG[1], HG[0], .5, 10);
+		U(e, t, 0, 5 * L, 15 * L, 0, 46, H, 1.2), U(e, t, 0, 5.5 * L, 15.5 * L, 43, 3, H), vH(e, 5.5 * L, 15.5 * L, 0, 46, 10, VG, t);
+		for (let n of [-11 * L, 11 * L]) U(e, t, n, 4.2 * L, 4.2 * L, 0, 54, H, 1.2), U(e, t, n, 4.7 * L, 4.7 * L, 52, 2, H), UG(e, t, n, 5 * L, 54, 12, VG), e.cylinder(t, n, .45 * L, 65.5, 3.5, HG[1], HG[0], .5, 10);
 	}
-	W(e, 0, 0, 10.7 * L, 16.7 * L, 76, 4, U);
+	U(e, 0, 0, 10.7 * L, 16.7 * L, 76, 4, H);
 	for (let t of fR) {
 		let n = t === "left" || t === "backLeft", r = (n ? 16 : 20) * L;
 		for (let i of n ? [-15 * L, 15 * L] : [
@@ -33838,19 +33847,19 @@ function YG(e) {
 				6 * L
 			]) GG(e, t, r, n, 60, 1.5 * L, 13);
 			let n = (n, i) => e.wall(t, r, n, i, .04);
-			G(e, n(-10 * L, 52), n(10 * L, 52), 1.2, U);
+			W(e, n(-10 * L, 52), n(10 * L, 52), 1.2, H);
 		}
 	}
-	for (let t of [-9 * L, 9 * L]) for (let n of [-15.5 * L, 15.5 * L]) W(e, t, n, .65 * L, .65 * L, 0, 76, U);
-	for (let t = 0; t < 5; t++) W(e, 0, (21 - t * .65) * L, (11 - t * .35) * L, (1.5 + t * .15) * L, t * .8, .8, U);
+	for (let t of [-9 * L, 9 * L]) for (let n of [-15.5 * L, 15.5 * L]) U(e, t, n, .65 * L, .65 * L, 0, 76, H);
+	for (let t = 0; t < 5; t++) U(e, 0, (21 - t * .65) * L, (11 - t * .35) * L, (1.5 + t * .15) * L, t * .8, .8, H);
 	qG(e, 16 * L, 3.4 * L, 27);
 	for (let t of [
 		-8 * L,
 		-4 * L,
 		4 * L,
 		8 * L
-	]) W(e, t, 20 * L, .85 * L, .85 * L, 4, 2, U), e.cylinder(t, 20 * L, .52 * L, 6, 29, U[1], U[0], .7, 16), W(e, t, 20 * L, 1.05 * L, 1.05 * L, 35, 2, U);
-	W(e, 0, 18.7 * L, 10 * L, 2.4 * L, 37, 3, U);
+	]) U(e, t, 20 * L, .85 * L, .85 * L, 4, 2, H), e.cylinder(t, 20 * L, .52 * L, 6, 29, H[1], H[0], .7, 16), U(e, t, 20 * L, 1.05 * L, 1.05 * L, 35, 2, H);
+	U(e, 0, 18.7 * L, 10 * L, 2.4 * L, 37, 3, H);
 	let t = [
 		[
 			-10 * L,
@@ -33884,13 +33893,13 @@ function YG(e) {
 			48
 		]
 	];
-	e.face(n, U[0], .8);
+	e.face(n, H[0], .8);
 	for (let r = 0; r < 3; r++) e.face([
 		t[r],
 		t[(r + 1) % 3],
 		n[(r + 1) % 3],
 		n[r]
-	], U[1], .8);
+	], H[1], .8);
 	e.face([
 		[
 			-1.4 * L,
@@ -33912,7 +33921,7 @@ function YG(e) {
 			21.12 * L,
 			45.5
 		]
-	], HG[1], .6), KG(e, -8.7 * L, 16.2 * L, 70, VG), KG(e, 8.7 * L, 16.2 * L, 70, VG), e.cylinder(0, 0, 8.2 * L, 80, 14, U[1], U[0], .8, 32);
+	], HG[1], .6), KG(e, -8.7 * L, 16.2 * L, 70, VG), KG(e, 8.7 * L, 16.2 * L, 70, VG), e.cylinder(0, 0, 8.2 * L, 80, 14, H[1], H[0], .8, 32);
 	for (let t = 0; t < 12; t++) {
 		let n = t * Math.PI / 6, r = Math.cos(n), i = Math.sin(n), a = 8.24 * L, o = 1.1 * L, s = (e, t) => [
 			r * a - i * e,
@@ -33939,7 +33948,7 @@ function YG(e) {
 			];
 		}), .6, uR(VG, .1));
 	}
-	W(e, 0, 0, 2 * L, 2 * L, 118, 14, U);
+	U(e, 0, 0, 2 * L, 2 * L, 118, 14, H);
 	for (let t of fR) GG(e, t, 2.03 * L, 0, 121, .7 * L, 7);
 	UG(e, 0, 0, 2.7 * L, 132, 8, VG), e.cylinder(0, 0, .4 * L, 139.5, 7, HG[1], HG[0], .6, 12);
 }
@@ -33948,11 +33957,11 @@ function XG(e, t = {}) {
 	return r.asset.category = "buildings", r.asset.reference = {
 		type: "building",
 		kind: "townhall"
-	}, r.asset.footprint = 3, t.plate !== !1 && r.plate(3), n ? YG(r) : JG(r), hH(r.asset, t.doors);
+	}, r.asset.footprint = 3, t.plate !== !1 && r.plate(3), n ? YG(r) : JG(r), gH(r.asset, t.doors);
 }
 // inkline/src/render/pixi3d/assets/scaffolding.ts
-function ZG(e, t, n, r, i, a, o, s = lH, c = .5) {
-	W(e, t, n, r, i, a, o, s, 0);
+function ZG(e, t, n, r, i, a, o, s = uH, c = .5) {
+	U(e, t, n, r, i, a, o, s, 0);
 	let l = [
 		[
 			t - r,
@@ -33988,11 +33997,11 @@ function ZG(e, t, n, r, i, a, o, s = lH, c = .5) {
 }
 function QG(e, t, n, r = .65) {
 	let i = e.asset.faces.length, a = e.asset.strokes.length;
-	G(e, t, n, r), e.asset.strokes.length = a;
+	W(e, t, n, r), e.asset.strokes.length = a;
 	for (let t of e.asset.faces.slice(i, i + 4)) e.line([t.points[0], t.points[3]], .5);
 }
 function $G(e, t, n, r, i) {
-	ZG(e, t, n, .8 * L, .8 * L, 0, i, U), r > i && ZG(e, t, n, .4 * L, .4 * L, i, r - i);
+	ZG(e, t, n, .8 * L, .8 * L, 0, i, H), r > i && ZG(e, t, n, .4 * L, .4 * L, i, r - i);
 }
 function eK(e, t, n) {
 	let r = new pR("scaffold", "Building works", "Modular timber scaffold with working platforms, access ladder, canvas screens and delivered supplies."), i = Math.max(0, Math.min(1, n)), a = (e * 8 - 1.8) * L, o = a - .8 * L, s = 5 + (Math.max(8, t) + 5) * i, c = Math.max(4, Math.ceil(2 * a / (6 * L) / 2) * 2), l = Array.from({ length: c + 1 }, (e, t) => -a + 2 * a * t / c).filter((e) => Math.abs(e) > L), u = [], d = Math.max(2, s - 6);
@@ -34026,7 +34035,7 @@ function eK(e, t, n) {
 		};
 		for (let e of l) {
 			let n = t(e, a, 0), i = t(e, o, 0);
-			$G(r, n[0], n[1], s, .5), ZG(r, i[0], i[1], .22 * L, .22 * L, .5, Math.max(.1, s - .5), lH, .5);
+			$G(r, n[0], n[1], s, .5), ZG(r, i[0], i[1], .22 * L, .22 * L, .5, Math.max(.1, s - .5), uH, .5);
 			for (let n of u) QG(r, t(e, o, n), t(e, a, n), .65);
 		}
 		for (let n = 0; n < l.length - 1; n++) {
@@ -34034,7 +34043,7 @@ function eK(e, t, n) {
 			for (let n of u) if (!(d && n < 24) && (QG(r, t(i, a, n), t(c, a, n), .7), QG(r, t(i, o, n), t(c, o, n), .65), f.includes(n))) {
 				for (let a of [.23, .67]) {
 					let s = t((i + c) / 2, o + a * L, n + .15);
-					ZG(r, s[0], s[1], e % 2 ? .18 * L : (c - i) / 2, e % 2 ? (c - i) / 2 : .18 * L, n + .15, .5, lH, .45);
+					ZG(r, s[0], s[1], e % 2 ? .18 * L : (c - i) / 2, e % 2 ? (c - i) / 2 : .18 * L, n + .15, .5, uH, .45);
 				}
 				QG(r, t(i, a, n + 8), t(c, a, n + 8), .55);
 				for (let e of [i, c]) QG(r, t(e, a, n), t(e, a, n + 8), .5);
@@ -34073,7 +34082,7 @@ function eK(e, t, n) {
 	}
 	let h = a - 1.4 * L;
 	for (let e = 0; e < Math.ceil(i * 4); e++) r.crate(h, h, 1 + e * 3.2, 9410705, .85 * L, 3.2);
-	for (let e = 0; e < Math.ceil(i * 3); e++) ZG(r, -h, h, 1.7 * L, .4 * L, 1 + e * .65, .5, lH, .4);
+	for (let e = 0; e < Math.ceil(i * 3); e++) ZG(r, -h, h, 1.7 * L, .4 * L, 1 + e * .65, .5, uH, .4);
 	return r.asset.category = "construction", r.asset.footprint = e, r.asset;
 }
 // inkline/src/render/pixi3d/assets/upgrade-dress.ts
@@ -34105,7 +34114,7 @@ function aK(e, t, n) {
 	switch (e) {
 		case "townhall": return XG(t, { plate: !1 });
 		case "warehouse":
-			for (let e of [-16 * L, 16 * L]) gH(r, e, 18 * L, 46), G(r, [
+			for (let e of [-16 * L, 16 * L]) _H(r, e, 18 * L, 46), W(r, [
 				e,
 				18 * L,
 				35
@@ -34114,7 +34123,7 @@ function aK(e, t, n) {
 				18 * L,
 				45
 			], 1.2);
-			G(r, [
+			W(r, [
 				-16 * L,
 				18 * L,
 				46
@@ -34122,7 +34131,7 @@ function aK(e, t, n) {
 				16 * L,
 				18 * L,
 				46
-			], 1.5), W(r, 8 * L, 18 * L, 1.3 * L, .8 * L, 44.5, 1.5, uH), vH(r, 8 * L, 18 * L, 44, 1.5), r.line([[
+			], 1.5), U(r, 8 * L, 18 * L, 1.3 * L, .8 * L, 44.5, 1.5, dH), yH(r, 8 * L, 18 * L, 44, 1.5), r.line([[
 				8 * L,
 				18 * L,
 				43
@@ -34130,7 +34139,7 @@ function aK(e, t, n) {
 				8 * L,
 				18 * L,
 				16
-			]], .75, lH[2]), r.crate(8 * L, 18 * L, 8, 9066664, 1.8 * L, 6), r.line([
+			]], .75, uH[2]), r.crate(8 * L, 18 * L, 8, 9066664, 1.8 * L, 6), r.line([
 				[
 					6.2 * L,
 					18 * L,
@@ -34149,7 +34158,7 @@ function aK(e, t, n) {
 			], .75);
 			break;
 		case "bakery":
-			W(r, -3 * L, -3 * L, 1.6 * L, 1.6 * L, 1, 49, tK), W(r, -3 * L, -3 * L, 2 * L, 2 * L, 50, 2, tK), r.face(dR(-3 * L, -3 * L, 1.2 * L, 52.02), 6845036, 0);
+			U(r, -3 * L, -3 * L, 1.6 * L, 1.6 * L, 1, 49, tK), U(r, -3 * L, -3 * L, 2 * L, 2 * L, 50, 2, tK), r.face(dR(-3 * L, -3 * L, 1.2 * L, 52.02), 6845036, 0);
 			for (let e of [
 				37,
 				43,
@@ -34165,7 +34174,7 @@ function aK(e, t, n) {
 			]], .45, 10118479);
 			break;
 		case "quarry":
-			gH(r, 12 * L, 9 * L, 46), G(r, [
+			_H(r, 12 * L, 9 * L, 46), W(r, [
 				12 * L,
 				9 * L,
 				40
@@ -34173,7 +34182,7 @@ function aK(e, t, n) {
 				L,
 				3 * L,
 				37
-			], 1.5), G(r, [
+			], 1.5), W(r, [
 				12 * L,
 				9 * L,
 				21
@@ -34181,7 +34190,7 @@ function aK(e, t, n) {
 				3 * L,
 				4 * L,
 				37
-			], 1.2), G(r, [
+			], 1.2), W(r, [
 				8 * L,
 				12 * L,
 				0
@@ -34197,7 +34206,7 @@ function aK(e, t, n) {
 				L,
 				3 * L,
 				27
-			]], .75, lH[2]), W(r, L, 3 * L, 1.4 * L, 1.2 * L, 20, 6, U), r.line([
+			]], .75, uH[2]), U(r, L, 3 * L, 1.4 * L, 1.2 * L, 20, 6, H), r.line([
 				[
 					-.4 * L,
 					3 * L,
@@ -34214,12 +34223,12 @@ function aK(e, t, n) {
 					26
 				]
 			], .75);
-			for (let e of [0, 5]) W(r, 12 * L, -5 * L, 1.2 * L, 1.3 * L, e, 5, U);
+			for (let e of [0, 5]) U(r, 12 * L, -5 * L, 1.2 * L, 1.3 * L, e, 5, H);
 			break;
 		case "farm": {
 			let e = -18 * L, t = -16 * L;
-			for (let n of [-1.5 * L, 1.5 * L]) for (let i of [-1.5 * L, 1.5 * L]) gH(r, e + n, t + i, 15);
-			W(r, e, t, 2.2 * L, 2.2 * L, 15, 11, lH), nK(r, e, t, 2.8 * L, 26, 7);
+			for (let n of [-1.5 * L, 1.5 * L]) for (let i of [-1.5 * L, 1.5 * L]) _H(r, e + n, t + i, 15);
+			U(r, e, t, 2.2 * L, 2.2 * L, 15, 11, uH), nK(r, e, t, 2.8 * L, 26, 7);
 			for (let n of [-L, L]) r.face([
 				[
 					e + n - .4 * L,
@@ -34242,7 +34251,7 @@ function aK(e, t, n) {
 					21
 				]
 			], 6845036, .4);
-			G(r, [
+			W(r, [
 				e - 2 * L,
 				t + 3 * L,
 				17.5
@@ -34251,7 +34260,7 @@ function aK(e, t, n) {
 				t + 3 * L,
 				17.5
 			], .6);
-			for (let n of [-1.5 * L, 1.5 * L]) G(r, [
+			for (let n of [-1.5 * L, 1.5 * L]) W(r, [
 				e + n,
 				t + 2.2 * L,
 				20
@@ -34260,14 +34269,14 @@ function aK(e, t, n) {
 				t + 3 * L,
 				17.5
 			], .45);
-			for (let e of [-20, -14]) for (let t of [10, 19]) gH(r, e * L, t * L, 21);
-			_H(r, 3.8 * L, 5.3 * L, 14.5 * L, 21, 5, 9071173, -17 * L);
+			for (let e of [-20, -14]) for (let t of [10, 19]) _H(r, e * L, t * L, 21);
+			vH(r, 3.8 * L, 5.3 * L, 14.5 * L, 21, 5, 9071173, -17 * L);
 			for (let e of [12, 17]) r.log("u", e * L, -19 * L, -15 * L, 1, 2, 15323004, 15983528);
 			break;
 		}
 		case "firewatch": {
 			let e = -11 * L, t = 10 * L;
-			W(r, e, t, 1.1 * L, 1.1 * L, 0, 1, U), r.cylinder(e, t, .5 * L, 1, 8, uH[1], uH[0], .6, 12), G(r, [
+			U(r, e, t, 1.1 * L, 1.1 * L, 0, 1, H), r.cylinder(e, t, .5 * L, 1, 8, dH[1], dH[0], .6, 12), W(r, [
 				e,
 				t,
 				8
@@ -34275,7 +34284,7 @@ function aK(e, t, n) {
 				e + 2 * L,
 				t,
 				10
-			], .8, uH), G(r, [
+			], .8, dH), W(r, [
 				e,
 				t,
 				6
@@ -34283,11 +34292,11 @@ function aK(e, t, n) {
 				e,
 				t + 1.8 * L,
 				6
-			], .8, uH), r.barrel(e, t + 2 * L, L, 0, 3.5, 11061185);
+			], .8, dH), r.barrel(e, t + 2 * L, L, 0, 3.5, 11061185);
 			let n = 11 * L, i = 9 * L;
-			W(r, n, i, 1.5 * L, 3 * L, 2.5, 1.2, lH);
-			for (let e of [-1.8 * L, 1.8 * L]) vH(r, n + e, i, 2.5, 2.3);
-			G(r, [
+			U(r, n, i, 1.5 * L, 3 * L, 2.5, 1.2, uH);
+			for (let e of [-1.8 * L, 1.8 * L]) yH(r, n + e, i, 2.5, 2.3);
+			W(r, [
 				n - 1.8 * L,
 				i,
 				2.5
@@ -34295,8 +34304,8 @@ function aK(e, t, n) {
 				n + 1.8 * L,
 				i,
 				2.5
-			], .7, uH);
-			for (let e of [-L, L]) G(r, [
+			], .7, dH);
+			for (let e of [-L, L]) W(r, [
 				n + e,
 				i,
 				3.5
@@ -34334,7 +34343,7 @@ function dK(e, t, n, r, i) {
 	return vU(e, t, n, r, i);
 }
 var fK = fW, pK = /* @__PURE__ */ new Map(), mK = (e, t, n = .5) => {
-	let r = `${e}/${t}/${n}/${EH.development}/${EH.city}/${EH.waterworks}/${EH.power}/${EH.industry}`, i = pK.get(r);
+	let r = `${e}/${t}/${n}/${G.development}/${G.city}/${G.waterworks}/${G.power}/${G.industry}/${G.commitment}`, i = pK.get(r);
 	if (i === void 0) {
 		let a = _K(e, 1, null, {
 			right: !0,
@@ -34359,7 +34368,7 @@ function vK(e, t, n, r, i, a = {}) {
 	let o = gW(e, t, i, Yz(n).fit);
 	return n >= 1 ? PG(o, (_n.half + +(e >= 2)) * L, pW(e, t), a, !0) : o;
 }
-var yK = /* @__PURE__ */ new Map(), bK = (e, t) => t ? "willow" : EH.city ? e < .1 ? "fir" : e < .42 ? "poplar" : e < .52 ? "bamboo" : "broadleaf" : e < .15 ? "fir" : e < .62 ? "poplar" : e < .8 ? "bamboo" : "broadleaf";
+var yK = /* @__PURE__ */ new Map(), bK = (e, t) => t ? "willow" : G.city ? e < .1 ? "fir" : e < .42 ? "poplar" : e < .52 ? "bamboo" : "broadleaf" : e < .15 ? "fir" : e < .62 ? "poplar" : e < .8 ? "bamboo" : "broadleaf";
 function xK(e, t) {
 	let n = _B(e, t), r = _B(t * 3 + 17, e * 5 + 7), i = bK(n, OH.nearWater(e, t)), a = n > .6, o = i === "fir" ? Number(_B(e * 11 + 101, t * 13 + 3) >= .5) : Math.floor(r * 97) % 5, s = Math.floor(r * 2), c = `${i}/${i === "broadleaf" ? Number(a) : 0}/${o}/${s}`, l = yK.get(c);
 	if (!l) {
@@ -34469,13 +34478,13 @@ function CK(e, t, n = !1, r = /* @__PURE__ */ new Set()) {
 					let e = f(.875 / 2, 0, a + .015);
 					i.box(e[0], e[1], t ? .0575 : .37, r ? .0575 : .37, e[2], .22, z.kerb, z.kerbLeft, z.kerbRight, .5, z.kerbLine);
 				}
-				if (i.line([f(l, -.375), f(.5, -.375)], 1.5, z.kerbLine, .45), i.line([f(l, l), f(.5, l)], 1.5, z.kerbLine, .45), e.has(R(o.x - t, o.y - r)) && !e.has(R(o.x - r, o.y + t)) && !e.has(R(o.x + r, o.y - t)) && !n && EH.power > 0 && (t === 1 || r === 1) && (i.line([f(-.5, .47, 23), f(.5, .47, 23)], .5, z.ink, .75), i.line([f(-.5, .41, 23), f(.5, .41, 23)], .5, z.ink, .75), _B(o.x * 3 + 1, o.y * 5 + 2) < .34)) {
+				if (i.line([f(l, -.375), f(.5, -.375)], 1.5, z.kerbLine, .45), i.line([f(l, l), f(.5, l)], 1.5, z.kerbLine, .45), e.has(R(o.x - t, o.y - r)) && !e.has(R(o.x - r, o.y + t)) && !e.has(R(o.x + r, o.y - t)) && !n && G.power > 0 && (t === 1 || r === 1) && (i.line([f(-.5, .47, 23), f(.5, .47, 23)], .5, z.ink, .75), i.line([f(-.5, .41, 23), f(.5, .41, 23)], .5, z.ink, .75), _B(o.x * 3 + 1, o.y * 5 + 2) < .34)) {
 					let e = f(0, .44, 0);
 					i.box(e[0], e[1], .018, .018, 0, 25, z.brickTop, z.adobeShade, z.adobe, .6);
 					let n = t ? [.018, .075] : [.075, .018];
 					i.box(e[0], e[1], t ? n[1] : n[0], t ? n[0] : n[1], 22.5, .6, z.adobeShade, z.adobeShade, z.adobe, .4);
 				}
-				!n && EH.waterworks > 0 && (i.asset.faces.push({
+				!n && G.waterworks > 0 && (i.asset.faces.push({
 					points: [
 						f(-.5, -.47, a + .03),
 						f(.5, -.47, a + .03),
@@ -35805,7 +35814,12 @@ function Vq(e, t, n, r = { kind: "none" }, i = null, a = 0) {
 // inkline/src/render/pixi3d/assets/site-look.ts
 var Hq = (e) => Math.round(Math.max(0, Math.min(1, Number.isFinite(e) ? e : 0)) * 4) / 4;
 function Uq(e) {
-	if (!e) return null;
+	if (!e || ![
+		"working",
+		"idle",
+		"stopped",
+		"repair"
+	].includes(e.state)) return null;
 	let t = {
 		state: e.state,
 		water: Hq(e.water),
@@ -35814,7 +35828,7 @@ function Uq(e) {
 		pumping: !!e.pumping,
 		repair: Hq(e.repair)
 	};
-	return (t.state === "working" || t.state === "unknown") && !t.water && !t.wet && !t.snow && !t.pumping ? null : t;
+	return t.state === "working" && !t.water && !t.wet && !t.snow && !t.pumping ? null : t;
 }
 function Wq(e) {
 	let t = Uq(e);
@@ -36102,7 +36116,7 @@ var aJ = class {
 		}, o = e.site === null ? null : Math.round(e.site * 3) / 3;
 		this.beat >= 0 && e.beat > this.beat && (this.pulse = 1), this.beat = e.beat, this.pulse = Math.max(0, this.pulse - t * 3), this.opening += (Number(e.working || this.pulse > .2) - this.opening) * Math.min(1, t * 6);
 		let s = Math.round(this.opening * 4) / 4, c = i >= 1 ? e.level ?? 0 : 0, l = c > 0, u = this.variant, d = i >= 1 ? Uq(Gq.get(this.entity)) : null;
-		this.body.use(`building/${this.kindId}/${c + 1}/${i}/${o}/${lK(a)}/${u}/${EH.development}/${EH.city}/${EH.waterworks}/${EH.power}/${EH.industry}${Wq(d)}`, () => tJ(_K(this.kindId, i, o, a, s, {}, c, u), d, r.size / 2 - .04, r.half * L, fK(this.kindId, c, u)));
+		this.body.use(`building/${this.kindId}/${c + 1}/${i}/${o}/${lK(a)}/${u}/${G.development}/${G.city}/${G.waterworks}/${G.power}/${G.industry}/${G.commitment}${Wq(d)}`, () => tJ(_K(this.kindId, i, o, a, s, {}, c, u), d, r.size / 2 - .04, r.half * L, fK(this.kindId, c, u)));
 		let f = e.works ?? null;
 		if (this.scaffold.root.visible = f !== null && i >= 1, f !== null && i >= 1) {
 			let e = Math.round(f * 24) / 24, t = fK(this.kindId, c, this.variant);
@@ -36141,7 +36155,7 @@ var aJ = class {
 		let S = Uq(Gq.get(this.entity))?.state, C = S === "idle", w = (e.working || C) && i >= 1 && !e.burning && lU(this.kindId).length > 0 && S !== "stopped" && S !== "repair";
 		if (this.crew.root.visible = w, w) {
 			let e = C ? 0 : Math.floor((this.stage.animationTime ?? performance.now() / 1e3) * 1.4 + this.entity % 7 * .31) % 2, t = this.kindId;
-			this.crew.use(`crew/${t}/${e}/${EH.development}${C ? "/idle" : ""}`, () => dU(t, Cn[t].half * L, e, C));
+			this.crew.use(`crew/${t}/${e}/${G.development}${C ? "/idle" : ""}`, () => dU(t, Cn[t].half * L, e, C));
 		}
 		this.viewTint = e.tint ?? null, this.emphasis(n);
 	}
@@ -36170,7 +36184,7 @@ var aJ = class {
 			...cK,
 			...e.doors
 		}, a = Math.floor(this.n * 12) / 12 + .04, o = n >= 1 ? Uq(Gq.get(this.entity)) : null;
-		this.body.use(`home/${e.tier}/${a}/${n}/${r}/${lK(i)}/${EH.development}/${EH.city}${Wq(o)}`, () => tJ(vK(e.tier, a, n, r, i), o, .46, .34, pW(e.tier, a))), this.plate.use(`plate/1/${n}`, () => uK(1, n));
+		this.body.use(`home/${e.tier}/${a}/${n}/${r}/${lK(i)}/${G.development}/${G.city}${Wq(o)}`, () => tJ(vK(e.tier, a, n, r, i), o, .46, .34, pW(e.tier, a))), this.plate.use(`plate/1/${n}`, () => uK(1, n));
 		let s = iJ(e, this.stage.frost), c = pW(e.tier, Math.floor(this.n * 12) / 12 + .04);
 		this.body.effects = n >= 1 ? s : TG(), this.body.effectBounds = [
 			(_n.half + +(e.tier >= 2)) * L * 32 * Math.SQRT2,
@@ -36315,7 +36329,7 @@ var aJ = class {
 			r,
 			c
 		]);
-		this.body.use("walker/" + l + "/" + EH.development + "/" + EH.city, () => Vq("walker", "Walker", o, c, s, r)), this.group.position.set(...gR([
+		this.body.use("walker/" + l + "/" + G.development + "/" + G.city, () => Vq("walker", "Walker", o, c, s, r)), this.group.position.set(...gR([
 			e,
 			t,
 			0
@@ -37746,9 +37760,9 @@ var aJ = class {
 		cost: m.cost,
 		changes: _.map((e) => l.line(e)),
 		gains: _,
-		needed: n === null ? null : iH(c, l.wanted[n]),
+		needed: n === null ? null : aH(c, l.wanted[n]),
 		blocked: g === null ? null : c.needsRank(g),
-		short: h < m.cost.coins ? iH(c, l.short(m.cost.coins - h)) : null
+		short: h < m.cost.coins ? aH(c, l.short(m.cost.coins - h)) : null
 	} : null, y = p && Kn(r, p.level) ? {
 		title: c.kind.title(r.id, p.level),
 		share: KK(p),
@@ -37780,7 +37794,7 @@ var aJ = class {
 		groups: s,
 		pausable: d,
 		paused: t.data.paused !== void 0,
-		salvage: iH(c, QK(c, kt(r, f), t.data.site, p && {
+		salvage: aH(c, QK(c, kt(r, f), t.data.site, p && {
 			kind: r,
 			...p
 		})),
@@ -37867,7 +37881,7 @@ var aJ = class {
 	let u = t.data.tile, d = _n.tiers[s.tier], f = s.tier < 3 ? s.tier + 1 : null, p = wk(e.appealSources(), u), m = Tk(n, u.x, u.y), h = {
 		desirability: m,
 		parts: p.parts
-	}, g = a.view.street.advice(fY(h)), _ = t.data.risk, v = wY(e, u, s.tier), y = t.data.condition, b = TY(e), x = EY(e, u), S = s.tier === 1 ? i.settlers : i.citizens, C = FO(s, r, m, void 0, S), w = C >= d.residents ? void 0 : t.data.sick === void 0 ? r < 0 ? o.fewer.disapproval : m < 0 ? o.fewer.street(iH(a, g)) : S > 100 && FO(s, r, m) > C ? o.fewer.taxed(S) : o.fewer.needs : o.fewer.sick, T = s.food <= 0, E = Math.round(WO(s, i, void 0, m)), D = Math.round(GO(s, i, void 0, m)), O = [
+	}, g = a.view.street.advice(fY(h)), _ = t.data.risk, v = wY(e, u, s.tier), y = t.data.condition, b = TY(e), x = EY(e, u), S = s.tier === 1 ? i.settlers : i.citizens, C = FO(s, r, m, void 0, S), w = C >= d.residents ? void 0 : t.data.sick === void 0 ? r < 0 ? o.fewer.disapproval : m < 0 ? o.fewer.street(aH(a, g)) : S > 100 && FO(s, r, m) > C ? o.fewer.taxed(S) : o.fewer.needs : o.fewer.sick, T = s.food <= 0, E = Math.round(WO(s, i, void 0, m)), D = Math.round(GO(s, i, void 0, m)), O = [
 		...t.data.burning === void 0 ? [] : [{
 			icon: "fire",
 			label: o.onFire,
@@ -38039,7 +38053,7 @@ var aJ = class {
 		groups: a,
 		closable: t.data.site === void 0 && t.data.rising === void 0 && t.data.burning === void 0,
 		closed: t.data.closed !== void 0,
-		salvage: iH(e.t, QK(e.t, _n.cost, t.data.site))
+		salvage: aH(e.t, QK(e.t, _n.cost, t.data.site))
 	};
 }, kY = (e, t) => {
 	let n = e.view.park, r = new Set(t.cells.map((e) => e.prop)), i = sr.filter((e) => !r.has(e)), a = t.cells.reduce((e, t) => e + Ht[t.ground].upkeep + (t.prop === "none" ? 0 : Jt[t.prop].upkeep), 0), o = t.cells.filter((e) => e.prop !== "none").length - t.crowded;
@@ -40914,7 +40928,7 @@ var wX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		t[n] = r;
 	}
 	for (let [n, r] of Object.entries(IX)) e && n in e || (t[n] = zX(PX[n], PX[r], PX.ink, z[r], z.ink));
-	TH();
+	EH();
 }, VX = (e) => {
 	let t = /* @__PURE__ */ new Set();
 	for (let n of e.world.entities) {
@@ -40924,9 +40938,9 @@ var wX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 	}
 	OH.nearWater = (e, n) => t.has(n * 4096 + e);
 	let n = e.world.resources?.["Town/Fate"];
-	EH.city = (n?.rank ?? 0) >= 3, EH.development = e.agDevelopment ? Math.floor(Math.log2(1 + e.agDevelopment.points / 1500)) : Math.max(0, (n?.rank ?? 0) - 1), EH.waterworks = e.agDevelopment?.waterworks ?? +((n?.rank ?? 0) > 0), EH.power = e.agDevelopment?.power ?? +((n?.rank ?? 0) > 1), EH.industry = e.agDevelopment?.industry ?? 0;
+	G.city = (n?.rank ?? 0) >= 3, G.development = e.agDevelopment ? Math.floor(Math.log2(1 + e.agDevelopment.points / 1500)) : Math.max(0, (n?.rank ?? 0) - 1), G.waterworks = e.agDevelopment?.waterworks ?? +((n?.rank ?? 0) > 0), G.power = e.agDevelopment?.power ?? +((n?.rank ?? 0) > 1), G.industry = e.agDevelopment?.industry ?? 0, G.commitment = e.agDevelopment?.commitment ?? 0;
 }, HX = (e) => {
-	let t = e.world.resources ?? {}, n = (t["Town/Charter"]?.seed ?? 0) >>> 0, r = t["Town/Land"]?.mask ?? "", i = sX(n), a = cX(i, EH.development, EH.industry), o = /* @__PURE__ */ new Uint8Array(4096), s = /* @__PURE__ */ new Uint8Array(4096), c = /* @__PURE__ */ new Uint8Array(4096);
+	let t = e.world.resources ?? {}, n = (t["Town/Charter"]?.seed ?? 0) >>> 0, r = t["Town/Land"]?.mask ?? "", i = sX(n), a = cX(i, G.development, G.industry), o = /* @__PURE__ */ new Uint8Array(4096), s = /* @__PURE__ */ new Uint8Array(4096), c = /* @__PURE__ */ new Uint8Array(4096);
 	for (let t of e.world.entities) {
 		let e = t.components["Town/Tile"];
 		if (!e) continue;
@@ -41076,7 +41090,7 @@ var wX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		...t.theme === "dark" ? FX : {},
 		...t.palette
 	});
-	let n = { current: await oH(t.locale ?? "zh") }, r = YX(t.save), i = t.weather ?? null, a = structuredClone(QY(TX(i, r.agDevelopment?.protection ?? 0))), o = () => Object.assign(a, QY(TX(i, r.agDevelopment?.protection ?? 0)));
+	let n = { current: await sH(t.locale ?? "zh") }, r = YX(t.save), i = t.weather ?? null, a = structuredClone(QY(TX(i, r.agDevelopment?.protection ?? 0))), o = () => Object.assign(a, QY(TX(i, r.agDevelopment?.protection ?? 0)));
 	VX(r);
 	let s = kJ();
 	s.speed = Math.max(0, Math.min(4, Math.round(t.speed ?? +!WX())));
@@ -41117,7 +41131,7 @@ var wX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		}));
 		u.setLandmarks(JSON.stringify([
 			w.placed,
-			EH.development,
+			G.development,
 			e.map((e) => Wq(e.look))
 		]), () => CX(e));
 	}, D = (e) => {

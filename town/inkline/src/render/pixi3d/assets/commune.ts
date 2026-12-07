@@ -740,11 +740,17 @@ function infrastructure(d: Drawing, plan: BuildingPlan, a: number) {
   const { id } = plan
   if (id === "townhall" && townHints.waterworks > 0) {
     // A water tower by the office, taller with each waterworks.
-    const x = -a * 0.75, y = a * 0.7, height = 26 + Math.min(8, townHints.waterworks) * 3
+    const x = -a * 0.75, y = a * 0.7, height = 26 + Math.min(16, townHints.waterworks) * 3
     for (const [dx, dy] of [[-0.05, -0.05], [0.05, -0.05], [-0.05, 0.05], [0.05, 0.05]] as const) block(d, x + dx, y + dy, 0.008, 0.008, 0, height, mat.concrete())
     drum(d, x, y, 0.09, height, 9, mat.concrete(), mat.cement(), 10)
     cone(d, x, y, 0.095, height + 9, 3, mat.plain(palette.concreteShade), 10)
     shadow(d, x, y, 0.06, 0.06, height + 10, 0.8)
+    // Saved long-term contributions add pump units even when tower height reaches its cap.
+    for (let k = 0; k < Math.min(4, townHints.commitment); k++) {
+      const px = -a * 0.6 + k * a * 0.35, py = a * 0.88
+      drum(d, px, py, a * 0.06, 0, 4.5, mat.plain(palette.workBlue), mat.concrete(), 8)
+      block(d, px, py - a * 0.09, a * 0.018, a * 0.12, 1, 1.4, mat.plain(palette.concreteShade))
+    }
   }
   if (townHints.industry > 0 && ["smithy", "sawmill", "weaver", "carpenter", "bakery", "smokehouse"].includes(id)) {
     // Equipment on the roof and in the yard: tanks, a hoist, ducts — more with each step of industry.
@@ -754,6 +760,12 @@ function infrastructure(d: Drawing, plan: BuildingPlan, a: number) {
       drum(d, x, y, 0.032, 0, 8 + (k % 3) * 2, mat.plain(k % 2 ? palette.workBlue : palette.concrete), mat.plain(palette.concreteShade), 8)
     }
     if (townHints.industry >= 6) block(d, 0, a * 0.8, a * 0.9, 0.006, 16, 1.2, mat.plain(palette.workBlue))
+    // Every saved commitment level also adds service equipment beyond the tank-row cap.
+    for (let k = 0; k < Math.min(4, townHints.commitment); k++) {
+      const px = -a * 0.65 + k * a * 0.4
+      block(d, px, -a * 0.9, a * 0.12, a * 0.05, 0, 4, mat.plain(palette.workBlue))
+      block(d, px, -a * 0.96, a * 0.075, a * 0.008, 2.8, 0.6, mat.plain(palette.concrete))
+    }
   }
 }
 

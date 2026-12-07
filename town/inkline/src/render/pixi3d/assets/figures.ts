@@ -3,22 +3,21 @@
  * and drawn at the town's own scale (`Z` units a metre up, `C` cells a metre across), so people,
  * animals, doors and storeys agree.
  *
- * The standards it follows:
+ * The scale and proportion choices used here:
  * - Scale is set by the person: doors, storeys, carts and animals are measured against them, and a
  *   door stands well above them, never the same height. This is the usual practice in pixel-art and
  *   isometric work: draw the person first, then size everything else to them.
- * - Stature is real for the period: adults in China's 1982 national nutrition survey (CNS-82)
- *   averaged 165.3 cm (men) and 153.5 cm (women). Figures are 1.64 m and 1.53 m. A storey is 3 m
- *   (`STOREY` 12 units) and a door 2.25 m.
- * - Proportions follow the six-head canon pixel artists use for small adult sprites: the head is a
- *   sixth of the stature, a little larger than life (about 7.5 heads), so a face and a cap still read
- *   at a few texels. Limbs and torso keep real widths. The figures are not chibi (2–4 heads), which
- *   suits a character game, not a town seen whole. Landmarks are fractions of stature: chin 0.833,
+ * - Figures use 1.64 m and 1.53 m drawing targets. CNS-82 was cited as a near-period reference,
+ *   not a universal measurement of 1960s/1970s residents. A 3 m storey (`STOREY` 12 units) and a
+ *   2.25 m door are this scene's coherent scale choices, not historical building regulations.
+ * - Six-head proportions deliberately enlarge the face and cap so they read at a few texels.
+ *   This is an art direction, not a universal pixel-art or anthropometric standard. The small
+ *   adults keep an elongated silhouette. Landmarks are fractions of stature: chin 0.833,
  *   shoulders 0.805, elbows 0.61, wrists 0.47, crotch 0.48, knees 0.27, ankles 0.045.
  *   Breadth across the shoulders and arms is about 0.46 m for a man and 0.42 m for a woman.
  * - Animals are drawn at real sizes, with one or two defining traits pushed for silhouette (a fat
  *   tail and dark head, horns, a snout and ears), as pixel-art practice advises. Sheep: about 0.7 m
- *   at the withers, 1.1 m long (FAO breed tables put local rams at 0.55–0.70 m). Yellow cattle (黄牛):
+ *   at the withers, 1.1 m long (a breed-informed drawing target). Yellow cattle (黄牛):
  *   1.2 m and 1.9 m. Water buffalo (水牛): 1.25 m and 2.0 m with wide swept horns (1.20–1.33 m in
  *   breed references). Pigs, two-end black (两头乌) like Jinhua pigs: about 0.6 m and 1.2 m (a typical
  *   size; no breed standard was found to cite). Lengths run nose to rump.
@@ -35,7 +34,7 @@ import { floorScale, heightScale } from "./space.ts"
 export const Z = 4
 export const C = (Z * heightScale) / floorScale
 
-/** Adult stature (CNS-82): a man and a woman. */
+/** Adult drawing targets in metres; the near-period CNS-82 reference is documented separately. */
 export const MAN = 1.64
 export const WOMAN = 1.53
 

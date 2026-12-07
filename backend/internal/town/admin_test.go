@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestAdminOverviewReadOnlyScope(t *testing.T) {
@@ -16,7 +17,9 @@ func TestAdminOverviewReadOnlyScope(t *testing.T) {
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
 	defer func() { _ = db.Close() }()
-	svc := &Service{cfg: Config{Enabled: true}, store: Store{DB: db}}
+	ladder, err := LoadLadder()
+	require.NoError(t, err)
+	svc := &Service{cfg: Config{Enabled: true}, store: Store{DB: db}, ladder: ladder, now: func() time.Time { return time.Date(2026, 12, 7, 0, 0, 0, 0, shanghai) }}
 	h := NewHandler(svc, func(*gin.Context) (int64, bool) { return 42, true }, func(*gin.Context) bool { return true })
 	r := gin.New()
 	h.RegisterAdmin(r.Group("/admin/town"))
@@ -30,6 +33,7 @@ func TestAdminOverviewReadOnlyScope(t *testing.T) {
 	mock.ExpectQuery(`SELECT count\(\*\).*` + scope).WithArgs("needle").WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
 	mock.ExpectQuery(`SELECT u.id,u.email,.*`+scope+`.*LIMIT 50 OFFSET \$2`).WithArgs("needle", 50).
 		WillReturnRows(sqlmock.NewRows([]string{"id", "email", "name", "tier", "points", "condition", "ready", "catching", "summary", "advanced"}).AddRow(9, "private@example.test", "Town", 1, 260, "thriving", true, false, []byte(`{"homes":40}`), nil))
+	mock.ExpectQuery(`SELECT user_id, bucket_date.*WHERE user_id=ANY`).WithArgs(sqlmock.AnyArg()).WillReturnRows(sqlmock.NewRows([]string{"user_id", "bucket_date", "requests", "cny", "input", "output", "write", "read"}))
 	w := request("/admin/town?page=2&search=needle")
 	require.Equal(t, 200, w.Code, w.Body.String())
 	require.Contains(t, w.Body.String(), `"userId":9`)

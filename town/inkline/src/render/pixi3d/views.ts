@@ -147,7 +147,7 @@ export class BuildingView extends WorldView {
     const variant = this.variant
     // AG change: the site's reported state (water, snow, wet, stopped, repair); none keeps its usual model and key.
     const site = build >= 1 ? quantised(siteLooks.get(this.entity)) : null
-    this.body.use(`building/${this.kindId}/${level + 1}/${build}/${share}/${doorKey(doors)}/${variant}/${townHints.development}/${townHints.city}/${townHints.waterworks}/${townHints.power}/${townHints.industry}${lookKey(site)}`, () =>
+    this.body.use(`building/${this.kindId}/${level + 1}/${build}/${share}/${doorKey(doors)}/${variant}/${townHints.development}/${townHints.city}/${townHints.waterworks}/${townHints.power}/${townHints.industry}/${townHints.commitment}${lookKey(site)}`, () =>
       sitedAsset(buildingAsset(this.kindId, build, share, doors, open, {}, level, variant), site, kind.size / 2 - 0.04, kind.half * U, buildingHeight(this.kindId, level, variant))
     )
     // While an upgrade is under way, scaffolding stands inside its plot, rising with what has been brought.

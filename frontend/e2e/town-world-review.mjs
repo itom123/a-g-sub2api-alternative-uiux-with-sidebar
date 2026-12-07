@@ -183,6 +183,42 @@ try {
       inspect.tap = await page.evaluate((n) => ({ calls: (window.inspections || 0) - n, picked: window.inspected ? window.inspected.type : null }), before)
       await page.evaluate(() => { window.viewer.select(null) })
     }
+    let commitment = null
+    if (points === 26000 && process.env.TOWN_COMMITMENT_REVIEW) {
+      await page.evaluate(async () => {
+        const save = await (await fetch('/save/26000')).json()
+        const previous = save.agDevelopment.commitment || 0
+        save.agDevelopment = { ...save.agDevelopment, commitment: 0,
+          waterworks: save.agDevelopment.waterworks - previous,
+          power: save.agDevelopment.power - previous, industry: save.agDevelopment.industry - previous }
+        window.commitmentBaseline = save
+        window.viewer.setSave(JSON.stringify(save))
+        window.viewer.overview()
+      })
+      await page.waitForTimeout(250)
+      const before = await page.screenshot({ path: resolve(directory, `commitment-0-${theme}-${width}.png`) })
+      const commitmentInputs = await page.evaluate(() => {
+        const save = structuredClone(window.commitmentBaseline)
+        for (const key of ['waterworks', 'power', 'industry']) save.agDevelopment[key] += 4
+        save.agDevelopment.commitment = 4
+        window.viewer.setSave(JSON.stringify(save))
+        window.viewer.overview()
+        return { pointsUnchanged: save.agDevelopment.points === window.commitmentBaseline.agDevelopment.points,
+          savedWorldUnchanged: JSON.stringify(save.world) === JSON.stringify(window.commitmentBaseline.world) }
+      })
+      await page.waitForTimeout(250)
+      const after = await page.screenshot({ path: resolve(directory, `commitment-4-${theme}-${width}.png`) })
+      commitment = await page.evaluate(async ([a, b]) => {
+        const read = async raw => { const image = new Image(); image.src = 'data:image/png;base64,' + raw; await image.decode(); const c = document.createElement('canvas'); c.width = image.width; c.height = image.height; const ctx = c.getContext('2d'); ctx.drawImage(image, 0, 0); return ctx.getImageData(0, 0, c.width, c.height).data }
+        const x = await read(a), y = await read(b)
+        let changedPixels = 0
+        for (let i = 0; i < x.length; i += 4) if (x[i] !== y[i] || x[i + 1] !== y[i + 1] || x[i + 2] !== y[i + 2]) changedPixels++
+        return { changedPixels }
+      }, [before.toString('base64'), after.toString('base64')])
+      Object.assign(commitment, commitmentInputs)
+      if (commitment.changedPixels < 20 || !commitment.pointsUnchanged || !commitment.savedWorldUnchanged) failures.push({width,theme,points,error:'saved commitment facilities are not visible',commitment})
+      await page.evaluate(() => window.viewer.setSave(JSON.stringify(window.commitmentBaseline)))
+    }
     if (!paused) failures.push({width,theme,points,error:'paused viewer changed pixels'})
     const diagnostics = await page.evaluate(() => {
       const stats=window.viewer?.stats?.(),canvas=document.querySelector('canvas')
@@ -191,7 +227,7 @@ try {
       return { stats, gpu:ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unavailable' }
     })
     if(errors.length && !failure) failures.push({width,theme,points,error:'viewer lifecycle emitted browser errors',errors})
-    results.push({ width,height,theme,points,file,errors,failure,paused,pixelGrid,exported,frameMs,diagnostics,lifecycle,sites,inspect })
+    results.push({ width,height,theme,points,file,errors,failure,paused,pixelGrid,exported,frameMs,diagnostics,lifecycle,sites,inspect,commitment })
     await page.close()
     console.log(JSON.stringify(results.at(-1)))
   }

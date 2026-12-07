@@ -1,5 +1,59 @@
 # Hamlet Town renewal
 
+Latest owner directions supersede the historical ASCII plan below: give up ASCII and rebuild
+the architecture/drawing style as original cozy pixel art (separate design/interaction work).
+The owner also requires stricter prosperity, visible rewards for sustained high-intensity use,
+and subsequently richer seeded terrain/climate with real environmental constraints. This
+mechanism revision implements the prosperity and sustained-use part; it does not claim that the
+pending art, player interactions or richer environmental simulation are already delivered.
+
+## Strict prosperity and sustained contribution (engine v9)
+
+Basic maintenance and development achievement are separate. The legacy wire condition `thriving`
+continues to mean fed with at least 98% of earned housing maintained; its display is now
+**Operating normally / 运转正常**. It never by itself grants a prosperous-development label.
+
+Meaningful contribution is the existing linear spend/token work component, excluding the daily
+presence gift, top-ups, neighbour aid and public-fund transfers. A Shanghai Monday–Sunday week
+qualifies at **560 contribution points**. A pair of calls across Sunday/Monday cannot qualify as
+long-standing use: each permanent commitment level requires both 2/4/8/12 qualifying weeks and
+at least 8/22/50/78 days between the first and last qualifying contribution. Each level earns an
+additional water, power and industrial facility level. These allocations are saved, affect the
+actual model geometry and weather protection, and are not removed by a rolling activity window.
+Lifetime points, existing houses, original seeds and the saved format are preserved. A large
+concentrated workload still receives all its volume-led housing/development; long-term use adds
+facilities without turning attendance into a substitute for work.
+
+**Prosperous production / 生产兴旺** requires all of:
+
+- At least **4,800 meaningful contribution points in 30 days**.
+- At least **4 qualifying weeks in the last 12 weeks**, and **28 days** of qualifying-use history.
+- At least **160 completed homes, 320 residents**, and at least 95% of maintained housing built,
+  with the engine caught up on the current version.
+- At least **24 actually functioning production sites**. The engine counts these directly;
+  decorative civic buildings do not count and unrelated civic problems do not reduce the count.
+  Sites that are disconnected, unstaffed, paused or missing inputs are excluded; a full output
+  store is normal successful production and does not erase the site's operational capacity.
+- Saved/rendered water level 4, power level 2 and industry level 1, with earned sustained-use
+  facilities applied, plus adequate supplies and maintained housing.
+
+The intermediate Established stage requires 1,200 contribution points in 30 days, 2 qualifying
+weeks, 84 homes, 168 residents and 12 functioning production sites. These are calibrated game
+thresholds, not historical/economic claims. The API and UI expose unmet checks and actual
+operational counts; older saves show Verifying until reconciled, never a fabricated zero or a
+prosperity award from an unbuilt entitlement. The housing/point curve and old feeding cost remain
+compatible; this change does not make customers pay upkeep merely to earn a status label.
+
+No migration or reset is needed. v9 schedules existing customer saves once and appends the
+commitment metadata idempotently. Prefer a forward fix. A rollback to an older engine can omit
+unknown facility metadata on its next save; pause Town processing for a deliberate full downgrade,
+retain the existing ledger/saves, and never restore a database backup over current data. Reapplying
+v9 reconstructs earned facility entitlement from the permanent usage ledger.
+
+The next environmental revision must retain stable seeds and existing occupied tiles. Landforms,
+water/soil and local climate must change actual buildability, production, transport or mitigation
+costs with visible consequences; fresh random decoration alone will not satisfy that request.
+
 Owner brief, 7 December 2026: an ASCII-styled Stardew Valley in Cultural Revolution-era China,
 with 人定胜天, AG's glitch identity, fairer development for heavy use, useful weather and a separate
 administrator overview. Usage continues to operate the settlement automatically.
@@ -136,11 +190,11 @@ colours. Earlier owner rules still hold: no stars, flags, slogans or wall writin
   feedback that the proportions were still wrong (7 December). Everything is measured at one scale: 4
   height units a metre (a 3 m storey is 12 units, a door 2.25 m), with the same metre across. This is
   the usual practice of drawing the person first and sizing everything else to them.
-  - **People:** stand at the period's measured heights. China's 1982 national nutrition survey (CNS-82)
-    put adults at 165.3 cm for men and 153.5 cm for women, so figures are 1.64 m and 1.53 m. They follow
-    the six-head canon pixel artists use for small adult sprites: the head is a sixth of the stature,
-    slightly larger than life (7.5 heads), so faces and caps read at a few texels. They are not chibi
-    (2–4 heads). Limbs and torso keep real breadths, about 0.46 m across the shoulders and arms.
+  - **People:** use 1.64 m and 1.53 m drawing targets. The child cited the 1982 national nutrition
+    survey (CNS-82) as a near-period reference; it is later than the setting and does not establish
+    the exact stature of all 1960s/1970s residents. Six heads, slightly enlarged faces/caps and a
+    roughly 0.46 m shoulder/arm span are deliberate choices for this small pixel-art scene,
+    not universal pixel-art, anthropometric or historical standards. They are not chibi.
     Earlier figures stood about 1.9 m with matchstick legs and hidden arms.
   - **Rig:** the legs bend at the knee in stride. The arms swing, rise, reach forward or hold a load at
     the shoulder, and a driver sits on the walking tractor's bench. Tools hang from the rig's hands at
@@ -151,7 +205,9 @@ colours. Earlier owner rules still hold: no stars, flags, slogans or wall writin
     wheeled tractor about 3.4 m, at 东方红-28 size with generic, original geometry.
   - **Animals:** drawn at real sizes, with defining traits pushed for silhouette.
     - Sheep: a Mongolian-type white fleece, a dark face and a fat tail. About 0.7 m at the withers;
-      FAO breed tables give 0.55–0.70 m.
+      this is a breed-informed drawing target, not a universal breed standard. The FAO link in the
+      child's original report was a measurement-method guide rather than a matching breed table;
+      the source correction is recorded in the architecture reference index.
     - Yellow cattle: about 1.2 m and 1.9 m long.
     - Water buffalo: about 1.25 m (breed references give 1.20–1.33 m), with wide swept horns.
     - Two-end-black pigs: about 0.6 m. This is a typical size; no breed standard was found to cite.
@@ -172,7 +228,8 @@ colours. Earlier owner rules still hold: no stars, flags, slogans or wall writin
 - Not changed: the engine's own buildings and planner, points, tiers, upkeep, saves, ledger and
   migration 903. The policy line plans the land around the engine's town in the viewer; making the
   engine's own build order follow it would be an engine change (new version, parity and save review)
-  and is left for a separate decision.
+  and remains part of the already-authorized environment/industry follow-up. The rendered landmarks
+  are not saved productive entities and must not count toward current production or food.
 - Weather is drawn in pixel art on the town's texel grid. AG's glitch remains only for a saved change.
 
 Acceptance run on the real viewer under strict CSP (`frontend/e2e/town-world-review.mjs`, now with a
@@ -186,9 +243,21 @@ The 26,000-point town averaged about 17 ms/frame on WebGPU and 37 ms on WebGL on
 
 Owner steering, the same day: add interaction that lets players deal with each other, as the
 original game's region did, and show the town's figures (food and the rest), redesigned with the
-period's collective elements. Decided with the owner: the customer's own town stays **inspect only**
+period's collective elements. The parent's MVP interpretation keeps the customer's own town **inspect only**
 (its official builds it as use earns), and players deal through **anonymous aid and accepted barter**
 in in-game goods and the public fund only, with no named invites and no cross-customer saves.
+
+**Draft integration, not release-ready.** Updating the interaction branch to the v9/art base resolves
+its merge conflicts; it does not make the existing transfer implementation safe. The offer claim,
+both goods updates and events use separate transactions, offers do not reserve stock, and the engine's
+hall-only zero-clamped debit can fail to remove goods counted in other warehouses. Region updates
+can also overwrite a newer relation. Before release, the parent must implement durable atomic
+reservation/dispatch/confirmation, request idempotency and concurrency/crash recovery checks, with
+an additive migration review if needed. Preserve migration 903 and all existing data.
+
+The current inspector and ledger read a browser-local runtime snapshot. Their quantity readouts must
+instead use the last authoritative server save and expose settlement freshness before this feature
+ships. These limitations are open work, not verified inventory or settlement guarantees.
 
 - Reading (`town/src/inspect.ts`, `viewer.onInspect` / `ledger()` / `select()`): a tap on a building,
   home, ruin or green reads it from the live world. For a building that is its sector, extensions, what
@@ -267,3 +336,23 @@ stoppages, repairs) belongs to the parent session.
 - **Not changed:** engine rules, saves and the API. The renderer never decides a state. It never draws a
   flood that was not reported, and its levels are drawn as reported rather than invented.
 
+### Parent integration with engine v9
+
+The art branch is integrated with the strict prosperity and permanent contribution facilities above.
+Saved commitment is passed into model keys and adds up to four visible pump/service modules even
+when ordinary tower/tank dimensions reach their size caps. A combined regression caught the old
+waterworks-8 visual cap; the repaired models retain all four permanent reward steps. Unknown site
+states ignore stale nonzero water/snow values instead of displaying an unverified disaster.
+
+Parent validation: all 44 Town tests, Town typecheck, engine/viewer build, frontend production build
+and static Fork guard pass. Embedded engine bytes remain the v9 artifact, unchanged by this art.
+The rebuilt viewer passes 16 strict-CSP cases on WebGPU and 16 on WebGL, plus four controlled
+same-points/same-world commitment comparisons per backend. The latter change 324–3,392 pixels
+without changing the saved world or points; these are synthetic fixture checks, not production data.
+Pause, camera, export, state clearing and close-up texel alignment pass.
+
+On this RTX 4070 desktop, the large scene's measured animation-frame means were about 16–19 ms
+on WebGPU and 36–40 ms on WebGL. Renderer-only timings are lower and must not be substituted for
+whole-page frame timing. WebGL fallback performance remains a measured optimization item before
+full Town acceptance; emulated phone viewports are not physical-device tests. The art baseline does
+not complete the pending saved policy industries, seeded terrain, water simulation or safe dealings.

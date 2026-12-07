@@ -88,7 +88,7 @@ export const buildingHeight = renewalBuildingHeight
 /** The highest point of a kind's finished model at a level, measured from what is drawn (once each). */
 const drawnTops = new Map<string, number>()
 const drawnTop = (id: KindId, level: number, variant = 0.5): number => {
-  const k = `${id}/${level}/${variant}/${townHints.development}/${townHints.city}/${townHints.waterworks}/${townHints.power}/${townHints.industry}`
+  const k = `${id}/${level}/${variant}/${townHints.development}/${townHints.city}/${townHints.waterworks}/${townHints.power}/${townHints.industry}/${townHints.commitment}`
   let top = drawnTops.get(k)
   if (top === undefined) {
     const asset = buildingAsset(id, 1, null, { right: true, left: true, backRight: true, backLeft: true }, 0, {}, level, variant)
