@@ -1,5 +1,25 @@
 # Usage Town (用量小镇): API and viewer contract
 
+## v9 development achievement additions
+
+`TownView.prosperity` (also present in an admin overview entry) is independent of the legacy
+maintenance `condition`. `condition: "thriving"` now displays as Operating normally / 运转正常.
+Only server-verified `prosperity.stage: "prosperous"` displays as Prosperous production / 生产兴旺.
+Other stages are `starting`, `growing`, `established`. The object includes `contribution30`,
+`qualifyingWeeks` (in 12 weeks), `lifetimeWeeks`, permanent entitlement `commitment` (0–4),
+`tenureDays`, and `workplaces` (actual working production sites, **null until verified**, not zero).
+`checks` names the volume, continuity, construction, production, infrastructure and supply gates.
+The `required*` fields supply the numeric targets used by the page's explanation.
+
+`growth.waterworks/power/industry/protection/commitment` describe saved/rendered infrastructure;
+`growth.upgradesPending` distinguishes an earned allocation that the engine has not applied yet.
+Engine input adds `commitment`; optional save `agDevelopment.commitment` retains earned facilities
+through subsequent calls. Summary adds `productiveWorkplaces`, counted from completed functioning
+production buildings rather than approximated from all buildings' problem flags.
+
+The existing private customer/admin authorization and cache boundaries are unchanged. No
+cross-customer usage metrics or new public account identifiers are exposed by these additions.
+
 The contract between the town's backend and engine (`backend/internal/town`, `town/`) and its
 pages (`frontend/src`, owned by the design session). Either side tells the other before changing
 anything here. Example responses, made by the end-to-end test from synthetic customers, are in

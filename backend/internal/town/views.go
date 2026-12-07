@@ -37,32 +37,38 @@ type TownView struct {
 	// Neighbours are the town's nearest towns on the region map and how it gets on with each.
 	Neighbours []NeighbourView `json:"neighbours"`
 	Growth     *GrowthView     `json:"growth,omitempty"`
+	Prosperity *ProsperityView `json:"prosperity,omitempty"`
 }
 
 // GrowthView distinguishes actual construction from assigned development and explains protection.
 type GrowthView struct {
-	Rule         string  `json:"rule"`
-	BuiltHomes   int     `json:"builtHomes"`
-	EarnedHomes  int     `json:"earnedHomes"`
-	PendingHomes int     `json:"pendingHomes"`
-	Waterworks   int     `json:"waterworks"`
-	Power        int     `json:"power"`
-	Industry     int     `json:"industry"`
-	Protection   float64 `json:"protection"`
+	Rule            string  `json:"rule"`
+	BuiltHomes      int     `json:"builtHomes"`
+	EarnedHomes     int     `json:"earnedHomes"`
+	PendingHomes    int     `json:"pendingHomes"`
+	Waterworks      int     `json:"waterworks"`
+	Power           int     `json:"power"`
+	Industry        int     `json:"industry"`
+	Protection      float64 `json:"protection"`
+	Commitment      int     `json:"commitment"`
+	UpgradesPending bool    `json:"upgradesPending"`
 }
 
-func growthView(l Ladder, points float64, raw json.RawMessage) *GrowthView {
+func growthView(l Ladder, points float64, raw json.RawMessage, commitment ...int) *GrowthView {
 	var summary Summary
 	_ = json.Unmarshal(raw, &summary)
-	level := func(threshold float64) int {
-		if points < threshold {
-			return 0
-		}
-		return 1 + int(math.Floor(math.Log2(points/threshold)))
+	c := 0
+	if len(commitment) > 0 {
+		c = commitment[0]
 	}
-	w, p, i := level(150), level(1500), level(15000)
+	want := developmentFor(points, c)
+	actual := Development{}
+	if summary.Development != nil {
+		actual = *summary.Development
+	}
 	earned := int(l.HomesFor(points))
-	return &GrowthView{Rule: l.EngineVersion, BuiltHomes: summary.Homes, EarnedHomes: earned, PendingHomes: int(math.Max(0, float64(earned-summary.Homes))), Waterworks: w, Power: p, Industry: i, Protection: round4(math.Min(.7, float64(w)*.07+float64(p)*.04+float64(i)*.03))}
+	return &GrowthView{Rule: l.EngineVersion, BuiltHomes: summary.Homes, EarnedHomes: earned, PendingHomes: int(math.Max(0, float64(earned-summary.Homes))), Waterworks: actual.Waterworks, Power: actual.Power, Industry: actual.Industry, Protection: round4(actual.Protection), Commitment: actual.Commitment,
+		UpgradesPending: want.Waterworks > actual.Waterworks || want.Power > actual.Power || want.Industry > actual.Industry}
 }
 
 // ProvisionsView is the town's upkeep, in points: its granary, what keeping it costs, and how much
@@ -178,7 +184,8 @@ func (s *Service) townView(ctx context.Context, userID int64, create bool) (Town
 	view.Progress = s.ladder.Progress(st.up.Points)
 	view.Points = round2(st.up.Points)
 	view.PointsToday = round2(st.up.Today)
-	view.Growth = growthView(s.ladder, st.up.Points, t.Summary)
+	view.Growth = growthView(s.ladder, st.up.Points, t.Summary, st.activity.Commitment)
+	view.Prosperity = s.ladder.prosperity(st.activity, st.up, t.Summary, t.CaughtUp && t.EngineVersion == s.ladder.EngineVersion)
 	view.Condition = st.up.Condition
 	if !view.Ready {
 		view.Condition = "founding"

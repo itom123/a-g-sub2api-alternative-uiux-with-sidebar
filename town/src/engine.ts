@@ -78,6 +78,10 @@ const CATCH_UP_DAYS = 3
 const REPAIR_PLANKS = 2
 /** Statuses the town draws its "!" over (Inkline's `problemOf`). */
 const PROBLEM_STATUSES: ReadonlySet<string> = new Set(["unconnected", "unstaffed", "blocked", "paused", "starved"])
+const PRODUCTIVE_KINDS: ReadonlySet<KindId> = new Set(["farm", "mill", "bakery", "fishery", "smokehouse", "lumberjack", "forester", "sawmill", "quarry", "mine", "sheep", "weaver", "smithy", "carpenter"])
+// "blocked" is an output store being full (work.ts), not a disconnected or unstaffed factory.
+// Successful production filling its warehouse must not reduce the town's operational capacity.
+const INOPERATIVE_STATUSES: ReadonlySet<string> = new Set(["unconnected", "unstaffed", "paused", "starved"])
 
 export interface AdvanceInput {
   /** The island's seed: fixed for the customer's life (an HMAC of their id, made by AG). */
@@ -88,6 +92,8 @@ export interface AdvanceInput {
   readonly save: string | null
   /** Lifetime points (the town's unit, earned by using AG). */
   readonly points: number
+  /** Permanent facility allocation earned by qualifying weeks of real usage, 0..4. */
+  readonly commitment?: number
   /** Game minutes of building already applied. */
   readonly growthMinutes: number
   /** Game minutes of building owed back for buildings lost to upkeep. */
@@ -131,6 +137,7 @@ export interface Summary {
   readonly citizens: number
   readonly burghers: number
   readonly buildings: number
+  readonly productiveWorkplaces: number
   readonly kinds: Partial<Record<KindId, number>>
   readonly ruins: number
   readonly hall: number
@@ -780,6 +787,7 @@ export const summarize = (snapshot: Snapshot): Summary => {
     stock: w.stock,
     paused: standingBuildings.filter((b) => b.status === "paused").length,
     problems: standingBuildings.filter((b) => PROBLEM_STATUSES.has(b.status)).length,
+    productiveWorkplaces: standingBuildings.filter((b) => PRODUCTIVE_KINDS.has(b.kind) && !INOPERATIVE_STATUSES.has(b.status)).length,
     damaged: struckable(snapshot).filter((e) => (e.components["Town/Condition"] as { value: number }).value < wear.mend).length,
     minutes: Math.floor((w.tick - w.charter.founded) / 3600)
   }
@@ -803,7 +811,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const day = hasDay ? Math.trunc(input.day!) : 0
   const [ax, ay] = input.area ?? [0, 0]
   const weather = hasDay ? weatherOn(day, ax, ay) : null
-  const development = developmentOf(input.points)
+  const priorCommitment = input.save ? (JSON.parse(input.save).agDevelopment?.commitment ?? 0) : 0
+  const development = developmentOf(input.points, Math.max(Number.isFinite(input.commitment) ? input.commitment! : 0, Number.isFinite(priorCommitment) ? priorCommitment : 0))
   const fed = fedRules(weatherPatches(weather, development.protection))
   const tier = tierOf(input.points)
   const term = hasDay ? termOf(input.seed, day) : 0

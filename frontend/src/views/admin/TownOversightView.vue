@@ -22,6 +22,7 @@
                 <span class="town-oversight-email">{{ item.email }}</span>
                 <span>{{ t('town.growth.points', { amount: pointsText(item.points, locale), unit: t('town.unit') }) }}</span>
                 <span>{{ t('town.oversight.homes', { count: item.summary?.homes ?? 0 }) }} · {{ t(`town.status.${item.condition}`) }}</span>
+                <span v-if="item.prosperity">{{ t(`town.prosperity.stages.${item.prosperity.stage}`) }} · {{ t('town.prosperity.weeks', { count: item.prosperity.qualifyingWeeks }) }}</span>
               </button>
             </li>
           </ul>
@@ -43,6 +44,7 @@
               <div><dt>{{ t('town.oversight.buildings') }}</dt><dd>{{ town.summary?.buildings ?? 0 }}</dd></div>
               <div><dt>{{ t('town.oversight.state') }}</dt><dd>{{ t(`town.status.${town.condition || 'founding'}`) }}</dd></div>
             </dl>
+            <TownProsperity v-if="town?.prosperity" :value="town.prosperity" :locale="String(locale)" />
           </template>
           <p v-else>{{ t('town.oversight.select') }}</p>
         </section>
@@ -56,6 +58,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TownViewer from '@/components/town/TownViewer.vue'
+import TownProsperity from '@/components/town/TownProsperity.vue'
 import { getAdminTown, getAdminTowns, getAdminTownSave, type AdminTownEntry, type AdminTownPage, type Town } from '@/api/town'
 import { pointsText } from '@/components/town/town'
 const { t, locale: language } = useI18n()

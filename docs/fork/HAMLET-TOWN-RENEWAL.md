@@ -1,5 +1,59 @@
 # Hamlet Town renewal
 
+Latest owner directions supersede the historical ASCII plan below: give up ASCII and rebuild
+the architecture/drawing style as original cozy pixel art (separate design/interaction work).
+The owner also requires stricter prosperity, visible rewards for sustained high-intensity use,
+and subsequently richer seeded terrain/climate with real environmental constraints. This
+mechanism revision implements the prosperity and sustained-use part; it does not claim that the
+pending art, player interactions or richer environmental simulation are already delivered.
+
+## Strict prosperity and sustained contribution (engine v9)
+
+Basic maintenance and development achievement are separate. The legacy wire condition `thriving`
+continues to mean fed with at least 98% of earned housing maintained; its display is now
+**Operating normally / 运转正常**. It never by itself grants a prosperous-development label.
+
+Meaningful contribution is the existing linear spend/token work component, excluding the daily
+presence gift, top-ups, neighbour aid and public-fund transfers. A Shanghai Monday–Sunday week
+qualifies at **560 contribution points**. A pair of calls across Sunday/Monday cannot qualify as
+long-standing use: each permanent commitment level requires both 2/4/8/12 qualifying weeks and
+at least 8/22/50/78 days between the first and last qualifying contribution. Each level earns an
+additional water, power and industrial facility level. These allocations are saved, affect the
+actual model geometry and weather protection, and are not removed by a rolling activity window.
+Lifetime points, existing houses, original seeds and the saved format are preserved. A large
+concentrated workload still receives all its volume-led housing/development; long-term use adds
+facilities without turning attendance into a substitute for work.
+
+**Prosperous production / 生产兴旺** requires all of:
+
+- At least **4,800 meaningful contribution points in 30 days**.
+- At least **4 qualifying weeks in the last 12 weeks**, and **28 days** of qualifying-use history.
+- At least **160 completed homes, 320 residents**, and at least 95% of maintained housing built,
+  with the engine caught up on the current version.
+- At least **24 actually functioning production sites**. The engine counts these directly;
+  decorative civic buildings do not count and unrelated civic problems do not reduce the count.
+  Sites that are disconnected, unstaffed, paused or missing inputs are excluded; a full output
+  store is normal successful production and does not erase the site's operational capacity.
+- Saved/rendered water level 4, power level 2 and industry level 1, with earned sustained-use
+  facilities applied, plus adequate supplies and maintained housing.
+
+The intermediate Established stage requires 1,200 contribution points in 30 days, 2 qualifying
+weeks, 84 homes, 168 residents and 12 functioning production sites. These are calibrated game
+thresholds, not historical/economic claims. The API and UI expose unmet checks and actual
+operational counts; older saves show Verifying until reconciled, never a fabricated zero or a
+prosperity award from an unbuilt entitlement. The housing/point curve and old feeding cost remain
+compatible; this change does not make customers pay upkeep merely to earn a status label.
+
+No migration or reset is needed. v9 schedules existing customer saves once and appends the
+commitment metadata idempotently. Prefer a forward fix. A rollback to an older engine can omit
+unknown facility metadata on its next save; pause Town processing for a deliberate full downgrade,
+retain the existing ledger/saves, and never restore a database backup over current data. Reapplying
+v9 reconstructs earned facility entitlement from the permanent usage ledger.
+
+The next environmental revision must retain stable seeds and existing occupied tiles. Landforms,
+water/soil and local climate must change actual buildability, production, transport or mitigation
+costs with visible consequences; fresh random decoration alone will not satisfy that request.
+
 Owner brief, 7 December 2026: an ASCII-styled Stardew Valley in Cultural Revolution-era China,
 with 人定胜天, AG's glitch identity, fairer development for heavy use, useful weather and a separate
 administrator overview. Usage continues to operate the settlement automatically.

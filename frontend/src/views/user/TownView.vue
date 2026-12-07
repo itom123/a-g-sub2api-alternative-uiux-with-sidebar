@@ -76,7 +76,9 @@
                 <p>{{ t('town.renewal.homes', { built: town.growth.builtHomes, earned: town.growth.earnedHomes }) }}</p>
                 <p v-if="town.growth.pendingHomes > 0">{{ t('town.renewal.pending', { count: town.growth.pendingHomes }) }}</p>
                 <p>{{ t('town.renewal.infrastructure', { water: town.growth.waterworks, power: town.growth.power, industry: town.growth.industry }) }}</p>
+                <p v-if="town.growth.upgradesPending">{{ t('town.prosperity.upgrading') }}</p>
               </div>
+              <TownProsperity v-if="town.prosperity" :value="town.prosperity" :locale="locale" />
             </section>
             <section class="card account-card ag-town-fact" data-testid="town-provisions" :data-tone="granaryTone">
               <p class="account-caption">{{ t('town.provisions.title') }}</p>
@@ -160,6 +162,7 @@ import RefreshButton from '@/components/common/RefreshButton.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OpsMeter from '@/views/admin/ops/components/OpsMeter.vue'
 import TownSeal from '@/components/town/TownSeal.vue'
+import TownProsperity from '@/components/town/TownProsperity.vue'
 import TownViewer from '@/components/town/TownViewer.vue'
 import TownRegionMap from '@/components/town/TownRegionMap.vue'
 import { getRegion, getTown, getTownSave, putTownPicture, type Region, type Town } from '@/api/town'

@@ -1,5 +1,493 @@
 {
-  "engineVersion": "ag-town-8",
+  "engineVersion": "ag-town-9",
+  "engagement": {
+    "weekPoints": 560,
+    "recentWeeks": 12,
+    "volumeDays": 30,
+    "commitmentWeeks": [
+      2,
+      4,
+      8,
+      12
+    ],
+    "establishedVolume": 1200,
+    "establishedWeeks": 2,
+    "establishedHomes": 84,
+    "establishedWorkplaces": 12,
+    "prosperousVolume": 4800,
+    "prosperousWeeks": 4,
+    "prosperousTenure": 28,
+    "prosperousHomes": 160,
+    "prosperousWorkplaces": 24
+  },
+  "engagementSamples": [
+    {
+      "day": 84,
+      "ledger": [
+        {
+          "day": 0,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 7,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 14,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 21,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 28,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 35,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 42,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 49,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 56,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 63,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 70,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 77,
+          "use": {
+            "requests": 1,
+            "cny": 0,
+            "inputTokens": 1,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        }
+      ],
+      "expected": {
+        "contribution30": 0.00003200000000092018,
+        "qualifyingWeeks": 0,
+        "lifetimeWeeks": 0,
+        "commitment": 0,
+        "tenureDays": 0
+      }
+    },
+    {
+      "day": 77,
+      "ledger": [
+        {
+          "day": 0,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 7,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 14,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 21,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 28,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 35,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 42,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 49,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 56,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 63,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 70,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 77,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        }
+      ],
+      "expected": {
+        "contribution30": 4000,
+        "qualifyingWeeks": 12,
+        "lifetimeWeeks": 12,
+        "commitment": 4,
+        "tenureDays": 78
+      }
+    },
+    {
+      "day": 200,
+      "ledger": [
+        {
+          "day": 0,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 7,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 14,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 21,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 28,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 35,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 42,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 49,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 56,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 63,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 70,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 77,
+          "use": {
+            "requests": 1,
+            "cny": 150,
+            "inputTokens": 50000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        }
+      ],
+      "expected": {
+        "contribution30": 0,
+        "qualifyingWeeks": 0,
+        "lifetimeWeeks": 12,
+        "commitment": 4,
+        "tenureDays": 201
+      }
+    },
+    {
+      "day": 4,
+      "ledger": [
+        {
+          "day": 3,
+          "use": {
+            "requests": 1,
+            "cny": 105,
+            "inputTokens": 35000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        },
+        {
+          "day": 4,
+          "use": {
+            "requests": 1,
+            "cny": 105,
+            "inputTokens": 35000000,
+            "outputTokens": 0,
+            "cacheWriteTokens": 0,
+            "cacheReadTokens": 0
+          }
+        }
+      ],
+      "expected": {
+        "contribution30": 1120,
+        "qualifyingWeeks": 2,
+        "lifetimeWeeks": 2,
+        "commitment": 0,
+        "tenureDays": 2
+      }
+    }
+  ],
   "charter": {
     "size": "large",
     "term": 90,
