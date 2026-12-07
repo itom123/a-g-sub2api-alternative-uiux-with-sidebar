@@ -32,8 +32,6 @@ const (
 	giftMost   = 10
 	barterMost = 20
 	offerLife  = 48 * time.Hour
-	// offerKeep is how long a settled offer's claim is kept (its offer long expired), before it is pruned.
-	offerKeep = 7 * 24 * time.Hour
 	// aidLeast and aidMost bound the days of a neighbour's upkeep one aid may send.
 	aidLeast = 0.25
 	aidMost  = 0.5

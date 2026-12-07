@@ -32,6 +32,13 @@ func stockJSON(t *testing.T, compressed []byte) map[string]any {
 	return file
 }
 
+func fixtureValue[T any](t *testing.T, value any) T {
+	t.Helper()
+	typed, ok := value.(T)
+	require.True(t, ok, "unexpected fixture value type: %T", value)
+	return typed
+}
+
 func TestReservationUsesActualWarehousesAndPreservesOtherSaveFields(t *testing.T) {
 	const file = `{"format":"inkline-town/save","version":12,"future":{"keep":9007199254740991},"agDevelopment":{"points":500,"commitment":2},"world":{"resources":{"seed":45,"future":"preserve"},"entities":[
 	{"id":20,"future":"entity","components":{"Town/Storage":{},"Town/Inventory":{"cap":50,"stock":{"fish":7,"wood":2},"future":"shelf"},"Town/Tile":{"x":4,"y":7}}},
@@ -44,19 +51,22 @@ func TestReservationUsesActualWarehousesAndPreservesOtherSaveFields(t *testing.T
 	before, after := stockJSON(t, save), stockJSON(t, next)
 	require.Equal(t, before["future"], after["future"])
 	require.Equal(t, before["agDevelopment"], after["agDevelopment"])
-	w := after["world"].(map[string]any)
-	require.Equal(t, before["world"].(map[string]any)["resources"], w["resources"])
-	e := w["entities"].([]any)
-	first := e[0].(map[string]any)
+	w := fixtureValue[map[string]any](t, after["world"])
+	beforeWorld := fixtureValue[map[string]any](t, before["world"])
+	require.Equal(t, beforeWorld["resources"], w["resources"])
+	e := fixtureValue[[]any](t, w["entities"])
+	first := fixtureValue[map[string]any](t, e[0])
 	require.Equal(t, "entity", first["future"])
-	inv := first["components"].(map[string]any)["Town/Inventory"].(map[string]any)
+	components := fixtureValue[map[string]any](t, first["components"])
+	inv := fixtureValue[map[string]any](t, components["Town/Inventory"])
 	require.Equal(t, "shelf", inv["future"])
-	require.Equal(t, float64(2), inv["stock"].(map[string]any)["fish"])
-	require.Equal(t, before["world"].(map[string]any)["entities"].([]any)[2:], e[2:], "workplace buffers and homes never fund exports")
+	require.Equal(t, float64(2), fixtureValue[map[string]any](t, inv["stock"])["fish"])
+	require.Equal(t, fixtureValue[[]any](t, beforeWorld["entities"])[2:], e[2:], "workplace buffers and homes never fund exports")
 	var s map[string]any
 	require.NoError(t, json.Unmarshal(summary, &s))
-	require.Equal(t, float64(2), s["stock"].(map[string]any)["fish"])
-	require.Equal(t, float64(3), s["stock"].(map[string]any)["wood"])
+	stock := fixtureValue[map[string]any](t, s["stock"])
+	require.Equal(t, float64(2), stock["fish"])
+	require.Equal(t, float64(3), stock["wood"])
 	require.Equal(t, float64(1), s["homes"])
 	require.Equal(t, map[string]any{"commitment": float64(2)}, s["development"])
 	_, _, err = reserveSavedGoods(save, []byte(`{"stock":{}}`), map[string]int{"fish": 11})

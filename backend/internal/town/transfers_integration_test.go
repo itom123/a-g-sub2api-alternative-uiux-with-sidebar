@@ -64,17 +64,18 @@ func atomicFixture(t *testing.T) (*Service, *sql.DB, map[int64]string) {
 		require.NoError(t, err)
 		var file map[string]any
 		require.NoError(t, json.Unmarshal(fixture, &file))
-		world := file["world"].(map[string]any)
-		world["resources"].(map[string]any)["Town/Charter"].(map[string]any)["seed"] = float64(9000 + id)
+		world := fixtureValue[map[string]any](t, file["world"])
+		resources := fixtureValue[map[string]any](t, world["resources"])
+		fixtureValue[map[string]any](t, resources["Town/Charter"])["seed"] = float64(9000 + id)
 		first := true
-		for _, value := range world["entities"].([]any) {
-			c := value.(map[string]any)["components"].(map[string]any)
+		for _, value := range fixtureValue[[]any](t, world["entities"]) {
+			c := fixtureValue[map[string]any](t, fixtureValue[map[string]any](t, value)["components"])
 			if c["Town/Storage"] == nil || c["Town/Inventory"] == nil {
 				continue
 			}
-			inv := c["Town/Inventory"].(map[string]any)
+			inv := fixtureValue[map[string]any](t, c["Town/Inventory"])
 			stock := map[string]any{}
-			for g := range inv["stock"].(map[string]any) {
+			for g := range fixtureValue[map[string]any](t, inv["stock"]) {
 				stock[g] = float64(0)
 			}
 			if first {
@@ -118,10 +119,11 @@ func savedStock(t *testing.T, s Store, id int64, good string) int {
 	require.NotNil(t, row)
 	file := stockJSON(t, row.SaveGz)
 	total := 0
-	for _, e := range file["world"].(map[string]any)["entities"].([]any) {
-		c := e.(map[string]any)["components"].(map[string]any)
+	for _, e := range fixtureValue[[]any](t, fixtureValue[map[string]any](t, file["world"])["entities"]) {
+		c := fixtureValue[map[string]any](t, fixtureValue[map[string]any](t, e)["components"])
 		if c["Town/Storage"] != nil && c["Town/Inventory"] != nil {
-			n, _ := c["Town/Inventory"].(map[string]any)["stock"].(map[string]any)[good].(float64)
+			inv := fixtureValue[map[string]any](t, c["Town/Inventory"])
+			n, _ := fixtureValue[map[string]any](t, inv["stock"])[good].(float64)
 			total += int(n)
 		}
 	}
@@ -136,13 +138,13 @@ func setTestWarehouseStock(t *testing.T, s Store, id int64, desired map[string]i
 	require.NoError(t, err)
 	file := stockJSON(t, row.SaveGz)
 	first := true
-	for _, e := range file["world"].(map[string]any)["entities"].([]any) {
-		c := e.(map[string]any)["components"].(map[string]any)
+	for _, e := range fixtureValue[[]any](t, fixtureValue[map[string]any](t, file["world"])["entities"]) {
+		c := fixtureValue[map[string]any](t, fixtureValue[map[string]any](t, e)["components"])
 		if c["Town/Storage"] == nil || c["Town/Inventory"] == nil {
 			continue
 		}
-		inv := c["Town/Inventory"].(map[string]any)
-		stock := inv["stock"].(map[string]any)
+		inv := fixtureValue[map[string]any](t, c["Town/Inventory"])
+		stock := fixtureValue[map[string]any](t, inv["stock"])
 		for good := range stock {
 			stock[good] = float64(0)
 		}
@@ -283,12 +285,12 @@ func TestAtomicAidCapAndFundLedgerUnderConcurrency(t *testing.T) {
 func creditAnswer(t *testing.T, row *TownRow, good string, n int, receipts []DeliveryReceipt) (AdvanceOutput, []byte) {
 	t.Helper()
 	file := stockJSON(t, row.SaveGz)
-	for _, e := range file["world"].(map[string]any)["entities"].([]any) {
-		c := e.(map[string]any)["components"].(map[string]any)
+	for _, e := range fixtureValue[[]any](t, fixtureValue[map[string]any](t, file["world"])["entities"]) {
+		c := fixtureValue[map[string]any](t, fixtureValue[map[string]any](t, e)["components"])
 		if c["Town/Storage"] == nil || c["Town/Inventory"] == nil {
 			continue
 		}
-		stock := c["Town/Inventory"].(map[string]any)["stock"].(map[string]any)
+		stock := fixtureValue[map[string]any](t, fixtureValue[map[string]any](t, c["Town/Inventory"])["stock"])
 		current, _ := stock[good].(float64)
 		stock[good] = current + float64(n)
 		break
@@ -297,7 +299,7 @@ func creditAnswer(t *testing.T, row *TownRow, good string, n int, receipts []Del
 	require.NoError(t, err)
 	var summary map[string]any
 	require.NoError(t, json.Unmarshal(row.Summary, &summary))
-	stock := summary["stock"].(map[string]any)
+	stock := fixtureValue[map[string]any](t, summary["stock"])
 	current, _ := stock[good].(float64)
 	stock[good] = current + float64(n)
 	data, err := json.Marshal(summary)
@@ -444,7 +446,11 @@ func TestAtomicRealNodeReceiptCommitsWithSavedWorld(t *testing.T) {
 	next, err := s.store.Town(ctx, 2)
 	require.NoError(t, err)
 	after := stockJSON(t, next.SaveGz)
-	require.Equal(t, before["world"].(map[string]any)["resources"].(map[string]any)["Town/Charter"], after["world"].(map[string]any)["resources"].(map[string]any)["Town/Charter"])
+	charter := func(file map[string]any) any {
+		world := fixtureValue[map[string]any](t, file["world"])
+		return fixtureValue[map[string]any](t, world["resources"])["Town/Charter"]
+	}
+	require.Equal(t, charter(before), charter(after))
 	var state string
 	require.NoError(t, db.QueryRow(`SELECT state FROM town_transfers`).Scan(&state))
 	require.Equal(t, "confirmed", state)
