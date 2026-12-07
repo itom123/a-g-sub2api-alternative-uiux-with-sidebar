@@ -4,13 +4,15 @@
  * earns its development, crews at work in the yards, trees, crops, stone, ruins and building sites.
  * Original AG artwork; period vehicles are generic shapes, not any maker's design.
  *
- * A figure faces +u (its view turns it along its way); it stands about nine pixel-height units tall, so
- * a street seen whole shows people as specks and a street seen close shows their caps and tools.
+ * A figure faces +u (its view turns it along its way). People, animals and vehicles are measured in
+ * `figures.ts`: a man stands 1.64 m (6.6 pixel-height units against a 12-unit storey), so a street seen
+ * whole shows people as specks and a street seen close shows their caps and tools.
  */
 import type { GoodId, KindId } from "../../../game/content/index.ts"
 import type { CartLook, Load, PersonDress } from "../../art.ts"
 import { Drawing, palette, type InkAsset, type Vertex } from "./primitives.ts"
 import { block, cone, drum, face, lit, mat, mixTone, roof, shadow, wheel, type Mat } from "./commune-kit.ts"
+import { box, C, can, person, Z, type Arms, type Rig } from "./figures.ts"
 import { townHints, seasonHint } from "./period.ts"
 import type { TreeType } from "./land.ts"
 
@@ -19,49 +21,12 @@ const plain = mat.plain
 const dark = () => mixTone(palette.ink, 1.6)
 
 /**
- * A commune member, about 1.7 m against a 3 m storey (7.6 pixel-height units): shoes, trousers in stride,
- * a work jacket to the hip, hands, a neck, a round head with black hair, and a cap, a straw hat, a
- * headscarf or braids. `long` dresses a woman (a fitted jacket, braids or a headscarf).
+ * A commune member at the town's measured scale (see `figures.ts`): 1.64 m for a man, 1.53 m for a woman
+ * (`long`), six heads tall, with a cap, a straw hat, a headscarf, a white cap or braids. Returns where its
+ * hands, shoulders and crown are.
  */
-export function figure(d: Drawing, u: number, v: number, dress: { coat: number; hat: PersonDress["hat"]; skin?: number; long?: boolean }, phase = 0, arms: "swing" | "up" | "forward" | "carry" = "swing") {
-  const stride = phase % 2 ? 0.01 : -0.01
-  const skin = dress.skin ?? 0xe0ad84, hair = 0x23201f, trousers = mixTone(palette.workBlue, 0.55)
-  const woman = !!dress.long
-  // Legs and shoes.
-  for (const [s, k] of [[-1, stride], [1, -stride]] as const) {
-    block(d, u + k, v + s * 0.0085, 0.0062, 0.0055, 0.6, 2.9, plain(trousers), null)
-    block(d, u + k + 0.002, v + s * 0.0085, 0.0075, 0.0058, 0, 0.6, plain(hair))
-  }
-  // The jacket: hips to shoulders, a little narrower at the hem.
-  block(d, u, v, 0.0105, 0.0165, 3.3, 1.2, plain(dress.coat))
-  block(d, u, v, 0.0115, woman ? 0.0175 : 0.0195, 4.5, 1.7, plain(dress.coat))
-  block(d, u + 0.0118, v, 0.0005, 0.004, 5.4, 0.8, plain(mixTone(dress.coat, 0.8)), null)
-  // Arms with hands.
-  for (const s of [-1, 1]) {
-    const swing = arms === "swing" ? -s * stride * 0.8 : arms === "forward" ? 0.009 : 0
-    const z0 = arms === "up" ? 5.4 : 3.6, h = arms === "up" ? 2.6 : 2.5
-    block(d, u + swing, v + s * 0.0235, 0.0048, 0.0045, z0 + 0.5, h - 0.5, plain(dress.coat), null)
-    block(d, u + swing + (arms === "forward" ? 0.004 : 0), v + s * 0.0235, 0.0042, 0.004, arms === "up" ? z0 + h : z0, 0.55, plain(skin))
-  }
-  // Neck, head and hair.
-  block(d, u, v, 0.004, 0.004, 6.2, 0.35, plain(skin), null)
-  drum(d, u, v, 0.0105, 6.5, 1.25, plain(skin), plain(skin), 8)
-  drum(d, u - 0.002, v, 0.011, 7.25, 0.55, plain(hair), plain(hair), 8)
-  block(d, u - 0.0085, v, 0.003, 0.0095, 6.6, 0.9, plain(hair), null)
-  if (woman && dress.hat !== "hood") for (const s of [-1, 1]) block(d, u - 0.008, v + s * 0.006, 0.0025, 0.0025, 4.9, 1.8, plain(hair), null)
-  if (dress.hat === "brim") {
-    // A straw hat (草帽): a wide flat brim and a low crown.
-    drum(d, u, v, 0.024, 7.7, 0.25, mat.thatch(), mat.thatch(), 10)
-    drum(d, u, v, 0.011, 7.9, 0.7, mat.thatch(), mat.thatch(), 8)
-  } else if (dress.hat === "cap" || dress.hat === "top") {
-    // A peaked cap: army green or work blue.
-    const c = dress.hat === "cap" ? mixTone(palette.doorGreen, 0.75) : palette.workBlue
-    drum(d, u, v, 0.0115, 7.55, 0.75, plain(c), plain(mixTone(c, 1.08)), 8)
-    block(d, u + 0.012, v, 0.0045, 0.008, 7.55, 0.22, plain(mixTone(c, 0.7)), null)
-  } else if (dress.hat === "hood") {
-    // A headscarf (头巾), knotted under the chin.
-    drum(d, u - 0.001, v, 0.0122, 6.7, 1.35, plain(palette.lacquer), plain(palette.lacquer), 8)
-  } else if (dress.hat === "bonnet") drum(d, u, v, 0.0112, 7.5, 0.7, plain(0xfdfaf2), plain(0xfdfaf2), 8)
+export function figure(d: Drawing, u: number, v: number, dress: { coat: number; hat: PersonDress["hat"]; skin?: number; long?: boolean }, phase = 0, arms: Arms = "swing", seat = 0): Rig {
+  return person(d, u, v, dress, phase, arms, seat)
 }
 
 /** The goods' own look in a load: logs, planks, stone, ore, tools, fish, grain, rice sacks, buns, wool, cloth, furniture. */
@@ -87,8 +52,9 @@ export function goods(d: Drawing, good: GoodId, u: number, v: number, z: number,
 }
 
 /**
- * A commune member out on an errand, facing +u, in stride `phase`: a carrier with a handcart or a barrow
- * (a walking tractor in a developed town, a truck in a city), a market walker under a carrying pole, a
+ * A commune member out on an errand, facing +u, in stride `phase`, at real sizes: a carrier pulling a
+ * 板车 (a 2 m handcart) or pushing a 独轮车 (a barrow), a walking tractor and trailer in a developed town, a
+ * 解放-type lorry in a city; a market walker with a 扁担 (a carrying pole, baskets fore and aft); a
  * service member with what the service needs.
  */
 export function walkerAsset(id: string, title: string, dress: PersonDress, load: Load, cart: CartLook | null, phase: number): InkAsset {
@@ -104,85 +70,97 @@ export function walkerAsset(id: string, title: string, dress: PersonDress, load:
     if (dev >= 3 || (townHints.city && dev >= 2)) truck(d, goodsOn)
     else if (dev >= 2) walkingTractor(d, goodsOn, phase)
     else if (cart.wheels === 1) {
-      // 独轮车: the barrow ahead, pushed.
-      figure(d, -0.06, 0, who, phase, "forward")
-      block(d, 0.07, 0, 0.05, 0.03, 2.5, 2, plain(palette.timber))
-      wheel(d, 0.12, 0.001, 0.022, dark(), palette.timber)
-      for (const s of [-1, 1]) block(d, -0.01, s * 0.02, 0.03, 0.003, 4, 0.6, plain(palette.timber), null)
-      if (goodsOn) goods(d, goodsOn.good, 0.06, 0, 4.5, Math.min(2, goodsOn.count))
+      // 独轮车: the barrow ahead, its handles in the pusher's hands.
+      const r = figure(d, -0.55 * C, 0, who, phase, "forward")
+      box(d, 0, 0, 0.3, 0, 0.45, 0.27, 0.42, 0.3, mat.timber())
+      wheel(d, 0.82 * C, 0.001, 0.3 * C, dark(), palette.timber)
+      for (const s of [-1, 1]) box(d, 0, 0, -0.1, s * 0.19, 0.3, 0.025, r.hand[2] / Z - 0.08, 0.05, plain(palette.timber), null)
+      if (goodsOn) goods(d, goodsOn.good, 0.3 * C, 0, 0.72 * Z, Math.min(2, goodsOn.count))
     } else {
-      // 板车: the bed behind, its shafts in the puller's hands.
-      figure(d, 0.08, 0, who, phase, "forward")
-      block(d, -0.08, 0, 0.09, 0.045, 3, 1.2, plain(palette.timber))
+      // 板车: a 2 m bed on two wheels, its shafts in the hands of the puller between them.
+      const r = figure(d, 1.25 * C, 0, who, phase, "swing")
+      box(d, 0, 0, -0.05, 0, 1.0, 0.47, 0.6, 0.07, mat.timber())
       for (const s of [-1, 1]) {
-        wheel(d, -0.08, s * 0.05, 0.03, dark(), palette.concreteShade)
-        block(d, 0.03, s * 0.036, 0.05, 0.003, 4.5, 0.6, plain(palette.timber), null)
+        box(d, 0, 0, -0.05, s * 0.45, 1.0, 0.025, 0.67, 0.12, mat.timber(), null)
+        wheel(d, -0.05 * C, s * 0.53 * C, 0.33 * C, dark(), palette.concreteShade)
+        box(d, 0, 0, 1.2, s * 0.24, 0.27, 0.025, r.hand[2] / Z - 0.02, 0.05, plain(palette.timber), null)
       }
-      if (goodsOn) goods(d, goodsOn.good, -0.08, 0, 4.2, goodsOn.count)
+      if (goodsOn) goods(d, goodsOn.good, -0.05 * C, 0, 0.67 * Z, goodsOn.count)
     }
-    shadow(d, 0, 0, 0.1, 0.04, 6, 0.6)
+    shadow(d, 0, 0, 0.13, 0.06, 6, 0.6)
     return d.asset
   }
   if (load.kind === "basket") {
-    // 挑担: a carrying pole across the shoulder, a basket at each end.
-    figure(d, 0, 0, who, phase, "carry")
-    block(d, 0, 0, 0.003, 0.09, 6.3, 0.45, plain(palette.timber), null)
-    for (const s of [-1, 1]) {
-      for (const k of [-1, 1]) block(d, 0, s * 0.08 + k * 0.012, 0.002, 0.002, 4, 2.4, plain(palette.timber), null)
-      drum(d, 0, s * 0.08, 0.022, 1.5, 2.6, mat.thatch(), mat.thatch(), 8)
-      const g = load.goods[s < 0 ? 0 : 1] ?? load.goods[0]
-      if (g) goods(d, g, 0, s * 0.08, 4.1, 1)
+    // 挑担: the pole over the right shoulder, a basket hanging fore and aft.
+    const r = figure(d, 0, 0, who, phase, "carry")
+    const y = 0.14, pole = r.shoulder / Z + 0.03
+    box(d, 0, 0, 0, y, 0.85, 0.018, pole, 0.035, plain(palette.timber), null)
+    for (const x of [-0.72, 0.72]) {
+      for (const k of [-1, 1]) box(d, 0, 0, x, y + k * 0.12, 0.008, 0.008, 0.52, pole - 0.52, plain(0x8c7a5b), null)
+      can(d, 0, 0, x, y, 0.2, 0.2, 0.32, mat.thatch(), mat.thatch(), 10)
+      const g = load.goods[x < 0 ? 0 : 1] ?? load.goods[0]
+      if (g) goods(d, g, x * C, y * C, 0.5 * Z, 1)
     }
   } else if (load.kind === "bell") {
-    figure(d, 0, 0, who, phase, "forward")
+    const r = figure(d, 0, 0, who, phase, "forward")
     // A hand-held loudhailer for the evening's announcements.
-    cone(d, 0.03, 0.02, 0.01, 6, 2.5, plain(palette.concrete), 5)
+    cone(d, r.hand[0] + 0.06 * C, r.hand[1], 0.09 * C, r.hand[2] - 0.05 * Z, 0.3 * Z, plain(palette.concrete), 6)
   } else if (load.kind === "service") {
-    figure(d, 0, 0, who, phase, load.role === "builder" ? "carry" : "forward")
-    const hand: Vertex = [0.012, 0.024, 3.6]
+    const r = figure(d, 0, 0, who, phase, load.role === "builder" ? "carry" : load.role === "constable" ? "swing" : "forward")
+    const [hu, hv, hz] = r.hand
     switch (load.role) {
-      case "watchman": // 治保: a lantern, a red armband
-        block(d, hand[0], hand[1], 0.007, 0.007, 3, 2, plain(0xf2c45a))
-        block(d, 0, 0.024, 0.005, 0.005, 5, 0.7, plain(palette.lacquer), null)
+      case "watchman": // 治保: a hurricane lantern, a red armband
+        can(d, hu, hv, 0, 0, 0.07, hz / Z - 0.28, 0.24, plain(0xf2c45a), plain(palette.ink))
+        box(d, 0, 0, 0, (0.15 + 0.04), 0.045, 0.045, r.shoulder / Z - 0.2, 0.08, plain(palette.lacquer), null)
         break
-      case "firefighter": // 消防: a bucket
-        drum(d, hand[0], hand[1], 0.012, 1.5, 2.5, plain(palette.lacquer), plain(palette.water), 6)
+      case "firefighter": // 消防: a bucket of water
+        can(d, hu, hv, 0, 0, 0.15, hz / Z - 0.33, 0.3, plain(palette.lacquer), plain(palette.water))
         break
       case "physician": // 赤脚医生: the medicine box with its red cross
-        block(d, hand[0], hand[1], 0.012, 0.009, 3, 2.5, plain(palette.lime))
-        block(d, hand[0], hand[1] + 0.0095, 0.004, 0.001, 3.6, 1.3, plain(palette.lacquer), null)
+        box(d, hu, hv, 0.04, 0, 0.17, 0.09, hz / Z - 0.3, 0.28, plain(palette.lime))
+        box(d, hu, hv, 0.04, 0.093, 0.04, 0.005, hz / Z - 0.21, 0.12, plain(palette.lacquer), null)
+        box(d, hu, hv, 0.04, 0.093, 0.1, 0.005, hz / Z - 0.17, 0.04, plain(palette.lacquer), null)
         break
       case "constable": // 民兵: a staff
-        block(d, hand[0], hand[1], 0.003, 0.003, 0, 11, plain(palette.timber))
+        box(d, hu, hv, 0.02, 0, 0.02, 0.02, 0, 1.8, plain(palette.timber))
         break
-      case "builder": // 建筑队: a hod of bricks on the back
-        block(d, -0.018, 0, 0.01, 0.014, 3.8, 3.2, plain(palette.redBrick))
+      case "builder": // 建筑队: a carrying frame of bricks on the back
+        box(d, 0, 0, -0.19, 0, 0.08, 0.17, r.shoulder / Z - 0.55, 0.6, plain(palette.timber), null)
+        box(d, 0, 0, -0.24, 0, 0.06, 0.14, r.shoulder / Z - 0.45, 0.4, mat.redBrick())
         break
     }
   } else figure(d, 0, 0, who, phase)
-  shadow(d, 0, 0, 0.015, 0.02, 4, 0.5)
+  shadow(d, 0, 0, 0.02, 0.025, 6.5, 0.5)
   return d.asset
 }
 
-/** A walking tractor (手扶拖拉机) and its trailer: a developed town's cart. */
+/** A walking tractor (手扶拖拉机, about 2.6 m with its handlebars) and its 2 m trailer, the driver on the trailer's seat. */
 function walkingTractor(d: Drawing, load: (Load & { kind: "cart" }) | null, phase: number) {
-  block(d, 0.1, 0, 0.03, 0.022, 3, 4, plain(palette.lacquer))
-  drum(d, 0.1, 0, 0.012, 7, 1.5, plain(dark()), plain(dark()), 6)
-  for (const s of [-1, 1]) wheel(d, 0.1, s * 0.03, 0.026, dark(), palette.lacquer)
-  for (const s of [-1, 1]) block(d, 0.05, s * 0.016, 0.035, 0.003, 5.5, 0.6, plain(palette.concreteShade), null)
-  figure(d, -0.0, 0.0, { coat: palette.workBlue, hat: "cap" }, phase, "forward")
-  block(d, -0.12, 0, 0.08, 0.045, 3, 3, plain(palette.doorGreen))
-  for (const s of [-1, 1]) wheel(d, -0.12, s * 0.05, 0.022, dark(), palette.concreteShade)
-  if (load) goods(d, load.good, -0.12, 0, 6, load.count)
+  box(d, 0, 0, 1.75, 0, 0.42, 0.28, 0.55, 0.6, plain(palette.lacquer))
+  can(d, 0, 0, 1.6, 0.12, 0.06, 1.15, 0.45, plain(dark()), plain(dark()), 6)
+  for (const s of [-1, 1]) {
+    wheel(d, 1.85 * C, s * 0.45 * C, 0.36 * C, dark(), palette.lacquer)
+    box(d, 0, 0, 1.0, s * 0.25, 0.45, 0.02, 1.0, 0.04, plain(palette.concreteShade), null)
+  }
+  // The trailer: green sides, a bench at the front where the driver sits.
+  box(d, 0, 0, -0.35, 0, 1.0, 0.66, 0.55, 0.08, plain(palette.timber))
+  for (const s of [-1, 1]) box(d, 0, 0, -0.35, s * 0.64, 1.0, 0.025, 0.63, 0.32, plain(palette.doorGreen), null)
+  box(d, 0, 0, -1.33, 0, 0.025, 0.66, 0.63, 0.32, plain(palette.doorGreen), null)
+  for (const s of [-1, 1]) wheel(d, -0.45 * C, s * 0.72 * C, 0.3 * C, dark(), palette.concreteShade)
+  figure(d, 0.45 * C, 0, { coat: palette.workBlue, hat: "cap" }, phase, "forward", 0.75)
+  if (load) goods(d, load.good, -0.55 * C, 0, 0.66 * Z, load.count)
 }
-/** A truck of the period's shape: a green cab, a timber-sided bed. */
+/** A lorry of the period's shape (解放-type: 6.6 m long, 2.4 m wide): a green cab and bonnet, a timber-sided bed. */
 function truck(d: Drawing, load: (Load & { kind: "cart" }) | null) {
-  block(d, 0.11, 0, 0.045, 0.05, 2.5, 8, plain(palette.doorGreen))
-  block(d, 0.157, 0, 0.002, 0.04, 6.5, 2.8, plain(palette.glass), null)
-  block(d, -0.05, 0, 0.12, 0.055, 3, 1.4, plain(palette.timber))
-  for (const s of [-1, 1]) block(d, -0.05, s * 0.054, 0.12, 0.002, 4.4, 2.6, plain(palette.doorGreen), null)
-  for (const x of [-0.12, 0.0, 0.11]) for (const s of [-1, 1]) wheel(d, x, s * 0.056, 0.024, dark(), palette.concreteShade)
-  if (load) goods(d, load.good, -0.05, 0, 4.5, load.count)
+  const green = plain(palette.doorGreen)
+  box(d, 0, 0, 2.85, 0, 0.45, 0.62, 0.75, 0.8, green)
+  box(d, 0, 0, 2.05, 0, 0.38, 1.1, 0.75, 1.45, green)
+  box(d, 0, 0, 2.44, 0, 0.012, 0.85, 1.6, 0.5, plain(palette.glass), null)
+  box(d, 0, 0, -0.8, 0, 2.45, 1.18, 1.05, 0.1, plain(palette.timber))
+  for (const s of [-1, 1]) box(d, 0, 0, -0.8, s * 1.16, 2.45, 0.025, 1.15, 0.55, plain(palette.timber), null)
+  box(d, 0, 0, -3.24, 0, 0.025, 1.18, 1.15, 0.55, plain(palette.timber), null)
+  for (const x of [2.6, -1.4, -2.4]) for (const s of [-1, 1]) wheel(d, x * C, s * 1.05 * C, 0.47 * C, dark(), palette.concreteShade)
+  if (load) goods(d, load.good, -0.8 * C, 0, 1.15 * Z, load.count)
 }
 
 // ——— crews: people at work in the yards ——————————————————————————————————
@@ -218,60 +196,84 @@ export function crewAsset(id: KindId, a: number, beat: number): InkAsset {
   return d.asset
 }
 
+/**
+ * One member of a crew at a task, in beat `beat`, at real sizes: a hoe 1.4 m, a sledge 0.9 m on an anvil
+ * 0.4 m high, a two-man saw over a log on trestles, a pick at a boulder, a 3 m rod, a sack on the shoulder,
+ * a broom, a shepherd's crook, a course of bricks, the day's paper. Tools hang from the figure's hands.
+ */
 function worker(d: Drawing, u: number, v: number, task: Crew, beat: number, coat: number, hat: PersonDress["hat"], long = false) {
   const up = beat === 0
   const who = { coat, hat, long }
-  const hand = 0.0235
+  const steel = plain(palette.concreteShade), wood = plain(palette.timber)
+  const at = (x: number, y: number) => [u + x * C, v + y * C] as const
   switch (task) {
-    case "hoe": // 锄地: the hoe raised over the shoulder, then struck into the furrow
-      figure(d, u, v, who, 0, up ? "up" : "forward")
-      if (up) { block(d, u - 0.004, v + hand, 0.0025, 0.0025, 6.5, 4.2, plain(palette.timber)); block(d, u + 0.008, v + hand, 0.011, 0.0035, 10.4, 0.9, plain(palette.concreteShade)) }
-      else { block(d, u + 0.03, v + hand, 0.022, 0.0025, 2.8, 0.7, plain(palette.timber)); block(d, u + 0.053, v + hand, 0.0035, 0.009, 0.3, 1.8, plain(palette.concreteShade)) }
-      block(d, u + 0.07, v, 0.05, 0.04, 0, 0.5, mat.soil(), mat.soil())
+    case "hoe": { // 锄地: the hoe raised over the shoulder, then struck into the furrow
+      const r = figure(d, u, v, who, 0, up ? "up" : "forward")
+      const [hu, hv, hz] = r.hand
+      if (up) { box(d, hu, hv, 0, 0, 0.02, 0.02, hz / Z - 0.35, 1.3, wood); box(d, hu, hv, 0.08, 0, 0.1, 0.03, hz / Z + 0.9, 0.08, steel) }
+      else { box(d, hu, hv, 0.5, 0, 0.55, 0.02, hz / Z - 0.4, 0.04, wood); box(d, hu, hv, 1.05, 0, 0.03, 0.09, 0.02, hz / Z - 0.4, steel) }
+      box(d, ...at(0.9, 0), 0, 0, 0.5, 0.4, 0, 0.05, mat.soil(), mat.soil())
       return
-    case "hammer": // 打铁: the hammer high, then down on the anvil
-      figure(d, u, v, who, 0, up ? "up" : "forward")
-      block(d, u + 0.042, v, 0.015, 0.009, 0, 3.3, plain(palette.ink))
-      block(d, up ? u + 0.006 : u + 0.034, v + hand, 0.007, 0.005, up ? 9.2 : 3.8, 1.4, plain(palette.concreteShade))
+    }
+    case "hammer": { // 打铁: the sledge high, then down on the anvil
+      const r = figure(d, u, v, who, 0, up ? "up" : "forward")
+      const [hu, hv, hz] = r.hand
+      box(d, ...at(0.55, 0), 0, 0, 0.2, 0.12, 0, 0.4, plain(palette.ink))
+      if (up) { box(d, hu, hv, 0, 0, 0.02, 0.02, hz / Z, 0.6, wood); box(d, hu, hv, 0, 0, 0.07, 0.05, hz / Z + 0.6, 0.1, steel) }
+      else box(d, ...at(0.5, r.hand[1] > v ? 0.1 : -0.1), 0, 0, 0.07, 0.05, 0.4, 0.1, steel)
       return
-    case "saw": // 拉锯: the saw through a log on its trestles
-      figure(d, u, v, who, 0, "forward")
-      block(d, u + 0.065, v, 0.007, 0.055, 0, 3.2, plain(palette.timber))
-      block(d, u + 0.065, v, 0.011, 0.065, 3.2, 2, plain(palette.timber), plain(palette.wheat))
-      block(d, u + 0.06 + (up ? 0.01 : -0.01), v + 0.02, 0.028, 0.002, 4.4, 1.6, plain(palette.concreteShade), null)
+    }
+    case "saw": { // 拉锯: the saw through a log on its trestles
+      const r = figure(d, u, v, who, 0, "forward")
+      for (const y of [-0.55, 0.55]) box(d, ...at(0.7, y), 0, 0, 0.04, 0.3, 0, 0.6, wood, null)
+      box(d, ...at(0.7, 0), 0, 0, 0.15, 0.85, 0.6, 0.28, wood, plain(palette.wheat))
+      box(d, r.hand[0], v, (up ? 0.25 : 0.1) + 0.05, 0, 0.4, 0.006, r.hand[2] / Z - 0.18, 0.18, steel, null)
       return
-    case "pick": // 开山: the pick swung into the rock
-      figure(d, u, v, who, 0, up ? "up" : "forward")
-      block(d, up ? u - 0.003 : u + 0.035, v + hand, 0.0025, 0.0025, up ? 7 : 1.8, 4, plain(palette.timber))
-      block(d, up ? u + 0.004 : u + 0.04, v + hand, 0.01, 0.003, up ? 10.8 : 1.4, 0.7, plain(palette.concreteShade))
-      block(d, u + 0.075, v, 0.032, 0.032, 0, 4.2, plain(palette.brickTop))
+    }
+    case "pick": { // 开山: the pick swung into the rock
+      const r = figure(d, u, v, who, 0, up ? "up" : "forward")
+      const [hu, hv, hz] = r.hand
+      if (up) { box(d, hu, hv, 0, 0, 0.02, 0.02, hz / Z - 0.1, 0.8, wood); box(d, hu, hv, 0.05, 0, 0.25, 0.025, hz / Z + 0.66, 0.06, steel) }
+      else { box(d, hu, hv, 0.35, 0, 0.35, 0.02, hz / Z - 0.35, 0.04, wood); box(d, hu, hv, 0.7, 0, 0.025, 0.025, hz / Z - 0.55, 0.3, steel) }
+      box(d, ...at(1.15, 0), 0, 0, 0.4, 0.4, 0, 0.75, plain(palette.brickTop))
       return
-    case "rod": // 打渔: a rod and line over the water
-      figure(d, u, v, who, 0, "forward")
-      block(d, u + 0.05, v + hand, 0.045, 0.0018, up ? 8.6 : 7.4, 0.4, plain(palette.timber), null)
-      block(d, u + 0.094, v + hand, 0.001, 0.001, 0.8, up ? 7.8 : 6.6, plain(palette.ink), null)
+    }
+    case "rod": { // 打渔: a rod and line over the water
+      const r = figure(d, u, v, who, 0, "forward")
+      const [hu, hv, hz] = r.hand
+      box(d, hu, hv, 1.3, 0, 1.3, 0.012, hz / Z + (up ? 0.6 : 0.3), 0.03, wood, null)
+      box(d, hu, hv, 2.6, 0, 0.004, 0.004, 0.05, hz / Z + (up ? 0.6 : 0.3) - 0.05, plain(palette.ink), null)
       return
-    case "carry": // 搬运: a sack on the shoulder, walking
-      figure(d, u, v, who, beat, "carry")
-      block(d, u, v - 0.01, 0.014, 0.013, 6.4, 2.2, plain(palette.cream))
+    }
+    case "carry": { // 搬运: a sack on the shoulder, walking
+      const r = figure(d, u, v, who, beat, "carry")
+      box(d, u, v, 0, 0.1, 0.28, 0.16, r.shoulder / Z, 0.3, plain(palette.cream))
       return
-    case "sweep": // 扫院: a broom
-      figure(d, u, v, who, 0, "forward")
-      block(d, u + (up ? 0.03 : 0.018), v + hand, 0.0025, 0.0025, 0.5, 4.8, plain(palette.timber))
-      block(d, u + (up ? 0.034 : 0.022), v + hand, 0.011, 0.007, 0, 1, mat.thatch())
+    }
+    case "sweep": { // 扫院: a bamboo broom
+      const r = figure(d, u, v, who, 0, "forward")
+      const [hu, hv] = r.hand
+      box(d, hu, hv, up ? 0.15 : 0.05, 0, 0.02, 0.02, 0.15, 1.05, wood)
+      box(d, hu, hv, up ? 0.2 : 0.1, 0, 0.12, 0.2, 0, 0.18, mat.thatch())
       return
-    case "herd": // 放牧: a crook
-      figure(d, u, v, who, beat, "forward")
-      block(d, u + 0.025, v + hand, 0.0025, 0.0025, 0, 9.6, plain(palette.timber))
+    }
+    case "herd": { // 放牧: a shepherd's crook
+      const r = figure(d, u, v, who, beat, "forward")
+      box(d, r.hand[0], r.hand[1], 0, 0, 0.02, 0.02, 0, 1.6, wood)
+      box(d, r.hand[0], r.hand[1], 0.06, 0, 0.06, 0.02, 1.58, 0.04, wood, null)
       return
-    case "trowel": // 砌墙: laying a course of bricks
-      figure(d, u, v, who, 0, up ? "forward" : "swing")
-      for (let k = 0; k < 2 + beat; k++) block(d, u + 0.055, v - 0.03 + k * 0.03, 0.011, 0.013, 0, 2.2, mat.redBrick())
+    }
+    case "trowel": { // 砌墙: laying a course of bricks on a low wall
+      const r = figure(d, u, v, who, 0, up ? "forward" : "swing")
+      box(d, ...at(0.6, 0), 0, 0, 0.12, 0.6, 0, 0.3 + beat * 0.12, mat.redBrick())
+      box(d, r.hand[0], r.hand[1], 0.05, 0, 0.06, 0.04, r.hand[2] / Z - 0.02, 0.02, steel, null)
       return
-    case "loom": case "read": // 读报: the day's paper, held up to read, then lowered to turn the page
-      figure(d, u, v, who, 0, "forward")
-      block(d, u + 0.022, v, 0.0025, up ? 0.016 : 0.02, up ? 4.4 : 3.8, up ? 2.4 : 1.9, plain(palette.cream))
+    }
+    case "loom": case "read": { // 读报: the day's paper, held up to read, then lowered to turn the page
+      const r = figure(d, u, v, who, 0, "forward")
+      box(d, u, v, r.hand[0] / C - u / C + 0.02, 0, 0.012, up ? 0.26 : 0.3, r.hand[2] / Z + (up ? 0.05 : -0.1), up ? 0.36 : 0.25, plain(palette.cream))
       return
+    }
   }
 }
 

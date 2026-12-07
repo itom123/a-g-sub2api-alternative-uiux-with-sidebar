@@ -11,6 +11,7 @@ import { U } from "../../../game/world/iso.ts"
 import { Drawing, palette, type InkAsset, type Side, type Vertex } from "./primitives.ts"
 import { block, clock, cone, door, drum, face, flatRoof, lit, mat, mixTone, onWall, panel, roof, shadow, wallNormal, wheel, windows, yardWall, type Mat, type Wall } from "./commune-kit.ts"
 import { townHints } from "./period.ts"
+import { beast, box, C, type AnimalKind } from "./figures.ts"
 import { PATTERN } from "../pixel-style.ts"
 
 const wallOf: Record<Side, Wall> = { right: "+u", left: "+v", backRight: "-u", backLeft: "-v" }
@@ -216,17 +217,24 @@ export function patch(d: Drawing, u: number, v: number, a: number, b: number) {
   face(d, [[u - a, v - b, 0.08], [u + a, v - b, 0.08], [u + a, v + b, 0.08], [u - a, v + b, 0.08]], mat.soil(), [0, 0, 1])
   for (let k = -1; k <= 1; k++) block(d, u, v + k * b * 0.6, a * 0.9, 0.008, 0.08, 1.6, mat.plain(palette.paddy))
 }
-/** A bicycle leaning by a wall: the period's prize. */
+/** A bicycle by the door, the period's prize: a 28-inch roadster (0.71 m wheels, 1.8 m long, bars at 1.05 m). */
 export function bicycle(d: Drawing, u: number, v: number) {
-  for (const x of [-0.035, 0.035]) wheel(d, u + x, v, 0.024, palette.ink, palette.concreteShade, 10)
-  block(d, u, v, 0.035, 0.004, 2.4, 0.8, mat.plain(palette.ink), null)
-  block(d, u - 0.01, v, 0.004, 0.004, 0.6, 2.8, mat.plain(palette.ink), null)
+  for (const x of [-0.56, 0.56]) wheel(d, u + x * C, v, 0.355 * C, palette.ink, palette.concreteShade, 12)
+  box(d, u, v, 0, 0, 0.5, 0.015, 0.82, 0.04, mat.plain(palette.ink), null)
+  box(d, u, v, -0.18, 0, 0.02, 0.015, 0.36, 0.55, mat.plain(palette.ink), null)
+  box(d, u, v, -0.2, 0, 0.1, 0.06, 0.92, 0.05, mat.plain(0x3a2c22), null)
+  box(d, u, v, 0.48, 0, 0.02, 0.28, 1.03, 0.03, mat.plain(palette.ink), null)
 }
-/** A laundry line between two poles. */
+/**
+ * A washing line between two poles 2 m apart, with a work jacket, trousers, a shirt and a towel hung out.
+ * The garments are in the clothes' own drab colours and never in a row of three bright bands, which could
+ * read as a flag.
+ */
 export function laundry(d: Drawing, u: number, v: number) {
-  for (const x of [-0.1, 0.1]) block(d, u + x, v, 0.006, 0.006, 0, 9, mat.timber())
-  const colours = [palette.workBlue, palette.lime, palette.lacquer, palette.doorGreen]
-  colours.forEach((c, i) => block(d, u - 0.07 + i * 0.047, v, 0.018, 0.003, 4.5, 4, mat.plain(c), null))
+  for (const x of [-1, 1]) box(d, u, v, x, 0, 0.03, 0.03, 0, 1.8, mat.timber())
+  box(d, u, v, 0, 0, 1, 0.006, 1.74, 0.012, mat.plain(palette.ink), null)
+  const hung: Array<[number, number, number, number]> = [[-0.62, 0.26, 0.62, palette.workBlue], [-0.1, 0.18, 0.85, mixTone(palette.workBlue, 0.55)], [0.34, 0.2, 0.6, palette.cream], [0.72, 0.14, 0.45, 0xb8ad94]]
+  for (const [x, a, h, c] of hung) box(d, u, v, x, 0, a, 0.012, 1.74 - h, h, mat.plain(c), null)
 }
 /** A gate's little tiled roof over the yard wall's opening. */
 function gateRoof(d: Drawing, gate: Wall) {
@@ -586,7 +594,15 @@ const buildingBuilders: Partial<Record<KindId, Builder>> = {
     bigDoor(d, "+v", -a * 0.2, -a * 0.6, a * 0.75, b, 0, 0.08, 10)
     shadow(d, -a * 0.2, -a * 0.6, a * 0.75, b, 22)
     fence(d, 0, a * 0.35, a * 0.92, a * 0.55)
-    for (let k = 0; k < 6; k++) animal(d, -a * 0.7 + (k % 3) * a * 0.55 + pick(plan.variant, k) * 0.05, a * 0.1 + Math.floor(k / 3) * a * 0.45, k % 3 === 1 ? "ox" : "sheep")
+    // A flock of sheep grazing and standing, two head of cattle (water buffalo in a wetter plot), and a
+    // pigsty of brick by the barn with its pigs: every animal at its real size (see figures.ts).
+    for (let k = 0; k < 8; k++) {
+      const x = -a * 0.75 + (k % 4) * a * 0.32 + (pick(plan.variant, k) - 0.5) * 0.08, y = a * 0.12 + Math.floor(k / 4) * a * 0.3 + (pick(plan.variant, k + 7) - 0.5) * 0.06
+      animal(d, x, y, "sheep", Math.floor(pick(plan.variant, k + 3) * 4), k % 3 === 0 ? 1 : 0)
+    }
+    const cattle: AnimalKind = plan.variant < 0.5 ? "buffalo" : "ox"
+    for (let k = 0; k < 2; k++) animal(d, a * 0.45 + k * a * 0.08, a * 0.55 - k * a * 0.32, cattle, k === 0 ? 0 : 2, k)
+    pigsty(d, a * 0.62, -a * 0.62)
   },
   fishery(d, plan, a) {
     // 渔业站: a timber shed, drying racks of fish, a boat drawn up.
@@ -666,13 +682,19 @@ function fence(d: Drawing, u: number, v: number, a: number, b: number) {
     block(d, mu, mv, Math.max(0.004, Math.abs(x1 - x0) / 2), Math.max(0.004, Math.abs(y1 - y0) / 2), 3.5, 0.8, mat.timber(), null)
   }
 }
-export function animal(d: Drawing, u: number, v: number, kind: "sheep" | "ox" | "pig") {
-  const body = kind === "sheep" ? palette.lime : kind === "ox" ? palette.timber : 0xd9a59a
-  const L = kind === "ox" ? 0.06 : 0.045, H = kind === "ox" ? 4.5 : 3.4
-  for (const x of [-L * 0.6, L * 0.6]) for (const y of [-0.012, 0.012]) block(d, u + x, v + y, 0.005, 0.005, 0, 2, mat.plain(palette.ink), null)
-  block(d, u, v, L, 0.022, 2, H, mat.plain(body))
-  block(d, u + L + 0.012, v, 0.014, 0.014, H - 0.5, 2.6, mat.plain(kind === "sheep" ? palette.ink : body))
-  if (kind === "ox") for (const y of [-0.012, 0.012]) block(d, u + L + 0.018, v + y, 0.004, 0.004, H + 2, 1.4, mat.plain(palette.lime), null)
+/** An animal at its real size (see figures.ts), facing +u turned `q` quarters; `phase` 1 grazes. */
+export function animal(d: Drawing, u: number, v: number, kind: AnimalKind, q = 0, phase = 0) {
+  beast(d, u, v, kind, q, phase)
+}
+/** A pigsty (猪圈): a low brick pen, 3 m by 2 m, a lean-to over half of it, two pigs. */
+function pigsty(d: Drawing, u: number, v: number) {
+  const brick = mat.greyBrick()
+  for (const y of [-1, 1]) box(d, u, v, 0, y * 1.0, 1.5, 0.06, 0, 0.9, brick)
+  for (const x of [-1, 1]) box(d, u, v, x * 1.5, 0, 0.06, 1.0, 0, 0.9, brick)
+  box(d, u, v, -0.75, 0, 0.75, 1.05, 1.6, 0.08, mat.thatch())
+  for (const y of [-1, 1]) box(d, u, v, -1.45, y * 0.95, 0.05, 0.05, 0, 1.6, mat.timber(), null)
+  animal(d, u + 0.6 * C, v - 0.4 * C, "pig", 0, 1)
+  animal(d, u + 0.3 * C, v + 0.45 * C, "pig", 2, 0)
 }
 function rack(d: Drawing, u: number, v: number) {
   for (const y of [-0.08, 0.08]) block(d, u, v + y, 0.006, 0.006, 0, 9, mat.timber())
@@ -693,15 +715,23 @@ function sapling(d: Drawing, u: number, v: number) {
 export function crate(d: Drawing, u: number, v: number) {
   block(d, u, v, 0.035, 0.035, 0, 5, mat.timber())
 }
-/** A period tractor (a generic wheeled tractor, original geometry). */
+/**
+ * A period wheeled tractor (a generic shape at the size of the 东方红-28 class, original geometry): about
+ * 3.4 m long and 1.6 m wide, 1.3 m rear wheels and 0.75 m front wheels, the seat over the rear axle, the
+ * exhaust stack by the bonnet.
+ */
 export function tractor(d: Drawing, u: number, v: number) {
-  block(d, u, v, 0.08, 0.035, 3, 5, mat.plain(palette.lacquer))
-  block(d, u - 0.04, v, 0.03, 0.03, 8, 5, mat.plain(palette.lacquer))
-  for (const y of [-0.045, 0.045]) {
-    wheel(d, u - 0.045, v + y, 0.04, palette.ink, palette.lacquer)
-    wheel(d, u + 0.05, v + y, 0.025, palette.ink, palette.lacquer)
+  const red = mat.plain(palette.lacquer)
+  box(d, u, v, 0.55, 0, 1.0, 0.3, 0.55, 0.75, red)
+  box(d, u, v, -0.75, 0, 0.45, 0.35, 0.55, 0.5, red)
+  box(d, u, v, -0.85, 0, 0.18, 0.2, 1.05, 0.12, mat.plain(palette.ink))
+  box(d, u, v, -0.45, 0, 0.03, 0.03, 1.05, 0.45, mat.plain(palette.ink), null)
+  box(d, u, v, -0.4, 0, 0.03, 0.24, 1.48, 0.03, mat.plain(palette.ink), null)
+  for (const y of [-1, 1]) {
+    wheel(d, u - 0.7 * C, v + y * 0.72 * C, 0.65 * C, palette.ink, palette.lacquer)
+    wheel(d, u + 1.15 * C, v + y * 0.62 * C, 0.38 * C, palette.ink, palette.lacquer)
   }
-  block(d, u + 0.06, v, 0.006, 0.006, 8, 5, mat.plain(palette.ink), null)
+  box(d, u, v, 1.0, 0.18, 0.035, 0.035, 1.3, 0.75, mat.plain(palette.ink), null)
 }
 
 // ——— infrastructure (what heavier use keeps adding after the land is full) ——————————

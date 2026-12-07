@@ -9,6 +9,8 @@ import { builtTier, communeBuilding, communeHome, homeFamily, buildingHeight } f
 import { crewAsset, crewOf, fieldAsset, rockAsset, ruinAsset, siteAsset, treeAsset, walkerAsset } from "../inkline/src/render/pixi3d/assets/commune-life.ts"
 import { inkMesh } from "../inkline/src/render/pixi3d/assets/ink-mesh.ts"
 import { PATTERN } from "../inkline/src/render/pixi3d/pixel-style.ts"
+import { beast, C, MAN, person, WOMAN, Z, type AnimalKind } from "../inkline/src/render/pixi3d/assets/figures.ts"
+import { Drawing } from "../inkline/src/render/pixi3d/assets/primitives.ts"
 import { darkPalette } from "../src/viewer.ts"
 
 const withHints = <T>(hints: Partial<typeof townHints>, run: () => T): T => {
@@ -129,4 +131,62 @@ test("each town draws a lasting policy line from its founding official, and ever
   const town = landmarksAsset([{ kind: "steelWorks", x: 10, y: 10, w: 4, h: 4, grand: true, variant: 0.2 }, { kind: "school", x: 20, y: 12, w: 3, h: 2, grand: false, variant: 0.6 }])
   finite(town)
   assert.ok(town.faces.every((f) => f.points.every((p) => p[0] >= 9 && p[0] <= 24 && p[1] >= 9 && p[1] <= 16)), "works stand on their own plots")
+})
+
+/** The extent of what a drawing holds: metres along u and v (from its cell units) and up (from its height units). */
+const extent = (a: InkAsset) => {
+  const pts = a.faces.flatMap((f) => f.points)
+  const span = (i: 0 | 1 | 2) => [Math.min(...pts.map((p) => p[i])), Math.max(...pts.map((p) => p[i]))] as const
+  const [u0, u1] = span(0), [v0, v1] = span(1), [z0, z1] = span(2)
+  return { long: (u1 - u0) / C, wide: (v1 - v0) / C, low: z0 / Z, high: z1 / Z }
+}
+
+test("people stand at the period's measured height in a six-head canon, against a door and a storey", () => {
+  for (const [long, stature] of [[false, MAN], [true, WOMAN]] as const) {
+    const d = new Drawing("p", "p", "")
+    const rig = person(d, 0, 0, { coat: palette.workBlue, hat: "none", long }, 0, "swing")
+    const e = extent(d.asset)
+    assert.ok(Math.abs(e.high - stature) < 0.03, `${long ? "a woman" : "a man"} stands ${e.high.toFixed(2)} m, not ${stature} m`)
+    assert.equal(rig.crown, stature * Z)
+    assert.ok(e.low >= 0, "standing on the ground")
+    // Across the shoulders and arms, real breadths: 0.4–0.5 m.
+    assert.ok(e.wide > 0.38 && e.wide < 0.5, `breadth ${e.wide.toFixed(2)} m`)
+    // A door (2.25 m, 9 units) and a storey (3 m, 12 units) stand well above them.
+    assert.ok(9 / Z > stature * 1.3 && 12 / Z > stature * 1.75)
+    // Hands hang at the wrist, about 0.43–0.47 of stature; raised, they reach above the head.
+    assert.ok(rig.hand[2] / Z > stature * 0.4 && rig.hand[2] / Z < stature * 0.48)
+    const up = person(new Drawing("u", "u", ""), 0, 0, { coat: palette.workBlue, hat: "none", long }, 0, "up")
+    assert.ok(up.hand[2] > up.crown, "a raised hand is above the head")
+  }
+  // Headwear sits on the head: a straw hat's brim is a wide disc, a cap only a little higher.
+  const brim = extent((() => { const d = new Drawing("b", "b", ""); person(d, 0, 0, { coat: 0, hat: "brim" }); return d.asset })())
+  assert.ok(brim.wide > 0.42 && brim.high < MAN + 0.1)
+  // Seated (a walking tractor's driver), the hips rest on the bench and the head is lower.
+  const seated = person(new Drawing("s", "s", ""), 0, 0, { coat: 0, hat: "none" }, 0, "forward", 0.75)
+  assert.ok(Math.abs(seated.crown / Z - (0.75 + MAN * 0.52)) < 0.01)
+})
+
+test("animals are drawn at their real sizes, each with the traits that tell it apart", () => {
+  const measured: Record<AnimalKind, { high: [number, number]; long: [number, number] }> = {
+    sheep: { high: [0.6, 0.8], long: [0.95, 1.3] },
+    ox: { high: [1.1, 1.3], long: [1.7, 2.1] },
+    buffalo: { high: [1.15, 1.35], long: [1.8, 2.2] },
+    pig: { high: [0.5, 0.7], long: [1.0, 1.3] }
+  }
+  for (const [kind, size] of Object.entries(measured) as Array<[AnimalKind, (typeof measured)[AnimalKind]]>)
+    for (const q of [0, 1]) {
+      const d = new Drawing(kind, kind, "")
+      beast(d, 0, 0, kind, q, 0)
+      finite(d.asset)
+      const e = extent(d.asset)
+      const long = q % 2 ? e.wide : e.long
+      assert.ok(e.high >= size.high[0] && e.high <= size.high[1], `${kind} stands ${e.high.toFixed(2)} m`)
+      assert.ok(long >= size.long[0] && long <= size.long[1], `${kind} is ${long.toFixed(2)} m long`)
+    }
+  // A sheep comes up to a man's hip, a buffalo to his shoulder.
+  const high = (kind: AnimalKind) => { const d = new Drawing(kind, kind, ""); beast(d, 0, 0, kind); return extent(d.asset).high }
+  assert.ok(high("sheep") < MAN * 0.52 && high("buffalo") < MAN * 0.82)
+  // Grazing lowers the head.
+  const head = (phase: number) => { const d = new Drawing("s", "s", ""); beast(d, 0, 0, "sheep", 0, phase); return JSON.stringify(d.asset.faces) }
+  assert.notEqual(head(0), head(1))
 })

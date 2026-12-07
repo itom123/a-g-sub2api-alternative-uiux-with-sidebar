@@ -132,18 +132,40 @@ colours. Earlier owner rules still hold: no stars, flags, slogans or wall writin
   by plot, so neighbours differ, and homes are rebuilt to higher tiers as development is earned
   (dugouts and earth cottages, arched kiln rows, grey-brick courtyard houses, white red-tile rows,
   Soviet-style blocks, corridor blocks, late slab blocks). Civic fronts carry clocks, not emblems.
-- People and traffic (`assets/commune-life.ts`): villagers about 1.7 m against 3 m storeys, with caps,
-  straw hats, headscarves and braids, hands and tools; carriers' handcarts and barrows become walking
-  tractors and then trucks as the town develops; every workplace has a crew at work (hoeing,
-  hammering, sawing, quarrying, fishing, herding, laying bricks, reading the paper) in two beats on the
-  viewer's pausable clock.
+- People, animals and traffic (`assets/figures.ts`, `assets/commune-life.ts`), remodelled after owner
+  feedback that the proportions were still wrong (7 December). Everything is measured at one scale: 4
+  height units a metre (a 3 m storey is 12 units, a door 2.25 m), with the same metre across. This is
+  the usual practice of drawing the person first and sizing everything else to them.
+  - **People:** stand at the period's measured heights. China's 1982 national nutrition survey (CNS-82)
+    put adults at 165.3 cm for men and 153.5 cm for women, so figures are 1.64 m and 1.53 m. They follow
+    the six-head canon pixel artists use for small adult sprites: the head is a sixth of the stature,
+    slightly larger than life (7.5 heads), so faces and caps read at a few texels. They are not chibi
+    (2–4 heads). Limbs and torso keep real breadths, about 0.46 m across the shoulders and arms.
+    Earlier figures stood about 1.9 m with matchstick legs and hidden arms.
+  - **Rig:** the legs bend at the knee in stride. The arms swing, rise, reach forward or hold a load at
+    the shoulder, and a driver sits on the walking tractor's bench. Tools hang from the rig's hands at
+    real lengths: a 1.4 m hoe, a 0.9 m sledge on a 0.4 m anvil, a 3 m rod, a 1.6 m crook. Carrying poles
+    run fore and aft over the shoulder.
+  - **Vehicles:** the 板车 handcart has a 2 m bed and 0.66 m wheels. The bicycle is a 28-inch roadster.
+    The walking tractor is about 2.6 m with a 2 m trailer, the 解放-type lorry 6.6 m by 2.4 m, and the
+    wheeled tractor about 3.4 m, at 东方红-28 size with generic, original geometry.
+  - **Animals:** drawn at real sizes, with defining traits pushed for silhouette.
+    - Sheep: a Mongolian-type white fleece, a dark face and a fat tail. About 0.7 m at the withers;
+      FAO breed tables give 0.55–0.70 m.
+    - Yellow cattle: about 1.2 m and 1.9 m long.
+    - Water buffalo: about 1.25 m (breed references give 1.20–1.33 m), with wide swept horns.
+    - Two-end-black pigs: about 0.6 m. This is a typical size; no breed standard was found to cite.
+  - The livestock yard holds a flock, two head of cattle or buffalo, and a brick pigsty. Grazing
+    animals lower their heads.
+  - The washing line hangs drab clothes. Its old blue, white and red bands read as a flag, which
+    broke the owner's rule against flags.
+  - `town/test/pixel-town.test.ts` pins these measurements.
 - Policy line (`town/src/policy.ts`): drawn once per town from its seed through the founding
   official's temperament (实干 → 工业学大庆, 稳当 → 以粮为纲, 精明 → 搞活流通, 老好人 → 改善民生, 急性子 → 以钢为纲,
   好面子 → 城市建设, 马大哈 → 多种经营, 抠门 → 农业学大寨). Its plan leads with its own sector and turns
-  through the other two, so every town has all three sectors by its third work. Works (open-pit and
-  coal mines, oil fields, orchards, fish ponds, terraces, forest farms, tea gardens; steel, power,
-  fertiliser, cement and textile works, furnaces, tractor stations, reservoirs, aqueducts; railway
-  stations, department stores, exhibition halls, stadiums, cinemas, schools, canteens) are placed by
+  through the other two, so every town has all three sectors by its third work. Works (orchards, fish ponds, terraces,
+  forest farms, tea gardens; open-pit and coal mines, oil fields, steel, power, fertiliser, cement and
+  textile works, furnaces, tractor stations, reservoirs, aqueducts; railway stations, department stores, exhibition halls, stadiums, cinemas, schools, canteens) are placed by
   the viewer on free land nearest the town, clearing trees and stones, one in a hamlet and more and
   grander as development and industry are earned. `viewer.policy()` names the line and its works for
   a page that wants to show them.

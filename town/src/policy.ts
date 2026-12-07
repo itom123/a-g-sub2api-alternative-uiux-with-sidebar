@@ -2,8 +2,11 @@
  * A town's 大方针 (policy line): drawn once per town from its seed through the temperament of its
  * founding official (`temperament.ts`), and kept for good. It decides what the town's open land is
  * planned for as the customer's use earns development: which works of the three sectors (farming,
- * mining, forestry and fishing; mills, mines' plant and power; shops, stations and services) rise
- * first, and how big. Every line keeps all three sectors; it only leads with its own.
+ * forestry, herding and fishing, 农林牧渔; mines, mills and power, 工矿制造; supply, stations and services,
+ * 供销与公共服务) rise first, and how big. Every line keeps all three sectors; it only leads with its own.
+ * Mining is industry, not farming, though it starts a chain. "Primary, secondary, tertiary" is the
+ * analysts' classification (China's statistics adopted it in 1985); the town's own words are the
+ * period's.
  *
  * This is the viewer's planning of the land around the engine's town. The engine's own buildings and
  * every rule of points, tiers and upkeep are untouched by it. Original AG design, not a claim about
@@ -27,9 +30,9 @@ export interface Policy {
 }
 
 export const landmarks: Readonly<Record<LandmarkKind, { readonly zh: string; readonly en: string; readonly sector: Sector; readonly size: readonly [number, number] }>> = {
-  openPitMine: { zh: "露天矿", en: "Open-pit mine", sector: 1, size: [5, 5] },
-  coalMine: { zh: "煤矿", en: "Coal mine", sector: 1, size: [3, 3] },
-  oilField: { zh: "油田", en: "Oil field", sector: 1, size: [4, 3] },
+  openPitMine: { zh: "露天矿", en: "Open-pit mine", sector: 2, size: [5, 5] },
+  coalMine: { zh: "煤矿", en: "Coal mine", sector: 2, size: [3, 3] },
+  oilField: { zh: "油田", en: "Oil field", sector: 2, size: [4, 3] },
   orchard: { zh: "果园", en: "Orchard", sector: 1, size: [3, 3] },
   fishPonds: { zh: "鱼塘", en: "Fish ponds", sector: 1, size: [3, 3] },
   terraces: { zh: "梯田", en: "Terraced fields", sector: 1, size: [4, 4] },
@@ -55,10 +58,10 @@ export const landmarks: Readonly<Record<LandmarkKind, { readonly zh: string; rea
 
 export const policies: Readonly<Record<PolicyId, Policy>> = {
   // Each plan leads with its own sector and turns through the other two, so a town has all three by its third work.
-  industry: { id: "industry", zh: "工业学大庆", en: "Industry after Daqing", plan: ["oilField", "chemicalWorks", "departmentStore", "openPitMine", "powerStation", "railwayStation", "steelWorks", "tractorStation"] },
+  industry: { id: "industry", zh: "工业学大庆", en: "Industry after Daqing", plan: ["oilField", "fishPonds", "departmentStore", "chemicalWorks", "openPitMine", "powerStation", "railwayStation", "steelWorks"] },
   grain: { id: "grain", zh: "以粮为纲", en: "Grain first", plan: ["orchard", "tractorStation", "canteen", "fishPonds", "chemicalWorks", "school", "reservoir", "railwayStation"] },
   waterworks: { id: "waterworks", zh: "农业学大寨", en: "Farming after Dazhai", plan: ["terraces", "aqueduct", "school", "fishPonds", "reservoir", "cinema", "cementWorks", "powerStation"] },
-  steel: { id: "steel", zh: "以钢为纲", en: "Steel first", plan: ["coalMine", "furnaces", "canteen", "openPitMine", "steelWorks", "railwayStation", "cementWorks", "powerStation"] },
+  steel: { id: "steel", zh: "以钢为纲", en: "Steel first", plan: ["coalMine", "orchard", "canteen", "furnaces", "openPitMine", "steelWorks", "railwayStation", "cementWorks"] },
   commerce: { id: "commerce", zh: "搞活流通", en: "Trade and supply", plan: ["orchard", "textileMill", "departmentStore", "fishPonds", "cementWorks", "railwayStation", "cinema", "exhibitionHall"] },
   welfare: { id: "welfare", zh: "改善民生", en: "Welfare first", plan: ["fishPonds", "textileMill", "school", "orchard", "reservoir", "canteen", "cinema", "stadium"] },
   civic: { id: "civic", zh: "城市建设", en: "City building", plan: ["forestFarm", "cementWorks", "cinema", "orchard", "powerStation", "exhibitionHall", "stadium", "departmentStore"] },
