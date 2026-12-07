@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { segmentLayout } from '../segmentedFit'
+import { isStacked, segmentLayout } from '../segmentedFit'
 
 // Owner, 6 December 2026: a segmented label never breaks onto two lines; the control takes more rows instead.
 describe('segmentLayout', () => {
@@ -20,5 +20,15 @@ describe('segmentLayout', () => {
   it('shares a shorter last row across the whole width', () => {
     // Four fit: 4 + 3 becomes 12 tracks, full rows spanning 3 and the last row 4.
     expect(segmentLayout(7, 70, 300)).toEqual({ columns: 12, spans: [3, 3, 3, 3, 4, 4, 4] })
+  })
+})
+
+describe('isStacked', () => {
+  // Owner, 7 December 2026: "huge horizontal bars … too big, but does little" — a layout of one segment per row is
+  // never used; the control falls back to caption labels, then to one scrollable row.
+  it('recognises a layout that would put every segment on its own row', () => {
+    expect(isStacked(segmentLayout(2, 200, 242), 2)).toBe(true)
+    expect(isStacked(segmentLayout(4, 95, 300), 4)).toBe(false)
+    expect(isStacked(segmentLayout(2, 50, 300), 2)).toBe(false)
   })
 })

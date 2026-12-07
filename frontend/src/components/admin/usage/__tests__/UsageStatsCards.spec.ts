@@ -68,12 +68,22 @@ describe('UsageStatsCards', () => {
     })
 
     const text = wrapper.text()
-    expect(text).toContain('Cache: 34')
+    expect(wrapper.get('[data-testid="usage-token-breakdown"]').text()).toContain('34')
+    expect(text).toContain('Cache')
     expect(text).toContain('Cache Token Breakdown')
     expect(text).toContain('Cache Creation')
     expect(text).toContain('12')
     expect(text).toContain('Cache Read')
     expect(text).toContain('22')
+  })
+
+  it('reads the headline cost short and keeps the exact cost bases in the cost list', () => {
+    const wrapper = mount(UsageStatsCards, { props: { stats: { ...stats, total_actual_cost: 847.3272, total_cost: 3804.6516, total_account_cost: 3804.6516 } } })
+    expect(wrapper.get('[data-figure="cost"] dd').text()).toBe('¥847.33')
+    const costs = wrapper.get('[data-testid="usage-cost-breakdown"]').text()
+    expect(costs).toContain('¥847.3272')
+    expect(costs).toContain('Cost¥3804.6516')
+    expect(costs).toContain('Standard¥3804.6516')
   })
 
   it('keeps the cache tooltip out of the layout while it is hidden', () => {

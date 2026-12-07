@@ -34,6 +34,8 @@ export default {
     reset: '重置',
     search: '搜索',
     filter: '筛选',
+    filtersToggle: '筛选',
+    filtersActive: '已选 {count}',
     export: '导出',
     import: '导入',
     actions: '操作',

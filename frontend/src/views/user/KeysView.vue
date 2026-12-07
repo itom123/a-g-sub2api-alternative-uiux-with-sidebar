@@ -3,13 +3,15 @@
     <TablePageLayout>
       <template #filters>
         <div class="flex flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-3">
+          <!-- Phones: search across the width, the two filters side by side under it (ag-keys-filters). -->
+          <div class="ag-keys-filters flex flex-wrap items-center gap-3">
             <SearchInput
               v-model="filterSearch"
               :placeholder="t('keys.searchPlaceholder')"
               class="w-full sm:w-64"
               @search="onFilterChange"
             />
+            <PhoneFilterDisclosure :active-count="keyFilterCount">
             <Select
               :model-value="filterGroupId"
               class="w-40"
@@ -22,6 +24,7 @@
               :options="statusFilterOptions"
               @update:model-value="onStatusFilterChange"
             />
+            </PhoneFilterDisclosure>
           </div>
           <EndpointPopover
             v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
@@ -164,12 +167,17 @@
 
           <template #cell-group="{ row }">
             <div class="group/dropdown relative">
+              <!-- The group shown is the control that changes it (owner, 7 December 2026): no separate "Select a group"
+                   beside an assigned group; a key without one says so and offers the choice. -->
               <button
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 @click="openGroupSelector(row)"
                 :disabled="isManagedOpenClawKey(row)"
-                class="-mx-2 -my-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-80 dark:hover:bg-dark-700"
+                class="ag-key-group-button -mx-2 -my-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-80 dark:hover:bg-dark-700"
                 :title="isManagedOpenClawKey(row) ? 'OpenClaw workspace keys cannot change group' : t('keys.clickToChangeGroup')"
+                :aria-label="isManagedOpenClawKey(row) ? undefined : `${t('keys.clickToChangeGroup')}: ${row.group?.name ?? t('keys.noGroup')}`"
+                aria-haspopup="listbox"
+                data-testid="key-group-button"
               >
                 <GroupBadge
                   v-if="row.group"
@@ -183,11 +191,8 @@
                   :peak-end="row.group.peak_end"
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
                 />
-                <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
-                  t('keys.noGroup')
-                }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
-                <Icon name="sort" size="compact" class="text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100" :stroke-width="2" />
+                <span v-else class="text-sm text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
+                <Icon v-if="!isManagedOpenClawKey(row)" name="sort" size="compact" class="text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100" :stroke-width="2" />
               </button>
             </div>
           </template>
@@ -214,8 +219,8 @@
                   data-test="usage-pending"
                   class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
                 />
-                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
-                  ¥{{ cnyNumber(usageStats[row.id].today_actual_cost, 4) }}
+                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white" :title="`¥${cnyNumber(usageStats[row.id].today_actual_cost, 4)}`">
+                  ¥{{ scanCost(usageStats[row.id].today_actual_cost) }}
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
@@ -225,8 +230,8 @@
                   v-if="usageLoading"
                   class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
                 />
-                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
-                  ¥{{ cnyNumber(usageStats[row.id].total_actual_cost, 4) }}
+                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white" :title="`¥${cnyNumber(usageStats[row.id].total_actual_cost, 4)}`">
+                  ¥{{ scanCost(usageStats[row.id].total_actual_cost) }}
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
@@ -398,8 +403,20 @@
             <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
+          <template #cell-actions="{ row, mobile }">
+            <KeyCardActions
+              v-if="mobile"
+              :active="row.status === 'active'"
+              :key-name="row.name"
+              :hide-ccs="Boolean(publicSettings?.hide_ccs_import_button)"
+              @use="openUseKeyModal(row)"
+              @ccs="importToCcswitch(row)"
+              @workbuddy="workBuddySetupKey = row"
+              @edit="editKey(row)"
+              @toggle="toggleKeyStatus(row)"
+              @delete="confirmDelete(row)"
+            />
+            <div v-else class="ag-key-actions flex items-center gap-1">
               <!-- Use Key Button -->
               <button
                 @click="openUseKeyModal(row)"
@@ -1091,6 +1108,7 @@
       :show="showUseKeyModal"
       :api-key="selectedKey?.key || ''"
       :base-url="publicSettings?.api_base_url || ''"
+      :routes="setupRoutes"
       :platform="selectedKey?.group?.platform || null"
       :claude-code-only="selectedKey?.group?.claude_code_only || false"
       :allow-messages-dispatch="selectedKey?.group?.allow_messages_dispatch || false"
@@ -1100,6 +1118,7 @@
     <WorkBuddySetupModal
       :api-key="workBuddySetupKey"
       :base-url="publicSettings?.api_base_url || windowOrigin"
+      :routes="setupRoutes"
       @close="workBuddySetupKey = null"
     />
 
@@ -1114,7 +1133,11 @@
       <div
         v-if="groupSelectorKeyId !== null && dropdownPosition"
         ref="dropdownRef"
-        class="animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
+        class="ag-group-picker animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
+        role="dialog"
+        :aria-label="t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' })"
+        :aria-busy="groupUpdatingKeyId !== null"
+        data-testid="key-group-picker"
         style="pointer-events: auto !important;"
         :style="{
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
@@ -1122,6 +1145,13 @@
           left: dropdownPosition.left + 'px'
         }"
       >
+        <!-- On phones the picker is a bottom sheet with its own title and close (owner, 7 December 2026); the key's
+             current group stays marked, and a change in progress blocks a second tap. -->
+        <div class="ag-group-picker-head">
+          <strong>{{ t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' }) }}</strong>
+          <button type="button" class="ag-group-picker-close" :aria-label="t('common.close')" data-testid="key-group-picker-close" @click="closeGroupPicker(true)">×</button>
+        </div>
+        <p v-if="groupUpdatingKeyId !== null" class="ag-group-picker-pending" role="status">{{ t('keys.groupPicker.saving') }}</p>
         <!-- Search box -->
         <div class="border-b border-gray-100 p-2 dark:border-dark-700">
           <div class="relative">
@@ -1140,6 +1170,8 @@
           <button
             v-for="option in filteredGroupOptions"
             :key="option.value ?? 'null'"
+            :disabled="groupUpdatingKeyId !== null"
+            :aria-current="selectedKeyForGroup?.group_id === option.value || (!selectedKeyForGroup?.group_id && option.value === null) ? 'true' : undefined"
             @click="changeGroup(selectedKeyForGroup!, option.value)"
             :class="[
               'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors',
@@ -1206,6 +1238,8 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 import WorkBuddySetupModal from '@/components/keys/WorkBuddySetupModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
+	import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
+	import KeyCardActions from '@/components/keys/KeyCardActions.vue'
 	import GroupBadge from '@/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
@@ -1244,15 +1278,17 @@ const appStore = useAppStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
 const allColumns = computed<Column[]>(() => [
-  { key: 'name', label: t('common.name'), sortable: true },
-  { key: 'id', label: t('keys.id'), sortable: true },
-  { key: 'key', label: t('keys.apiKey'), sortable: false },
-  { key: 'group', label: t('keys.group'), sortable: true },
-  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true },
-  { key: 'usage', label: t('keys.usage'), sortable: false },
+  // Phone card (owner, 7 December 2026): selection, name and status on one line, the masked key and its group under
+  // it, concurrency and expiry side by side, then usage as its own section; the other fields keep their rows.
+  { key: 'name', label: t('common.name'), sortable: true, mobileRole: 'title' },
+  { key: 'id', label: t('keys.id'), sortable: true, mobileRole: 'corner' },
+  { key: 'key', label: t('keys.apiKey'), sortable: false, mobileRole: 'lead' },
+  { key: 'group', label: t('keys.group'), sortable: true, mobileRole: 'lead' },
+  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true, mobileRole: 'pair' },
+  { key: 'usage', label: t('keys.usage'), sortable: false, mobileRole: 'block' },
   { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
-  { key: 'expires_at', label: t('keys.expiresAt'), sortable: true },
-  { key: 'status', label: t('common.status'), sortable: true },
+  { key: 'expires_at', label: t('keys.expiresAt'), sortable: true, mobileRole: 'pair' },
+  { key: 'status', label: t('common.status'), sortable: true, mobileRole: 'corner' },
   { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
   { key: 'last_used_ip', label: t('keys.lastUsedIP'), sortable: false },
   { key: 'created_at', label: t('keys.created'), sortable: true },
@@ -1727,6 +1763,20 @@ const toggleKeyStatus = async (key: ApiKey) => {
   }
 }
 
+// Scan values (owner, 7 December 2026: "¥0.0000" on every row): whole zero, two places, and four only below a fen so
+// a tiny charge never reads as zero. The exact four-place figure stays in the title.
+const scanCost = (value: number) => (!value ? '0' : Math.abs(value) < 0.01 ? cnyNumber(value, 4) : cnyNumber(value, 2))
+
+// Routes the set-up flows can write (Default = the configured default address, '' keeps each flow's own fallback),
+// the same list the endpoint section shows and CC Switch offers.
+const setupRoutes = computed(() => [
+  { name: t('keys.endpoints.default'), endpoint: '', display: publicSettings.value?.api_base_url || '' },
+  ...(publicSettings.value?.custom_endpoints ?? []).map((route) => ({ name: route.name, endpoint: route.endpoint })),
+])
+
+// Group and status filters, counted on the phone Filters button.
+const keyFilterCount = computed(() => [filterGroupId.value, filterStatus.value].filter((value) => value !== undefined && value !== null && value !== '').length)
+
 const openGroupSelector = (key: ApiKey) => {
   if (isManagedOpenClawKey(key)) return
   if (groupSelectorKeyId.value === key.id) {
@@ -1762,17 +1812,37 @@ const openGroupSelector = (key: ApiKey) => {
   }
 }
 
-const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
+// The key whose group change is being saved: the picker stays open, blocks a second choice, and on failure the key
+// keeps its old group (the list is only reloaded after a success).
+const groupUpdatingKeyId = ref<number | null>(null)
+
+const closeGroupPicker = (restoreFocus = false) => {
+  const keyId = groupSelectorKeyId.value
   groupSelectorKeyId.value = null
   dropdownPosition.value = null
-  if (key.group_id === newGroupId) return
+  if (restoreFocus && keyId !== null) groupButtonRefs.value.get(keyId)?.focus({ preventScroll: true })
+}
 
+const onGroupPickerKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && groupSelectorKeyId.value !== null) closeGroupPicker(true)
+}
+
+const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
+  if (groupUpdatingKeyId.value !== null) return
+  if (key.group_id === newGroupId) {
+    closeGroupPicker(true)
+    return
+  }
+  groupUpdatingKeyId.value = key.id
   try {
     await keysAPI.update(key.id, { group_id: newGroupId })
     appStore.showSuccess(t('keys.groupChangedSuccess'))
+    closeGroupPicker(true)
     loadApiKeys()
   } catch (error) {
     appStore.showError(t('keys.failedToChangeGroup'))
+  } finally {
+    groupUpdatingKeyId.value = null
   }
 }
 
@@ -2023,11 +2093,13 @@ onMounted(() => {
   loadUserGroupRates()
   loadPublicSettings()
   document.addEventListener('click', closeGroupSelector)
+  document.addEventListener('keydown', onGroupPickerKeydown)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeGroupSelector)
+  document.removeEventListener('keydown', onGroupPickerKeydown)
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>

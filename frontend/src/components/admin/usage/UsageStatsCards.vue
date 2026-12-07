@@ -1,67 +1,76 @@
 <template>
-  <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-    <div class="card p-4 flex items-center gap-3">
-      <div>
-        <p class="text-xs font-medium text-gray-500">{{ t('usage.totalRequests') }}</p>
-        <p class="text-xl font-bold">{{ stats?.total_requests?.toLocaleString() || '0' }}</p>
-        <p class="text-xs text-gray-400">{{ t('usage.inSelectedRange') }}</p>
+  <!-- One summary panel (owner, 7 December 2026: four equal boxes centred unequal content, the token split wrapped
+       with dangling slashes and three cost figures crowded one cell). The four headline figures share one aligned grid,
+       top-aligned; the token split and the cost bases follow as two labelled lists with their figures in one column.
+       The headline cost is short for scanning; the cost list keeps the exact four-place figures. -->
+  <section class="card ag-usage-summary" data-testid="usage-summary" :aria-label="t('usage.inSelectedRange')">
+    <dl class="ag-usage-figures">
+      <div class="ag-usage-figure" data-figure="cost">
+        <dt>{{ t('usage.totalCost') }}</dt>
+        <dd class="ag-usage-figure-value" :title="`¥${cnyNumber(stats?.total_actual_cost || 0, 4)}`">¥{{ cnyNumber(stats?.total_actual_cost || 0, 2) }}</dd>
       </div>
-    </div>
-    <div class="card p-4 flex items-center gap-3">
-      <div>
-        <p class="text-xs font-medium text-gray-500">{{ t('usage.totalTokens') }}</p>
-        <p class="text-xl font-bold">{{ formatTokens(stats?.total_tokens || 0) }}</p>
-        <div class="flex flex-wrap items-center gap-x-1 text-xs text-gray-500">
-          <span>{{ t('usage.in') }}: {{ formatTokens(stats?.total_input_tokens || 0) }}</span>
-          <span>/</span>
-          <span>{{ t('usage.out') }}: {{ formatTokens(stats?.total_output_tokens || 0) }}</span>
-          <span>/</span>
-          <HelpTooltip width-class="w-56" :spaced="false">
-            <template #trigger>
-              <span class="inline-flex cursor-help items-center gap-0.5">
-                <span>{{ cacheLabel() }}: {{ formatTokens(stats?.total_cache_tokens || 0) }}</span>
-                <Icon name="infoCircle" size="compact" class="text-gray-400" aria-hidden="true" />
-              </span>
-            </template>
-            <span class="mb-2 block font-medium">{{ cacheDetailLabel() }}</span>
-            <span class="flex items-center justify-between gap-3 text-gray-300">
-              <span>{{ t('usage.cacheCreationTokensLabel') }}</span>
-              <span class="tabular-nums">
-                {{ formatTokens(stats?.total_cache_creation_tokens || 0) }}
-              </span>
-            </span>
-            <span class="mt-1 flex items-center justify-between gap-3 text-gray-300">
-              <span>{{ t('usage.cacheReadTokensLabel') }}</span>
-              <span class="tabular-nums">
-                {{ formatTokens(stats?.total_cache_read_tokens || 0) }}
-              </span>
-            </span>
-          </HelpTooltip>
+      <div class="ag-usage-figure" data-figure="requests">
+        <dt>{{ t('usage.totalRequests') }}</dt>
+        <dd class="ag-usage-figure-value">{{ stats?.total_requests?.toLocaleString() || '0' }}</dd>
+      </div>
+      <div class="ag-usage-figure" data-figure="tokens">
+        <dt>{{ t('usage.totalTokens') }}</dt>
+        <dd class="ag-usage-figure-value">{{ formatTokens(stats?.total_tokens || 0) }}</dd>
+      </div>
+      <div class="ag-usage-figure" data-figure="duration">
+        <dt>{{ t('usage.avgDuration') }}</dt>
+        <dd class="ag-usage-figure-value">{{ formatDuration(stats?.average_duration_ms || 0) }}</dd>
+      </div>
+    </dl>
+    <div class="ag-usage-breakdowns">
+      <dl class="ag-usage-breakdown" data-testid="usage-token-breakdown">
+        <div>
+          <dt>{{ t('usage.in') }}</dt>
+          <dd>{{ formatTokens(stats?.total_input_tokens || 0) }}</dd>
         </div>
-      </div>
+        <div>
+          <dt>{{ t('usage.out') }}</dt>
+          <dd>{{ formatTokens(stats?.total_output_tokens || 0) }}</dd>
+        </div>
+        <div>
+          <dt>
+            <HelpTooltip width-class="w-56" :spaced="false">
+              <template #trigger>
+                <span class="inline-flex cursor-help items-center gap-0.5">
+                  <span>{{ cacheLabel() }}</span>
+                  <Icon name="infoCircle" size="compact" class="text-gray-400" aria-hidden="true" />
+                </span>
+              </template>
+              <span class="mb-2 block font-medium">{{ cacheDetailLabel() }}</span>
+              <span class="flex items-center justify-between gap-3 text-gray-300">
+                <span>{{ t('usage.cacheCreationTokensLabel') }}</span>
+                <span class="tabular-nums">{{ formatTokens(stats?.total_cache_creation_tokens || 0) }}</span>
+              </span>
+              <span class="mt-1 flex items-center justify-between gap-3 text-gray-300">
+                <span>{{ t('usage.cacheReadTokensLabel') }}</span>
+                <span class="tabular-nums">{{ formatTokens(stats?.total_cache_read_tokens || 0) }}</span>
+              </span>
+            </HelpTooltip>
+          </dt>
+          <dd>{{ formatTokens(stats?.total_cache_tokens || 0) }}</dd>
+        </div>
+      </dl>
+      <dl class="ag-usage-breakdown" data-testid="usage-cost-breakdown">
+        <div>
+          <dt>{{ t('usage.totalCost') }}</dt>
+          <dd>¥{{ cnyNumber(stats?.total_actual_cost || 0, 4) }}</dd>
+        </div>
+        <div v-if="showAccountCost && totalAccountCost != null">
+          <dt>{{ t('usage.accountCost') }}</dt>
+          <dd>¥{{ cnyNumber(totalAccountCost, 4) }}</dd>
+        </div>
+        <div>
+          <dt>{{ t('usage.standardCost') }}</dt>
+          <dd><span :class="{ 'line-through': strikeStandardCost }">¥{{ cnyNumber(stats?.total_cost || 0, 4) }}</span></dd>
+        </div>
+      </dl>
     </div>
-    <div class="card p-4 flex items-center gap-3">
-      <div class="min-w-0 flex-1">
-        <p class="text-xs font-medium text-gray-500">{{ t('usage.totalCost') }}</p>
-        <p class="text-xl font-bold text-green-600">
-          ¥{{ cnyNumber((stats?.total_actual_cost || 0), 4) }}
-        </p>
-        <p class="text-xs text-gray-400">
-          <template v-if="showAccountCost && totalAccountCost != null">
-            <span class="text-orange-500">{{ t('usage.accountCost') }} ¥{{ cnyNumber(totalAccountCost, 4) }}</span>
-            <span> · </span>
-          </template>
-          <span>
-            {{ t('usage.standardCost') }}
-            <span :class="{ 'line-through': strikeStandardCost }">¥{{ cnyNumber((stats?.total_cost || 0), 4) }}</span>
-          </span>
-        </p>
-      </div>
-    </div>
-    <div class="card p-4 flex items-center gap-3">
-      <div><p class="text-xs font-medium text-gray-500">{{ t('usage.avgDuration') }}</p><p class="text-xl font-bold">{{ formatDuration(stats?.average_duration_ms || 0) }}</p></div>
-    </div>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">

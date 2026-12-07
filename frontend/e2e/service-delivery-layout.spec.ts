@@ -4,7 +4,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import type { UserSubscription } from '../src/types'
 import { audit } from './audit'
-import { prepare, settings, user } from './fixtures'
+import { keySetupAction, prepare, settings, user } from './fixtures'
 
 const group = { id: 51, name: 'Verified Claude', platform: 'anthropic', claude_code_only: false, status: 'active' }
 const key = { id: 51, user_id: user.id, name: 'Synthetic import key', key: 'sk-fixture-import-only', status: 'active', group_id: group.id, group, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
@@ -28,7 +28,9 @@ async function openKeys(page: Page, theme: 'light' | 'dark', models: 'ok' | 'fai
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} the import entry names its key, and closing the dialog returns to it`, async ({ page }) => {
     await openKeys(page, theme, 'ok')
-    const entry = page.getByRole('button', { name: '导入到 CCS · Synthetic import key' })
+    // On a phone card the entry is an item of the card's Set up menu, and focus returns to that menu's button.
+    const phone = await page.getByTestId('key-setup-menu').first().isVisible()
+    const entry = await keySetupAction(page, '导入到 CCS · Synthetic import key')
     await expect(entry).toHaveAttribute('title', '导入到 CCS · Synthetic import key')
     await entry.focus()
     await entry.press('Enter')
@@ -40,12 +42,12 @@ for (const theme of ['light', 'dark'] as const) {
     await audit(page, test.info(), 'import-dialog')
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
-    await expect(entry).toBeFocused()
+    await expect(phone ? page.getByTestId('key-setup-menu').first() : entry).toBeFocused()
   })
 
   test(`${theme} a failed check stays in view above the import it disables`, async ({ page }) => {
     await openKeys(page, theme, 'fail')
-    await page.getByRole('button', { name: /导入.*CC/ }).first().click()
+    await (await keySetupAction(page, /导入.*CC/)).click()
     const error = page.getByTestId('ccs-error')
     await expect(error).toBeVisible()
     await expect(error).toBeInViewport()

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { prepare, settings, user } from './fixtures'
+import { keySetupAction, prepare, settings, user } from './fixtures'
 import type { UserSubscription } from '../src/types'
 
 const group = { id: 51, name: 'Verified Claude', platform: 'anthropic', claude_code_only: false, status: 'active' }
@@ -18,7 +18,7 @@ test('group access denial explains the screenshot failure and refresh can recove
     ? { status: 403, json: { code: 'GROUP_NOT_ALLOWED', message: 'private policy response' } }
     : { json: { data: [{ id: 'claude-sonnet-test' }] } }))
   await page.goto('/keys', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: /导入.*CC/ }).first().click()
+  await (await keySetupAction(page, /导入.*CC/)).click()
   await expect(page.getByTestId('ccs-error')).toContainText('当前账户没有此 Key 所属分组的使用权限')
   await expect(page.getByTestId('ccs-submit')).toBeDisabled()
   await expect(page.getByTestId('ccs-import-dialog')).not.toContainText('private policy response')
@@ -45,7 +45,7 @@ for (const theme of ['light', 'dark'] as const) {
     })
     await page.route('**/v1/models', route => route.fulfill({ json: { data: [{ id: 'claude-sonnet-4-6' }, { id: 'claude-opus-4-6' }, { id: 'gpt-not-desktop' }] } }))
     await page.goto('/keys', { waitUntil: 'networkidle' })
-    await page.getByRole('button', { name: /导入.*CC/ }).first().click()
+    await (await keySetupAction(page, /导入.*CC/)).click()
     const dialog = page.getByTestId('ccs-import-dialog')
     await expect(dialog).toBeVisible()
     await page.getByTestId('ccs-client').selectOption('claude-desktop')
@@ -111,7 +111,7 @@ test('composite import uses the selected gateway scoped Codex manifest', async (
     return route.fulfill({ json: { models: [{ slug: 'scoped-response-model' }] } })
   })
   await page.goto('/keys', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: /导入.*CC/ }).first().click()
+  await (await keySetupAction(page, /导入.*CC/)).click()
   await expect(page.getByTestId('ccs-client')).toHaveValue('codex')
   await page.getByTestId('ccs-route').selectOption('https://jp.example.invalid/gateway')
   await page.getByTestId('ccs-model').selectOption('scoped-response-model')

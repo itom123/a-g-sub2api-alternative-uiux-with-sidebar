@@ -21,6 +21,7 @@
 
       <!-- Platform-specific content -->
       <template v-else>
+        <SetupRouteSelect v-model="chosenRoute" :routes="routes ?? []" />
         <!-- Description -->
         <p class="text-sm text-gray-600 dark:text-gray-400">
           {{ platformDescription }}
@@ -265,6 +266,7 @@
 </template>
 
 <script setup lang="ts">
+import SetupRouteSelect, { type SetupRoute } from './SetupRouteSelect.vue'
 import { ref, computed, h, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { saveAs } from 'file-saver'
@@ -285,6 +287,8 @@ interface Props {
   show: boolean
   apiKey: string
   baseUrl: string
+  /** Configured routes (Default first); the chosen one replaces baseUrl in every generated file. */
+  routes?: SetupRoute[]
   platform: GroupPlatform | null
   claudeCodeOnly?: boolean
   allowMessagesDispatch?: boolean
@@ -308,6 +312,10 @@ interface FileConfig {
 }
 
 const props = defineProps<Props>()
+// The route this set-up writes (SetupRouteSelect); empty keeps the page's default address and its own fallback.
+const chosenRoute = ref('')
+const effectiveBaseUrl = computed(() => chosenRoute.value || props.baseUrl)
+watch(() => props.show, (open) => { if (open) chosenRoute.value = '' })
 const emit = defineEmits<Emits>()
 
 const { t } = useI18n()
@@ -325,7 +333,7 @@ const codexModelManifestModelCount = ref(0)
 const codexModelCatalogMode = ref<'remote' | 'file'>('remote')
 const codexModelManifestResponseBytes = ref(0)
 const codexModelCatalogOversized = computed(() => codexModelManifestResponseBytes.value > 1024 * 1024)
-const codexModelCatalogUrl = computed(() => buildCodexModelCatalogUrl(props.baseUrl))
+const codexModelCatalogUrl = computed(() => buildCodexModelCatalogUrl(effectiveBaseUrl.value))
 const codexLocalCatalogToml = computed(() => codexModelCatalogMode.value === 'file'
   ? `model_catalog_json = "${CODEX_MODEL_CATALOG_CONFIG_PATH}"\n`
   : '')
@@ -350,7 +358,7 @@ const CODEX_MODEL_CATALOG_CONFIG_PATH = '~/.codex/codex-models.json'
 
 const codexManifestContext = computed(() => {
   if (!showCodexModelCatalog.value) return ''
-  return `${props.platform}|${props.baseUrl}|${props.apiKey}`
+  return `${props.platform}|${effectiveBaseUrl.value}|${props.apiKey}`
 })
 
 // Reset tabs when platform changes
@@ -673,7 +681,7 @@ async function loadCodexModelManifest() {
   codexModelManifestState.value = 'loading'
 
   try {
-    const result = await fetchCodexModelsManifest(props.baseUrl, props.apiKey, controller.signal)
+    const result = await fetchCodexModelsManifest(effectiveBaseUrl.value, props.apiKey, controller.signal)
     if (requestID !== codexModelManifestRequestID) return
     codexModelManifestContent.value = result.content
     codexModelManifestModelCount.value = result.modelCount
@@ -735,7 +743,7 @@ const comment = (value: string) => wrapToken('text-slate-500', value)
 // Syntax highlighting helpers
 // Generate file configs based on platform and active tab
 const currentFiles = computed((): FileConfig[] => {
-  const baseUrl = props.baseUrl || window.location.origin
+  const baseUrl = effectiveBaseUrl.value || window.location.origin
   const apiKey = props.apiKey
   const baseRoot = baseUrl.replace(/\/v1\/?$/, '').replace(/\/+$/, '')
   const ensureV1 = (value: string) => {

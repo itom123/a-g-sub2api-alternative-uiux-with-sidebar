@@ -1421,6 +1421,9 @@ html.dark {
   :root body :has(> :is(h2, h3, h4)) > :is(.ag-segmented, .tabs):not(#ag) { flex: 1 1 100%; }
   /* A wrapper that holds a segmented control takes the whole row, so the control can fill it. */
   :root body :has(> :is(.ag-segmented, .tabs)):not(.ag-chart-toolbar):not(#ag) { flex-basis: 100%; }
+  /* A control is never squeezed below the width its labels need beside another control: it takes its own row instead
+     (owner, 7 December 2026: two controls sharing a chart head each became a stack of bars). */
+  :root body :is(.ag-segmented, .tabs):not(#ag) { min-width: min(100%, max-content); }
   /* The chart toolbar on phones: the date range fills one row; the bucket switch and refresh share the next. */
   :root body .ag-chart-toolbar > :first-child:not(#ag),
   :root body .ag-chart-toolbar > :first-child .date-picker-trigger:not(#ag) { flex: 1 1 100%; width: 100%; }
@@ -1430,6 +1433,9 @@ html.dark {
 /* Columns of the widest label (utils/segmentedFit.ts): as many as fit, balanced, a shorter last row sharing the width. */
 :root body :is(.ag-segmented, .tabs)[data-ag-seg-cols]:not(#ag) { grid-auto-flow: row !important; grid-template-columns: repeat(var(--ag-seg-cols), minmax(0, 1fr)) !important; }
 :root body :is(.ag-segmented, .tabs)[data-ag-seg-cols] > *:not(#ag) { grid-column: span var(--ag-seg-span, 1) !important; }
+/* Fallbacks instead of one segment per row (utils/segmentedFit.ts): caption-size labels, then one scrollable row. */
+:root body :is(.ag-segmented, .tabs)[data-ag-seg-dense] > :is(button, a):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); padding: 0 var(--ag-g-4) !important; }
+:root body :is(.ag-segmented, .tabs)[data-ag-seg-scroll]:not(#ag) { display: grid !important; grid-auto-flow: column !important; grid-template-columns: none !important; grid-auto-columns: var(--ag-seg-widest, max-content) !important; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 
 /* Disclosures */
 :root body :is(main, .modal-content) details > summary:not(#ag) {
@@ -2491,3 +2497,193 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 }
 .ag-glitch-in { animation: ag-tear-in 320ms steps(1, end) both; will-change: transform, clip-path; }
 @media (prefers-reduced-motion: reduce) { .ag-glitch-in { animation: none; } }
+
+/* Composed phone cards (owner, 7 December 2026: account and key cards were desktop rows turned on their side — every
+   field a label/value row with the value pushed right). A table opts in per column with `mobileRole` (components/common/
+   types.ts): the selection box, title and corner share the first line, the lead line runs under it, small figures
+   share a line with their labels above, sections run full width, and any field without a role keeps its row. */
+:root body .data-card-roles:not(#ag) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ag-g-12) var(--ag-g-15); }
+:root body .data-card-roles > *:not(#ag) { flex: 1 1 100%; min-width: 0; margin: 0; order: 0; }
+:root body .data-card-roles > [data-mobile-role='select']:not(#ag) { order: -10; flex: none; display: flex; align-items: center; min-height: var(--ag-g-24); }
+:root body .data-card-roles > [data-mobile-role='title']:not(#ag) { order: -9; flex: 1 1 0; align-items: center; }
+:root body .data-card-roles > [data-mobile-role='corner']:not(#ag) { order: -8; flex: none; align-items: center; }
+:root body .data-card-roles > [data-mobile-role='lead']:not(#ag) { order: -7; }
+:root body .data-card-roles > [data-mobile-role='pair']:not(#ag) { order: -6; flex: 1 1 var(--ag-g-64); min-width: min-content; flex-direction: column; justify-content: flex-start; gap: var(--ag-g-4); }
+:root body .data-card-roles > [data-mobile-role='block']:not(#ag) { order: -5; flex-direction: column; justify-content: flex-start; gap: var(--ag-g-7); padding-top: var(--ag-g-12); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .data-card-roles > .data-card-actions:not(#ag) { order: 10; }
+:root body .data-card-roles > [data-mobile-role] .data-card-value:not(#ag) { width: 100%; max-width: 100%; text-align: left; }
+:root body .data-card-roles > [data-mobile-role='pair'] .data-card-value:not(#ag) { width: auto; }
+:root body .data-card-roles > [data-mobile-role='corner'] .data-card-value:not(#ag) { width: auto; text-align: right; }
+:root body .data-card-roles > :is([data-mobile-role='title'], [data-mobile-role='corner'], [data-mobile-role='lead']) .data-card-value:not(#ag) { font-size: var(--ag-type-body); }
+/* Account phone card: the email runs under the name across the card; platform and sign-in type read as one line of
+   text (the sign-in type is plain text, not a second filled box); the usage section's Details sits on its label line. */
+:root body .ag-account-table .data-card [data-field='name'] .ag-account-name > span:not(#ag) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+:root body .ag-account-table .data-card .ag-account-platform :is(.ag-platform-primary, .ag-platform-plan-row):not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); }
+:root body .ag-account-table .data-card .ag-account-platform .ag-platform-item:not(#ag) { flex: none; background: transparent !important; }
+:root body .ag-account-table .data-card .ag-account-platform .ag-platform-item + .ag-platform-item:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-account-table .data-card [data-field='usage']:not(#ag) { position: relative; }
+:root body .ag-account-table .data-card [data-field='usage'] .ag-usage-details-trigger:not(#ag) { position: absolute; top: var(--ag-g-7); right: 0; width: auto; min-height: var(--ag-g-31); border: 0 !important; padding-inline: var(--ag-g-7) 0; }
+/* Key phone card: the six actions as two rows of three (client set-up, then management), icon beside its label. */
+:root body .data-card .ag-key-actions:not(#ag) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-4); }
+:root body .data-card .ag-key-actions > button:not(#ag) { min-width: 0; flex-direction: row; justify-content: flex-start; gap: var(--ag-g-5); min-height: var(--ag-g-39); padding: var(--ag-g-4) var(--ag-g-5); text-align: left; }
+:root body .data-card .ag-key-actions > button > span:not(#ag) { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: var(--ag-lead-caption); }
+/* API endpoints (components/keys/EndpointPopover.vue): one heading, then rows of one shape — name, address, copy, speed
+   test — aligned on a shared grid; phones show the default route and fold the rest behind the count. */
+:root body .ag-endpoints:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-7); min-width: 0; }
+:root body .ag-endpoints-head:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-endpoints-title:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-weight: 650; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-endpoints-toggle:not(#ag) { display: none; align-items: center; gap: var(--ag-g-4); min-height: var(--ag-g-31); font-size: var(--ag-type-caption); }
+:root body .ag-endpoint-list:not(#ag) { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto auto; margin: 0; padding: 0; list-style: none; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-endpoint:not(#ag) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; column-gap: var(--ag-g-12); min-height: var(--ag-g-39); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); }
+:root body .ag-endpoint-name:not(#ag) { font-weight: 650; white-space: nowrap; }
+:root body .ag-endpoint-address:not(#ag) { min-width: 0; }
+:root body .ag-endpoint-url:not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; background: transparent !important; padding: 0; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-endpoint-url:is(:hover, :focus-visible):not(#ag) { color: var(--ag-ink) !important; text-decoration: underline dashed; text-underline-offset: 3px; }
+:root body .ag-endpoint-action:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); }
+:root body .ag-endpoint-action[data-copied]:not(#ag) { color: var(--ag-live) !important; }
+@media (min-width: 640px) { :root body .ag-endpoint-list:not(#ag) { width: max-content; max-width: 100%; } }
+@media (max-width: 639px) {
+  :root body .ag-endpoints-toggle:not(#ag) { display: inline-flex; }
+  :root body .ag-endpoints:not([data-expanded]) .ag-endpoint[data-extra]:not(#ag) { display: none; }
+}
+/* Usage period and summary (admin and customer Usage). The period comes first: its label above the picker, the chart
+   interval beside it. The summary is one panel: four headline figures on one top-aligned grid (two by two on phones,
+   one row from 1024px), then the token split and the cost bases as two lists with their figures in one right column. */
+:root body .ag-usage-range:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(var(--ag-g-64), max-content); align-items: end; gap: var(--ag-g-12); padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+@media (min-width: 640px) { :root body .ag-usage-range:not(#ag) { grid-template-columns: max-content minmax(7rem, max-content); justify-content: start; gap: var(--ag-g-24); padding: var(--ag-box-y) var(--ag-box-x); } }
+:root body .ag-usage-range-field:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); min-width: 0; }
+:root body .ag-usage-range-label:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-usage-summary:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-19); padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+@media (min-width: 640px) { :root body .ag-usage-summary:not(#ag) { padding: var(--ag-box-y) var(--ag-box-x); } }
+:root body .ag-usage-figures:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--ag-g-19) var(--ag-g-15); margin: 0; }
+@media (min-width: 1024px) { :root body .ag-usage-figures:not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+:root body .ag-usage-figure:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-4); min-width: 0; margin: 0; }
+:root body .ag-usage-figure dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-usage-figure-value:not(#ag) { margin: 0; font-size: clamp(1.25rem, 5.4vw, 1.75rem); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-usage-breakdowns:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-12) var(--ag-g-31); padding-top: var(--ag-g-15); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+@media (min-width: 768px) { :root body .ag-usage-breakdowns:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+:root body .ag-usage-breakdown:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-usage-breakdown > div:not(#ag) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-usage-breakdown dt:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* The cache hint's icon keeps full ink: on the muted label it fell under the 3:1 glyph contrast floor. */
+:root body .ag-usage-breakdown dt svg:not(#ag) { color: var(--ag-ink) !important; }
+:root body .ag-usage-breakdown dd:not(#ag) { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 639px) {
+  :root body .ag-keys-filters:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Beats the toolbar fill-fit spans ([data-ag-fit-grid]) for this one toolbar: search on its own line, then the Filters
+     disclosure across the width (its two selects pair inside it). */
+  :root body .ag-keys-filters > :first-child:not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: 1 / -1 !important; width: 100%; }
+  :root body .ag-keys-filters > :not(:first-child):not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: 1 / -1 !important; width: 100%; }
+}
+/* Pair labels stay on one line; a pair that no longer fits moves to the next line instead of breaking its label. */
+:root body .data-card-roles > [data-mobile-role='pair'] > .data-card-label:not(#ag) { white-space: nowrap; }
+/* Key concurrency reads as a figure, not a framed box. */
+:root body .data-card [data-field='current_concurrency'] .data-card-value > span:not(#ag) { min-width: 0; padding: 0; border: 0 !important; box-shadow: none !important; background: transparent !important; font-size: var(--ag-type-body); }
+/* Account card: capacity and scheduling share the first line of figures; status (which can carry model limits) follows. */
+:root body .ag-account-table .data-card-roles > [data-field='status']:not(#ag) { order: -5; flex-basis: 100%; }
+/* Models, users and speed (components/admin/usage/UsageStudy.vue). One heading and a scope line; activity across the
+   width; then composition and speed side by side from 1024px, stacked on phones. Thin share tracks, one shared speed
+   axis per comparison, sample counts under every row, first-token time apart from the output rate. */
+:root body .ag-study:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-15); padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+@media (min-width: 640px) { :root body .ag-study:not(#ag) { padding: var(--ag-box-y) var(--ag-box-x); } }
+:root body .ag-study-head:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-15); }
+:root body .ag-study-title:not(#ag) { margin: 0; font-size: var(--ag-type-title, 1.125rem); font-weight: 700; }
+:root body :is(.ag-study-scope, .ag-study-quiet, .ag-study-sub, .ag-study-state):not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-study-scope:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-12); }
+:root body .ag-study-module:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-7); min-width: 0; padding-top: var(--ag-g-12); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-study-module h3:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 650; }
+:root body .ag-study-line:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-4) var(--ag-g-12); }
+:root body .ag-study-plot:not(#ag) { position: relative; height: clamp(160px, 38vw, 220px); min-width: 0; }
+:root body .ag-study-legend:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); margin: 0; padding: 0; list-style: none; font-size: var(--ag-type-caption); }
+:root body .ag-study-legend li:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-5); opacity: 0.72; }
+:root body .ag-study-legend li[data-active]:not(#ag) { opacity: 1; font-weight: 650; }
+:root body .ag-study-legend i:not(#ag) { display: inline-block; width: var(--ag-g-19); height: 0; border-top: 2px solid var(--ag-key) !important; }
+:root body .ag-study-legend i[data-dash]:not(#ag) { border-top-style: dashed !important; }
+:root body .ag-study-split:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-15) var(--ag-g-31); }
+@media (min-width: 1024px) { :root body .ag-study-split:not(#ag) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+:root body .ag-study-tools:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-7) var(--ag-g-12); }
+:root body .ag-study-tools > .ag-segmented:not(#ag) { width: auto; min-width: 0; flex: 0 1 auto; grid-auto-columns: minmax(var(--ag-g-64), 1fr); }
+:root body .ag-study-measure:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); font-size: var(--ag-type-caption); }
+:root body .ag-study-measure select:not(#ag) { min-height: calc(var(--ag-control-sm) - 2px); padding: 0 var(--ag-g-7); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); }
+:root body :is(.ag-study-picks, .ag-study-speeds):not(#ag) { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+:root body .ag-study-pick:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); width: 100%; min-height: var(--ag-g-39); padding: var(--ag-g-7) var(--ag-g-7) var(--ag-g-7) var(--ag-g-12); border-left: 3px solid transparent !important; text-align: left; font-size: var(--ag-type-caption); }
+:root body .ag-study-pick[aria-pressed='true']:not(#ag) { border-left-color: var(--ag-ink) !important; background: color-mix(in srgb, var(--ag-ink) 8%, var(--ag-paper)) !important; color: var(--ag-ink) !important; }
+/* Selected rows keep ink on paper: the global pressed-button fill would hide their meters and dots. */
+:root body .ag-study-pick[aria-pressed='true'] *:not(#ag),
+:root body .ag-study-speed[aria-pressed='true'] *:not(.ag-study-range):not(.ag-study-range-span):not(.ag-study-range-dot):not(#ag) { color: var(--ag-ink) !important; }
+:root body .ag-study-speed[aria-pressed='true']:not(#ag) { background: transparent !important; color: var(--ag-ink) !important; }
+:root body .ag-study-pick:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -2px; }
+:root body .ag-study-pick-line:not(#ag) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-study-pick-line strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+:root body .ag-study-pick-line > span:not(#ag) { flex: none; font-variant-numeric: tabular-nums; }
+:root body .ag-study-track:not(#ag) { display: block; height: 4px; background: color-mix(in srgb, var(--ag-ink) 10%, var(--ag-paper)) !important; }
+:root body .ag-study-track > span:not(#ag) { display: block; height: 100%; background: var(--ag-ink) !important; }
+:root body .ag-study-axis:not(#ag) { display: flex; justify-content: space-between; margin: 0 calc(var(--ag-g-50) + var(--ag-g-7)) 0 calc(var(--ag-study-name, 7.5rem) + var(--ag-g-7)); font-size: 11px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; font-variant-numeric: tabular-nums; }
+:root body .ag-study-speeds > li:not(#ag) { padding: var(--ag-g-5) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-study-speeds > li:first-child:not(#ag) { border-top: 0 !important; }
+:root body .ag-study-speed:not(#ag) { display: grid; grid-template-columns: var(--ag-study-name, 7.5rem) minmax(var(--ag-g-50), 1fr) var(--ag-g-50); align-items: center; gap: var(--ag-g-7); width: 100%; min-height: var(--ag-g-31); text-align: left; font-size: var(--ag-type-caption); }
+:root body .ag-study-speed[aria-pressed='true'] .ag-study-speed-name:not(#ag) { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+:root body .ag-study-speed-name:not(#ag) { min-width: 0; overflow-wrap: anywhere; }
+:root body .ag-study-speed-rate:not(#ag) { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+:root body .ag-study-range:not(#ag) { position: relative; display: block; height: 2px; background: color-mix(in srgb, var(--ag-ink) 18%, var(--ag-paper)) !important; }
+:root body .ag-study-range-span:not(#ag) { position: absolute; top: -1px; height: 4px; background: var(--ag-ink) !important; }
+:root body .ag-study-range-dot:not(#ag) { position: absolute; top: -4px; width: 10px; height: 10px; background: var(--ag-ink) !important; border: 2px solid var(--ag-paper) !important; transform: translateX(-50%); }
+:root body .ag-study-sub:not(#ag) { padding-left: calc(var(--ag-study-name, 7.5rem) + var(--ag-g-7)); font-variant-numeric: tabular-nums; }
+:root body .ag-study-detail:not(#ag) { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ag-g-5); margin-top: var(--ag-g-7); padding: var(--ag-g-7) var(--ag-g-12); border-left: 2px solid var(--ag-ink) !important; font-size: var(--ag-type-caption); }
+:root body .ag-study-detail p:not(#ag) { margin: 0; }
+/* Phones: the name takes its own line; the speed bar and the median share the next, on the full width. */
+@media (max-width: 479px) {
+  :root body .ag-study:not(#ag) { --ag-study-name: 0px; }
+  :root body .ag-study-speed:not(#ag) { grid-template-columns: minmax(0, 1fr) var(--ag-g-50); row-gap: var(--ag-g-5); }
+  :root body .ag-study-speed-name:not(#ag) { grid-column: 1 / -1; }
+  :root body .ag-study-axis:not(#ag) { margin-left: 0; }
+  :root body .ag-study-sub:not(#ag) { padding-left: 0; }
+}
+/* Phone filter disclosure (components/common/PhoneFilterDisclosure.vue): no box of its own from 640px; on phones one
+   full-width Filters button with the active count, the filters opening under it in the page's own layout. */
+:root body :is(.ag-phone-filters, .ag-phone-filters-body):not(#ag) { display: contents; }
+:root body .ag-phone-filters > .ag-phone-filters-toggle:not(#ag):not(#ag-pf) { display: none; }
+@media (max-width: 639px) {
+  /* The toolbar fill-fit spans ([data-ag-fit-grid]) give way here: search and the Filters button each take the row. */
+  :root body :is(.ag-phone-filters, .ag-filter-search):not(#ag):not(#ag-grid):not(#ag-pf) { grid-column: 1 / -1 !important; width: 100%; }
+  :root body .ag-phone-filters:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-12); grid-column: 1 / -1; width: 100%; flex-basis: 100%; }
+  :root body .ag-phone-filters > .ag-phone-filters-toggle:not(#ag):not(#ag-pf) { display: inline-flex; justify-content: flex-start; gap: var(--ag-g-7); width: 100%; }
+  :root body .ag-phone-filters-count:not(#ag) { margin-left: auto; font-size: var(--ag-type-caption); }
+  :root body .ag-phone-filters:not([data-open]) > .ag-phone-filters-body:not(#ag) { display: none; }
+  :root body .ag-phone-filters[data-open] > .ag-phone-filters-body:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-12); }
+  :root body .ag-phone-filters[data-open] > .ag-phone-filters-body > *:not(#ag) { min-width: 0; width: 100%; grid-column: auto; }
+}
+/* Key phone card actions (components/keys/KeyCardActions.vue): Use Key, then the two labelled menus, one row. */
+:root body .ag-key-card-actions:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-7); }
+:root body .ag-key-card-actions > *:not(#ag) { flex: 1 1 auto; }
+:root body .ag-key-card-actions .btn:not(#ag) { justify-content: center; gap: var(--ag-g-5); width: 100%; min-height: var(--ag-g-39); white-space: nowrap; }
+:root body .ag-key-card-menu:not(#ag) { min-width: 0; }
+:root body .ag-key-menu-item:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); width: 100%; min-height: var(--ag-g-39); padding: 0 var(--ag-g-12); text-align: left; font-size: var(--ag-type-body); }
+:root body .ag-key-menu-item:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .ag-key-menu-item[data-tone='danger']:not(#ag) { color: var(--ag-crit) !important; }
+/* Key group picker: a popover from 640px (its title row hidden); on phones a bottom sheet across the width, as tall as
+   the visible viewport allows (dvh follows the browser bars and the on-screen keyboard), list scrolling inside. */
+:root body .ag-group-picker-head:not(#ag) { display: none; }
+:root body .ag-group-picker-pending:not(#ag) { margin: 0; padding: var(--ag-g-5) var(--ag-g-12); font-size: var(--ag-type-caption); }
+@media (max-width: 639px) {
+  :root body .ag-group-picker:not(#ag) { top: auto !important; bottom: 0 !important; left: 0 !important; right: 0; width: 100% !important; max-width: none !important; min-width: 0 !important; max-height: min(78dvh, 640px); display: flex; flex-direction: column; border-top: 1px solid var(--ag-ink) !important; padding-bottom: env(safe-area-inset-bottom); }
+  :root body .ag-group-picker-head:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); padding: var(--ag-g-7) var(--ag-g-7) var(--ag-g-7) var(--ag-g-12); border-bottom: 1px solid var(--ag-rule) !important; }
+  :root body .ag-group-picker-head strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-size: var(--ag-type-body); }
+  :root body .ag-group-picker-close:not(#ag) { flex: none; width: var(--ag-g-39); height: var(--ag-g-39); font-size: 22px; line-height: 1; }
+  :root body .ag-group-picker > .max-h-80:not(#ag) { flex: 1 1 auto; max-height: none; min-height: 0; }
+}
+/* Account usage details opened in place on phones (AccountUsageDisclosure inline): part of the card, not a floating panel. */
+:root body .ag-usage-popover[data-inline]:not(#ag) { position: static; z-index: auto; width: 100%; max-height: none; overflow: visible; padding: var(--ag-g-12) 0 0; border: 0 !important; border-top: 1px solid var(--ag-rule) !important; }
+/* A card title keeps the full card width: desktop fixed widths inside a title cell (the batch job name's 220px) give way. */
+:root body .data-card-roles > [data-mobile-role='title'] .data-card-value > *:not(#ag) { width: auto !important; max-width: 100%; }
+/* Affiliate invitees on phones (AffiliateView): compact rows instead of a sideways-scrolling table. */
+:root body .ag-invitee-list:not(#ag) { margin: var(--ag-g-12) 0 0; padding: 0; list-style: none; }
+:root body .ag-invitee-list > li:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-4); padding: var(--ag-g-12) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-invitee-list > li:first-child:not(#ag) { border-top: 0 !important; }
+:root body .ag-invitee-line:not(#ag) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-invitee-line strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+:root body .ag-invitee-rebate:not(#ag) { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
+:root body .ag-invitee-meta:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* Set-up route choice (components/keys/SetupRouteSelect.vue): label above a full-width select. */
+:root body .ag-setup-route:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); font-size: var(--ag-type-caption); }
+:root body .ag-setup-route select:not(#ag) { width: 100%; min-height: calc(var(--ag-control) - 2px); padding: 0 var(--ag-g-7); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }

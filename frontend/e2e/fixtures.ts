@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { UserSubscription } from '../src/types'
 import type { OpsDashboardSnapshotV2Response, OpsLatencyHistogramResponse } from '../src/api/admin/ops'
 import type { PromptAuditConfig, PromptAuditRuntime } from '../src/features/prompt-audit/types'
@@ -355,6 +355,7 @@ export function response(path: string): unknown {
   if (path === '/admin/dashboard/users-trend') return { trend: userTrendFixture, start_date: trend[0]!.date, end_date: trend[trend.length - 1]!.date, granularity: 'day' }
   if (path === '/admin/dashboard/users-ranking') return userRankingFixture
   // Using AG_> now: the fixture account (users list) and two ranked users (the dashboard's live markers).
+  if (path === '/admin/usage/performance') return usagePerformanceFixture()
   if (path === '/admin/dashboard/active-users') return { window_seconds: 300, users: [user.id, 101, 103].map((id, index) => ({ user_id: id, last_call_at: new Date(Date.now() - (index + 1) * 40_000).toISOString() })) }
   if (path.includes('/dashboard/') || path.startsWith('/usage/')) return { ...stats, stats, trend, models, groups, ranking: [], items: usageRows, ...rangeStats, stats_updated_at: '2026-11-01T09:00:00Z', start_date: '2026-01-01', end_date: '2026-11-01', granularity: 'day' }
   if (path === '/payment/checkout-info') return { methods: {}, global_min: 0, global_max: 0, subscription_allowed: true, plans: [], balance_disabled: false, balance_recharge_multiplier: 1, subscription_usd_to_cny_rate: 0, recharge_fee_rate: 0, recharge_bonus_tiers: [], recharge_bonus_mode: 'bonus', recharge_bonus_notice: '', help_text: '', help_image_url: '', stripe_publishable_key: '', alipay_force_qrcode: false, alipay_mobile_precreate_deep_link: false }
@@ -454,4 +455,55 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
       localStorage.removeItem('auth_user')
     }
   }, { theme, authenticated, user: currentUser })
+}
+
+/** Synthetic admin usage speed snapshot: three models, four users, varied speeds, one group without rated requests. */
+export function usagePerformanceFixture() {
+  const rate = (p10: number | null, p50: number | null, samples: number) => ({ p10, p50, samples })
+  const ttft = (p50: number | null, samples: number) => ({ p50_ms: p50, samples })
+  const group = (extra: Record<string, unknown>, requests: number, tokens: number, cost: number, r: ReturnType<typeof rate>, f: ReturnType<typeof ttft>) => ({ ...extra, requests, tokens, output_tokens: Math.round(tokens / 20), actual_cost: cost, output_rate: r, first_token: f })
+  const models = [
+    group({ model: 'fixture-model-alpha', users: 3 }, 83, 95_000, 26.4, rate(28.4, 41.2, 80), ttft(820, 74)),
+    group({ model: 'fixture-model-beta', users: 2 }, 50, 73_000, 22.0, rate(21.0, 37.5, 48), ttft(1040, 45)),
+    group({ model: 'fixture-model-gamma-with-a-long-name', users: 2 }, 24, 37_000, 9.1, rate(40.2, 66.0, 24), ttft(560, 20)),
+  ]
+  const users = [
+    group({ user_id: 1, user_name: 'studio-alpha' }, 66, 68_000, 20.2, rate(25.1, 39.0, 64), ttft(900, 60)),
+    group({ user_id: 101, user_name: 'kai.wen' }, 55, 83_000, 24.0, rate(30.3, 45.1, 52), ttft(700, 50)),
+    group({ user_id: 103, user_name: 'mira@example.test' }, 28, 45_000, 10.6, rate(38.0, 61.2, 28), ttft(610, 24)),
+    group({ user_id: 104, user_name: '' }, 8, 9_000, 2.7, rate(null, null, 0), ttft(null, 0)),
+  ]
+  const pairs = [
+    group({ model: 'fixture-model-alpha', user_id: 1, user_name: 'studio-alpha' }, 48, 46_000, 12.4, rate(31.0, 43.0, 47), ttft(800, 44)),
+    group({ model: 'fixture-model-alpha', user_id: 101, user_name: 'kai.wen' }, 23, 32_000, 9.8, rate(22.0, 36.0, 22), ttft(1200, 20)),
+    group({ model: 'fixture-model-alpha', user_id: 104, user_name: '' }, 12, 17_000, 4.2, rate(null, null, 0), ttft(null, 0)),
+    group({ model: 'fixture-model-beta', user_id: 1, user_name: 'studio-alpha' }, 18, 22_000, 7.8, rate(20.0, 29.0, 17), ttft(1100, 16)),
+    group({ model: 'fixture-model-beta', user_id: 101, user_name: 'kai.wen' }, 32, 51_000, 14.2, rate(34.0, 48.0, 30), ttft(700, 29)),
+    group({ model: 'fixture-model-gamma-with-a-long-name', user_id: 103, user_name: 'mira@example.test' }, 16, 28_000, 6.4, rate(42.0, 71.0, 16), ttft(500, 14)),
+    group({ model: 'fixture-model-gamma-with-a-long-name', user_id: 101, user_name: 'kai.wen' }, 8, 9_000, 2.7, rate(33.0, 54.0, 8), ttft(900, 6)),
+  ]
+  const series: Record<string, number[]> = {
+    'fixture-model-alpha': [3, 5, 4, 9, 13, 10, 7, 11, 16, 12, 14, 10],
+    'fixture-model-beta': [7, 5, 9, 6, 4, 8, 11, 7, 9, 8, 5, 7],
+    'fixture-model-gamma-with-a-long-name': [1, 2, 1, 4, 2, 3, 5, 4, 2, 3, 5, 4],
+  }
+  const activity = Object.entries(series).flatMap(([model, counts]) => counts.map((requests, hour) => ({ bucket: `2026-11-01 ${String(hour + 6).padStart(2, '0')}:00`, model, requests })))
+  return { model_source: 'requested', granularity: 'hour', models, users, pairs, activity, users_truncated: false, pairs_truncated: false }
+}
+
+/**
+ * A key's client set-up action: a button in the key's row on wide screens; on a phone card (owner, 7 December 2026) an
+ * item of the card's "Set up" menu, which this opens first.
+ */
+export async function keySetupAction(page: Page, name: string | RegExp, scope: Locator = page.locator('body')): Promise<Locator> {
+  const menu = scope.getByTestId('key-setup-menu').first()
+  const exact = typeof name === 'string'
+  const button = scope.getByRole('button', { name, exact }).first()
+  // Whichever the layout renders: wait for the menu or the row button before choosing.
+  await menu.or(button).first().waitFor()
+  if (await menu.isVisible()) {
+    await menu.click()
+    return page.getByRole('menuitem', { name, exact }).first()
+  }
+  return button
 }

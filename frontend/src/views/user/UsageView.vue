@@ -1,6 +1,22 @@
 <template>
   <AppLayout>
     <div class="space-y-6">
+      <!-- The period first, above the figures it governs (owner, 7 December 2026: the range sat under the totals and the
+           interval wrapped to its own line). Each label sits above its control; the chart interval shares the line. -->
+      <div class="card ag-usage-range" data-testid="usage-range">
+        <div class="ag-usage-range-field">
+          <span class="ag-usage-range-label">{{ t('admin.dashboard.timeRange') }}</span>
+          <DateRangePicker
+            v-model:start-date="startDate"
+            v-model:end-date="endDate"
+            @change="onDateRangeChange"
+          />
+        </div>
+        <div class="ag-usage-range-field ag-usage-range-interval">
+          <span class="ag-usage-range-label">{{ t('admin.dashboard.granularity') }}</span>
+          <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+        </div>
+      </div>
       <UsageStatsCards v-if="usageStats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
 
       <p v-else class="card p-4 text-sm text-gray-500" role="status">
@@ -8,24 +24,6 @@
       </p>
 
       <div class="space-y-4">
-        <div class="card p-4">
-          <div class="flex flex-wrap items-center gap-4">
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.timeRange') }}:</span>
-              <DateRangePicker
-                v-model:start-date="startDate"
-                v-model:end-date="endDate"
-                @change="onDateRangeChange"
-              />
-            </div>
-            <div class="ml-auto flex items-center gap-2">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.granularity') }}:</span>
-              <div class="w-28">
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
-              </div>
-            </div>
-          </div>
-        </div>
 
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <ModelDistributionChart
@@ -74,6 +72,7 @@
       <div class="card p-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-4">
+            <PhoneFilterDisclosure :active-count="errorFilterCount">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.errors.keyName') }}</label>
               <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
@@ -98,8 +97,10 @@
               <label class="input-label">{{ t('usage.errors.status') }}</label>
               <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
             </div>
+            </PhoneFilterDisclosure>
           </div>
           <div v-else class="flex flex-1 flex-wrap items-end gap-4">
+            <PhoneFilterDisclosure :active-count="usageFilterCount">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
               <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
@@ -128,6 +129,7 @@
               <label class="input-label">{{ t('admin.usage.billingMode') }}</label>
               <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
             </div>
+            </PhoneFilterDisclosure>
           </div>
 
           <div class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
@@ -245,6 +247,7 @@ import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'
+import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
@@ -557,6 +560,11 @@ const refreshModelOptions = (models: ModelStat[]) => {
   if (current) set.add(current)
   modelOptionValues.value = Array.from(set).sort()
 }
+
+// Filters that narrow the records, counted on the phone Filters button.
+const isSet = (value: unknown) => value !== undefined && value !== null && value !== ''
+const usageFilterCount = computed(() => ['api_key_id', 'model', 'group_id', 'request_type', 'native_compaction_v2', 'billing_type', 'billing_mode'].filter((key) => isSet((filters.value as Record<string, unknown>)[key])).length)
+const errorFilterCount = computed(() => ['api_key_id', 'model', 'category', 'status_code'].filter((key) => isSet((errorFilter.value as Record<string, unknown>)[key])).length)
 
 const applyFilters = () => {
   pagination.page = 1

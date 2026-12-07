@@ -334,8 +334,8 @@
               :error="todayStatsError"
             />
           </template>
-          <template #cell-groups="{ row }">
-            <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="4" />
+          <template #cell-groups="{ row, mobile }">
+            <AccountGroupsCell :groups="accountGroupsForRow(row)" :max-display="mobile ? 6 : 4" :wrap="mobile" />
           </template>
           <template #header-usage="{ column }">
             <div class="flex items-center">
@@ -1898,19 +1898,21 @@ const ACCOUNT_COLUMN_WIDTHS: Record<string, number> = {
 // All available columns
 const allColumns = computed(() => {
   const c: Column[] = [
-    { key: 'select', label: '', sortable: false },
-    { key: 'name', label: t('admin.accounts.columns.name'), sortable: true },
-    { key: 'id', label: t('admin.accounts.columns.id'), sortable: true },
-    { key: 'platform_type', label: t('admin.accounts.columns.platformType'), sortable: false },
-    { key: 'capacity', label: t('admin.accounts.columns.capacity'), sortable: false },
-    { key: 'status', label: t('admin.accounts.columns.status'), sortable: true },
-    { key: 'schedulable', label: t('admin.accounts.columns.schedulable'), sortable: true },
+    // Phone card (owner, 7 December 2026): selection, name with its email and the id on one line, platform and
+    // sign-in type under it, status, capacity and scheduling side by side, then groups and usage full width.
+    { key: 'select', label: '', sortable: false, mobileRole: 'select' },
+    { key: 'name', label: t('admin.accounts.columns.name'), sortable: true, mobileRole: 'title' },
+    { key: 'id', label: t('admin.accounts.columns.id'), sortable: true, mobileRole: 'corner' },
+    { key: 'platform_type', label: t('admin.accounts.columns.platformType'), sortable: false, mobileRole: 'lead' },
+    { key: 'capacity', label: t('admin.accounts.columns.capacity'), sortable: false, mobileRole: 'pair' },
+    { key: 'status', label: t('admin.accounts.columns.status'), sortable: true, mobileRole: 'pair' },
+    { key: 'schedulable', label: t('admin.accounts.columns.schedulable'), sortable: true, mobileRole: 'pair' },
     { key: 'today_stats', label: t('admin.accounts.columns.todayStats'), sortable: false }
   ]
   if (!authStore.isSimpleMode) {
-    c.push({ key: 'groups', label: t('admin.accounts.columns.groups'), sortable: false })
+    c.push({ key: 'groups', label: t('admin.accounts.columns.groups'), sortable: false, mobileRole: 'block' })
   }
-  c.push({ key: 'usage', label: t('admin.accounts.columns.usageWindows'), sortable: false })
+  c.push({ key: 'usage', label: t('admin.accounts.columns.usageWindows'), sortable: false, mobileRole: 'block' })
   c.push(
     { key: 'proxy', label: t('admin.accounts.columns.proxy'), sortable: false },
     // The priority stepper is symmetrical (− value +), so heading and control centre on the same line.

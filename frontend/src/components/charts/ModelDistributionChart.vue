@@ -1,15 +1,17 @@
 <template>
   <div class="card p-4" :class="{ 'ag-distribution-wide': fullWidth }">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <!-- One stable heading; the view switch names the views (owner, 7 December 2026: the heading repeated the selected
+           view's long name, and the switch repeated it again as a full-width bar). -->
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-        {{ !enableRankingView || activeView === 'model_distribution'
-          ? t('admin.dashboard.modelDistribution')
-          : t('admin.dashboard.spendingRankingTitle') }}
+        {{ enableRankingView ? t('admin.dashboard.usageBreakdownTitle') : t('admin.dashboard.modelDistribution') }}
       </h3>
       <div class="flex flex-wrap items-center justify-end gap-2">
         <div
           v-if="showSourceToggle"
           class="ag-segmented ag-segmented-sm"
+          role="group"
+          :aria-label="t('admin.dashboard.modelSource')"
         >
           <button
             type="button"
@@ -48,6 +50,8 @@
         <div
           v-if="showMetricToggle"
           class="ag-segmented ag-segmented-sm"
+          role="group"
+          :aria-label="t('admin.dashboard.metricMeasure')"
         >
           <button
             type="button"
@@ -72,7 +76,7 @@
             {{ t('admin.dashboard.metricActualCost') }}
           </button>
         </div>
-        <div v-if="enableRankingView" class="ag-segmented ag-segmented-sm">
+        <div v-if="enableRankingView" class="ag-segmented ag-segmented-sm" role="group" :aria-label="t('admin.dashboard.viewSwitch')">
           <button
             type="button"
             class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
@@ -82,6 +86,7 @@
                 ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
                 : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             "
+            :title="t('admin.dashboard.viewModelDistributionFull')"
             @click="activeView = 'model_distribution'"
           >
             {{ t('admin.dashboard.viewModelDistribution') }}
@@ -95,6 +100,7 @@
                 ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
                 : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             "
+            :title="t('admin.dashboard.viewSpendingRankingFull')"
             @click="activeView = 'spending_ranking'"
           >
             {{ t('admin.dashboard.viewSpendingRanking') }}

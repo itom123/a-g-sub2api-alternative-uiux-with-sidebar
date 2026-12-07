@@ -841,13 +841,15 @@ const { copyToClipboard } = useClipboard()
 const { t, locale } = useI18n()
 
 const columns = computed<Column[]>(() => [
-  { key: 'select', label: '', sortable: false, class: 'w-12 text-center' },
-  { key: 'id', label: t('batchImage.columns.taskName'), sortable: false, class: 'w-[240px] max-w-[240px]' },
-  { key: 'model', label: t('batchImage.columns.model'), sortable: false, class: 'w-[180px] max-w-[180px] text-center' },
-  { key: 'api_key_name', label: t('batchImage.columns.apiKey'), sortable: false, class: 'w-40 max-w-40 text-center' },
-  { key: 'status', label: t('common.status'), sortable: false, class: 'w-28 text-center' },
-  { key: 'counts', label: t('batchImage.columns.result'), sortable: false, class: 'w-32 text-center' },
-  { key: 'cost', label: t('batchImage.columns.cost'), sortable: false, class: 'w-36 text-center' },
+  // Phone card (owner, 7 December 2026): selection, the job name and its status on one line, the model under them,
+  // result and cost side by side; the job name's fixed 220px desktop width does not apply on the card.
+  { key: 'select', label: '', sortable: false, class: 'w-12 text-center', mobileRole: 'select' },
+  { key: 'id', label: t('batchImage.columns.taskName'), sortable: false, class: 'w-[240px] max-w-[240px]', mobileRole: 'title' },
+  { key: 'model', label: t('batchImage.columns.model'), sortable: false, class: 'w-[180px] max-w-[180px] text-center', mobileRole: 'lead' },
+  { key: 'api_key_name', label: t('batchImage.columns.apiKey'), sortable: false, class: 'w-40 max-w-40 text-center', mobileRole: 'pair' },
+  { key: 'status', label: t('common.status'), sortable: false, class: 'w-28 text-center', mobileRole: 'corner' },
+  { key: 'counts', label: t('batchImage.columns.result'), sortable: false, class: 'w-32 text-center', mobileRole: 'pair' },
+  { key: 'cost', label: t('batchImage.columns.cost'), sortable: false, class: 'w-36 text-center', mobileRole: 'pair' },
   { key: 'downloaded', label: t('batchImage.columns.downloadStatus'), sortable: false, class: 'w-40 text-center' },
   { key: 'actions', label: t('common.actions'), sortable: false, class: 'w-40 text-center' },
 ])

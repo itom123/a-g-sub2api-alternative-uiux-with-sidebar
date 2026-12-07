@@ -46,8 +46,8 @@
         }"
         @click="clickableRows && emit('rowClick', row)"
       >
-        <div class="space-y-3">
-          <div v-if="selectable" class="flex justify-end">
+        <div :class="hasMobileRoles ? 'data-card-roles' : 'space-y-3'">
+          <div v-if="selectable" class="flex justify-end" data-mobile-role="select">
             <input
               type="checkbox"
               class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
@@ -62,10 +62,14 @@
             v-for="column in dataColumns"
             :key="column.key"
             :data-field="column.key"
+            :data-mobile-role="column.mobileRole"
             class="data-card-field flex min-w-0 items-start justify-between gap-4"
             :class="{ 'data-card-field-stacked': column.mobileLayout === 'stacked' }"
           >
-            <span class="data-card-label text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400">
+            <span
+              class="data-card-label text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400"
+              :class="{ 'sr-only': column.mobileRole === 'select' || column.mobileRole === 'title' || column.mobileRole === 'corner' || column.mobileRole === 'lead' }"
+            >
               {{ column.fullLabel || column.label }}
             </span>
             <div class="data-card-value min-w-0 max-w-full text-right text-sm text-gray-900 dark:text-gray-100">
@@ -636,6 +640,8 @@ const resolveStableRowKey = (row: any): string | number | undefined => {
 const resolveRowKey = (row: any, index: number) => resolveStableRowKey(row) ?? index
 
 const dataColumns = computed(() => props.columns.filter((column) => column.key !== 'actions'))
+// A page that gives its columns phone-card roles gets the composed card; every other table keeps label/value rows.
+const hasMobileRoles = computed(() => dataColumns.value.some((column) => column.mobileRole))
 const columnsSignature = computed(() =>
   props.columns.map((column) => `${column.key}:${column.sortable ? '1' : '0'}`).join('|')
 )
@@ -966,12 +972,12 @@ defineExpose({
 /* A value sits at the card's right edge whatever markup its cell renders. Text and badges already follow
    text-align: right; block content (flex rows, stacks of lines) shrinks to its own width and moves right,
    and the lines of a stack line up on their right edge too. */
-.data-card-field:not(.data-card-field-stacked) > .data-card-value > :deep(:is(div, p, ul, dl)) {
+.data-card-field:not(.data-card-field-stacked):not([data-mobile-role]) > .data-card-value > :deep(:is(div, p, ul, dl)) {
   width: fit-content;
   max-width: 100%;
   margin-left: auto;
 }
-.data-card-field:not(.data-card-field-stacked) > .data-card-value :deep(:is(.space-y-0\.5, .space-y-1, .space-y-1\.5, .space-y-2)) {
+.data-card-field:not(.data-card-field-stacked):not([data-mobile-role]) > .data-card-value :deep(:is(.space-y-0\.5, .space-y-1, .space-y-1\.5, .space-y-2)) {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -982,7 +988,8 @@ defineExpose({
   gap: 4px;
 }
 
-.data-card-field-stacked > .data-card-label {
+.data-card-field-stacked > .data-card-label,
+.data-card-field[data-mobile-role] > .data-card-label {
   max-width: 100%;
 }
 
