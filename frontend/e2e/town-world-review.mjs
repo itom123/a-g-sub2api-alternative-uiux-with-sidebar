@@ -182,6 +182,28 @@ try {
       await page.waitForTimeout(250)
       inspect.tap = await page.evaluate((n) => ({ calls: (window.inspections || 0) - n, picked: window.inspected ? window.inspected.type : null }), before)
       await page.evaluate(() => { window.viewer.select(null) })
+      // Animation is local presentation. Neither the ledger nor a picked building may read its
+      // speculative inventories; a newly received server save must replace their facts together.
+      inspect.settlement = await page.evaluate(async () => {
+        const save = await (await fetch('/save/' + new URLSearchParams(location.search).get('points'))).json()
+        window.viewer.setSave(JSON.stringify(save))
+        const hall = save.world.entities.find(e => e.components['Town/TownHall'])
+        window.viewer.select(hall.id)
+        const before = JSON.stringify(window.viewer.ledger())
+        const picked = JSON.stringify(window.viewer.inspection())
+        window.viewer.setSpeed(4)
+        await new Promise(resolve => setTimeout(resolve, 1200))
+        window.viewer.setSpeed(0)
+        const stable = JSON.stringify(window.viewer.ledger()) === before && JSON.stringify(window.viewer.inspection()) === picked
+        const inventory = hall.components['Town/Inventory']
+        const original = window.viewer.ledger().stores.find(x => x.good === 'wool')?.amount ?? 0
+        inventory.stock.wool += 17
+        window.viewer.setSave(JSON.stringify(save))
+        const replaced = (window.viewer.ledger().stores.find(x => x.good === 'wool')?.amount ?? 0) === original + 17
+        return { stable, replaced }
+      })
+      if (!inspect.settlement.stable || !inspect.settlement.replaced) failures.push({ width,theme,points,error:'server settlement was replaced by local animation or failed to refresh',settlement:inspect.settlement })
+      await page.evaluate(async () => { window.viewer.setSave(await (await fetch('/save/' + new URLSearchParams(location.search).get('points'))).text()); window.viewer.select(null) })
     }
     let commitment = null
     if (points === 26000 && process.env.TOWN_COMMITMENT_REVIEW) {

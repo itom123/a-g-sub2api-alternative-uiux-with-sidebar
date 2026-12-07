@@ -105,7 +105,7 @@ func TestOfferIDsAreShortAndChecked(t *testing.T) {
 	id, err := newOfferID()
 	require.NoError(t, err)
 	require.True(t, validOfferID(id))
-	require.LessOrEqual(t, len(offerClaim(id)), 16, "the claim fits town_region_links.kind")
+	require.Len(t, id, 32, "128-bit transfer IDs belong to the settlement table, not pair-quota links")
 	for _, bad := range []string{"", "xyz", "0123456789ab'", strings.Repeat("a", 13), "zzzzzzzzzzzz"} {
 		require.False(t, validOfferID(bad), bad)
 	}
@@ -148,7 +148,9 @@ func TestDealingsAreForCustomersOnly(t *testing.T) {
 		h.Register(r.Group("/town"))
 		for _, path := range []string{"/town/dealings/aid", "/town/dealings/gift", "/town/dealings/offers", "/town/dealings/offers/0123456789ab/accept"} {
 			w := httptest.NewRecorder()
-			r.ServeHTTP(w, httptest.NewRequest("POST", path, strings.NewReader(`{"to":"x","good":"planks","amount":1,"give":{"good":"planks","amount":1},"want":{"good":"fish","amount":1}}`)))
+			req := httptest.NewRequest("POST", path, strings.NewReader(`{"to":"x","good":"planks","amount":1,"give":{"good":"planks","amount":1},"want":{"good":"fish","amount":1}}`))
+			req.Header.Set("Idempotency-Key", "unit-test-request-0001")
+			r.ServeHTTP(w, req)
 			if admin {
 				require.Equal(t, http.StatusForbidden, w.Code, "administrators oversee towns; they do not deal for them (%s)", path)
 			} else {

@@ -273,6 +273,9 @@ func (s *Service) Tick(ctx context.Context) error {
 		return err
 	}
 	defer release()
+	if err := s.store.expireTransfers(ctx, s.now()); err != nil {
+		return err
+	}
 	rate, err := s.store.CNYRate(ctx)
 	if err != nil {
 		return err
@@ -510,8 +513,16 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 	t := st.town
 	up := st.up
 	now := s.now()
-	if !s.needsEngine(st) {
-		return false, s.store.Looked(ctx, userID, up.Condition, up.Kept, changes(t.Condition, up.Condition, t.Hungry, up.Hungry(), now))
+	deliveries, err := s.store.PendingDeliveries(ctx, userID, now)
+	if err != nil {
+		return false, err
+	}
+	if !s.needsEngine(st) && len(deliveries) == 0 {
+		err := s.store.Looked(ctx, userID, up.Condition, up.Kept, changes(t.Condition, up.Condition, t.Hungry, up.Hungry(), now), t.Version)
+		if errors.Is(err, ErrTownChanged) {
+			return true, nil
+		}
+		return false, err
 	}
 	if s.resting() {
 		return false, nil
@@ -522,6 +533,7 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 		KeptHomes:  up.Kept, Vitality: up.Vitality, Hungry: up.Hungry(), Relief: t.SaveGz != nil && t.Hungry && !up.Hungry(),
 		Purse: up.Purse, Council: s.councilDue(st),
 		BudgetMinutes: s.ladder.BudgetMinutes, SavedAt: now.UnixMilli(),
+		Deliveries:    deliveries,
 		RepairMinutes: t.RepairMinutes,
 	}
 	today := s.today()
@@ -574,7 +586,16 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 		events = append(events, s.termBegan(t.Seed, out.Tier, out.Official.Term, now))
 	}
 	applied := Applied{Condition: up.Condition, KeptHomes: up.Kept, Hungry: up.Hungry(), Council: in.Council, Spent: math.Min(out.Spent, up.Purse), Harmed: harmed}
-	if err := s.store.Advanced(ctx, userID, out, saveGz, up.Points, in.Goods, applied, events); err != nil {
+	for good, n := range out.GoodsApplied {
+		asked := in.Goods[good]
+		if (asked >= 0 && (n < 0 || n > asked)) || (asked < 0 && (n > 0 || n < asked)) {
+			return false, engineFailure{errors.New("invalid legacy goods receipt")}
+		}
+	}
+	if err := s.store.Advanced(ctx, userID, out, saveGz, up.Points, out.GoodsApplied, applied, events, t.Version, deliveries); err != nil {
+		if errors.Is(err, ErrTownChanged) {
+			return true, nil
+		}
 		return false, err
 	}
 	return !out.Done, nil

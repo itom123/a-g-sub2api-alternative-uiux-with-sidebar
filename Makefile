@@ -24,6 +24,7 @@ FRONTEND_CRITICAL_VITEST := \
 	src/api/__tests__/client.spec.ts \
 	src/api/__tests__/tokenRefresh.spec.ts \
 	src/api/__tests__/keys.bulkUpdate.spec.ts \
+	src/api/__tests__/town.dealings.spec.ts \
 	src/api/__tests__/groups.openclaw.spec.ts \
 	src/views/admin/__tests__/OpenClawFleetView.usage.spec.ts \
 	src/views/user/__tests__/ConnectionsView.status.spec.ts \

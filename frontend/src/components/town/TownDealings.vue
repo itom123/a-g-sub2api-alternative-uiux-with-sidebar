@@ -16,6 +16,13 @@
     <p v-if="!dealings && !failed" class="ag-town-note" role="status">{{ t('town.dealings.loading') }}</p>
     <p v-else-if="failed && !dealings" class="ag-town-note" role="alert">{{ t('town.dealings.failed') }}</p>
     <template v-else-if="dealings">
+      <div v-if="dealings.inTransit?.length" class="ag-town-ledger-block" data-testid="town-shipments">
+        <p class="account-caption">{{ t('town.dealings.shipments') }}</p>
+        <p class="ag-town-goods">
+          <span v-for="shipment in dealings.inTransit" :key="`${shipment.good}-${shipment.state}`">{{ t('town.dealings.shipment', { good: good(shipment.good), amount: shipment.amount, state: t(`town.dealings.shipmentStates.${shipment.state}`) }) }}</span>
+        </p>
+        <p class="ag-town-note">{{ t('town.dealings.shipmentNote') }}</p>
+      </div>
       <p v-if="!dealings.ready || !dealings.neighbours.length" class="ag-town-note">{{ t('town.dealings.none') }}</p>
 
       <!-- Open trade offers first: an answer is waited for. -->
@@ -150,6 +157,7 @@ function normalised(value: TownDealings | null | undefined): TownDealings {
     enabled: Boolean(v.enabled), ready: Boolean(v.ready), fund: Number(v.fund) || 0, stock: v.stock && typeof v.stock === 'object' ? v.stock : {},
     giftMost: v.giftMost || 10, barterMost: v.barterMost || 20, aidDays: Array.isArray(v.aidDays) ? v.aidDays : [0.25, 0.5],
     neighbours: Array.isArray(v.neighbours) ? v.neighbours : [], offers: Array.isArray(v.offers) ? v.offers : [],
+    inTransit: Array.isArray(v.inTransit) ? v.inTransit : [],
   }
 }
 

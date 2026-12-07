@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
 	"sort"
 	"time"
@@ -129,6 +128,13 @@ type DealingsView struct {
 	AidDays    [2]float64         `json:"aidDays"`
 	Neighbours []DealingNeighbour `json:"neighbours"`
 	Offers     []OfferView        `json:"offers"`
+	InTransit  []ShipmentView     `json:"inTransit"`
+}
+
+type ShipmentView struct {
+	Good   string `json:"good"`
+	Amount int    `json:"amount"`
+	State  string `json:"state"`
 }
 
 // ── The rules, as plain functions ───────────────────────────────────────────
@@ -159,7 +165,7 @@ func aidRefusal(their RegionTown, fund, upkeep, givenToday float64) string {
 func aidPoints(days, fund, upkeep, givenToday float64) float64 {
 	days = math.Max(aidLeast, math.Min(aidMost, days))
 	points := math.Min(days*upkeep, math.Min(fund, aidLimitOfUpkeep*upkeep-givenToday))
-	return math.Max(0, math.Round(points*1e4)/1e4)
+	return math.Max(0, math.Floor(points*1e4)/1e4)
 }
 
 // amountRefusal is why an amount of a good may not be sent ("" when it may).
@@ -239,12 +245,9 @@ func linkedWith(placed []RegionTown, userID int64) []RegionTown {
 
 // ── The store ───────────────────────────────────────────────────────────────
 
-// offerClaim is the link kind that settles an offer (town_region_links.kind holds 16 characters).
-func offerClaim(offer string) string { return "o:" + offer }
-
-// newOfferID is a fresh offer id: 12 hex characters.
+// newOfferID is a fresh offer id: 32 hex characters.
 func newOfferID() (string, error) {
-	b := make([]byte, 6)
+	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
@@ -252,7 +255,7 @@ func newOfferID() (string, error) {
 }
 
 func validOfferID(id string) bool {
-	if len(id) != 12 {
+	if len(id) != 32 {
 		return false
 	}
 	_, err := hex.DecodeString(id)
@@ -262,7 +265,7 @@ func validOfferID(id string) bool {
 // LinkAt is when `from` last dealt with `to` in this way (zero when never).
 func (s Store) LinkAt(ctx context.Context, from, to int64, kind string) (time.Time, error) {
 	var at time.Time
-	err := s.DB.QueryRowContext(ctx, `SELECT at FROM town_region_links WHERE from_user = $1 AND to_user = $2 AND kind = $3`, from, to, kind).Scan(&at)
+	err := s.read().QueryRowContext(ctx, `SELECT at FROM town_region_links WHERE from_user = $1 AND to_user = $2 AND kind = $3`, from, to, kind).Scan(&at)
 	if errors.Is(err, sql.ErrNoRows) {
 		return time.Time{}, nil
 	}
@@ -272,96 +275,45 @@ func (s Store) LinkAt(ctx context.Context, from, to int64, kind string) (time.Ti
 // AidOn is the grain neighbours have sent a town so far on a day (Asia/Shanghai).
 func (s Store) AidOn(ctx context.Context, userID int64, at time.Time) (float64, error) {
 	var points float64
-	err := s.DB.QueryRowContext(ctx, `SELECT COALESCE(SUM(aid_points), 0)::float8 FROM town_aid_daily WHERE user_id = $1 AND bucket_date = $2::date`,
+	err := s.read().QueryRowContext(ctx, `SELECT COALESCE(SUM(aid_points), 0)::float8 FROM town_aid_daily WHERE user_id = $1 AND bucket_date = $2::date`,
 		userID, at.In(shanghai).Format("2006-01-02")).Scan(&points)
 	return points, err
 }
 
-// ClaimOffer settles a barter offer once: true for its first answer only.
-func (s Store) ClaimOffer(ctx context.Context, from, to int64, offer string) (bool, error) {
-	res, err := s.DB.ExecContext(ctx, `INSERT INTO town_region_links (from_user, to_user, kind, at) VALUES ($1, $2, $3, NOW()) ON CONFLICT (from_user, to_user, kind) DO NOTHING`,
-		from, to, offerClaim(offer))
-	if err != nil {
-		return false, err
-	}
-	n, err := res.RowsAffected()
-	return n > 0, err
-}
-
-// PruneOffers forgets the claims of offers settled long ago (their offers expired well before).
-func (s Store) PruneOffers(ctx context.Context) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM town_region_links WHERE kind LIKE 'o:%' AND at < NOW() - $1::interval`, fmt.Sprintf("%d seconds", int64(offerKeep/time.Second)))
-	return err
-}
-
 // Offers are a town's open barter offers (made and received, unsettled, younger than `since`), newest first.
 func (s Store) Offers(ctx context.Context, userID int64, since time.Time) ([]Event, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT e.at, e.kind, e.data FROM town_events e
-		WHERE e.user_id = $1 AND e.kind IN ('offerMade', 'offerReceived') AND e.at > $2
-		AND NOT EXISTS (SELECT 1 FROM town_region_links l WHERE l.kind = 'o:' || (e.data->>'offer'))
-		ORDER BY e.at DESC, e.id DESC LIMIT 40`, userID, since)
+	rows, err := s.read().QueryContext(ctx, `SELECT x.id,x.from_user,x.give_good,x.give_amount,x.want_good,x.want_amount,x.created_at,x.expires_at,
+  f.name,f.public_id::text,t.name,t.public_id::text FROM town_transfers x
+  JOIN towns f ON f.user_id=x.from_user JOIN towns t ON t.user_id=x.to_user
+  JOIN users fu ON fu.id=x.from_user AND fu.deleted_at IS NULL AND fu.role<>'admin'
+  JOIN users tu ON tu.id=x.to_user AND tu.deleted_at IS NULL AND tu.role<>'admin'
+  WHERE (x.from_user=$1 OR x.to_user=$1) AND x.state='reserved' AND x.created_at>$2 AND x.expires_at>$3
+  ORDER BY x.created_at DESC,x.id LIMIT 40`, userID, since, since.Add(offerLife))
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	out := []Event{}
 	for rows.Next() {
-		var e Event
-		var data []byte
-		if err := rows.Scan(&e.At, &e.Kind, &data); err != nil {
+		var d offerData
+		var from int64
+		var at time.Time
+		var fromName, fromID, toName, toID string
+		if err := rows.Scan(&d.Offer, &from, &d.Give.Good, &d.Give.Amount, &d.Want.Good, &d.Want.Amount, &at, &d.Until, &fromName, &fromID, &toName, &toID); err != nil {
 			return nil, err
 		}
-		e.Data = json.RawMessage(data)
-		out = append(out, e)
+		d.Kind, d.With, d.WithID = "offerMade", toName, toID
+		if from != userID {
+			d.Kind, d.With, d.WithID = "offerReceived", fromName, fromID
+		}
+		data, err := json.Marshal(d)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Event{At: at, Kind: d.Kind, Data: data})
 	}
 	return out, rows.Err()
 }
-
-// Offer is one barter offer a town received (or made), by its id, whether settled or not.
-func (s Store) Offer(ctx context.Context, userID int64, kind, offer string) (*Event, error) {
-	var e Event
-	var data []byte
-	err := s.DB.QueryRowContext(ctx, `SELECT at, kind, data FROM town_events WHERE user_id = $1 AND kind = $2 AND data->>'offer' = $3 ORDER BY at DESC LIMIT 1`,
-		userID, kind, offer).Scan(&e.At, &e.Kind, &data)
-	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	e.Data = json.RawMessage(data)
-	return &e, nil
-}
-
-// BumpRelation changes a pair's relation by `change` from where it stands now (drifted toward nothing
-// since it last changed), in one transaction, and returns it before and after.
-func (s Store) BumpRelation(ctx context.Context, a, b int64, change float64, now time.Time) (Relation, Relation, error) {
-	lo, hi := pairOf(a, b)
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return Relation{}, Relation{}, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	var r Relation
-	err = tx.QueryRowContext(ctx, `SELECT score, deals, updated_at FROM town_relations WHERE a_user = $1 AND b_user = $2 FOR UPDATE`, lo, hi).Scan(&r.Score, &r.Deals, &r.UpdatedAt)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return Relation{}, Relation{}, err
-	}
-	was := drifted(r, now)
-	is := was
-	is.Score = math.Max(-100, math.Min(100, was.Score+change))
-	if change > 0 {
-		is.Deals++
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO town_relations (a_user, b_user, score, deals, updated_at) VALUES ($1, $2, $3, $4, $5)
-		ON CONFLICT (a_user, b_user) DO UPDATE SET score = EXCLUDED.score, deals = EXCLUDED.deals, updated_at = EXCLUDED.updated_at`,
-		lo, hi, is.Score, is.Deals, is.UpdatedAt); err != nil {
-		return Relation{}, Relation{}, err
-	}
-	return was, is, tx.Commit()
-}
-
-// ── The service ─────────────────────────────────────────────────────────────
 
 // dealingPlace is a customer's town in the region, for its dealings: the town, the towns linked with it
 // on the map, its relations with each, and its public fund and goods.
@@ -442,6 +394,10 @@ func (s *Service) Dealings(ctx context.Context, userID int64) (DealingsView, err
 		return view, err
 	}
 	view.Ready = true
+	view.InTransit, err = s.store.IncomingShipments(ctx, userID, s.now())
+	if err != nil {
+		return view, err
+	}
 	view.Fund = round4(p.fund)
 	for _, g := range dealGoods {
 		if n := p.stock(g); n > 0 {
@@ -526,37 +482,6 @@ func offerViewOf(e Event) OfferView {
 	return OfferView{ID: d.Offer, Incoming: e.Kind == "offerReceived", With: d.With, WithID: d.WithID, Give: d.Give, Want: d.Want, At: e.At, Until: d.Until}
 }
 
-// bump changes how two towns get on after a dealing, and tells both when the level changes.
-func (s *Service) bump(ctx context.Context, a, b RegionTown, change float64, reason string) error {
-	was, is, err := s.store.BumpRelation(ctx, a.UserID, b.UserID, change, s.now())
-	if err != nil {
-		return err
-	}
-	if relationLevel(was.Score) == relationLevel(is.Score) {
-		return nil
-	}
-	now, level, score := s.now(), relationLevel(is.Score), math.Round(is.Score)
-	_ = s.store.AppendEvents(ctx, a.UserID, []Event{{At: now, Kind: "relationChanged", Data: eventData(map[string]any{"kind": "relationChanged", "with": b.Name, "withId": b.PublicID, "level": level, "was": relationLevel(was.Score), "score": score, "reason": reason})}})
-	_ = s.store.AppendEvents(ctx, b.UserID, []Event{{At: now, Kind: "relationChanged", Data: eventData(map[string]any{"kind": "relationChanged", "with": a.Name, "withId": a.PublicID, "level": level, "was": relationLevel(was.Score), "score": score, "reason": reason})}})
-	return nil
-}
-
-// claim takes a pair's turn for a kind of dealing, or says when it opens again.
-func (s *Service) claim(ctx context.Context, from, to int64, kind string) error {
-	ok, err := s.store.LinkDue(ctx, from, to, kind, interactEvery)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		_, next, err := s.due(ctx, from, to, kind)
-		if err != nil {
-			return err
-		}
-		return &DealingError{Reason: "waiting", Next: next}
-	}
-	return nil
-}
-
 // dealingStart is what every dealing begins with: the customer's town on the map, and the neighbour
 // they named among the towns linked with it.
 func (s *Service) dealingStart(ctx context.Context, userID int64, to string) (*dealingPlace, RegionTown, error) {
@@ -577,205 +502,41 @@ func (s *Service) dealingStart(ctx context.Context, userID int64, to string) (*d
 	return p, n, nil
 }
 
-// SendAid sends grain from the customer's public fund to a hungry neighbour's granary: `days` (a quarter
-// to half) of its upkeep, within what it may take today.
-func (s *Service) SendAid(ctx context.Context, userID int64, to string, days float64) error {
-	p, n, err := s.dealingStart(ctx, userID, to)
-	if err != nil {
-		return err
-	}
-	now := s.now()
-	upkeep := s.ladder.UpkeepFor(n.KeptHomes)
-	given, err := s.store.AidOn(ctx, n.UserID, now)
-	if err != nil {
-		return err
-	}
-	if why := aidRefusal(n, p.fund, upkeep, given); why != "" {
-		return refuse(why)
-	}
-	if err := s.claim(ctx, userID, n.UserID, "aid"); err != nil {
-		return err
-	}
-	points, err := s.store.AddAid(ctx, n.UserID, now, aidPoints(days, p.fund, upkeep, given), aidLimitOfUpkeep*upkeep)
-	if err != nil {
-		return err
-	}
-	if points <= 0 {
-		return refuse("full")
-	}
-	if err := s.store.AddSpend(ctx, userID, now, "aid", points); err != nil {
-		return err
-	}
-	sent := math.Round(points/upkeep*100) / 100
-	_ = s.store.AppendEvents(ctx, userID, []Event{{At: now, Kind: "aidSent", Data: eventData(map[string]any{"kind": "aidSent", "to": n.Name, "toId": n.PublicID, "points": points, "days": sent, "chosen": true})}})
-	_ = s.store.AppendEvents(ctx, n.UserID, []Event{{At: now, Kind: "aidReceived", Data: eventData(map[string]any{"kind": "aidReceived", "from": p.me.Name, "fromId": p.me.PublicID, "points": points, "days": sent, "chosen": true})}})
-	if err := s.bump(ctx, p.me, n, aidGain, "aid"); err != nil {
-		return err
-	}
-	// The neighbour's granary changed: its town is looked at again on the next tick.
-	s.Kick()
-	return nil
-}
-
-// SendGift sends a neighbour some of a good, from the customer's town's store.
-func (s *Service) SendGift(ctx context.Context, userID int64, to string, gift GoodAmount) error {
-	p, n, err := s.dealingStart(ctx, userID, to)
-	if err != nil {
-		return err
-	}
-	if why := amountRefusal(gift, giftMost, p.stock(gift.Good)); why != "" {
-		return refuse(why)
-	}
-	if err := s.claim(ctx, userID, n.UserID, "trade"); err != nil {
-		return err
-	}
-	if err := s.store.AddGoods(ctx, userID, map[string]int{gift.Good: -gift.Amount}); err != nil {
-		return err
-	}
-	if err := s.store.AddGoods(ctx, n.UserID, map[string]int{gift.Good: gift.Amount}); err != nil {
-		return err
-	}
-	now := s.now()
-	_ = s.store.AppendEvents(ctx, userID, []Event{{At: now, Kind: "tradeSent", Data: eventData(map[string]any{"kind": "tradeSent", "to": n.Name, "toId": n.PublicID, "good": gift.Good, "amount": gift.Amount, "chosen": true})}})
-	_ = s.store.AppendEvents(ctx, n.UserID, []Event{{At: now, Kind: "tradeReceived", Data: eventData(map[string]any{"kind": "tradeReceived", "from": p.me.Name, "fromId": p.me.PublicID, "good": gift.Good, "amount": gift.Amount, "chosen": true})}})
-	if err := s.bump(ctx, p.me, n, giftGain, "gift"); err != nil {
-		return err
-	}
-	s.Kick()
-	return nil
-}
-
-// OfferBarter offers a neighbour a two-way trade: `give` of the customer's goods for `want` of theirs.
-// Nothing moves until the neighbour's customer accepts it.
-func (s *Service) OfferBarter(ctx context.Context, userID int64, to string, give, want GoodAmount) (OfferView, error) {
-	p, n, err := s.dealingStart(ctx, userID, to)
-	if err != nil {
-		return OfferView{}, err
-	}
-	if why := offerRefusal(give, want, p.stock(give.Good)); why != "" {
-		return OfferView{}, refuse(why)
-	}
-	if err := s.claim(ctx, userID, n.UserID, "offer"); err != nil {
-		return OfferView{}, err
-	}
-	_ = s.store.PruneOffers(ctx)
-	id, err := newOfferID()
-	if err != nil {
-		return OfferView{}, err
-	}
-	now := s.now()
-	until := now.Add(offerLife)
-	made := offerData{Kind: "offerMade", Offer: id, With: n.Name, WithID: n.PublicID, Give: give, Want: want, Until: until}
-	received := offerData{Kind: "offerReceived", Offer: id, With: p.me.Name, WithID: p.me.PublicID, Give: give, Want: want, Until: until}
-	madeJSON, _ := json.Marshal(made)
-	receivedJSON, _ := json.Marshal(received)
-	if err := s.store.AppendEvents(ctx, userID, []Event{{At: now, Kind: "offerMade", Data: madeJSON}}); err != nil {
-		return OfferView{}, err
-	}
-	if err := s.store.AppendEvents(ctx, n.UserID, []Event{{At: now, Kind: "offerReceived", Data: receivedJSON}}); err != nil {
-		return OfferView{}, err
-	}
-	return OfferView{ID: id, With: n.Name, WithID: n.PublicID, Give: give, Want: want, At: now, Until: until}, nil
-}
-
-// AnswerOffer settles an open barter: the town offered it accepts or declines it; the town that made it
-// may withdraw it. The first answer settles it; an accepted barter changes hands at both towns' next
-// engine calls, and warms the relation as the officials' trades do.
-func (s *Service) AnswerOffer(ctx context.Context, userID int64, offer, answer string) error {
-	if !validOfferID(offer) {
-		return refuse("noOffer")
-	}
-	kind := "offerReceived"
-	if answer == "withdraw" {
-		kind = "offerMade"
-	} else if answer != "accept" && answer != "decline" {
-		return refuse("noOffer")
-	}
+// Public commands require an explicit request key. Variadic form keeps source compatibility for
+// internal callers, but a missing key is refused rather than silently creating a new intent.
+func (s *Service) SendAid(ctx context.Context, userID int64, to string, days float64, keys ...string) error {
 	if !s.Enabled() {
 		return refuse("notFounded")
 	}
-	e, err := s.store.Offer(ctx, userID, kind, offer)
-	if err != nil {
-		return err
+	if len(keys) != 1 {
+		return refuse("requestKey")
 	}
-	if e == nil {
-		return refuse("noOffer")
-	}
-	var d offerData
-	if err := json.Unmarshal(e.Data, &d); err != nil {
-		return refuse("noOffer")
-	}
-	now := s.now()
-	if !now.Before(d.Until) {
-		return refuse("expired")
-	}
-	// Accepting needs the towns to be neighbours still; declining or withdrawing settles it whatever.
-	p, err := s.place(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if p == nil {
+	return s.transferAid(ctx, userID, to, days, keys[0], true)
+}
+func (s *Service) SendGift(ctx context.Context, userID int64, to string, gift GoodAmount, keys ...string) error {
+	if !s.Enabled() {
 		return refuse("notFounded")
 	}
-	other, ok := p.neighbour(d.WithID)
-	if !ok && answer == "accept" {
-		return refuse("notNeighbour")
+	if len(keys) != 1 {
+		return refuse("requestKey")
 	}
-	if !ok {
-		for _, t := range p.all {
-			if t.PublicID == d.WithID {
-				other, ok = t, true
-			}
-		}
-		if !ok {
-			return refuse("notNeighbour")
-		}
+	return s.dispatchGoods(ctx, userID, to, gift, GoodAmount{}, keys[0], "gift", "trade", true, giftGain)
+}
+func (s *Service) OfferBarter(ctx context.Context, userID int64, to string, give, want GoodAmount, keys ...string) (OfferView, error) {
+	if !s.Enabled() {
+		return OfferView{}, refuse("notFounded")
 	}
-	// The offering town and the offered one, whoever answers.
-	from, to := other, p.me
-	if answer == "withdraw" {
-		from, to = p.me, other
+	if len(keys) != 1 {
+		return OfferView{}, refuse("requestKey")
 	}
-	if answer == "accept" {
-		// Both must still have their side: the offering town what it gives, this one what it is asked for.
-		fromRow, err := s.store.Town(ctx, from.UserID)
-		if err != nil {
-			return err
-		}
-		if fromRow == nil || available(from.Summary.Stock, fromRow.PendingGoods, d.Give.Good) < d.Give.Amount {
-			return refuse("theyLack")
-		}
-		if p.stock(d.Want.Good) < d.Want.Amount {
-			return refuse("noGoods")
-		}
+	return s.reserveOffer(ctx, userID, to, give, want, keys[0])
+}
+func (s *Service) AnswerOffer(ctx context.Context, userID int64, offer, answer string, keys ...string) error {
+	if !s.Enabled() {
+		return refuse("notFounded")
 	}
-	settled, err := s.store.ClaimOffer(ctx, from.UserID, to.UserID, offer)
-	if err != nil {
-		return err
+	if len(keys) != 1 {
+		return refuse("requestKey")
 	}
-	if !settled {
-		return refuse("settled")
-	}
-	switch answer {
-	case "accept":
-		if err := s.store.AddGoods(ctx, from.UserID, map[string]int{d.Give.Good: -d.Give.Amount, d.Want.Good: d.Want.Amount}); err != nil {
-			return err
-		}
-		if err := s.store.AddGoods(ctx, to.UserID, map[string]int{d.Give.Good: d.Give.Amount, d.Want.Good: -d.Want.Amount}); err != nil {
-			return err
-		}
-		_ = s.store.AppendEvents(ctx, from.UserID, []Event{{At: now, Kind: "barter", Data: eventData(map[string]any{"kind": "barter", "with": to.Name, "withId": to.PublicID, "initiator": true, "chosen": true, "offer": offer,
-			"gave": map[string]any{"good": d.Give.Good, "amount": d.Give.Amount}, "got": map[string]any{"good": d.Want.Good, "amount": d.Want.Amount}})}})
-		_ = s.store.AppendEvents(ctx, to.UserID, []Event{{At: now, Kind: "barter", Data: eventData(map[string]any{"kind": "barter", "with": from.Name, "withId": from.PublicID, "initiator": false, "chosen": true, "offer": offer,
-			"gave": map[string]any{"good": d.Want.Good, "amount": d.Want.Amount}, "got": map[string]any{"good": d.Give.Good, "amount": d.Give.Amount}})}})
-		if err := s.bump(ctx, from, to, barterGain, "barter"); err != nil {
-			return err
-		}
-		s.Kick()
-	case "decline":
-		_ = s.store.AppendEvents(ctx, from.UserID, []Event{{At: now, Kind: "offerDeclined", Data: eventData(map[string]any{"kind": "offerDeclined", "offer": offer, "with": to.Name, "withId": to.PublicID})}})
-	case "withdraw":
-		_ = s.store.AppendEvents(ctx, to.UserID, []Event{{At: now, Kind: "offerWithdrawn", Data: eventData(map[string]any{"kind": "offerWithdrawn", "offer": offer, "with": from.Name, "withId": from.PublicID})}})
-	}
-	return nil
+	return s.answerReservedOffer(ctx, userID, offer, answer, keys[0])
 }

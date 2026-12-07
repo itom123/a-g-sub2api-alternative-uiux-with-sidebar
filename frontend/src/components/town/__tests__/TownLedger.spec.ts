@@ -16,6 +16,15 @@ const figures: Figures = {
 const policy = { id: 'grain', zh: '以粮为纲', en: 'Grain first', works: [{ kind: 'orchard', zh: '果园', en: 'Orchard', sector: 1 as const }, { kind: 'tractorStation', zh: '拖拉机站', en: 'Tractor station', sector: 2 as const }] }
 
 describe('TownLedger', () => {
+  it('identifies the authoritative settlement and does not invent a timestamp for old responses', () => {
+    const props = { ledger: figures, locale: 'zh' }
+    const wrapper = mount(TownLedger, { props: { ...props, settledAt: '2026-12-07T20:00:00Z' }, global: { plugins: [i18n] } })
+    expect(wrapper.get('[data-testid="town-ledger-settled"] time').attributes('datetime')).toBe('2026-12-07T20:00:00Z')
+    expect(wrapper.get('[data-testid="town-ledger-settled"]').text()).toContain('不计入可用库存')
+    const old = mount(TownLedger, { props, global: { plugins: [i18n] } })
+    expect(old.find('time').exists()).toBe(false)
+    expect(old.get('[data-testid="town-ledger-settled"]').text()).not.toContain('Invalid Date')
+  })
   it('shows the whole town’s figures in the period’s words, with its policy line and planned works', () => {
     const wrapper = mount(TownLedger, { props: { ledger: figures, policy, locale: 'zh' }, global: { plugins: [i18n] } })
     expect(wrapper.get('[data-testid="town-policy"]').text()).toContain('以粮为纲')

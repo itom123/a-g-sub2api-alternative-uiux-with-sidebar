@@ -222,8 +222,11 @@ export default {
     watchOnly: '只能查看：小镇由主事按你的用量建设。',
   },
   ledger: {
+    settled: '台账记录于',
+    settlementPending: '结算时间待更新。',
+    reservedNote: '已留出的物资不计入可用库存。',
     title: '全镇台账',
-    note: '眼前这一刻的数字，跟着小镇的生活变化；下一次存档以服务器为准。',
+    note: '数字以最近一次结算为准；小镇画面继续活动，不会改变这里的库存。',
     people: '人口',
     peopleValue: '{total} 人',
     peopleSplit: '社员 {settlers} · 职工 {citizens}',
@@ -252,6 +255,10 @@ export default {
   // Neighbourly dealings (owner, 7 December: "允许各个用户玩家互动"): the customer's own hand in the region, beside the
   // officials' own dealings. Anonymous, in goods and the public fund only; the town itself stays its official's to build.
   dealings: {
+    shipments: '在途物资',
+    shipment: '{amount} {good} · {state}',
+    shipmentStates: { arriving: '正在调运', storage: '等待库位' },
+    shipmentNote: '物资入库后计入台账；等待库位的物资会继续保留。',
     title: '邻里互助',
     explain: '可以亲手援助断粮的邻居、赠送物资、提议互换。只用公积金和库里的物资，不动你的{unit}和余额；邻居只知道你的镇名。',
     fund: '公积金 {amount} {unit}',
@@ -294,6 +301,8 @@ export default {
       badAmount: '数量不对。',
       sameGood: '拿出和换取要是两样东西。',
       noOffer: '找不到这个提议。',
+      requestKey: '请刷新后重试这次往来。',
+      requestMismatch: '这次往来的内容已改变，请重新发起。',
       expired: '提议已过期。',
       settled: '这个提议已经有了结果。',
       unknown: '没办成，请稍后再试。',
@@ -330,6 +339,8 @@ export default {
     aidReceived: '{from}送来 {days} 天口粮。',
     tradeSent: '向{to}运去{good} {amount}。',
     tradeReceived: '{from}运来{good} {amount}。',
+    goodsDispatched: '{from}已发运{good} {amount}，正在调运，入库后计入台账。',
+    barterDispatched: '与{with}谈成互换：发运{gave} {gaveAmount}，对方{got} {gotAmount} 正在调运。',
     termBegan: '新任{official}上任，是个{phrase}。',
     barter: '与{with}互换：用{gave} {gaveAmount} 换来{got} {gotAmount}。',
     reliefSent: '向{to}伸出援手，送去{good} {amount}。',

@@ -1,11 +1,16 @@
 <template>
-  <!-- 全镇台账: the whole town's figures as the viewer counts them now (people, labour, the three sectors, supplies,
+  <!-- 全镇台账: figures from the latest server save (people, labour, the three sectors, supplies,
        food, stores, spirit), with the policy line (大方针) that plans its open land. Words are the period's own. -->
   <section class="card account-card ag-town-ledger" data-testid="town-ledger">
     <header class="account-section-head">
       <h3 class="account-section-title">{{ t('town.ledger.title') }}</h3>
       <p v-if="policy" class="account-section-meta" data-testid="town-policy">{{ t('town.ledger.policy') }} · <strong>{{ locale === 'zh' ? policy.zh : policy.en }}</strong></p>
     </header>
+    <p v-if="ledger" class="ag-town-note" data-testid="town-ledger-settled">
+      <template v-if="settlementTime">{{ t('town.ledger.settled') }} <time :datetime="settledAt">{{ settlementTime }}</time></template>
+      <template v-else>{{ t('town.ledger.settlementPending') }}</template>
+      {{ t('town.ledger.reservedNote') }}
+    </p>
     <p v-if="!ledger" class="ag-town-note">{{ t('town.ledger.unavailable') }}</p>
     <template v-else>
       <dl class="ag-town-ledger-grid">
@@ -91,8 +96,13 @@ const props = defineProps<{
   ledger: TownLedger | null
   policy?: TownPolicyLine | null
   locale: 'zh' | 'en'
+  settledAt?: string
 }>()
 const { t } = useI18n()
+const settlementTime = computed(() => {
+  if (!props.settledAt || !Number.isFinite(Date.parse(props.settledAt))) return null
+  return new Intl.DateTimeFormat(props.locale === 'zh' ? 'zh-CN' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(props.settledAt))
+})
 
 const number = (n: number) => new Intl.NumberFormat(props.locale === 'zh' ? 'zh-CN' : 'en-US').format(n)
 const share = (part: number, whole: number) => (whole > 0 ? Math.round(Math.max(0, Math.min(1, part / whole)) * 100) : 0)

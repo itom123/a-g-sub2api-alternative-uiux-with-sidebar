@@ -56,12 +56,15 @@ panel's global and heavy rate limits.
 | `GET /api/v1/town/dealings` | `DealingsView` (below): the customer's own hand with their neighbours |
 | `POST /api/v1/town/dealings/aid` | `{to, days}` (`to` a neighbour's public id; `days` 0.25–0.5): grain from the public fund for a hungry neighbour. Answers the `DealingsView` after it |
 | `POST /api/v1/town/dealings/gift` | `{to, good, amount}` (1–10): goods from the town's store. Answers the `DealingsView` |
-| `POST /api/v1/town/dealings/offers` | `{to, give: {good, amount}, want: {good, amount}}` (1–20 each): offers a two-way trade. Nothing moves until it is accepted. Answers the `DealingsView` |
+| `POST /api/v1/town/dealings/offers` | `{to, give: {good, amount}, want: {good, amount}}` (1–20 each): reserves the offered goods until accepted, declined, withdrawn or expired. Answers the `DealingsView` |
 | `POST /api/v1/town/dealings/offers/:id/accept`, `/decline`, `/withdraw` | The offered town accepts or declines; the offering town withdraws. The first answer settles it. Answers the `DealingsView` |
 
 A dealing the rules refuse answers `409` with `reason` (`notFounded`, `notNeighbour`, `notNeeded`,
 `noFund`, `full`, `waiting`, `noGoods`, `theyLack`, `badGood`, `badAmount`, `sameGood`, `noOffer`,
-`expired`, `settled`) and, for `waiting`, `metadata.next` (RFC 3339): when it opens again.
+`expired`, `settled`, `requestKey`, `requestMismatch`) and, for `waiting`, `metadata.next` (RFC 3339): when it opens again.
+All dealing POSTs require `Idempotency-Key` (16–64 ASCII letters, digits, `_` or `-`). Retry an uncertain
+response with the same key and payload. Receipts are durable and scoped to the authenticated customer;
+reusing a key with a different payload is refused. The response panel is a fresh read after settlement.
 Administrators get `403`: they oversee towns, never deal for one.
 
 Polling: `GET /api/v1/town` every 60 s, every 10 s while `catchingUp` or not `ready`. When
@@ -107,6 +110,7 @@ per signed-in user, hidden while unknown. A customer who has never opened the to
 | `summary` | Summary or absent | The town as the engine last saved it |
 | `version` | number | Bumps on every engine save |
 | `updatedAt` | time or absent | When the town was last advanced or looked at |
+| `settledAt` | time or absent | Timestamp of the saved settlement, including warehouse reservations; viewer inspection and ledger use this server snapshot, never local animation |
 | `picture` | bool | A picture is kept for the card |
 | `journal` | Event[] | Newest first, up to 40 |
 | `credit` | string | Inkline Town's NOTICE (English). Show it, or the zh/en wording of it, on the page |
@@ -360,13 +364,13 @@ a day.
 
 ## Neighbourly dealings (邻里互助): the customer's own hand
 
-**Draft contract; blocked from release.** The current prototype's offer claim is atomic by itself,
-but the two goods updates, aid/fund updates and journals are not one transaction. It neither reserves
-offers nor guarantees complete cross-warehouse debits, and concurrent region updates can overwrite
-relations. A safe implementation must add atomic reservation/dispatch/confirmation and durable request
-idempotency with recovery tests before these routes ship; the rules below are prototype behavior,
-not production settlement guarantees. Any needed schema change must be additive and reviewed;
-migration 903 and live saves/ledger stay intact.
+**ag-town-10 candidate contract; not a production status claim.** Customer and official commands share
+one short database transaction for actual warehouse escrow, quotas, aid/fund accounting, relations,
+journals, durable request receipts and delivery dispatch. Engine execution holds no settlement lock.
+Its result commits only against the same saved-town version, together with actual delivery receipts.
+This requires the separately reviewed additive `904_fork_town_transfers.sql` rollout; migration903,
+permanent usage, balances, seeds and existing saved towns remain intact. See
+[the rollout and rollback plan](HAMLET-TOWN-TRANSFERS-ROLLOUT.md).
 
 Beside the officials' own dealings, a customer may deal with the towns **linked with theirs on the
 region map** (its nearest three, and any town whose nearest three include it) through
@@ -381,19 +385,23 @@ its official builds it as the customer's use earns. Rules:
   upkeep, within the sender's fund and the receiver's half-a-day-a-day limit (shared with the
   officials' grain).
 - **Gifts:** 1–10 of one good the town has (in store, less what it has already promised).
-- **Trades:** 1–20 of a good the town has, for 1–20 of another. The offered customer accepts
-  (both sides still checked then) or declines; the offering customer may withdraw. Offers stay
-  open two days. The first answer claims `town_region_links` kind `o:<offer id>`; that claim alone
-  does not atomically settle both participants' goods (see the release blocker above).
+- **Trades:** 1–20 of a good the town has, for 1–20 of another. Creating an offer removes its goods
+  from actual warehouses into escrow. Accepting reserves the requested goods and dispatches both
+  legs atomically. Decline, withdrawal or two-day expiry queues exactly one refund. The first answer
+  wins. A deleted peer does not discard goods already dispatched to the surviving recipient.
 - **Pace:** each kind once a day per pair. Grain and gifts share their turn with the officials'
   own (`aid`, `trade` links), and offers have their own (`offer`).
-- Goods change hands at each town's next engine call (`pending_goods`), as the officials' do.
-  Grain arrives at once. Each dealing warms the relation as the officials' do. Both journals and
+- Delivered goods enter accepting warehouses at the next engine call. Partial/full stores retain
+  the unreceived remainder in a durable outbox with five-minute capacity retry; they never clamp it
+  away. Legacy `pending_goods` removes only quantities the engine actually applied. Grain arrives at
+  once. Each dealing warms the relation as the officials' do. Both journals and
   the region news carry it, marked `chosen: true` when a customer chose it.
-- No new tables or migrations: links, aid, spend, goods, relations and events reuse migration 903.
+- Migration904 adds `town_transfers`, `town_transfer_deliveries`, `town_transfer_requests`. It does
+  not edit903 or rebuild existing towns. Request receipts survive transfer expiry and restarts.
 
 `DealingsView`: `enabled`, `ready`, `fund` (points), `stock` (`{good: amount}`, what can be dealt),
-`giftMost`, `barterMost`, `aidDays` (`[0.25, 0.5]`), `neighbours`, `offers`.
+`giftMost`, `barterMost`, `aidDays` (`[0.25, 0.5]`), `neighbours`, `offers`, `inTransit` (the customer's
+own pending `{good, amount, state: 'arriving' | 'storage'}` totals; no internal delivery IDs).
 `neighbours[]`: `id`, `name`, `tier`, `condition`, `relation`, `short` and `spare` (good ids it is
 short of, and has plenty of, with no amounts), `aid` (`{can, why?, next?, points, days, mostPoints,
 mostDays}`), `gift` and `offer` (`{can, why?, next?}`). `offers[]`: `id`, `incoming`, `with`,
@@ -450,7 +458,7 @@ mountTown(element: HTMLElement, options: {
     sites?: Array<{ entity: number; look: SiteLook }>   // buildings and homes by saved entity id
     works?: { [kind: string]: SiteLook }                // the planned works by kind
   }): void                     // SiteLook: { state: 'working'|'idle'|'stopped'|'repair'|'unknown', water, wet, snow (0–1), pumping?, repair? (0–1) }; {} clears
-  ledger?(): TownLedger        // the whole town's figures now (town/src/inspect.ts)
+  ledger?(): TownLedger        // facts from the latest server save (town/src/inspect.ts)
   inspection?(): Inspection | null  // what is picked now
   select?(id: number | null): void  // picks by entity id, or lets go, as a tap would
   picture(width, height, type?: 'image/jpeg' | 'image/png', quality?: number, frame?: 'camera' | 'overview'): Promise<Blob>

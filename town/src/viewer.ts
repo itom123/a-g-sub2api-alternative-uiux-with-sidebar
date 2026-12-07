@@ -479,6 +479,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   applyPalette({ ...(options.theme === "dark" ? darkPalette : {}), ...options.palette })
   const words: WordsValue = { current: await loadWords(options.locale ?? "zh") }
   let file = readSave(options.save)
+  let settledWorld = structuredClone(file.world) as unknown as WorldData
   let shownWeather = options.weather ?? null
   // A mutable service shell keeps the browser's crop timing aligned with the saved engine rules.
   const simulationRules = structuredClone(fedRules(weatherPatches(shownWeather, file.agDevelopment?.protection ?? 0)))
@@ -629,11 +630,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   const sky = weatherLayer(mount, options.theme === "dark")
   sky.set(options.weather ?? null)
 
-  /** The world as it stands now (a copy), for reading. */
-  const world = (): WorldData => {
-    const saved = runtime.snapshot()
-    return saved.ok ? (saved.value as unknown as WorldData) : (file.world as unknown as WorldData)
-  }
+  /** Quantities come from the server save; local walkers, weather and production are animation. */
+  const world = (): WorldData => settledWorld
   /** The pick the page was last told of, and when it was last read again. */
   let told: number | null = null
   let readAt = 0
@@ -728,6 +726,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     policy: () => ({ id: plan.policy.id, zh: plan.policy.zh, en: plan.policy.en, works: plan.placed.map((p) => ({ kind: p.kind as LandmarkKind, ...works[p.kind as LandmarkKind] })).map(({ kind, zh, en, sector }) => ({ kind, zh, en, sector })) }),
     setSave: (text) => {
       const next = readSave(text)
+      settledWorld = structuredClone(next.world) as unknown as WorldData
       const camera = stage.view()
       waterHints(next)
       file = next

@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
@@ -57,6 +56,12 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err)
+	migration, err = os.ReadFile(filepath.Join("..", "..", "migrations", "904_fork_town_transfers.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(migration))
+	require.NoError(t, err)
+	_, err = db.Exec(string(migration))
+	require.NoError(t, err, "the additive settlement migration is repeatable")
 
 	// Two clusters of four towns: 11, 12, 13 and 18 near the origin; 14, 16, 17 and 19 far off. Town 11 has
 	// a full public fund; 12 is hungry; 13 and 18 are thriving traders; 14 is no neighbour of 11's.
@@ -85,9 +90,10 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 		require.NoError(t, err)
 		public[town.id] = fmt.Sprintf("00000000-0000-4000-8000-%012d", town.id)
 		_, err = db.Exec(`INSERT INTO towns (user_id, public_id, seed, stem, name, tier, condition, kept_homes, summary, save_gz, region_x, region_y, caught_up)
-			VALUES ($1, $2, $3, $4, $5, 1, $6, $7, $8, '\x00'::bytea, $9, $10, TRUE)`,
+			VALUES ($1, $2, $3, $4, $5, 1, $6, $7, $8, $11, $9, $10, TRUE)`,
 			town.id, public[town.id], 1000+town.id, fmt.Sprintf("t%d", i), fmt.Sprintf("测试%d庄", town.id), town.condition, town.kept,
-			fmt.Sprintf(`{"homes": 20, "stock": %s}`, town.stock), town.x, town.y)
+			fmt.Sprintf(`{"homes": 20, "stock": %s}`, town.stock), town.x, town.y,
+			stockSave(t, fmt.Sprintf(`{"format":"inkline-town/save","version":12,"world":{"entities":[{"id":1,"components":{"Town/Storage":{},"Town/Inventory":{"cap":200,"stock":%s}}}]}}`, town.stock)))
 		require.NoError(t, err)
 	}
 	// Town 11's customer used AG steadily for two months: its granary is full and its fund has points.
@@ -111,6 +117,7 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 		Metadata map[string]string `json:"metadata"`
 		Data     DealingsView      `json:"data"`
 	}
+	requestNumber := 0
 	call := func(user int64, method, path, body string) (int, reply, string) {
 		w := httptest.NewRecorder()
 		var reader *strings.Reader
@@ -121,6 +128,8 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 		}
 		req := httptest.NewRequest(method, path, reader)
 		req.Header.Set("Content-Type", "application/json")
+		requestNumber++
+		req.Header.Set("Idempotency-Key", fmt.Sprintf("dealings-end-to-end-%06d", requestNumber))
 		as(user).ServeHTTP(w, req)
 		var out reply
 		_ = json.Unmarshal(w.Body.Bytes(), &out)
@@ -136,10 +145,17 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 		return DealingNeighbour{}
 	}
 	pending := func(id int64) map[string]int {
-		var raw []byte
-		require.NoError(t, db.QueryRow(`SELECT pending_goods FROM towns WHERE user_id = $1`, id).Scan(&raw))
 		out := map[string]int{}
-		require.NoError(t, json.Unmarshal(raw, &out))
+		rows, err := db.Query(`SELECT good,SUM(amount-delivered) FROM town_transfer_deliveries WHERE user_id=$1 AND delivered<amount GROUP BY good`, id)
+		require.NoError(t, err)
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var good string
+			var n int
+			require.NoError(t, rows.Scan(&good, &n))
+			out[good] = n
+		}
+		require.NoError(t, rows.Err())
 		return out
 	}
 	events := func(id int64, kind string) []map[string]any {
@@ -205,7 +221,7 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	code, panel, raw = call(11, "POST", "/town/dealings/gift", `{"to": "`+public[13]+`", "good": "planks", "amount": 10}`)
 	require.Equal(t, http.StatusOK, code, raw)
 	require.Equal(t, 40, panel.Data.Stock["planks"], "goods promised out are no longer dealt")
-	require.Equal(t, map[string]int{"planks": -10}, pending(11))
+	require.Empty(t, pending(11), "the gift left actual saved stock; it is not a future negative debit")
 	require.Equal(t, map[string]int{"planks": 10}, pending(13))
 	require.Equal(t, "waiting", neighbour(panel.Data, 13).Gift.Why)
 
@@ -215,7 +231,8 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	require.Len(t, panel.Data.Offers, 1)
 	require.False(t, panel.Data.Offers[0].Incoming)
 	offer := panel.Data.Offers[0].ID
-	require.Equal(t, map[string]int{"planks": -10}, pending(11), "an offer moves nothing")
+	require.Empty(t, pending(11), "a reserved offer has no incoming goods before acceptance")
+	require.Equal(t, 20, panel.Data.Stock["fish"], "the offered fish is already held outside the sender's warehouses")
 	code, theirs, _ := call(13, "GET", "/town/dealings", "")
 	require.Equal(t, http.StatusOK, code)
 	require.Len(t, theirs.Data.Offers, 1)
@@ -226,8 +243,8 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	require.Equal(t, "noOffer", refused.Reason)
 	code, _, raw = call(13, "POST", "/town/dealings/offers/"+offer+"/accept", "")
 	require.Equal(t, http.StatusOK, code, raw)
-	require.Equal(t, map[string]int{"planks": -10, "fish": -10, "wool": 8}, pending(11))
-	require.Equal(t, map[string]int{"planks": 10, "fish": 10, "wool": -8}, pending(13))
+	require.Equal(t, map[string]int{"wool": 8}, pending(11))
+	require.Equal(t, map[string]int{"planks": 10, "fish": 10}, pending(13))
 	require.Equal(t, true, events(11, "barter")[0]["initiator"])
 	require.Equal(t, false, events(13, "barter")[0]["initiator"])
 	code, refused, _ = call(13, "POST", "/town/dealings/offers/"+offer+"/accept", "")
@@ -251,11 +268,13 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	code, _, raw = call(18, "POST", "/town/dealings/offers/"+declined+"/decline", "")
 	require.Equal(t, http.StatusOK, code, raw)
 	require.Equal(t, public[18], events(11, "offerDeclined")[0]["withId"])
-	require.Equal(t, map[string]int{"planks": -10, "fish": -10, "wool": 8}, pending(11), "a declined barter moves nothing")
-	stale, _ := json.Marshal(offerData{Kind: "offerReceived", Offer: "0123456789ab", With: "测试12庄", WithID: public[12], Give: GoodAmount{"fish", 1}, Want: GoodAmount{"wool", 1}, Until: time.Now().Add(-time.Hour)})
-	_, err = db.Exec(`INSERT INTO town_events (user_id, at, kind, data) VALUES (13, NOW() - INTERVAL '49 hours', 'offerReceived', $1)`, stale)
+	require.Equal(t, map[string]int{"planks": 20, "wool": 8}, pending(11), "a declined offer queues the held goods back, without inventing stock")
+	code, panel, raw = call(18, "POST", "/town/dealings/offers", `{"to":"`+public[11]+`","give":{"good":"stone","amount":1},"want":{"good":"fish","amount":1}}`)
+	require.Equal(t, http.StatusOK, code, raw)
+	expired := panel.Data.Offers[0].ID
+	_, err = db.Exec(`UPDATE town_transfers SET expires_at=NOW()-INTERVAL '1 hour' WHERE id=$1`, expired)
 	require.NoError(t, err)
-	code, refused, _ = call(13, "POST", "/town/dealings/offers/0123456789ab/accept", "")
+	code, refused, _ = call(11, "POST", "/town/dealings/offers/"+expired+"/accept", "")
 	require.Equal(t, http.StatusConflict, code)
 	require.Equal(t, "expired", refused.Reason)
 	region, err := svc.Region(t.Context(), 14)

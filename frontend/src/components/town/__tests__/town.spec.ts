@@ -250,6 +250,8 @@ describe('neighbourly dealings (邻里互助)', () => {
     expect(line('tradeSent', { to: '银山屯', good: 'planks', amount: 10, chosen: true })).toBe('你批准向银山屯赠送木板 10。')
     expect(line('tradeSent', { to: '银山屯', good: 'planks', amount: 10 })).toBe('向银山屯运去木板 10。')
     expect(line('barter', { with: '碧川屯', chosen: true, gave: { good: 'fish', amount: 10 }, got: { good: 'wool', amount: 8 } })).toBe('与碧川屯谈成互换：用鲜鱼 10 换来羊毛 8。')
+    expect(line('barter', { with: '碧川屯', pending: true, gave: { good: 'fish', amount: 10 }, got: { good: 'wool', amount: 8 } })).toContain('正在调运')
+    expect(line('tradeReceived', { from: '碧川屯', good: 'fish', amount: 10, pending: true })).toContain('入库后计入台账')
     expect(line('offerMade', { with: '碧川屯', give: { good: 'fish', amount: 10 }, want: { good: 'wool', amount: 8 } })).toBe('你向碧川屯提议：拿鲜鱼 10 换羊毛 8。')
     expect(line('offerReceived', { with: '碧川屯', give: { good: 'fish', amount: 10 }, want: { good: 'wool', amount: 8 } })).toBe('碧川屯提议：拿鲜鱼 10 换你的羊毛 8。')
     expect(line('offerDeclined', { with: '碧川屯' })).toBe('碧川屯婉拒了你的互换提议。')

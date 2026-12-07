@@ -112,6 +112,8 @@ export interface AdvanceInput {
   readonly council?: boolean
   /** Goods neighbours sent (positive) or took (negative), into or out of the town hall's store. */
   readonly goods?: Partial<Record<GoodId, number>>
+  /** Durable, already-reserved shipments. Only a committed receipt removes them from the outbox. */
+  readonly deliveries?: ReadonlyArray<{ readonly id: string; readonly good: GoodId; readonly amount: number }>
   /**
    * Today's calendar day in Asia/Shanghai (days since 1970-01-01). It brings the weather and the
    * official in office; without it the town has no weather and the old ideal official.
@@ -234,6 +236,9 @@ export type TownEvent =
     }
 
 export interface AdvanceOutput {
+  /** Legacy pending goods actually applied; unfilled/undebited quantities remain queued. */
+  readonly goodsApplied: Partial<Record<GoodId, number>>
+  readonly deliveries: ReadonlyArray<{ readonly id: string; readonly amount: number }>
   readonly save: string
   readonly tier: TierIndex
   readonly name: string
@@ -530,21 +535,34 @@ const tend = (town: Headless, t: Temperament, next: () => number, rules: Rules):
   return { items, missed }
 }
 
-/** Goods from or to neighbours, into or out of the town hall's shelves (never below empty or above full). */
-const exchange = (town: Headless, goods: Partial<Record<GoodId, number>>): Array<TownEvent> => {
-  const events: Array<TownEvent> = []
+/** Match the census: only Town/Storage inventories, in stable entity order. Nothing is clamped away. */
+const exchange = (town: Headless, requested: Partial<Record<GoodId, number>>): { events: Array<TownEvent>; applied: Partial<Record<GoodId, number>> } => {
+  const events: Array<TownEvent> = [], applied: Partial<Record<GoodId, number>> = {}
   town.change((s) => {
-    const inventory = hallOf(s).components["Town/Inventory"] as { stock: Record<GoodId, number>; cap: number }
+    const shelves = [...s.entities].filter(e => e.components["Town/Storage"] && e.components["Town/Inventory"])
+      .sort((a, b) => a.id - b.id)
+      .map(e => e.components["Town/Inventory"] as { stock: Partial<Record<GoodId, number>>; cap: number; accepts: ReadonlyArray<GoodId> })
     for (const g of goodIds) {
-      const delta = Math.trunc(goods[g] ?? 0)
+      const raw = requested[g] ?? 0
+      if (!Number.isSafeInteger(raw) || Math.abs(raw) > 1_000_000_000) throw new Error("Invalid shipment quantity")
+      const delta = Math.trunc(raw)
       if (delta === 0) continue
-      const was = inventory.stock[g] ?? 0
-      const now = Math.max(0, Math.min(inventory.cap, was + delta))
-      inventory.stock[g] = now
-      if (now !== was) events.push({ kind: "goods", good: g, delta: now - was })
+      let remaining = Math.abs(delta)
+      for (const inventory of shelves) {
+        const was = inventory.stock[g] ?? 0
+        if (!Number.isSafeInteger(was) || was < 0 || !Number.isSafeInteger(inventory.cap) || inventory.cap < 0) throw new Error("Invalid warehouse inventory")
+        if (delta > 0 && !inventory.accepts.includes(g)) continue
+        const n = Math.min(remaining, delta > 0 ? Math.max(0, inventory.cap - was) : was)
+        if (n <= 0) continue
+        inventory.stock[g] = was + Math.sign(delta) * n
+        remaining -= n
+        if (remaining === 0) break
+      }
+      const moved = Math.sign(delta) * (Math.abs(delta) - remaining)
+      if (moved !== 0) { applied[g] = moved; events.push({ kind: "goods", good: g, delta: moved }) }
     }
   })
-  return events
+  return { events, applied }
 }
 
 /**
@@ -835,7 +853,18 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const whole = vitality >= THRIVING_VITALITY
   const hungry = input.hungry ?? false
   const purse: Purse = { left: Math.max(0, input.purse ?? Number.POSITIVE_INFINITY), spent: 0 }
-  if (input.goods) events.push(...exchange(town, input.goods))
+  const legacy = exchange(town, input.goods ?? {})
+  events.push(...legacy.events)
+  const deliveries: Array<{ id: string; amount: number }> = []
+  const seenDeliveries = new Set<string>()
+  for (const delivery of input.deliveries ?? []) {
+    if (!delivery.id || seenDeliveries.has(delivery.id) || !goodIds.includes(delivery.good) ||
+        !Number.isSafeInteger(delivery.amount) || delivery.amount < 1 || delivery.amount > 1_000) throw new Error("Invalid shipment")
+    seenDeliveries.add(delivery.id)
+    const arrived = exchange(town, { [delivery.good]: delivery.amount })
+    const amount = arrived.applied[delivery.good] ?? 0
+    if (amount > 0) { deliveries.push({ id: delivery.id, amount }); events.push(...arrived.events) }
+  }
   const start = summarize(town.snapshot())
 
   // Fed again after a fall: the works reopen, relief arrives (once), and the official rebuilds with
@@ -964,6 +993,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const done = growth >= minutesFor(input.points) - 1e-9 && !townHallRaising(snapshot) && after.hall >= tier.hall && !rebuilding()
   const wish = createMayor({ rules: fed, homesCap: cap, build: false, watches }).upgradeWish(read(snapshot))
   return {
+    goodsApplied: legacy.applied,
+    deliveries,
     save: fileOf(town, name, input.savedAt ?? 0, development),
     tier: tier.index,
     name,

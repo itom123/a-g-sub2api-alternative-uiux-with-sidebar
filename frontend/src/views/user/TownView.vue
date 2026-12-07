@@ -116,7 +116,7 @@
         <!-- The whole town's figures and the customer's own hand with the neighbours (owner, 7 December: interaction and
              the town's figures, in the period's terms). -->
         <div class="ag-town-row">
-          <TownLedger :ledger="ledger" :policy="policyLine" :locale="locale" />
+          <TownLedger :ledger="ledger" :policy="policyLine" :locale="locale" :settled-at="town.settledAt" />
           <TownDealings ref="dealingsPanel" @changed="refresh()" />
         </div>
 
@@ -197,7 +197,7 @@ const inspection = ref<TownInspection | null>(null)
 const ledger = ref<TownLedgerFigures | null>(null)
 const policyLine = ref<TownPolicyLine | null>(null)
 const dealingsPanel = ref<InstanceType<typeof TownDealings> | null>(null)
-/** The ledger is counted from the town as it lives on: read again every few seconds while the page is in view. */
+/** The viewer reads the last server save; refreshing a figure never treats local animation as stock. */
 const LEDGER_EVERY = 5
 let ledgerAge = 0
 const hidden = ref(typeof document !== 'undefined' ? document.hidden : false)

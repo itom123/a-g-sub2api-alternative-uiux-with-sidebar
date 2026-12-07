@@ -1,0 +1,356 @@
+package town
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"sort"
+	"strconv"
+	"time"
+)
+
+// The mutex covers short DB commits only, never Node execution. A consistent lock order protects
+// escrow, fund caps, pair quotas and relation changes, including when several gateways run.
+const townSettlementLock int64 = 0x4147544f574e
+
+var requestKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
+var ErrTownChanged = errors.New("town changed during engine execution; retry from its current save")
+
+// All policy/state reads in a settlement use its own connection and fixed time. Acquiring another
+// pool connection while every other transaction waits for the mutex would deadlock a small pool.
+func (s *Service) transactionView(tx *sql.Tx) *Service {
+	at := s.now()
+	return &Service{cfg: s.cfg, store: Store{DB: s.store.DB, txReader: tx}, ladder: s.ladder, now: func() time.Time { return at }}
+}
+
+type Delivery struct {
+	ID     string `json:"id"`
+	Good   string `json:"good"`
+	Amount int    `json:"amount"`
+}
+
+type DeliveryReceipt struct {
+	ID     string `json:"id"`
+	Amount int    `json:"amount"`
+}
+
+type transferReply struct {
+	OK     bool            `json:"ok"`
+	Data   json.RawMessage `json:"data,omitempty"`
+	Reason string          `json:"reason,omitempty"`
+	Next   *time.Time      `json:"next,omitempty"`
+}
+
+func settlementLock(ctx context.Context, tx *sql.Tx) error {
+	_, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, townSettlementLock)
+	return err
+}
+
+// request performs and receipts one command in the same transaction. A refused command is rolled
+// back to its savepoint before its refusal receipt is stored; a failed DB operation stores nothing.
+// Retrying the same key/payload returns the original result. Reusing it for another command is refused.
+func (s Store) transferRequest(ctx context.Context, userID int64, key string, payload any,
+	operation func(*sql.Tx) (any, string, error)) (json.RawMessage, error) {
+	if !requestKeyPattern.MatchString(key) {
+		return nil, refuse("requestKey")
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(body)
+	hash := hex.EncodeToString(sum[:])
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := settlementLock(ctx, tx); err != nil {
+		return nil, err
+	}
+	var previousHash string
+	var response []byte
+	err = tx.QueryRowContext(ctx, `SELECT request_hash, response FROM town_transfer_requests WHERE user_id=$1 AND request_key=$2`, userID, key).Scan(&previousHash, &response)
+	if err == nil {
+		if previousHash != hash {
+			return nil, refuse("requestMismatch")
+		}
+		var reply transferReply
+		if err := json.Unmarshal(response, &reply); err != nil {
+			return nil, err
+		}
+		if !reply.OK {
+			return nil, &DealingError{Reason: reply.Reason, Next: reply.Next}
+		}
+		return reply.Data, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `SAVEPOINT command`); err != nil {
+		return nil, err
+	}
+	result, transferID, operationErr := operation(tx)
+	reply := transferReply{OK: operationErr == nil}
+	if operationErr != nil {
+		var refused *DealingError
+		if !errors.As(operationErr, &refused) {
+			return nil, operationErr
+		}
+		if command, ok := payload.(transferCommand); ok && !command.Chosen {
+			// An official may try later when a quota opens or production supplies the stock.
+			// Successful system commands still have durable exactly-once receipts.
+			return nil, operationErr
+		}
+		if _, err := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT command`); err != nil {
+			return nil, err
+		}
+		reply.Reason, reply.Next, transferID = refused.Reason, refused.Next, ""
+	} else {
+		reply.Data, err = json.Marshal(result)
+		if err != nil {
+			return nil, err
+		}
+	}
+	response, err = json.Marshal(reply)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO town_transfer_requests (user_id,request_key,request_hash,transfer_id,response)
+		VALUES ($1,$2,$3,NULLIF($4,''),$5)`, userID, key, hash, transferID, response); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return reply.Data, operationErr
+}
+
+type lockedTown struct {
+	UserID    int64
+	PublicID  string
+	Name      string
+	Condition string
+	KeptHomes float64
+	Version   int64
+	SaveGz    []byte
+	Summary   json.RawMessage
+	Pending   map[string]int
+}
+
+func lockTransferTowns(ctx context.Context, tx *sql.Tx, ids ...int64) (map[int64]*lockedTown, error) {
+	ids = append([]int64(nil), ids...)
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	towns := map[int64]*lockedTown{}
+	for _, id := range ids {
+		if towns[id] != nil {
+			continue
+		}
+		t := &lockedTown{UserID: id}
+		var pending []byte
+		err := tx.QueryRowContext(ctx, `SELECT t.public_id::text,t.name,t.condition,t.kept_homes,t.version,t.save_gz,t.summary,t.pending_goods
+			FROM towns t JOIN users u ON u.id=t.user_id
+			WHERE t.user_id=$1 AND u.deleted_at IS NULL AND u.role<>'admin' AND t.save_gz IS NOT NULL
+			FOR UPDATE OF t,u`, id).Scan(&t.PublicID, &t.Name, &t.Condition, &t.KeptHomes, &t.Version, &t.SaveGz, &t.Summary, &pending)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, refuse("notFounded")
+		}
+		if err != nil {
+			return nil, err
+		}
+		t.Pending = map[string]int{}
+		if err := json.Unmarshal(pending, &t.Pending); err != nil {
+			return nil, err
+		}
+		towns[id] = t
+	}
+	return towns, nil
+}
+
+func reserveTown(ctx context.Context, tx *sql.Tx, t *lockedTown, goods map[string]int) error {
+	var summary Summary
+	if err := json.Unmarshal(t.Summary, &summary); err != nil {
+		return err
+	}
+	for good, amount := range goods {
+		if available(summary.Stock, t.Pending, good) < amount {
+			return refuse("noGoods")
+		}
+	}
+	save, summaryJSON, err := reserveSavedGoods(t.SaveGz, t.Summary, goods)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE towns SET save_gz=$2,summary=$3,version=version+1,caught_up=FALSE,updated_at=NOW() WHERE user_id=$1`, t.UserID, save, summaryJSON); err != nil {
+		return err
+	}
+	t.SaveGz, t.Summary = save, summaryJSON
+	t.Version++
+	return nil
+}
+
+func claimTransferTurn(ctx context.Context, tx *sql.Tx, from, to int64, kind string, now time.Time) error {
+	var previous time.Time
+	err := tx.QueryRowContext(ctx, `SELECT at FROM town_region_links WHERE from_user=$1 AND to_user=$2 AND kind=$3 FOR UPDATE`, from, to, kind).Scan(&previous)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if !previous.IsZero() && now.Before(previous.Add(interactEvery)) {
+		next := previous.Add(interactEvery)
+		return &DealingError{Reason: "waiting", Next: &next}
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO town_region_links(from_user,to_user,kind,at) VALUES($1,$2,$3,$4)
+		ON CONFLICT(from_user,to_user,kind) DO UPDATE SET at=EXCLUDED.at`, from, to, kind, now)
+	return err
+}
+
+func enqueueDelivery(ctx context.Context, tx *sql.Tx, id string, userID int64, good string, amount int, now time.Time) error {
+	if !isGood(good) || amount < 1 || amount > 1000 {
+		return errors.New("invalid reserved shipment")
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO town_transfer_deliveries(transfer_id,user_id,good,amount,created_at,next_attempt_at)
+		VALUES($1,$2,$3,$4,$5,$5)`, id, userID, good, amount, now)
+	return err
+}
+
+// PendingDeliveries is a bounded outbox read. New shipments after this read remain queued, while a
+// new reservation changes the town version and invalidates an engine computation already underway.
+func (s Store) PendingDeliveries(ctx context.Context, userID int64, now time.Time) ([]Delivery, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,good,amount-delivered FROM town_transfer_deliveries
+		WHERE user_id=$1 AND delivered<amount AND next_attempt_at<=$2 ORDER BY id LIMIT 100`, userID, now)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []Delivery{}
+	for rows.Next() {
+		var d Delivery
+		var id int64
+		if err := rows.Scan(&id, &d.Good, &d.Amount); err != nil {
+			return nil, err
+		}
+		d.ID = strconv.FormatInt(id, 10)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// confirmDeliveries runs in the SAME transaction as the recipient's new world. A partial/full
+// warehouse keeps its undelivered remainder and backs off; a stale/crashed engine confirms nothing.
+func confirmDeliveries(ctx context.Context, tx *sql.Tx, userID int64, sent []Delivery, receipts []DeliveryReceipt, now time.Time) error {
+	requested := map[string]Delivery{}
+	for _, d := range sent {
+		if _, duplicate := requested[d.ID]; duplicate {
+			return errors.New("duplicate outgoing delivery id")
+		}
+		requested[d.ID] = d
+	}
+	confirmed := map[string]int{}
+	for _, r := range receipts {
+		d, ok := requested[r.ID]
+		if _, duplicate := confirmed[r.ID]; !ok || duplicate || r.Amount < 1 || r.Amount > d.Amount {
+			return errors.New("invalid engine delivery receipt")
+		}
+		confirmed[r.ID] = r.Amount
+	}
+	for _, d := range sent {
+		amount := confirmed[d.ID]
+		res, err := tx.ExecContext(ctx, `UPDATE town_transfer_deliveries SET delivered=delivered+$3,
+			delivered_at=CASE WHEN delivered+$3=amount THEN $4::timestamptz ELSE NULL END,
+			next_attempt_at=CASE WHEN delivered+$3=amount THEN $4::timestamptz ELSE $4::timestamptz+INTERVAL '5 minutes' END
+			WHERE id=$1::bigint AND user_id=$2 AND good=$5 AND amount-delivered=$6`, d.ID, userID, amount, now, d.Good, d.Amount)
+		if err != nil {
+			return err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return ErrTownChanged
+		}
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE town_transfers t SET state=CASE WHEN state='dispatched' THEN 'confirmed' ELSE state END,
+		confirmed_at=$1,updated_at=$1 WHERE confirmed_at IS NULL AND state<>'reserved'
+		AND EXISTS(SELECT 1 FROM town_transfer_deliveries d WHERE d.transfer_id=t.id)
+		AND NOT EXISTS(SELECT 1 FROM town_transfer_deliveries d WHERE d.transfer_id=t.id AND d.delivered<d.amount)`, now)
+	return err
+}
+
+func (s Store) expireTransfers(ctx context.Context, now time.Time) error {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := settlementLock(ctx, tx); err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT id,from_user,give_good,give_amount FROM town_transfers
+		WHERE state='reserved' AND expires_at<=$1 ORDER BY id FOR UPDATE LIMIT 100`, now)
+	if err != nil {
+		return err
+	}
+	type refund struct {
+		id     string
+		user   sql.NullInt64
+		good   string
+		amount int
+	}
+	refunds := []refund{}
+	for rows.Next() {
+		var r refund
+		if err := rows.Scan(&r.id, &r.user, &r.good, &r.amount); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		refunds = append(refunds, r)
+	}
+	err = rows.Err()
+	_ = rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, r := range refunds {
+		if r.user.Valid {
+			if err := enqueueDelivery(ctx, tx, r.id, r.user.Int64, r.good, r.amount, now); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE town_transfers SET state='expired',updated_at=$2 WHERE id=$1`, r.id, now); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func systemRequestKey(kind string, from, to int64, now time.Time) string {
+	hash := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%d:%s", kind, from, to, now.In(shanghai).Format("2006-01-02"))))
+	return "official_" + hex.EncodeToString(hash[:20])
+}
+
+// Only this customer's incoming quantities are exposed; delivery row IDs and peer inventories
+// stay private. Ready-at backoff distinguishes goods waiting for capacity from a new dispatch.
+func (s Store) IncomingShipments(ctx context.Context, userID int64, now time.Time) ([]ShipmentView, error) {
+	rows, err := s.read().QueryContext(ctx, `SELECT good,SUM(amount-delivered),CASE WHEN next_attempt_at>$2 THEN 'storage' ELSE 'arriving' END
+		FROM town_transfer_deliveries WHERE user_id=$1 AND delivered<amount
+		GROUP BY good,CASE WHEN next_attempt_at>$2 THEN 'storage' ELSE 'arriving' END ORDER BY good,3`, userID, now)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []ShipmentView{}
+	for rows.Next() {
+		var x ShipmentView
+		if err := rows.Scan(&x.Good, &x.Amount, &x.State); err != nil {
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}

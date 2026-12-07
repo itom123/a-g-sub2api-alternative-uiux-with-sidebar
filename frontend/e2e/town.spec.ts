@@ -79,7 +79,9 @@ async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path 
     if (at === '/town/state') return route.fulfill(ok(scene.state))
     if (at === '/town/save') return route.fulfill({ contentType: 'application/json', body: '{"format":"inkline-town","version":1}' })
     if (at === '/town/region') return route.fulfill(ok(scene.region))
-    if (at.startsWith('/town/dealings')) return route.fulfill(ok(dealings))
+    if (at.startsWith('/town/dealings')) return route.fulfill(ok({ ...dealings, inTransit: [
+      { good: 'fish', amount: 10, state: 'arriving' }, { good: 'wool', amount: 5, state: 'storage' },
+    ] }))
     if (at === '/town/picture') {
       if (request.method() === 'PUT') {
         calls.pictures++
@@ -291,6 +293,9 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('town-policy')).toContainText('多种经营')
     await expect(page.getByTestId('town-deal-neighbour')).toHaveCount(2)
     await expect(page.getByTestId('town-offer')).toHaveCount(2)
+    await expect(page.getByTestId('town-shipments')).toContainText('10 鲜鱼')
+    await expect(page.getByTestId('town-shipments')).toContainText('等待库位')
+    await expect(page.getByTestId('town-ledger-settled')).toContainText('不计入可用库存')
     await page.evaluate(() => (window as unknown as { __town: { inspect: (r: unknown) => void } }).__town.inspect({
       type: 'building', id: 665, kind: 'mill', sector: 2, level: 1, hall: false, status: 'starved', staff: { needed: 4, assigned: 3 },
       makes: { input: 'wheat', inputs: 2, output: 'flour', batch: 1, seconds: 4, progress: 0.45, made: 248 }, serves: null,

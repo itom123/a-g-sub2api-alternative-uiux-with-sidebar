@@ -99,6 +99,7 @@ export interface Town {
   summary?: TownSummary
   version: number
   updatedAt?: string
+  settledAt?: string
   picture: boolean
   journal: TownEvent[]
   /** Inkline Town's NOTICE, which every copy must carry. */
@@ -222,7 +223,7 @@ export interface TownGoodAmount { good: string; amount: number }
 export interface TownDealingAction { can: boolean; why?: TownDealingReason; next?: string }
 export type TownDealingReason =
   | 'notFounded' | 'notNeighbour' | 'notNeeded' | 'noFund' | 'full' | 'waiting' | 'noGoods' | 'theyLack'
-  | 'badGood' | 'badAmount' | 'sameGood' | 'noOffer' | 'expired' | 'settled'
+  | 'badGood' | 'badAmount' | 'sameGood' | 'noOffer' | 'expired' | 'settled' | 'requestKey' | 'requestMismatch'
 export interface TownDealingNeighbour {
   id: string
   name: string
@@ -250,6 +251,26 @@ export interface TownDealings {
   aidDays: [number, number]
   neighbours: TownDealingNeighbour[]
   offers: TownOffer[]
+  inTransit?: Array<{ good: string; amount: number; state: 'arriving' | 'storage' }>
+}
+
+// Retain an intent's key after an uncertain network response. A retry then receives the durable
+// result; a successful response or an explicit refusal ends that intent. Auth scopes keys server-side.
+const pendingTownCommands = new Map<string, string>()
+async function townCommand(path: string, body?: unknown): Promise<TownDealings> {
+  const intent = JSON.stringify([path, body ?? null])
+  const key = pendingTownCommands.get(intent) ?? crypto.randomUUID()
+  pendingTownCommands.set(intent, key)
+  try {
+    const { data } = await apiClient.post<TownDealings>(path, body, { headers: { 'Idempotency-Key': key } })
+    pendingTownCommands.delete(intent)
+    return data
+  } catch (error) {
+    const failure = error as { status?: number; response?: { status?: number } }
+    const status = failure?.status ?? failure?.response?.status
+    if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) pendingTownCommands.delete(intent)
+    throw error
+  }
 }
 
 export async function getDealings(): Promise<TownDealings> {
@@ -257,20 +278,16 @@ export async function getDealings(): Promise<TownDealings> {
   return data
 }
 export async function sendAid(to: string, days: number): Promise<TownDealings> {
-  const { data } = await apiClient.post<TownDealings>('/town/dealings/aid', { to, days })
-  return data
+  return townCommand('/town/dealings/aid', { to, days })
 }
 export async function sendGift(to: string, good: string, amount: number): Promise<TownDealings> {
-  const { data } = await apiClient.post<TownDealings>('/town/dealings/gift', { to, good, amount })
-  return data
+  return townCommand('/town/dealings/gift', { to, good, amount })
 }
 export async function offerBarter(to: string, give: TownGoodAmount, want: TownGoodAmount): Promise<TownDealings> {
-  const { data } = await apiClient.post<TownDealings>('/town/dealings/offers', { to, give, want })
-  return data
+  return townCommand('/town/dealings/offers', { to, give, want })
 }
 export async function answerOffer(id: string, answer: 'accept' | 'decline' | 'withdraw'): Promise<TownDealings> {
-  const { data } = await apiClient.post<TownDealings>(`/town/dealings/offers/${encodeURIComponent(id)}/${answer}`)
-  return data
+  return townCommand(`/town/dealings/offers/${encodeURIComponent(id)}/${answer}`)
 }
 
 export interface AdminTownEntry {

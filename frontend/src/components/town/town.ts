@@ -129,7 +129,7 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'termBegan': return t('town.journal.termBegan', { official: t(`town.tiers.${Math.max(0, Math.min(3, count(d.tier)))}.official`), phrase: temperWords(d.temperament, t, text(d.zh)).phrase })
     case 'barter': {
       const gave = (d.gave ?? {}) as Record<string, unknown>, got = (d.got ?? {}) as Record<string, unknown>
-      return t(d.chosen === true ? 'town.journal.barterChosen' : 'town.journal.barter', { with: text(d.with), gave: good(gave.good), gaveAmount: count(gave.amount), got: good(got.good), gotAmount: count(got.amount) })
+      return t(d.pending === true ? 'town.journal.barterDispatched' : d.chosen === true ? 'town.journal.barterChosen' : 'town.journal.barter', { with: text(d.with), gave: good(gave.good), gaveAmount: count(gave.amount), got: good(got.good), gotAmount: count(got.amount) })
     }
     // A barter offered between neighbours' customers (see TownDealings): made, received, declined or withdrawn.
     case 'offerMade':
@@ -140,7 +140,7 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'offerDeclined': return t('town.journal.offerDeclined', { with: text(d.with) })
     case 'offerWithdrawn': return t('town.journal.offerWithdrawn', { with: text(d.with) })
     case 'reliefSent': return t('town.journal.reliefSent', { to: text(d.to), good: good(d.good), amount: count(d.amount) })
-    case 'reliefReceived': return t('town.journal.reliefReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
+    case 'reliefReceived': return t(d.pending === true ? 'town.journal.goodsDispatched' : 'town.journal.reliefReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
     case 'relationChanged': return t('town.journal.relationChanged', { with: text(d.with), level: t(`town.relation.levels.${text(d.level) || 'distant'}`), reason: t(`town.relation.reasons.${text(d.reason) || 'barter'}`) })
     case 'shrank':
       return count(d.buildings) > 0
@@ -155,7 +155,7 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'aidSent': return t(d.chosen === true ? 'town.journal.aidSentChosen' : 'town.journal.aidSent', { to: text(d.to), days: daysText(count(d.days)) })
     case 'aidReceived': return t('town.journal.aidReceived', { from: text(d.from), days: daysText(count(d.days)) })
     case 'tradeSent': return t(d.chosen === true ? 'town.journal.tradeSentChosen' : 'town.journal.tradeSent', { to: text(d.to), good: good(d.good), amount: count(d.amount) })
-    case 'tradeReceived': return t('town.journal.tradeReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
+    case 'tradeReceived': return t(d.pending === true ? 'town.journal.goodsDispatched' : 'town.journal.tradeReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
     default: return null
   }
 }
@@ -515,7 +515,7 @@ export function spiritWord(spirit: number): 'high' | 'steady' | 'low' | 'slack' 
 export function dealingWhy(error: unknown, t: Translate, when: (at: string) => string): string {
   const e = (error ?? {}) as { reason?: unknown; metadata?: Record<string, unknown> }
   const reason = typeof e.reason === 'string' ? e.reason : ''
-  const known = ['notFounded', 'notNeighbour', 'notNeeded', 'noFund', 'full', 'waiting', 'noGoods', 'theyLack', 'badGood', 'badAmount', 'sameGood', 'noOffer', 'expired', 'settled']
+  const known = ['notFounded', 'notNeighbour', 'notNeeded', 'noFund', 'full', 'waiting', 'noGoods', 'theyLack', 'badGood', 'badAmount', 'sameGood', 'noOffer', 'expired', 'settled', 'requestKey', 'requestMismatch']
   if (reason === 'waiting' && typeof e.metadata?.next === 'string') return t('town.dealings.why.waitingUntil', { when: when(e.metadata.next) })
   return t(`town.dealings.why.${known.includes(reason) ? reason : 'unknown'}`)
 }

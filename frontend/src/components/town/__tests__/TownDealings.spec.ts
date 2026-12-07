@@ -20,6 +20,19 @@ beforeEach(() => {
 })
 
 describe('TownDealings', () => {
+  it('distinguishes incoming goods from those awaiting storage without exposing delivery or account IDs', async () => {
+    api.getDealings.mockResolvedValue({ ...structuredClone(dealings), inTransit: [
+      { good: 'fish', amount: 10, state: 'arriving' }, { good: 'wool', amount: 5, state: 'storage' },
+    ] })
+    const wrapper = render()
+    await flushPromises()
+    const shipments = wrapper.get('[data-testid="town-shipments"]').text()
+    expect(shipments).toContain('鲜鱼')
+    expect(shipments).toContain('10')
+    expect(shipments).toContain('羊毛')
+    expect(shipments).toContain('等待')
+    expect(shipments).not.toMatch(/user|delivery_id|@/)
+  })
   it('lists neighbours by town name only, with what they lack and spare and the fund in 工分', async () => {
     const wrapper = render()
     await flushPromises()

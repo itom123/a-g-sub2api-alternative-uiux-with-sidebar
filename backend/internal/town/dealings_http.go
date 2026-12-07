@@ -18,6 +18,15 @@ func (h *Handler) registerDealings(g *gin.RouterGroup) {
 	g.POST("/dealings/offers/:id/:answer", h.Answer)
 }
 
+func dealingsRequestKey(c *gin.Context) (string, bool) {
+	key := c.GetHeader("Idempotency-Key")
+	if !requestKeyPattern.MatchString(key) {
+		response.BadRequest(c, "a 16-64 character Idempotency-Key is required")
+		return "", false
+	}
+	return key, true
+}
+
 // dealingFailed answers a dealing that did not happen: 409 with the rule's reason (and when it opens
 // again) for one the rules refuse, 500 otherwise.
 func dealingFailed(c *gin.Context, err error) {
@@ -69,7 +78,11 @@ func (h *Handler) Aid(c *gin.Context) {
 	if body.Days == 0 {
 		body.Days = aidLeast
 	}
-	if err := h.svc.SendAid(c.Request.Context(), id, body.To, body.Days); err != nil {
+	key, ok := dealingsRequestKey(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.SendAid(c.Request.Context(), id, body.To, body.Days, key); err != nil {
 		dealingFailed(c, err)
 		return
 	}
@@ -91,7 +104,11 @@ func (h *Handler) Gift(c *gin.Context) {
 		response.BadRequest(c, "to, good and amount are required")
 		return
 	}
-	if err := h.svc.SendGift(c.Request.Context(), id, body.To, GoodAmount{Good: body.Good, Amount: body.Amount}); err != nil {
+	key, ok := dealingsRequestKey(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.SendGift(c.Request.Context(), id, body.To, GoodAmount{Good: body.Good, Amount: body.Amount}, key); err != nil {
 		dealingFailed(c, err)
 		return
 	}
@@ -113,7 +130,11 @@ func (h *Handler) Offer(c *gin.Context) {
 		response.BadRequest(c, "to, give and want are required")
 		return
 	}
-	if _, err := h.svc.OfferBarter(c.Request.Context(), id, body.To, body.Give, body.Want); err != nil {
+	key, ok := dealingsRequestKey(c)
+	if !ok {
+		return
+	}
+	if _, err := h.svc.OfferBarter(c.Request.Context(), id, body.To, body.Give, body.Want, key); err != nil {
 		dealingFailed(c, err)
 		return
 	}
@@ -126,7 +147,11 @@ func (h *Handler) Answer(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.svc.AnswerOffer(c.Request.Context(), id, c.Param("id"), c.Param("answer")); err != nil {
+	key, ok := dealingsRequestKey(c)
+	if !ok {
+		return
+	}
+	if err := h.svc.AnswerOffer(c.Request.Context(), id, c.Param("id"), c.Param("answer"), key); err != nil {
 		dealingFailed(c, err)
 		return
 	}
