@@ -104,7 +104,7 @@
       <!-- Map furniture sits in the margins, so it never covers a town: north and today's sky above the field, the scale
            (one grid square, in cells) under it beside the zoom. -->
       <div class="ag-map-north" aria-hidden="true">
-        <svg width="11" height="15" viewBox="0 0 11 15"><path d="M5.5 1 10 10H1z" /><path d="M5.5 10v4" /></svg>
+        <svg class="ag-map-north-mark" width="11" height="15" viewBox="0 0 11 15"><path d="M5.5 1 10 10H1z" /><path d="M5.5 10v4" /></svg>
         <span>{{ t('town.region.north') }}</span>
       </div>
       <p v-if="weatherText" class="ag-map-weather" data-testid="town-region-weather">{{ weatherText }}</p>

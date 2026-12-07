@@ -58,12 +58,14 @@ async function expectReadable(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} admin dashboard: 200M tick labels fit their linked gutter, through a resize`, async ({ page }) => {
+  test(`${theme} admin dashboard: 200M tick labels fit their linked gutter, through a resize`, async ({ page }, info) => {
     await prepare(page, theme, true, 'admin', 'zh')
     await page.route('**/api/v1/admin/dashboard/snapshot-v2**', (route) => route.fulfill(ok({ ...(fixtureResponse('/admin/dashboard/snapshot-v2') as object), trend: bigTrend, granularity: 'hour' })))
     await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
     const report = await expectReadable(page)
-    expect(report.axes.some((axis) => axis.need > 56), 'the figures need more than the old 56px gutter').toBe(true)
+    // On a wide chart these figures print in full (200.00M) and need more than the old fixed 56px; a phone's compact axes
+    // print 200M, which fits either way.
+    if (info.project.name === 'desktop') expect(report.axes.some((axis) => axis.need > 56), 'the figures need more than the old 56px gutter').toBe(true)
     const size = page.viewportSize()!
     await page.setViewportSize({ width: Math.max(360, Math.round(size.width * 0.7)), height: size.height })
     await expectReadable(page)
