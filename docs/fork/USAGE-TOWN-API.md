@@ -119,7 +119,7 @@ decision.
 - A town keeping S homes eats u·S^1.5 points a day, so twice the homes eat 2.8 times as much.
 - The legacy reference reward of about 19.86 points feeds a 200-home city for 10 days, and an 18-home town for a year.
 - Points fill the granary, which holds at most 120 days of the earned town's upkeep.
-- Weekly use, even light, keeps any town fed. A light visit once a month keeps about 48 homes;
+- Regular reference use keeps a developed town fed. A tiny visit once a month keeps about 48 homes;
   a bigger town shrinks to that.
 - A day the granary cannot pay costs homes. With nothing coming in:
 

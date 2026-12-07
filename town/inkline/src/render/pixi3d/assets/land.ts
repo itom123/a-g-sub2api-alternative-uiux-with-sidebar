@@ -21,7 +21,7 @@ const leaves = () => {
 /** AG change: willows (柳) and bamboo (竹) join Inkline's firs, broadleaves and poplars (白杨). */
 export type TreeType = "fir" | "broadleaf" | "poplar" | "willow" | "bamboo"
 export function makeTree(type: TreeType, grown: number, id: string, options?: { x: number; y: number; segments?: number }) {
-  return renewalTree(type, grown, id)
+  return renewalTree(type, grown, id, hash(options?.x ?? 0, options?.y ?? 0))
 }
 const stoneColors = { top: 0xeeefe8, left: 0xdcded4, right: 0xc1c7b9 }
 const oreColors = { top: 0xa9aebb, left: 0x8d93a3, right: 0x737a8c }

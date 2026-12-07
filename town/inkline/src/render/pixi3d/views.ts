@@ -15,7 +15,7 @@ import { kinds, home, GROWN, ROCK_AMOUNT, type KindId } from "../../game/content
 import { U, type Point } from "../../game/world/iso.ts"
 import { vertex3 } from "./assets/space.ts"
 import { Drawing, type Vertex } from "./assets/primitives.ts"
-import { makeSails, makeFlag, buildingSmokeOrigin, buildingDimensions } from "./assets/buildings.ts"
+import { makeSails, makeFlag, buildingDimensions } from "./assets/buildings.ts"
 import { makeMarker, makeUpgradeMarker } from "./assets/construction.ts"
 import { makeRuin } from "./assets/town-props.ts"
 import { StructureEffects } from "./structure-effects.ts"
@@ -26,8 +26,8 @@ import { makeTree, makeRock, makeField, hash } from "./assets/land.ts"
 import { ModelHandle } from "./pool.ts"
 import { buildingAsset, buildingHeight, buildingTop, homeAsset, homeKey, doorKey, noDoors, quantizeBuild, plateAsset, scaffoldAsset, treeVariant } from "./models.ts"
 import type { GameScene, SceneNode } from "./scene.ts"
-import { townHints } from "./assets/period.ts"
-import { renewalHomeHeight } from "./assets/renewal.ts"
+import { townHints, seasonHint } from "./assets/period.ts"
+import { renewalHomeHeight, renewalSmokeOrigin } from "./assets/renewal.ts"
 
 /** Winter's cold light complements the roof snow shader. */
 const FROST = 0xe4ecf6
@@ -189,7 +189,7 @@ export class BuildingView extends WorldView {
       this.motion.root.position.set(...vertex3([kind.half * U + 3 * U, 0, H - 6]))
       this.motion.root.rotation.x = this.wave
     }
-    const origin = buildingSmokeOrigin(this.kindId, doors)
+    const origin = renewalSmokeOrigin(this.kindId)
     const smoking=look.working&&origin!==null&&look.build>=1&&!look.burning
     if(smoking&&!this.smoke){
       this.smoke=new SmokePlume()
@@ -288,7 +288,7 @@ export class TreeView extends WorldView {
   update(growth: number, emphasis: Emphasis) {
     const stage = growth >= GROWN.tree ? 1 : growth >= GROWN.tree / 2 ? 0.6 : 0.3,
       v = this.variant
-    this.body.use(`tree/${v.id}/${stage}`, () => makeTree(v.type, stage, "tree", { ...v.seed, segments: 32 }))
+    this.body.use(`tree/${v.id}/${stage}/${seasonHint.month}`, () => makeTree(v.type, stage, "tree", { ...v.seed, segments: 32 }))
     this.emphasis(emphasis)
   }
 }

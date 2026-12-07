@@ -261,7 +261,7 @@ Weather, officials and neighbours (night of 2026-12-05):
 Points and the dark theme (evening of 2026-12-05):
 
 - **Engine.** 15 tests pass. New ones:
-  - any use earns points, with diminishing returns;
+  - any use earns points, with linear volume rewards in v8;
   - a cheap model's flood and a dear model's few earn within 20% of each other;
   - spreading use over days counts for more;
   - weekly use keeps a town whole as it grows;

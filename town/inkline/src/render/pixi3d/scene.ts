@@ -85,6 +85,10 @@ export class GameScene {
   frost = false
   /** AG's watch-only viewer supplies a pausable clock; standalone Inkline uses wall time. */
   animationTime: number | null = null
+  presentationPaused = false
+  private frameDirty = true
+  private lastFrameView = ""
+  invalidate() { this.frameDirty = true }
   private overlayKey = ""
   private overlay: BuiltAsset | null = null
   private landKey: string | null = null
@@ -356,8 +360,14 @@ export class GameScene {
       this.previous = now
       this.frameMS = this.frameMS * 0.95 + Math.min(delta, 250) * 0.05
       onTick({ deltaMS: delta })
-      this.render(now)
-      this.frames++
+      const view = this.view()
+      const frameView = `${view.x}/${view.y}/${view.zoom}/${view.heading}/${view.elevation}/${this.width}/${this.height}/${this.generation}`
+      if (!this.presentationPaused || this.frameDirty || frameView !== this.lastFrameView) {
+        this.render(now)
+        this.frameDirty = false
+        this.lastFrameView = frameView
+        this.frames++
+      }
       this.frame = requestAnimationFrame(loop)
     }
     this.frame = requestAnimationFrame(loop)

@@ -42,7 +42,7 @@
               <EmptyState shape="plot" :title="town.ready ? t('town.page.drawing') : t('town.page.founding')" />
             </div>
             <footer class="ag-town-stage-foot">
-              <p class="ag-town-note">{{ t('town.renewal.era') }} ? {{ t('town.renewal.title') }}</p>
+              <p class="ag-town-note">{{ t('town.renewal.era') }} · {{ t('town.renewal.title') }}</p>
               <dl v-if="town.summary" class="ag-town-stats" data-testid="town-stats">
                 <div v-for="stat in stats" :key="stat.key" :data-stat="stat.key"><dt>{{ stat.label }}</dt><dd>{{ stat.value }}</dd></div>
               </dl>
@@ -52,7 +52,7 @@
                 <span>{{ weatherLine }}</span>
                 <span v-for="spell in spells" :key="spell" class="ag-town-spell" data-tone="warn"><Icon name="exclamationTriangle" size="sm" aria-hidden="true" />{{ t(`town.weather.spells.${spell}`) }}</span>
               </p>
-              <p class="ag-town-note" data-testid="town-weather-impact">{{ t('town.renewal.weather') }} <template v-if="town.growth">{{ t('town.renewal.protection', { percent: Math.round(town.growth.protection * 100) }) }}</template></p>
+              <p class="ag-town-note" data-testid="town-weather-impact">{{ t('town.renewal.weather') }} {{ weatherEffect }} <template v-if="town.growth">{{ t('town.renewal.protection', { percent: Math.round(town.growth.protection * 100) }) }}</template></p>
               <p class="ag-town-note">
                 {{ t('town.page.watchOnly', { official: officialLabel }) }}<template v-if="town.updatedAt"> · {{ t('town.page.updatedAt', { time: when(town.updatedAt) }) }}</template>
               </p>
@@ -204,6 +204,12 @@ const weatherLine = computed(() => {
   if (!w) return ''
   const sky = (value: string) => t(`town.weather.skies.${value}`)
   return t('town.weather.line', { today: sky(w.today.sky), tomorrow: sky(w.tomorrow.sky) })
+})
+const weatherEffect = computed(() => {
+  const day = town.value?.weather?.today
+  if (!day) return ''
+  const effect = day.spell || (['clear', 'cloudy', 'rain', 'downpour', 'gale', 'snow', 'frost', 'heat'].includes(day.sky) ? day.sky : 'clear')
+  return t(`town.renewal.effects.${effect}`)
 })
 const spells = computed(() => {
   const w = town.value?.weather

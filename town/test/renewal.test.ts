@@ -11,7 +11,8 @@ import { homesFor, minutesFor } from "../src/tiers.ts"
 import { weatherPatches } from "../src/weather.ts"
 import { goodIds, kinds } from "../inkline/src/game/content/index.ts"
 import { renewalBuilding, renewalHome, renewalField, renewalRock, renewalTree, renewalPerson } from "../inkline/src/render/pixi3d/assets/renewal.ts"
-import { buildingAsset, homeAsset } from "../inkline/src/render/pixi3d/models.ts"
+import { buildingAsset, homeAsset, constructionAsset } from "../inkline/src/render/pixi3d/models.ts"
+import { makeParkProp, makeRuin } from "../inkline/src/render/pixi3d/assets/town-props.ts"
 
 const use = (n:number):DayUse => ({requests:n*100,cny:n*15,inputTokens:n*5e6,outputTokens:0,cacheWriteTokens:0,cacheReadTokens:0})
 test("heavy work earns proportionate credit and meaningfully larger construction allocations",()=>{
@@ -46,6 +47,9 @@ test("every asset family has finite original geometry and its saved-world dispat
  assets.push(renewalRock(false,0),renewalRock(true,1))
  assets.push(renewalPerson("worker","Worker",carrierDress(.2),{kind:"cart",good:"wood",count:4},cartLook(.2),1))
  for(const good of goodIds)assets.push(makeGoods(good),makeCrate(good))
+ for(const prop of ["lamp","statue","fountain"] as const)assets.push(makeParkProp(prop))
+ for(const cause of ["burnt","collapsed","derelict"] as const)assets.push(makeRuin(2,cause))
+ for(const build of [.1,.4,.7])assets.push(constructionAsset(2,10,40,build,.5))
  for(const a of assets){
   assert.ok(a.faces.length+a.strokes.length>0,a.id)
   for(const shape of [...a.faces,...a.strokes])for(const p of shape.points)for(const v of p)assert.ok(Number.isFinite(v),a.id)

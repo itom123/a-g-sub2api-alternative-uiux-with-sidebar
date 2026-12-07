@@ -59,6 +59,7 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	input_tokens INT NOT NULL DEFAULT 0, output_tokens INT NOT NULL DEFAULT 0, cache_creation_tokens INT NOT NULL DEFAULT 0,
 	cache_read_tokens INT NOT NULL DEFAULT 0, actual_cost DECIMAL(20,10) NOT NULL DEFAULT 0);
 INSERT INTO users (id, balance, total_recharged) VALUES (1, 15, 60), (2, 0, 0), (3, 0, 0), (4, 1, 10);
+INSERT INTO users (id, role, email) VALUES (5, 'admin', 'admin@example.test');
 INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.NoError(t, err)
 	migration, err := os.ReadFile(filepath.Join("..", "..", "migrations", "903_fork_usage_town.sql"))
@@ -184,7 +185,7 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.Equal(t, today+1, one.Weather.Tomorrow.Day)
 	require.Contains(t, svc.ladder.Weather.Skies, one.Weather.Today.Sky)
 	require.NotNil(t, one.Official)
-	official, _ := svc.ladder.Official(svc.SeedOf(1), 0, today)
+	official, _ := svc.ladder.Official(svc.SeedOf(1), one.Tier.Index, today)
 	require.Equal(t, official.ID, one.Official.Temperament)
 	require.NotEmpty(t, one.Official.ZH)
 	require.Less(t, one.Official.Since, one.Official.Until)
@@ -459,8 +460,9 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
 	var who int64 = 1
-	h := NewHandler(svc, func(*gin.Context) (int64, bool) { return who, true })
+	h := NewHandler(svc, func(*gin.Context) (int64, bool) { return who, true }, func(*gin.Context) bool { return who == 5 })
 	h.Register(r.Group("/api/v1/town"))
+	h.RegisterAdmin(r.Group("/api/v1/admin/town"))
 	get := func(path string, header http.Header) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodGet, path, nil)
 		for k, v := range header {
@@ -509,4 +511,26 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.Equal(t, http.StatusOK, get("/api/v1/town/picture", nil).Code)
 	who = 2
 	require.Equal(t, http.StatusNotFound, get("/api/v1/town/picture", nil).Code, "another customer's picture is never served")
+	require.Equal(t, http.StatusForbidden, get("/api/v1/admin/town", nil).Code)
+	require.Equal(t, http.StatusForbidden, get("/api/v1/admin/town/1/save", nil).Code)
+	who = 5
+	require.Equal(t, http.StatusForbidden, get("/api/v1/town", nil).Code)
+	require.Equal(t, http.StatusForbidden, get("/api/v1/town/save", nil).Code)
+	require.Equal(t, http.StatusForbidden, put([]byte{0xff, 0xd8, 0xff, 0xe0}))
+	adminList := get("/api/v1/admin/town", nil)
+	require.Equal(t, http.StatusOK, adminList.Code, adminList.Body.String())
+	require.NotContains(t, adminList.Body.String(), `"userId":5`)
+	require.Contains(t, adminList.Body.String(), `"total":4`)
+	var beforeVersion, afterVersion int64
+	require.NoError(t, db.QueryRow(`SELECT version FROM towns WHERE user_id=1`).Scan(&beforeVersion))
+	require.Equal(t, http.StatusOK, get("/api/v1/admin/town/1", nil).Code)
+	inspection := get("/api/v1/admin/town/1/save", nil)
+	require.Equal(t, http.StatusOK, inspection.Code)
+	require.Equal(t, first.Body.Bytes(), inspection.Body.Bytes(), "administrator receives the selected customer's saved world")
+	require.NoError(t, db.QueryRow(`SELECT version FROM towns WHERE user_id=1`).Scan(&afterVersion))
+	require.Equal(t, beforeVersion, afterVersion, "inspection never modifies the town")
+	require.Equal(t, http.StatusNotFound, get("/api/v1/admin/town/5/save", nil).Code)
+	var adminTowns int
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM towns WHERE user_id=5`).Scan(&adminTowns))
+	require.Zero(t, adminTowns, "administrator navigation and oversight create no personal town")
 }

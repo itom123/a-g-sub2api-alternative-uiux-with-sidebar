@@ -2,14 +2,19 @@
 import { kinds, home, type GoodId, type KindId, type PropId, type Tier } from "../../../game/content/index.ts"
 import { U } from "../../../game/world/iso.ts"
 import type { PersonDress, Load, CartLook } from "../../art.ts"
-import { Drawing, palette, sides, type InkAsset, type Side, type Vertex } from "./primitives.ts"
+import { Drawing, mix, palette, sides, type InkAsset, type Side, type Vertex } from "./primitives.ts"
 import type { TreeType } from "./land.ts"
-import { townHints } from "./period.ts"
+import { townHints, seasonHint } from "./period.ts"
 
 const industry = new Set<KindId>(["smithy", "sawmill", "weaver", "carpenter", "bakery", "smokehouse"])
 const civic = new Set<KindId>(["townhall", "chapel", "hospital", "healer", "watchhouse", "market"])
 export const renewalBuildingHeight = (id:KindId,level=0) => civic.has(id) ? 24*Math.min(3,1+level+(id==="townhall"?Math.min(3,townHints.development):0)) : industry.has(id)?30:22
 export const renewalHomeHeight = (tier:Tier) => 20+(Math.min(4,tier+(townHints.development>=3?1:0))-1)*23
+export const renewalSmokeOrigin = (id:KindId):Vertex|null => {
+ if(!industry.has(id))return null
+ const a=kinds[id].half*U
+ return [-a*.73,-a*.73,renewalBuildingHeight(id)*.4+46+Math.min(3,townHints.development)*5]
+}
 const titles: Record<KindId,string> = {
  townhall:"生产队部 / Production team office",warehouse:"物资仓库 / Materials depot",lumberjack:"采伐站 / Timber station",forester:"育林站 / Tree nursery",
  quarry:"采石场 / Stone works",mine:"矿井 / Mine",fishery:"渔业站 / Fishery",sawmill:"锯木车间 / Sawmill",smithy:"机修车间 / Machine workshop",
@@ -146,14 +151,31 @@ export function renewalField(stage:0|1|2|3):InkAsset {
  return d.asset
 }
 
-export function renewalTree(type:TreeType,grown:number,id:string):InkAsset {
+export function renewalTree(type:TreeType,grown:number,id:string,variant=.5):InkAsset {
  const d=new Drawing(id,"村边林木 / Village trees","Angular canopy and a branching trunk, designed for the glyph world.")
- const h=18+grown*25,r=.12+grown*.18
+ const h=(18+grown*25)*(.9+variant*.2),r=.12+grown*.18
  d.asset.category="land";d.asset.footprint=1
  d.cylinder(0,0,.035,0,h*.7,palette.adobe,palette.adobe,.45,6)
- const green=type==="willow"?palette.willow:type==="fir"?palette.pine:type==="bamboo"?palette.bamboo:palette.poplar
+ const winter=[12,1,2].includes(seasonHint.month),autumn=seasonHint.month>=9&&seasonHint.month<=11
+ const evergreen=type==="fir"||type==="bamboo"
+ const green=autumn&&!evergreen?mix(palette.poplar,palette.wheat,.65):type==="willow"?palette.willow:type==="fir"?palette.pine:type==="bamboo"?palette.bamboo:palette.poplar
+ if(type==="bamboo"){
+  for(let stem=-1;stem<=1;stem++){
+   const x=stem*.07,H=h*(1-Math.abs(stem)*.15)
+   d.line([[x,0,0],[x+.04,0,H]],1.2,green)
+   for(let z=8;z<H;z+=7){d.line([[x-.025,0,z],[x+.035,0,z]],.6,palette.adobeShade);for(const side of [-1,1])d.line([[x,0,z],[x+side*.12,side*.04,z+3],[x+side*.08,side*.03,z+1]],.8,green)}
+  }
+  return d.asset
+ }
+ for(let k=0;k<5;k++){
+  const angle=k*Math.PI*.4+variant,spread=type==="poplar"?r*.55:r
+  const x=Math.cos(angle)*spread,y=Math.sin(angle)*spread,z=h*(.6+(k%2)*.12)
+  d.line([[0,0,h*.35],[x*.45,y*.45,z-5],[x,y,z]],.7,palette.adobeShade)
+  if(type==="willow")d.line([[x,y,z],[x*1.2,y*1.2,z-8],[x*1.15,y*1.15,z-17]],.8,winter?palette.adobeShade:green)
+ }
+ if(winter&&!evergreen)return d.asset
  for(let k=0;k<3;k++){
-  const z=h*.45+k*h*.16,spread=type==="poplar"?r*.6:type==="fir"?r*(1-k*.2):r
+  const z=h*.45+k*h*.16,spread=type==="poplar"?r*.6:type==="fir"?r*(1-k*.2):type==="willow"?r*1.2:r
   const points:Array<Vertex>=[[-spread,0,z],[0,-spread,z],[spread,0,z],[0,spread,z]]
   for(let i=0;i<4;i++)d.face([points[i]!,points[(i+1)%4]!,[0,0,z+h*.32]],green,.35)
  }

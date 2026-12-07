@@ -64,3 +64,40 @@ ordinary-user isolation and server-side administrator authorization; explained s
 visible practical effects; all asset families reviewed and rendered at different development stages;
 light/dark, zh/en and phone/desktop checks; frozen builds, normal PR gates and guarded production
 deployment; exact listener, public assets and real town progress verified after deployment.
+
+
+## Compatibility and rollback
+
+The v8 rule is recalculated from permanent daily usage without changing or deleting its rows.
+Existing seeds, public IDs, name stems, save format/version and standing home identities persist.
+An engine-version mismatch schedules reconciliation; repeating the reconciliation does not grant
+construction twice. Migration 903 and its eight tables are unchanged. No historical dump is restored.
+
+Older viewers can ignore the optional save metadata. A full backend downgrade to v7 also restores
+its compressed progression law and can shrink a v8 town: preserving the save format alone does
+not make that downgrade safe. Prefer a forward fix retaining v8 accounting. If a full downgrade
+is necessary, freeze Town processing with `TOWN_ENABLED=false` through the normal reviewed host
+configuration process before activating the old backend, including timer- and request-triggered
+ticks. Retain current Town data and ledger; re-enable only with v8 or a compatible forward release.
+Re-attest protected configuration rather than bypassing controller fingerprint checks. Binary/frontend
+rollback does not authorize a database restore or Town reset.
+
+## Rendered and progression acceptance
+
+The reproducible cohort script uses the actual upkeep law, repeated daily use and production
+15-minute call budgets. Thirty days produce 38 / 89 / 209 / 240 built homes for light / reference /
+heavy / very-heavy use; the infrastructure and productive-building models also differ. Concentrating
+30 reference days of work into one day produces 89 homes, matching the distributed cohort's built
+count. One heavy day produces 59 homes, versus 38 for thirty tiny visits. These are deterministic
+synthetic scenarios, not customer production results. The last pending home in smaller cohorts is
+shown explicitly in the growth ledger rather than implied to be complete.
+
+Both GPU backends render the glyph world under strict CSP. Paused towns render on change; camera,
+new saves, new weather, seasonal foliage and usage-earned infrastructure still update while paused.
+Browser animation does not replay a simulation backlog; server saves remain the growth authority.
+Exports use the same glyph pass. Per-pixel silhouettes and material colour stay readable beneath
+the glyph shading; premultiplied alpha keeps transparent sea borders clean.
+On the tested RTX 4070 desktop, a warmed 219-home scene averaged about 17.5 ms/frame on WebGPU and
+27 ms/frame on WebGL before the final alpha correction. These are local browser measurements,
+not physical-phone guarantees. The capability probe retains WebGL fallback. Real page acceptance
+covers admin/customer navigation, both languages/themes and phone/desktop viewport sizes.

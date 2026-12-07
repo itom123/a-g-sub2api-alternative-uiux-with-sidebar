@@ -146,7 +146,8 @@ export const disasterOn = (seed: number, w: Weather): Strike | null => {
 }
 
 /** How the day's weather changes growth: game time for a field's crop and a tree to ripen, as multiples. */
-export const growthFactors = (w: Weather): { readonly field: number; readonly tree: number } => {
+export type GrowthWeather = Pick<Weather, "sky"> & Partial<Pick<Weather, "spell">>
+export const growthFactors = (w: GrowthWeather): { readonly field: number; readonly tree: number } => {
   if (w.sky === "frost" || w.sky === "snow") return { field: 8, tree: 2 }
   if (w.spell === "drought") return { field: 2.5, tree: 1.5 }
   if (w.spell === "flood") return { field: 1.5, tree: 1 }
@@ -156,7 +157,7 @@ export const growthFactors = (w: Weather): { readonly field: number; readonly tr
 }
 
 /** The rule patches for a day's weather (rules are chosen per run of the engine, never saved). */
-export const weatherPatches = (w: Weather | null, protection = 0): Array<RulePatch> => {
+export const weatherPatches = (w: GrowthWeather | null, protection = 0): Array<RulePatch> => {
   if (!w) return []
   const raw = growthFactors(w)
   const resilience = Math.max(0, Math.min(.7, protection))
