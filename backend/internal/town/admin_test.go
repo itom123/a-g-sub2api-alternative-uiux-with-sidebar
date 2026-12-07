@@ -15,7 +15,7 @@ func TestAdminOverviewReadOnlyScope(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	svc := &Service{cfg: Config{Enabled: true}, store: Store{DB: db}}
 	h := NewHandler(svc, func(*gin.Context) (int64, bool) { return 42, true }, func(*gin.Context) bool { return true })
 	r := gin.New()

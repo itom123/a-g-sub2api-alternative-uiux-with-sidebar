@@ -79,7 +79,7 @@ func (h *Handler) AdminList(c *gin.Context) {
 		response.InternalError(c, "Town overview unavailable")
 		return
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var t AdminTown
 		if err = rows.Scan(&t.UserID, &t.Email, &t.Name, &t.Tier, &t.Points, &t.Condition, &t.Ready, &t.CatchingUp, &t.Summary, &t.UpdatedAt); err != nil {
