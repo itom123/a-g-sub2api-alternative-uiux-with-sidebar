@@ -243,7 +243,11 @@ function zoomAt(event: MouseEvent) {
 }
 const dragging = ref(false)
 let drag: { id: number; x: number; y: number; moved: boolean } | null = null
+/** A drag that ends on a town is a pan, not a choice: the click that follows it is ignored. */
+let dragged = false
 function startPan(event: PointerEvent) {
+  // Every press starts fresh: only a drag in this press makes its click a pan.
+  dragged = false
   if (zoomIndex.value === 0 || event.button !== 0) return
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
 }
@@ -263,7 +267,10 @@ function pan(event: PointerEvent) {
   drag.y = event.clientY
 }
 function endPan(event: PointerEvent) {
-  if (drag && event.pointerId === drag.id) board.value?.releasePointerCapture?.(event.pointerId)
+  if (drag && event.pointerId === drag.id) {
+    board.value?.releasePointerCapture?.(event.pointerId)
+    dragged = drag.moved
+  }
   drag = null
   dragging.value = false
 }
@@ -274,6 +281,10 @@ function focusTown(town: PlacedTown) {
   if (!at.inside) center.value = [town.cx, town.cy]
 }
 function choose(id: string) {
+  if (dragged) {
+    dragged = false
+    return
+  }
   selected.value = selected.value === id ? null : id
 }
 

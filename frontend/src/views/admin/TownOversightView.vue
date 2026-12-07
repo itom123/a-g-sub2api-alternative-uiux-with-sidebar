@@ -302,19 +302,22 @@ async function openReader() {
 }
 
 function close() {
-  const id = selectedId.value
   if (!split.value && pushed && window.history.state?.back) {
     pushed = false
     router.back()
   } else {
     void router.replace(querySelecting(null))
   }
-  // Back on the list where it was, with focus on the row that was open.
+}
+// However the reader closes (its Back, the browser's Back, a cleared link), the list returns where it was, with focus
+// on the row that was open.
+watch(selectedId, (id, previous) => {
+  if (id !== null || previous === null || previous === undefined) return
   void nextTick(() => {
     if (!split.value) window.scrollTo({ top: listScroll })
-    if (id !== null) ledger.value?.focusRow(id)
+    ledger.value?.focusRow(previous)
   })
-}
+})
 
 function step(delta: -1 | 1) {
   const id = stepFrom(selectedId.value, items.value, delta)

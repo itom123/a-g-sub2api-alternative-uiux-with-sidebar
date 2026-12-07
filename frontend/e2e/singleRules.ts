@@ -57,11 +57,17 @@ export async function doubledRules(page: Page): Promise<DoubledRule[]> {
         || (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) >= 1 && !/rgba\([^)]*,\s*0\)$|transparent/.test(style.outlineColor) && !el.matches(':focus, :focus-visible'))
       const rect = el.getBoundingClientRect()
       const clip = clipOf(el)
+      // An edge is drawn only where it lies inside the clip box: an element scrolled wholly past a scrolling ancestor
+      // (a checkbox at the end of a scrolled list) has no visible edge to double, whichever side it lies on.
+      const across = (a0: number, a1: number, b0: number, b1: number) => Math.min(a1, b1) > Math.max(a0, b0)
+      const between = (v: number, lo: number, hi: number) => v >= lo - 0.5 && v <= hi + 0.5
+      const inX = across(rect.left, rect.right, clip.left, clip.right)
+      const inY = across(rect.top, rect.bottom, clip.top, clip.bottom)
       const sides = {
-        Top: (drawn(style, 'Top') || ring) && rect.top >= clip.top - 0.5,
-        Right: (drawn(style, 'Right') || ring) && rect.right <= clip.right + 0.5,
-        Bottom: (drawn(style, 'Bottom') || ring) && rect.bottom <= clip.bottom + 0.5,
-        Left: (drawn(style, 'Left') || ring) && rect.left >= clip.left - 0.5,
+        Top: (drawn(style, 'Top') || ring) && between(rect.top, clip.top, clip.bottom) && inX,
+        Right: (drawn(style, 'Right') || ring) && between(rect.right, clip.left, clip.right) && inY,
+        Bottom: (drawn(style, 'Bottom') || ring) && between(rect.bottom, clip.top, clip.bottom) && inX,
+        Left: (drawn(style, 'Left') || ring) && between(rect.left, clip.left, clip.right) && inY,
       }
       if (sides.Top || sides.Right || sides.Bottom || sides.Left) boxes.push({ el, rect, style, sides, layer: layerOf(el) })
     }

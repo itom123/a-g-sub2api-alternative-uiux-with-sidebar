@@ -123,7 +123,7 @@
             </tr>
           </thead>
           <tbody>
-            <template v-for="group in displayGroupStats" :key="group.group_id">
+            <template v-for="(group, index) in displayGroupStats" :key="group.group_id">
               <tr
                 class="border-t border-gray-100 transition-colors dark:border-dark-700"
                 :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
@@ -135,6 +135,7 @@
                   :title="group.group_name || String(group.group_id)"
                 >
                   <span class="inline-flex items-center gap-1">
+                    <SliceKey :index="index" />
                     <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" :stroke-width="2" />
                     <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" :stroke-width="2" />
                     {{ group.group_name || t('admin.dashboard.noGroup') }}
@@ -185,6 +186,7 @@ import { Doughnut } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import ModelShareMeter from './ModelShareMeter.vue'
+import SliceKey from './SliceKey.vue'
 import type { GroupStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 

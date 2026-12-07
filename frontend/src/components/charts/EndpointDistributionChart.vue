@@ -93,7 +93,7 @@
             </tr>
           </thead>
           <tbody>
-            <template v-for="item in displayEndpointStats" :key="item.endpoint">
+            <template v-for="(item, index) in displayEndpointStats" :key="item.endpoint">
               <tr
                 class="border-t border-gray-100 transition-colors dark:border-dark-700"
                 :class="enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
@@ -101,6 +101,7 @@
               >
                 <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'" :title="item.endpoint">
                   <span class="inline-flex items-center gap-1">
+                    <SliceKey :index="index" />
                     <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === item.endpoint" class="shrink-0" :stroke-width="2" />
                     <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" :stroke-width="2" />
                     {{ item.endpoint }}
@@ -140,6 +141,7 @@
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
+import SliceKey from './SliceKey.vue'
 import { cnyCost } from '@/utils/currency'
 
 import { computed, ref } from 'vue'

@@ -225,6 +225,7 @@
             >
               <td class="py-1.5" :data-label="t('admin.dashboard.spendingRankingUser')">
                 <div class="flex min-w-0 items-center gap-2">
+                  <SliceKey v-if="!fullWidth" :index="index" />
                   <span class="shrink-0 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                     {{ item.isOther ? 'Σ' : `#${index + 1}` }}
                   </span>
@@ -271,6 +272,7 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import ModelShareMeter from './ModelShareMeter.vue'
+import SliceKey from './SliceKey.vue'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'

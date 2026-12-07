@@ -3232,3 +3232,14 @@ html.dark {
 @media (max-width: 639px) { :root body .ag-atlas:not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); } }
 /* A key's head is already ink 3: its share label takes that colour rather than dimming again. */
 :root body .ag-chart-key-head .ag-chart-key-share:not(#ag) { color: inherit !important; }
+
+/* Doughnut slice keys in their tables: the slice's own fill. Past four slices the theme paints ink with a pattern. */
+:root body .ag-slice-key:not(#ag) { display: inline-block; flex: none; width: var(--ag-g-12); height: var(--ag-g-12); border: 1px solid var(--ag-rule) !important; }
+:root body .ag-slice-key[data-slice='0']:not(#ag) { background: var(--ag-series-1) !important; }
+:root body .ag-slice-key[data-slice='1']:not(#ag) { background: var(--ag-series-2) !important; }
+:root body .ag-slice-key[data-slice='2']:not(#ag) { background: var(--ag-series-3) !important; }
+:root body .ag-slice-key[data-slice='3']:not(#ag) { background: var(--ag-series-4) !important; }
+:root body .ag-slice-key[data-slice='4']:not(#ag) { background: var(--ag-ink) !important; }
+:root body .ag-slice-key[data-slice='5']:not(#ag) { background: repeating-linear-gradient(135deg, var(--ag-ink) 0 1px, var(--ag-paper) 1px 4px) !important; }
+:root body .ag-slice-key[data-slice='6']:not(#ag) { background: radial-gradient(circle, var(--ag-ink) 0 1px, transparent 1.5px) 0 0 / 4px 4px, var(--ag-paper) !important; }
+:root body .ag-slice-key[data-slice='7']:not(#ag) { background: linear-gradient(var(--ag-ink) 0 1px, transparent 1px) 0 0 / 4px 4px, linear-gradient(90deg, var(--ag-ink) 0 1px, transparent 1px) 0 0 / 4px 4px, var(--ag-paper) !important; }
