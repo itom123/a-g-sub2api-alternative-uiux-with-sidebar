@@ -251,7 +251,7 @@ const visibleColumnMeta = (wrapper: VueWrapper): Array<{ key: string; sortable: 
   JSON.parse(wrapper.get('[data-test="columns-meta"]').text())
 
 const getButtonByText = (wrapper: VueWrapper, text: string) => {
-  const button = wrapper.findAll('button').find((item) => item.text().includes(text))
+  const button = wrapper.findAll('button').find((item) => item.text().includes(text) || (item.attributes('aria-label') ?? '').includes(text))
   if (!button) {
     throw new Error(`Button not found: ${text}`)
   }

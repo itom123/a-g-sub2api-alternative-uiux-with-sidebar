@@ -97,9 +97,10 @@
             <Toggle :modelValue="row.enabled" @update:modelValue="toggleEnabled(row)" />
           </template>
 
-          <template #cell-actions="{ row }">
+          <template #cell-actions="{ row, mobile }">
             <MonitorActionsCell
               :row="row"
+              :mobile="mobile"
               :running="runningId === row.id"
               :duplicating="duplicatingIds.has(row.id)"
               @run="handleRunNow"

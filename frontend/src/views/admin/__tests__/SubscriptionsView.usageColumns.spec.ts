@@ -128,7 +128,7 @@ async function openColumnSettings(wrapper: ViewWrapper) {
 }
 
 async function togglePeriod(wrapper: ViewWrapper, label: string) {
-  await wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === label || button.attributes('aria-label') === label)!.trigger('click')
 }
 
 beforeEach(() => {
@@ -153,7 +153,7 @@ describe('weekly-only admin subscription controls', () => {
     const table = wrapper.getComponent(DataTableStub)
     const columns = table.props('columns') as Column[]
     expect(columns.map(column => column.key)).toEqual(['user', 'group', 'weekly_usage', 'expires_at', 'status', 'actions'])
-    expect(columns.find(column => column.key === 'weekly_usage')).toMatchObject({ width: 300, minWidth: 260, sortable: false, mobileLayout: 'stacked' })
+    expect(columns.find(column => column.key === 'weekly_usage')).toMatchObject({ width: 280, minWidth: 260, sortable: false, mobileLayout: 'stacked' })
     expect(table.vm.$slots['cell-daily_usage']).toBeUndefined()
     expect(table.vm.$slots['cell-monthly_usage']).toBeUndefined()
     expect(wrapper.get('th[data-column="weekly_usage"]').text()).toBe('Weekly')
@@ -230,7 +230,7 @@ describe('weekly-only admin subscription controls', () => {
 
   it('sends weekly-only parameters for a single quota reset', async () => {
     const wrapper = await renderRows()
-    await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.resetQuota')!.trigger('click')
+    await wrapper.get('[data-testid="subscription-reset-quota"]').trigger('click')
     const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' }).find(item => item.props('title') === 'admin.subscriptions.resetQuotaTitle')!
     dialog.vm.$emit('confirm')
     await flushPromises()

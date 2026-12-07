@@ -25,6 +25,11 @@ vi.mock('@/api/openclaw', () => ({
   setAdminOpenClawAccessPolicy: vi.fn(),
 }))
 
+vi.mock('vue-i18n', async () => {
+  const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
+  return { ...actual, useI18n: () => ({ t: (key: string) => key }) }
+})
+
 const SelectStub = defineComponent({
   props: ['modelValue', 'options'],
   emits: ['update:modelValue'],
@@ -95,6 +100,9 @@ async function mountFleet() {
 
 type Fleet = Awaited<ReturnType<typeof mountFleet>>
 const flat = (text: string) => text.replace(/\s+/g, ' ').trim()
+async function openEditor(wrapper: Fleet, index = 0) {
+  await wrapper.findAll('[data-testid="fleet-model-edit"]')[index].trigger('click')
+}
 function usageCells(wrapper: Fleet) {
   return wrapper.findAll('[data-testid="fleet-usage"]').map(cell => flat(cell.text()).replace(/^Usage ?/, ''))
 }
@@ -173,15 +181,39 @@ describe('OpenClaw fleet usage', () => {
     expect(flat(empty.find('[data-testid="fleet-services"] p').text())).toBe('No services')
   })
 
-  it("offers every model the group allows as a switch, with the workspace's default chosen", async () => {
+  it("offers every model the group allows as a switch, with one default chosen among the models switched on", async () => {
     listInstances.mockResolvedValue([workspace({ available_models: ['gpt-6.2-sol', 'gpt-5.6-sol', 'gpt-6-astra'], allowed_models: ['gpt-6.2-sol', 'gpt-5.6-sol'], default_model: 'gpt-6.2-sol', models_customized: true })])
     const wrapper = await mountFleet()
+    // The summary reads first; the editor opens on request.
+    expect(flat(wrapper.get('[data-testid="fleet-model-summary"]').text())).toBe('2 of 3 on · default gpt-6.2-sol · Custom for this workspace')
+    expect(wrapper.find('[data-testid="fleet-model-editor"]').exists()).toBe(false)
+    await openEditor(wrapper)
     const toggles = wrapper.findAll('[data-testid="fleet-model-toggle"]')
     expect(toggles.map(toggle => [toggle.text(), toggle.attributes('aria-checked')])).toEqual([['gpt-6.2-sol', 'true'], ['gpt-5.6-sol', 'true'], ['gpt-6-astra', 'false']])
-    const defaults = wrapper.findAll<HTMLInputElement>('[data-testid="fleet-model-default"]')
-    expect(defaults.map(radio => radio.element.checked)).toEqual([true, false, false])
-    expect(defaults[2].attributes('disabled')).toBeDefined()
+    // One default selector instead of a radio beside every switch, offering only the models that are on.
+    const select = wrapper.get<HTMLSelectElement>('[data-testid="fleet-model-default"]')
+    expect(select.element.value).toBe('gpt-6.2-sol')
+    expect(select.findAll('option').map(option => option.text())).toEqual(['gpt-6.2-sol', 'gpt-5.6-sol'])
+    expect(wrapper.findAll('[data-testid="fleet-model-default-tag"]')).toHaveLength(1)
     expect(wrapper.find('[data-testid="fleet-models"]').text()).toContain("Chosen for this workspace from the openai-claw group's models")
+  })
+
+  it('keeps a draft open and visible, and a queued workspace read-only', async () => {
+    const queued = workspace({ id: 3, available_models: ['gpt-5.6-sol', 'gpt-6-astra'], deletion_scheduled_at: '2026-11-20T00:00:00Z' })
+    listInstances.mockResolvedValue([workspace({ available_models: ['gpt-5.6-sol', 'gpt-6-astra'] }), queued])
+    const wrapper = await mountFleet()
+    await openEditor(wrapper, 0)
+    await wrapper.findAll('[data-testid="fleet-model-toggle"]')[1].trigger('click')
+    // Closing the editor keeps the draft and still says it is unsaved.
+    await wrapper.findAll('[data-testid="fleet-model-edit"]')[0].trigger('click')
+    expect(wrapper.find('[data-testid="fleet-model-editor"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-testid="fleet-model-sync"]')[0].text()).toBe('Unsaved changes: Apply sends them to the workspace.')
+    expect(flat(wrapper.findAll('[data-testid="fleet-model-summary"]')[0].text())).toContain('2 of 2 on')
+
+    expect(wrapper.get('[data-testid="fleet-deletion"]').text()).toContain('Queued for deletion')
+    expect(wrapper.findAll('[data-testid="fleet-delete"]')).toHaveLength(1)
+    await wrapper.findAll('[data-testid="fleet-model-edit"]')[1].trigger('click')
+    expect(wrapper.findAll('[data-testid="fleet-model-toggle"]').every(toggle => toggle.attributes('disabled') !== undefined)).toBe(true)
   })
 
   it('says plainly whether the workspace holds its list, and never the old riddle', async () => {
@@ -208,6 +240,7 @@ describe('OpenClaw fleet usage', () => {
     const chosen = workspace({ available_models: ['gpt-6.2-sol', 'gpt-5.6-sol', 'gpt-6-astra'], allowed_models: ['gpt-6.2-sol', 'gpt-5.6-sol'], default_model: 'gpt-6.2-sol', models_customized: true })
     listInstances.mockResolvedValue([chosen])
     const wrapper = await mountFleet()
+    await openEditor(wrapper)
     // Unchanged: Apply re-sends the list (and the backend re-reads the services).
     await wrapper.get('[data-testid="fleet-model-apply"]').trigger('click')
     await flushPromises()
@@ -218,7 +251,7 @@ describe('OpenClaw fleet usage', () => {
     const toggles = () => wrapper.findAll('[data-testid="fleet-model-toggle"]')
     await toggles()[0].trigger('click')
     await toggles()[2].trigger('click')
-    await wrapper.findAll('[data-testid="fleet-model-default"]')[2].setValue(true)
+    await wrapper.get('[data-testid="fleet-model-default"]').setValue('gpt-6-astra')
     expect(wrapper.get('[data-testid="fleet-model-sync"]').text()).toBe('Unsaved changes: Apply sends them to the workspace.')
     await wrapper.get('[data-testid="fleet-model-apply"]').trigger('click')
     await flushPromises()
@@ -232,6 +265,7 @@ describe('OpenClaw fleet usage', () => {
   it('never lets the last model be switched off', async () => {
     listInstances.mockResolvedValue([workspace({ available_models: ['gpt-5.6-sol'], allowed_models: ['gpt-5.6-sol'] })])
     const wrapper = await mountFleet()
+    await openEditor(wrapper)
     await wrapper.get('[data-testid="fleet-model-toggle"]').trigger('click')
     expect(wrapper.get('[data-testid="fleet-model-toggle"]').attributes('aria-checked')).toBe('true')
   })

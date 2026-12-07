@@ -466,21 +466,17 @@
               </div>
             </div>
           </template>
-          <template #cell-actions="{ row }">
-            <div class="ag-account-actions">
-              <button type="button" :title="t('common.edit')" :aria-label="t('common.edit')" @click="handleEdit(row)" class="ag-account-action">
-                <Icon name="edit" size="sm" />
-                <span class="ag-account-action-label">{{ t('common.edit') }}</span>
-              </button>
-              <button type="button" :title="t('common.delete')" :aria-label="t('common.delete')" @click="handleDelete(row)" class="ag-account-action">
-                <Icon name="trash" size="sm" />
-                <span class="ag-account-action-label">{{ t('common.delete') }}</span>
-              </button>
-              <button type="button" :title="t('common.more')" :aria-label="t('common.more')" @click="openMenu(row, $event)" class="ag-account-action">
-                <Icon name="more" size="sm" />
-                <span class="ag-account-action-label">{{ t('common.more') }}</span>
-              </button>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <!-- Groups-standard icon rail (owner, 7 December 2026); More opens the account's own action menu. -->
+            <RowActions
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.name}`"
+              :actions="[
+                { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => handleEdit(row) },
+                { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => handleDelete(row) },
+                { key: 'more', icon: 'more', label: t('common.more'), haspopup: true, expanded: menu.show && menu.acc?.id === row.id, onSelect: (event: MouseEvent) => openMenu(row, event) }
+              ]"
+            />
           </template>
         </DataTable>
         </div>
@@ -537,6 +533,7 @@ import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import type { Column } from '@/components/common/types'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'

@@ -175,45 +175,17 @@
             </span>
           </template>
 
-	          <template #cell-actions="{ row }">
-	            <div class="flex items-center justify-center gap-1">
-              <button
-                type="button"
-                class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-primary-400"
-                :title="t('batchImage.actions.viewDetail')"
-                @click="selectJob(row.id)"
-              >
-                <Icon name="eye" size="sm" />
-                <span class="text-xs">{{ t('common.view') }}</span>
-              </button>
-              <button
-                type="button"
-                class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30"
-                :class="canDownload(row) ? 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400' : 'text-gray-300 dark:text-dark-500'"
-                :disabled="!canDownload(row) || downloading"
-                :title="t('batchImage.actions.downloadZip')"
-                @click="downloadJob(row)"
-              >
-                <Icon
-                  :name="isDownloadingJob(row.id) ? 'refresh' : 'download'"
-	                  size="sm"
-	                  :class="isDownloadingJob(row.id) ? 'animate-spin' : ''"
-	                />
-                <span class="text-xs">{{ t('batchImage.actions.download') }}</span>
-	              </button>
-              <div v-if="canRetry(row) || canDeleteRecord(row)">
-                <button
-                  type="button"
-                  class="batch-row-action flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 dark:hover:bg-dark-700 dark:hover:text-white"
-                  :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': openMoreJobId === row.id }"
-                  :title="t('batchImage.actions.moreActions')"
-                  @click.stop="toggleMoreMenu(row, $event)"
-                >
-                  <Icon name="more" size="sm" />
-                  <span class="text-xs">{{ t('common.more') }}</span>
-                </button>
-              </div>
-	            </div>
+	          <template #cell-actions="{ row, mobile }">
+            <!-- Groups-standard icon rail (owner, 7 December 2026). More opens the job's own retry / delete menu. -->
+            <RowActions
+              :mobile="mobile"
+              :label="t('common.actions')"
+              :actions="[
+                { key: 'view', icon: 'eye', label: t('batchImage.actions.viewDetail'), onSelect: () => selectJob(row.id) },
+                { key: 'download', icon: 'download', label: t('batchImage.actions.downloadZip'), busy: isDownloadingJob(row.id), disabled: !canDownload(row) || downloading, onSelect: () => downloadJob(row) },
+                (canRetry(row) || canDeleteRecord(row)) && { key: 'more', icon: 'more', label: t('batchImage.actions.moreActions'), haspopup: true, expanded: openMoreJobId === row.id, onSelect: (event: MouseEvent) => { event.stopPropagation(); toggleMoreMenu(row, event) } }
+              ]"
+            />
 	          </template>
 
           <template #empty>
@@ -758,6 +730,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
@@ -2654,24 +2627,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.batch-row-action {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  min-width: 42px;
-  line-height: 1;
-  outline: none;
-}
-
-.batch-row-action:focus {
-  outline: none;
-}
-
-.batch-row-action :deep(svg) {
-  margin-right: 0 !important;
-}
-
 .batch-prompt-trigger:focus {
   outline: none;
   box-shadow: none;

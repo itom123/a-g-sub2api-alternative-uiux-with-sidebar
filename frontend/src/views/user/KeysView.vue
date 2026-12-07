@@ -416,64 +416,21 @@
               @toggle="toggleKeyStatus(row)"
               @delete="confirmDelete(row)"
             />
-            <div v-else class="ag-key-actions flex items-center gap-1">
-              <!-- Use Key Button -->
-              <button
-                @click="openUseKeyModal(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
-              >
-                <Icon name="terminal" size="sm" />
-                <span class="text-xs">{{ t('keys.useKey') }}</span>
-              </button>
-              <!-- Import to CC Switch Button -->
-              <button
-                v-if="!publicSettings?.hide_ccs_import_button"
-                @click="importToCcswitch(row)"
-                :aria-label="`${t('keys.importToCcSwitch')} · ${row.name}`"
-                :title="`${t('keys.importToCcSwitch')} · ${row.name}`"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-              >
-                <Icon name="upload" size="sm" />
-                <span class="text-xs">{{ t('keys.importToCcSwitch') }}</span>
-              </button>
-              <button
-                @click="workBuddySetupKey = row"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-              >
-                <Icon name="terminal" size="sm" />
-                <span class="text-xs">{{ t('keys.workBuddySetup.title') }}</span>
-              </button>
-              <!-- Toggle Status Button -->
-              <button
-                @click="toggleKeyStatus(row)"
-                :class="[
-                  'flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors',
-                  row.status === 'active'
-                    ? 'text-gray-500 hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
-                    : 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
-                ]"
-              >
-                <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                <Icon v-else name="checkCircle" size="sm" />
-                <span class="text-xs">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
-              </button>
-              <!-- Edit Button -->
-              <button
-                @click="editKey(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
-              >
-                <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit') }}</span>
-              </button>
-              <!-- Delete Button -->
-              <button
-                @click="confirmDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete') }}</span>
-              </button>
-            </div>
+            <!-- Desktop rows: the Groups-standard icon rail (owner, 7 December 2026). WorkBuddy has its own glyph so it is not
+                 a second terminal next to Use Key. -->
+            <RowActions
+              v-else
+              class="ag-key-actions"
+              :label="`${t('common.actions')} · ${row.name}`"
+              :actions="[
+                { key: 'use', icon: 'terminal', label: t('keys.useKey'), testid: 'key-use', onSelect: () => openUseKeyModal(row) },
+                !publicSettings?.hide_ccs_import_button && { key: 'ccs', icon: 'upload', label: `${t('keys.importToCcSwitch')} · ${row.name}`, onSelect: () => importToCcswitch(row) },
+                { key: 'workbuddy', icon: 'cube', label: t('keys.workBuddySetup.title'), onSelect: () => { workBuddySetupKey = row } },
+                { key: 'toggle', icon: row.status === 'active' ? 'ban' : 'checkCircle', label: row.status === 'active' ? t('keys.disable') : t('keys.enable'), onSelect: () => toggleKeyStatus(row) },
+                { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => editKey(row) },
+                { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => confirmDelete(row) }
+              ]"
+            />
           </template>
 
           <template #empty>
@@ -1239,7 +1196,8 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 import WorkBuddySetupModal from '@/components/keys/WorkBuddySetupModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
 	import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
-	import KeyCardActions from '@/components/keys/KeyCardActions.vue'
+	import RowActions from '@/components/common/RowActions.vue'
+import KeyCardActions from '@/components/keys/KeyCardActions.vue'
 	import GroupBadge from '@/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'

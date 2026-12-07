@@ -367,6 +367,38 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 25. Peer row actions to the Groups standard; Revenue tables; ClawHub tenant layout
+
+**What it does (owner, 7 December 2026: "in my accounts, api keys, the actions (or any other page that has peer view of
+these icons) they should be redesigned to the standard of page in admin, groups; revenue sub page should be redesigned
+too to the same standard … check all! admin or user", and "admin tenant groups of clawhub, page should be redesigned for
+its layout bug").**
+
+- `components/common/RowActions.vue` is the one peer row-action rail. On a table row every action is a 31px square icon
+  (the admin Groups `ag-group-action` rules, now shared as `:is(.ag-group-action, .ag-row-action)` in `ag-system.css`)
+  with no caption: the label is the tooltip and the accessible name; danger and go tones, disabled kept in place, busy
+  shown with a spinning glyph and `aria-busy`. A conditional action is left out rather than leaving a hole; an action
+  that opens a page's own menu (`haspopup`) passes the click through so the menu anchors on the button. On a phone card
+  (DataTable's `mobile` slot prop) the first two actions carry their names beside the icon at touch height, the rest
+  fold into a More menu whose items are named; buttons keep their own width and wrap, never full-width bars.
+- Migrated: API Keys (desktop; WorkBuddy has its own glyph, phone cards keep `KeyCardActions`), Accounts (the old
+  container-dependent captions removed), Users (an administrator's Disable stays in place, unavailable), Subscriptions,
+  admin Orders and `AdminOrderTable`, customer Orders, Plans, Redeem, Promo codes, Proxies, Channels, Channel monitor,
+  Announcements, Audit logs, Ops error log, Batch images, payment provider cards, ClawHub members and workspaces.
+  Not peer icon actions, kept labelled: Glaud approve / reject / revoke, ClawHub access-request Approve / Reject,
+  primary page buttons (Assign Subscription, Create, Apply), the payment provider toggles.
+- Subscriptions: the action column is three icons wide (132px); the expiry has its own 190px column so the date and time
+  stay on one line beside it; the weekly bars share one track width; phone cards use roles (user title, status corner,
+  group lead, expiry pair, weekly block).
+- `OpenClawFleetView.vue`: each workspace reads as identity with its two peer actions, a summary of equal cells (state,
+  billing, services, usage) and one models line (how many are on, the default, custom or inherited, and the sync state).
+  The model editor opens on request (and by itself for an unsaved draft or a failed apply): one default-model selector
+  limited to the switched-on models replaces a Default radio beside every switch; switches start at their cell's edge
+  and long names wrap; Apply / Discard / Use the group's models and the restart notice are kept; a workspace queued for
+  deletion says so and is read-only.
+- Tests: `components/common/__tests__/RowActions.spec.ts`, `views/admin/__tests__/OpenClawFleetView.usage.spec.ts`,
+  `e2e/row-actions-standard.spec.ts` (synthetic rows; every workspace write is refused).
+
 ## 24. Admin Usage: models, users and speed
 
 **What it does (owner, 7 December 2026: "plan a redesign regarding usage section for admin to clearly visually seeing

@@ -59,7 +59,7 @@ function mountView() {
 type View = ReturnType<typeof mountView>
 
 async function clickButton(wrapper: View, text: string) {
-  const button = wrapper.findAll('button').find(button => button.text() === text)
+  const button = wrapper.findAll('button').find(button => button.text() === text || button.attributes('aria-label') === text)
   expect(button).toBeDefined()
   await button!.trigger('click')
   await flushPromises()

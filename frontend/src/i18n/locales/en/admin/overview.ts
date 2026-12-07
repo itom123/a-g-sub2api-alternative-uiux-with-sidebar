@@ -678,6 +678,7 @@ export default {
       expired: 'Expired',
       disable: 'Disable',
       enable: 'Enable',
+      adminStaysEnabled: 'Administrator accounts stay enabled',
       disableUser: 'Disable User',
       enableUser: 'Enable User',
       viewApiKeys: 'View API Keys',
