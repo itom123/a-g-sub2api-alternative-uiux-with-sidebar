@@ -12,6 +12,7 @@ const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../src/compon
 const ok = (data: unknown) => ({ json: { code: 0, data } })
 const emptyRegion = { enabled: true, size: 48, towns: [], links: [], news: [] }
 const thriving = { town: fixture('town-thriving'), region: fixture('region-as-thriving'), state: fixture('state-ready') }
+const dealings = fixture('dealings')
 
 const FAKE_VIEWER = `
 const record = (window.__town ??= { mounts: [], destroyed: 0, pictures: [], overviews: 0, saves: 0, turns: [], speeds: [], weathers: [] })
@@ -36,7 +37,13 @@ export async function mountTown(el, options) {
   const camera = () => ({ zoom, minZoom: 0.35, maxZoom: 4 })
   const zoomTo = (next) => { zoom = Math.min(4, Math.max(0.35, next)); options.onCamera && options.onCamera(camera()) }
   setTimeout(() => options.onReady && options.onReady(), 20)
+  // A test taps the town through this: the viewer's own picking is checked on the real viewer (town-world-review.mjs).
+  record.inspect = (reading) => options.onInspect && options.onInspect(reading)
+  record.selected = []
   return {
+    ledger() { return record.ledger ?? null },
+    policy() { return record.policy ?? null },
+    select(id) { record.selected.push(id) },
     setSave() { record.saves++ },
     setSpeed(speed) { record.speeds.push(speed) },
     setWeather(day) { record.weathers.push(day) },
@@ -72,6 +79,7 @@ async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path 
     if (at === '/town/state') return route.fulfill(ok(scene.state))
     if (at === '/town/save') return route.fulfill({ contentType: 'application/json', body: '{"format":"inkline-town","version":1}' })
     if (at === '/town/region') return route.fulfill(ok(scene.region))
+    if (at.startsWith('/town/dealings')) return route.fulfill(ok(dealings))
     if (at === '/town/picture') {
       if (request.method() === 'PUT') {
         calls.pictures++
@@ -260,3 +268,51 @@ test('with the town switched off there is no entry, no card and no town', async 
   await expect(page.getByTestId('town-disabled')).toBeVisible()
   await expect(page.getByTestId('town-head')).toHaveCount(0)
 })
+
+// Owner, 7 December 2026: show the town's figures (food and the rest) and let players deal with each other, in the period's
+// own terms. Tapping reads a building or home over the stage (under it on a phone); the ledger and the dealings sit below.
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} a tapped building reads in the period's words, with the town ledger and neighbourly dealings`, async ({ page }) => {
+    await page.addInitScript(() => {
+      ;(window as unknown as { __town: Record<string, unknown> }).__town = {
+        mounts: [], destroyed: 0, pictures: [], overviews: 0, saves: 0, turns: [], speeds: [], weathers: [],
+        ledger: {
+          homes: 40, people: { settlers: 60, citizens: 200, burghers: 0, total: 260 }, labour: { jobs: 66, employed: 60 },
+          needs: [{ need: 'bread', met: 25, of: 30 }, { need: 'cloth', met: 12, of: 30 }, { need: 'faith', met: 28, of: 30 }],
+          larder: { stored: 60, eaten: 72, rotted: 4 }, stores: [{ good: 'planks', amount: 63 }, { good: 'wheat', amount: 193 }, { good: 'flour', amount: 129 }, { good: 'cloth', amount: 55 }],
+          spirit: 40, sectors: { 1: 17, 2: 12, 3: 6 }, works: { working: 23, starved: 6, blocked: 5, idle: 1 }, sites: 2, sick: 1, burning: 0, fields: 55, parks: 12, ruins: 0,
+        },
+        policy: { id: 'sidelines', zh: '多种经营', en: 'Mixed sidelines', works: [{ kind: 'fishPonds', zh: '鱼塘', en: 'Fish ponds', sector: 1 }, { kind: 'textileMill', zh: '纺织厂', en: 'Textile mill', sector: 2 }, { kind: 'canteen', zh: '食堂', en: 'Canteen', sector: 3 }] },
+      }
+    })
+    await openTown(page, theme, thriving)
+    await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+    await expect(page.getByTestId('town-ledger')).toContainText('260 人 · 40 户')
+    await expect(page.getByTestId('town-policy')).toContainText('多种经营')
+    await expect(page.getByTestId('town-deal-neighbour')).toHaveCount(2)
+    await expect(page.getByTestId('town-offer')).toHaveCount(2)
+    await page.evaluate(() => (window as unknown as { __town: { inspect: (r: unknown) => void } }).__town.inspect({
+      type: 'building', id: 665, kind: 'mill', sector: 2, level: 1, hall: false, status: 'starved', staff: { needed: 4, assigned: 3 },
+      makes: { input: 'wheat', inputs: 2, output: 'flour', batch: 1, seconds: 4, progress: 0.45, made: 248 }, serves: null,
+      stock: [{ good: 'wheat', amount: 3 }, { good: 'flour', amount: 6 }], cap: 8, carriers: 2, site: null,
+      condition: 0.92, fire: 0.08, health: 0.35, order: 0.1, burning: false,
+    }))
+    const inspector = page.getByTestId('town-inspector')
+    await expect(inspector).toContainText('碾坊')
+    await expect(inspector).toContainText('2 小麦 → 1 面粉')
+    await expect(inspector).toContainText('等原料')
+    // The ledger and dealings say nothing about anyone's account, and nothing in yuan.
+    const text = await page.getByTestId('town-page').innerText()
+    expect(text).not.toContain(user.email)
+    expect(text).not.toContain('¥')
+    await audit(page, test.info(), `town-interaction-${theme}`)
+    // Opening a trade form keeps the page in one column of frames.
+    await page.getByTestId('town-offer-open').nth(1).click()
+    await expect(page.getByTestId('town-deal-form')).toBeVisible()
+    await audit(page, test.info(), `town-interaction-form-${theme}`)
+    await page.getByTestId('town-inspector-close').click()
+    await expect(inspector).toHaveCount(0)
+    expect(await page.evaluate(() => (window as unknown as { __town: { selected: unknown[] } }).__town.selected)).toEqual([null])
+  })
+}
+

@@ -1,7 +1,8 @@
 <template>
   <!-- The customer's town in 3D, drawn by the town viewer (public/town-viewer/viewer.js, loaded only here) in
-       AG's colours. Watch only: dragging, zooming and turning move the camera, nothing else. The camera
-       controls are AG's own, inside the stage (the viewer adds nothing to the page outside it). -->
+       AG's colours. Watch only: dragging, zooming and turning move the camera, and a tap picks a building or home
+       to read (the page shows it; nothing changes). The camera controls are AG's own, inside the stage (the viewer
+       adds nothing to the page outside it). -->
   <div class="ag-town-stage" data-testid="town-viewer" :data-state="state">
     <div ref="mount" class="ag-town-canvas" role="img" :aria-label="label" />
     <p v-if="state === 'loading'" class="ag-town-overlay" role="status">{{ t('town.page.drawing') }}</p>
@@ -39,7 +40,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { TownWeatherDay } from '@/api/town'
-import { loadViewer, townLook, type TownCamera, type TownViewer } from './town'
+import { loadViewer, townLook, type TownCamera, type TownInspection, type TownViewer } from './town'
 
 const props = defineProps<{
   /** The town's save file (JSON text). A newer one replaces the town in place, keeping the camera. */
@@ -49,7 +50,7 @@ const props = defineProps<{
   /** Today's weather, drawn over the town: rain, snow, frost, haze. */
   weather?: TownWeatherDay | null
 }>()
-const emit = defineEmits<{ ready: []; error: [error: Error] }>()
+const emit = defineEmits<{ ready: []; error: [error: Error]; inspect: [inspection: TownInspection | null] }>()
 const { t } = useI18n()
 const mount = ref<HTMLElement | null>(null)
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -96,6 +97,9 @@ async function start() {
       onCamera: (now) => {
         if (run === generation) camera.value = { ...now }
       },
+      onInspect: (reading) => {
+        if (run === generation) emit('inspect', reading)
+      },
     })
     if (run !== generation) next.destroy()
     else {
@@ -112,6 +116,8 @@ function stop() {
   ++generation
   viewer?.destroy()
   viewer = null
+  // A new mount starts with nothing picked.
+  emit('inspect', null)
 }
 
 function remount() {
@@ -164,5 +170,9 @@ defineExpose({
   picture: (width: number, height: number, type?: 'image/jpeg' | 'image/png', quality?: number, frame?: 'camera' | 'overview') =>
     viewer ? viewer.picture(width, height, type, quality, frame) : Promise.reject(new Error('The town is not drawn yet')),
   ready: () => state.value === 'ready',
+  /** The whole town's figures now; null before the town is drawn (or from an older viewer). */
+  ledger: () => (state.value === 'ready' ? viewer?.ledger?.() ?? null : null),
+  policy: () => (state.value === 'ready' ? viewer?.policy?.() ?? null : null),
+  select: (id: number | null) => viewer?.select?.(id),
 })
 </script>

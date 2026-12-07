@@ -182,6 +182,64 @@ pixel-stable pause, export, saved-world and weather updates. Close-ups measured 
 The 26,000-point town averaged about 17 ms/frame on WebGPU and 37 ms on WebGL on the RTX 4070 desktop
 (local measurements, not phone guarantees; WebGL is slower than before the redesign).
 
+## Reading the town and neighbourly dealings (7 December 2026)
+
+Owner steering, the same day: add interaction that lets players deal with each other, as the
+original game's region did, and show the town's figures (food and the rest), redesigned with the
+period's collective elements. Decided with the owner: the customer's own town stays **inspect only**
+(its official builds it as use earns), and players deal through **anonymous aid and accepted barter**
+in in-game goods and the public fund only, with no named invites and no cross-customer saves.
+
+- Reading (`town/src/inspect.ts`, `viewer.onInspect` / `ledger()` / `select()`): a tap on a building,
+  home, ruin or green reads it from the live world. For a building that is its sector, extensions, what
+  it is doing, hands at work (出工) of hands wanted, what it makes from what and how fast, what it holds,
+  what it serves, and its condition and fire, hygiene and order risks. For a home it is the household
+  (社员户 / 职工户 / 双职工户), its people and each need of its tier (口粮, 细粮, 布匹, 文化生活, 家具) with what is
+  left. The page's 全镇台账 counts people, labour, the three sectors, what the workplaces are doing,
+  supplies by need, food in store and eaten, the stores, the town's spirit (干劲) and its policy line
+  and planned works. The ledger counts exactly what the engine's census does (checked in
+  `town/test/inspect.test.ts` and on the real viewer). Words are AG's own (`town.inspect`,
+  `town.ledger`), never Inkline's game words or money. Reading changes nothing.
+- Dealings (`backend/internal/town/dealings.go`, `TownDealings.vue`): grain from the public fund for a
+  hungry neighbour (a quarter or half a day of its upkeep, within the half-a-day-a-day limit the
+  officials' grain shares), gifts of 1–10 of a good, and trades of up to 20 for 20 that the other
+  customer accepts or declines (open two days, settled once, withdrawable). Each kind is once a day per
+  pair, shared with the officials' own aid and gifts. Partners are only the towns linked on the region
+  map, by generated name and public id. Goods change hands at the next engine call, as the officials'
+  do. No points, balances or anything paid are touched, and nothing new is stored: existing links,
+  aid, spend, goods, relations and events (migration 903) carry it all.
+- Verified: Go unit tests and a PostgreSQL end-to-end test of every dealing (`TestDealingsEndToEnd`,
+  synthetic towns: aid, pacing, refusals, gifts, an accepted, a declined and an expired trade, region
+  news, the admin block, untouched points and balances). The town package's tests include the existing
+  engine end to end. Vitest covers the inspector, ledger, dealings and page. The real-viewer review
+  now picks the hall through the API and taps the town through the renderer's own picking.
+- Not changed: engine math, the save, points, tiers and upkeep. Terrain and climate constraints (owner
+  steering later the same day) belong to the engine work. The inspector can show a tapped land cell
+  (soil, water, slope, building cost) once the engine saves such data.
+
+### Renderer hooks for environmental state (planned; the site-state part is now drawn, see the next section)
+
+Owner steering later on 7 December asks for seeded terrain and climate that really constrain a town,
+for industry in the manner of the period's own history and of city-builders, and for models that show
+the weather (an AG proposal, for instance: a big open-pit mine that floods). The parent session owns
+the rules, persistence and engine (PR64 and after). The pixel renderer should draw what those rules
+**save**, never a screen effect of its own. Planned hooks, once the engine saves per-site state:
+- **Per-site state on works and buildings:** `water` (0–1 of the pit filled: the lowest benches
+  flooded first, as flat `water` texels with a waterline), `pumping` (a pump house and pipes on the
+  rim when drainage is built), `shutdown` / `repair` (headframes and pumpjacks still, crews with
+  tools at the machine, no smoke), `wet` (darker earth and puddles on paving and lanes). The landmark
+  and building builders (`assets/landmarks.ts`, `assets/commune.ts`) take these as optional inputs,
+  keyed into the model pool like `level` and `variant`.
+- **Terrain:** slope and height from the saved land (terraces stepping, cut-and-fill pads under
+  buildings), soil and water classes as ground patterns (`pixel-style.ts` already has earth, furrow,
+  water and lane surfaces), and drainage ditches as `waterDeep` strips beside roads and fields.
+- **Inspection:** a tapped land cell reads its soil, water, slope and building cost, and a tapped
+  work reads its flooding and pumping (`inspect.ts` gains a `land` reading and site fields). The
+  page words these in the same period terms.
+- **Weather that leaves marks:** standing water after a downpour, snow lying on roofs and fields,
+  and dust in drought, all drawn from the saved state of each site and decaying as the engine
+  decays it. The day's weather layer stays as it is.
+
 ### Site states the server reports (renderer hooks, 7 December 2026)
 
 The parent session's city systems plan (`HAMLET-CITY-SYSTEMS-PLAN-20261207.md`, §8) asks that the town's

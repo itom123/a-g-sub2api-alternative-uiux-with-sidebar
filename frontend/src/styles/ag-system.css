@@ -2216,6 +2216,76 @@ html.dark {
 :root body .ag-town-mine:not(#ag) { font-weight: 700; }
 :root body .ag-town-credit:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 
+/* Reading the town (owner, 7 December): what the visitor tapped, over the stage's top corner on a wide screen and under
+   the stage on a phone; one ruled card, a caption over a title, rows of a term and its reading, risks in a row. Signal
+   colour only where something is held up (a chip's icon, a meter's fill, a risk at its height). */
+:root body .ag-town-stage-card:not(#ag) { position: relative; }
+:root body .ag-town-inspector:not(#ag) { display: grid; gap: var(--ag-g-9); align-content: start; padding: var(--ag-box-y) var(--ag-box-x); border-top: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+@media (min-width: 640px) {
+  :root body .ag-town-inspector:not(#ag) { position: absolute; top: var(--ag-g-12); right: var(--ag-g-12); z-index: 2; width: min(20rem, calc(100% - 2 * var(--ag-g-12))); max-height: min(30rem, calc(100% - 7rem)); overflow: auto; border: 1px solid var(--ag-rule) !important; }
+}
+.ag-town-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-town-inspector-head p:not(#ag) { margin: 0; }
+:root body .ag-town-inspector-title:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }
+:root body .ag-town-inspector-close:not(#ag) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: var(--ag-control-sm); height: var(--ag-control-sm); padding: 0; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; cursor: pointer; }
+:root body .ag-town-inspector-close:hover:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body .ag-town-inspector-close:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 1px; }
+:root body .ag-town-inspector-chips:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; font-weight: 650; }
+:root body .ag-town-inspector-chips > span:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
+:root body .ag-town-inspector-chips > [data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-town-inspector-chips > [data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-town-inspector-rows:not(#ag) { display: grid; gap: var(--ag-g-9); margin: 0; }
+:root body .ag-town-inspector-rows > div:not(#ag) { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--ag-g-9); align-items: baseline; }
+:root body .ag-town-inspector-rows dt:not(#ag), :root body .ag-town-inspector-keep dt:not(#ag), :root body .ag-town-ledger-grid dt:not(#ag), :root body .ag-town-ledger-needs dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-inspector-rows dd:not(#ag) { display: grid; gap: var(--ag-g-4); margin: 0; min-width: 0; font-variant-numeric: tabular-nums; }
+:root body .ag-town-inspector-aside:not(#ag) { display: block; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-inspector-keep:not(#ag) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ag-g-7); margin: 0; padding-top: var(--ag-g-7); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-town-inspector-keep dd:not(#ag) { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+:root body .ag-town-inspector-keep [data-tone='warn'] dd:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-town-inspector-keep [data-tone='crit'] dd:not(#ag) { color: var(--ag-crit) !important; }
+/* Goods and counts in a running line: a name, then its figure in bold. */
+:root body .ag-town-goods:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-town-goods > span:not(#ag) { display: inline-flex; align-items: baseline; gap: var(--ag-g-4); white-space: nowrap; }
+:root body .ag-town-goods b:not(#ag) { font-variant-numeric: tabular-nums; }
+:root body .ag-town-goods > [data-tone='warn'] b:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-town-goods i:not(#ag) { display: inline-block; width: 0.6em; height: 0.6em; align-self: center; }
+:root body [data-sector='1'] > i:not(#ag), :root body .ag-town-sector-bar > [data-sector='1']:not(#ag) { background: var(--ag-series-1) !important; }
+:root body [data-sector='2'] > i:not(#ag), :root body .ag-town-sector-bar > [data-sector='2']:not(#ag) { background: var(--ag-series-2) !important; }
+:root body [data-sector='3'] > i:not(#ag), :root body .ag-town-sector-bar > [data-sector='3']:not(#ag) { background: var(--ag-series-3) !important; }
+
+/* 全镇台账: figures in two columns over the sector bar, then the supplies, the stores and the planned works. */
+:root body .ag-town-ledger:not(#ag), :root body .ag-town-dealings:not(#ag) { display: grid; gap: var(--ag-g-12); align-content: start; min-width: 0; }
+:root body .ag-town-ledger-grid:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--ag-g-12) var(--ag-g-24); margin: 0; }
+:root body .ag-town-ledger-grid > div:not(#ag) { display: grid; gap: var(--ag-g-4); align-content: start; }
+:root body .ag-town-ledger-grid dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+:root body .ag-town-ledger-block:not(#ag) { display: grid; gap: var(--ag-g-7); }
+:root body .ag-town-ledger-block > p:not(#ag) { margin: 0; }
+:root body .ag-town-sector-bar:not(#ag) { display: flex; gap: 2px; height: var(--ag-g-9); }
+:root body .ag-town-sector-bar > span:not(#ag) { flex-basis: 0; min-width: 2px; }
+:root body .ag-town-ledger-needs:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--ag-g-9) var(--ag-g-24); margin: 0; }
+:root body .ag-town-ledger-needs > div:not(#ag) { display: grid; gap: var(--ag-g-4); }
+:root body .ag-town-ledger-needs dd:not(#ag) { margin: 0; }
+
+/* 邻里往来: open offers first, then each neighbour with its seal, relation and condition, what it is short of and has
+   plenty of, and the customer's three actions; a small form opens under the neighbour it is for. */
+:root body .ag-town-offers:not(#ag) { display: grid; gap: var(--ag-g-7); }
+:root body .ag-town-offers > p:not(#ag) { margin: 0; }
+:root body .ag-town-offers ul:not(#ag), :root body .ag-town-deal-list:not(#ag) { display: grid; margin: 0; padding: 0; list-style: none; }
+:root body .ag-town-offers li:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-7) var(--ag-g-12); padding: var(--ag-g-7) 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-town-offers li[data-incoming]:not(#ag) { font-weight: 650; }
+:root body .ag-town-offers li + li:not(#ag), :root body .ag-town-deal-list > li + li:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-town-deal-list > li:not(#ag) { display: grid; gap: var(--ag-g-7); padding: var(--ag-g-12) 0; }
+:root body .ag-town-deal-head:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-4) var(--ag-g-9); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-town-deal-head em:not(#ag) { font-style: normal; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-deal-list > li:is([data-level='friendly'], [data-level='twinned']) .ag-town-deal-head em:not(#ag) { font-weight: 650; color: inherit !important; }
+:root body .ag-town-deal-head .ag-town-state:not(#ag) { margin-left: auto; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-town-deal-actions:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-gap-group); }
+:root body .ag-town-deal-form:not(#ag) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--ag-g-9) var(--ag-g-12); padding: var(--ag-g-9) var(--ag-g-12); border: 1px solid var(--ag-rule) !important; }
+:root body .ag-town-deal-form label:not(#ag) { display: grid; gap: var(--ag-g-4); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-town-deal-form :is(select, input):not(#ag) { min-height: var(--ag-control-sm); min-width: 6rem; padding: 0 var(--ag-g-7); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: var(--ag-type-body); }
+:root body .ag-town-deal-form input:not(#ag) { width: 5.5rem; min-width: 0; font-variant-numeric: tabular-nums; }
+:root body .ag-town-dealings .ag-town-line[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+
 /* The region map: a square field, a faint grid at every eighth, neighbours joined by thin lines (the customer's own
    links in ink), seals at their cells. Names for the customer's town and its neighbours sit under their seals. */
 :root body .ag-town-region:not(#ag) { display: grid; gap: var(--ag-g-12); align-content: start; }

@@ -207,6 +207,64 @@ export async function getTownPicture(): Promise<Blob | null> {
   }
 }
 
+/** Neighbourly dealings (邻里互助): what a customer may do with the towns linked with theirs on the region map. In-game goods
+ * and the public fund only (never points, balance or anything paid); neighbours are generated names and public ids only. */
+export interface TownGoodAmount { good: string; amount: number }
+/** Whether a dealing can be made now; if not, why (a refusal reason) and when it opens again. */
+export interface TownDealingAction { can: boolean; why?: TownDealingReason; next?: string }
+export type TownDealingReason =
+  | 'notFounded' | 'notNeighbour' | 'notNeeded' | 'noFund' | 'full' | 'waiting' | 'noGoods' | 'theyLack'
+  | 'badGood' | 'badAmount' | 'sameGood' | 'noOffer' | 'expired' | 'settled'
+export interface TownDealingNeighbour {
+  id: string
+  name: string
+  tier: number
+  condition: TownCondition
+  relation: TownRelation
+  /** Goods it is short of, and has plenty of: names only. */
+  short: string[]
+  spare: string[]
+  /** Grain from the public fund: a quarter (points, days) or half (mostPoints, mostDays) a day of its upkeep. */
+  aid: TownDealingAction & { points: number; days: number; mostPoints: number; mostDays: number }
+  gift: TownDealingAction
+  offer: TownDealingAction
+}
+/** An open barter: `give` is what the offering town sends, `want` what it asks; `incoming` when the reader's town was offered it. */
+export interface TownOffer { id: string; incoming: boolean; with: string; withId: string; give: TownGoodAmount; want: TownGoodAmount; at: string; until: string }
+export interface TownDealings {
+  enabled: boolean
+  ready: boolean
+  /** 公积金 in points, and the goods the town can deal in (in store, less what is promised). */
+  fund: number
+  stock: Record<string, number>
+  giftMost: number
+  barterMost: number
+  aidDays: [number, number]
+  neighbours: TownDealingNeighbour[]
+  offers: TownOffer[]
+}
+
+export async function getDealings(): Promise<TownDealings> {
+  const { data } = await apiClient.get<TownDealings>('/town/dealings')
+  return data
+}
+export async function sendAid(to: string, days: number): Promise<TownDealings> {
+  const { data } = await apiClient.post<TownDealings>('/town/dealings/aid', { to, days })
+  return data
+}
+export async function sendGift(to: string, good: string, amount: number): Promise<TownDealings> {
+  const { data } = await apiClient.post<TownDealings>('/town/dealings/gift', { to, good, amount })
+  return data
+}
+export async function offerBarter(to: string, give: TownGoodAmount, want: TownGoodAmount): Promise<TownDealings> {
+  const { data } = await apiClient.post<TownDealings>('/town/dealings/offers', { to, give, want })
+  return data
+}
+export async function answerOffer(id: string, answer: 'accept' | 'decline' | 'withdraw'): Promise<TownDealings> {
+  const { data } = await apiClient.post<TownDealings>(`/town/dealings/offers/${encodeURIComponent(id)}/${answer}`)
+  return data
+}
+
 export interface AdminTownEntry {
   userId: number; email: string; name: string; tier: number; points: number; condition: TownCondition;
   ready: boolean; catchingUp: boolean; summary: TownSummary; updatedAt?: string;

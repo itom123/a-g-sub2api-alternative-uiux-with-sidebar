@@ -37,12 +37,14 @@
 
         <div class="ag-town-row">
           <section class="card ag-town-stage-card" data-testid="town-stage">
-            <TownViewer v-if="save" ref="viewer" :save="save" :locale="locale" :weather="town.weather?.today ?? null" :label="t('town.page.viewerLabel', { name: town.name })" @ready="onViewerReady" @error="viewerReady = false" />
+            <TownViewer v-if="save" ref="viewer" :save="save" :locale="locale" :weather="town.weather?.today ?? null" :label="t('town.page.viewerLabel', { name: town.name })" @ready="onViewerReady" @error="viewerReady = false" @inspect="inspection = $event" />
+            <!-- What the visitor tapped: a building or home read for people (owner, 7 December). Read only. -->
+            <TownInspector v-if="inspection" :inspection="inspection" :seat="t(`town.seats.${Math.max(0, Math.min(3, tierIndex))}`)" :locale="locale" @close="closeInspector" />
             <div v-else class="ag-town-stage" data-state="founding">
               <EmptyState shape="plot" :title="town.ready ? t('town.page.drawing') : t('town.page.founding')" />
             </div>
             <footer class="ag-town-stage-foot">
-              <p class="ag-town-note">{{ t('town.renewal.era') }} · {{ t('town.renewal.title') }}</p>
+              <p class="ag-town-note">{{ t('town.renewal.era') }} · {{ t('town.renewal.title') }}<template v-if="viewerReady"> · {{ t('town.inspect.hint') }}</template></p>
               <dl v-if="town.summary" class="ag-town-stats" data-testid="town-stats">
                 <div v-for="stat in stats" :key="stat.key" :data-stat="stat.key"><dt>{{ stat.label }}</dt><dd>{{ stat.value }}</dd></div>
               </dl>
@@ -109,6 +111,13 @@
           </div>
         </div>
 
+        <!-- The whole town's figures and the customer's own hand with the neighbours (owner, 7 December: interaction and
+             the town's figures, in the period's terms). -->
+        <div class="ag-town-row">
+          <TownLedger :ledger="ledger" :policy="policyLine" :locale="locale" />
+          <TownDealings ref="dealingsPanel" @changed="refresh()" />
+        </div>
+
         <div class="ag-town-row">
           <section class="card account-card ag-town-lists">
             <section data-testid="town-news">
@@ -162,8 +171,11 @@ import OpsMeter from '@/views/admin/ops/components/OpsMeter.vue'
 import TownSeal from '@/components/town/TownSeal.vue'
 import TownViewer from '@/components/town/TownViewer.vue'
 import TownRegionMap from '@/components/town/TownRegionMap.vue'
+import TownInspector from '@/components/town/TownInspector.vue'
+import TownLedger from '@/components/town/TownLedger.vue'
+import TownDealings from '@/components/town/TownDealings.vue'
 import { getRegion, getTown, getTownSave, putTownPicture, type Region, type Town } from '@/api/town'
-import { conditionIcon, conditionTone, daysText, journalLine, newsParts, pointsAmount, pointsText, pointsToNext, provisionsTone, sustainTone, temperWords, townEnabled, vitalityTone, wordsIn } from '@/components/town/town'
+import { conditionIcon, conditionTone, daysText, journalLine, newsParts, pointsAmount, pointsText, pointsToNext, provisionsTone, sustainTone, temperWords, townEnabled, vitalityTone, wordsIn, type TownInspection, type TownLedger as TownLedgerFigures, type TownPolicyLine } from '@/components/town/town'
 import { formatDateTimeToMinute } from '@/utils/format'
 
 const { t, locale: i18nLocale } = useI18n()
@@ -178,6 +190,13 @@ const error = ref(false)
 const viewer = ref<InstanceType<typeof TownViewer> | null>(null)
 const viewerReady = ref(false)
 const exporting = ref(false)
+const inspection = ref<TownInspection | null>(null)
+const ledger = ref<TownLedgerFigures | null>(null)
+const policyLine = ref<TownPolicyLine | null>(null)
+const dealingsPanel = ref<InstanceType<typeof TownDealings> | null>(null)
+/** The ledger is counted from the town as it lives on: read again every few seconds while the page is in view. */
+const LEDGER_EVERY = 5
+let ledgerAge = 0
 const hidden = ref(typeof document !== 'undefined' ? document.hidden : false)
 /** Real time: every minute, every ten seconds while the engine still owes the town growth. */
 const interval = computed(() => (town.value?.catchingUp || !town.value?.ready ? 10 : 60))
@@ -366,7 +385,10 @@ async function refresh() {
       save.value = await getTownSave()
       shownVersion = next.version
     }
-    if (next.enabled) void loadRegion()
+    if (next.enabled) {
+      void loadRegion()
+      void dealingsPanel.value?.refresh()
+    }
   } catch {
     error.value = true
   } finally {
@@ -377,8 +399,20 @@ async function refresh() {
 
 /** Once a visit, the drawn town becomes the dashboard card's picture, kept privately for this customer:
  * always the whole town, wherever the customer has moved the camera. */
+function readLedger() {
+  ledger.value = viewer.value?.ledger() ?? null
+  policyLine.value = viewer.value?.policy() ?? null
+  ledgerAge = 0
+}
+
+function closeInspector() {
+  viewer.value?.select(null)
+  inspection.value = null
+}
+
 async function onViewerReady() {
   viewerReady.value = true
+  readLedger()
   if (pictureKept || !viewer.value) return
   pictureKept = true
   try {
@@ -418,6 +452,7 @@ onMounted(() => {
     if (hidden.value || loading.value || !town.value?.enabled) return
     countdown.value -= 1
     if (countdown.value <= 0) void refresh()
+    if (viewerReady.value && ++ledgerAge >= LEDGER_EVERY) readLedger()
   }, 1000)
 })
 onBeforeUnmount(() => {

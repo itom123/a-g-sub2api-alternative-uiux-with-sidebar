@@ -1,0 +1,39 @@
+{
+  "enabled": true,
+  "ready": true,
+  "fund": 3.5,
+  "stock": { "planks": 40, "fish": 20, "wool": 2 },
+  "giftMost": 10,
+  "barterMost": 20,
+  "aidDays": [0.25, 0.5],
+  "neighbours": [
+    {
+      "id": "00000000-0000-4000-8000-000000000012", "name": "碧川屯", "tier": 0, "condition": "hungry",
+      "relation": { "score": 12, "level": "distant" },
+      "short": ["fish", "planks"], "spare": [],
+      "aid": { "can": true, "points": 0.002, "days": 0.25, "mostPoints": 0.004, "mostDays": 0.5 },
+      "gift": { "can": true },
+      "offer": { "can": true }
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000013", "name": "银山屯", "tier": 1, "condition": "thriving",
+      "relation": { "score": 55, "level": "friendly" },
+      "short": ["fish"], "spare": ["wool", "stone"],
+      "aid": { "can": false, "why": "notNeeded", "points": 0, "days": 0, "mostPoints": 0, "mostDays": 0 },
+      "gift": { "can": false, "why": "waiting", "next": "2026-12-08T09:30:00Z" },
+      "offer": { "can": true }
+    }
+  ],
+  "offers": [
+    {
+      "id": "0123456789ab", "incoming": true, "with": "银山屯", "withId": "00000000-0000-4000-8000-000000000013",
+      "give": { "good": "wool", "amount": 8 }, "want": { "good": "fish", "amount": 10 },
+      "at": "2026-12-07T08:00:00Z", "until": "2026-12-09T08:00:00Z"
+    },
+    {
+      "id": "ba9876543210", "incoming": false, "with": "碧川屯", "withId": "00000000-0000-4000-8000-000000000012",
+      "give": { "good": "planks", "amount": 5 }, "want": { "good": "fish", "amount": 3 },
+      "at": "2026-12-07T09:00:00Z", "until": "2026-12-09T09:00:00Z"
+    }
+  ]
+}
