@@ -387,7 +387,12 @@ mountTown(element: HTMLElement, options: {
   zoomOut(): void              // x0.8 about the middle
   zoomBy(factor: number): void
   turn(direction: 1 | -1): void  // a quarter turn
-  camera(): { zoom: number; minZoom: number; maxZoom: number }  // limits 0.35 (lower when the fit needs it) and 4
+  camera(): { zoom: number; minZoom: number; maxZoom: number }  // limits 0.35 (lower when the fit needs it) and 6
+  policy?(): { id: string; zh: string; en: string; works: Array<{ kind: string; zh: string; en: string; sector: 1 | 2 | 3 }> }  // the town's 大方针 and the works it has planned (see town/src/policy.ts)
+  setSiteLooks?(report: {     // the state AG's server reports for its sites (see HAMLET-TOWN-RENEWAL.md, site states); never guessed by the viewer
+    sites?: Array<{ entity: number; look: SiteLook }>   // buildings and homes by saved entity id
+    works?: { [kind: string]: SiteLook }                // the planned works by kind
+  }): void                     // SiteLook: { state: 'working'|'idle'|'stopped'|'repair'|'unknown', water, wet, snow (0–1), pumping?, repair? (0–1) }; {} clears
   picture(width, height, type?: 'image/jpeg' | 'image/png', quality?: number, frame?: 'camera' | 'overview'): Promise<Blob>
   destroy(): void
 }>

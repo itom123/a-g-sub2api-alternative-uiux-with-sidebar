@@ -150,7 +150,8 @@ export class StructureEffects {
     for (const [i, { mesh, material }] of this.layers.entries()) {
       mesh.visible = i === 1 ? true : this.state.burning > 0
       material.data.time = time
-      material.data.power = i === 1 ? Math.max(this.state.burning, this.state.fireRisk * 0.42) : this.state.burning
+      // AG change: a fire risk shows as a thin wisp; in pixel art a thicker cloud reads as a glass house.
+      material.data.power = i === 1 ? Math.max(this.state.burning, this.state.fireRisk * 0.1) : this.state.burning
     }
   }
   dispose() {

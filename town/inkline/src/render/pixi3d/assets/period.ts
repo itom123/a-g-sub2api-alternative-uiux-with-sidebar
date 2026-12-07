@@ -101,10 +101,13 @@ export const applyMaterials = () => {
 }
 
 /** What AG's viewer knows of the town: a city (its seat is the 市委, not the 镇委). */
-export const townHints: { city: boolean; development: number; waterworks: number; power: number; industry: number } = { city: false, development: 0, waterworks: 0, power: 0, industry: 0 }
+export const townHints: { city: boolean; development: number; waterworks: number; power: number; industry: number; commitment: number } = { city: false, development: 0, waterworks: 0, power: 0, industry: 0, commitment: 0 }
 
 /** Whether the town is frosted: by the real day's weather when AG's viewer knows it, else the game's own season. */
 export const seasonHint: { frost: boolean | null; month: number } = { frost: null, month: 6 }
 
-/** Where the page says water is, so willows grow by it (set by AG's viewer from the save). */
-export const treeHints: { nearWater: (x: number, y: number) => boolean } = { nearWater: () => false }
+/**
+ * Where the page says water is, so willows grow by it, and (`cleared`) where a work the town's policy
+ * planned stands, so the trees and stones there are cleared away (set by AG's viewer from the save).
+ */
+export const treeHints: { nearWater: (x: number, y: number) => boolean; cleared: (x: number, y: number) => boolean } = { nearWater: () => false, cleared: () => false }

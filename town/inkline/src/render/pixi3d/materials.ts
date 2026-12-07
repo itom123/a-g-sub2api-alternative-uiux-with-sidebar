@@ -11,6 +11,7 @@
 import { FlatMaterial, type ShaderBit, type View3D } from "@pixi/3d"
 import type { Renderer, RenderTexture } from "pixi.js"
 import { copySurfaceBit, faceBiasBit, GLASS, inkLineBit, inkSilhouetteBit, materialSurfaceBit, plainBit } from "./bits.ts"
+import { pixelSurfaceBit } from "./pixel-style.ts" // AG change: the town as pixel art
 import type { InkPart, PartRole } from "./assets/ink-mesh.ts"
 import type { SurfaceState } from "./surface-state.ts"
 
@@ -30,7 +31,8 @@ function face(material: FlatMaterial) {
  * at `target`'s pixels to a unit, or the canvas's.
  */
 export function sizeFaces(renderer: Renderer, view: View3D, target?: RenderTexture) {
-  const resolution = target?.source.resolution ?? renderer.resolution
+  // AG change: a view drawn at a resolution of its own (the town's pixel art) is sized by it.
+  const resolution = typeof view.resolution === "number" ? view.resolution : target?.source.resolution ?? renderer.resolution
   const width = view.width * view.camera.viewport.width * resolution, height = view.height * view.camera.viewport.height * resolution
   if (width === pixels[0] && height === pixels[1]) return
   pixels = [width, height]
@@ -55,8 +57,9 @@ export function partMaterial(part: InkPart, surface: boolean): FlatMaterial {
     // A stroke's soft edge blends, as three.js's alpha-to-coverage lines did.
     alphaMode: part.opacity < 1 || ribbon(part.role) ? "blend" : "opaque",
     doubleSided: doubleSided(part.role),
-    extraBits: [...(surface && part.role === "fill" ? [materialSurfaceBit] : []), ...roleBits[part.role]]
+    extraBits: [...(part.role === "fill" && part.pattern ? [pixelSurfaceBit] : []), ...(surface && part.role === "fill" ? [materialSurfaceBit] : []), ...roleBits[part.role]]
   })
+  if (part.role === "fill" && part.pattern) material.data.pixelPattern = [part.pattern, 1, 0, 0]
   if (ribbon(part.role)) {
     material.data.lineWidth = part.width
     material.data.lineAlpha = part.opacity
@@ -81,8 +84,9 @@ export function copyMaterial(part: InkPart, blend: boolean): FlatMaterial {
   const material = new FlatMaterial({
     alphaMode: blend ? "blend" : "opaque",
     doubleSided: doubleSided(part.role),
-    extraBits: [plainBit, ...(part.role === "fill" ? [copySurfaceBit] : []), ...roleBits[part.role]]
+    extraBits: [plainBit, ...(part.role === "fill" && part.pattern ? [pixelSurfaceBit] : []), ...(part.role === "fill" ? [copySurfaceBit] : []), ...roleBits[part.role]]
   })
+  if (part.role === "fill" && part.pattern) material.data.pixelPattern = [part.pattern, 1, 0, 0]
   if (part.role === "fill") {
     material.data.surfaceGlass = Number(GLASS.includes(part.color))
     face(material)

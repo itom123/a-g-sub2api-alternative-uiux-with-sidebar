@@ -52,6 +52,14 @@ test("sustained-use rewards change actual town-hall and workshop geometry even a
     Object.assign(townHints, developmentOf(30_000, 1))
     assert.notEqual(JSON.stringify(renewalBuilding("townhall", 2, doors)), hall)
     assert.notEqual(JSON.stringify(renewalBuilding("smithy", 0, doors)), workshop)
+    // Even after size caps, every permanent commitment level must remain visible.
+    for (const kind of ["townhall", "smithy"] as const) {
+      const models = Array.from({ length: 5 }, (_, commitment) => {
+        Object.assign(townHints, developmentOf(1_000_000_000, commitment))
+        return JSON.stringify(renewalBuilding(kind, 2, doors).faces)
+      })
+      assert.equal(new Set(models).size, 5, `${kind} keeps all four facility rewards visible`)
+    }
   } finally { Object.assign(townHints, original) }
 })
 test("v8 save reconciliation adds permanent facilities without moving or recreating homes", () => {
