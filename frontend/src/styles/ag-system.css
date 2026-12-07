@@ -1421,6 +1421,9 @@ html.dark {
   :root body :has(> :is(h2, h3, h4)) > :is(.ag-segmented, .tabs):not(#ag) { flex: 1 1 100%; }
   /* A wrapper that holds a segmented control takes the whole row, so the control can fill it. */
   :root body :has(> :is(.ag-segmented, .tabs)):not(.ag-chart-toolbar):not(#ag) { flex-basis: 100%; }
+  /* A control is never squeezed below the width its labels need beside another control: it takes its own row instead
+     (owner, 7 December 2026: two controls sharing a chart head each became a stack of bars). */
+  :root body :is(.ag-segmented, .tabs):not(#ag) { min-width: min(100%, max-content); }
   /* The chart toolbar on phones: the date range fills one row; the bucket switch and refresh share the next. */
   :root body .ag-chart-toolbar > :first-child:not(#ag),
   :root body .ag-chart-toolbar > :first-child .date-picker-trigger:not(#ag) { flex: 1 1 100%; width: 100%; }
@@ -1430,6 +1433,9 @@ html.dark {
 /* Columns of the widest label (utils/segmentedFit.ts): as many as fit, balanced, a shorter last row sharing the width. */
 :root body :is(.ag-segmented, .tabs)[data-ag-seg-cols]:not(#ag) { grid-auto-flow: row !important; grid-template-columns: repeat(var(--ag-seg-cols), minmax(0, 1fr)) !important; }
 :root body :is(.ag-segmented, .tabs)[data-ag-seg-cols] > *:not(#ag) { grid-column: span var(--ag-seg-span, 1) !important; }
+/* Fallbacks instead of one segment per row (utils/segmentedFit.ts): caption-size labels, then one scrollable row. */
+:root body :is(.ag-segmented, .tabs)[data-ag-seg-dense] > :is(button, a):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); padding: 0 var(--ag-g-4) !important; }
+:root body :is(.ag-segmented, .tabs)[data-ag-seg-scroll]:not(#ag) { display: grid !important; grid-auto-flow: column !important; grid-template-columns: none !important; grid-auto-columns: var(--ag-seg-widest, max-content) !important; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 
 /* Disclosures */
 :root body :is(main, .modal-content) details > summary:not(#ag) {

@@ -11,6 +11,10 @@
 import { balancedColumns } from '@/composables/useToolbarFit'
 
 export const SEGMENT_COLS_ATTRIBUTE = 'data-ag-seg-cols'
+/** Set when a control would otherwise stack one segment per row: its labels drop to the caption size. */
+export const SEGMENT_DENSE_ATTRIBUTE = 'data-ag-seg-dense'
+/** Set when even caption-size labels cannot sit two to a row: the control becomes one scrollable row. */
+export const SEGMENT_SCROLL_ATTRIBUTE = 'data-ag-seg-scroll'
 const GROUPS = '.ag-segmented, .tabs'
 const GAP = 1
 
@@ -60,7 +64,21 @@ export function fitSegmentedControls(root: ParentNode = document): void {
   fitGroups(groups)
 }
 
+/** A layout that would put every segment on its own row (owner, 7 December 2026: "huge horizontal bars … too big, but
+ * does little"). */
+export function isStacked(layout: SegmentLayout | null, count: number): boolean {
+  return Boolean(layout) && count > 1 && layout!.columns === 1
+}
+
+function clearFallbacks(group: HTMLElement) {
+  group.removeAttribute(SEGMENT_DENSE_ATTRIBUTE)
+  group.removeAttribute(SEGMENT_SCROLL_ATTRIBUTE)
+  group.style.removeProperty('--ag-seg-widest')
+}
+
 function fitGroups(all: HTMLElement[]): void {
+  // A control that fell back before is measured afresh at its own size, so it can leave the fallback when it widens.
+  for (const group of all) if (group.hasAttribute(SEGMENT_DENSE_ATTRIBUTE) || group.hasAttribute(SEGMENT_SCROLL_ATTRIBUTE)) clearFallbacks(group)
   const groups = all.filter((group) => group.isConnected && group.getClientRects().length > 0)
   // Read everything first, then write.
   const plans = groups.map((group) => {
@@ -74,7 +92,21 @@ function fitGroups(all: HTMLElement[]): void {
     const widest = Math.max(...items.map(labelWidth))
     return { group, layout: segmentLayout(items.length, widest, group.clientWidth), items }
   })
-  for (const { group, layout, items } of plans) {
+  for (const plan of plans) {
+    const { group, items } = plan
+    let { layout } = plan
+    // Never a column of full-width bars: try caption-size labels, then one scrollable row.
+    if (isStacked(layout, items.length)) {
+      group.setAttribute(SEGMENT_DENSE_ATTRIBUTE, '')
+      layout = segmentLayout(items.length, Math.max(...items.map(labelWidth)), group.clientWidth)
+      if (isStacked(layout, items.length)) {
+        group.removeAttribute(SEGMENT_DENSE_ATTRIBUTE)
+        group.setAttribute(SEGMENT_SCROLL_ATTRIBUTE, '')
+        // Equal segments in the scrolling row too: every one as wide as the widest label.
+        group.style.setProperty('--ag-seg-widest', `${Math.max(...items.map(labelWidth))}px`)
+        layout = null
+      }
+    }
     if (!layout) {
       if (group.hasAttribute(SEGMENT_COLS_ATTRIBUTE)) {
         group.removeAttribute(SEGMENT_COLS_ATTRIBUTE)

@@ -222,12 +222,19 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
   :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table, :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table tbody { display: block; width: 100%; }
   :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table { border: 0; }
   :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table thead { display: none; }
-  :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table tbody > tr:not(:has(> td[colspan]:only-child)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 16px 0; }
+  /* Compact comparative rows (owner, 7 December 2026: each model or user took a screen of repeated field labels): the
+     name and its share on one line, a thin share meter under them, then the figures inline with short labels, so the
+     next row starts within a glance. Tapping a row still opens its breakdown. */
+  :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table tbody > tr:not(:has(> td[colspan]:only-child)) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0; }
   :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table tbody > tr.ag-breakdown-row:not(:has(> td[colspan]:only-child)) { padding-left: 24px; }
-  :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table tbody > tr > td { display: block; padding: 0; border: 0 !important; min-width: 0; text-align: left; }
-  :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table tbody > tr > td:first-child { grid-column: 1 / -1; max-width: none; white-space: normal; overflow-wrap: anywhere; }
-  :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 400; margin-bottom: 4px; }
-  .ag-distribution-wide .ag-distribution-table tbody > tr > td.ag-share-cell { grid-column: 1 / -1; }
+  :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table tbody > tr > td { display: block; flex: none; padding: 0; border: 0 !important; min-width: 0; text-align: left; font-variant-numeric: tabular-nums; }
+  :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table tbody > tr > td:first-child { flex: 1 1 10rem; max-width: none; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+  :is(.ag-distribution-wide, .ag-model-distribution-compact) .ag-distribution-table td[data-label]:not(:first-child):not(.ag-share-cell)::before { content: attr(data-label); margin-right: 4px; font-size: 11px; font-weight: 400; opacity: 0.72; }
+  .ag-distribution-wide .ag-distribution-table tbody > tr > td.ag-share-cell { display: contents; }
+  .ag-distribution-wide .ag-distribution-table tbody > tr > td.ag-share-cell > span { order: -1; width: auto; margin: 0; font-size: 13px; }
+  .ag-distribution-wide .ag-distribution-table tbody > tr > td.ag-share-cell > :not(span) { order: 0; flex: 1 1 100%; width: 100%; height: 6px; }
+  .ag-distribution-wide .ag-distribution-table tbody > tr > td:first-child { order: -2; }
+  .ag-distribution-mini .ag-share-meter { height: 6px; }
 }
 /* Breakdown rows sit in the parent columns; the indent marks them as children. */
 @media (min-width: 701px) { :root body .ag-distribution-table .ag-breakdown-row > td:first-child:not(:only-child) { padding-left: 24px; } }
