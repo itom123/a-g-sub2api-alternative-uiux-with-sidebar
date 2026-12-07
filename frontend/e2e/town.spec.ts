@@ -61,8 +61,8 @@ export async function mountTown(el, options) {
 interface Scene { town: unknown; region: unknown; state: unknown }
 interface ViewerRecord { speeds: number[]; mounts: Array<{ locale: string; theme?: string; palette: Record<string, number> | null; speed?: number; weather?: { sky: string } | null }>; destroyed: number; pictures: Array<{ width: number; height: number; type: string; frame: string }>; overviews: number; turns: number[] }
 
-async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path = '/town') {
-  await prepare(page, theme, true, 'user', 'zh')
+async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path = '/town', language: 'zh' | 'en' = 'zh') {
+  await prepare(page, theme, true, 'user', language)
   const calls = { town: 0, pictures: 0, kept: null as Buffer | null }
   // The dev server asks for `viewer.js?import` (Vite marks runtime imports); the build asks for `viewer.js`.
   await page.route('**/town-viewer/viewer.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_VIEWER }))
@@ -260,3 +260,32 @@ test('with the town switched off there is no entry, no card and no town', async 
   await expect(page.getByTestId('town-disabled')).toBeVisible()
   await expect(page.getByTestId('town-head')).toHaveCount(0)
 })
+
+for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dark'] as const) {
+  test(`strict prosperity ${language} ${theme} separates supplies from achieved development`, async ({ page }) => {
+    const scene = { ...thriving, town: { ...thriving.town, prosperity: {
+      stage: 'starting', contribution30: .01, qualifyingWeeks: 0, lifetimeWeeks: 0, commitment: 0,
+      tenureDays: 0, workplaces: 0, requiredContribution: 4800, requiredWeeks: 4,
+      requiredWeekContribution: 560, requiredTenure: 28, requiredHomes: 160, requiredResidents: 320, requiredWorkplaces: 24,
+      checks: { volume: false, continuity: false, construction: false, production: false, infrastructure: false, supply: true },
+    } } }
+    await openTown(page, theme, scene, '/town', language)
+    await expect(page.getByTestId('town-state')).toHaveText(language === 'zh' ? '运转正常' : 'Operating normally')
+    const panel = page.getByTestId('town-prosperity')
+    await expect(panel.locator('header strong')).toHaveText(language === 'zh' ? '起步建设' : 'Taking root')
+    await panel.locator('summary').click()
+    await expect(panel.locator('li[data-met="false"]')).toHaveCount(5)
+    await expect(panel).toContainText('4,800')
+    await panel.scrollIntoViewIfNeeded()
+    await audit(page, test.info(), `strict-prosperity-low-${language}-${theme}`)
+    scene.town.prosperity = { ...scene.town.prosperity, stage: 'prosperous', contribution30: 24000,
+      qualifyingWeeks: 12, lifetimeWeeks: 12, commitment: 4, tenureDays: 90, workplaces: 40,
+      checks: { volume: true, continuity: true, construction: true, production: true, infrastructure: true, supply: true } }
+    await page.getByTestId('town-refresh').click()
+    await expect(panel.locator('header strong')).toHaveText(language === 'zh' ? '生产兴旺' : 'Prosperous production')
+    await expect(panel.locator('li[data-met="false"]')).toHaveCount(0)
+    await panel.scrollIntoViewIfNeeded()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+    await audit(page, test.info(), `strict-prosperity-high-${language}-${theme}`)
+  })
+}

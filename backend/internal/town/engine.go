@@ -37,6 +37,7 @@ type AdvanceInput struct {
 	Stem           string         `json:"stem,omitempty"`
 	SaveGzB64      *string        `json:"saveGzB64"`
 	Points         float64        `json:"points"`
+	Commitment     int            `json:"commitment"`
 	GrowthMinutes  float64        `json:"growthMinutes"`
 	RebuildMinutes float64        `json:"rebuildMinutes"`
 	KeptHomes      float64        `json:"keptHomes"`
@@ -58,14 +59,17 @@ type AdvanceInput struct {
 
 // Summary is the part of the engine's summary the service reads; the rest is kept as sent.
 type Summary struct {
-	Homes     int            `json:"homes"`
-	Residents int            `json:"residents"`
-	Citizens  int            `json:"citizens"`
-	Burghers  int            `json:"burghers"`
-	Buildings int            `json:"buildings"`
-	Ruins     int            `json:"ruins"`
-	Hall      int            `json:"hall"`
-	Stock     map[string]int `json:"stock"`
+	Development          *Development   `json:"development"`
+	Kinds                map[string]int `json:"kinds"`
+	ProductiveWorkplaces *int           `json:"productiveWorkplaces"`
+	Homes                int            `json:"homes"`
+	Residents            int            `json:"residents"`
+	Citizens             int            `json:"citizens"`
+	Burghers             int            `json:"burghers"`
+	Buildings            int            `json:"buildings"`
+	Ruins                int            `json:"ruins"`
+	Hall                 int            `json:"hall"`
+	Stock                map[string]int `json:"stock"`
 	// Problems are standing buildings with a "!" over them; Wish the building whose upgrade the
 	// official wishes for next (its arrow).
 	Problems int     `json:"problems"`

@@ -45,6 +45,7 @@ type AdminTown struct {
 	CatchingUp bool            `json:"catchingUp"`
 	Summary    json.RawMessage `json:"summary"`
 	UpdatedAt  *time.Time      `json:"updatedAt,omitempty"`
+	Prosperity *ProsperityView `json:"prosperity,omitempty"`
 }
 
 // AdminList contains active customers only, with bounded server-side search and pagination.
@@ -91,6 +92,25 @@ func (h *Handler) AdminList(c *gin.Context) {
 	if rows.Err() != nil {
 		response.InternalError(c, "Town overview unavailable")
 		return
+	}
+	if err := rows.Close(); err != nil {
+		response.InternalError(c, "Town overview unavailable")
+		return
+	}
+	ids := make([]int64, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, item.UserID)
+	}
+	days, err := h.svc.store.DaysMany(c.Request.Context(), ids)
+	if err != nil {
+		response.InternalError(c, "Town overview unavailable")
+		return
+	}
+	for index := range items {
+		item := &items[index]
+		activity := h.svc.ladder.EngagementOf(days[item.UserID], h.svc.now())
+		up := Upkept{Started: item.Points > 0, Fed: item.Condition == "thriving", Vitality: 1, Kept: h.svc.ladder.HomesFor(item.Points)}
+		item.Prosperity = h.svc.ladder.prosperity(activity, up, item.Summary, item.Ready && !item.CatchingUp)
 	}
 	result["items"], result["total"] = items, total
 	response.Success(c, result)

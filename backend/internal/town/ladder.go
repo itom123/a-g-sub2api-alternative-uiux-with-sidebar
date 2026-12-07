@@ -40,15 +40,24 @@ type Tier struct {
 // Ladder is the engine's description of itself: tiers, the town's unit (points), the law of
 // upkeep, and samples of each.
 type Ladder struct {
-	EngineVersion string     `json:"engineVersion"`
-	BudgetMinutes float64    `json:"budgetMinutes"`
-	MaxHomes      float64    `json:"maxHomes"`
-	MaxMinutes    float64    `json:"maxMinutes"`
-	CoinsPerPoint float64    `json:"coinsPerPoint"`
-	Tiers         []Tier     `json:"tiers"`
-	Points        PointsRule `json:"points"`
-	Upkeep        Upkeep     `json:"upkeep"`
-	Samples       []struct {
+	EngineVersion     string          `json:"engineVersion"`
+	BudgetMinutes     float64         `json:"budgetMinutes"`
+	MaxHomes          float64         `json:"maxHomes"`
+	MaxMinutes        float64         `json:"maxMinutes"`
+	CoinsPerPoint     float64         `json:"coinsPerPoint"`
+	Tiers             []Tier          `json:"tiers"`
+	Points            PointsRule      `json:"points"`
+	Upkeep            Upkeep          `json:"upkeep"`
+	Engagement        EngagementRules `json:"engagement"`
+	EngagementSamples []struct {
+		Day    int64 `json:"day"`
+		Ledger []struct {
+			Day int64  `json:"day"`
+			Use DayUse `json:"use"`
+		} `json:"ledger"`
+		Expected Engagement `json:"expected"`
+	} `json:"engagementSamples"`
+	Samples []struct {
 		Points   float64 `json:"points"`
 		Tier     int     `json:"tier"`
 		Progress float64 `json:"progress"`
@@ -182,6 +191,9 @@ func LoadLadder() (Ladder, error) {
 	}
 	if len(l.Tiers) == 0 || l.Tiers[0].From != 0 {
 		return l, fmt.Errorf("town: engine description has no ladder")
+	}
+	if l.Engagement.WeekPoints <= 0 || l.Engagement.RecentWeeks <= 0 || len(l.Engagement.CommitmentWeeks) != 4 {
+		return l, fmt.Errorf("town: engine description has no engagement rules")
 	}
 	if len(l.Weather.Climate) != 12 || len(l.Weather.Skies) == 0 || len(l.Temperament.List) == 0 || l.Temperament.TermDays <= 0 {
 		return l, fmt.Errorf("town: engine description has no weather or officials")

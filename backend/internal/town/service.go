@@ -356,8 +356,9 @@ func (s *Service) resting() bool { return s.now().Before(s.restUntil) }
 // state is what the service knows about a town before asking the engine anything: its row and its
 // upkeep today (with its lifetime points).
 type state struct {
-	town *TownRow
-	up   Upkept
+	town     *TownRow
+	up       Upkept
+	activity Engagement
 }
 
 // growthStepMinutes is the least growth worth an engine call on its own: a customer using AG all day
@@ -382,7 +383,7 @@ func (s *Service) state(ctx context.Context, userID int64) (*state, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &state{town: t, up: s.ladder.Maintain(days, aid, spent, s.now())}, nil
+	return &state{town: t, up: s.ladder.Maintain(days, aid, spent, s.now()), activity: s.ladder.EngagementOf(days, s.now())}, nil
 }
 
 // Huddles (碰头会, the official's council sessions): while a fed town shows "!" markers, an upgrade
@@ -459,6 +460,11 @@ func (s *Service) needsEngine(st *state) bool {
 	if s.ladder.TierOf(st.up.Points).Index != t.Tier || s.ladder.MinutesFor(st.up.Points)-t.GrowthMinutes >= growthStepMinutes {
 		return true
 	}
+	var summary Summary
+	_ = json.Unmarshal(t.Summary, &summary)
+	if st.activity.Commitment > 0 && (summary.Development == nil || summary.Development.Commitment < st.activity.Commitment) {
+		return true
+	}
 	if s.ladder.KeptCap(t.KeptHomes) != s.ladder.KeptCap(st.up.Kept) || t.Hungry != st.up.Hungry() || s.councilDue(st) {
 		return true
 	}
@@ -512,7 +518,8 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 	}
 	in := AdvanceInput{
 		Seed: t.Seed, Stem: t.Stem, Points: up.Points, GrowthMinutes: t.GrowthMinutes, RebuildMinutes: t.RebuildMinutes,
-		KeptHomes: up.Kept, Vitality: up.Vitality, Hungry: up.Hungry(), Relief: t.SaveGz != nil && t.Hungry && !up.Hungry(),
+		Commitment: st.activity.Commitment,
+		KeptHomes:  up.Kept, Vitality: up.Vitality, Hungry: up.Hungry(), Relief: t.SaveGz != nil && t.Hungry && !up.Hungry(),
 		Purse: up.Purse, Council: s.councilDue(st),
 		BudgetMinutes: s.ladder.BudgetMinutes, SavedAt: now.UnixMilli(),
 		RepairMinutes: t.RepairMinutes,

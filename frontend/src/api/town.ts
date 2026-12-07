@@ -69,8 +69,16 @@ export interface TownProvisions {
   sustainableShare?: number
 }
 
+export interface TownProsperity {
+  stage: 'starting' | 'growing' | 'established' | 'prosperous'
+  contribution30: number; qualifyingWeeks: number; lifetimeWeeks: number; commitment: number; tenureDays: number
+  workplaces: number | null; requiredContribution: number; requiredWeeks: number
+  requiredWeekContribution: number; requiredTenure: number; requiredHomes: number; requiredResidents: number; requiredWorkplaces: number
+  checks: Record<'volume' | 'continuity' | 'construction' | 'production' | 'infrastructure' | 'supply', boolean>
+}
 export interface Town {
-  growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number }
+  prosperity?: TownProsperity
+  growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number; commitment?: number; upgradesPending?: boolean }
   enabled: boolean
   /** The town has been founded and has a save to show. */
   ready: boolean
@@ -208,6 +216,7 @@ export async function getTownPicture(): Promise<Blob | null> {
 }
 
 export interface AdminTownEntry {
+  prosperity?: TownProsperity
   userId: number; email: string; name: string; tier: number; points: number; condition: TownCondition;
   ready: boolean; catchingUp: boolean; summary: TownSummary; updatedAt?: string;
 }

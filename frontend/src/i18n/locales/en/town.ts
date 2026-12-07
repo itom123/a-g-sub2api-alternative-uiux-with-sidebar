@@ -1,4 +1,15 @@
 export default {
+  prosperity: {
+    title: 'Development achieved', stages: { starting: 'Taking root', growing: 'Under development', established: 'Established', prosperous: 'Prosperous production' },
+    contribution: 'Meaningful usage in 30 days', continuity: 'Sustained use in 12 weeks', facilities: 'Sustained contribution level',
+    production: 'Operational production sites', verifying: 'Verifying',
+    points: '{count} {unit}', weeks: '{count} qualifying weeks', level: 'Level {count}',
+    explain: 'Meaningful usage grows the settlement. Sustained use earns additional water, power and industrial facilities. Presence gifts do not qualify, and earned facility levels are retained.',
+    requirements: 'What makes a prosperous town',
+    rule: 'At least {amount} {unit} of meaningful contribution in 30 days, {weeks} qualifying weeks in 12 weeks, and {tenure} days of history. A week qualifies at {weekly} contribution points. At least {homes} completed homes, {residents} residents, {workplaces} functioning production sites, water level 4, power level 2 and industry level 1, with adequate supplies and construction complete.',
+    checks: { volume: 'Recent meaningful usage', continuity: 'Sustained contribution', construction: 'Completed homes and residents', production: 'Functioning production sites', infrastructure: 'Water, power and industry', supply: 'Basic supplies' },
+    met: 'Reached', pending: 'Developing', upgrading: 'Earned additional facilities are awaiting construction.',
+  },
   oversight: {
     title: 'Town oversight', description: 'Inspect every customer town and its development.', refresh: 'Refresh', customers: 'Customer towns', search: 'Search town or email', disabled: 'Town is not enabled.', empty: 'No matching customers.', unfounded: 'Not founded yet', homes: '{count} homes', homesLabel: 'Homes', buildings: 'Buildings', state: 'Condition', previous: 'Previous', next: 'Next', select: 'Select a customer to inspect their town.', readOnly: 'Viewing does not create or change a customer town.', failed: 'The town could not be loaded. Try again.'
   },
@@ -53,7 +64,7 @@ export default {
   },
   status: {
     founding: 'Founding',
-    thriving: 'Thriving',
+    thriving: 'Operating normally',
     recovering: 'Rebuilding',
     hungry: 'Short of food',
     famine: 'Out of food',
