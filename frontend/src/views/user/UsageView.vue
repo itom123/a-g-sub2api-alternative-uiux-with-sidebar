@@ -72,6 +72,7 @@
       <div class="card p-6">
         <div class="flex flex-wrap items-end justify-between gap-4">
           <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-4">
+            <PhoneFilterDisclosure :active-count="errorFilterCount">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.errors.keyName') }}</label>
               <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
@@ -96,8 +97,10 @@
               <label class="input-label">{{ t('usage.errors.status') }}</label>
               <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
             </div>
+            </PhoneFilterDisclosure>
           </div>
           <div v-else class="flex flex-1 flex-wrap items-end gap-4">
+            <PhoneFilterDisclosure :active-count="usageFilterCount">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
               <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
               <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
@@ -126,6 +129,7 @@
               <label class="input-label">{{ t('admin.usage.billingMode') }}</label>
               <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
             </div>
+            </PhoneFilterDisclosure>
           </div>
 
           <div class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
@@ -243,6 +247,7 @@ import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'
+import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
@@ -555,6 +560,11 @@ const refreshModelOptions = (models: ModelStat[]) => {
   if (current) set.add(current)
   modelOptionValues.value = Array.from(set).sort()
 }
+
+// Filters that narrow the records, counted on the phone Filters button.
+const isSet = (value: unknown) => value !== undefined && value !== null && value !== ''
+const usageFilterCount = computed(() => ['api_key_id', 'model', 'group_id', 'request_type', 'native_compaction_v2', 'billing_type', 'billing_mode'].filter((key) => isSet((filters.value as Record<string, unknown>)[key])).length)
+const errorFilterCount = computed(() => ['api_key_id', 'model', 'category', 'status_code'].filter((key) => isSet((errorFilter.value as Record<string, unknown>)[key])).length)
 
 const applyFilters = () => {
   pagination.page = 1

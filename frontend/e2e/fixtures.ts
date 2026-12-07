@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import type { UserSubscription } from '../src/types'
 import type { OpsDashboardSnapshotV2Response, OpsLatencyHistogramResponse } from '../src/api/admin/ops'
 import type { PromptAuditConfig, PromptAuditRuntime } from '../src/features/prompt-audit/types'
@@ -489,4 +489,21 @@ export function usagePerformanceFixture() {
   }
   const activity = Object.entries(series).flatMap(([model, counts]) => counts.map((requests, hour) => ({ bucket: `2026-11-01 ${String(hour + 6).padStart(2, '0')}:00`, model, requests })))
   return { model_source: 'requested', granularity: 'hour', models, users, pairs, activity, users_truncated: false, pairs_truncated: false }
+}
+
+/**
+ * A key's client set-up action: a button in the key's row on wide screens; on a phone card (owner, 7 December 2026) an
+ * item of the card's "Set up" menu, which this opens first.
+ */
+export async function keySetupAction(page: Page, name: string | RegExp, scope: Locator = page.locator('body')): Promise<Locator> {
+  const menu = scope.getByTestId('key-setup-menu').first()
+  const exact = typeof name === 'string'
+  const button = scope.getByRole('button', { name, exact }).first()
+  // Whichever the layout renders: wait for the menu or the row button before choosing.
+  await menu.or(button).first().waitFor()
+  if (await menu.isVisible()) {
+    await menu.click()
+    return page.getByRole('menuitem', { name, exact }).first()
+  }
+  return button
 }

@@ -2570,9 +2570,10 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 :root body .ag-usage-breakdown dd:not(#ag) { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
 @media (max-width: 639px) {
   :root body .ag-keys-filters:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* Beats the toolbar fill-fit spans ([data-ag-fit-grid]) for this one toolbar: search on its own line, filters paired. */
+  /* Beats the toolbar fill-fit spans ([data-ag-fit-grid]) for this one toolbar: search on its own line, then the Filters
+     disclosure across the width (its two selects pair inside it). */
   :root body .ag-keys-filters > :first-child:not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: 1 / -1 !important; width: 100%; }
-  :root body .ag-keys-filters > :not(:first-child):not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: span 1 !important; width: 100%; }
+  :root body .ag-keys-filters > :not(:first-child):not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: 1 / -1 !important; width: 100%; }
 }
 /* Pair labels stay on one line; a pair that no longer fits moves to the next line instead of breaking its label. */
 :root body .data-card-roles > [data-mobile-role='pair'] > .data-card-label:not(#ag) { white-space: nowrap; }
@@ -2638,3 +2639,51 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
   :root body .ag-study-axis:not(#ag) { margin-left: 0; }
   :root body .ag-study-sub:not(#ag) { padding-left: 0; }
 }
+/* Phone filter disclosure (components/common/PhoneFilterDisclosure.vue): no box of its own from 640px; on phones one
+   full-width Filters button with the active count, the filters opening under it in the page's own layout. */
+:root body :is(.ag-phone-filters, .ag-phone-filters-body):not(#ag) { display: contents; }
+:root body .ag-phone-filters > .ag-phone-filters-toggle:not(#ag):not(#ag-pf) { display: none; }
+@media (max-width: 639px) {
+  /* The toolbar fill-fit spans ([data-ag-fit-grid]) give way here: search and the Filters button each take the row. */
+  :root body :is(.ag-phone-filters, .ag-filter-search):not(#ag):not(#ag-grid):not(#ag-pf) { grid-column: 1 / -1 !important; width: 100%; }
+  :root body .ag-phone-filters:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-12); grid-column: 1 / -1; width: 100%; flex-basis: 100%; }
+  :root body .ag-phone-filters > .ag-phone-filters-toggle:not(#ag):not(#ag-pf) { display: inline-flex; justify-content: flex-start; gap: var(--ag-g-7); width: 100%; }
+  :root body .ag-phone-filters-count:not(#ag) { margin-left: auto; font-size: var(--ag-type-caption); }
+  :root body .ag-phone-filters:not([data-open]) > .ag-phone-filters-body:not(#ag) { display: none; }
+  :root body .ag-phone-filters[data-open] > .ag-phone-filters-body:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-12); }
+  :root body .ag-phone-filters[data-open] > .ag-phone-filters-body > *:not(#ag) { min-width: 0; width: 100%; grid-column: auto; }
+}
+/* Key phone card actions (components/keys/KeyCardActions.vue): Use Key, then the two labelled menus, one row. */
+:root body .ag-key-card-actions:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-7); }
+:root body .ag-key-card-actions > *:not(#ag) { flex: 1 1 auto; }
+:root body .ag-key-card-actions .btn:not(#ag) { justify-content: center; gap: var(--ag-g-5); width: 100%; min-height: var(--ag-g-39); white-space: nowrap; }
+:root body .ag-key-card-menu:not(#ag) { min-width: 0; }
+:root body .ag-key-menu-item:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); width: 100%; min-height: var(--ag-g-39); padding: 0 var(--ag-g-12); text-align: left; font-size: var(--ag-type-body); }
+:root body .ag-key-menu-item:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .ag-key-menu-item[data-tone='danger']:not(#ag) { color: var(--ag-crit) !important; }
+/* Key group picker: a popover from 640px (its title row hidden); on phones a bottom sheet across the width, as tall as
+   the visible viewport allows (dvh follows the browser bars and the on-screen keyboard), list scrolling inside. */
+:root body .ag-group-picker-head:not(#ag) { display: none; }
+:root body .ag-group-picker-pending:not(#ag) { margin: 0; padding: var(--ag-g-5) var(--ag-g-12); font-size: var(--ag-type-caption); }
+@media (max-width: 639px) {
+  :root body .ag-group-picker:not(#ag) { top: auto !important; bottom: 0 !important; left: 0 !important; right: 0; width: 100% !important; max-width: none !important; min-width: 0 !important; max-height: min(78dvh, 640px); display: flex; flex-direction: column; border-top: 1px solid var(--ag-ink) !important; padding-bottom: env(safe-area-inset-bottom); }
+  :root body .ag-group-picker-head:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); padding: var(--ag-g-7) var(--ag-g-7) var(--ag-g-7) var(--ag-g-12); border-bottom: 1px solid var(--ag-rule) !important; }
+  :root body .ag-group-picker-head strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-size: var(--ag-type-body); }
+  :root body .ag-group-picker-close:not(#ag) { flex: none; width: var(--ag-g-39); height: var(--ag-g-39); font-size: 22px; line-height: 1; }
+  :root body .ag-group-picker > .max-h-80:not(#ag) { flex: 1 1 auto; max-height: none; min-height: 0; }
+}
+/* Account usage details opened in place on phones (AccountUsageDisclosure inline): part of the card, not a floating panel. */
+:root body .ag-usage-popover[data-inline]:not(#ag) { position: static; z-index: auto; width: 100%; max-height: none; overflow: visible; padding: var(--ag-g-12) 0 0; border: 0 !important; border-top: 1px solid var(--ag-rule) !important; }
+/* A card title keeps the full card width: desktop fixed widths inside a title cell (the batch job name's 220px) give way. */
+:root body .data-card-roles > [data-mobile-role='title'] .data-card-value > *:not(#ag) { width: auto !important; max-width: 100%; }
+/* Affiliate invitees on phones (AffiliateView): compact rows instead of a sideways-scrolling table. */
+:root body .ag-invitee-list:not(#ag) { margin: var(--ag-g-12) 0 0; padding: 0; list-style: none; }
+:root body .ag-invitee-list > li:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-4); padding: var(--ag-g-12) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-invitee-list > li:first-child:not(#ag) { border-top: 0 !important; }
+:root body .ag-invitee-line:not(#ag) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-invitee-line strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+:root body .ag-invitee-rebate:not(#ag) { flex: none; font-weight: 650; font-variant-numeric: tabular-nums; }
+:root body .ag-invitee-meta:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-12); margin: 0; font-size: var(--ag-type-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* Set-up route choice (components/keys/SetupRouteSelect.vue): label above a full-width select. */
+:root body .ag-setup-route:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); font-size: var(--ag-type-caption); }
+:root body .ag-setup-route select:not(#ag) { width: 100%; min-height: calc(var(--ag-control) - 2px); padding: 0 var(--ag-g-7); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }

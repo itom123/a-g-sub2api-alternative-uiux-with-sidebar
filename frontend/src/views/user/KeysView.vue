@@ -11,6 +11,7 @@
               class="w-full sm:w-64"
               @search="onFilterChange"
             />
+            <PhoneFilterDisclosure :active-count="keyFilterCount">
             <Select
               :model-value="filterGroupId"
               class="w-40"
@@ -23,6 +24,7 @@
               :options="statusFilterOptions"
               @update:model-value="onStatusFilterChange"
             />
+            </PhoneFilterDisclosure>
           </div>
           <EndpointPopover
             v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
@@ -401,8 +403,20 @@
             <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="ag-key-actions flex items-center gap-1">
+          <template #cell-actions="{ row, mobile }">
+            <KeyCardActions
+              v-if="mobile"
+              :active="row.status === 'active'"
+              :key-name="row.name"
+              :hide-ccs="Boolean(publicSettings?.hide_ccs_import_button)"
+              @use="openUseKeyModal(row)"
+              @ccs="importToCcswitch(row)"
+              @workbuddy="workBuddySetupKey = row"
+              @edit="editKey(row)"
+              @toggle="toggleKeyStatus(row)"
+              @delete="confirmDelete(row)"
+            />
+            <div v-else class="ag-key-actions flex items-center gap-1">
               <!-- Use Key Button -->
               <button
                 @click="openUseKeyModal(row)"
@@ -1094,6 +1108,7 @@
       :show="showUseKeyModal"
       :api-key="selectedKey?.key || ''"
       :base-url="publicSettings?.api_base_url || ''"
+      :routes="setupRoutes"
       :platform="selectedKey?.group?.platform || null"
       :claude-code-only="selectedKey?.group?.claude_code_only || false"
       :allow-messages-dispatch="selectedKey?.group?.allow_messages_dispatch || false"
@@ -1103,6 +1118,7 @@
     <WorkBuddySetupModal
       :api-key="workBuddySetupKey"
       :base-url="publicSettings?.api_base_url || windowOrigin"
+      :routes="setupRoutes"
       @close="workBuddySetupKey = null"
     />
 
@@ -1117,7 +1133,11 @@
       <div
         v-if="groupSelectorKeyId !== null && dropdownPosition"
         ref="dropdownRef"
-        class="animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
+        class="ag-group-picker animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
+        role="dialog"
+        :aria-label="t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' })"
+        :aria-busy="groupUpdatingKeyId !== null"
+        data-testid="key-group-picker"
         style="pointer-events: auto !important;"
         :style="{
           top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
@@ -1125,6 +1145,13 @@
           left: dropdownPosition.left + 'px'
         }"
       >
+        <!-- On phones the picker is a bottom sheet with its own title and close (owner, 7 December 2026); the key's
+             current group stays marked, and a change in progress blocks a second tap. -->
+        <div class="ag-group-picker-head">
+          <strong>{{ t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' }) }}</strong>
+          <button type="button" class="ag-group-picker-close" :aria-label="t('common.close')" data-testid="key-group-picker-close" @click="closeGroupPicker(true)">×</button>
+        </div>
+        <p v-if="groupUpdatingKeyId !== null" class="ag-group-picker-pending" role="status">{{ t('keys.groupPicker.saving') }}</p>
         <!-- Search box -->
         <div class="border-b border-gray-100 p-2 dark:border-dark-700">
           <div class="relative">
@@ -1143,6 +1170,8 @@
           <button
             v-for="option in filteredGroupOptions"
             :key="option.value ?? 'null'"
+            :disabled="groupUpdatingKeyId !== null"
+            :aria-current="selectedKeyForGroup?.group_id === option.value || (!selectedKeyForGroup?.group_id && option.value === null) ? 'true' : undefined"
             @click="changeGroup(selectedKeyForGroup!, option.value)"
             :class="[
               'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors',
@@ -1209,6 +1238,8 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 import WorkBuddySetupModal from '@/components/keys/WorkBuddySetupModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
+	import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
+	import KeyCardActions from '@/components/keys/KeyCardActions.vue'
 	import GroupBadge from '@/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
@@ -1736,6 +1767,16 @@ const toggleKeyStatus = async (key: ApiKey) => {
 // a tiny charge never reads as zero. The exact four-place figure stays in the title.
 const scanCost = (value: number) => (!value ? '0' : Math.abs(value) < 0.01 ? cnyNumber(value, 4) : cnyNumber(value, 2))
 
+// Routes the set-up flows can write (Default = the configured default address, '' keeps each flow's own fallback),
+// the same list the endpoint section shows and CC Switch offers.
+const setupRoutes = computed(() => [
+  { name: t('keys.endpoints.default'), endpoint: '', display: publicSettings.value?.api_base_url || '' },
+  ...(publicSettings.value?.custom_endpoints ?? []).map((route) => ({ name: route.name, endpoint: route.endpoint })),
+])
+
+// Group and status filters, counted on the phone Filters button.
+const keyFilterCount = computed(() => [filterGroupId.value, filterStatus.value].filter((value) => value !== undefined && value !== null && value !== '').length)
+
 const openGroupSelector = (key: ApiKey) => {
   if (isManagedOpenClawKey(key)) return
   if (groupSelectorKeyId.value === key.id) {
@@ -1771,17 +1812,37 @@ const openGroupSelector = (key: ApiKey) => {
   }
 }
 
-const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
+// The key whose group change is being saved: the picker stays open, blocks a second choice, and on failure the key
+// keeps its old group (the list is only reloaded after a success).
+const groupUpdatingKeyId = ref<number | null>(null)
+
+const closeGroupPicker = (restoreFocus = false) => {
+  const keyId = groupSelectorKeyId.value
   groupSelectorKeyId.value = null
   dropdownPosition.value = null
-  if (key.group_id === newGroupId) return
+  if (restoreFocus && keyId !== null) groupButtonRefs.value.get(keyId)?.focus({ preventScroll: true })
+}
 
+const onGroupPickerKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && groupSelectorKeyId.value !== null) closeGroupPicker(true)
+}
+
+const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
+  if (groupUpdatingKeyId.value !== null) return
+  if (key.group_id === newGroupId) {
+    closeGroupPicker(true)
+    return
+  }
+  groupUpdatingKeyId.value = key.id
   try {
     await keysAPI.update(key.id, { group_id: newGroupId })
     appStore.showSuccess(t('keys.groupChangedSuccess'))
+    closeGroupPicker(true)
     loadApiKeys()
   } catch (error) {
     appStore.showError(t('keys.failedToChangeGroup'))
+  } finally {
+    groupUpdatingKeyId.value = null
   }
 }
 
@@ -2032,11 +2093,13 @@ onMounted(() => {
   loadUserGroupRates()
   loadPublicSettings()
   document.addEventListener('click', closeGroupSelector)
+  document.addEventListener('keydown', onGroupPickerKeydown)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeGroupSelector)
+  document.removeEventListener('keydown', onGroupPickerKeydown)
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>

@@ -53,8 +53,9 @@ func TestUsageLog_GetUsagePerformance_KnownFixture(t *testing.T) {
 	// Bob on perf-m1: no output (a failure), and an image request — neither has a rate.
 	create(bob.ID, bobKey.ID, "perf-m1", nil, 0, intp(1000), nil, service.RequestTypeSync, 0, 5)
 	create(bob.ID, bobKey.ID, "perf-m1", nil, 50, intp(1000), nil, service.RequestTypeSync, 1, 6)
-	// Bob on perf-m2: an unknown request type and a missing duration — counted as requests, never as rates.
-	create(bob.ID, bobKey.ID, "perf-m2", nil, 10, intp(1000), nil, service.RequestTypeUnknown, 0, 7)
+	// Bob on perf-m2: a live (non-token) request and a missing duration — counted as requests, never as rates. (An
+	// unknown request type is normalised to sync on insert, so it would count.)
+	create(bob.ID, bobKey.ID, "perf-m2", nil, 10, intp(1000), nil, service.RequestTypeLive, 0, 7)
 	create(bob.ID, bobKey.ID, "perf-m2", nil, 10, nil, nil, service.RequestTypeSync, 0, 8)
 
 	start, end := base, base.Add(time.Hour)

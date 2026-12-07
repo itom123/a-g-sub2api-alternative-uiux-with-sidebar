@@ -34,6 +34,8 @@ export default {
     reset: 'Reset',
     search: 'Search',
     filter: 'Filter',
+    filtersToggle: 'Filters',
+    filtersActive: '{count} on',
     export: 'Export',
     import: 'Import',
     actions: 'Actions',

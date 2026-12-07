@@ -139,7 +139,7 @@ describe('AccountUsageDisclosure', () => {
     wrapper.unmount()
   })
 
-  it.each([1440, 375])('positions details beside or above the retained summaries at viewport width %s', async (width) => {
+  it.each([1440, 375])('places details beside the summaries on wide screens and in place on phones, at %spx', async (width) => {
     vi.stubGlobal('innerWidth', width)
     vi.stubGlobal('innerHeight', 1000)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -159,9 +159,12 @@ describe('AccountUsageDisclosure', () => {
       expect(panel.style.top).toBe('288px')
       expect(panel.style.maxHeight).toBe('976px')
     } else {
-      expect(panel.style.left).toBe('12px')
-      expect(panel.style.bottom).toBe('312px')
-      expect(panel.style.maxHeight).toBe('676px')
+      // Phones open the details in place inside the card (owner, 7 December 2026): no floating position, not moved
+      // to <body>, and the summary is not repeated above them.
+      expect(panel.dataset.inline).toBe('true')
+      expect(panel.style.left).toBe('')
+      expect(wrapper.element.contains(panel)).toBe(true)
+      expect(wrapper.find('.ag-usage-retained-summary').exists()).toBe(false)
     }
     panel.dispatchEvent(new Event('scroll', { bubbles: true }))
     await flushPromises()

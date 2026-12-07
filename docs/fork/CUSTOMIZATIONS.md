@@ -367,6 +367,47 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 24. Admin Usage: models, users and speed
+
+**What it does (owner, 7 December 2026: "plan a redesign regarding usage section for admin to clearly visually seeing
+which model and by whom is being used and at what speed. Diagrams preferred. Design logic shall be retained").**
+
+- `GET /api/v1/admin/usage/performance` (permission `usage.read`; same filters and range as `/admin/usage/stats`,
+  shared parsing `parseUsageStatsFilters`; `model_source` requested/upstream/mapping; `granularity` hour/day) returns
+  every model, the 50 busiest users and 400 busiest model × user pairs, each with requests, tokens, output tokens,
+  actual cost, p10/p50 output rate with the number of rated requests, and median first-token time with its own count;
+  plus requests per bucket for the six busiest models and the rest as one line (`usagestats.UsagePerformance`).
+- Output rate keeps the Ops definition (`ops_repo_dashboard.go` queryOutputTPS): output tokens × 1000 / full duration,
+  token request types only, no image output; percentiles over individual eligible requests; a group with none reads
+  null (missing), never zero. Test: `usage_log_repo_performance_integration_test.go` (known fixture).
+- `UsageStudy.vue` on admin Usage: activity lines, Models / Users with one measure and thin share tracks, request speed
+  on one shared axis (p10 → median, rated count, first token apart); a model lists its users, a user their models;
+  "Show these requests" scopes the records to the same model (requested basis) and user. Reloads with apply/refresh.
+
+## 23. No stacked view bars; phone filters, key menus, group sheet, in-place usage details
+
+**What it does (owner, 7 December 2026: "these huge horizontal bars … too big, but does little; repetitive title; uneven
+sizing. Check across build especially for phone views", and the outstanding phone items of section 22).**
+
+- `segmentedFit.ts` never lays a control out one segment per row: caption-size labels (`data-ag-seg-dense`), then one
+  scrollable row of equal segments (`data-ag-seg-scroll`). On phones a control is never squeezed below its labels
+  beside another. The dashboard breakdown has one heading ("Usage breakdown") and short Models / Users tabs; metric
+  labels read Tokens / Actual cost. Distribution and ranking rows on phones are one line plus a thin meter plus inline
+  figures. `docs-local/redesign-review/segment-probe.mjs`: 13 stacked controls before, 0 after (16 pages, zh/en,
+  320–1024px).
+- `PhoneFilterDisclosure.vue`: below 640px secondary filters (Accounts, customer Usage records and errors, Keys) fold
+  behind a Filters button with the active count; from 640px no wrapper is rendered, so toolbars are unchanged.
+- `KeyCardActions.vue`: on key phone cards Use Key stays direct; CC Switch and WorkBuddy under "Set up", Edit / Disable
+  / Delete under "Manage" (delete keeps its confirmation; focus returns to the menu button).
+- Key group picker: a bottom sheet on phones (dvh, safe area) with title and close; Escape closes; a change in progress
+  blocks a second choice; on failure the key keeps its old group.
+- `AccountUsageDisclosure`: details open in place inside the card below 640px.
+- Error records and batch-image jobs use phone-card roles; affiliate invitees get a phone list.
+- `SetupRouteSelect.vue`: Use Key and WorkBuddy offer the configured routes (Default first, keeping each flow's own
+  fallback), as CC Switch does.
+
+---
+
 ## 22. Phone cards for accounts and keys; usage summary; endpoint list
 
 **What it does (owner, 7 December 2026, from phone screenshots: the account card needed "complete redesign" — OAuth in

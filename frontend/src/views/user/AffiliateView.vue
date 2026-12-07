@@ -108,7 +108,22 @@
           <div v-if="detail.invitees.length === 0" class="mt-4 rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-dark-400">
             {{ t('affiliate.invitees.empty') }}
           </div>
-          <div v-else class="mt-4 overflow-x-auto">
+          <!-- Phones: one compact row per invitee (owner, 7 December 2026: the 560px table made a phone scroll sideways to
+               read each one). The email and its rebate on the first line, the rest under it; the table from 640px. -->
+          <ul v-if="detail.invitees.length > 0" class="ag-invitee-list sm:hidden" data-testid="affiliate-invitee-list">
+            <li v-for="item in detail.invitees" :key="item.user_id">
+              <div class="ag-invitee-line">
+                <strong>{{ item.email || item.username || '-' }}</strong>
+                <span class="ag-invitee-rebate">{{ formatCurrency(item.total_rebate) }}</span>
+              </div>
+              <p class="ag-invitee-meta">
+                <span v-if="item.email && item.username">{{ item.username }}</span>
+                <span>{{ t('affiliate.invitees.columns.rechargeCount') }} {{ item.rebated_recharge_count }} / {{ detail.rebate_recharge_limit }}<template v-if="item.rebated_recharge_count >= detail.rebate_recharge_limit"> · {{ t('affiliate.invitees.limitReached') }}</template></span>
+                <span>{{ formatDateTime(item.created_at) || '-' }}</span>
+              </p>
+            </li>
+          </ul>
+          <div v-if="detail.invitees.length > 0" class="mt-4 hidden overflow-x-auto sm:block">
             <table class="w-full min-w-[560px] text-left text-sm">
               <thead>
                 <tr class="border-b border-gray-200 text-gray-500 dark:border-dark-700 dark:text-dark-400">

@@ -82,6 +82,9 @@ export default {
     title: 'API Keys',
     description: 'Manage your API keys and access tokens',
     searchPlaceholder: 'Search name or key...',
+    actions: { setUp: 'Set up', manage: 'Manage' },
+    groupPicker: { title: 'Group for {name}', saving: 'Changing group…' },
+    setupRoute: { label: 'Route', thisSite: 'this site' },
     endpoints: {
       title: 'API Endpoints',
       default: 'Default',

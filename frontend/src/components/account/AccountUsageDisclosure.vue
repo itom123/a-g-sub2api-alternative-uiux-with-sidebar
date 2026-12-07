@@ -13,6 +13,7 @@ const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
 const content = ref<HTMLElement | null>(null)
 const open = ref(false)
+const inline = ref(false)
 const position = ref<CSSProperties>({ visibility: 'hidden' })
 const summaries = shallowReactive(new Map<string, ComputedRef<UsageSummary>>())
 provide(accountUsageSummaryKey, summaries)
@@ -21,6 +22,7 @@ let resizeObserver: ResizeObserver | undefined
 
 async function toggle() {
   if (open.value) return close()
+  inline.value = typeof window !== 'undefined' && window.innerWidth < 640
   position.value = { visibility: 'hidden' }
   open.value = true
   await nextTick()
@@ -117,7 +119,7 @@ onBeforeUnmount(removeListeners)
       {{ t(open ? 'admin.accounts.usageWindow.hideDetails' : 'admin.accounts.usageWindow.details') }}
       <Icon :name="open ? 'chevronUp' : 'chevronDown'" size="compact" aria-hidden="true" />
     </button>
-    <div v-if="open" class="ag-usage-preview-content ag-usage-retained-summary">
+    <div v-if="open && !inline" class="ag-usage-preview-content ag-usage-retained-summary">
       <div class="ag-account-usage">
         <div class="space-y-1">
           <div v-for="window in windows" :key="window.id" class="ag-usage-window">
@@ -133,12 +135,14 @@ onBeforeUnmount(removeListeners)
         </div>
       </div>
     </div>
-    <Teleport to="body" :disabled="!open">
+    <!-- Phones open the details in place, inside the card (owner, 7 December 2026); wider screens keep the anchored panel. -->
+    <Teleport to="body" :disabled="!open || inline">
       <div
         ref="content"
         :id="panelId"
-        :class="open ? 'ag-usage-popover' : 'ag-usage-preview-content'"
-        :style="open ? position : undefined"
+        :class="open ? (inline ? 'ag-usage-popover ag-usage-inline' : 'ag-usage-popover') : 'ag-usage-preview-content'"
+        :data-inline="open && inline ? 'true' : undefined"
+        :style="open && !inline ? position : undefined"
         :role="open ? 'dialog' : undefined"
         :aria-label="open ? `${t('admin.accounts.columns.usageWindows')} · ${accountName}` : undefined"
       >

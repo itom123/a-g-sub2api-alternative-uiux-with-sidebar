@@ -3,6 +3,7 @@
     <div class="space-y-5">
       <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('keys.workBuddySetup.steps') }}</p>
       <p class="text-sm text-gray-600 dark:text-gray-400">{{ t('keys.workBuddySetup.group', { name: apiKey?.group?.name || '—' }) }}</p>
+      <SetupRouteSelect v-model="chosenRoute" :routes="routes ?? []" />
       <p v-if="loading" role="status" class="text-sm">{{ t('keys.workBuddySetup.loading') }}</p>
       <p v-if="discoveryFallback" role="status" class="text-sm text-amber-700 dark:text-amber-400">{{ t('keys.workBuddySetup.catalogFallback') }}</p>
       <p v-if="discoveryError" role="alert" class="text-sm text-amber-700 dark:text-amber-400">{{ t('keys.workBuddySetup.discoveryError') }}</p>
@@ -44,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import SetupRouteSelect, { type SetupRoute } from './SetupRouteSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -53,7 +55,11 @@ import { getWorkBuddyCapabilities, parseWorkBuddyModelIds, workBuddyEndpoint, wo
 import { getModelPlaza } from '@/api/modelPlaza'
 import type { ApiKey } from '@/types'
 
-const props = defineProps<{ apiKey: ApiKey | null; baseUrl: string }>()
+const props = defineProps<{ apiKey: ApiKey | null; baseUrl: string; routes?: SetupRoute[] }>()
+// The route this set-up writes (SetupRouteSelect); empty keeps the page's default address and its own fallback.
+const chosenRoute = ref('')
+const effectiveBaseUrl = computed(() => chosenRoute.value || props.baseUrl)
+watch(() => props.apiKey, () => { chosenRoute.value = '' })
 defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const { copyToClipboard } = useClipboard()
@@ -65,7 +71,7 @@ const discoveryError = ref(false)
 const discoveryFallback = ref(false)
 const capabilities = computed(() => getWorkBuddyCapabilities(metadata.value.find(entry => entry.slug === model.value), props.apiKey?.group, model.value))
 const connectionFields = computed(() => [
-  { label: t('keys.workBuddySetup.url'), value: workBuddyEndpoint(props.baseUrl), display: workBuddyEndpoint(props.baseUrl) },
+  { label: t('keys.workBuddySetup.url'), value: workBuddyEndpoint(effectiveBaseUrl.value), display: workBuddyEndpoint(effectiveBaseUrl.value) },
   { label: t('keys.workBuddySetup.model'), value: model.value, display: model.value || '—' },
   { label: t('keys.apiKey'), value: props.apiKey?.key || '', display: '••••••••' }
 ])
