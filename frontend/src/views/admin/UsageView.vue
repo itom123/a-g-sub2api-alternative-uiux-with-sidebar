@@ -18,6 +18,15 @@
         </div>
       </div>
       <UsageStatsCards :stats="usageStats" />
+      <UsageStudy
+        :start-date="startDate"
+        :end-date="endDate"
+        :filters="breakdownFilters"
+        :model-source="modelDistributionSource"
+        :granularity="granularity"
+        :reload-token="studyReloadToken"
+        @drill="handleStudyDrill"
+      />
       <!-- Charts Section -->
       <div class="space-y-4">
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
@@ -202,7 +211,7 @@ import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
-import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
+import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageStudy from '@/components/admin/usage/UsageStudy.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
 import UserTokenRanking from '@/components/admin/usage/UserTokenRanking.vue'
 import UsageCleanupDialog from '@/components/admin/usage/UsageCleanupDialog.vue'
@@ -281,6 +290,18 @@ const handleRankingSelectUser = (userId: number, email: string) => {
   usageFiltersRef.value?.setUserKeyword?.(email || '')
   activeTab.value = 'usage'
   applyFilters()
+}
+
+// The study (models, users and speed) reloads with every apply and refresh of the page.
+const studyReloadToken = ref(0)
+// Drill down from the study: the selected model (on the requested basis) and user scope the page, and the records
+// tab opens, as the user ranking's drill-down does.
+const handleStudyDrill = (selection: { model?: string; userId?: number; userName?: string }) => {
+  filters.value = { ...filters.value, ...(selection.userId ? { user_id: selection.userId } : {}), ...(selection.model ? { model: selection.model } : {}) }
+  if (selection.userId) usageFiltersRef.value?.setUserKeyword?.(selection.userName || '')
+  activeTab.value = 'usage'
+  applyFilters()
+  requestAnimationFrame(() => document.querySelector('[data-testid="usage-detail-tab"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
 const granularityOptions = computed(() => [{ value: 'day', label: t('admin.dashboard.day') }, { value: 'hour', label: t('admin.dashboard.hour') }])
@@ -527,6 +548,7 @@ const loadChartData = async () => {
   } catch (error) { console.error('Failed to load chart data:', error) } finally { if (seq === chartReqSeq) chartsLoading.value = false }
 }
 const applyFilters = () => {
+  studyReloadToken.value += 1
   pagination.page = 1
   invalidateModelStatsCache()
   loadLogs()
@@ -541,6 +563,7 @@ const applyFilters = () => {
   }
 }
 const refreshData = () => {
+  studyReloadToken.value += 1
   invalidateModelStatsCache()
   loadLogs()
   loadStats(true)

@@ -368,6 +368,25 @@ func (s *UsageService) GetUserModelStats(ctx context.Context, userID int64, star
 	return stats, nil
 }
 
+// ErrUsagePerformanceUnavailable means the usage store cannot compute the speed snapshot.
+var ErrUsagePerformanceUnavailable = errors.New("usage performance is not available")
+
+// GetUsagePerformance returns the admin Usage speed snapshot (which model, which user, how fast) for the filters.
+func (s *UsageService) GetUsagePerformance(ctx context.Context, filters usagestats.UsageLogFilters, modelSource, granularity string) (*usagestats.UsagePerformance, error) {
+	type performanceRepo interface {
+		GetUsagePerformance(ctx context.Context, filters usagestats.UsageLogFilters, modelSource, granularity string) (*usagestats.UsagePerformance, error)
+	}
+	repo, ok := s.usageRepo.(performanceRepo)
+	if !ok {
+		return nil, ErrUsagePerformanceUnavailable
+	}
+	result, err := repo.GetUsagePerformance(ctx, filters, usagestats.NormalizeModelSource(modelSource), granularity)
+	if err != nil {
+		return nil, fmt.Errorf("get usage performance: %w", err)
+	}
+	return result, nil
+}
+
 // GetModelStatsWithFiltersBySource returns model stats using the shared usage filter shape.
 func (s *UsageService) GetModelStatsWithFiltersBySource(ctx context.Context, startTime, endTime time.Time, filters usagestats.UsageLogFilters, modelSource string) ([]usagestats.ModelStat, error) {
 	normalizedSource := usagestats.NormalizeModelSource(modelSource)

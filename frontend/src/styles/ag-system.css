@@ -2580,3 +2580,61 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 :root body .data-card [data-field='current_concurrency'] .data-card-value > span:not(#ag) { min-width: 0; padding: 0; border: 0 !important; box-shadow: none !important; background: transparent !important; font-size: var(--ag-type-body); }
 /* Account card: capacity and scheduling share the first line of figures; status (which can carry model limits) follows. */
 :root body .ag-account-table .data-card-roles > [data-field='status']:not(#ag) { order: -5; flex-basis: 100%; }
+/* Models, users and speed (components/admin/usage/UsageStudy.vue). One heading and a scope line; activity across the
+   width; then composition and speed side by side from 1024px, stacked on phones. Thin share tracks, one shared speed
+   axis per comparison, sample counts under every row, first-token time apart from the output rate. */
+:root body .ag-study:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-15); padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+@media (min-width: 640px) { :root body .ag-study:not(#ag) { padding: var(--ag-box-y) var(--ag-box-x); } }
+:root body .ag-study-head:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-15); }
+:root body .ag-study-title:not(#ag) { margin: 0; font-size: var(--ag-type-title, 1.125rem); font-weight: 700; }
+:root body :is(.ag-study-scope, .ag-study-quiet, .ag-study-sub, .ag-study-state):not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-study-scope:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-12); }
+:root body .ag-study-module:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-7); min-width: 0; padding-top: var(--ag-g-12); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-study-module h3:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 650; }
+:root body .ag-study-line:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-4) var(--ag-g-12); }
+:root body .ag-study-plot:not(#ag) { position: relative; height: clamp(160px, 38vw, 220px); min-width: 0; }
+:root body .ag-study-legend:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); margin: 0; padding: 0; list-style: none; font-size: var(--ag-type-caption); }
+:root body .ag-study-legend li:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-5); opacity: 0.72; }
+:root body .ag-study-legend li[data-active]:not(#ag) { opacity: 1; font-weight: 650; }
+:root body .ag-study-legend i:not(#ag) { display: inline-block; width: var(--ag-g-19); height: 0; border-top: 2px solid var(--ag-key) !important; }
+:root body .ag-study-legend i[data-dash]:not(#ag) { border-top-style: dashed !important; }
+:root body .ag-study-split:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-15) var(--ag-g-31); }
+@media (min-width: 1024px) { :root body .ag-study-split:not(#ag) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+:root body .ag-study-tools:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-7) var(--ag-g-12); }
+:root body .ag-study-tools > .ag-segmented:not(#ag) { width: auto; min-width: 0; flex: 0 1 auto; grid-auto-columns: minmax(var(--ag-g-64), 1fr); }
+:root body .ag-study-measure:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); font-size: var(--ag-type-caption); }
+:root body .ag-study-measure select:not(#ag) { min-height: calc(var(--ag-control-sm) - 2px); padding: 0 var(--ag-g-7); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); }
+:root body :is(.ag-study-picks, .ag-study-speeds):not(#ag) { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+:root body .ag-study-pick:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); width: 100%; min-height: var(--ag-g-39); padding: var(--ag-g-7) var(--ag-g-7) var(--ag-g-7) var(--ag-g-12); border-left: 3px solid transparent !important; text-align: left; font-size: var(--ag-type-caption); }
+:root body .ag-study-pick[aria-pressed='true']:not(#ag) { border-left-color: var(--ag-ink) !important; background: color-mix(in srgb, var(--ag-ink) 8%, var(--ag-paper)) !important; color: var(--ag-ink) !important; }
+/* Selected rows keep ink on paper: the global pressed-button fill would hide their meters and dots. */
+:root body .ag-study-pick[aria-pressed='true'] *:not(#ag),
+:root body .ag-study-speed[aria-pressed='true'] *:not(.ag-study-range):not(.ag-study-range-span):not(.ag-study-range-dot):not(#ag) { color: var(--ag-ink) !important; }
+:root body .ag-study-speed[aria-pressed='true']:not(#ag) { background: transparent !important; color: var(--ag-ink) !important; }
+:root body .ag-study-pick:hover:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -2px; }
+:root body .ag-study-pick-line:not(#ag) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-study-pick-line strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-weight: 650; }
+:root body .ag-study-pick-line > span:not(#ag) { flex: none; font-variant-numeric: tabular-nums; }
+:root body .ag-study-track:not(#ag) { display: block; height: 4px; background: color-mix(in srgb, var(--ag-ink) 10%, var(--ag-paper)) !important; }
+:root body .ag-study-track > span:not(#ag) { display: block; height: 100%; background: var(--ag-ink) !important; }
+:root body .ag-study-axis:not(#ag) { display: flex; justify-content: space-between; margin: 0 calc(var(--ag-g-50) + var(--ag-g-7)) 0 calc(var(--ag-study-name, 7.5rem) + var(--ag-g-7)); font-size: 11px; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; font-variant-numeric: tabular-nums; }
+:root body .ag-study-speeds > li:not(#ag) { padding: var(--ag-g-5) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-study-speeds > li:first-child:not(#ag) { border-top: 0 !important; }
+:root body .ag-study-speed:not(#ag) { display: grid; grid-template-columns: var(--ag-study-name, 7.5rem) minmax(var(--ag-g-50), 1fr) var(--ag-g-50); align-items: center; gap: var(--ag-g-7); width: 100%; min-height: var(--ag-g-31); text-align: left; font-size: var(--ag-type-caption); }
+:root body .ag-study-speed[aria-pressed='true'] .ag-study-speed-name:not(#ag) { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+:root body .ag-study-speed-name:not(#ag) { min-width: 0; overflow-wrap: anywhere; }
+:root body .ag-study-speed-rate:not(#ag) { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+:root body .ag-study-range:not(#ag) { position: relative; display: block; height: 2px; background: color-mix(in srgb, var(--ag-ink) 18%, var(--ag-paper)) !important; }
+:root body .ag-study-range-span:not(#ag) { position: absolute; top: -1px; height: 4px; background: var(--ag-ink) !important; }
+:root body .ag-study-range-dot:not(#ag) { position: absolute; top: -4px; width: 10px; height: 10px; background: var(--ag-ink) !important; border: 2px solid var(--ag-paper) !important; transform: translateX(-50%); }
+:root body .ag-study-sub:not(#ag) { padding-left: calc(var(--ag-study-name, 7.5rem) + var(--ag-g-7)); font-variant-numeric: tabular-nums; }
+:root body .ag-study-detail:not(#ag) { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ag-g-5); margin-top: var(--ag-g-7); padding: var(--ag-g-7) var(--ag-g-12); border-left: 2px solid var(--ag-ink) !important; font-size: var(--ag-type-caption); }
+:root body .ag-study-detail p:not(#ag) { margin: 0; }
+/* Phones: the name takes its own line; the speed bar and the median share the next, on the full width. */
+@media (max-width: 479px) {
+  :root body .ag-study:not(#ag) { --ag-study-name: 0px; }
+  :root body .ag-study-speed:not(#ag) { grid-template-columns: minmax(0, 1fr) var(--ag-g-50); row-gap: var(--ag-g-5); }
+  :root body .ag-study-speed-name:not(#ag) { grid-column: 1 / -1; }
+  :root body .ag-study-axis:not(#ag) { margin-left: 0; }
+  :root body .ag-study-sub:not(#ag) { padding-left: 0; }
+}

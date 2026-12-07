@@ -219,13 +219,44 @@ func (h *UsageHandler) List(c *gin.Context) {
 // Stats handles getting usage statistics with filters
 // GET /api/v1/admin/usage/stats
 func (h *UsageHandler) Stats(c *gin.Context) {
+	filters, ok := parseUsageStatsFilters(c)
+	if !ok {
+		return
+	}
+
+	var stats *usagestats.UsageStats
+	// nocache: 绕过缓存直接回源,刷新者本人拿最新;不回写缓存(管理台"我刷新我自己拿最新"语义,非全局失效)。
+	if parseBoolQueryWithDefault(c.Query("nocache"), false) {
+		s, err := h.usageService.GetStatsWithFilters(c.Request.Context(), filters)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		stats = s
+		c.Header("X-Usage-Stats-Cache", "bypass")
+	} else {
+		s, hit, err := h.getStatsCached(c.Request.Context(), filters)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		stats = s
+		c.Header("X-Usage-Stats-Cache", cacheStatusValue(hit))
+	}
+
+	response.Success(c, stats)
+}
+
+// parseUsageStatsFilters reads the usage filters and date range shared by Stats and Performance; on a bad value it has
+// already answered 400 and returns false.
+func parseUsageStatsFilters(c *gin.Context) (usagestats.UsageLogFilters, bool) {
 	// Parse filters - same as List endpoint
 	var userID, apiKeyID, accountID, groupID int64
 	if userIDStr := c.Query("user_id"); userIDStr != "" {
 		id, err := strconv.ParseInt(userIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid user_id")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		userID = id
 	}
@@ -234,7 +265,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		id, err := strconv.ParseInt(apiKeyIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid api_key_id")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		apiKeyID = id
 	}
@@ -243,7 +274,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		id, err := strconv.ParseInt(accountIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid account_id")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		accountID = id
 	}
@@ -252,7 +283,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		id, err := strconv.ParseInt(groupIDStr, 10, 64)
 		if err != nil {
 			response.BadRequest(c, "Invalid group_id")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		groupID = id
 	}
@@ -266,7 +297,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		parsed, err := service.ParseUsageRequestType(requestTypeStr)
 		if err != nil {
 			response.BadRequest(c, err.Error())
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		value := int16(parsed)
 		requestType = &value
@@ -274,7 +305,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		val, err := strconv.ParseBool(streamStr)
 		if err != nil {
 			response.BadRequest(c, "Invalid stream value, use true or false")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		stream = &val
 	}
@@ -282,7 +313,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 	nativeCompactionV2, err := parseOptionalBoolDashboardFilter(c, "native_compaction_v2")
 	if err != nil {
 		response.BadRequest(c, "Invalid native_compaction_v2 value, use true or false")
-		return
+		return usagestats.UsageLogFilters{}, false
 	}
 
 	var billingType *int8
@@ -290,7 +321,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		val, err := strconv.ParseInt(billingTypeStr, 10, 8)
 		if err != nil {
 			response.BadRequest(c, "Invalid billing_type")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		bt := int8(val)
 		billingType = &bt
@@ -301,7 +332,7 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		value, err := strconv.ParseBool(raw)
 		if err != nil {
 			response.BadRequest(c, "Invalid upstream_model_mismatch value, use true or false")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		upstreamModelMismatch = &value
 	}
@@ -319,12 +350,12 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		startTime, err = timezone.ParseInUserLocation("2006-01-02", startDateStr, userTZ)
 		if err != nil {
 			response.BadRequest(c, "Invalid start_date format, use YYYY-MM-DD")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		endTime, err = timezone.ParseInUserLocation("2006-01-02", endDateStr, userTZ)
 		if err != nil {
 			response.BadRequest(c, "Invalid end_date format, use YYYY-MM-DD")
-			return
+			return usagestats.UsageLogFilters{}, false
 		}
 		// 与 SQL 条件 created_at < end 对齐，使用次日 00:00 作为上边界（DST-safe）。
 		endTime = endTime.AddDate(0, 0, 1)
@@ -360,28 +391,32 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		StartTime:             &startTime,
 		EndTime:               &endTime,
 	}
+	return filters, true
+}
 
-	var stats *usagestats.UsageStats
-	// nocache: 绕过缓存直接回源,刷新者本人拿最新;不回写缓存(管理台"我刷新我自己拿最新"语义,非全局失效)。
-	if parseBoolQueryWithDefault(c.Query("nocache"), false) {
-		s, err := h.usageService.GetStatsWithFilters(c.Request.Context(), filters)
-		if err != nil {
-			response.ErrorFrom(c, err)
-			return
-		}
-		stats = s
-		c.Header("X-Usage-Stats-Cache", "bypass")
-	} else {
-		s, hit, err := h.getStatsCached(c.Request.Context(), filters)
-		if err != nil {
-			response.ErrorFrom(c, err)
-			return
-		}
-		stats = s
-		c.Header("X-Usage-Stats-Cache", cacheStatusValue(hit))
+// Performance returns which model is used, by whom and how fast, for the same filters as Stats.
+// GET /api/v1/admin/usage/performance
+func (h *UsageHandler) Performance(c *gin.Context) {
+	filters, ok := parseUsageStatsFilters(c)
+	if !ok {
+		return
 	}
-
-	response.Success(c, stats)
+	modelSource := strings.TrimSpace(c.Query("model_source"))
+	if modelSource != "" && !usagestats.IsValidModelSource(modelSource) {
+		response.BadRequest(c, "Invalid model_source, use requested, upstream or mapping")
+		return
+	}
+	granularity := strings.TrimSpace(c.DefaultQuery("granularity", "hour"))
+	if granularity != "hour" && granularity != "day" {
+		response.BadRequest(c, "Invalid granularity, use hour or day")
+		return
+	}
+	result, err := h.usageService.GetUsagePerformance(c.Request.Context(), filters, modelSource, granularity)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, result)
 }
 
 // SearchUsers handles searching users by email keyword
