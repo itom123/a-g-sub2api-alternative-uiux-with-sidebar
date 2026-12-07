@@ -274,7 +274,7 @@ test('with the town switched off there is no entry, no card and no town', async 
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} a tapped building reads in the period's words, with the town ledger and neighbourly dealings`, async ({ page }) => {
     await page.addInitScript(() => {
-      ;(window as unknown as { __town: Record<string, unknown> }).__town = {
+      (window as unknown as { __town: Record<string, unknown> }).__town = {
         mounts: [], destroyed: 0, pictures: [], overviews: 0, saves: 0, turns: [], speeds: [], weathers: [],
         ledger: {
           homes: 40, people: { settlers: 60, citizens: 200, burghers: 0, total: 260 }, labour: { jobs: 66, employed: 60 },
