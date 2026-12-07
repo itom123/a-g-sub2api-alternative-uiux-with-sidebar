@@ -39027,11 +39027,90 @@ function QY(e, t, n, r, i, a = !0) {
 	if (FH(e, t, n, r, 0, i, K.concrete(), $(V.ink), 10), a) for (let a = 0; a < 3; a++) FH(e, t, n, r * 1.01, i - 12 + a * 4, 2, $(a % 2 ? V.cream : V.lacquer), null, 10);
 	Y(e, t, n, r, r, i, .6);
 }
-function $Y(e, [t, n, r], i) {
-	J(e, t + .06, n, .03, .035, r + 1.6, 5, $(i)), J(e, t - .025, n, .06, .04, r + 2, 3.5, $(RH(i, .85)));
-	for (let r of [-.06, .06]) for (let i of [-1, 1]) PH(e, t + r, n + i * .042, .02, V.ink, V.concreteShade);
+function $Y(e, t, [n, r], [i, a], o, s, c) {
+	let l = o / 2 * X, u = s * 4, d = [
+		[
+			n,
+			t - l,
+			r + u
+		],
+		[
+			i,
+			t - l,
+			a + u
+		],
+		[
+			i,
+			t + l,
+			a + u
+		],
+		[
+			n,
+			t + l,
+			r + u
+		]
+	], f = d.map(([e, t, n]) => [
+		e,
+		t,
+		n - u
+	]);
+	q(e, d, c, [
+		0,
+		0,
+		1
+	]), q(e, f, c, [
+		0,
+		0,
+		-1
+	]);
+	for (let o of [-1, 1]) q(e, [
+		[
+			n,
+			t + o * l,
+			r
+		],
+		[
+			i,
+			t + o * l,
+			a
+		],
+		[
+			i,
+			t + o * l,
+			a + u
+		],
+		[
+			n,
+			t + o * l,
+			r + u
+		]
+	], c, [
+		0,
+		o,
+		0
+	]);
 }
-function eX(e, t, n, r) {
+function eX(e, [t, n, r], i) {
+	let a = r / 4, o = $(i), s = $(RH(i, .78));
+	Z(e, t, n, -.2, 0, 3, .75, a + .6, .45, $(V.ink), null), Z(e, t, n, 2.75, 0, .6, .85, a + 1, 1, o), Z(e, t, n, 2.05, -.6, .45, .6, a + 1.05, 1.75, o), Z(e, t, n, 2.48, -.6, .02, .45, a + 2.05, .6, $(V.glass), null), Z(e, t, n, -.9, 0, 2.4, 1.45, a + 1.1, 1.3, s), Z(e, t, n, -.9, 0, 2.3, 1.35, a + 2.35, .08, $(V.brickShade), null), Z(e, t, n, 2, 0, .55, 1.45, a + 2.75, .12, s);
+	for (let [r, i] of [
+		[2.7, .55],
+		[-1.6, .55],
+		[-2.75, .55]
+	]) for (let a of [-1, 1]) PH(e, t + r * X, n + a * 1.25 * X, i * X, V.ink, V.concreteShade);
+}
+function tX(e, t, n, r) {
+	let i = r / 4, a = $(V.orange), o = $(V.concreteShade);
+	for (let r of [-1, 1]) Z(e, t, n, 0, r * 1.75, 2.9, .65, i, 1.1, $(V.ink));
+	Z(e, t, n, 0, 0, 2.6, 1.6, i + 1.1, .35, $(RH(V.ink, 1.4))), Z(e, t, n, -.5, 0, 2.75, 2, i + 1.45, 2.7, a), Z(e, t, n, -3, 0, .35, 1.8, i + 1.45, 1.6, $(RH(V.orange, .8))), Z(e, t, n, 1.75, 1.35, .55, .65, i + 1.45, 3.2, $(RH(V.orange, .9))), Z(e, t, n, 2.31, 1.35, .02, .45, i + 3.3, .9, $(V.glass), null), $Y(e, n, [t - 1.2 * X, (i + 4.15) * 4], [t + .4 * X, (i + 7.5) * 4], 1.6, .25, o), $Y(e, n, [t + 2.2 * X, (i + 2.2) * 4], [t + 10 * X, (i + 10.5) * 4], 1.1, .7, a), $Y(e, n, [t + .4 * X, (i + 7.5) * 4], [t + 10 * X, (i + 11.2) * 4], .3, .12, o), Z(e, t, n, 10, 0, .03, .03, i + 3.6, 6.9, $(V.ink), null), Z(e, t, n, 9.6, 0, .9, .85, i + 2, 1.6, o);
+	for (let r of [
+		-.6,
+		-.2,
+		.2,
+		.6
+	]) Z(e, t, n, 10.55, r, .08, .08, i + 1.85, .2, $(V.ink), null);
+}
+function nX(e, t, n, r) {
 	q(e, [
 		[
 			t,
@@ -39064,13 +39143,29 @@ function eX(e, t, n, r) {
 	for (let i of [-1, 1]) J(e, (t + n) / 2, r + i * .025, (n - t) / 2, .004, .06, .6, $(V.ink), null);
 	for (let i = t + .03; i < n; i += .06) J(e, i, r, .008, .045, .05, .3, $(V.timber), null);
 }
-function tX(e, t, n, r, i) {
-	for (let a = 0; a < r; a++) {
-		let r = (YY(i, a) - .5) * t * 1.6, o = (YY(i, a + 40) - .5) * n * 1.6;
-		J(e, r, o, .007, .007, 0, 3.2, $(RH(V.workBlue, .55)), null), J(e, r, o, .009, .013, 3.2, 2.4, $(a % 3 ? V.workBlue : V.doorGreen)), FH(e, r, o, .008, 5.7, 1.3, $(14724484), $(2301983), 6);
+function rX(e, t, n, r, i) {
+	let a = [
+		V.workBlue,
+		RH(V.doorGreen, .8),
+		RH(V.workBlue, .75),
+		V.cream
+	], o = [
+		"cap",
+		"brim",
+		"top",
+		"none",
+		"hood"
+	];
+	for (let s = 0; s < r; s++) {
+		let r = (YY(i, s) - .5) * t * 1.6, c = (YY(i, s + 40) - .5) * n * 1.6, l = o[Math.floor(YY(i, s + 80) * o.length)];
+		eU(e, r, c, {
+			coat: a[s % a.length],
+			hat: l,
+			long: l === "hood" || YY(i, s + 9) < .25
+		}, s % 2, "swing");
 	}
 }
-var nX = {
+var iX = {
 	openPitMine(e, t, n, r, i) {
 		let a = r ? 5 : 3, o = 3.2, s = (e) => [t * (.98 - .62 / a * e), n * (.98 - .62 / a * e)], c = (e) => ({
 			color: e % 2 ? RH(V.adobe, .9) : RH(V.brickTop, .92),
@@ -39426,17 +39521,17 @@ var nX = {
 			0,
 			0,
 			1
-		]), J(e, -d * .3, 0, .1, .08, .06, 6, $(V.orange)), J(e, -d * .3 + .12, 0, .13, .012, 6, 1.5, $(V.orange), null), J(e, -d * .3 + .25, 0, .03, .03, 1, 5, $(V.concreteShade));
-		for (let t = 0; t < (r ? 4 : 2); t++) {
-			let [r] = s(t + 1), i = (a - t - 1) * o + o;
-			$Y(e, t % 2 ? [
-				r + .04,
-				-n * .3,
-				i
-			] : [
-				-r - .04,
-				n * .3,
-				i
+		]), tX(e, -d * .5, -f * .25, .06), eX(e, [
+			-d * .5 + 10 * X,
+			-f * .25 + 4.2 * X,
+			.06
+		], V.orange);
+		for (let t = 0; t < (r ? 2 : 1); t++) {
+			let [n, r] = s(0), [i, c] = s(1), l = (r + c) / 2, u = a * o;
+			eX(e, [
+				(t ? .35 : -.3) * (n + i) / 2,
+				t ? -l : l,
+				u
 			], V.orange);
 		}
 		for (let [r, i] of [[t * 1, -n * .95], [-t * .98, n * .95]]) IH(e, r, i, .28, 0, 12, {
@@ -39449,7 +39544,7 @@ var nX = {
 			[-.06, .06],
 			[.06, .06]
 		]) J(e, t * .92 + r, n * .92 + i, .008, .008, 0, 40, $(V.workBlue), null);
-		J(e, t * .92, n * .92, .08, .08, 40, 3, $(V.workBlue)), tX(e, d, f, r ? 5 : 3, i);
+		J(e, t * .92, n * .92, .08, .08, 40, 3, $(V.workBlue)), rX(e, d, f, r ? 5 : 3, i);
 	},
 	coalMine(e, t, n, r, i) {
 		ZY(e, t, n);
@@ -39492,7 +39587,7 @@ var nX = {
 		}
 		J(e, t * .4, n * .15, t * .45, n * .35, 0, 22, K.redBrick(), null), LH(e, t * .4, n * .15, t * .45, n * .35, 22, 10, "u", K.tile(), .04, K.redBrick()), WH(e, "+v", t * .4, n * .15, t * .45, n * .35, 5, 7, 8, .04, V.brickShade), QY(e, -t * .75, n * .55, t * .06, 72);
 		for (let [r, i] of [[-t * .15, n * .65], [t * .55, n * .75]]) IH(e, r, i, t * .25, 0, 14, $(3025964), 9);
-		eX(e, -t, t, -n * .9), tX(e, t, n, r ? 6 : 3, i);
+		nX(e, -t, t, -n * .9), rX(e, t, n, r ? 6 : 3, i);
 	},
 	oilField(e, t, n, r, i) {
 		XY(e, t - .02, n - .02, {
@@ -39527,7 +39622,7 @@ var nX = {
 			J(e, i + .03, a, .17, .012, 22, 2, $(V.ink), null), J(e, i + .2, a, .03, .015, 15, 8, $(V.ink), null), J(e, i - .12, a, .04, .022, 13, 6, $(V.lacquer), null), J(e, i + .2, a, .004, .004, 2, 13, $(V.concreteShade), null);
 		}
 		for (let i = 0; i < (r ? 3 : 2); i++) FH(e, t * .6, -n * .55 + i * n * .55, .13, 0, 14, $(V.cream), $(V.concrete), 12), Y(e, t * .6, -n * .55 + i * n * .55, .11, .11, 14, .6);
-		J(e, 0, n * .85, t * .85, .008, 4, 1, $(V.concreteShade), null), tX(e, t, n, 3, i);
+		J(e, 0, n * .85, t * .85, .008, 4, 1, $(V.concreteShade), null), rX(e, t, n, 3, i);
 	},
 	orchard(e, t, n) {
 		XY(e, t - .03, n - .03, {
@@ -39716,7 +39811,7 @@ var nX = {
 		J(e, t * .3, n * .25, t * .55, n * .55, 0, 34, K.redBrick(), null), LH(e, t * .3, n * .25, t * .55, n * .55, 34, 12, "u", K.tile(), .03, K.redBrick()), WH(e, "+v", t * .3, n * .25, t * .55, n * .55, 9, 10, 14, .04, V.brickShade, 16368747), WH(e, "+u", t * .3, n * .25, t * .55, n * .55, 7, 10, 14, .04, V.brickShade, 16368747);
 		for (let r = 0; r < 3; r++) FH(e, -t * .7 + r * .22, n * .72, .08, 0, 6, $(V.ink), $(V.orange), 10);
 		for (let i = 0; i < (r ? 4 : 2); i++) QY(e, t * .8 - i * t * .22, -n * .8, t * .05, 90 + i * 10);
-		Y(e, a, o, c, c, s, .8), Y(e, t * .3, n * .25, t * .55, n * .55, 40), eX(e, -t, t, n * .95), tX(e, t, n, r ? 8 : 4, i);
+		Y(e, a, o, c, c, s, .8), Y(e, t * .3, n * .25, t * .55, n * .55, 40), nX(e, -t, t, n * .95), rX(e, t, n, r ? 8 : 4, i);
 	},
 	powerStation(e, t, n, r) {
 		ZY(e, t, n);
@@ -39725,7 +39820,7 @@ var nX = {
 			let i = -t * .55 + r * a * 2.1, s = -n * .4;
 			for (let t = 0; t < 8; t++) {
 				let n = t / 8, r = (t + 1) / 8, c = (e) => a * (1 - .3 * Math.sin(Math.PI * Math.min(1, e * 1.15)));
-				rX(e, i, s, c(n), c(r), n * o, r * o, t === 7 ? V.concreteShade : V.concrete, 16);
+				aX(e, i, s, c(n), c(r), n * o, r * o, t === 7 ? V.concreteShade : V.concrete, 16);
 			}
 			Y(e, i, s, a * .8, a * .8, o, .8);
 		}
@@ -39782,7 +39877,7 @@ var nX = {
 	cementWorks(e, t, n, r) {
 		ZY(e, t, n);
 		for (let r = 0; r < 5; r++) J(e, -t * .7 + r * t * .35, n * .15, .04, .05, 0, 8 + r * 2, K.concrete());
-		iX(e, -t * .8, t * .7, n * .15, 12, 22, t * .08), J(e, t * .75, n * .15, t * .13, t * .13, 0, 60, K.concrete());
+		oX(e, -t * .8, t * .7, n * .15, 12, 22, t * .08), J(e, t * .75, n * .15, t * .13, t * .13, 0, 60, K.concrete());
 		for (let i = 0; i < (r ? 4 : 3); i++) FH(e, t * .55 - i * t * .3, -n * .55, t * .13, 0, 46, K.concrete(), $(V.concreteShade), 12), Y(e, t * .55 - i * t * .3, -n * .55, t * .11, t * .11, 46, .6);
 		QY(e, -t * .85, -n * .75, t * .05, 80), IH(e, -t * .2, n * .75, t * .28, 0, 12, $(V.concrete), 9), Y(e, t * .75, n * .15, t * .13, t * .13, 60);
 	},
@@ -39851,7 +39946,7 @@ var nX = {
 			let i = -t * .55 + r % 2 * t * 1.1 * .9, a = -n * .45 + Math.floor(r / 2) * n * .9;
 			FH(e, i, a, .1, 0, 12, K.redBrick(), null, 10), IH(e, i, a, .1, 12, 5, K.redBrick(), 10), FH(e, i, a, .03, 17, 4, K.redBrick(), $(V.orange), 8), UH(e, "+v", i, a, .1, .1, 0, .03, 1, 5, $(V.orange), .02);
 		}
-		tX(e, t, n, 4, i);
+		rX(e, t, n, 4, i);
 	},
 	tractorStation(e, t, n) {
 		ZY(e, t, n), J(e, 0, -n * .4, t * .85, n * .4, 0, 16, K.greyBrick(), null), LH(e, 0, -n * .4, t * .85, n * .4, 16, 8, "u", K.tile(), .04, K.greyBrick());
@@ -39972,7 +40067,7 @@ var nX = {
 			1
 		]);
 		for (let r = -4; r <= 4; r++) J(e, r * t * .2, n * .09, .006, .006, 2, 10, $(V.doorGreen), null);
-		J(e, 0, n * .09, t * .9, .1, 12, 1, $(V.doorGreen)), eX(e, -t, t, n * .45), r && eX(e, -t, t, n * .78), J(e, -t * .6, n * .45, .16, .045, 1.5, 9, $(V.ink)), FH(e, -t * .6 + .12, n * .45, .012, 10, 5, $(V.ink), $(V.ink), 6), J(e, -t * .6 + .12, n * .45, .01, .046, 3, 3, $(V.lacquer), null);
+		J(e, 0, n * .09, t * .9, .1, 12, 1, $(V.doorGreen)), nX(e, -t, t, n * .45), r && nX(e, -t, t, n * .78), J(e, -t * .6, n * .45, .16, .045, 1.5, 9, $(V.ink)), FH(e, -t * .6 + .12, n * .45, .012, 10, 5, $(V.ink), $(V.ink), 6), J(e, -t * .6 + .12, n * .45, .01, .046, 3, 3, $(V.lacquer), null);
 		for (let r = 0; r < 3; r++) J(e, -t * .2 + r * .38, n * .45, .17, .05, 2, 9, $(V.doorGreen)), WH(e, "+v", -t * .2 + r * .38, n * .45, .17, .05, 5, 5, 3, .012, V.doorGreen, V.cream);
 		Y(e, 0, -n * .45, t * .55, i, 26);
 	},
@@ -40133,13 +40228,13 @@ var nX = {
 			1
 		]);
 		for (let r of [-.1, t * .65]) J(e, r, n * .35, .008, .008, 0, 14, $(V.concreteShade), null), J(e, r, n * .35, .03, .004, 14, 4, $(V.cream));
-		tX(e, t * .6, n * .5, 6, i);
+		rX(e, t * .6, n * .5, 6, i);
 	},
 	canteen(e, t, n, r, i) {
-		ZY(e, t, n), J(e, 0, -n * .1, t * .8, n * .45, 0, 18, K.greyBrick(), null), LH(e, 0, -n * .1, t * .8, n * .45, 18, 10, "u", K.tile(), .04, K.greyBrick()), WH(e, "+v", 0, -n * .1, t * .8, n * .45, 6, 6, 8, .04, V.timber), GH(e, "+v", 0, -n * .1, t * .8, n * .45, 0, .07, 11, V.doorGreen, K.tile()), QY(e, -t * .6, -n * .4, .04, 34, !1), Y(e, 0, -n * .1, t * .8, n * .45, 26), tX(e, t * .8, n * .3, 4, i);
+		ZY(e, t, n), J(e, 0, -n * .1, t * .8, n * .45, 0, 18, K.greyBrick(), null), LH(e, 0, -n * .1, t * .8, n * .45, 18, 10, "u", K.tile(), .04, K.greyBrick()), WH(e, "+v", 0, -n * .1, t * .8, n * .45, 6, 6, 8, .04, V.timber), GH(e, "+v", 0, -n * .1, t * .8, n * .45, 0, .07, 11, V.doorGreen, K.tile()), QY(e, -t * .6, -n * .4, .04, 34, !1), Y(e, 0, -n * .1, t * .8, n * .45, 26), rX(e, t * .8, n * .3, 4, i);
 	}
 };
-function rX(e, t, n, r, i, a, o, s, c = 12) {
+function aX(e, t, n, r, i, a, o, s, c = 12) {
 	for (let l = 0; l < c; l++) {
 		let u = l / c * Math.PI * 2, d = (l + 1) / c * Math.PI * 2;
 		q(e, [
@@ -40173,7 +40268,7 @@ function rX(e, t, n, r, i, a, o, s, c = 12) {
 		]);
 	}
 }
-function iX(e, t, n, r, i, a, o, s = 10) {
+function oX(e, t, n, r, i, a, o, s = 10) {
 	let c = o * 45.25 / 1.1547;
 	for (let l = 0; l < s; l++) {
 		let u = l / s * Math.PI * 2, d = (l + 1) / s * Math.PI * 2, f = (e, t, n) => [
@@ -40196,13 +40291,13 @@ function iX(e, t, n, r, i, a, o, s = 10) {
 		]);
 	}
 }
-function aX(e, t, n, r, i) {
+function sX(e, t, n, r, i) {
 	let a = new dR(`landmark-${e}`, e, "A work the town's policy line planned on its open land.");
 	a.asset.category = "buildings", a.asset.footprint = Math.max(t, n);
-	let o = nX[e];
+	let o = iX[e];
 	return o && o(a, t / 2, n / 2, r, i), a.asset;
 }
-function oX(e) {
+function cX(e) {
 	let t = {
 		id: "landmarks",
 		title: "Planned works",
@@ -40211,7 +40306,7 @@ function oX(e) {
 		strokes: []
 	};
 	for (let n of e) {
-		let e = aX(n.kind, n.w, n.h, n.grand, n.variant), r = n.x + n.w / 2, i = n.y + n.h / 2;
+		let e = sX(n.kind, n.w, n.h, n.grand, n.variant), r = n.x + n.w / 2, i = n.y + n.h / 2;
 		for (let n of e.faces) t.faces.push({
 			...n,
 			points: n.points.map(([e, t, n]) => [
@@ -40232,7 +40327,7 @@ function oX(e) {
 	return t;
 }
 // src/weather.ts
-var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
+var lX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 	field: 8,
 	tree: 2
 } : e.spell === "drought" ? {
@@ -40250,9 +40345,9 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 } : {
 	field: 1,
 	tree: 1
-}, cX = (e, t = 0) => {
+}, uX = (e, t = 0) => {
 	if (!e) return [];
-	let n = sX(e), r = Math.max(0, Math.min(.7, t)), i = {
+	let n = lX(e), r = Math.max(0, Math.min(.7, t)), i = {
 		field: n.field > 1 ? 1 + (n.field - 1) * (1 - r) : n.field,
 		tree: n.tree > 1 ? 1 + (n.tree - 1) * (1 - r) : n.tree
 	}, a = [];
@@ -40263,9 +40358,9 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		path: "grown.tree",
 		value: Math.round(R.grown.tree * i.tree)
 	}), a;
-}, lX = () => {
+}, dX = () => {
 	if (mi.length < l.length || hi.length < l.length) throw Error(`Town viewer: Pixi's no-eval tables (${mi.length}/${hi.length}) do not cover its ${l.length} uniform parsers; update town/patches.`);
-}, uX = { ...V }, dX = {
+}, fX = { ...V }, pX = {
 	ink: 724244,
 	land: 3032115,
 	landFrost: 3820114,
@@ -40327,7 +40422,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 	creamShade: 7038031,
 	orange: 11037226,
 	plum: 4666463
-}, fX = {
+}, mX = {
 	landLine: "land",
 	frostFleck: "landFrost",
 	road: "land",
@@ -40346,27 +40441,27 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 	ruinBase: "plate",
 	ruin: "plate",
 	ruinShade: "plate"
-}, pX = (e, t) => e >> t & 255, mX = (e) => .2126 * pX(e, 16) + .7152 * pX(e, 8) + .0722 * pX(e, 0), hX = (e, t, n, r, i) => {
-	let a = mX(n) - mX(t), o = a === 0 ? 0 : (mX(e) - mX(t)) / a;
+}, hX = (e, t) => e >> t & 255, gX = (e) => .2126 * hX(e, 16) + .7152 * hX(e, 8) + .0722 * hX(e, 0), _X = (e, t, n, r, i) => {
+	let a = gX(n) - gX(t), o = a === 0 ? 0 : (gX(e) - gX(t)) / a;
 	return [
 		16,
 		8,
 		0
 	].reduce((a, s) => {
-		let c = pX(e, s) - (pX(t, s) + (pX(n, s) - pX(t, s)) * o), l = Math.round(pX(r, s) + (pX(i, s) - pX(r, s)) * o + c);
+		let c = hX(e, s) - (hX(t, s) + (hX(n, s) - hX(t, s)) * o), l = Math.round(hX(r, s) + (hX(i, s) - hX(r, s)) * o + c);
 		return a | Math.max(0, Math.min(255, l)) << s;
 	}, 0);
-}, gX = (e) => {
-	Object.assign(V, uX);
+}, vX = (e) => {
+	Object.assign(V, fX);
 	let t = V;
 	for (let [n, r] of Object.entries(e ?? {})) {
-		if (!(n in uX)) throw Error(`Town viewer: unknown palette tone "${n}"`);
+		if (!(n in fX)) throw Error(`Town viewer: unknown palette tone "${n}"`);
 		if (typeof r != "number" || !Number.isInteger(r) || r < 0 || r > 16777215) throw Error(`Town viewer: palette tone "${n}" must be 0xRRGGBB`);
 		t[n] = r;
 	}
-	for (let [n, r] of Object.entries(fX)) e && n in e || (t[n] = hX(uX[n], uX[r], uX.ink, V[r], V.ink));
+	for (let [n, r] of Object.entries(mX)) e && n in e || (t[n] = _X(fX[n], fX[r], fX.ink, V[r], V.ink));
 	TH();
-}, _X = (e) => {
+}, yX = (e) => {
 	let t = /* @__PURE__ */ new Set();
 	for (let n of e.world.entities) {
 		if (n.components["Town/Water"] === void 0) continue;
@@ -40376,7 +40471,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 	OH.nearWater = (e, n) => t.has(n * 4096 + e);
 	let n = e.world.resources?.["Town/Fate"];
 	EH.city = (n?.rank ?? 0) >= 3, EH.development = e.agDevelopment ? Math.floor(Math.log2(1 + e.agDevelopment.points / 1500)) : Math.max(0, (n?.rank ?? 0) - 1), EH.waterworks = e.agDevelopment?.waterworks ?? +((n?.rank ?? 0) > 0), EH.power = e.agDevelopment?.power ?? +((n?.rank ?? 0) > 1), EH.industry = e.agDevelopment?.industry ?? 0;
-}, vX = (e) => {
+}, bX = (e) => {
 	let t = e.world.resources ?? {}, n = (t["Town/Charter"]?.seed ?? 0) >>> 0, r = t["Town/Land"]?.mask ?? "", i = qY(n), a = JY(i, EH.development, EH.industry), o = /* @__PURE__ */ new Uint8Array(4096), s = /* @__PURE__ */ new Uint8Array(4096), c = /* @__PURE__ */ new Uint8Array(4096);
 	for (let t of e.world.entities) {
 		let e = t.components["Town/Tile"];
@@ -40387,7 +40482,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 			n < 0 || l < 0 || n >= 64 || l >= 64 || (i ? s[l * 64 + n] = 1 : o[l * 64 + n] = 1, r && (c[l * 64 + n] = 1));
 		}
 	}
-	let l = EX(e), u = (e, t) => e >= 0 && t >= 0 && e < 64 && t < 64 && r[t * 64 + e] === "1" && !o[t * 64 + e], d = [], f = /* @__PURE__ */ new Set(), p = a.map((e, t) => ({
+	let l = OX(e), u = (e, t) => e >= 0 && t >= 0 && e < 64 && t < 64 && r[t * 64 + e] === "1" && !o[t * 64 + e], d = [], f = /* @__PURE__ */ new Set(), p = a.map((e, t) => ({
 		...e,
 		i: t
 	})).sort((e, t) => WY[t.kind].size[0] * WY[t.kind].size[1] - WY[e.kind].size[0] * WY[e.kind].size[1] || e.i - t.i);
@@ -40435,7 +40530,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		policy: i,
 		placed: d
 	};
-}, yX = (e, t) => {
+}, xX = (e, t) => {
 	let n = document.createElement("canvas");
 	Object.assign(n.style, {
 		position: "absolute",
@@ -40444,7 +40539,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		height: "100%",
 		pointerEvents: "none"
 	}), n.setAttribute("aria-hidden", "true"), getComputedStyle(e).position === "static" && (e.style.position = "relative"), e.appendChild(n);
-	let r = n.getContext("2d"), i = null, a = [], o = 0, s = bX(), c = (e) => {
+	let r = n.getContext("2d"), i = null, a = [], o = 0, s = SX(), c = (e) => {
 		let t = 2166136261;
 		for (let n = 0; n < 4; n++) t = Math.imul(t ^ e >> n * 8 & 255, 16777619);
 		return (t >>> 0) % 1e4 / 1e4;
@@ -40464,7 +40559,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		p && (r.fillStyle = p, r.globalAlpha = .35, r.fillRect(0, 0, l, u), r.globalAlpha = 1);
 		let m = i;
 		if (a.length === 0) return;
-		let h = m.sky === "snow", g = m.sky === "gale" ? m.typhoon ? .55 : .4 : m.sky === "downpour" ? .18 : h ? .08 : .1, _ = h ? .08 : m.sky === "downpour" || m.typhoon ? 1.5 : 1.1, v = CX;
+		let h = m.sky === "snow", g = m.sky === "gale" ? m.typhoon ? .55 : .4 : m.sky === "downpour" ? .18 : h ? .08 : .1, _ = h ? .08 : m.sky === "downpour" || m.typhoon ? 1.5 : 1.1, v = TX;
 		r.fillStyle = h ? t ? "rgba(236, 242, 250, 0.9)" : "rgba(255, 255, 255, 0.95)" : t ? "rgba(170, 196, 222, 0.55)" : "rgba(64, 98, 128, 0.42)";
 		for (let e of a) {
 			let t = ((e.y + o * _ * e.speed) % 1 + 1) % 1, n = h ? Math.sin(o * 1.3 + e.x * 40) * .01 : 0, i = Math.round(((e.x + t * g + n) % 1 + 1) % 1 * l / v) * v, a = Math.round(t * u / v) * v;
@@ -40488,11 +40583,11 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		},
 		destroy: () => n.remove()
 	};
-}, bX = () => typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, xX = .35, SX = 6, CX = 2, wX = .08, TX = (e) => {
+}, SX = () => typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, CX = .35, wX = 6, TX = 2, EX = .08, DX = (e) => {
 	let t = JSON.parse(e);
 	if (t.format !== "inkline-town/save" || t.version !== 12 || !t.world) throw Error(`Not a town this viewer can show (version ${String(t.version)})`);
 	return t;
-}, EX = (e) => {
+}, OX = (e) => {
 	let t = /* @__PURE__ */ new Map(), n = Infinity, r = Infinity, i = -Infinity, a = -Infinity;
 	for (let o of e.world.entities) {
 		let e = o.components;
@@ -40522,17 +40617,17 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		x: 32,
 		y: 32
 	};
-}, DX = 96, OX = .86, kX = 1, AX = async (e, t) => {
-	lX(), gX({
-		...t.theme === "dark" ? dX : {},
+}, kX = 96, AX = .86, jX = 1, MX = async (e, t) => {
+	dX(), vX({
+		...t.theme === "dark" ? pX : {},
 		...t.palette
 	});
-	let n = { current: await oH(t.locale ?? "zh") }, r = TX(t.save), i = t.weather ?? null, a = structuredClone(RY(cX(i, r.agDevelopment?.protection ?? 0))), o = () => Object.assign(a, RY(cX(i, r.agDevelopment?.protection ?? 0)));
-	_X(r);
+	let n = { current: await oH(t.locale ?? "zh") }, r = DX(t.save), i = t.weather ?? null, a = structuredClone(RY(uX(i, r.agDevelopment?.protection ?? 0))), o = () => Object.assign(a, RY(uX(i, r.agDevelopment?.protection ?? 0)));
+	yX(r);
 	let s = hJ();
-	s.speed = Math.max(0, Math.min(4, Math.round(t.speed ?? +!bX())));
+	s.speed = Math.max(0, Math.min(4, Math.round(t.speed ?? +!SX())));
 	let c = gJ(), l = Ud(), u = await zK.create(e);
-	u.maxZoom = SX, u.setPixelSize(CX);
+	u.maxZoom = wX, u.setPixelSize(TX);
 	let d = Hd();
 	u.app.stage.filterArea = u.app.screen, Object.assign(u.canvas.style, {
 		display: "block",
@@ -40561,7 +40656,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		saves: uD
 	});
 	if (!x.ok) throw Error(`The town could not start: ${JSON.stringify(x.error)}`);
-	let S = x.value, C = !0, w = vX(r), T = (e) => {
+	let S = x.value, C = !0, w = bX(r), T = (e) => {
 		C = !0;
 		for (let e of [
 			m,
@@ -40575,15 +40670,15 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		u.resetPresentation();
 		let t = S.restore(e.world);
 		if (!t.ok) throw Error(`The town could not be shown: ${t.error._tag}`);
-		s.founding = !1, w = vX(e);
+		s.founding = !1, w = bX(e);
 		let n = w.placed;
-		u.setLandmarks(JSON.stringify([n, EH.development]), () => oX(n));
+		u.setLandmarks(JSON.stringify([n, EH.development]), () => cX(n));
 	}, E = null, D = {
 		width: 0,
 		height: 0
 	}, O = !1, ee = (e, t) => Math.abs(e.x - t.x) < 1e-6 && Math.abs(e.y - t.y) < 1e-6 && Math.abs(e.zoom - t.zoom) < 1e-6 && Math.abs(e.heading - t.heading) < 1e-6 && Math.abs(e.elevation - t.elevation) < 1e-6, te = (e) => {
 		let t = Infinity, n = -Infinity, r = Infinity, i = -Infinity;
-		for (let [a, o] of e) for (let e of [u.project(a, o, 0), u.project(a, o, DX)]) t = Math.min(t, e.x), n = Math.max(n, e.x), r = Math.min(r, e.y), i = Math.max(i, e.y);
+		for (let [a, o] of e) for (let e of [u.project(a, o, 0), u.project(a, o, kX)]) t = Math.min(t, e.x), n = Math.max(n, e.x), r = Math.min(r, e.y), i = Math.max(i, e.y);
 		return {
 			left: t,
 			right: n,
@@ -40591,19 +40686,19 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 			bottom: i
 		};
 	}, k = () => {
-		let t = EX(r), n = {
+		let t = OX(r), n = {
 			x: t.x,
 			y: t.y,
 			heading: Math.PI / 4,
 			elevation: Math.PI / 6
 		}, i = u.canvas.getBoundingClientRect();
 		if (i.width < 8 || i.height < 8) return !1;
-		u.resize(), u.minZoom = wX, u.setView({
+		u.resize(), u.minZoom = EX, u.setView({
 			...n,
 			zoom: 1
 		});
-		let a = te(t.corners), o = Math.max(wX, Math.min(kX, OX * i.width / Math.max(1, a.right - a.left), OX * i.height / Math.max(1, a.bottom - a.top)));
-		u.minZoom = Math.min(xX, o), u.setView({
+		let a = te(t.corners), o = Math.max(EX, Math.min(jX, AX * i.width / Math.max(1, a.right - a.left), AX * i.height / Math.max(1, a.bottom - a.top)));
+		u.minZoom = Math.min(CX, o), u.setView({
 			...n,
 			zoom: o
 		});
@@ -40618,7 +40713,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 	T(r), k();
 	let A = new ResizeObserver(ne);
 	A.observe(e);
-	let j = yX(e, t.theme === "dark");
+	let j = xX(e, t.theme === "dark");
 	j.set(t.weather ?? null);
 	let re = !1, ie = !1, ae = {
 		zoom: NaN,
@@ -40626,7 +40721,7 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 	}, oe = () => ({
 		zoom: u.view().zoom,
 		minZoom: u.minZoom,
-		maxZoom: SX
+		maxZoom: wX
 	}), se = Hi({
 		source: Bi((e) => u.subscribe(e)),
 		step: gr,
@@ -40683,8 +40778,8 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 			}))
 		}),
 		setSave: (e) => {
-			let t = TX(e), n = u.view();
-			_X(t), r = t, o(), T(t), d.reveal(), (O || !k()) && u.setView(n);
+			let t = DX(e), n = u.view();
+			yX(t), r = t, o(), T(t), d.reveal(), (O || !k()) && u.setView(n);
 		},
 		setSpeed: (e) => {
 			s.speed = Math.max(0, Math.min(4, Math.round(e)));
@@ -40717,4 +40812,4 @@ var sX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 		}
 	};
 };
-export { dX as darkPalette, AX as mountTown };
+export { pX as darkPalette, MX as mountTown };

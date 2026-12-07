@@ -8,6 +8,7 @@
 import { Drawing, palette, type InkAsset, type Vertex } from "./primitives.ts"
 import { block, clock, cone, door, drum, face, flatRoof, mat, mixTone, onWall, panel, roof, shadow, wheel, windows, yardWall, type Mat } from "./commune-kit.ts"
 import { PATTERN } from "../pixel-style.ts"
+import { box, C, person, Z } from "./figures.ts"
 
 export type Landmark = {
   readonly kind: string
@@ -38,10 +39,50 @@ function truck(d: Drawing, u: number, v: number, body: number) {
   block(d, u - 0.03, v, 0.07, 0.045, 2, 4, plain(mixTone(body, 0.85)))
   for (const x of [-0.07, 0.07]) for (const s of [-1, 1]) wheel(d, u + x, v + s * 0.047, 0.022, palette.ink, palette.concreteShade)
 }
+/** A beam between two points in the u-z plane (at v), `w` metres wide and `t` thick: a boom, a stay. */
+function beam(d: Drawing, v: number, [u0, z0]: [number, number], [u1, z1]: [number, number], w: number, t: number, m: Mat) {
+  const hw = (w / 2) * C, dz = t * Z
+  const top: Vertex[] = [[u0, v - hw, z0 + dz], [u1, v - hw, z1 + dz], [u1, v + hw, z1 + dz], [u0, v + hw, z0 + dz]]
+  const bottom: Vertex[] = top.map(([u, vv, z]): Vertex => [u, vv, z - dz])
+  face(d, top, m, [0, 0, 1])
+  face(d, bottom, m, [0, 0, -1])
+  for (const s of [-1, 1]) face(d, [[u0, v + s * hw, z0], [u1, v + s * hw, z1], [u1, v + s * hw, z1 + dz], [u0, v + s * hw, z0 + dz]], m, [0, s, 0])
+}
+/**
+ * A mine's dump truck at its real size (about 7 m long, 3 m wide, 1.1 m wheels): the bonnet and an offset
+ * cab at the front, the tipping body sloping up to a canopy over the cab, facing +u, standing at height z.
+ */
 function truckOn(d: Drawing, [u, v, z]: Vertex, body: number) {
-  block(d, u + 0.06, v, 0.03, 0.035, z + 1.6, 5, plain(body))
-  block(d, u - 0.025, v, 0.06, 0.04, z + 2, 3.5, plain(mixTone(body, 0.85)))
-  for (const x of [-0.06, 0.06]) for (const s of [-1, 1]) wheel(d, u + x, v + s * 0.042, 0.02, palette.ink, palette.concreteShade)
+  const zm = z / Z, paint = plain(body), dark = plain(mixTone(body, 0.78))
+  box(d, u, v, -0.2, 0, 3.0, 0.75, zm + 0.6, 0.45, plain(palette.ink), null)
+  box(d, u, v, 2.75, 0, 0.6, 0.85, zm + 1.0, 1.0, paint)
+  box(d, u, v, 2.05, -0.6, 0.45, 0.6, zm + 1.05, 1.75, paint)
+  box(d, u, v, 2.48, -0.6, 0.02, 0.45, zm + 2.05, 0.6, plain(palette.glass), null)
+  box(d, u, v, -0.9, 0, 2.4, 1.45, zm + 1.1, 1.3, dark)
+  box(d, u, v, -0.9, 0, 2.3, 1.35, zm + 2.35, 0.08, plain(palette.brickShade), null)
+  box(d, u, v, 2.0, 0, 0.55, 1.45, zm + 2.75, 0.12, dark)
+  for (const [x, r] of [[2.7, 0.55], [-1.6, 0.55], [-2.75, 0.55]] as const) for (const s of [-1, 1]) wheel(d, u + x * C, v + s * 1.25 * C, r * C, palette.ink, palette.concreteShade)
+}
+/**
+ * An electric power shovel at its real size (after the period's 4 m³ machines): a 5.5 m house with its
+ * counterweight on crawler tracks, a gantry on top, the boom raking out about 10 m with the dipper hanging
+ * from it, at height z (units) on the pit floor, facing +u.
+ */
+function powerShovel(d: Drawing, u: number, v: number, z: number) {
+  const zm = z / Z, orange = plain(palette.orange), steel = plain(palette.concreteShade)
+  for (const s of [-1, 1]) box(d, u, v, 0, s * 1.75, 2.9, 0.65, zm, 1.1, plain(palette.ink))
+  box(d, u, v, 0, 0, 2.6, 1.6, zm + 1.1, 0.35, plain(mixTone(palette.ink, 1.4)))
+  box(d, u, v, -0.5, 0, 2.75, 2.0, zm + 1.45, 2.7, orange)
+  box(d, u, v, -3.0, 0, 0.35, 1.8, zm + 1.45, 1.6, plain(mixTone(palette.orange, 0.8)))
+  box(d, u, v, 1.75, 1.35, 0.55, 0.65, zm + 1.45, 3.2, plain(mixTone(palette.orange, 0.9)))
+  box(d, u, v, 2.31, 1.35, 0.02, 0.45, zm + 3.3, 0.9, plain(palette.glass), null)
+  // The gantry, the boom from the house's foot to its sheave, its stay, the hoist rope and the dipper.
+  beam(d, v, [u - 1.2 * C, (zm + 4.15) * Z], [u + 0.4 * C, (zm + 7.5) * Z], 1.6, 0.25, steel)
+  beam(d, v, [u + 2.2 * C, (zm + 2.2) * Z], [u + 10.0 * C, (zm + 10.5) * Z], 1.1, 0.7, orange)
+  beam(d, v, [u + 0.4 * C, (zm + 7.5) * Z], [u + 10.0 * C, (zm + 11.2) * Z], 0.3, 0.12, steel)
+  box(d, u, v, 10.0, 0, 0.03, 0.03, zm + 3.6, 6.9, plain(palette.ink), null)
+  box(d, u, v, 9.6, 0, 0.9, 0.85, zm + 2.0, 1.6, steel)
+  for (const y of [-0.6, -0.2, 0.2, 0.6]) box(d, u, v, 10.55, y, 0.08, 0.08, zm + 1.85, 0.2, plain(palette.ink), null)
 }
 function rails(d: Drawing, u0: number, u1: number, v: number) {
   face(d, [[u0, v - 0.06, 0.06], [u1, v - 0.06, 0.06], [u1, v + 0.06, 0.06], [u0, v + 0.06, 0.06]], { color: mixTone(palette.stone, 0.85), pattern: PATTERN.lane }, [0, 0, 1])
@@ -49,12 +90,14 @@ function rails(d: Drawing, u0: number, u1: number, v: number) {
   for (let u = u0 + 0.03; u < u1; u += 0.06) block(d, u, v, 0.008, 0.045, 0.05, 0.3, plain(palette.timber), null)
 }
 function people(d: Drawing, a: number, b: number, n: number, variant: number) {
-  // Specks of people in the yards: from afar a work is busy; close up each is a small figure.
+  // Workers about the yards at the town's measured scale (see figures.ts): from afar a work is busy; close up
+  // each is a man or woman in work clothes, a cap, a straw hat or a headscarf, walking or standing.
+  const coats = [palette.workBlue, mixTone(palette.doorGreen, 0.8), mixTone(palette.workBlue, 0.75), palette.cream]
+  const hats = ["cap", "brim", "top", "none", "hood"] as const
   for (let k = 0; k < n; k++) {
     const u = (pick(variant, k) - 0.5) * a * 1.6, v = (pick(variant, k + 40) - 0.5) * b * 1.6
-    block(d, u, v, 0.007, 0.007, 0, 3.2, plain(mixTone(palette.workBlue, 0.55)), null)
-    block(d, u, v, 0.009, 0.013, 3.2, 2.4, plain(k % 3 ? palette.workBlue : palette.doorGreen))
-    drum(d, u, v, 0.008, 5.7, 1.3, plain(0xe0ad84), plain(0x23201f), 6)
+    const hat = hats[Math.floor(pick(variant, k + 80) * hats.length)]!
+    person(d, u, v, { coat: coats[k % coats.length]!, hat, long: hat === "hood" || pick(variant, k + 9) < 0.25 }, k % 2, "swing")
   }
 }
 
@@ -86,14 +129,13 @@ const builders: Record<string, (d: Drawing, a: number, b: number, grand: boolean
     face(d, [[-oa, -ob, top], [-oa, ob, top], [-oa - 0.08, ob + 0.08, 0.05], [-oa - 0.08, -ob - 0.08, 0.05]], { color: mixTone(palette.adobe, 0.95), pattern: PATTERN.earth }, [-1, 0, 0.5])
     face(d, [[-oa, -ob, top], [oa, -ob, top], [oa + 0.08, -ob - 0.08, 0.05], [-oa - 0.08, -ob - 0.08, 0.05]], { color: mixTone(palette.adobe, 0.95), pattern: PATTERN.earth }, [0, -1, 0.5])
     face(d, [[-fa, -fb, 0.06], [fa, -fb, 0.06], [fa, fb, 0.06], [-fa, fb, 0.06]], { color: mixTone(palette.brickShade, 0.95), pattern: PATTERN.earth }, [0, 0, 1])
-    // A power shovel on the floor, trucks on the benches.
-    block(d, -fa * 0.3, 0, 0.1, 0.08, 0.06, 6, plain(palette.orange))
-    block(d, -fa * 0.3 + 0.12, 0, 0.13, 0.012, 6, 1.5, plain(palette.orange), null)
-    block(d, -fa * 0.3 + 0.25, 0, 0.03, 0.03, 1, 5, plain(palette.concreteShade))
-    for (let k = 0; k < (grand ? 4 : 2); k++) {
-      const [ka] = size(k + 1), z = (steps - k - 1) * rise + rise
-      const p: Vertex = k % 2 ? [ka + 0.04, -b * 0.3, z] : [-ka - 0.04, b * 0.3, z]
-      truckOn(d, p, palette.orange)
+    // A power shovel on the floor loading a dump truck; more trucks on the haul road round the top bench, each
+    // along its strip (a bench is wider than a truck).
+    powerShovel(d, -fa * 0.5, -fb * 0.25, 0.06)
+    truckOn(d, [-fa * 0.5 + 10 * C, -fb * 0.25 + 4.2 * C, 0.06], palette.orange)
+    for (let k = 0; k < (grand ? 2 : 1); k++) {
+      const [oa, ob] = size(0), [ia, ib] = size(1), mid = (ob + ib) / 2, z = steps * rise
+      truckOn(d, [(k ? 0.35 : -0.3) * (oa + ia) / 2, k ? -mid : mid, z], palette.orange)
     }
     for (const [u, v] of [[a * 1.0, -b * 0.95], [-a * 0.98, b * 0.95]] as const) cone(d, u, v, 0.28, 0, 12, { color: mixTone(palette.adobe, 0.85), pattern: PATTERN.earth }, 7)
     for (const [x, y] of [[-0.06, -0.06], [0.06, -0.06], [-0.06, 0.06], [0.06, 0.06]] as const) block(d, a * 0.92 + x, b * 0.92 + y, 0.008, 0.008, 0, 40, plain(palette.workBlue), null)
