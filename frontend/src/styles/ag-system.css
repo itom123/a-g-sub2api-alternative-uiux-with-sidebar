@@ -1159,12 +1159,21 @@ html.dark {
 
 /* Quick actions: whole rows of tiles, each one golden ladder box (64px), zone rail on the leading edge. */
 .ag-quick-grid { display: grid; gap: var(--ag-g-15); margin: var(--ag-g-15) 0 0; padding: 0; list-style: none; }
-/* Phones: two columns of name-only tiles (50px), so eight actions take four short rows. */
+/* Small screens: two columns of name-only tiles (50px). A name breaks only between words, never inside one. */
 .ag-quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+:root body .ag-quick-name:not(#ag) { overflow-wrap: normal; word-break: keep-all; }
 @media (max-width: 639px) {
-  :root body .ag-quick-tile:not(#ag) { min-height: var(--ag-g-50); gap: var(--ag-g-9); padding: var(--ag-g-7) var(--ag-g-9) var(--ag-g-7) var(--ag-g-12); }
+  :root body .ag-quick-grid .ag-quick-tile:not(#ag) { min-height: var(--ag-g-50); gap: var(--ag-g-9); padding: var(--ag-g-7) var(--ag-g-9) var(--ag-g-7) var(--ag-g-12); }
   :root body :is(.ag-quick-desc, .ag-quick-arrow):not(#ag) { display: none; }
   .ag-quick-icon { width: var(--ag-g-24); height: var(--ag-g-24); }
+}
+/* Phones (owner, 7 December: names such as "Redeem & promo codes" took extra lines): one column of one-line rows,
+   icon, name and the way-in arrow, so every name reads whole in a single line. */
+@media (max-width: 479px) {
+  .ag-quick-grid { grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-5); }
+  :root body .ag-quick-grid .ag-quick-tile:not(#ag) { min-height: var(--ag-g-39); padding-block: var(--ag-g-5); }
+  :root body .ag-quick-name:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root body .ag-quick-arrow:not(#ag) { display: block; margin-left: auto; }
 }
 @media (min-width: 1280px) {
   .ag-quick-grid:is([data-count='8'], [data-count='4']) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -2326,6 +2335,10 @@ html.dark {
 /* A chart's live marker: the user's line colour in a 2px paper frame, centred on the line's last point. */
 .ag-live-marker { --ag-ripple-colour: var(--ag-live); position: absolute; box-sizing: border-box; width: 10px; height: 10px; background: var(--ag-key, var(--ag-live)); pointer-events: none; transform: translate(-50%, -50%); outline: 2px solid transparent; outline-offset: 0; animation: ag-ripple 2.4s ease-out infinite; }
 :root body .ag-live-marker:not(#ag) { border: 2px solid var(--ag-paper) !important; }
+/* Its rank from the list beside it, on the side with room, so the marker names its user without the list in view. */
+:root body .ag-live-marker-rank:not(#ag) { position: absolute; top: 50%; padding: 0 3px; border: 1px solid var(--ag-key, var(--ag-ink)) !important; background: var(--ag-paper) !important; color: var(--ag-ink) !important; font: 700 10px/13px var(--ag-font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; transform: translateY(-50%); }
+:root body .ag-live-marker-rank[data-side='right']:not(#ag) { left: calc(100% + 5px); }
+:root body .ag-live-marker-rank[data-side='left']:not(#ag) { right: calc(100% + 5px); }
 @media (prefers-reduced-motion: reduce) {
   .ag-live-dot, .ag-live-marker { animation: none; }
 }

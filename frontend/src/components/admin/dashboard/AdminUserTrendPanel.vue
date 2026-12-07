@@ -23,15 +23,18 @@
     <div v-else class="ag-golden-split ag-user-trend-body">
       <div class="ag-user-trend-plot">
         <Line :data="chartData" :options="chartOptions" :plugins="[liveMarkerPlugin]" :update-mode="updateMode" :aria-label="t('admin.dashboard.userTrend.chartLabel', { count: series.length })" />
-        <!-- Someone using AG_> now breathes at the end of their line (owner, 6 December: "呼吸闪烁 … for active users"). -->
+        <!-- Someone using AG_> now breathes at the end of their line (owner, 6 December: "呼吸闪烁 … for active users").
+             The marker carries the user's rank from the list, so it names its user even when that row is scrolled away
+             (owner, 7 December: a blinking marker "but no user was linked"). -->
         <span
           v-for="marker in markers"
           :key="marker.id"
           class="ag-live-marker"
           data-testid="dashboard-user-live-marker"
+          :data-user-id="marker.id"
           :style="{ left: `${marker.x}px`, top: `${marker.y}px`, '--ag-key': marker.colour }"
           aria-hidden="true"
-        />
+        ><b class="ag-live-marker-rank" :data-side="marker.side">{{ marker.rank }}</b></span>
       </div>
       <div class="ag-user-trend-list" data-testid="dashboard-user-trend-list">
         <div class="ag-user-trend-panel">
@@ -143,28 +146,35 @@ watch(() => props.dataMetric, () => {
 const { updateMode, animation } = useLiveChartMotion(() => props.points)
 const isActive = (id: number) => Boolean(props.activeUsers?.has(id))
 
-interface LiveMarker { id: number; x: number; y: number; colour: string }
-const markers = ref<LiveMarker[]>([])
-// Reads where each active user's line ends after every frame, so a marker rides its line while it animates.
+interface LineEnd { id: number; x: number; y: number; colour: string; side: 'left' | 'right' }
+const lineEnds = ref<LineEnd[]>([])
+// Reads where every shown line ends after each frame, so a marker rides its line while it animates. Who is active is
+// applied afterwards, so a presence poll moves the markers at once instead of waiting for the chart's next frame.
 const liveMarkerPlugin = {
   id: 'agLiveMarkers',
   afterDraw(chart: ChartJS) {
-    const next: LiveMarker[] = []
+    const next: LineEnd[] = []
     chart.data.datasets.forEach((dataset, index) => {
       const id = (dataset as { agUserId?: number }).agUserId
-      if (id === undefined || !isActive(id) || !chart.isDatasetVisible(index)) return
+      if (id === undefined || !chart.isDatasetVisible(index)) return
       const points = chart.getDatasetMeta(index).data
       const last = points[points.length - 1]
       if (!last) return
-      next.push({ id, x: last.x + chart.canvas.offsetLeft, y: last.y + chart.canvas.offsetTop, colour: String(dataset.borderColor) })
+      // The rank sits on the side with room: left of a line that ends at the plot's right edge.
+      const side = last.x > chart.chartArea.right - 24 ? 'left' : 'right'
+      next.push({ id, x: last.x + chart.canvas.offsetLeft, y: last.y + chart.canvas.offsetTop, colour: String(dataset.borderColor), side })
     })
-    const same = next.length === markers.value.length && next.every((marker, i) => {
-      const before = markers.value[i]!
-      return before.id === marker.id && Math.abs(before.x - marker.x) < 0.5 && Math.abs(before.y - marker.y) < 0.5 && before.colour === marker.colour
+    const same = next.length === lineEnds.value.length && next.every((end, i) => {
+      const before = lineEnds.value[i]!
+      return before.id === end.id && Math.abs(before.x - end.x) < 0.5 && Math.abs(before.y - end.y) < 0.5 && before.colour === end.colour && before.side === end.side
     })
-    if (!same) markers.value = next
+    if (!same) lineEnds.value = next
   },
 }
+const rankOf = computed(() => new Map(series.value.map((user, index) => [user.id, index + 1])))
+const markers = computed(() => lineEnds.value
+  .filter((end) => isActive(end.id) && rankOf.value.has(end.id))
+  .map((end) => ({ ...end, rank: rankOf.value.get(end.id)! })))
 
 function toggle(id: number) {
   const next = new Set(hidden.value)
