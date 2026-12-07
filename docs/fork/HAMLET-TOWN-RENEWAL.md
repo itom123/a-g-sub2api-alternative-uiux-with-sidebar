@@ -101,3 +101,9 @@ On the tested RTX 4070 desktop, a warmed 219-home scene averaged about 17.5 ms/f
 27 ms/frame on WebGL before the final alpha correction. These are local browser measurements,
 not physical-phone guarantees. The capability probe retains WebGL fallback. Real page acceptance
 covers admin/customer navigation, both languages/themes and phone/desktop viewport sizes.
+
+CI also exposed an existing chart resize race: a delayed zero-width observer notification could
+collapse the spend canvas after its container had returned to full width. A narrow shared recovery
+guard re-reads the live container on the next frame; unchanged and newly strengthened browser checks
+cover it. This release prerequisite does not implement the separately queued site-wide Y-axis-label
+repair, which remains a follow-up after Town's verified live boundary.

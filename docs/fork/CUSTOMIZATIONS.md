@@ -479,6 +479,11 @@ blinking indicator but no user was linked").**
 - Chart.js keeps each label's measured width per font; widths taken before the self-hosted face loaded made the linked
   charts' 56px gutter clip "200.00M" and the hour labels overlap. When fonts finish loading every chart drops those
   widths and lays out again (`remeasureCharts`).
+- `chartSizeRecovery.ts` recovers a stale zero-size observer delivery when the current container is
+  already visible and sized. It schedules one current-size read, skips removed charts and leaves
+  genuinely hidden containers alone. This narrowly fixes the repeatable CI refresh collapse; it does
+  not change tick formatting or gutters. Unit guards cover lifecycle/hidden/deduplication, and the
+  paired-chart browser test injects the stale size before checking aligned native geometry.
 - The live marker on the users chart follows the presence poll at once (line ends are read from the chart, who is active
   is applied reactively) and carries the user's rank from the list beside it, so it names its user when that row is out
   of view.

@@ -33,6 +33,12 @@ for (const locale of ['en', 'zh'] as const) for (const theme of ['light', 'dark'
     const geometry = await assertPairedGeometry(page)
     await info.attach('native-chart-geometry', { body: JSON.stringify(geometry, null, 2), contentType: 'application/json' })
     const comparison = page.getByTestId('account-trends')
+    // A stale observer delivery must not leave a chart collapsed inside its full-width container.
+    await comparison.locator('canvas').first().evaluate(canvas => {
+      const chart = (canvas as HTMLCanvasElement & { accountTrendChart?: any }).accountTrendChart
+      chart.resize(0, chart.height)
+    })
+    await assertPairedGeometry(page)
     await comparison.focus(); await page.keyboard.press('Home')
     await expect(page.getByTestId('account-trend-readout')).toContainText('2026-10-01')
     await page.keyboard.press('ArrowRight')

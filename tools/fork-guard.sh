@@ -481,6 +481,7 @@ else
 		src/navigation/__tests__/zones.spec.ts \
 		src/components/layout/__tests__/CommandPalette.spec.ts \
 		src/utils/__tests__/chartTheme.spec.ts \
+		src/utils/__tests__/chartSizeRecovery.spec.ts \
 		src/utils/__tests__/iconOnlyButtons.spec.ts \
 		src/components/admin/dashboard/__tests__/userTrend.spec.ts \
 		src/components/admin/dashboard/__tests__/quickActions.spec.ts \
