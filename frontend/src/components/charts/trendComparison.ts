@@ -1,10 +1,14 @@
 import type { Chart, ChartOptions, Plugin, Scale } from 'chart.js'
+import { createGutterGroup, fitGutter, leaveGutter, type GutterGroup } from '@/utils/chartGutters'
 
 export interface TrendComparisonLayout {
   labels: string[]
   tickIndices: number[]
+  /** The value axis's least width; the pair's gutter is the widest label either chart measured (chartGutters.ts). */
   gutter: number
   maximum: number
+  /** The pair's shared gutter, so a date sits at the same x in both charts whatever their tick labels. */
+  gutters?: GutterGroup
 }
 
 export interface ComparisonCanvas extends HTMLCanvasElement {
@@ -34,7 +38,8 @@ export function comparisonMaximum(values: number[]): number {
   return Math.ceil(step / power) * power * 5
 }
 
-/** No axis title (chartTheme.ts): the tick labels carry the unit, so the gutter only has to hold them. */
+/** No axis title (chartTheme.ts): the tick labels carry the unit, so the gutter only has to hold them; it is measured, so
+ * `¥125.5K` or `6.25B` is never cut at the canvas edge (a fixed 56px used to cut them, owner, 7 December). */
 export function comparisonScales(layout: TrendComparisonLayout, formatValue: (value: number) => string): ChartOptions<'line'>['scales'] {
   return {
     x: {
@@ -48,7 +53,10 @@ export function comparisonScales(layout: TrendComparisonLayout, formatValue: (va
     },
     y: {
       type: 'linear', min: 0, max: layout.maximum, beginAtZero: true,
-      afterFit(axis: Scale) { axis.width = layout.gutter },
+      afterFit(axis: Scale) {
+        if (layout.gutters) fitGutter(layout.gutters, axis, layout.gutter)
+        else axis.width = Math.max(layout.gutter, Math.ceil(axis.width))
+      },
       ticks: { count: 6, autoSkip: false, padding: 6, callback: value => formatValue(Number(value)) },
     },
   }
@@ -56,6 +64,7 @@ export function comparisonScales(layout: TrendComparisonLayout, formatValue: (va
 
 export function createTrendComparison(onSelect: (index: number | null) => void) {
   const charts = new Set<Chart<'line'>>()
+  const gutters = createGutterGroup()
   const canvases = new WeakMap<Chart<'line'>, ComparisonCanvas>()
   let selected: number | null = null
   let hidden: number[] = []
@@ -97,6 +106,7 @@ export function createTrendComparison(onSelect: (index: number | null) => void) 
     },
     afterDestroy(chart) {
       charts.delete(chart)
+      leaveGutter(gutters, chart)
       const canvas = canvases.get(chart)
       if (canvas) delete canvas.accountTrendChart
       canvases.delete(chart)
@@ -104,6 +114,7 @@ export function createTrendComparison(onSelect: (index: number | null) => void) 
   }
   return {
     plugin,
+    gutters,
     select(index: number | null) { selected = index; charts.forEach(chart => chart.draw()) },
     setHidden(indices: number[]) {
       hidden = [...indices]

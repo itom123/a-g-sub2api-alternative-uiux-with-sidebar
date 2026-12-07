@@ -125,8 +125,11 @@ describe('UserDashboardCharts', () => {
     await wrapper.get('[data-testid="account-trends"]').trigger('keydown', { key: 'Home' })
     expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('2026-10-01')
     expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('$1.5000')
+    // The key is the readout: the chosen day's figures, each series a cell; switching a token type off is a square
+    // checkbox; with no day chosen it reads the range.
+    expect(wrapper.findAll('[data-testid="account-trend-readout"] [role="checkbox"]')).toHaveLength(4)
     await wrapper.get('[data-testid="account-trends"]').trigger('keydown', { key: 'Escape' })
-    expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('accountInsights.charts.noSelection')
+    expect(wrapper.get('[data-testid="account-trend-readout"]').text()).toContain('admin.dashboard.tokenTrend.range')
     wrapper.unmount()
   })
 

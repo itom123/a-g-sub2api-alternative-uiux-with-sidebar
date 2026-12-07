@@ -39,7 +39,8 @@ describe('TownRegionMap', () => {
     const tip = wrapper.get('[data-testid="town-region-tip"]')
     expect(tip.text()).toContain(other.name)
     expect(tip.text()).toContain('聚落')
-    expect(tip.text()).not.toMatch(/¥|\d{2,}/)
+    // Only the map's own facts (its square and distance): never money, and never the other town's homes.
+    expect(tip.text()).not.toMatch(/¥|户/)
     expect(JSON.stringify(regionThriving.towns.filter((town) => !town.mine))).not.toContain('homes')
     wrapper.unmount()
   })
@@ -69,7 +70,9 @@ describe('TownRegionMap', () => {
     expect(readout.text()).toContain('你的')
     expect(wrapper.find('.ag-region-board [data-testid="town-region-tip"]').exists()).toBe(false)
     await wrapper.findAll('[data-testid="town-region-town"]')[0].trigger('mouseenter')
-    expect(wrapper.get('[data-testid="town-region-tip"]').text()).not.toContain('你的')
+    expect(wrapper.get('[data-testid="town-region-tip"] strong').text()).not.toContain('你的')
+    // Another town says how far it is from yours, in the map's own unit (cells), never kilometres.
+    expect(wrapper.get('[data-testid="town-region-distance"]').text()).toMatch(/^与你相距 [\d.]+ 格$/)
     wrapper.unmount()
   })
 

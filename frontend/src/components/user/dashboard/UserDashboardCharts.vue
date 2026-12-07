@@ -7,30 +7,24 @@
             <h3>{{ t('accountInsights.charts.spendTrend') }}</h3>
             <p :title="t('accountInsights.stats.includesSubscription')">{{ t('accountInsights.charts.actualSpendInRange') }}: <strong>{{ formatMoney(actualSpendInRangeUsd) }}</strong></p>
           </div>
-          <div class="account-trend-band" :style="bandStyle"><p>{{ t('accountInsights.charts.compareHint') }}</p></div>
+          <p class="account-trend-hint">{{ t('accountInsights.charts.compareHint') }}</p>
           <div class="account-trend-canvas">
             <LoadingSpinner v-if="loading && !costData" class="mx-auto" />
-            <Line v-else-if="costData" :data="costData" :options="costOptions" :plugins="pairPlugins" :update-mode="updateMode" role="img" :aria-label="t('accountInsights.charts.spendTrend')" />
+            <Line v-else-if="costData" :data="costData" :options="costOptions" :plugins="costPlugins" :update-mode="updateMode" role="img" :aria-label="t('accountInsights.charts.spendTrend')" />
             <EmptyState v-else shape="plot" :title="t('accountInsights.charts.noData')" />
           </div>
         </section>
         <section class="account-trend-panel account-token-panel" data-testid="account-token-trend">
           <div class="account-trend-heading"><h3>{{ t('admin.dashboard.tokenUsageTrend') }}</h3></div>
-          <div ref="legendRoot" class="account-trend-band account-trend-legend" :style="bandStyle">
-            <button v-for="(series, index) in tokenSeries" :key="series.key" type="button" role="checkbox" :aria-checked="!hiddenSeries.includes(index)" @click="toggleSeries(index)">
-              <svg width="24" height="12" aria-hidden="true"><path d="M0 6H24" fill="none" stroke="currentColor" stroke-width="1.5" :stroke-dasharray="comparisonDashes[index]" /></svg>
-              <span :class="{ 'line-through': hiddenSeries.includes(index) }">{{ t(`accountInsights.charts.${series.label}`) }}</span>
-            </button>
-          </div>
           <TokenUsageTrend :trend-data="orderedTrend" :labels="labels" :loading="loading && !trend.length" :embedded="true" :comparison="tokenComparison" />
         </section>
-        <div class="account-trend-readout" data-testid="account-trend-readout" aria-live="polite" aria-atomic="true">
-          <template v-if="selectedPoint">
-            <strong>{{ selectedPoint.date }}</strong>
-            <dl><div><dt>{{ t('accountInsights.charts.actual') }}</dt><dd>{{ formatMoney(selectedPoint.actual_cost) }}</dd></div><div v-for="series in tokenSeries" :key="series.key"><dt>{{ t(`accountInsights.charts.${series.label}`) }}</dt><dd>{{ formatNumberLocaleString(selectedPoint[series.key]) }}</dd></div></dl>
-          </template>
-          <span v-else>{{ t('accountInsights.charts.noSelection') }}</span>
-          <p id="account-trend-help">{{ t('accountInsights.charts.compareHelp') }}</p>
+        <!-- One key for both charts (owner, 7 December: the admin's separate array of keys and values, not a band of
+             buttons over the plot): the day on either chart (or the range), its spend and each token type, with each
+             series' drawn line; token types switch off as square checkboxes (ChartKey, ag-system.css §26). -->
+        <div class="account-trend-key" data-testid="account-trend-readout">
+          <ChartKey layout="cells" :sections="keySections" :caption="keyCaption" :footer="keyFooter" :label="t('accountInsights.charts.compareLabel')" toggle @toggle="toggleKey" />
+          <p id="account-trend-help" class="account-trend-help">{{ t('accountInsights.charts.compareHelp') }}</p>
+          <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveText }}</p>
         </div>
         <details v-if="trend.length" class="border-t p-4 text-xs" data-testid="account-trend-table">
           <summary class="cursor-pointer">{{ t('accountInsights.charts.viewData') }}</summary>
@@ -63,12 +57,14 @@ import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement
 import { Line } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import { shareText, useChartKey, type ChartKeySection } from '@/components/charts/chartKey'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
 import { comparisonDashes, comparisonMaximum, comparisonScales, comparisonTickIndices, createTrendComparison } from '@/components/charts/trendComparison'
 import { currencyRate } from '@/utils/currency'
 import { formatNumberLocaleString } from '@/utils/format'
-import { formatUsageMoney } from '@/utils/usageDisplay'
+import { formatUsageCount, formatUsageMoney } from '@/utils/usageDisplay'
 import type { GroupStat, ModelStat, TrendDataPoint, UsageStatsResponse } from '@/types'
 import type { DashboardRange } from './insights/types'
 import { accountGroupContrastPlugin } from './insights/groupContrastPlugin'
@@ -79,10 +75,7 @@ const { t } = useI18n()
 // A refresh moves the line instead of dimming and redrawing it (owner, 6 December).
 const { updateMode, animation } = useLiveChartMotion(() => props.trend)
 const comparisonRoot = ref<HTMLElement | null>(null)
-const legendRoot = ref<HTMLElement | null>(null)
 const { width } = useElementSize(comparisonRoot)
-const { height: legendHeight } = useElementSize(legendRoot)
-const bandStyle = computed(() => ({ minHeight: `${Math.max(32, legendHeight.value)}px` }))
 const tokenSeries = [
   { key: 'input_tokens', label: 'input' }, { key: 'output_tokens', label: 'output' },
   { key: 'cache_creation_tokens', label: 'cacheCreation' }, { key: 'cache_read_tokens', label: 'cacheRead' },
@@ -94,11 +87,15 @@ const selectedPoint = computed(() => selectedIndex.value === null ? null : order
 const hiddenSeries = ref<number[]>([])
 function select(index: number | null) { selectedIndex.value = index; pair.select(index) }
 const pair = createTrendComparison(select)
-const pairPlugins = [pair.plugin]
-// Charts carry no axis titles (chartTheme.ts), so the shared gutter only holds tick labels such as "¥12.5K"; one gutter
-// for both charts keeps their dates aligned.
-const layout = computed(() => ({ labels: labels.value, tickIndices: comparisonTickIndices(labels.value.length, width.value - 32), gutter: 56 }))
-const tokenComparison = computed(() => ({ layout: { ...layout.value, maximum: comparisonMaximum(orderedTrend.value.flatMap(point => tokenSeries.map(series => Number(point[series.key])))) }, plugins: pairPlugins }))
+// Each chart tells the key what it drew (ink and dash, after the chart theme), so a swatch is always its line.
+const spendKey = useChartKey()
+const tokenKey = useChartKey()
+const costPlugins = [pair.plugin, spendKey.plugin]
+const tokenPlugins = [pair.plugin, tokenKey.plugin]
+// Charts carry no axis titles (chartTheme.ts), so the gutter only holds tick labels such as "¥12.5K". 56px is the
+// floor; the pair's gutter is the wider label either chart measured, one for both, so their dates stay aligned.
+const layout = computed(() => ({ labels: labels.value, tickIndices: comparisonTickIndices(labels.value.length, width.value - 32), gutter: 56, gutters: pair.gutters }))
+const tokenComparison = computed(() => ({ layout: { ...layout.value, maximum: comparisonMaximum(orderedTrend.value.flatMap(point => tokenSeries.map(series => Number(point[series.key])))) }, plugins: tokenPlugins }))
 const actualSpendInRangeUsd = computed(() => {
   const rawTotal = props.rangeStats?.total_actual_cost
   if (rawTotal != null && Number.isFinite(Number(rawTotal))) return Number(rawTotal)
@@ -129,6 +126,44 @@ function toggleSeries(index: number) {
   hiddenSeries.value = hiddenSeries.value.includes(index) ? hiddenSeries.value.filter(value => value !== index) : [...hiddenSeries.value, index]
   pair.setHidden(hiddenSeries.value)
 }
+function toggleKey(key: string) {
+  const index = tokenSeries.findIndex(series => series.key === key)
+  if (index >= 0) toggleSeries(index)
+}
+/** The key's figures: the selected day's, or the range's totals. */
+const tokenFigure = (key: (typeof tokenSeries)[number]['key']) => selectedPoint.value
+  ? Number(selectedPoint.value[key]) || 0
+  : orderedTrend.value.reduce((sum, point) => sum + (Number.isFinite(Number(point[key])) ? Number(point[key]) : 0), 0)
+const visibleTokenTotal = computed(() => tokenSeries.reduce((sum, series, index) => sum + (hiddenSeries.value.includes(index) ? 0 : tokenFigure(series.key)), 0))
+const keyCaption = computed(() => selectedPoint.value?.date ?? t('admin.dashboard.tokenTrend.range'))
+const keySections = computed<ChartKeySection[]>(() => [
+  {
+    key: 'spend',
+    title: t('accountInsights.charts.spendTrend'),
+    valueLabel: t('accountInsights.charts.actual'),
+    rows: [{ key: 'actual_cost', label: t('accountInsights.charts.actual'), value: formatMoney(selectedPoint.value ? selectedPoint.value.actual_cost : actualSpendInRangeUsd.value), colour: spendKey.styles.value[0]?.colour || 'var(--ag-ink)', dash: spendKey.styles.value[0]?.dash ?? [], toggle: false }],
+  },
+  {
+    key: 'tokens',
+    title: t('admin.dashboard.tokenUsageTrend'),
+    valueLabel: 'Token',
+    shareLabel: t('admin.dashboard.userTrend.share'),
+    rows: tokenSeries.map((series, index) => {
+      const value = tokenFigure(series.key)
+      const hidden = hiddenSeries.value.includes(index)
+      return { key: series.key, label: t(`accountInsights.charts.${series.label}`), value: formatUsageCount(value), share: hidden ? '' : shareText(value, visibleTokenTotal.value), colour: tokenKey.styles.value[index]?.colour || `var(--ag-series-${index + 1})`, dash: tokenKey.styles.value[index]?.dash ?? comparisonDashes[index]!.split(' ').filter(Boolean).map(Number), hidden }
+    }),
+  },
+])
+const keyFooter = computed(() => {
+  const read = tokenFigure('cache_read_tokens')
+  const prompt = tokenFigure('input_tokens') + read + tokenFigure('cache_creation_tokens')
+  return t('admin.dashboard.tokenTrend.summary', { rate: prompt > 0 ? `${(read / prompt * 100).toFixed(1)}%` : '—', total: formatUsageCount(tokenSeries.reduce((sum, series) => sum + tokenFigure(series.key), 0)) })
+})
+/** Read out for keyboard selection: the day and its figures. */
+const liveText = computed(() => selectedPoint.value
+  ? `${selectedPoint.value.date}: ${t('accountInsights.charts.actual')} ${formatMoney(selectedPoint.value.actual_cost)}, ${tokenSeries.map(series => `${t(`accountInsights.charts.${series.label}`)} ${formatNumberLocaleString(selectedPoint.value![series.key])}`).join(', ')}`
+  : '')
 function onKeydown(event: KeyboardEvent) {
   if (event.target !== comparisonRoot.value || !labels.value.length) return
   let next = selectedIndex.value ?? 0
@@ -152,20 +187,15 @@ const tableSummary = computed(() => `${formatNumberLocaleString(props.models.len
 .account-trend-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 24px; font-size: 12px; }
 .account-trend-heading h3 { font-weight: 650; }
 .account-trend-heading p { font-size: 12px; }
-.account-trend-band { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0; font-size: 12px; }
-.account-trend-legend button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; }
-/* On phones the four series toggles sit two by two, so no toggle ends a row alone. */
-@media (max-width: 639px) { .account-trend-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.account-trend-hint { margin: 4px 0 8px; font-size: 12px; line-height: 19px; }
+.account-trend-key { display: grid; gap: 9px; border-top: 1px solid var(--ag-rule); padding: 12px 24px 15px; }
+.account-trend-help { font-size: 12px; line-height: 19px; }
+@media (max-width: 639px) { .account-trend-key { padding: 12px 19px; } }
 /* The frame clips its canvas: Chart.js resizes on the next observer tick, so for a frame after the layout narrows (the
    sidebar now snaps rather than sliding) the old, wider canvas would otherwise widen the page. */
 .account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { position: relative; height: 240px; min-height: 240px; overflow: clip; }
 .account-trend-canvas > canvas, :deep(.account-token-embedded .ag-token-canvas > canvas) { position: absolute; inset: 0; }
 .account-chart-empty { display: flex; height: 100%; align-items: center; justify-content: center; font-size: 14px; }
-.account-trend-readout { border-top: 1px solid var(--ag-rule); padding: 12px 24px; font-size: 12px; }
-.account-trend-readout > strong { display: block; margin-bottom: 8px; }
-.account-trend-readout dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px; }
-.account-trend-readout dd { margin-top: 4px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.account-trend-readout > p { margin-top: 8px; }
 .account-trends table th:not(:first-child) { text-align: right; }
 @media (min-width: 640px) { .account-trend-canvas, :deep(.account-token-embedded .ag-token-canvas) { height: 260px; min-height: 260px; } }
 .account-models { display: flex; flex-direction: column; gap: 24px; min-width: 0; container-type: inline-size; }

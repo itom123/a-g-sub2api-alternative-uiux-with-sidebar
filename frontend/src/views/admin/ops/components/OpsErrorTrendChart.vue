@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Chart as ChartJS,
@@ -19,6 +19,8 @@ import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
 
@@ -59,6 +61,16 @@ const totalDisplayed = computed(() =>
 )
 
 const hasRequestErrors = computed(() => totalRequestErrors.value > 0)
+const key = useChartKey({ followHover: true })
+const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
+const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (chartData.value?.labels ?? []) as string[], key)
+// Error counts: the range's totals, or the hovered time's.
+const keySections = computed<ChartKeySection[]>(() => {
+  const data = chartData.value
+  if (!data) return []
+  const focusLabel = keyFocus.value === null ? t('chartKey.total') : String(data.labels[keyFocus.value] ?? '')
+  return [{ key: 'errors', title: t('admin.ops.errorTrend'), valueLabel: t('chartKey.total'), rows: datasetRows(data.datasets, key, keyFocus.value, (value) => (value === null ? '—' : Math.round(value).toLocaleString()), () => 'sum', () => focusLabel) }]
+})
 const hasUpstreamErrors = computed(() => totalUpstreamErrors.value > 0)
 
 const chartData = computed(() => {
@@ -114,11 +126,8 @@ const options = computed(() => {
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 10 } }
-      },
+      // The key sits outside the canvas (ChartKey), or in the heading for one series.
+      legend: { display: false },
       tooltip: {
         backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
         titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
@@ -181,8 +190,9 @@ const options = computed(() => {
       </div>
     </div>
 
+    <ChartKey v-if="state === 'ready' && chartData" ref="keyRoot" class="ag-ops-key" layout="cells" :strap="false" :sections="keySections" :caption="''" toggle @toggle="(index) => key.toggle(Number(index))" />
     <div class="min-h-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
+      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" :plugins="[key.plugin]" />
       <div v-else class="flex h-full items-center justify-center">
         <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
         <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />

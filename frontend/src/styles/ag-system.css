@@ -2290,37 +2290,87 @@ html.dark {
    links in ink), seals at their cells. Names for the customer's town and its neighbours sit under their seals. */
 :root body .ag-town-region:not(#ag) { display: grid; gap: var(--ag-g-12); align-content: start; }
 .ag-region { display: grid; gap: var(--ag-g-9); margin: 0; min-width: 0; }
-.ag-region-board { position: relative; width: 100%; aspect-ratio: 1; }
-.ag-region-map { display: block; width: 100%; height: 100%; overflow: visible; }
+/* The frame (owner, 7 December 2026: the map read as monotonous and unclear): grid letters above and numbers at the left
+   (A–H × 1–8, like a printed county map), the board, and the zoom bar under its right corner. */
+.ag-map-frame { display: grid; grid-template-columns: var(--ag-g-12) minmax(0, 1fr); grid-template-rows: auto var(--ag-g-15) auto auto; column-gap: var(--ag-g-5); row-gap: var(--ag-g-4); min-width: 0; }
+.ag-map-cols, .ag-map-rows { position: relative; margin: 0; padding: 0; list-style: none; }
+.ag-map-cols { grid-column: 2; grid-row: 2; }
+.ag-map-rows { grid-column: 1; grid-row: 3; }
+:root body :is(.ag-map-cols, .ag-map-rows) > li:not(#ag) { position: absolute; font-size: var(--ag-type-caption); line-height: 1; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-map-cols > li:not(#ag) { bottom: 2px; transform: translateX(-50%); }
+:root body .ag-map-rows > li:not(#ag) { right: 0; transform: translateY(-50%); }
+.ag-region-board { grid-column: 2; grid-row: 3; position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; }
+:root body .ag-region-board[data-pannable]:not(#ag) { cursor: grab; touch-action: none; }
+:root body .ag-region-board[data-panning]:not(#ag) { cursor: grabbing; }
+.ag-region-map { display: block; width: 100%; height: 100%; }
 :root body .ag-region-field:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-rule); stroke-width: 0.12; }
 :root body .ag-region-grid:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper)); stroke-width: 0.06; }
-:root body .ag-region-link:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), var(--ag-paper)); stroke-width: 0.14; }
-/* Lines stay fine so a crowded county never knots into a black block (owner, 6 December: "糊成一团"). The customer's
-   own links are ink, the rest grey; dashed when strained; twinned is two fine parallel lines, not one heavy bar. */
+:root body .ag-region-link:not(#ag) { stroke: color-mix(in srgb, var(--ag-ink) 34%, var(--ag-paper)); stroke-width: 0.1; }
 :root body .ag-region-link[data-mine]:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.18; }
 :root body .ag-region-link[data-mine][data-relation='strained']:not(#ag) { stroke-dasharray: 0.55 0.4; }
+:root body .ag-region-link[data-selected]:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.26; }
 :root body .ag-region-link-twin:not(#ag) { stroke: var(--ag-ink); stroke-width: 0.14; }
-.ag-region-town { cursor: default; outline: none; }
+.ag-region-town { cursor: pointer; outline: none; }
 :root body .ag-region-ring:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.22; }
-/* A name hangs off its anchor on the side placeLabels() chose (town.ts): it covers no other seal or name and stays
-   on the map; a neighbour's name with no room is left to the readout under the map. */
+:root body .ag-region-town:focus-visible .ag-region-ring:not(#ag) { stroke-width: 0.36; }
+/* Settlement signs by tier: hamlet an open square, village a filled one, town a square in a square, city a filled
+   square with an open centre. A ruined or abandoned town's sign fades and breaks into dashes. */
+:root body .ag-map-settlement-frame:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: 0.16; }
+:root body .ag-map-settlement-inner:not(#ag) { fill: var(--ag-ink); stroke: none; }
+:root body [data-symbol='village'] > .ag-map-settlement-frame:not(#ag), :root body [data-symbol='city'] > .ag-map-settlement-frame:not(#ag) { fill: var(--ag-ink); }
+:root body [data-symbol='city'] > .ag-map-settlement-inner:not(#ag) { fill: var(--ag-paper); }
+:root body .ag-map-key-symbol .ag-map-settlement-frame:not(#ag) { stroke-width: 1; }
+:root body .ag-map-settlement[data-fade]:not(#ag) { opacity: 0.5; }
+:root body .ag-map-settlement[data-fade] > .ag-map-settlement-frame:not(#ag) { stroke-dasharray: 0.3 0.25; }
+/* A troubled town's signal sits at its top right: the warning triangle, the alert's crossed square. */
+:root body .ag-map-signal[data-tone='warn'] path:not(#ag), :root body path.ag-map-signal[data-tone='warn']:not(#ag) { fill: var(--ag-warn); stroke: none; }
+:root body .ag-map-signal[data-tone='crit'] rect:not(#ag) { fill: var(--ag-crit); stroke: none; }
+:root body .ag-map-signal[data-tone='crit'] path:not(#ag) { fill: none; stroke: var(--ag-paper); stroke-width: 0.2; }
+:root body svg.ag-map-signal[data-tone='crit'] path:not(#ag) { stroke-width: 1.5; }
+:root body .ag-map-dealing:not(#ag) { fill: var(--ag-ink); stroke: none; }
+:root body .ag-map-dealing[data-kind='goods']:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: 0.12; }
+/* Names are HTML over the board, so they keep 12px at any zoom. */
 :root body .ag-region-label:not(#ag) { position: absolute; transform: translateX(-50%); padding: 0 var(--ag-g-4); background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; pointer-events: none; }
 :root body .ag-region-label[data-place='above']:not(#ag) { transform: translate(-50%, -100%); }
 :root body .ag-region-label[data-place='right']:not(#ag) { transform: translateY(-50%); }
 :root body .ag-region-label[data-place='left']:not(#ag) { transform: translate(-100%, -50%); }
 :root body .ag-region-label[data-mine]:not(#ag) { font-weight: 700; }
 :root body .ag-region-label[data-active]:not(#ag) { text-decoration: underline; text-underline-offset: 3px; }
-/* What a town is: one line under the map for the town under the pointer or focus, your own when none is. It sits
-   outside the field, so it never covers a seal, and it keeps one height, so nothing below it moves. */
-:root body .ag-region-readout:not(#ag) { display: flex; flex-wrap: nowrap; align-items: baseline; gap: var(--ag-g-12); min-width: 0; min-height: var(--ag-g-24); margin: 0; padding-block: var(--ag-g-4) 0; overflow: hidden; border-top: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; }
+:root body .ag-map-distance:not(#ag) { position: absolute; transform: translate(-50%, -50%); padding: 0 var(--ag-g-4); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: 17px; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* Map furniture: north at the top right, the scale (one grid square, in cells) at the bottom left, today's sky top left. */
+:root body .ag-map-north:not(#ag) { grid-column: 2; grid-row: 1; justify-self: end; align-self: end; display: inline-flex; align-items: flex-end; gap: 2px; font-size: var(--ag-type-caption); font-weight: 700; line-height: 1; }
+:root body .ag-map-north path:first-child:not(#ag) { fill: var(--ag-ink); stroke: none; }
+:root body .ag-map-north path:last-child:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 1.5; }
+:root body .ag-map-scale:not(#ag) { grid-column: 2; grid-row: 4; align-self: center; display: grid; gap: 3px; width: calc(100% - 9.5rem); font-size: var(--ag-type-caption); line-height: 1; white-space: nowrap; }
+:root body .ag-map-scale > span:not(#ag) { justify-self: start; }
+:root body .ag-map-scale > i:not(#ag) { display: block; height: 5px; border: 1px solid var(--ag-ink) !important; background: linear-gradient(90deg, var(--ag-ink) 50%, var(--ag-paper) 50%) !important; }
+:root body .ag-map-weather:not(#ag) { grid-column: 2; grid-row: 1; justify-self: start; align-self: end; margin: 0; font-size: var(--ag-type-caption); line-height: 1; }
+/* The column letters share the row above the field with north and the sky; they sit centred on their squares. */
+:root body .ag-map-cols:not(#ag) { z-index: 0; }
+:root body .ag-map-zoom:not(#ag) { grid-column: 2; grid-row: 4; justify-self: end; display: inline-flex; align-items: stretch; border: 1px solid var(--ag-rule) !important; }
+:root body .ag-map-zoom > button:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-control-sm); height: var(--ag-control-sm); padding: 0; background: var(--ag-paper) !important; }
+:root body .ag-map-zoom > button:hover:not(:disabled):not(#ag) { background: var(--ag-paper-2) !important; }
+:root body .ag-map-zoom > button:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+:root body .ag-map-zoom > .ag-map-zoom-fit:not(#ag) { border-left: 1px solid var(--ag-rule) !important; }
+:root body .ag-map-zoom-value:not(#ag) { display: inline-flex; align-items: center; justify-content: center; min-width: 3em; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) { :root body .ag-map-zoom > button:not(#ag) { width: var(--ag-control); height: var(--ag-control); } }
+/* The town under the pointer (or focus, or the chosen one), in one line under the map. */
+:root body .ag-region-readout:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ag-g-12); min-width: 0; min-height: var(--ag-g-24); margin: 0; padding-block: var(--ag-g-4) 0; border-top: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body .ag-region-readout strong:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .ag-region-readout em:not(#ag) { font-style: normal; font-weight: 700; }
+:root body .ag-map-ref:not(#ag) { margin-left: auto; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 :root body .ag-region-tip-state:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); }
 :root body .ag-region-tip-state[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
 :root body .ag-region-tip-state[data-tone='crit'] > svg:not(#ag) { color: var(--ag-crit) !important; }
-:root body .ag-region-key:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-:root body .ag-region-key > span:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); }
-:root body .ag-region-key-line:not(#ag) { display: inline-block; width: var(--ag-g-15); height: 0; border-top: 2px solid var(--ag-ink) !important; }
+/* The key: every sign the map uses, in an array of cells. */
+:root body .ag-map-key:not(#ag) { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--ag-g-4) var(--ag-g-15); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-map-key > span:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); min-width: 0; }
+:root body .ag-map-key-symbols:not(#ag) { grid-column: 1 / -1; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15) !important; }
+:root body .ag-map-key-symbols > span:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); }
+:root body .ag-map-key-note:not(#ag) { grid-column: 1 / -1; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-region-key-line:not(#ag) { display: inline-block; flex: none; width: var(--ag-g-15); height: 0; border-top: 2px solid var(--ag-ink) !important; }
+:root body .ag-region-key-line[data-relation='strained']:not(#ag) { border-top-style: dashed !important; }
+:root body .ag-region-key-line[data-relation='twinned']:not(#ag) { height: 4px; border-top-width: 1px !important; border-bottom: 1px solid var(--ag-ink) !important; }
 
 /* The dashboard card: the town's last picture (61.8) beside its seal, name, rank and granary (38.2). */
 :root body .ag-town-card:not(#ag) { display: grid; gap: var(--ag-g-15); }
@@ -2772,3 +2822,413 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 :root body .ag-row-menu-item:disabled:not(#ag) { cursor: not-allowed; opacity: 0.45; }
 :root body .ag-row-menu-item[data-tone='danger']:not(#ag) { color: var(--ag-crit) !important; }
 :root body .ag-row-menu-note:not(#ag) { flex-basis: 100%; padding-left: calc(16px + var(--ag-g-7)); font-size: var(--ag-type-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+
+/* ===================================================================== 24. County oversight (县域建设总览)
+   Administrators only (owner, 7 December 2026: the overview wasted space, read badly on a phone and lacked the
+   dashboard's diagrams). One band says how the county stands for the scope it names; the ledger ranks 50 customers
+   to a page; the reader shows one town. Side by side from 960px of page; below that a chosen town takes the page.
+   Colour carries quantity only: the condition strip uses the signals for troubled towns and teal for working ones,
+   the development strip one hue in four steps, points the first series ink. Every number stays ink. */
+.ag-oversight { display: grid; gap: var(--ag-g-24); min-width: 0; }
+.ag-oversight-work { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-24); align-items: start; min-width: 0; }
+.ag-oversight[data-split] .ag-oversight-work { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); }
+
+/* The county band: two figures stacked in the wide column, the points histogram in the narrow one. */
+:root body .ag-county:not(#ag) { display: grid; gap: var(--ag-g-15); min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); container-type: inline-size; }
+.ag-county-head, .ag-ledger-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-24); }
+.ag-county-head-copy, .ag-ledger-head-copy { flex: 1 1 16rem; min-width: 0; }
+:root body .ag-county-title:not(#ag) { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
+:root body .ag-county-meta:not(#ag) { margin: var(--ag-g-4) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-county-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-county-toggle:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); min-height: var(--ag-control-sm); padding: 0; font-size: var(--ag-type-caption); text-decoration: underline; text-underline-offset: 3px; }
+.ag-county-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-19) var(--ag-g-24); min-width: 0; }
+@container (min-width: 760px) { .ag-county-grid { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+.ag-county-main { display: grid; gap: var(--ag-g-19); align-content: start; min-width: 0; }
+.ag-county-figure { display: grid; gap: var(--ag-g-9); align-content: start; min-width: 0; margin: 0; }
+:root body .ag-county-caption:not(#ag) { margin: 0; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
+:root body .ag-county-caption-note:not(#ag) { margin-left: var(--ag-g-9); font-size: var(--ag-type-caption); font-weight: 400; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+
+/* A 100% strip: one segment per category, 1px of paper between segments, the frame in ink. */
+:root body .ag-county-strip:not(#ag) { display: flex; gap: 1px; height: var(--ag-g-19); overflow: hidden; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
+.ag-county-seg { flex: 1 1 0; min-width: 3px; }
+/* Fills (segments and their key swatches): teal for working towns, the signals for troubled ones, ink steps for the
+   rest. A ruined town is the alert hatched, an abandoned one fades; a town not yet founded is paper with a fine dot. */
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='good']:not(#ag) { background: var(--ag-good) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='neutral']:not(#ag) { background: color-mix(in srgb, var(--ag-ink) 46%, var(--ag-paper)) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='empty']:not(#ag) { background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ag-ink) 40%, transparent) 0 1px, transparent 1px 4px), var(--ag-paper) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='warn']:not(#ag) { background: var(--ag-warn) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='crit']:not(#ag) { background: var(--ag-crit) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='crit-hatched']:not(#ag) { background: repeating-linear-gradient(135deg, var(--ag-crit) 0 2px, var(--ag-paper) 2px 4px) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='faded']:not(#ag) { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ag-ink) 30%, transparent) 0 1px, transparent 1px 5px), var(--ag-paper-2) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='none']:not(#ag) { background: var(--ag-paper-2) !important; }
+/* Development stages: the first series ink in four steps over paper (ordinal: pale is starting, full is prosperous). */
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='stage'][data-step='1']:not(#ag) { background: color-mix(in srgb, var(--ag-series-1) 22%, var(--ag-paper)) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='stage'][data-step='2']:not(#ag) { background: color-mix(in srgb, var(--ag-series-1) 48%, var(--ag-paper)) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='stage'][data-step='3']:not(#ag) { background: color-mix(in srgb, var(--ag-series-1) 74%, var(--ag-paper)) !important; }
+:root body :is(.ag-county-seg, .ag-county-swatch)[data-fill='stage'][data-step='4']:not(#ag) { background: var(--ag-series-1) !important; }
+
+/* The key under a strip: an array of categories, one cell each, four (or two on a phone) to a row. */
+:root body .ag-county-key:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--ag-g-15); margin: 0; padding: 0; list-style: none; }
+@container (min-width: 560px) { :root body .ag-county-key:not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+:root body .ag-county-key > li:not(#ag) { display: grid; grid-template-columns: var(--ag-g-12) minmax(0, 1fr) auto; grid-template-rows: auto auto; column-gap: var(--ag-g-7); align-items: center; padding: var(--ag-g-5) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+/* An empty category reads in ink 3 of the ink itself (never ink 3 of ink 3, which fell to 2.3:1). */
+:root body .ag-county-key > li[data-empty] :is(.ag-county-key-word, .ag-county-key-count, .ag-county-key-share):not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-county-swatch:not(#ag) { grid-row: 1 / span 2; width: var(--ag-g-12); height: var(--ag-g-12); border: 1px solid var(--ag-rule) !important; }
+:root body .ag-county-key-word:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); min-width: 0; overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; text-overflow: ellipsis; }
+:root body .ag-county-key-count:not(#ag) { grid-column: 2; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
+:root body .ag-county-key-share:not(#ag) { grid-column: 3; grid-row: 2; font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-county-key-icon[data-tone='warn']:not(#ag), :root body .ag-ledger-condition[data-tone='warn'] > svg:not(#ag), :root body .ag-reader-figures [data-tone='warn'] svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-county-key-icon[data-tone='crit']:not(#ag), :root body .ag-ledger-condition[data-tone='crit'] > svg:not(#ag), :root body .ag-reader-figures [data-tone='crit'] svg:not(#ag) { color: var(--ag-crit) !important; }
+
+/* Points: the histogram on the shared log axis. Bars in the first series ink with their count on top; the median and
+   90th percentile as dashed rules; the selected town as an ink caret with its name; this page's towns as a rug. */
+.ag-county-hist { display: grid; gap: 0; min-width: 0; }
+.ag-county-plot { position: relative; height: calc(var(--ag-g-31) * 4); margin-top: calc(var(--ag-lead-caption) * 2 + var(--ag-g-4)); border-bottom: 1px solid var(--ag-rule); }
+:root body .ag-county-bar:not(#ag) { position: absolute; bottom: 0; background: var(--ag-series-1) !important; }
+:root body .ag-county-bar-count:not(#ag) { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); padding-bottom: 2px; font-size: var(--ag-type-caption); font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* A tall bar carries its count inside its top, in paper, so no count ever rises into the quantile labels. */
+:root body .ag-county-bar[data-inside] > .ag-county-bar-count:not(#ag) { top: 3px; bottom: auto; padding: 0; color: var(--ag-paper) !important; }
+:root body .ag-county-quantile:not(#ag) { position: absolute; top: calc(-1 * var(--ag-lead-caption)); bottom: 0; width: 0; border-left: 1px dashed var(--ag-ink) !important; pointer-events: none; }
+:root body .ag-county-quantile > b:not(#ag) { position: absolute; top: 0; left: var(--ag-g-4); padding: 0 2px; background: var(--ag-paper) !important; font-size: var(--ag-type-caption); font-weight: 400; line-height: var(--ag-lead-caption); white-space: nowrap; }
+:root body .ag-county-quantile[data-key='p90'] > b:not(#ag) { left: auto; right: var(--ag-g-4); }
+/* Two label rows over the plot: the selected town's name on the upper, the quantiles on the lower, so they never meet. */
+:root body .ag-county-selected:not(#ag) { position: absolute; top: calc(-2 * var(--ag-lead-caption) - var(--ag-g-4)); bottom: 0; width: 0; border-left: 2px solid var(--ag-ink) !important; pointer-events: none; }
+:root body .ag-county-selected > b:not(#ag) { position: absolute; top: 0; max-width: 9rem; overflow: hidden; padding: 0 var(--ag-g-4); background: var(--ag-ink) !important; color: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; text-overflow: ellipsis; }
+:root body .ag-county-selected[data-side='right'] > b:not(#ag) { left: 0; }
+:root body .ag-county-selected[data-side='left'] > b:not(#ag) { right: 0; }
+.ag-county-rug { position: relative; height: var(--ag-g-7); }
+:root body .ag-county-rug > i:not(#ag) { position: absolute; top: 1px; width: 1px; height: var(--ag-g-5); background: var(--ag-ink) !important; }
+.ag-county-ticks { position: relative; height: var(--ag-g-19); }
+:root body .ag-county-ticks > span:not(#ag) { position: absolute; top: 0; transform: translateX(-50%); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root body .ag-county-zones:not(#ag) { position: relative; height: calc(var(--ag-lead-caption) * 2 + var(--ag-g-4)); margin: 0; padding: 0; list-style: none; }
+:root body .ag-county-zones > li:not(#ag) { position: absolute; top: 0; display: grid; justify-items: center; padding-top: var(--ag-g-4); overflow: hidden; border-left: 1px solid var(--ag-rule) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-county-zones > li:first-child:not(#ag) { border-left-color: transparent !important; }
+:root body .ag-county-zones > li > span:not(#ag) { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root body .ag-county-zones > li > b:not(#ag) { font-weight: 650; font-variant-numeric: tabular-nums; }
+:root body .ag-county-legend-note:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); margin: var(--ag-g-5) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-county-rug-key:not(#ag) { display: inline-block; width: 1px; height: var(--ag-g-9); background: var(--ag-ink) !important; }
+
+/* Totals: one ruled row of six cells (three to a row in a narrow band, two on a phone). */
+:root body .ag-county-figures:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--ag-rule) !important; background: var(--ag-rule) !important; }
+@container (min-width: 480px) { :root body .ag-county-figures:not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 900px) { :root body .ag-county-figures:not(#ag) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+:root body .ag-county-figures > div:not(#ag), :root body .ag-reader-figures > div:not(#ag) { display: grid; gap: 0; min-width: 0; padding: var(--ag-g-7) var(--ag-g-12); background: var(--ag-paper) !important; }
+:root body :is(.ag-county-figures, .ag-reader-figures) dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body :is(.ag-county-figures, .ag-reader-figures) dd:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-4); margin: 0; overflow: hidden; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); white-space: nowrap; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+
+/* The ledger: one grid for the column heads and every row, so a column's edge runs straight down the page. */
+:root body .ag-ledger:not(#ag) { display: grid; gap: var(--ag-g-12); min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); container-type: inline-size; }
+.ag-ledger-search { display: flex; flex: 1 1 22rem; gap: var(--ag-g-9); min-width: 0; max-width: 32rem; }
+:root body .ag-ledger-search > .input:not(#ag) { flex: 1 1 auto; min-width: 0; }
+:root body .ag-ledger-search > .btn:not(#ag) { flex: none; }
+.ag-ledger-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+/* Beside the reader the ledger scrolls inside itself, so the band, the list and the open town share one screen. */
+:root body .ag-oversight[data-split] .ag-ledger-rows:not(#ag) { max-height: max(24rem, calc(100dvh - var(--ag-g-64) - 15rem)); overflow-y: auto; overscroll-behavior: contain; }
+:root body .ag-ledger-row:not(#ag) {
+  display: grid;
+  grid-template-columns: var(--ag-g-24) minmax(0, 1fr) 8rem 3.5rem 6.5rem 5.5rem;
+  column-gap: var(--ag-g-12);
+  align-items: center;
+  width: 100%;
+  min-height: var(--ag-g-50);
+  padding: var(--ag-g-5) var(--ag-g-9);
+  font-size: var(--ag-type-body);
+  line-height: var(--ag-lead-body);
+  text-align: left;
+  border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important;
+}
+:root body .ag-ledger-columns:not(#ag) { min-height: var(--ag-g-31); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; border-bottom-color: var(--ag-rule) !important; }
+:root body button.ag-ledger-row:hover:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body button.ag-ledger-row:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+/* The open town is a place, not a choice: the page zone's tint and its 3px rail (DESIGN.md, Current). */
+:root body button.ag-ledger-row[aria-current='true']:not(#ag) { background: var(--ag-zone-tint, var(--ag-paper-2)) !important; box-shadow: inset 3px 0 0 var(--ag-zone, var(--ag-ink)) !important; }
+:root body button.ag-ledger-row[aria-current='true'] .ag-ledger-names > strong:not(#ag) { text-decoration: underline; text-underline-offset: 4px; }
+:root body .ag-ledger-rank:not(#ag) { font-size: var(--ag-type-caption); text-align: right; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+.ag-ledger-town { display: flex; align-items: center; gap: var(--ag-g-9); min-width: 0; }
+:root body .ag-ledger-noseal:not(#ag) { flex: none; display: block; width: 24px; height: 24px; border: 1px dashed var(--ag-rule) !important; }
+.ag-ledger-names { display: grid; min-width: 0; }
+:root body .ag-ledger-names > strong:not(#ag) { overflow: hidden; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
+:root body .ag-ledger-email:not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; text-overflow: ellipsis; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.ag-ledger-points { display: grid; gap: var(--ag-g-4); min-width: 0; }
+:root body .ag-ledger-points-line:not(#ag) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-7); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-ledger-points-line > b:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; font-variant-numeric: tabular-nums; }
+:root body .ag-ledger-bar:not(#ag) { position: relative; display: block; height: var(--ag-g-7); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; }
+:root body .ag-ledger-fill:not(#ag) { position: absolute; inset: 0 auto 0 0; background: var(--ag-series-1) !important; }
+/* A tier threshold: an ink tick over the track; over the fill it takes the paper, so it never vanishes. */
+:root body .ag-ledger-tick:not(#ag) { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--ag-ink) !important; }
+:root body .ag-ledger-tick[data-over]:not(#ag) { top: 0; bottom: 0; background: var(--ag-paper) !important; }
+.ag-ledger-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ag-ledger-state { display: grid; gap: 0; min-width: 0; }
+:root body .ag-ledger-condition:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); min-width: 0; white-space: nowrap; }
+:root body .ag-ledger-catching:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.ag-ledger-stage { display: grid; gap: var(--ag-g-4); min-width: 0; }
+/* Six prosperity checks as one tally bar: a filled cell per check met, read left to right in the card's order. */
+/* One frame, cells parted by 1px of the frame's own line, so no two frames ever touch (touching frames share one line). */
+:root body .ag-ledger-tally:not(#ag) { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; height: var(--ag-g-9); border: 1px solid var(--ag-rule) !important; background: var(--ag-rule) !important; }
+:root body .ag-ledger-tally > i:not(#ag) { display: block; background: var(--ag-paper) !important; }
+:root body .ag-ledger-tally > i[data-met]:not(#ag) { background: var(--ag-ink) !important; box-shadow: inset 0 0 0 1px var(--ag-paper) !important; }
+:root body .ag-ledger-stage-word:not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; text-overflow: ellipsis; }
+.ag-ledger-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); font-size: var(--ag-type-caption); }
+/* Narrow ledgers (a phone, or a narrow column): each row is three lines; the column heads go. */
+/* Homes give way first in a narrower ledger (the reader shows them). */
+@container (max-width: 719px) {
+  :root body .ag-ledger-row:not(#ag) { grid-template-columns: var(--ag-g-24) minmax(0, 1fr) 8rem 6.5rem 5.5rem; }
+  :root body .ag-ledger-row > .ag-ledger-num:not(#ag) { display: none; }
+}
+@container (max-width: 559px) {
+  :root body .ag-ledger-columns:not(#ag) { display: none; }
+  /* Two lines and the bar: the seal, name and address on the left; points, then condition and the checks tally, right. */
+  :root body .ag-ledger-row:not(#ag) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'town points points' 'town state stage' 'bar bar bar';
+    column-gap: var(--ag-g-9);
+    row-gap: 0;
+    min-height: 0;
+    padding: var(--ag-g-7) var(--ag-g-9) var(--ag-g-9);
+  }
+  :root body .ag-ledger-rank:not(#ag), :root body .ag-ledger-row > .ag-ledger-num:not(#ag), :root body .ag-ledger-stage-word:not(#ag), :root body .ag-ledger-catching:not(#ag) { display: none; }
+  .ag-ledger-town { grid-area: town; align-self: start; }
+  .ag-ledger-points { display: contents; }
+  :root body .ag-ledger-points-line:not(#ag) { grid-area: points; justify-content: flex-end; }
+  :root body .ag-ledger-bar:not(#ag) { grid-area: bar; height: var(--ag-g-5); margin-top: var(--ag-g-5); }
+  .ag-ledger-state { grid-area: state; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+  .ag-ledger-stage { grid-area: stage; align-self: center; width: 3.5rem; }
+}
+
+/* The reader. Beside the ledger it stays in view while the page scrolls, and scrolls inside itself. */
+:root body .ag-reader:not(#ag) { display: grid; gap: var(--ag-g-12); align-content: start; min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); outline: none; }
+@media (min-width: 640px) { :root body .ag-reader[data-mode='side']:not(#ag) { position: sticky; top: calc(var(--ag-g-64) + var(--ag-g-24)); max-height: calc(100dvh - var(--ag-g-64) - var(--ag-g-24) * 2); overflow-y: auto; overscroll-behavior: contain; } }
+:root body .ag-reader-idle:not(#ag) { display: grid; min-height: 24rem; padding: 0; }
+.ag-reader-bar { position: sticky; top: var(--ag-g-64); z-index: 3; display: flex; align-items: center; gap: var(--ag-g-12); margin: calc(-1 * var(--ag-box-y)) calc(-1 * var(--ag-box-x)) 0; padding: var(--ag-g-5) var(--ag-box-x); border-bottom: 1px solid var(--ag-rule); background: var(--ag-paper); }
+@media (max-width: 639px) { .ag-reader-bar { margin: calc(-1 * var(--ag-box-y-phone)) calc(-1 * var(--ag-box-x-phone)) 0; padding: var(--ag-g-5) var(--ag-box-x-phone); } }
+:root body .ag-reader-back:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); min-height: var(--ag-control); padding: 0; font-weight: 650; }
+:root body .ag-reader-position:not(#ag) { margin-left: auto; font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+.ag-reader-steps { display: flex; gap: var(--ag-g-9); }
+.ag-reader-head { display: flex; align-items: flex-start; gap: var(--ag-g-12); min-width: 0; }
+:root body .ag-reader-noseal:not(#ag) { width: 50px; height: 50px; }
+.ag-reader-names { display: grid; gap: 0; flex: 1 1 auto; min-width: 0; }
+:root body .ag-reader-title:not(#ag) { margin: 0; overflow-wrap: anywhere; font-size: var(--ag-type-title); font-weight: 700; line-height: var(--ag-lead-title); }
+:root body .ag-reader-email:not(#ag) { margin: 0; overflow-wrap: anywhere; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-reader-meta:not(#ag) { display: flex; flex-wrap: wrap; gap: 0 var(--ag-g-12); margin: var(--ag-g-4) 0 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-reader-close:not(#ag) { flex: none; margin-left: auto; }
+:root body .ag-reader-note:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-reader-notice:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-4) var(--ag-g-9); margin: 0; padding: var(--ag-g-7) var(--ag-g-12); border-left: 3px solid var(--ag-ink) !important; background: var(--ag-paper-2) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-reader-notice[data-tone='warn']:not(#ag) { border-left-color: var(--ag-warn) !important; background: var(--ag-warn-soft) !important; }
+:root body .ag-reader-notice[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-reader-link:not(#ag) { padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+:root body .ag-reader-figures:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--ag-rule) !important; background: var(--ag-rule) !important; }
+@media (min-width: 640px) { :root body .ag-reader[data-mode='page'] .ag-reader-figures:not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ag-reader-stage { display: block; min-width: 0; }
+:root body .ag-reader-stage > .ag-town-stage:not(#ag) { width: 100%; min-height: 0; aspect-ratio: 16 / 10; border: 1px solid var(--ag-rule) !important; }
+:root body .ag-reader-stage-empty:not(#ag) { display: grid; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--ag-rule) !important; }
+.ag-reader-readings { display: grid; gap: var(--ag-g-9); }
+:root body .ag-reader-reading > p:not(#ag) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-9); margin: 0 0 var(--ag-g-4); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-reader-reading > p > b:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; font-variant-numeric: tabular-nums; }
+.ag-reader-journal { display: grid; gap: var(--ag-g-5); }
+@media (max-width: 639px) {
+  :root body :is(.ag-county, .ag-ledger, .ag-reader):not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+  .ag-ledger-search { max-width: none; flex-basis: 100%; }
+}
+
+/* ===================================================================== 25. Check marks
+   Every check-selection is one square (owner, 7 December 2026: "所有界面的勾选都不是完美的方块 … 而是一个原来的圆角").
+   A native checkbox kept the browser's own drawing (Chrome rounds its corners, whatever border-radius says), so every
+   box is drawn here instead: a 15px square (the small icon step), 1px of ink, square corners. Ticked, it fills with
+   ink and carries a paper tick drawn on its 9px pixel grid (a 2px stroke stepped at 45°, so every edge sits on a whole
+   pixel at 1×, 2× and 3×); mixed carries a paper bar. Disabled keeps the system's 55% and dashed edge; focus keeps the
+   2px ring. Native inputs keep their semantics and keyboard; their hit area grows to 25px without moving the box.
+   The same box marks custom controls: `.ag-check` inside a [role=checkbox] (chart keys), column and filter menus
+   (menuitemcheckbox) and multi-select options. Switches (sr-only peers, role=switch) and radios are not checkboxes. */
+:root {
+  /* The ticked and mixed boxes are one pixel image each (an ink square, the mark in paper, 13px inside the 1px frame),
+     so the box keeps a paper backdrop and its ink frame reads against the page, not against its own fill. */
+  --ag-check-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Crect width='13' height='13' fill='%23000'/%3E%3Cpath fill='%23fff' d='M2 6h2v2H2zM3 7h2v2H3zM4 8h2v2H4zM5 7h2v2H5zM6 6h2v2H6zM7 5h2v2H7zM8 4h2v2H8zM9 3h2v2H9z'/%3E%3C/svg%3E");
+  --ag-check-mixed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Crect width='13' height='13' fill='%23000'/%3E%3Cpath fill='%23fff' d='M3 5h7v3H3z'/%3E%3C/svg%3E");
+}
+html.dark {
+  --ag-check-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Crect width='13' height='13' fill='%23fff'/%3E%3Cpath fill='%23000' d='M2 6h2v2H2zM3 7h2v2H3zM4 8h2v2H4zM5 7h2v2H5zM6 6h2v2H6zM7 5h2v2H7zM8 4h2v2H8zM9 3h2v2H9z'/%3E%3C/svg%3E");
+  --ag-check-mixed: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Crect width='13' height='13' fill='%23fff'/%3E%3Cpath fill='%23000' d='M3 5h7v3H3z'/%3E%3C/svg%3E");
+}
+/* A selector list, never :is(): each keeps its own weight, so the ticked states below always win. */
+:root body input[type='checkbox']:not(.sr-only):not([class~='peer']):not([role='switch']):not(#ag),
+:root body .ag-check:not(#ag),
+:root body span.checkbox:not(#ag),
+:root body [role='menuitemcheckbox']:not(#ag)::before {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  flex: none;
+  width: 15px;
+  min-width: 15px;
+  max-width: 15px;
+  height: 15px;
+  min-height: 15px;
+  max-height: 15px;
+  padding: 0;
+  border: 1px solid var(--ag-ink) !important;
+  border-radius: 0 !important;
+  background: var(--ag-paper) none no-repeat center / 13px 13px !important;
+  color: var(--ag-ink) !important;
+}
+:root body input[type='checkbox']:not(.sr-only):not([class~='peer']):not([role='switch']):not(#ag) { position: relative; display: inline-block; vertical-align: -2px; cursor: pointer; }
+:root body .ag-check:not(#ag), :root body span.checkbox:not(#ag) { display: inline-block; }
+:root body span.checkbox > svg:not(#ag) { display: none; }
+/* A native box's hit area: 25px square, centred on the box. */
+:root body input[type='checkbox']:not(.sr-only):not([class~='peer']):not([role='switch']):not(#ag)::after { content: ''; position: absolute; inset: -6px; }
+:root body input[type='checkbox']:not(.sr-only):not([class~='peer']):not([role='switch']):hover:not(:checked):not(:indeterminate):not(:disabled):not(#ag),
+:root body [role='checkbox']:hover:not([aria-checked='true']):not([aria-checked='mixed']):not(:disabled) .ag-check:not(#ag) { background-color: var(--ag-paper-2) !important; }
+/* Ticked. */
+:root body input[type='checkbox']:not(.sr-only):not([class~='peer']):not([role='switch']):checked:not(#ag),
+:root body [role='checkbox'][aria-checked='true'] .ag-check:not(#ag),
+:root body [aria-selected='true'] span.checkbox:not(#ag),
+:root body [role='menuitemcheckbox'][aria-checked='true']:not(#ag)::before { background-image: var(--ag-check-on) !important; }
+/* Mixed (some of a set). */
+:root body input[type='checkbox']:not(.sr-only):not([class~='peer']):not([role='switch']):indeterminate:not(#ag),
+:root body [role='checkbox'][aria-checked='mixed'] .ag-check:not(#ag),
+:root body [role='menuitemcheckbox'][aria-checked='mixed']:not(#ag)::before { background-image: var(--ag-check-mixed) !important; }
+:root body input[type='checkbox']:not(.sr-only):not([class~='peer']):not([role='switch']):focus-visible:not(#ag) { outline: 2px solid var(--ag-ink) !important; outline-offset: 2px; }
+/* A disabled box keeps the system's disabled look (goblin.css: 55%, dashed), ticked or not. */
+:root body input[type='checkbox']:disabled:not(#ag),
+:root body [role='checkbox']:disabled .ag-check:not(#ag),
+:root body [role='menuitemcheckbox']:disabled:not(#ag)::before { border-style: dashed !important; cursor: not-allowed; }
+/* Menus: the box leads the label; the old trailing tick goes (the box says it). */
+:root body [role='menuitemcheckbox']:not(#ag) { justify-content: flex-start !important; gap: var(--ag-g-9) !important; }
+:root body [role='menuitemcheckbox']:not(#ag)::before { content: ''; display: inline-block; }
+:root body [role='menuitemcheckbox'] > svg:last-child:not(#ag) { display: none; }
+@media (forced-colors: active) {
+  :root body input[type='checkbox']:not(#ag) { appearance: auto; -webkit-appearance: checkbox; }
+  :root body :is(.ag-check, span.checkbox):not(#ag), :root body [role='menuitemcheckbox']:not(#ag)::before { forced-color-adjust: none; border-color: CanvasText !important; }
+  :root body [role='checkbox'][aria-checked='true'] .ag-check:not(#ag), :root body [role='menuitemcheckbox'][aria-checked='true']:not(#ag)::before { background-color: Highlight !important; }
+}
+
+/* ===================================================================== 26. Chart keys
+   Every chart's key is the admin dashboard's separate array (owner, 7 December 2026: the customer's Token 使用趋势 and
+   every similar diagram follow the admin's legend): outside the canvas, one row or cell per series with its drawn line or
+   fill, its name, its value and its share, following the hovered bucket. 'list' sits beside a plot; 'cells' is an
+   equal-width array above or below one, wrapping to two columns on a phone with a leftover cell spanning the row. */
+:root body .ag-chart-key[data-layout='list']:not(#ag) { display: flex; flex-direction: column; min-width: 0; border: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+.ag-chart-key-rows { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+:root body .ag-chart-key-row:not(#ag) {
+  display: grid;
+  grid-template-columns: var(--ag-g-24) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--ag-g-9);
+  width: 100%;
+  min-height: var(--ag-g-31);
+  padding: 0 var(--ag-g-9);
+  font-size: var(--ag-type-body);
+  line-height: var(--ag-lead-body);
+  text-align: left;
+}
+:root body .ag-chart-key[data-share] .ag-chart-key-row:not(#ag) { grid-template-columns: var(--ag-g-24) minmax(0, 1fr) auto 3.75rem; }
+:root body .ag-chart-key[data-toggle] .ag-chart-key-row:not(#ag) { grid-template-columns: 15px var(--ag-g-24) minmax(0, 1fr) auto; }
+:root body .ag-chart-key[data-toggle][data-share] .ag-chart-key-row:not(#ag) { grid-template-columns: 15px var(--ag-g-24) minmax(0, 1fr) auto 3.75rem; }
+:root body .ag-chart-key-head:not(#ag) { flex: none; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-chart-key-rows + .ag-chart-key-head:not(#ag) { border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body button.ag-chart-key-row:not(#ag), :root body button.ag-chart-key-cell:not(#ag) { background: transparent !important; color: var(--ag-ink) !important; cursor: pointer; }
+:root body :is(button.ag-chart-key-row, button.ag-chart-key-cell):hover:not(#ag),
+:root body :is(.ag-chart-key-row, .ag-chart-key-cell)[data-active]:not(#ag) { background: var(--ag-paper-2) !important; }
+:root body :is(button.ag-chart-key-row, button.ag-chart-key-cell):focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+/* A switched-off series reads in ink 3 (never ink 3 of ink 3: that fell to 2.3:1), struck through. */
+:root body :is(.ag-chart-key-row, .ag-chart-key-cell)[data-hidden] :is(.ag-chart-key-name, .ag-chart-key-value, .ag-chart-key-share, .ag-chart-key-cell-name > span, .ag-chart-key-cell-value, .ag-chart-key-cell-value > b, .ag-chart-key-cell-value > small):not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-3-share), transparent) !important; text-decoration: line-through; text-decoration-thickness: 1px; }
+.ag-chart-key-checkcell { display: flex; align-items: center; }
+.ag-chart-key-swatch { display: block; width: var(--ag-g-24); height: var(--ag-g-12); }
+:root body .ag-chart-key-fill:not(#ag) { display: block; width: var(--ag-g-12); height: var(--ag-g-12); border: 1px solid var(--ag-rule) !important; background: var(--ag-key) !important; }
+:root body .ag-chart-key-name:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-4); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root body .ag-chart-key-value:not(#ag) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+:root body .ag-chart-key-share:not(#ag) { font-size: var(--ag-type-caption); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+:root body .ag-chart-key-tone[data-tone='warn']:not(#ag) { color: var(--ag-warn) !important; }
+:root body .ag-chart-key-tone[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-chart-key-foot:not(#ag) { flex: none; display: flex; align-items: center; min-height: var(--ag-g-31); padding: 0 var(--ag-g-9); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+
+:root body .ag-chart-key[data-layout='cells']:not(#ag) { display: grid; gap: var(--ag-g-5); min-width: 0; container-type: inline-size; }
+:root body .ag-chart-key-strap:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--ag-g-12); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-chart-key-caption:not(#ag) { font-weight: 650; font-variant-numeric: tabular-nums; }
+:root body .ag-chart-key-strap-note:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-chart-key-cells:not(#ag) { display: grid; grid-template-columns: repeat(var(--ag-key-columns, 4), minmax(0, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none; border: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; background: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), var(--ag-paper)) !important; }
+:root body .ag-chart-key-cells > li:not(#ag) { display: flex; min-width: 0; background: var(--ag-paper) !important; }
+:root body .ag-chart-key-cell:not(#ag) { display: grid; gap: 0; width: 100%; min-width: 0; padding: var(--ag-g-5) var(--ag-g-9); text-align: left; }
+:root body .ag-chart-key-cell-name:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); min-width: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-chart-key-cell-name > span:not(#ag) { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root body .ag-chart-key-cell-value:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ag-g-7); font-variant-numeric: tabular-nums; }
+:root body .ag-chart-key-cell-value > b:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); white-space: nowrap; }
+:root body .ag-chart-key-cell-value > small:not(#ag) { font-size: var(--ag-type-caption); white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
+/* A narrow key: two to a row, an odd last cell across both. */
+@container (max-width: 479px) {
+  :root body .ag-chart-key-cells:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root body .ag-chart-key-cells > li:not(#ag) { grid-column: auto !important; }
+  :root body .ag-chart-key-cells > li:last-child:nth-child(odd):not(#ag) { grid-column: span 2 !important; }
+}
+
+/* Where each chart places its key (§26): above the plot in a card, a compact strip in an ops card. */
+:root body .ag-token-key:not(#ag), :root body .ag-monitor-key:not(#ag), :root body .ag-stats-key:not(#ag) { margin-bottom: var(--ag-g-12); }
+:root body .ag-ops-key:not(#ag) { flex: none; margin-bottom: var(--ag-g-9); }
+.ag-revenue-body { display: grid; gap: var(--ag-g-12); min-height: 16rem; }
+.ag-revenue-plot { position: relative; height: 16rem; min-width: 0; }
+:root body .ag-chart-figure:not(#ag) { margin-left: auto; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+
+:root body .ag-oversight-tabs:not(#ag) { margin: 0; }
+
+/* ===================================================================== 27. World atlas (prototype, administrators only)
+   The larger world the owner asked for (7 December 2026), previewed from a fixed-seed generator for review. Its tag is a
+   dashed frame, the system's mark for "not a firm reading". Terrain is pixel art on a canvas, scaled whole; colour
+   carries meaning only where it is the convention or a quantity: water teal, sand orange, the travel-time bands the
+   first series ink in four steps. Resources by family: fuel and ore ink, building materials orange, food teal, salt
+   coral; a surveyed deposit is a filled square, one learnt in trade a dashed area. */
+:root body .ag-atlas:not(#ag) { display: grid; gap: var(--ag-g-15); min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); container-type: inline-size; }
+.ag-atlas-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-24); }
+:root body .ag-atlas-tag:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-4); margin: 0; padding: 2px var(--ag-g-7); border: 1px dashed var(--ag-ink) !important; font-size: var(--ag-type-caption); font-weight: 650; line-height: var(--ag-lead-caption); }
+.ag-atlas-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-9) var(--ag-g-15); }
+:root body .ag-atlas-layers:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); margin: 0; padding: 0; border: 0 !important; font-size: var(--ag-type-caption); }
+:root body .ag-atlas-layers > label:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); min-height: var(--ag-control-sm); cursor: pointer; }
+.ag-atlas-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-19) var(--ag-g-24); min-width: 0; }
+@container (min-width: 900px) { .ag-atlas-body { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
+.ag-atlas-mapcol { display: grid; gap: var(--ag-g-9); align-content: start; min-width: 0; }
+:root body .ag-atlas-scroll:not(#ag) { max-height: min(80vh, 760px); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--ag-rule) !important; }
+.ag-atlas-board { position: relative; aspect-ratio: 1; cursor: crosshair; }
+.ag-atlas-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.ag-atlas-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+:root body .ag-atlas-county:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.18; stroke-dasharray: 0.9 0.6; }
+:root body .ag-atlas-county[data-legacy]:not(#ag) { stroke-width: 0.3; stroke-dasharray: none; }
+:root body .ag-atlas-river:not(#ag) { fill: none; stroke: var(--ag-zone-connect); stroke-width: 0.6; stroke-linejoin: round; }
+:root body .ag-atlas-route:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.5; stroke-linejoin: round; }
+:root body .ag-atlas-town rect:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: 0.3; }
+:root body .ag-atlas-town[data-mine] rect:not(#ag) { fill: var(--ag-ink); }
+:root body .ag-atlas-town[data-target] rect:not(#ag) { stroke-width: 0.6; }
+:root body .ag-atlas-deposit:not(#ag) { stroke: var(--ag-paper); stroke-width: 0.15; }
+:root body :is(.ag-atlas-deposit, .ag-atlas-deposit-key)[data-family='fuel']:not(#ag) { fill: var(--ag-ink); --ag-family: var(--ag-ink); }
+:root body :is(.ag-atlas-deposit, .ag-atlas-deposit-key)[data-family='build']:not(#ag) { fill: var(--ag-series-2-line); --ag-family: var(--ag-series-2-line); }
+:root body :is(.ag-atlas-deposit, .ag-atlas-deposit-key)[data-family='food']:not(#ag) { fill: var(--ag-series-3); --ag-family: var(--ag-series-3); }
+:root body :is(.ag-atlas-deposit, .ag-atlas-deposit-key)[data-family='salt']:not(#ag) { fill: var(--ag-series-4); --ag-family: var(--ag-series-4); }
+:root body .ag-atlas-area:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.2; stroke-dasharray: 0.6 0.4; }
+:root body .ag-atlas-area[data-family='build']:not(#ag) { stroke: var(--ag-series-2-line); }
+:root body .ag-atlas-area[data-family='food']:not(#ag) { stroke: var(--ag-series-3); }
+:root body .ag-atlas-area[data-family='salt']:not(#ag) { stroke: var(--ag-series-4); }
+:root body .ag-atlas-area[data-knowledge='rumoured']:not(#ag) { stroke-dasharray: 0.15 0.45; }
+:root body .ag-atlas-label:not(#ag) { position: absolute; transform: translateX(-50%); padding: 0 var(--ag-g-4); background: var(--ag-paper) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; pointer-events: none; }
+:root body .ag-atlas-label[data-mine]:not(#ag) { font-weight: 700; }
+.ag-atlas-zoom { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ag-g-9) var(--ag-g-15); }
+:root body .ag-atlas-readout:not(#ag) { flex: 1 1 16rem; margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-variant-numeric: tabular-nums; }
+.ag-atlas-side { display: grid; gap: var(--ag-g-19); align-content: start; min-width: 0; }
+.ag-atlas-side > section { display: grid; gap: var(--ag-g-7); }
+:root body .ag-atlas-route-line:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body :is(.ag-atlas-bands, .ag-atlas-known):not(#ag) { display: grid; gap: var(--ag-g-4); margin: 0; padding: 0; list-style: none; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-atlas-bands > li:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); }
+:root body .ag-atlas-band:not(#ag) { display: inline-block; width: var(--ag-g-15); height: var(--ag-g-9); border: 1px solid var(--ag-rule) !important; }
+:root body .ag-atlas-band[data-band='0']:not(#ag) { background: color-mix(in srgb, var(--ag-series-1) 33%, var(--ag-paper)) !important; }
+:root body .ag-atlas-band[data-band='1']:not(#ag) { background: color-mix(in srgb, var(--ag-series-1) 23%, var(--ag-paper)) !important; }
+:root body .ag-atlas-band[data-band='2']:not(#ag) { background: color-mix(in srgb, var(--ag-series-1) 14%, var(--ag-paper)) !important; }
+:root body .ag-atlas-band[data-band='3']:not(#ag) { background: color-mix(in srgb, var(--ag-series-1) 7%, var(--ag-paper)) !important; }
+:root body .ag-atlas-known > li:not(#ag) { display: grid; grid-template-columns: var(--ag-g-12) auto minmax(0, 1fr); align-items: center; gap: var(--ag-g-7); }
+:root body .ag-atlas-deposit-key:not(#ag) { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--ag-paper) !important; background: var(--ag-family, var(--ag-ink)) !important; }
+:root body .ag-atlas-deposit-key[data-knowledge='traded']:not(#ag), :root body .ag-atlas-deposit-key[data-knowledge='rumoured']:not(#ag) { border: 1px dashed var(--ag-family, var(--ag-ink)) !important; background: var(--ag-paper) !important; }
+:root body .ag-atlas-policy:not(#ag) { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; gap: var(--ag-g-9); font-size: var(--ag-type-caption); }
+:root body .ag-atlas-policy > select:not(#ag) { min-height: var(--ag-control-sm); height: var(--ag-control-sm); padding: 0 var(--ag-g-9); font-size: var(--ag-type-caption); }
+:root body .ag-atlas-key:not(#ag) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--ag-g-4) var(--ag-g-15); margin: 0; padding: var(--ag-g-9) 0 0; list-style: none; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-atlas-key > li:not(#ag) { display: inline-flex; align-items: center; gap: var(--ag-g-7); }
+:root body .ag-atlas-terrain-key:not(#ag) { display: inline-block; width: var(--ag-g-19); height: var(--ag-g-19); border: 1px solid var(--ag-rule) !important; background-size: 100% 100%; image-rendering: pixelated; }
+:root body .ag-atlas-river-key:not(#ag) { display: inline-block; width: var(--ag-g-15); height: 3px; background: var(--ag-zone-connect) !important; }
+:root body .ag-atlas-key-note:not(#ag) { grid-column: 1 / -1; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+@media (max-width: 639px) { :root body .ag-atlas:not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); } }
+/* A key's head is already ink 3: its share label takes that colour rather than dimming again. */
+:root body .ag-chart-key-head .ag-chart-key-share:not(#ag) { color: inherit !important; }

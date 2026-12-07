@@ -279,6 +279,15 @@ require_text town/inkline/LICENSE "Apache License" "the vendored town code keeps
 require_text frontend/src/components/town/town.ts "town-viewer/viewer.js" "the town page loads its viewer from /town-viewer/, never a /town/ folder that would hide the page"
 require_text frontend/src/components/layout/AppSidebar.vue "const flagTown = () => townEnabled.value === true" "the 用量小镇 entry shows only while the town state says the town is on"
 require_text frontend/src/components/town/TownRegionMap.vue "t('town.region.yoursName'" "only the customer's own town is named as theirs on the region map"
+# 23. County oversight, check marks, chart keys and the county map (owner, 7 December 2026; CUSTOMIZATIONS.md section 23).
+require_text backend/internal/town/admin.go 'g.GET("/overview", h.AdminOverview)' "the county oversight states which customers its figures cover"
+require_text frontend/src/views/admin/TownOversightView.vue "townParam(route.query.town)" "the oversight keeps one selected customer by id, never a stale row"
+require_text frontend/src/styles/ag-system.css "--ag-check-on:" "every check mark is one square the system draws, never the browser's rounded box"
+require_text frontend/src/utils/chartTheme.ts "legend.display = false" "no chart draws its key on the canvas; keys are separate arrays"
+require_text frontend/src/utils/chartTheme.ts "fitGutter(" "linked charts measure their value-axis gutter, so no tick label is cut"
+require_text frontend/src/components/charts/trendComparison.ts "fitGutter(layout.gutters" "the customer's paired charts share a measured gutter"
+require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-map-north"' "the county map carries north, a reference grid and a scale in cells"
+if grep -rqE "legend: \{ display: true|legend: \{ position: 'top'" frontend/src --include=*.vue --include=*.ts; then fail "no chart turns its canvas legend back on (keys are ChartKey arrays)"; else ok "no chart turns its canvas legend back on"; fi
 require_text frontend/src/views/user/TownView.vue "0.8, 'overview')" "the dashboard card always pictures the whole town"
 require_text frontend/src/components/town/TownViewer.vue 'data-testid="town-camera"' "the town camera controls are AG's own, inside the stage"
 require_text frontend/src/views/user/TownView.vue 'data-testid="town-message"' "the town page leads with its one message: keep using AG and your town grows"
@@ -493,6 +502,7 @@ else
 		src/components/town/__tests__/town.spec.ts \
 		src/components/town/__tests__/TownSeal.spec.ts \
 		src/components/town/__tests__/TownRegionMap.spec.ts \
+		src/components/town/__tests__/cartography.spec.ts 		src/components/town/oversight/__tests__/oversight.spec.ts 		src/views/admin/__tests__/TownOversightView.spec.ts 		src/components/charts/__tests__/ChartKey.spec.ts 		src/utils/__tests__/chartGutters.spec.ts \
 		src/components/town/__tests__/TownCard.spec.ts \
 		src/views/user/__tests__/TownView.spec.ts \
 		src/utils/__tests__/floatingPanel.place.spec.ts \

@@ -12,26 +12,11 @@
     <div v-if="loading && !trendData.length" class="ag-user-trend-state"><LoadingSpinner /></div>
     <div v-else-if="!chartData" class="ag-user-trend-state"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
     <div v-else class="ag-golden-split ag-user-trend-body">
-      <div ref="plotRoot" class="ag-user-trend-plot"><Line :data="chartData" :options="lineOptions" :update-mode="updateMode" /></div>
+      <div ref="plotRoot" class="ag-user-trend-plot"><Line :data="chartData" :options="lineOptions" :plugins="[key.plugin]" :update-mode="updateMode" /></div>
+      <!-- The key is the admin's separate list (ChartKey, ag-system.css §26): each series' drawn line, its total for the
+           range or the hovered time, and its share; a series can be switched off. -->
       <div class="ag-user-trend-list" data-testid="dashboard-token-trend-list">
-        <div class="ag-user-trend-panel">
-          <div class="ag-user-trend-row ag-user-trend-columns" aria-hidden="true">
-            <span /><span />
-            <span data-testid="token-trend-focus">{{ focusIndex >= 0 ? axisLabel(chartLabels[focusIndex] || '') : t('admin.dashboard.tokenTrend.range') }}</span>
-            <span class="ag-user-trend-value">Token</span>
-            <span class="ag-user-trend-share">{{ t('admin.dashboard.userTrend.share') }}</span>
-          </div>
-          <ol class="ag-user-trend-rows" :aria-label="t('admin.dashboard.tokenTrend.listLabel')">
-            <li v-for="row in tokenRows" :key="row.key" class="ag-user-trend-row ag-trend-static" :data-series="row.key">
-              <svg class="ag-trend-key" width="19" height="12" aria-hidden="true" data-series-key><path d="M0 6H24" fill="none" :style="{ stroke: row.colour }" stroke-width="2" :stroke-dasharray="row.dash || undefined" /></svg>
-              <span />
-              <span class="ag-user-trend-name">{{ row.name }}</span>
-              <span class="ag-user-trend-value">{{ formatTokens(row.value) }}</span>
-              <span class="ag-user-trend-share">{{ row.share }}</span>
-            </li>
-          </ol>
-          <footer class="ag-user-trend-foot">{{ t('admin.dashboard.tokenTrend.summary', { rate: hitRate, total: formatTokens(tokenTotal) }) }}</footer>
-        </div>
+        <ChartKey class="ag-user-trend-panel" layout="list" :sections="keySections" :caption="keyCaption" caption-testid="token-trend-focus" :footer="keyFooter" toggle @toggle="toggleKey" />
       </div>
     </div>
   </section>
@@ -45,9 +30,13 @@
     <div v-if="loading" class="ag-token-canvas flex items-center justify-center">
       <LoadingSpinner />
     </div>
-    <div v-else-if="trendData.length > 0 && chartData" class="ag-token-canvas">
-      <Line :data="chartData" :options="lineOptions" :plugins="comparison?.plugins || []" :update-mode="updateMode" />
-    </div>
+    <template v-else-if="trendData.length > 0 && chartData">
+      <!-- Outside a comparison, the key is the same array above the plot (the comparison's page draws its own). -->
+      <ChartKey v-if="!comparison" class="ag-token-key" layout="cells" :sections="keySections" :caption="keyCaption" caption-testid="token-trend-focus" :footer="keyFooter" toggle @toggle="toggleKey" />
+      <div class="ag-token-canvas">
+        <Line :data="chartData" :options="lineOptions" :plugins="comparison ? [...comparison.plugins, key.plugin] : [key.plugin]" :update-mode="updateMode" />
+      </div>
+    </template>
     <div v-else class="ag-token-canvas">
       <EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" />
     </div>
@@ -56,6 +45,8 @@
 
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
+import ChartKey from './ChartKey.vue'
+import { shareText, useChartKey, type ChartKeySection } from './chartKey'
 import { cnyNumber } from '@/utils/currency'
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -122,7 +113,7 @@ const tokenTotal = computed(() => TOKEN_SERIES.reduce((sum, series) => sum + sum
 // Same order, inks and dashes as the lines (the chart theme draws series 1–4 with these dashes).
 const tokenRows = computed(() => TOKEN_SERIES.map((series, index) => {
   const value = sumOf(series.key)
-  return { key: series.key, name: t(series.name), value, share: tokenTotal.value > 0 ? `${(value / tokenTotal.value * 100).toFixed(1)}%` : '—', colour: `var(--ag-series-${index + 1})`, dash: comparisonDashes[index] }
+  return { key: series.key, name: t(series.name), value, share: shareText(value, tokenTotal.value), colour: `var(--ag-series-${index + 1})`, dash: comparisonDashes[index] }
 }))
 const hitRate = computed(() => {
   const prompt = sumOf('input_tokens') + sumOf('cache_read_tokens') + sumOf('cache_creation_tokens')
@@ -130,7 +121,8 @@ const hitRate = computed(() => {
 })
 const axisLabel = (label: string) => label.replace(/^\d{4}-/, '')
 
-// Follow the bucket hovered in any chart of the same time group, so the list reads with the lines.
+// Follow the bucket hovered in any chart of the same time group, so the list reads with the lines; a chart outside a
+// group follows its own pointer (the key link).
 const plotRoot = ref<HTMLElement | null>(null)
 let stopFollowing: (() => void) | null = null
 watch(plotRoot, (element) => {
@@ -139,6 +131,31 @@ watch(plotRoot, (element) => {
   if (group) stopFollowing = onTimeGroupLabel(group, (label) => { focusLabel.value = label })
 })
 onBeforeUnmount(() => stopFollowing?.())
+
+// The key reads what the chart drew (the theme's inks and dashes), and switches series off without redrawing the rest.
+const key = useChartKey({ followHover: true })
+watch(() => key.focus.value, (index) => { if (!stopFollowing) focusLabel.value = index === null ? null : chartLabels.value[index] ?? null })
+const keyCaption = computed(() => (focusIndex.value >= 0 ? axisLabel(chartLabels.value[focusIndex.value] || '') : t('admin.dashboard.tokenTrend.range')))
+const keySections = computed<ChartKeySection[]>(() => [{
+  key: 'tokens',
+  title: t('admin.dashboard.tokenTrend.listLabel'),
+  valueLabel: 'Token',
+  shareLabel: t('admin.dashboard.userTrend.share'),
+  rows: tokenRows.value.map((row, index) => ({
+    key: row.key,
+    label: row.name,
+    value: formatTokens(row.value),
+    share: key.hidden.value.has(index) ? '—' : row.share,
+    colour: key.styles.value[index]?.colour || row.colour,
+    dash: key.styles.value[index]?.dash ?? (row.dash ? row.dash.split(' ').map(Number) : []),
+    hidden: key.hidden.value.has(index),
+  })),
+}])
+const keyFooter = computed(() => t('admin.dashboard.tokenTrend.summary', { rate: hitRate.value, total: formatTokens(tokenTotal.value) }))
+function toggleKey(series: string) {
+  const index = TOKEN_SERIES.findIndex((entry) => entry.key === series)
+  if (index >= 0) key.toggle(index)
+}
 
 // Series take the zone inks in fixed order; dash patterns stay as the second channel.
 const chartPalette = useAgChartPalette()
@@ -229,8 +246,8 @@ const lineOptions = computed(() => ({
   },
   plugins: {
     legend: {
-      // The aside list carries the keys; the embedded comparison draws its own legend.
-      display: !props.comparison && !props.aside,
+      // Keys live outside the canvas (ChartKey): beside the plot, above it, or on the comparison's page.
+      display: false,
       position: 'top' as const,
       labels: {
         color: chartColors.value.text,

@@ -441,6 +441,16 @@ sizing. Check across build especially for phone views", and the outstanding phon
 
 ---
 
+## 23. County oversight, check marks, chart keys, the county map and the world prototype
+
+Owner, 7 December 2026 (design-max redesign). Fork-owned files:
+
+- County oversight: `backend/internal/town/admin.go` (`GET /admin/town/overview`: county and search aggregates, read-only, no migration; the detail names the customer's current address), `frontend/src/api/townOversight.ts`, `frontend/src/views/admin/TownOversightView.vue`, `frontend/src/components/town/oversight/*`, `ag-system.css` §24.
+- Check marks: `ag-system.css` §25 draws every native checkbox, `.ag-check`, `menuitemcheckbox` and `span.checkbox` as one 15px square; no view edits.
+- Chart keys: `frontend/src/components/charts/ChartKey.vue`, `chartKey.ts`, `utils/chartGutters.ts` (measured axis gutters for time groups and paired charts); every chart's canvas legend is off (`utils/chartTheme.ts`). Keys on the admin and customer token charts, the customer pair, ops throughput and errors, payments revenue, the channel monitor and both account-stats dialogs; account switching carries its figure in its heading. `ag-system.css` §26.
+- County map: `frontend/src/components/town/TownRegionMap.vue`, `cartography.ts`; `ag-system.css` §21 (region rules replaced).
+- World prototype (administrators only): `frontend/src/components/town/atlas/*`, `ag-system.css` §27; contract `docs/fork/HAMLET-WORLD-ATLAS.md`.
+
 ## 22. Phone cards for accounts and keys; usage summary; endpoint list
 
 **What it does (owner, 7 December 2026, from phone screenshots: the account card needed "complete redesign" — OAuth in

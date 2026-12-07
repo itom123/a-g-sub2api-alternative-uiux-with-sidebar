@@ -397,8 +397,10 @@
           <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('admin.accounts.stats.usageTrend') }}
           </h3>
+          <!-- The key (ChartKey, §26): each line's total for the range or the hovered time, outside the canvas. -->
+          <ChartKey v-if="trendChartData" ref="keyRoot" class="ag-stats-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" />
           <div class="h-64">
-            <Line v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" />
+            <Line v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" :plugins="[key.plugin]" />
             <EmptyState v-else shape="plot" :title="t('admin.dashboard.noDataAvailable')" />
           </div>
         </div>
@@ -438,6 +440,8 @@
 
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 import { cnyCost, currencyRate } from '@/utils/currency'
 
 import { ref, watch, computed } from 'vue'
@@ -537,6 +541,20 @@ const trendChartData = computed(() => {
   }
 })
 
+// The key: money lines in yuan, counts as whole numbers; totals for the range or the hovered time.
+const key = useChartKey({ followHover: true })
+const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
+const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (trendChartData.value?.labels ?? []) as string[], key)
+const keyCaption = computed(() => (keyFocus.value === null ? t('chartKey.rangeTotal') : String(trendChartData.value?.labels[keyFocus.value] ?? '')))
+const keySections = computed<ChartKeySection[]>(() => {
+  const data = trendChartData.value
+  if (!data) return []
+  return [{ key: 'usage', title: t('admin.accounts.stats.usageTrend'), valueLabel: t('chartKey.total'), rows: datasetRows(data.datasets, key, keyFocus.value, (value, index) => {
+    if (value === null) return '—'
+    return (data.datasets[index] as { yAxisID?: string }).yAxisID === 'y' ? `¥${formatCost(value)}` : Math.round(value).toLocaleString()
+  }) }]
+})
+
 // Line chart options with dual Y-axis
 const lineChartOptions = computed(() => ({
   responsive: true,
@@ -546,18 +564,8 @@ const lineChartOptions = computed(() => ({
     mode: 'index' as const
   },
   plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
-    },
+    // The key sits outside the canvas (ChartKey above the plot).
+    legend: { display: false },
     tooltip: {
       callbacks: {
         label: (context: any) => {

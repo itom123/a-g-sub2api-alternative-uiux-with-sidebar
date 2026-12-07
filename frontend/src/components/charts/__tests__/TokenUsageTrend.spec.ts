@@ -41,7 +41,10 @@ describe('TokenUsageTrend', () => {
   it('only applies aligned scales and an external legend when comparison is requested', async () => {
     const wrapper = mount(TokenUsageTrend, { props: { trendData: [{ date: '2026-11-01', requests: 1, input_tokens: 10, output_tokens: 1, cache_creation_tokens: 0, cache_read_tokens: 0, cost: 1, actual_cost: 1 }] } })
     const line = wrapper.findComponent({ name: 'Line' })
-    expect((line.props('options') as any).plugins.legend.display).toBe(true)
+    // No key on the canvas: the series are the separate array above the plot, each a square checkbox with its value.
+    expect((line.props('options') as any).plugins.legend.display).toBe(false)
+    expect(wrapper.findAll('[data-testid="chart-key"] [role="checkbox"]')).toHaveLength(4)
+    expect(wrapper.get('[data-testid="token-trend-focus"]').text()).toBe('admin.dashboard.tokenTrend.range')
     await wrapper.setProps({ comparison: { layout: { labels: ['2026-11-01'], tickIndices: [0], gutter: 80, maximum: 100 }, plugins: [] } })
     const options = line.props('options') as any
     expect(options.plugins.legend.display).toBe(false)
