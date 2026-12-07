@@ -9,7 +9,7 @@ import weatherJournal from './fixtures/journal-weather.json'
 import community1 from './fixtures/journal-community-1.json'
 import community4 from './fixtures/journal-community-4.json'
 import {
-  conditionIcon, conditionTone, journalLine, neighbourIds, newsParts, placeLabels, spreadTowns, provisionsTone, sealChars, sizeOf, stemOf,
+  boxesOverlap, conditionIcon, conditionTone, journalLine, labelBox, neighbourIds, newsParts, placeLabels, spreadTowns, provisionsTone, sealChars, sizeOf, stemOf,
   pointsAmount, pointsText, pointsToNext, sustainTone, townLook, townPalette, viewerUrl, vitalityTone, wordsIn, spiritWord, dealingWhy,
 } from '../town'
 
@@ -214,6 +214,33 @@ describe('region names', () => {
     const labels = placeLabels([ask('mine', 24, 24, true, '你的青溪屯', 3.4), ask('n', 24.6, 24.8, false, '碧川屯')], crowd, 48, 300)
     expect(labels.map((label) => label.id)).toContain('mine')
     expect(labels.map((label) => label.id)).not.toContain('n')
+  })
+
+  it("slides a name along the board's edge rather than leave a town on the rim unnamed", () => {
+    // A town on the left rim with a neighbour to its right: below and above cross the frame, right covers the neighbour.
+    const [label] = placeLabels([ask('a', 0.8, 20)], [seal('a', 0.8, 20), seal('b', 3.4, 20)], 48, 480)
+    expect(label).toMatchObject({ id: 'a', place: 'below' })
+    const box = labelBox(label!, 480)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x).toBeLessThan(0.8 * 10)
+  })
+
+  it("keeps every name off a town's signal, its own town's included", () => {
+    // The signal stands off the seal's top-right corner; with the space below taken, the name goes to the left.
+    const spots = [seal('a', 24, 24), seal('a:signal', 24 + 0.95 + 0.3, 24 - 0.95 - 0.45, 1.5), seal('b', 24, 26.6)]
+    const [label] = placeLabels([ask('a', 24, 24)], spots, 48, 480)
+    expect(label!.place).toBe('left')
+    const box = labelBox(label!, 480)
+    const mark = { x: (24 + 1.25 - 0.75) * 10, y: (24 - 1.4 - 0.75) * 10, w: 15, h: 15 }
+    expect(boxesOverlap(box, mark)).toBe(false)
+  })
+
+  it("puts the customer's own name where it covers least when no side is clear", () => {
+    // Boxed in at the bottom-left corner: below and left leave the board; above slides onto it and grazes one seal's
+    // corner, right lies across a whole seal. The name takes above.
+    const spots = [seal('mine', 1.7, 46.3, 3.4), seal('up', 4.6, 41.4), seal('east', 6.6, 46.3)]
+    const [label] = placeLabels([ask('mine', 1.7, 46.3, true, '你的石原屯', 3.4)], spots, 48, 480)
+    expect(label).toMatchObject({ id: 'mine', place: 'above' })
   })
 
   it('loads the viewer from its own folder, never from /town/, which is the page', () => {

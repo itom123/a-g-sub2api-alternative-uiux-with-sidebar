@@ -82,10 +82,10 @@
               <rect v-if="town.tier >= 2" class="ag-map-settlement-inner" :x="town.cx - town.symbol / 4" :y="town.cy - town.symbol / 4" :width="town.symbol / 2" :height="town.symbol / 2" />
             </g>
             <!-- A troubled town's signal: a triangle for hunger, a crossed square for famine or ruin. -->
-            <path v-if="conditionTone(town.condition) === 'warn'" class="ag-map-signal" data-tone="warn" :d="triangleAt(town)" />
-            <g v-else-if="conditionTone(town.condition) === 'crit'" class="ag-map-signal" data-tone="crit">
-              <rect :x="town.cx + town.seal / 2 - 0.3" :y="town.cy - town.seal / 2 - 1" width="1.2" height="1.2" />
-              <path :d="crossAt(town)" />
+            <path v-if="signals.get(town.id)?.tone === 'warn'" class="ag-map-signal" data-tone="warn" :d="triangleAt(signals.get(town.id)!)" />
+            <g v-else-if="signals.get(town.id)?.tone === 'crit'" class="ag-map-signal" data-tone="crit">
+              <rect :x="signals.get(town.id)!.x - 0.6" :y="signals.get(town.id)!.y - 0.6" width="1.2" height="1.2" />
+              <path :d="crossAt(signals.get(town.id)!)" />
             </g>
           </g>
         </svg>
@@ -162,7 +162,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { Region, RegionTown, TownWeatherDay } from '@/api/town'
 import TownSeal from './TownSeal.vue'
-import { conditionIcon, conditionTone, neighbourIds, placeLabels, sizeOf, spreadTowns, type LabelPlace } from './town'
+import { boxesOverlap, conditionIcon, conditionTone, labelBox, labelWidth, neighbourIds, placeLabels, sizeOf, spreadTowns, type LabelBox, type LabelPlace } from './town'
 import { ZOOMS, along, angleOf, cellDistance, dealingsOf, distanceText, gridRef, gridStep, panView, project, settlementSymbol, symbolSize, viewAt, type View } from './cartography'
 
 const props = defineProps<{ region: Region; weather?: TownWeatherDay | null }>()
@@ -337,15 +337,32 @@ const dealingMarks = computed(() => dealingsOf(props.region).flatMap((dealing) =
 function showSeal(town: PlacedTown): boolean {
   return town.mine || town.neighbour || town.id === selected.value || zoomIndex.value >= 2
 }
-function triangleAt(town: PlacedTown): string {
-  const x = town.cx + town.seal / 2 + 0.3
-  const y = town.cy - town.seal / 2 - 0.4
-  return `M${x} ${y - 0.7}L${x + 0.75} ${y + 0.55}H${x - 0.75}Z`
+/** A troubled town's signal (a triangle for hunger, a crossed square for famine or ruin), 1.5 cells across, off its
+ * seal's top-right corner; at the window's top it drops to the bottom-right, at its right edge it moves to the left, so
+ * the frame never cuts it. Names keep clear of it (see `labels`). */
+const SIGNAL = 1.5
+const signals = computed(() => {
+  const v = view.value
+  const out = new Map<string, { x: number; y: number; tone: 'warn' | 'crit' }>()
+  for (const town of towns.value) {
+    const tone = conditionTone(town.condition)
+    if (tone !== 'warn' && tone !== 'crit') continue
+    const half = town.seal / 2
+    const up = town.cy - half - 0.45
+    const right = town.cx + half + 0.3
+    out.set(town.id, {
+      tone,
+      x: right + SIGNAL / 2 > v.x + v.side ? town.cx - half - 0.3 : right,
+      y: up - SIGNAL / 2 < v.y ? town.cy + half + 0.45 : up,
+    })
+  }
+  return out
+})
+function triangleAt(at: { x: number; y: number }): string {
+  return `M${at.x} ${at.y - 0.65}L${at.x + 0.75} ${at.y + 0.6}H${at.x - 0.75}Z`
 }
-function crossAt(town: PlacedTown): string {
-  const x = town.cx + town.seal / 2 - 0.3
-  const y = town.cy - town.seal / 2 - 1
-  return `M${x + 0.25} ${y + 0.25}l0.7 0.7M${x + 0.95} ${y + 0.25}l-0.7 0.7`
+function crossAt(at: { x: number; y: number }): string {
+  return `M${at.x - 0.35} ${at.y - 0.35}l0.7 0.7M${at.x + 0.35} ${at.y - 0.35}l-0.7 0.7`
 }
 
 /** Names: the customer's town, its neighbours and a chosen town always ask for room; from 1.5× every town in view does.
@@ -356,21 +373,47 @@ const labels = computed<Array<{ id: string; mine: boolean; text: string; place: 
   const inView = towns.value.filter((town) => project(v, town.cx, town.cy).inside)
   const named = inView.filter((town) => town.mine || town.neighbour || town.id === selected.value || zoomIndex.value >= 1)
   const toView = (town: PlacedTown) => ({ cx: (town.cx - v.x) * scale, cy: (town.cy - v.y) * scale, seal: (showSeal(town) ? town.seal : town.symbol) * scale })
+  const marks = inView.flatMap((town) => {
+    const at = signals.value.get(town.id)
+    return at ? [{ id: `${town.id}:signal`, cx: (at.x - v.x) * scale, cy: (at.y - v.y) * scale, seal: SIGNAL * scale }] : []
+  })
   const placed = placeLabels(
     named.map((town) => ({ id: town.id, ...toView(town), mine: town.mine, text: town.mine ? t('town.region.yoursName', { name: town.name }) : town.name })),
-    inView.map((town) => ({ id: town.id, ...toView(town) })),
+    [...inView.map((town) => ({ id: town.id, ...toView(town) })), ...marks],
     size.value,
     boardWidth.value,
   )
   return placed.map((label) => ({ ...label, mine: named.find((town) => town.id === label.id)?.mine === true }))
 })
-/** A chosen town's links carry their length in cells at their middle. */
+/** A chosen town's links carry their length in cells, at the middle of the link or, where that spot is taken (by a
+ * name, a seal or another length), a little along it; a length with no free spot on its link is left to the readout. */
 const distanceMarks = computed(() => {
   if (!selected.value) return []
-  return links.value.filter((link) => link.selected).map((link) => {
-    const at = project(view.value, (link.a.cx + link.b.cx) / 2, (link.a.cy + link.b.cy) / 2)
-    return { key: link.key, left: at.left, top: at.top, inside: at.inside, text: t('town.region.cells', { cells: distanceText(cellDistance(link.a, link.b)) }) }
-  }).filter((mark) => mark.inside)
+  const width = boardWidth.value > 0 ? boardWidth.value : 480
+  const v = view.value
+  const scale = width / v.side
+  const taken: LabelBox[] = labels.value.map((label) => labelBox(label, width))
+  const seals = towns.value.map((town) => {
+    const side = (showSeal(town) ? town.seal : town.symbol) * scale
+    return { x: (town.cx - v.x) * scale - side / 2, y: (town.cy - v.y) * scale - side / 2, w: side, h: side }
+  })
+  const marks: Array<{ key: string; left: number; top: number; text: string }> = []
+  const chosen = links.value.filter((link) => link.selected).sort((a, b) => cellDistance(a.a, a.b) - cellDistance(b.a, b.b))
+  for (const link of chosen) {
+    const text = t('town.region.cells', { cells: distanceText(cellDistance(link.a, link.b)) })
+    const w = labelWidth(text)
+    const h = 19
+    for (const share of [0.5, 0.38, 0.62, 0.28, 0.72]) {
+      const at = project(v, link.a.cx + (link.b.cx - link.a.cx) * share, link.a.cy + (link.b.cy - link.a.cy) * share)
+      if (!at.inside) continue
+      const box = { x: (at.left / 100) * width - w / 2, y: (at.top / 100) * width - h / 2, w, h }
+      if ([...taken, ...seals].some((other) => boxesOverlap(box, other))) continue
+      taken.push(box)
+      marks.push({ key: link.key, left: at.left, top: at.top, text })
+      break
+    }
+  }
+  return marks
 })
 /** The town the readout describes: under the pointer or focus, else the chosen one, else the customer's own. */
 const shown = computed(() => (hovered.value ? byId.value.get(hovered.value) : undefined) ?? (selected.value ? byId.value.get(selected.value) : undefined) ?? towns.value.find((town) => town.mine) ?? null)

@@ -3,7 +3,7 @@
        its name, its value (the range's, or the hovered bucket's) and its share, outside the canvas. Two layouts:
        'list' beside a plot (the admin token chart), 'cells' above or below one where room is short (an equal-width array
        that wraps on phones, a leftover cell spanning the row). Series the reader can hide are square checkboxes. -->
-  <div class="ag-chart-key" :data-layout="layout" :data-toggle="toggleable || undefined" :data-share="hasShare || undefined" data-testid="chart-key">
+  <div ref="root" class="ag-chart-key" :data-layout="layout" :data-toggle="toggleable || undefined" :data-share="hasShare || undefined" data-testid="chart-key">
     <template v-if="layout === 'list'">
       <template v-for="(section, sectionIndex) in sections" :key="section.key">
         <div class="ag-chart-key-row ag-chart-key-head" aria-hidden="true">
@@ -72,7 +72,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, type PropType } from 'vue'
+import { computed, defineComponent, h, ref, type PropType } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import Icon from '@/components/icons/Icon.vue'
 import { dashAttribute, type ChartKeyRow, type ChartKeySection } from './chartKey'
 
@@ -94,9 +95,21 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ toggle: [key: string]; highlight: [key: string | null] }>()
 
 const cells = computed(() => props.sections.flatMap((section) => section.rows))
+const root = ref<HTMLElement | null>(null)
+const { width } = useElementSize(root)
 /** Cells share one width (DESIGN.md, one column grid): up to five in a row, more in two even rows; a short last row's
- * final cell spans what is left, so the array never ends in an empty slot. */
-const columns = computed(() => (cells.value.length <= 5 ? Math.max(1, cells.value.length) : Math.ceil(cells.value.length / 2)))
+ * final cell spans what is left, so the array never ends in an empty slot. Where the key is too narrow for that many
+ * cells to show their names (each on two lines at most, no word cut), it takes fewer to a row. */
+const columns = computed(() => {
+  const count = cells.value.length
+  const even = count <= 5 ? Math.max(1, count) : Math.ceil(count / 2)
+  if (width.value <= 0) return even
+  const need = Math.max(...cells.value.map((row) => cellNeed(row.label, canToggle(row), Boolean(row.tone))))
+  const fit = Math.max(1, Math.floor((width.value + 1) / (need + 1)))
+  if (fit >= even) return even
+  // Fewer to a row, in rows as even as they go (five in three and two, not four and one).
+  return Math.ceil(count / Math.ceil(count / fit))
+})
 const lastSpan = computed(() => {
   const left = cells.value.length % columns.value
   return left === 0 ? 1 : columns.value - left + 1
@@ -104,6 +117,18 @@ const lastSpan = computed(() => {
 const hasShare = computed(() => props.sections.some((section) => section.shareLabel !== undefined))
 const toggleable = computed(() => props.toggle && cells.value.some((row) => row.toggle !== false))
 const canToggle = (row: ChartKeyRow) => props.toggle && row.toggle !== false
+/** Caption type (12px JetBrains Mono): 7.2px a Latin character, 12px a CJK one, which may break anywhere. */
+const LATIN = 7.2
+const CJK = 12
+/** The narrowest cell that shows `label` whole on at most two lines without cutting a word: padding, the box, the
+ * swatch and their gaps, then the longest word or half the name, whichever is wider. */
+function cellNeed(label: string, box: boolean, tone: boolean): number {
+  const wide = (text: string) => [...text].reduce((sum, ch) => sum + (/[⺀-鿿豈-﫿＀-￯]/.test(ch) ? CJK : LATIN), 0)
+  const words = label.split(/\s+/).filter(Boolean)
+  const longest = Math.max(0, ...words.map((word) => (/[⺀-鿿]/.test(word) ? CJK * 2 : wide(word))))
+  const marks = 18 + (box ? 13 + 7 : 0) + 24 + 7 + (tone ? 12 + 7 : 0)
+  return Math.ceil(marks + Math.max(longest, wide(label) / 2) + 2)
+}
 function rowAttrs(row: ChartKeyRow) {
   if (!canToggle(row)) return {}
   return { type: 'button', role: 'checkbox', 'aria-checked': row.hidden ? 'false' : 'true' }

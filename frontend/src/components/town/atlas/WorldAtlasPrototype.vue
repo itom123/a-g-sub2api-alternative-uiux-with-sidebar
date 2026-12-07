@@ -29,7 +29,7 @@
     <div class="ag-atlas-body">
       <div class="ag-atlas-mapcol">
         <div class="ag-atlas-scroll" :data-zoom="zoom">
-          <div class="ag-atlas-board" :style="{ width: `${zoom * 100}%` }" @mouseleave="hover = null" @mousemove="onHover" @click="onClick">
+          <div ref="board" class="ag-atlas-board" :style="{ width: `${zoom * 100}%` }" @mouseleave="hover = null" @mousemove="onHover" @click="onClick">
             <canvas ref="canvas" class="ag-atlas-canvas" :width="SIZE * CELL" :height="SIZE * CELL" role="img" :aria-label="t('town.atlas.mapLabel')" />
             <svg class="ag-atlas-overlay" :viewBox="`0 0 ${SIZE} ${SIZE}`" aria-hidden="true">
               <rect v-for="county in atlas.counties" v-show="shown.includes('counties')" :key="county.id" class="ag-atlas-county" :data-legacy="county.legacy || undefined" :x="county.origin[0]" :y="county.origin[1]" :width="county.size" :height="county.size" />
@@ -44,6 +44,7 @@
               </g>
             </svg>
             <span v-for="label in townLabels" :key="label.id" class="ag-atlas-label" :data-mine="label.mine || undefined" :style="{ left: `${label.left}%`, top: `${label.top}%` }" aria-hidden="true">{{ label.text }}</span>
+            <span v-for="mark in contourMarks" :key="`c${mark.hours}`" class="ag-atlas-contour" :data-side="mark.side" :style="{ left: `${mark.left}%`, top: `${mark.top}%` }" aria-hidden="true" data-testid="atlas-contour">{{ mark.text }}</span>
           </div>
         </div>
         <div class="ag-atlas-zoom">
@@ -104,11 +105,13 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useElementSize } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { TERRAINS, type AtlasPolicy, type AtlasWeather, type QuantityBand, type ResourceKind, type Terrain } from './atlasContract'
 import { BANDS_HOURS, PROTOTYPE_SIZE, prototypeAtlas, routeTo, travelTimes } from './atlasPrototype'
 import { gridRef } from '../cartography'
+import { boxesOverlap, type LabelBox as Box } from '../town'
 
 const { t } = useI18n()
 const SIZE = PROTOTYPE_SIZE
@@ -132,6 +135,9 @@ const target = ref<string | null>(null)
 const targetTown = computed(() => atlas.value.towns.find((town) => town.id === target.value) ?? null)
 const route = computed(() => (times.value && mineTown.value && targetTown.value ? routeTo(atlas.value, times.value, mineTown.value, targetTown.value, weather.value) : null))
 const hover = ref<[number, number] | null>(null)
+/** The board's drawn width: names and times are fixed-size type over a map that zooms, so where they fit depends on it. */
+const board = ref<HTMLElement | null>(null)
+const { width: boardWidth } = useElementSize(board)
 const destinations = computed(() => atlas.value.towns.filter((town) => !town.mine).sort((a, b) => a.name.localeCompare(b.name, 'zh')))
 
 function family(kind: ResourceKind): (typeof FAMILIES)[number] {
@@ -152,6 +158,92 @@ const knownRows = computed(() => {
   })
   return rows.sort((a, b) => a.order - b.order || a.kind.localeCompare(b.kind)).slice(0, 14)
 })
+/** Where each band's edge (8, 16, 32 and 64 h from your town) is labelled: along one ray out from the town, so the
+ * times read in order like a contour ladder. Each time hangs on its contour where the ray crosses it, on alternate
+ * sides of the ray, and only where it covers no town, no name and no other time (2px clear). Of the eight rays, the one
+ * that places the most times wins (east first on a tie); a time it has no room for is taken from the next ray that has. */
+type ContourMark = { hours: number; side: string; text: string; left: number; top: number }
+const RAYS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const
+const contourMarks = computed<ContourMark[]>(() => {
+  const home = mineTown.value
+  const field = times.value
+  if (!home || !field || !shown.value.includes('isochrones')) return []
+  const bandAt = (x: number, y: number) => {
+    const hours = field.hours[y * SIZE + x]!
+    return Number.isFinite(hours) ? bandOf(hours) : -1
+  }
+  // Boxes in board pixels: town squares and names stay clear, and so does every time already placed.
+  const px = (boardWidth.value > 0 ? boardWidth.value : 640) / SIZE
+  const obstacles: Box[] = [
+    ...atlas.value.towns.map((town) => ({ x: (town.at[0] - 0.6) * px, y: (town.at[1] - 0.6) * px, w: 2.2 * px, h: 2.2 * px })),
+    ...townLabels.value.map((label) => {
+      const w = textWidth(label.text) + 8
+      return { x: (label.left / 100) * SIZE * px - w / 2, y: (label.top / 100) * SIZE * px, w, h: 19 }
+    }),
+  ]
+  const rays = RAYS.map(([dx, dy]) => {
+    const crossings: Array<{ band: number; x: number; y: number; dx: number; dy: number }> = []
+    let [x, y] = home.at
+    let band = bandAt(x, y)
+    while (band >= 0 && band < BANDS_HOURS.length) {
+      x += dx
+      y += dy
+      if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) break
+      const next = bandAt(x, y)
+      if (next < 0) break
+      for (let edge = band; edge < next && edge < BANDS_HOURS.length; edge++) crossings.push({ band: edge, x, y, dx, dy })
+      band = Math.max(band, next)
+    }
+    return crossings
+  })
+  const place = (crossing: (typeof rays)[number][number], index: number, taken: Box[]): ContourMark | null => {
+    // On the edge between the last cell inside the band and the first outside it.
+    const ex = crossing.x + 0.5 - crossing.dx * 0.5
+    const ey = crossing.y + 0.5 - crossing.dy * 0.5
+    const text = t('town.atlas.hours', { hours: BANDS_HOURS[crossing.band] })
+    const w = textWidth(text) + 10
+    const h = 17
+    const ax = ex * px
+    const ay = ey * px
+    const sides = Math.abs(crossing.dx) >= Math.abs(crossing.dy) ? ['above', 'below'] : ['right', 'left']
+    if (index % 2 === 1) sides.reverse()
+    const boxOf = (side: string): Box => (side === 'above' ? { x: ax - w / 2, y: ay - h - 2, w, h } : side === 'below' ? { x: ax - w / 2, y: ay + 2, w, h } : side === 'right' ? { x: ax + 3, y: ay - h / 2, w, h } : { x: ax - w - 3, y: ay - h / 2, w, h })
+    const clear = (box: Box) => box.x >= 0 && box.y >= 0 && box.x + box.w <= SIZE * px && box.y + box.h <= SIZE * px
+      && !taken.some((other) => boxesOverlap({ x: box.x - 2, y: box.y - 2, w: box.w + 4, h: box.h + 4 }, other))
+    const side = sides.find((candidate) => clear(boxOf(candidate)))
+    if (!side) return null
+    taken.push(boxOf(side))
+    return { hours: BANDS_HOURS[crossing.band]!, side, text, left: (ex / SIZE) * 100, top: (ey / SIZE) * 100 }
+  }
+  let best: { marks: ContourMark[]; taken: Box[]; ray: number } = { marks: [], taken: [...obstacles], ray: -1 }
+  rays.forEach((crossings, ray) => {
+    const taken = [...obstacles]
+    const marks = crossings.map((crossing, index) => place(crossing, index, taken)).filter((mark): mark is ContourMark => mark !== null)
+    if (marks.length > best.marks.length) best = { marks, taken, ray }
+  })
+  for (const [band, hours] of BANDS_HOURS.entries()) {
+    if (best.marks.some((mark) => mark.hours === hours)) continue
+    for (const [ray, crossings] of rays.entries()) {
+      if (ray === best.ray) continue
+      const crossing = crossings.find((candidate) => candidate.band === band)
+      const mark = crossing ? place(crossing, band, best.taken) : null
+      if (mark) {
+        best.marks.push(mark)
+        break
+      }
+    }
+  }
+  return best.marks.sort((a, b) => a.hours - b.hours)
+})
+/** Caption type in board pixels (12px JetBrains Mono): 7.2px a Latin character, 12px a CJK one. */
+function textWidth(text: string): number {
+  return [...text].reduce((sum, ch) => sum + (/[⺀-鿿豈-﫿＀-￯]/.test(ch) ? 12 : 7.2), 0)
+}
+/** A time's band: 0 within 8 h … 3 within 64 h, 4 beyond. */
+function bandOf(hours: number): number {
+  const band = BANDS_HOURS.findIndex((limit) => hours <= limit)
+  return band < 0 ? BANDS_HOURS.length : band
+}
 const hoursText = (hours: number) => (hours < 48 ? t('town.atlas.hours', { hours: Math.round(hours) }) : t('town.atlas.days', { days: (hours / 24).toFixed(1) }))
 const townLabels = computed(() => atlas.value.towns
   .filter((town) => town.mine || town.id === target.value || zoom.value >= 2 || town.tier >= 2)
@@ -197,6 +289,8 @@ function palette() {
     purple: v('--ag-series-1', '#6a4c93'), mountain: dark ? '#2e2e2e' : '#d1d1d1', rock: dark ? '#474747' : '#a3a3a3',
     // Marks one step quieter than ink, so the ground reads as ground and the towns, routes and resources stand above it.
     soft: dark ? '#8f8f8f' : '#7a7a7a', ink2: dark ? '#b8b8b8' : '#474747', wave: dark ? '#2a9d8f' : '#5fb5aa', furrow: dark ? '#262626' : '#e6e6e6',
+    // The contours: the series ink itself on paper; on dark ground a lighter step of it, so a 1px line still reads.
+    contour: dark ? '#b49ad6' : v('--ag-series-1', '#6a4c93'),
   }
 }
 function terrainKey(terrain: Terrain): string {
@@ -252,13 +346,32 @@ function draw() {
     for (let cy = 0; cy < SIZE; cy++) for (let cx = 0; cx < SIZE; cx++) paintCell(g, p, a.terrain[cy * SIZE + cx]!, cx * CELL, cy * CELL, cx, cy)
   }
   if (shown.value.includes('isochrones') && times.value) {
-    const alphas = ['55', '3a', '24', '12']
+    // Four steps of the first series ink (stronger on dark ground, where a light tint vanishes), then each band's edge
+    // as a 1px contour wherever two reachable cells fall in different bands. A coast or a closed way is not a time,
+    // so no contour is drawn against a cell that cannot be reached.
+    const alphas = p.dark ? ['80', '5a', '38', '1c'] : ['55', '3a', '24', '12']
+    const hours = times.value.hours
+    const band = (i: number) => (Number.isFinite(hours[i]!) ? bandOf(hours[i]!) : -1)
     for (let i = 0; i < SIZE * SIZE; i++) {
-      const hours = times.value.hours[i]!
-      const band = BANDS_HOURS.findIndex((limit) => hours <= limit)
-      if (band < 0) continue
-      g.fillStyle = `${p.purple}${alphas[band]}`
+      const b = band(i)
+      if (b < 0 || b >= BANDS_HOURS.length) continue
+      g.fillStyle = `${p.purple}${alphas[b]}`
       g.fillRect((i % SIZE) * CELL, Math.floor(i / SIZE) * CELL, CELL, CELL)
+    }
+    g.fillStyle = p.contour
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      const b = band(i)
+      if (b < 0) continue
+      const x = i % SIZE
+      const y = Math.floor(i / SIZE)
+      if (x + 1 < SIZE) {
+        const right = band(i + 1)
+        if (right >= 0 && right !== b && Math.min(b, right) < BANDS_HOURS.length) g.fillRect((x + 1) * CELL - 1, y * CELL, 1, CELL)
+      }
+      if (y + 1 < SIZE) {
+        const below = band(i + SIZE)
+        if (below >= 0 && below !== b && Math.min(b, below) < BANDS_HOURS.length) g.fillRect(x * CELL, (y + 1) * CELL - 1, CELL, 1)
+      }
     }
   }
 }

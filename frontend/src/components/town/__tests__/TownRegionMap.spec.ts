@@ -4,6 +4,7 @@ import { createI18n } from 'vue-i18n'
 import zh from '@/i18n/locales/zh'
 import type { Region } from '@/api/town'
 import TownRegionMap from '../TownRegionMap.vue'
+import { boxesOverlap, labelBox, labelWidth, type LabelPlace } from '../town'
 import regionThriving from './fixtures/region-as-thriving.json'
 import regionFamine from './fixtures/region-as-famine.json'
 
@@ -73,6 +74,64 @@ describe('TownRegionMap', () => {
     expect(wrapper.get('[data-testid="town-region-tip"] strong').text()).not.toContain('你的')
     // Another town says how far it is from yours, in the map's own unit (cells), never kilometres.
     expect(wrapper.get('[data-testid="town-region-distance"]').text()).toMatch(/^与你相距 [\d.]+ 格$/)
+    wrapper.unmount()
+  })
+
+  it("keeps a troubled town's signal inside the frame and clear of every name", () => {
+    const region = {
+      enabled: true, size: 48, relations: [], news: [],
+      towns: [
+        { id: 'mine', name: '石原屯', tier: 0, condition: 'thriving', x: 20, y: 30, size: 1, mine: true },
+        { id: 'top', name: '碧川屯', tier: 0, condition: 'famine', x: 24, y: 0, size: 1, mine: false },
+        { id: 'east', name: '桑湖屯', tier: 0, condition: 'hungry', x: 47, y: 20, size: 1, mine: false },
+      ],
+      links: [['mine', 'top'], ['mine', 'east']],
+    }
+    const wrapper = render(region)
+    // The board is 480px for 48 cells in the test (10px a cell).
+    const crit = wrapper.get('.ag-map-signal[data-tone="crit"] rect')
+    const critBox = { x: Number(crit.attributes('x')) * 10, y: Number(crit.attributes('y')) * 10, w: 12, h: 12 }
+    // The famine town sits on the top row: its crossed square drops below the seal rather than leave the frame.
+    expect(critBox.y).toBeGreaterThanOrEqual(0)
+    // The hungry town sits on the right rim: its triangle moves to the seal's left.
+    const numbers = [...wrapper.get('path.ag-map-signal[data-tone="warn"]').attributes('d')!.matchAll(/-?[\d.]+/g)].map((match) => Number(match[0]))
+    const xs = [numbers[0]!, numbers[2]!, numbers[4]!]
+    const ys = [numbers[1]!, numbers[3]!]
+    expect(Math.max(...xs)).toBeLessThanOrEqual(48)
+    const warnBox = { x: Math.min(...xs) * 10, y: Math.min(...ys) * 10, w: (Math.max(...xs) - Math.min(...xs)) * 10, h: (Math.max(...ys) - Math.min(...ys)) * 10 }
+    const at = (style: string, side: 'left' | 'top') => parseFloat(style.match(side === 'left' ? /left: ([\d.-]+)%/ : /top: ([\d.-]+)%/)![1]!)
+    const names = wrapper.findAll('.ag-region-label').map((node) => labelBox({ text: node.text(), place: node.attributes('data-place') as LabelPlace, left: at(node.attributes('style')!, 'left'), top: at(node.attributes('style')!, 'top') }, 480))
+    expect(names).toHaveLength(3)
+    for (const name of names) {
+      expect(boxesOverlap(name, critBox)).toBe(false)
+      expect(boxesOverlap(name, warnBox)).toBe(false)
+    }
+    wrapper.unmount()
+  })
+
+  it("prints a chosen town's link lengths without stacking one on another", async () => {
+    // Three neighbours almost in line east of the chosen town: their links' middles crowd one spot.
+    const region = {
+      enabled: true, size: 48, relations: [], news: [],
+      towns: [
+        { id: 'mine', name: '石原屯', tier: 0, condition: 'thriving', x: 6, y: 24, size: 1, mine: true },
+        { id: 'a', name: '碧川屯', tier: 0, condition: 'thriving', x: 30, y: 21, size: 1, mine: false },
+        { id: 'b', name: '桑湖屯', tier: 0, condition: 'thriving', x: 31, y: 25, size: 1, mine: false },
+        { id: 'c', name: '银山屯', tier: 0, condition: 'thriving', x: 30, y: 29, size: 1, mine: false },
+      ],
+      links: [['mine', 'a'], ['mine', 'b'], ['mine', 'c']],
+    }
+    const wrapper = render(region)
+    await wrapper.get('[data-testid="town-region-mine"]').trigger('click')
+    const lengths = wrapper.findAll('.ag-map-distance').map((node) => {
+      const style = node.attributes('style')!
+      const left = parseFloat(style.match(/left: ([\d.-]+)%/)![1]!) * 4.8
+      const top = parseFloat(style.match(/top: ([\d.-]+)%/)![1]!) * 4.8
+      const w = labelWidth(node.text())
+      return { x: left - w / 2, y: top - 9.5, w, h: 19 }
+    })
+    expect(lengths.length).toBeGreaterThan(0)
+    for (let i = 0; i < lengths.length; i++) for (let j = i + 1; j < lengths.length; j++) expect(boxesOverlap(lengths[i]!, lengths[j]!)).toBe(false)
     wrapper.unmount()
   })
 

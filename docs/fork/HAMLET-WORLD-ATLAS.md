@@ -42,8 +42,13 @@ grid rather than claimed as a national standard:
 - **Scale in the map's own unit.** One grid square is 6 cells. Cells are never converted to kilometres.
 - **Settlement signs by tier** (聚落 open square, 村庄 filled, 城镇 square in square, 城市 filled with an open centre);
   the customer's own town keeps the solid seal and neighbours the outlined seal (DESIGN.md, Usage Town identity). A
-  troubled town carries its signal glyph (▲ hungry; crossed square for famine or ruin); a ruined or abandoned town's
-  sign fades and breaks into dashes.
+  troubled town carries its signal glyph (▲ hungry; crossed square for famine or ruin) off its seal's top-right corner,
+  dropping below the seal on the top row and moving left on the right rim so the frame never cuts it; a ruined or
+  abandoned town's sign fades and breaks into dashes.
+- **Names never cover a mark.** A name takes the first side of its seal (below, above, right, left) clear of every
+  seal, signal and name; at the frame it slides along the edge rather than vanish. The customer's own name always
+  shows, on the side that covers least. A chosen town's link lengths sit at the link's middle or a little along it,
+  never on a name, a seal or another length; a short link's length is left to the readout.
 - **Lines are relationships, not roads.** A line joins towns whose officials deal with each other (the server's three
   nearest neighbours). Dashed: strained; doubled: twinned. Arrowheads show the latest dealings from giver to receiver.
 - **Level of detail.** 1×: names for the customer's town, its neighbours and a chosen town; 1.5×: every town that has
@@ -105,7 +110,9 @@ policy) entered; there is no browsing of other towns' inventories. Knowledge is 
   ×1.6 and ×1.5 again on high ground) are **demonstration values**, not a balance.
 - Isochrones (time bands from a town) follow the travel-time map idea of Galton's 1881 isochronic passage chart
   ([Princeton catalogue](https://maps.princeton.edu/catalog/princeton-v979v558z)), drawn here as four bands
-  (8/16/32/64 h) in the first series ink.
+  (8/16/32/64 h) in the first series ink, each closed by a 1px contour where two reachable cells fall in different bands
+  (a coast is not a time, so none is drawn against water). The times are printed on their contours along one ray from
+  the town, on alternate sides of it, clear of towns and names; a time with no room on that ray comes from the next.
 - **Shipments** extend PR 65's transfers rather than replacing them: dispatch reserves goods in the sender's custody
   (escrow), the outbox carries `eta`, `routeCells`, `model`, and checkpoints; arrival credits the receiver through the
   same idempotent receipt. A closed route (downpour at a ford, snow on a pass) holds the shipment at its checkpoint; after
