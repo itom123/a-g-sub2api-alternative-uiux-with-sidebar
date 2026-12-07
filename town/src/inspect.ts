@@ -4,8 +4,10 @@
  * numbers and ids only; AG's page words them in its own language and period (队部, 社员, 口粮, 出工),
  * never Inkline's game words. Reading changes nothing: the town stays watch-only.
  *
- * Original AG design. Sectors follow the usual three: farming, forestry, fishing and mining first;
- * making and building second; stores, services and the town's own offices third.
+ * Original AG design. Sectors follow the usual three: farming, forestry, herding and fishing (农林牧渔);
+ * mining, making and building (工矿制造); supply, stores, services and the town's own offices (供销与公共
+ * 服务). Mining is industry, though it starts a chain. "Primary, secondary, tertiary" is the analysts'
+ * classification (China's statistics adopted it in 1985), so the page names them in the period's words.
  */
 import { CONDITION_MAX, goodIds, home, kinds, RISK_MAX, type GoodId, type KindId, type Need, type ServiceId, type Tier } from "../inkline/src/game/content/index.ts"
 import { statuses, type Status } from "../inkline/src/game/schema.ts"
@@ -14,8 +16,8 @@ export type Sector = 1 | 2 | 3
 
 /** Each kind's sector. */
 export const sectorOf: Readonly<Record<KindId, Sector>> = {
-  lumberjack: 1, forester: 1, quarry: 1, mine: 1, fishery: 1, farm: 1, sheep: 1,
-  smokehouse: 2, sawmill: 2, smithy: 2, mill: 2, bakery: 2, weaver: 2, carpenter: 2, builder: 2,
+  lumberjack: 1, forester: 1, fishery: 1, farm: 1, sheep: 1,
+  quarry: 2, mine: 2, smokehouse: 2, sawmill: 2, smithy: 2, mill: 2, bakery: 2, weaver: 2, carpenter: 2, builder: 2,
   townhall: 3, warehouse: 3, granary: 3, market: 3, chapel: 3, firewatch: 3, healer: 3, hospital: 3, watchhouse: 3
 }
 

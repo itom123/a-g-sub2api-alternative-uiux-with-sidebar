@@ -40623,11 +40623,11 @@ var wX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 }, EX = {
 	lumberjack: 1,
 	forester: 1,
-	quarry: 1,
-	mine: 1,
 	fishery: 1,
 	farm: 1,
 	sheep: 1,
+	quarry: 2,
+	mine: 2,
 	smokehouse: 2,
 	sawmill: 2,
 	smithy: 2,

@@ -21,7 +21,7 @@ describe('TownInspector', () => {
   it('reads a workplace in the period’s words: its sector, hands at work, what it makes and holds, and its risks', () => {
     const wrapper = render(mill as unknown as TownInspection)
     expect(wrapper.get('[data-testid="town-inspector-title"]').text()).toBe('碾坊')
-    expect(wrapper.text()).toContain('第二产业 · 第 1 次扩建')
+    expect(wrapper.text()).toContain('工矿制造 · 第 1 次扩建')
     expect(wrapper.text()).toContain('等原料')
     expect(wrapper.get('[data-row="staff"]').text()).toContain('3/4 人')
     expect(wrapper.get('[data-row="makes"]').text()).toContain('2 小麦 → 1 面粉')
@@ -60,7 +60,7 @@ describe('TownInspector', () => {
     await ruin.get('[data-testid="town-inspector-close"]').trigger('click')
     expect(ruin.emitted('close')).toHaveLength(1)
     const en = render(mill as unknown as TownInspection, 'en')
-    expect(en.text()).toContain('Secondary · Extended 1×')
+    expect(en.text()).toContain('Mining and manufacturing · Extended 1×')
     expect(en.text()).toContain('2 wheat → 1 flour')
   })
 })

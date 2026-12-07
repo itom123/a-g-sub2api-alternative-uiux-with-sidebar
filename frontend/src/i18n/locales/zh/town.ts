@@ -167,7 +167,8 @@ export default {
     label: '查看所选',
     hint: '点按建筑或住宅，查看它的情况',
     close: '收起',
-    sectors: { 1: '第一产业', 2: '第二产业', 3: '第三产业' },
+    // The period's own words for the three sectors (the 1985 statistical 第一/二/三产业 would be anachronistic here).
+    sectors: { 1: '农林牧渔', 2: '工矿制造', 3: '供销与公共服务' },
     level: '第 {level} 次扩建',
     status: { building: '在建', idle: '待命', working: '正常生产', starved: '等原料', blocked: '产品积压', unstaffed: '缺劳力', unconnected: '不通路', paused: '停工' },
     staff: '出工',
@@ -218,7 +219,7 @@ export default {
     homes: '{homes} 户',
     labour: '劳力',
     labourValue: '出工 {employed} / 用工 {jobs}',
-    sectors: '三产',
+    sectors: '各行各业',
     works: '生产情况',
     sites: '在建 {count}',
     needs: '生活供应',

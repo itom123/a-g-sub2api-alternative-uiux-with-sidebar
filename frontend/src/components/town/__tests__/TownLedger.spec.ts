@@ -26,7 +26,9 @@ describe('TownLedger', () => {
     expect(wrapper.get('[data-row="spirit"]').text()).toContain('平稳')
     expect(wrapper.get('[data-row="larder"]').text()).toContain('存粮 60 份')
     expect(wrapper.get('[data-row="larder"]').text()).toContain('霉坏 4 份')
-    expect(wrapper.get('[data-row="sectors"]').text()).toContain('第一产业 17')
+    expect(wrapper.get('[data-row="sectors"]').text()).toContain('农林牧渔 17')
+    // Never the 1985 statistical terms in the town's own words.
+    expect(wrapper.text()).not.toMatch(/第[一二三]产业/)
     expect(wrapper.get('[data-row="works"]').text()).toContain('等原料 6')
     expect(wrapper.get('[data-row="works"]').text()).toContain('在建 2')
     expect(wrapper.get('[data-row="works"]').text()).not.toContain('缺劳力', 'states with none are left out')
