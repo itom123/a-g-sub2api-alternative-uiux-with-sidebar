@@ -26,8 +26,10 @@ import { makeTree, makeRock, makeField, hash } from "./assets/land.ts"
 import { ModelHandle } from "./pool.ts"
 import { buildingAsset, buildingHeight, buildingTop, homeAsset, homeKey, doorKey, noDoors, quantizeBuild, plateAsset, scaffoldAsset, treeVariant } from "./models.ts"
 import type { GameScene, SceneNode } from "./scene.ts"
-import { townHints, seasonHint } from "./assets/period.ts"
+import { townHints, seasonHint, treeHints } from "./assets/period.ts"
 import { renewalHomeHeight, renewalSmokeOrigin } from "./assets/renewal.ts"
+import { crewAsset, crewOf } from "./assets/commune-life.ts" // AG change: people at work in the yards
+import { palette as tones, mix } from "./assets/primitives.ts" // AG change: the period's jackets
 
 /** Winter's cold light complements the roof snow shader. */
 const FROST = 0xe4ecf6
@@ -94,12 +96,16 @@ export class BuildingView extends WorldView {
   private upgradeMarker: ModelHandle
   private motion: ModelHandle
   private scaffold: ModelHandle
+  /** AG change: its crew at work in the yard, while it works. */
+  private crew: ModelHandle
   private smoke: SmokePlume | null = null
   private effectLayout = ""
   private wave = 0
   private opening = 0
   private beat = -1
   private pulse = 0
+  /** AG change: which of its kind's families and details it is, from its plot. */
+  private variant = 0.5
   constructor(kindId: KindId, stage: GameScene, entity: number) {
     super(stage, entity)
     this.kindId = kindId
@@ -108,6 +114,7 @@ export class BuildingView extends WorldView {
     this.marker = this.model()
     this.motion = this.model()
     this.scaffold = this.model()
+    this.crew = this.model(false)
     this.marker.use("problem-marker", makeMarker)
     this.marker.root.visible = false
     this.upgradeMarker = this.model()
@@ -120,6 +127,7 @@ export class BuildingView extends WorldView {
     const size = kinds[this.kindId].size
     this.anchor.x = x + size / 2
     this.anchor.y = y + size / 2
+    this.variant = Math.round(hash(x * 3 + 1, y * 7 + 2) * 8) / 8
     this.group.position.set(...vertex3([this.anchor.x, this.anchor.y, 0]))
   }
   update(look: BuildingLook, dt: number, emphasis: Emphasis) {
@@ -135,20 +143,21 @@ export class BuildingView extends WorldView {
     // An upgraded building is drawn as its upgrade: a market hall or a church its own model, turned to face the
     // road; anything else its own model with what the upgrade adds (see `upgrade-dress.ts`).
     const level = build >= 1 ? look.level ?? 0 : 0, upgraded = level > 0
-    this.body.use(`building/${this.kindId}/${level + 1}/${build}/${share}/${doorKey(doors)}/${upgraded ? 0 : open}/${townHints.development}/${townHints.waterworks}/${townHints.power}/${townHints.industry}`, () =>
-      buildingAsset(this.kindId, build, share, doors, open, {}, level)
+    const variant = this.variant
+    this.body.use(`building/${this.kindId}/${level + 1}/${build}/${share}/${doorKey(doors)}/${variant}/${townHints.development}/${townHints.city}/${townHints.waterworks}/${townHints.power}/${townHints.industry}`, () =>
+      buildingAsset(this.kindId, build, share, doors, open, {}, level, variant)
     )
     // While an upgrade is under way, scaffolding stands inside its plot, rising with what has been brought.
     const works = look.works ?? null
     this.scaffold.root.visible = works !== null && build >= 1
     if (works !== null && build >= 1) {
-      const step = Math.round(works * 24) / 24, height = buildingHeight(this.kindId, level)
+      const step = Math.round(works * 24) / 24, height = buildingHeight(this.kindId, level, this.variant)
       this.scaffold.use(`scaffold/${kind.size}/${height}/${step}`, () => scaffoldAsset(kind.size, height, step))
     }
     this.plate.use(`plate/${kind.size}/${build}`, () => plateAsset(kind.size, build))
     this.body.root.scale.set(1 + this.pulse * 0.04, 1 - this.pulse * 0.06, 1 + this.pulse * 0.04)
-    const dimensions = buildingDimensions(this.kindId), H = buildingHeight(this.kindId, level)
-    const top = buildingTop(this.kindId, level)
+    const dimensions = buildingDimensions(this.kindId), H = buildingHeight(this.kindId, level, this.variant)
+    const top = buildingTop(this.kindId, level, this.variant)
     this.marker.root.position.set(0, (top + 8) / Math.cos(Math.PI / 6), 0)
     const signed = !!look.burning || (look.alert !== null && look.alert !== undefined)
     this.marker.root.visible = look.problem && look.build >= 1 && !signed
@@ -197,6 +206,13 @@ export class BuildingView extends WorldView {
     }
     if (smoking) this.smoke!.group.position.set(...vertex3(origin!))
     this.smoke?.update((this.stage.animationTime ?? performance.now()/1000),Number(smoking))
+    // AG change: its crew at their tasks, a beat a little over a second, on the viewer's pausable clock.
+    const crewing = look.working && build >= 1 && !look.burning && crewOf(this.kindId).length > 0
+    this.crew.root.visible = crewing
+    if (crewing) {
+      const beat = Math.floor((this.stage.animationTime ?? performance.now() / 1000) * 1.4 + (this.entity % 7) * 0.31) % 2, id = this.kindId
+      this.crew.use(`crew/${id}/${beat}/${townHints.development}`, () => crewAsset(id, kinds[id].half * U, beat))
+    }
     this.viewTint = look.tint ?? null
     this.emphasis(emphasis)
   }
@@ -230,11 +246,13 @@ export class HouseView extends WorldView {
     const build = quantizeBuild(look.build),
       share = look.site === null ? null : Math.round(look.site * 3) / 3,
       doors = { ...noDoors, ...look.doors }
-    this.body.use(`home/${look.tier}/${homeKey(this.n)}/${build}/${share}/${doorKey(doors)}/${townHints.development}`, () =>
-      homeAsset(look.tier, this.n, build, share, doors)
+    // AG change: a home's family and details come from its plot, in twelve steps so neighbours share models.
+    const n = Math.floor(this.n * 12) / 12 + 0.04
+    this.body.use(`home/${look.tier}/${n}/${build}/${share}/${doorKey(doors)}/${townHints.development}/${townHints.city}`, () =>
+      homeAsset(look.tier, n, build, share, doors)
     )
     this.plate.use(`plate/1/${build}`, () => plateAsset(1, build))
-    const state=structureState(look,this.stage.frost), H=renewalHomeHeight(look.tier)
+    const state=structureState(look,this.stage.frost), H=renewalHomeHeight(look.tier,Math.floor(this.n*12)/12+0.04)
     this.body.effects=build>=1?state:surfaceState()
     this.body.effectBounds = [(home.half + (look.tier >= 2 ? 1 : 0)) * U * 32 * Math.SQRT2, H / Math.cos(Math.PI / 6), this.n, 1]
     // Recreate emitters only if an actual architectural upgrade changes the roof.
@@ -286,6 +304,8 @@ export class TreeView extends WorldView {
     this.group.position.set(...vertex3([this.anchor.x, this.anchor.y, 0]))
   }
   update(growth: number, emphasis: Emphasis) {
+    // AG change: cleared for a planned work (see AG's policy.ts).
+    this.group.visible = !treeHints.cleared(Math.floor(this.anchor.x), Math.floor(this.anchor.y))
     const stage = growth >= GROWN.tree ? 1 : growth >= GROWN.tree / 2 ? 0.6 : 0.3,
       v = this.variant
     this.body.use(`tree/${v.id}/${stage}/${seasonHint.month}`, () => makeTree(v.type, stage, "tree", { ...v.seed, segments: 32 }))
@@ -306,7 +326,8 @@ export class RockView extends WorldView {
   }
   /** `w` × `h`: the cells of the outcrop this rock draws (see `rock-blocks.ts`); 0, drawn by a neighbour. */
   update(ore: boolean, amount: number, w = 1, h = 1) {
-    this.group.visible = w > 0
+    // AG change: cleared for a planned work (see AG's policy.ts).
+    this.group.visible = w > 0 && !treeHints.cleared(this.cell.x, this.cell.y)
     if (w === 0) return
     this.anchor.x = this.cell.x + w / 2
     this.anchor.y = this.cell.y + h / 2
@@ -365,27 +386,15 @@ export class WalkerView extends WorldView {
       canonicalCart = this.cart ? { ...this.cart, wood: { top: 0xff0004, left: 0xff0005, right: 0xff0006 } } : null
     if (this.currentDress !== dress) {
       this.currentDress = dress
-      this.body.colors = new Map([[0xff0001, dress.coat], [0xff0002, dress.trim], [0xff0003, dress.skin],
+      // AG change: the period's jackets: work blue, army green, grey and indigo, chosen from the figure's own coat.
+      const coats = [tones.workBlue, tones.workBlue, mix(tones.paddy, tones.ink, 0.45), mix(tones.tileShade, tones.lime, 0.3), mix(tones.workBlue, tones.ink, 0.35), mix(tones.workBlue, tones.lime, 0.35)]
+      this.body.colors = new Map([[0xff0001, load.kind === "service" ? dress.coat : coats[(dress.coat >> 4) % coats.length]!], [0xff0002, dress.trim], [0xff0003, dress.skin],
         [0xff0004, this.cart?.wood.top ?? 0], [0xff0005, this.cart?.wood.left ?? 0], [0xff0006, this.cart?.wood.right ?? 0]])
     }
     const visualLoad = load.kind === "cart" ? { ...load, count: load.count >= 4 ? 4 : load.count >= 2 ? 2 : load.count > 0 ? 1 : 0 } : load
     const key = JSON.stringify([canonicalDress, canonicalCart, phase, visualLoad])
-    this.body.use("walker/" + key, () => {
-      const asset = makePerson("walker", "Walker", canonicalDress, visualLoad, canonicalCart, phase)
-      const shadow = new Drawing("shadow", "Shadow", "")
-      shadow.face(
-        Array.from({ length: 24 }, (_, i): Vertex => {
-          const t = (i / 24) * Math.PI * 2,
-            sx = Math.cos(t) * 2.8,
-            sy = Math.sin(t)
-          return [sx / 64 + sy / 32, -sx / 64 + sy / 32, -0.02]
-        }),
-        0xe3e6de,
-        0
-      )
-      asset.faces.push(...shadow.asset.faces)
-      return asset
-    })
+    // AG change: the walker (and its cart, tractor or truck) draws its own pixel-art shadow; the key follows the town's development, which changes its vehicle.
+    this.body.use("walker/" + key + "/" + townHints.development + "/" + townHints.city, () => makePerson("walker", "Walker", canonicalDress, visualLoad, canonicalCart, phase))
     this.group.position.set(...vertex3([x, y, 0]))
     if (dir.x || dir.y) this.group.rotation.y = Math.atan2(-dir.y, dir.x)
     this.body.alpha = this.alpha

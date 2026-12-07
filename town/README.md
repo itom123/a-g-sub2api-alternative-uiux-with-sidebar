@@ -34,7 +34,13 @@ node scripts/journey.ts 4242                # a customer's journey (growth, a ye
 - `src/rules.ts`: fed and collapse rule patches (no fire, sickness or theft of the town's own making,
   fires lit by the weather spread gently, the day's weather patches, ranks set by AG).
 - `src/cli.ts`: the engine as a command for the Go service (`advance`, `describe`, `name`).
-- `src/viewer.ts`: the browser viewer (`mountTown`, with `theme: "dark"` and `darkPalette`).
+- `src/viewer.ts`: the browser viewer (`mountTown`, with `theme: "dark"` and `darkPalette`): the town as
+  2:1 pixel art, the policy line's works on open land, pixel weather, AG's glitch on a saved change.
+- `src/policy.ts`: a town's 大方针 from its founding official's temperament, and the works it plans as
+  development is earned (all three sectors). `src/reveal.ts`: the saved-change glitch.
+- Renderer (inside `inkline/`, AG's files): `pixel-art.ts` and `pixel-style.ts` (the pixel pass and the
+  material surfaces), `assets/commune*.ts` (architecture families, people, vehicles, crews, land),
+  `assets/landmarks.ts` (planned works). References: `../docs/fork/HAMLET-TOWN-ARCHITECTURE-REFERENCES.md`.
 
 Bump `ENGINE_VERSION` in `src/cli.ts` whenever the same input could give a different town.
 Node 22.18 or later runs the TypeScript directly (tests, scripts); the built engine runs on any

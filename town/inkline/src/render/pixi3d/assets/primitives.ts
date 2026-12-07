@@ -9,6 +9,8 @@ export interface Face {
   opacity?: number
   points: ReadonlyArray<Vertex>
   color: number
+  /** AG change: the pixel-art surface it is drawn with (see `PATTERN` in `pixel-style.ts`); none by default. */
+  pattern?: number
   contour?: number
   contourWidth?: number
 }
@@ -50,19 +52,26 @@ export interface InkAsset {
 // AG change: the ground and the water join the shared palette (land, landFrost, sea, seaFrost), so a host can recolour them before a scene is made.
 // AG change: so do the ground's other greys (the land's grid lines and frost flecks, roads and paving, kerbs and setts, road markings, lakes)
 // and the masonry of a collapsed building's ruin (its base, walls and their shaded sides).
+// AG change (pixel art, 7 December 2026): the day palette, in AG's Showa colours (the 1960s teal, coral,
+// orange and plum of ag-system.css, with the period's cream, mustard and sage): sage grass, sand lanes, teal
+// water, slate tile (青瓦), cream render, coral-red tile and brick; the 1970s mustard for grain and thatch.
 export const palette = {
-  ink: 0x3d4943, plate: 0xf5f6f2, roof: 0xf7f8f4, left: 0xe9ebe5, right: 0xdde0d9, glass: 0xdfe7ea, land: 0xf0f2ec, landFrost: 0xf7f9fb, sea: 0xe2e9e6, seaFrost: 0xe6edf1,
-  landLine: 0xe0e3db, frostFleck: 0xc9d6e4, road: 0xe6e8e2, roadWorn: 0xe2e4dd, stone: 0xd8dbd4, stoneWorn: 0xd3d6cf,
-  sett: 0xe7e9e2, settDark: 0xdce0d8, kerb: 0xe0e4dc, kerbLeft: 0xc6ccc3, kerbRight: 0xbfc6bc, kerbLine: 0xa0aaa0, marking: 0xb4b9b1,
-  water: 0xe2ebe8, waterDeep: 0xdee8e5, ruinBase: 0xe9e6dd, ruin: 0xe2ddd0, ruinShade: 0xc4bfb2,
-  // AG change: the period look's materials (see period.ts): grey tile and brick (with the grey of a
-  // flat cement top), lime, earth, the two accents, lacquer for doors, and the land's soil, crops
-  // and trees. The window above is the period's pale glass.
-  tile: 0x7d8284, tileShade: 0x62676a, brick: 0xc9cbc6, brickShade: 0xa7aaa5, brickTop: 0xd9dbd6,
-  lime: 0xf7f5ef, limeShade: 0xdcd8cd, adobe: 0xdec597, adobeShade: 0xc4a775,
-  doorGreen: 0x5e7c59, workBlue: 0x4a6a8c, lacquer: 0xa3412e,
-  soil: 0xe6dcc4, paddy: 0xd3e4c8, wheat: 0xefdfa6,
-  poplar: 0x86a273, willow: 0x9fb582, bamboo: 0x7a9a5e, pine: 0x6f8c6a
+  ink: 0x2b2a33, plate: 0xd8c9a3, roof: 0xe6dcc0, left: 0xf2e8cf, right: 0xdccfae, glass: 0x9fd3d2, land: 0xa8c47f, landFrost: 0xe4ece9, sea: 0x8fc4c7, seaFrost: 0xbcd3d6,
+  landLine: 0xa2bf79, frostFleck: 0xffffff, road: 0xdcc191, roadWorn: 0xd0b482, stone: 0xc9c0ab, stoneWorn: 0xbfb6a1,
+  sett: 0xd2c9b4, settDark: 0xb9b09b, kerb: 0xc4bba6, kerbLeft: 0xada490, kerbRight: 0x9a927f, kerbLine: 0x7a7365, marking: 0xf2e8cf,
+  water: 0x4fa3a5, waterDeep: 0x3e8f94, ruinBase: 0xc2ae8a, ruin: 0xab9877, ruinShade: 0x8d7d62,
+  // AG change: the period's materials (see commune.ts): slate tile and grey brick (with a cement top), cream
+  // render, mustard earth, teal doors, navy work jackets, coral red; the land's soil, crops and trees; coral
+  // tile and brick, timber, thatch, concrete and cream; the 1960s orange and plum as rare accents.
+  tile: 0x56707f, tileShade: 0x465c69, brick: 0xa7a8a3, brickShade: 0x878983, brickTop: 0xbdbcb4,
+  lime: 0xf2e8cf, limeShade: 0xdccfae, adobe: 0xd9b26f, adobeShade: 0xb99252,
+  doorGreen: 0x2a9d8f, workBlue: 0x2f5d7c, lacquer: 0xe84a5f,
+  soil: 0xae8459, paddy: 0x8ab661, wheat: 0xe9c46a,
+  poplar: 0x5e9a5a, willow: 0x9cc27a, bamboo: 0x6fae5a, pine: 0x3f7a5e,
+  redBrick: 0xbc4b51, redBrickShade: 0x983a40, redTile: 0xd9574f, redTileShade: 0xb3443d,
+  timber: 0x8c5a3c, timberShade: 0x6e452e, thatch: 0xd8b46a, thatchShade: 0xb8954f,
+  concrete: 0xcfc9bb, concreteShade: 0xaea898, cream: 0xf2e8cf, creamShade: 0xdacb9f,
+  orange: 0xf9a03f, plum: 0x6a4c93
 }
 export const mix = (a: number, b: number, t: number) =>
   [16, 8, 0].reduce((out, s) => out | (Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t) << s), 0)

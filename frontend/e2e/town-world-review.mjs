@@ -1,4 +1,4 @@
-/** Real viewer/CSP review with synthetic saves, separate from the page tests' stub viewer. */
+/** Real viewer/CSP review with synthetic saves, separate from the page tests' stub viewer: overview, close-up (crisp 2px pixel art), pause, export, lifecycle, weather. */
 import { chromium } from '@playwright/test'
 import { createServer } from 'node:http'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
@@ -89,6 +89,30 @@ try {
       window.viewer.setSpeed(0)
       return { mean:frames.reduce((a,b)=>a+b,0)/frames.length,p50:[...frames].sort((a,b)=>a-b)[15],p95:[...frames].sort((a,b)=>a-b)[28] }
     })
+    // Close-up: the street at nearly the closest zoom, where people, tools and loads are legible pixel art.
+    await page.evaluate(() => { const c = window.viewer.camera(); window.viewer.zoomBy((c.maxZoom * 0.85) / c.zoom) })
+    await page.waitForTimeout(250)
+    const close = await page.screenshot({ path: resolve(directory, `town-${points}-${theme}-${width}-close.png`) })
+    // Pixel art: the scene is drawn in texels of 2 CSS pixels, so aligned 2x2 blocks are one colour.
+    const pixelGrid = await page.evaluate(async (b64) => {
+      const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode()
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0)
+      const d = g.getImageData(0, 0, c.width, c.height).data
+      let seed = 12345, same = 0, total = 0
+      const rand = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+      for (let i = 0; i < 4000; i++) {
+        const x = 2 * Math.floor(rand() * (c.width / 2 - 1)), y = 2 * Math.floor(rand() * (c.height / 2 - 1))
+        const at = (xx, yy) => (yy * c.width + xx) * 4, a = at(x, y)
+        let ok = true
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) { const b = at(x + dx, y + dy); for (let k = 0; k < 3; k++) if (Math.abs(d[a + k] - d[b + k]) > 3) ok = false }
+        total++; if (ok) same++
+      }
+      return same / total
+    }, close.toString('base64'))
+    if (pixelGrid < 0.9) failures.push({width,theme,points,error:'close-up is not crisp pixel art',pixelGrid})
+    if (close.equals(first)) failures.push({width,theme,points,error:'close-up did not change the view'})
+    await page.evaluate(() => window.viewer.overview())
     if (!paused) failures.push({width,theme,points,error:'paused viewer changed pixels'})
     const diagnostics = await page.evaluate(() => {
       const stats=window.viewer?.stats?.(),canvas=document.querySelector('canvas')
@@ -97,7 +121,7 @@ try {
       return { stats, gpu:ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unavailable' }
     })
     if(errors.length && !failure) failures.push({width,theme,points,error:'viewer lifecycle emitted browser errors',errors})
-    results.push({ width,height,theme,points,file,errors,failure,paused,exported,frameMs,diagnostics,lifecycle })
+    results.push({ width,height,theme,points,file,errors,failure,paused,pixelGrid,exported,frameMs,diagnostics,lifecycle })
     await page.close()
     console.log(JSON.stringify(results.at(-1)))
   }

@@ -43,6 +43,16 @@ Changes inside this folder (each marked `AG change:` in the code):
     a well; benches become stone tables.
   - `assets/buildings.ts`: the farm's silo lime under tile, a threshing floor and haystacks.
   - `views.ts`: no flags or sails move.
+- Pixel art (7 December 2026): `src/render/pixi3d/pixel-art.ts` and `pixel-style.ts` are new (the depth-edged
+  pixel pass and material surfaces); `scene.ts` draws the view at a texel size of its own (`setPixelSize`),
+  without antialiasing, with a closest zoom a host sets (`maxZoom`) and a layer for planned works
+  (`setLandmarks`); `materials.ts` sizes faces by the view's own resolution and gives patterned faces their
+  surface; `primitives.ts` faces carry a `pattern`; `ink-mesh.ts` batches by it; `pool.ts` and
+  `assets/renderer.ts` draw no silhouette rods or hulls (the pass draws edges); `assets/commune.ts`,
+  `commune-kit.ts`, `commune-life.ts` and `landmarks.ts` are new and `assets/renewal.ts` dispatches to them;
+  `models.ts` draws lanes, water and grass with surfaces, no cell grid and no ink coast; `views.ts` picks
+  families by plot, gives workplaces their crews and walkers period jackets; `period.ts` `treeHints.cleared`
+  hides trees and stones under planned works; `structure-effects.ts` thins a fire risk's smoke.
 - `src/game/content/kinds/kind.ts`: `upgradeAt` stops at the second upgrade (upstream returned the
   second again for a third level, which a save cannot hold; big towns and cities crashed).
 

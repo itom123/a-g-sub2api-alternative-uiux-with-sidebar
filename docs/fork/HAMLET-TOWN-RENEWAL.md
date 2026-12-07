@@ -107,3 +107,55 @@ collapse the spend canvas after its container had returned to full width. A narr
 guard re-reads the live container on the next frame; unchanged and newly strengthened browser checks
 cover it. This release prerequisite does not implement the separately queued site-wide Y-axis-label
 repair, which remains a follow-up after Town's verified live boundary.
+
+
+## Pixel-art redesign, policy lines and planned works (7 December 2026)
+
+Owner steering, the same day: the ASCII treatment was too sloppy and is given up; redesign the
+architecture and the drawing style (cozy pixel art was chosen, then pointed at the look of
+Metropolis 1998: 2:1 isometric pixel art, fine pixels, one sun with cast shadows, edges from light and
+shade rather than black ink, dense small detail); start from a couple of hundred references to real
+period buildings so towns stop looking uniform; have primary, secondary and tertiary industry,
+including big factories and mines; give each town a random policy line (大方针) from its official's
+temperament that shapes its planning; redraw the people with correct proportions; keep the Showa
+colours. Earlier owner rules still hold: no stars, flags, slogans or wall writing; halls are 队部 /
+大队部 / 镇委 / 市委.
+
+- Drawing: the scene renders at 2 CSS pixels a texel and a last pass (`pixel-art.ts`) shows each texel
+  crisp and darkens one pixel where an object stands before what is behind it (a depth step, never a
+  plane), in the object's own colour. Faces are lit by one sun in bands and cast shadows; materials
+  carry pixel surfaces (`pixel-style.ts`: tile courses, brick bond, render, rammed earth, timber,
+  thatch, grass, lanes, water) that fade where they would be finer than three texels.
+- Architecture: `assets/commune.ts` draws every kind and home in families after the references
+  (`HAMLET-TOWN-ARCHITECTURE-REFERENCES.md`: about 230 dated sites from the State Council's 7th and
+  8th batches and China's 20th-century heritage lists, with typology features). Families are chosen
+  by plot, so neighbours differ, and homes are rebuilt to higher tiers as development is earned
+  (dugouts and earth cottages, arched kiln rows, grey-brick courtyard houses, white red-tile rows,
+  Soviet-style blocks, corridor blocks, late slab blocks). Civic fronts carry clocks, not emblems.
+- People and traffic (`assets/commune-life.ts`): villagers about 1.7 m against 3 m storeys, with caps,
+  straw hats, headscarves and braids, hands and tools; carriers' handcarts and barrows become walking
+  tractors and then trucks as the town develops; every workplace has a crew at work (hoeing,
+  hammering, sawing, quarrying, fishing, herding, laying bricks, reading the paper) in two beats on the
+  viewer's pausable clock.
+- Policy line (`town/src/policy.ts`): drawn once per town from its seed through the founding
+  official's temperament (实干 → 工业学大庆, 稳当 → 以粮为纲, 精明 → 搞活流通, 老好人 → 改善民生, 急性子 → 以钢为纲,
+  好面子 → 城市建设, 马大哈 → 多种经营, 抠门 → 农业学大寨). Its plan leads with its own sector and turns
+  through the other two, so every town has all three sectors by its third work. Works (open-pit and
+  coal mines, oil fields, orchards, fish ponds, terraces, forest farms, tea gardens; steel, power,
+  fertiliser, cement and textile works, furnaces, tractor stations, reservoirs, aqueducts; railway
+  stations, department stores, exhibition halls, stadiums, cinemas, schools, canteens) are placed by
+  the viewer on free land nearest the town, clearing trees and stones, one in a hamlet and more and
+  grander as development and industry are earned. `viewer.policy()` names the line and its works for
+  a page that wants to show them.
+- Not changed: the engine's own buildings and planner, points, tiers, upkeep, saves, ledger and
+  migration 903. The policy line plans the land around the engine's town in the viewer; making the
+  engine's own build order follow it would be an engine change (new version, parity and save review)
+  and is left for a separate decision.
+- Weather is drawn in pixel art on the town's texel grid. AG's glitch remains only for a saved change.
+
+Acceptance run on the real viewer under strict CSP (`frontend/e2e/town-world-review.mjs`, now with a
+close-up per case that must be at least 90% crisp 2×2 texels): 16 cases on WebGPU and 16 on WebGL
+(phone and desktop, light and dark, 26 / 260 / 2,600 / 26,000 points) pass with no browser errors,
+pixel-stable pause, export, saved-world and weather updates. Close-ups measured 100% crisp texels.
+The 26,000-point town averaged about 17 ms/frame on WebGPU and 37 ms on WebGL on the RTX 4070 desktop
+(local measurements, not phone guarantees; WebGL is slower than before the redesign).

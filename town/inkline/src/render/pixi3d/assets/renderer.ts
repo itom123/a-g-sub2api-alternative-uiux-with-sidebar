@@ -36,7 +36,8 @@ export function buildAsset(asset: InkAsset, options: InkMeshOptions & { surfaceE
   const group = new Container3D({ label: asset.id })
   const effects = asset.effects && options.surfaceEffects !== false ? asset.effects : null
   const surfaces: Array<FlatMaterial> = []
-  const parts = inkMesh(asset, options).map((part) => {
+  // AG change: no hulls; the pixel art's outlines come from depth.
+  const parts = inkMesh(asset, options).filter((part) => part.role !== "hull").map((part) => {
     const material = partMaterial(part, effects !== null)
     if (effects && part.role === "fill") {
       setSurface(material, effects.state, [effects.half * floorScale, effects.height / Math.cos(Math.PI / 6), 0.31, 1], 0)

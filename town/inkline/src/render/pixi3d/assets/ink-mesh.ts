@@ -28,6 +28,8 @@ export interface InkPart {
   readonly mesh: MeshData
   /** For `line` and `edge`: the ribbon's width in world units. */
   readonly width: number
+  /** AG change: for `fill`, its pixel-art surface (0 for none). */
+  readonly pattern?: number
 }
 export interface InkMeshOptions {
   /** Faces merged by colour (the live town), or one part a face. */
@@ -82,14 +84,15 @@ const strokeKey = (s: { width: number; color: number; opacity: number }) => `${s
 export function inkMesh(asset: InkAsset, options: InkMeshOptions = {}): Array<InkPart> {
   const parts: Array<InkPart> = []
   if (options.batchFaces) {
-    const batches = new Map<string, { color: number; opacity: number; meshes: Array<MeshData> }>()
+    // AG change: faces of one colour but different pixel-art surfaces are drawn apart.
+    const batches = new Map<string, { color: number; opacity: number; pattern: number; meshes: Array<MeshData> }>()
     for (const face of asset.faces) {
-      const key = `${face.color}/${face.opacity ?? 1}`, batch = batches.get(key) ?? { color: face.color, opacity: face.opacity ?? 1, meshes: [] }
+      const key = `${face.color}/${face.opacity ?? 1}/${face.pattern ?? 0}`, batch = batches.get(key) ?? { color: face.color, opacity: face.opacity ?? 1, pattern: face.pattern ?? 0, meshes: [] }
       batch.meshes.push(polygon(face.points.map(vertex3)))
       batches.set(key, batch)
     }
-    for (const { color, opacity, meshes } of batches.values()) parts.push({ role: "fill", color, opacity, mesh: merge(meshes), width: 0 })
-  } else for (const face of asset.faces) parts.push({ role: "fill", color: face.color, opacity: face.opacity ?? 1, mesh: polygon(face.points.map(vertex3)), width: 0 })
+    for (const { color, opacity, pattern, meshes } of batches.values()) parts.push({ role: "fill", color, opacity, mesh: merge(meshes), width: 0, pattern })
+  } else for (const face of asset.faces) parts.push({ role: "fill", color: face.color, opacity: face.opacity ?? 1, mesh: polygon(face.points.map(vertex3)), width: 0, pattern: face.pattern ?? 0 })
 
   const curves = new Map<string, { meshes: Array<MeshData>; color: number; opacity: number }>()
   const lines = new Map<string, { positions: Array<number>; width: number; color: number; opacity: number }>()

@@ -10,7 +10,7 @@ import "pixi.js/unsafe-eval"
 import { uniformParsers } from "pixi.js"
 import { uboParserFunctions, uniformParserFunctions } from "./noeval-tables.ts"
 import { FixedLoop, Result } from "@typeonce/ritmo"
-import { asciiWorld } from "./ascii.ts"
+import { revealGlitch } from "./reveal.ts"
 
 import type { BuildingView, FieldView, HouseView, RockView, RuinView, TreeView, WalkerView } from "../inkline/src/render/pixi3d/views.ts"
 import { step } from "../inkline/src/game/content/index.ts"
@@ -29,6 +29,9 @@ import { project } from "../inkline/src/view/schedule.ts"
 import { Clock, Interaction, Outbox, Shown, Words } from "../inkline/src/view/services.ts"
 import { load as loadWords, type Locale, type Words as WordsValue } from "../inkline/src/i18n/index.ts"
 import { fedRules } from "./rules.ts"
+import { landmarks as works, plannedWorks, policyOf, type LandmarkKind, type PolicyId } from "./policy.ts"
+import { landmarksAsset, type Landmark } from "../inkline/src/render/pixi3d/assets/landmarks.ts"
+import { GRID } from "../inkline/src/game/world/iso.ts"
 import { weatherPatches } from "./weather.ts"
 
 /**
@@ -68,14 +71,22 @@ const defaultPalette = { ...modelPalette }
  * colours.
  */
 export const darkPalette = {
-  ink: 0xf5f5f2, land: 0x1f1f1f, landFrost: 0x23262a, sea: 0x000000, seaFrost: 0x05070a,
-  plate: 0x333333, right: 0x555555, left: 0x6e6e6e, roof: 0x8f887b, glass: 0xf0b95c,
-  // The period's materials at dusk, in the same order: walls and roofs lighter than the ground.
-  tile: 0x8f887b, tileShade: 0x757064, brick: 0x6e6e6e, brickShade: 0x555555, brickTop: 0x7c7c7c,
-  lime: 0x7c7a71, limeShade: 0x66645d, adobe: 0x7f6c49, adobeShade: 0x67583b,
-  doorGreen: 0x86a37f, workBlue: 0x84a2c4, lacquer: 0xc9654f,
-  soil: 0x34302a, paddy: 0x2b382a, wheat: 0x4b4431,
-  poplar: 0x5d7a51, willow: 0x6b8156, bamboo: 0x557046, pine: 0x4e6650
+  // The town at night, in the same Showa colours lit low: dark sage grass and sand lanes, a deep teal sea,
+  // walls and roofs in shadow, and every window warm with lamplight. Outlines stay dark, as night pixel art has them.
+  ink: 0x0b0d14, land: 0x2e4433, landFrost: 0x3a4a52, sea: 0x0e2228, seaFrost: 0x15262c,
+  plate: 0x433d32, right: 0x48423a, left: 0x5e574c, roof: 0x4a463e, glass: 0xffcf6b,
+  landLine: 0x2c4131, frostFleck: 0xc8d6e6, road: 0x544835, roadWorn: 0x4e4231, stone: 0x4d4b46, stoneWorn: 0x474540,
+  sett: 0x55524b, settDark: 0x44413c, kerb: 0x4c4944, kerbLeft: 0x3e3b37, kerbRight: 0x35322f, kerbLine: 0x1f1d1b, marking: 0x6f6a5e,
+  water: 0x17414a, waterDeep: 0x13373f, ruinBase: 0x4a4236, ruin: 0x433b30, ruinShade: 0x352e26,
+  tile: 0x2f4250, tileShade: 0x253541, brick: 0x57595a, brickShade: 0x454748, brickTop: 0x646565,
+  lime: 0x8f8a78, limeShade: 0x736e5e, adobe: 0x7e6744, adobeShade: 0x645134,
+  doorGreen: 0x1f6f66, workBlue: 0x2a4a63, lacquer: 0xb23b4b,
+  soil: 0x4d3c29, paddy: 0x405f36, wheat: 0x7f6b3a,
+  poplar: 0x2f5631, willow: 0x4a6a3e, bamboo: 0x3a5f34, pine: 0x22443a,
+  redBrick: 0x6f2f34, redBrickShade: 0x58262a, redTile: 0x7a3431, redTileShade: 0x622a27,
+  timber: 0x563b2a, timberShade: 0x43301f, thatch: 0x6f5c38, thatchShade: 0x594a2d,
+  concrete: 0x5e5b55, concreteShade: 0x4b4944, cream: 0x857d63, creamShade: 0x6b644f,
+  orange: 0xa86a2a, plum: 0x47345f
 } as const satisfies TownPalette
 
 type Tone = keyof typeof modelPalette
@@ -141,6 +152,71 @@ const waterHints = (file: SaveFile) => {
   townHints.industry = file.agDevelopment?.industry ?? 0
 }
 
+/**
+ * The town's policy line (`policy.ts`) and the works it has planned on open land for the development
+ * the customer's use has earned: each placed on free land (no building, home, road, field, park, tree,
+ * stone or water), as near the town's middle as it fits, the biggest first. Deterministic from the save.
+ */
+const planLand = (file: SaveFile) => {
+  const resources = (file.world as { resources?: Record<string, unknown> }).resources ?? {}
+  const seed = ((resources["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0) >>> 0
+  const mask = (resources["Town/Land"] as { mask?: string } | undefined)?.mask ?? ""
+  const policy = policyOf(seed)
+  const planned = plannedWorks(policy, townHints.development, townHints.industry)
+  // Hard: buildings, homes, roads, fields, parks, ruins and water. Soft: trees and stones, which a work clears.
+  const taken = new Uint8Array(GRID * GRID), soft = new Uint8Array(GRID * GRID), solid = new Uint8Array(GRID * GRID)
+  for (const e of file.world.entities) {
+    const tile = e.components["Town/Tile"] as { x: number; y: number; size?: number } | undefined
+    if (!tile) continue
+    const size = Math.max(1, tile.size ?? 1), built = e.components["Town/Building"] !== undefined || e.components["Town/House"] !== undefined
+    const clearable = e.components["Town/Tree"] !== undefined || e.components["Town/Rock"] !== undefined
+    for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
+      const x = tile.x + dx, y = tile.y + dy
+      if (x < 0 || y < 0 || x >= GRID || y >= GRID) continue
+      if (clearable) soft[y * GRID + x] = 1
+      else taken[y * GRID + x] = 1
+      if (built) solid[y * GRID + x] = 1
+    }
+  }
+  const outline = outlineOf(file)
+  const free = (x: number, y: number) => x >= 0 && y >= 0 && x < GRID && y < GRID && mask[y * GRID + x] === "1" && !taken[y * GRID + x]
+  const placed: Array<Landmark> = []
+  const cleared = new Set<number>()
+  const order = planned.map((p, i) => ({ ...p, i })).sort((a, b) => works[b.kind].size[0] * works[b.kind].size[1] - works[a.kind].size[0] * works[a.kind].size[1] || a.i - b.i)
+  for (const { kind, grand, i } of order) {
+    const [W, H] = works[kind].size
+    // Its full size if it fits, else a size smaller (never below two cells).
+    for (const [w, h] of [[W, H], [Math.max(2, W - 1), Math.max(1, H - 1)], [Math.max(2, W - 2), Math.max(1, H - 2)]] as const) {
+      let best: { x: number; y: number; score: number } | null = null
+      for (let y = 1; y + h < GRID - 1; y++)
+        for (let x = 1; x + w < GRID - 1; x++) {
+          let ok = true, trees = 0
+          for (let dy = -1; dy <= h && ok; dy++) for (let dx = -1; dx <= w && ok; dx++) {
+            const inside = dx >= 0 && dy >= 0 && dx < w && dy < h, k = (y + dy) * GRID + x + dx
+            if (inside ? !free(x + dx, y + dy) : solid[k] === 1) ok = false
+            else if (inside && soft[k]) trees++
+          }
+          if (!ok) continue
+          const jitter = ((Math.imul(seed ^ (x * 73856093) ^ (y * 19349663) ^ (i * 83492791), 2654435761) >>> 0) / 4294967296) * 3
+          const score = Math.hypot(x + w / 2 - outline.x, y + h / 2 - outline.y) + jitter + trees * 0.4
+          if (!best || score < best.score) best = { x, y, score }
+        }
+      if (!best) continue
+      for (let dy = -1; dy <= h; dy++) for (let dx = -1; dx <= w; dx++) {
+        const x = best.x + dx, y = best.y + dy
+        if (x < 0 || y < 0 || x >= GRID || y >= GRID) continue
+        taken[y * GRID + x] = 1
+        solid[y * GRID + x] = 1
+        if (dx >= 0 && dy >= 0 && dx < w && dy < h) cleared.add(y * GRID + x)
+      }
+      placed.push({ kind, x: best.x, y: best.y, w, h, grand: grand && w === W, variant: ((seed >>> 3) % 97) / 97 + i * 0.13 })
+      break
+    }
+  }
+  treeHints.cleared = (x, y) => cleared.has(y * GRID + x)
+  return { policy, placed }
+}
+
 /** The day's weather where the town lies, as AG's API gives it (`weather.today`). */
 export interface TownWeather {
   readonly month?: number
@@ -151,8 +227,8 @@ export interface TownWeather {
 
 /**
  * The weather over the town: a layer above the scene (it takes no pointer), drawn each frame.
- * Rain falls in fine strokes (a downpour, a gale and a typhoon harder, slanting with the wind),
- * snow drifts, frost and snow pale the view, cloud and a downpour grey it, heat warms it, and a
+ * Drawn in pixel art on the town's own texel grid: rain falls in slanting streaks (a downpour, a gale
+ * and a typhoon harder, slanting with the wind), gusts blow across, snow drifts in flakes, frost and snow pale the view, cloud and a downpour grey it, heat warms it, and a
  * drought gives it a dry haze. Under prefers-reduced-motion the layer holds still. Ink and veils
  * follow the theme.
  */
@@ -212,24 +288,25 @@ const weatherLayer = (mount: HTMLElement, dark: boolean) => {
     const snow = w.sky === "snow"
     const wind = w.sky === "gale" ? (w.typhoon ? 0.55 : 0.4) : w.sky === "downpour" ? 0.18 : snow ? 0.08 : 0.1
     const fall = snow ? 0.08 : w.sky === "downpour" || w.typhoon ? 1.5 : 1.1
-    context.strokeStyle = dark ? "rgba(225, 232, 240, 0.5)" : "rgba(70, 86, 100, 0.38)"
-    context.fillStyle = dark ? "rgba(240, 244, 248, 0.85)" : "rgba(255, 255, 255, 0.95)"
-    context.lineWidth = 1
-    context.beginPath()
+    // Pixel art, like the town under it: every drop and flake is whole texels on the town's own grid.
+    const px = PIXEL
+    context.fillStyle = snow ? (dark ? "rgba(236, 242, 250, 0.9)" : "rgba(255, 255, 255, 0.95)") : dark ? "rgba(170, 196, 222, 0.55)" : "rgba(64, 98, 128, 0.42)"
     for (const d of drops) {
       const y = (((d.y + time * fall * d.speed) % 1) + 1) % 1
       const sway = snow ? Math.sin(time * 1.3 + d.x * 40) * 0.01 : 0
-      const x = ((((d.x + y * wind + sway) % 1) + 1) % 1) * width
-      const py = y * height
-      context.font = "10px monospace"
-      context.fillStyle = dark ? "rgba(190,210,225,.55)" : "rgba(50,75,90,.48)"
-      context.fillText(snow ? "*" : w.sky === "gale" ? "~" : "/", Math.round(x / 5) * 5, Math.round(py / 9) * 9)
+      const x = Math.round(((((d.x + y * wind + sway) % 1) + 1) % 1) * width / px) * px
+      const py = Math.round((y * height) / px) * px
+      if (snow) {
+        const big = d.length > 1.1 ? 2 : 1
+        context.fillRect(x, py, px * big, px * big)
+      } else if (w.sky === "gale") {
+        for (let k = 0; k < 4; k++) context.fillRect(x + k * px, py + (k > 1 ? px : 0), px, px)
+      } else {
+        // A streak slanting with the wind: three or four texels.
+        const n = d.length > 1 ? 4 : 3
+        for (let k = 0; k < n; k++) context.fillRect(x - Math.round(k * wind * 2) * px, py - k * px, px, px)
+      }
     }
-    if (snow) {
-      context.fill()
-      context.strokeStyle = dark ? "rgba(0, 0, 0, 0)" : "rgba(120, 140, 160, 0.35)"
-      context.stroke()
-    } else context.stroke()
   }
   return {
     set(next: TownWeather | null) {
@@ -259,7 +336,10 @@ export interface TownCamera {
 
 /** The scene's own zoom limits (see `GameScene.zoomAt` and `setView`); the least goes lower when a whole town needs it to fit. */
 const MIN_ZOOM = 0.35
-const MAX_ZOOM = 4
+/** Close enough to see each commune member's tools and loads in the pixel art. */
+const MAX_ZOOM = 6
+/** CSS pixels a texel of the town's pixel art takes. */
+const PIXEL = 2
 /** No fit goes below this, however small the element. */
 const FLOOR_ZOOM = 0.08
 
@@ -282,9 +362,19 @@ export interface TownViewerOptions {
   readonly weather?: TownWeather | null
 }
 
+/** The town's policy line and what it has planned, for a page that wants to name them. */
+export interface TownPolicy {
+  readonly id: PolicyId
+  readonly zh: string
+  readonly en: string
+  readonly works: ReadonlyArray<{ readonly kind: LandmarkKind; readonly zh: string; readonly en: string; readonly sector: 1 | 2 | 3 }>
+}
+
 export interface TownViewer {
   /** Optional diagnostic data for rendered acceptance tests; not displayed in the customer UI. */
-  stats?(): ReturnType<GameScene["stats"]>
+  stats?(): ReturnType<GameScene["stats"]> & { readonly policy: PolicyId; readonly works: number }
+  /** The town's policy line (大方针) and the works it has planned on open land. */
+  policy?(): TownPolicy
   /** Shows a newer save of the same town, keeping where the camera looks. */
   setSave(save: string): void
   setSpeed(speed: number): void
@@ -374,9 +464,11 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   const edits = editQueue()
   // Keep the renderer's tested capability probe and WebGL fallback, including the glyph pass.
   const stage = await GameScene.create(mount)
-  const ascii = asciiWorld(options.theme === "dark", mount.clientWidth < 500 ? 4 : 5, modelPalette.sea)
+  // The town as pixel art (see the renderer's `pixel-art.ts`), and AG's glitch on a saved change, on the stage only while it tears.
+  stage.maxZoom = MAX_ZOOM
+  stage.setPixelSize(PIXEL)
+  const glitch = revealGlitch()
   stage.app.stage.filterArea = stage.app.screen
-  stage.app.stage.filters = [ascii.filter]
   // The canvas fills the element whatever the page's stylesheet says, so the framing is the element's.
   Object.assign(stage.canvas.style, { display: "block", width: "100%", height: "100%" })
   const input: MapInput = new MapInput(stage, interaction, shown, {
@@ -424,6 +516,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   const runtime = made.value
 
   let presentationDirty = true
+  let plan = planLand(file)
   const show = (next: SaveFile) => {
     presentationDirty = true
     for (const registry of [buildingNodes, houseNodes, walkerNodes, treeNodes, rockNodes, fieldNodes, ruinNodes]) registry.clear()
@@ -431,6 +524,10 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     const restored = runtime.restore(next.world)
     if (!restored.ok) throw new Error(`The town could not be shown: ${restored.error._tag}`)
     interaction.founding = false
+    // The policy line's works on open land, for this save's development.
+    plan = planLand(next)
+    const placed = plan.placed
+    stage.setLandmarks(JSON.stringify([placed, townHints.development]), () => landmarksAsset(placed))
   }
   type View = ReturnType<typeof stage.view>
   /** The view of the last fit and the element's size then; whether the visitor has moved the camera since. */
@@ -539,8 +636,11 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       }
       sky.pause(interaction.speed === 0)
       sky.frame(elapsedSeconds)
-      ascii.sea(seasonHint.frost ? modelPalette.seaFrost : modelPalette.sea)
-      ascii.frame(elapsedSeconds, interaction.speed > 0)
+      const tearing = glitch.frame(elapsedSeconds, interaction.speed > 0)
+      if (tearing !== (stage.app.stage.filters?.length === 1)) {
+        stage.app.stage.filters = tearing ? [glitch.filter] : []
+        stage.invalidate()
+      }
       if (!ready) {
         ready = true
         // Framed again on the first frame, when the element has its laid-out size.
@@ -560,7 +660,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   if (!loop.ok) throw new Error(`The town could not run (${loop.error.field})`)
 
   return {
-    stats: () => stage.stats(),
+    stats: () => ({ ...stage.stats(), policy: plan.policy.id, works: plan.placed.length }),
+    policy: () => ({ id: plan.policy.id, zh: plan.policy.zh, en: plan.policy.en, works: plan.placed.map((p) => ({ kind: p.kind as LandmarkKind, ...works[p.kind as LandmarkKind] })).map(({ kind, zh, en, sector }) => ({ kind, zh, en, sector })) }),
     setSave: (text) => {
       const next = readSave(text)
       const camera = stage.view()
@@ -568,7 +669,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       file = next
       updateWeatherRules()
       show(next)
-      ascii.reveal()
+      glitch.reveal()
       // Not moved by the visitor: the newer town (grown or shrunk) is framed afresh; else their view stays.
       if (moved || !overview()) stage.setView(camera)
     },
@@ -606,7 +707,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       loop.value.stop()
       input.dispose()
       stage.app.stage.filters = []
-      ascii.destroy()
+      glitch.destroy()
       stage.dispose()
       mount.replaceChildren()
     }

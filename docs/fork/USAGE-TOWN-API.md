@@ -367,7 +367,8 @@ mountTown(element: HTMLElement, options: {
   zoomOut(): void              // x0.8 about the middle
   zoomBy(factor: number): void
   turn(direction: 1 | -1): void  // a quarter turn
-  camera(): { zoom: number; minZoom: number; maxZoom: number }  // limits 0.35 (lower when the fit needs it) and 4
+  camera(): { zoom: number; minZoom: number; maxZoom: number }  // limits 0.35 (lower when the fit needs it) and 6
+  policy?(): { id: string; zh: string; en: string; works: Array<{ kind: string; zh: string; en: string; sector: 1 | 2 | 3 }> }  // the town's 大方针 and the works it has planned (see town/src/policy.ts)
   picture(width, height, type?: 'image/jpeg' | 'image/png', quality?: number, frame?: 'camera' | 'overview'): Promise<Blob>
   destroy(): void
 }>
