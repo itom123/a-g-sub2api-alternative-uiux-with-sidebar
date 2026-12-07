@@ -186,6 +186,10 @@ if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fa
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
+# 21. Phone charts, presence markers and quick actions (docs/fork/CUSTOMIZATIONS.md, section 21).
+require_text frontend/src/utils/chartTheme.ts "applyCompactAxes(chart" "narrow charts draw compact axes"
+require_text frontend/src/utils/chartTheme.ts "remeasureCharts(" "charts lay out again once the self-hosted face loads"
+require_text frontend/src/components/admin/dashboard/AdminUserTrendPanel.vue "ag-live-marker-rank" "a live marker names its user by rank"
 # 20. One monospace face everywhere (docs/fork/CUSTOMIZATIONS.md, section 20).
 require_text frontend/src/styles/goblin.css "--ag-font: 'JetBrains Mono'," "the interface face is JetBrains Mono everywhere"
 for font in frontend/public/fonts/jetbrains-mono-latin.woff2 frontend/public/fonts/jetbrains-mono-latin-ext.woff2 frontend/public/fonts/JetBrainsMono-LICENSE.txt; do if [[ -f "$font" ]]; then ok "present: $font"; else fail "the self-hosted monospace face is present ($font)"; fi; done

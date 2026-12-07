@@ -367,6 +367,27 @@ Every customer's Inkline Town island grows with lifetime points, the town's own 
   strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
   `e2e/town.spec.ts`.
 
+## 21. Phone charts, presence markers and quick actions
+
+**What it does (owner, 7 December 2026, from phone screenshots of the admin dashboard: the charts "should be checked to
+be more visible", "the data display for x and y for phone view shall be way more succinct, same applies to small
+resolution views", the quick actions' extra lines "should be redesigned to fit better", and the live usage chart had "a
+blinking indicator but no user was linked").**
+
+- Compact axes (`frontend/src/utils/chartCompactAxes.ts`, applied by the chart theme to every cartesian chart): below
+  640px of chart width an axis draws at most 4 (x) or 5 (y) ticks, numbers keep three figures without trailing zeros
+  (200.00M → 200M, ¥12.50 → ¥12.5), times show the hour with the day as a second line under the first tick and where the
+  day turns, and long names end in "…". Wider charts keep exactly what their page draws.
+- Chart.js keeps each label's measured width per font; widths taken before the self-hosted face loaded made the linked
+  charts' 56px gutter clip "200.00M" and the hour labels overlap. When fonts finish loading every chart drops those
+  widths and lays out again (`remeasureCharts`).
+- The live marker on the users chart follows the presence poll at once (line ends are read from the chart, who is active
+  is applied reactively) and carries the user's rank from the list beside it, so it names its user when that row is out
+  of view.
+- Quick actions below 480px are one column of one-line rows (icon, name, arrow); names never break inside a word.
+
+---
+
 ## 20. One monospace face everywhere
 
 **What it does (owner, 6 December 2026: "universally throughout the whole website from now on we should use hacker vibe

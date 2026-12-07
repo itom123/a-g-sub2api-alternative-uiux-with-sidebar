@@ -1,5 +1,6 @@
 import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type TooltipModel } from 'chart.js'
 import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
+import { applyCompactAxes, remeasureCharts } from './chartCompactAxes'
 
 const dashes = [[], [6, 4], [2, 3], [10, 3, 2, 3], [10, 3, 2, 3, 2, 3], [14, 4], [4, 3, 4, 8], [1, 3]]
 const tooltipElements = new Map<Chart, HTMLDivElement>()
@@ -113,6 +114,8 @@ export function applyChartTheme(chart: Chart) {
     const axis = axisOf(id, scale as { axis?: string; position?: unknown })
     scale.ticks = { ...scale.ticks, color: ink, font: { family, size: 12 } }
     scale.grid = { ...scale.grid, color: palette.grid, lineWidth: 1, ...(axis !== 'r' && axis !== valueAxis ? { drawOnChartArea: false } : {}) }
+    // Narrow charts read fewer, shorter ticks (chartCompactAxes.ts).
+    if (axis !== 'r' && scale.type !== 'radialLinear') applyCompactAxes(chart, scale as unknown as Record<string, unknown>, axis)
     if (scale.type !== 'radialLinear') {
       const cartesian = scale as unknown as CartesianScaleOptions
       // No axis titles (owner, 5 December: "轴标题 ... taking too much space"): a rotated title costs the plot a
@@ -308,6 +311,10 @@ export function installChartTheme() {
   window.addEventListener('scroll', () => {
     for (const element of tooltipElements.values()) element.hidden = true
   }, true)
+  // Tick widths measured in the fallback face are dropped once the self-hosted face has loaded.
+  const remeasure = () => remeasureCharts(Object.values(Chart.instances))
+  void document.fonts?.ready.then(remeasure)
+  document.fonts?.addEventListener?.('loadingdone', remeasure)
   // Existing charts must redraw when the sidebar or public header changes theme.
   new MutationObserver(() => {
     for (const chart of Object.values(Chart.instances)) chart.update('none')
