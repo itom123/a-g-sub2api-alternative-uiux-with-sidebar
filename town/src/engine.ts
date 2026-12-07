@@ -1,4 +1,5 @@
 import { developmentOf } from "./development.ts"
+import { constructionPlan, CONSTRUCTION_STEP_MINUTES, operationPlan, OPERATION_REAL_HOUR_MS, type OperationClock } from "./clocks.ts"
 
 /**
  * The engine: advances one customer's town from what AG knows about them, and nothing else.
@@ -133,6 +134,7 @@ export interface AdvanceInput {
 
 export interface Summary {
   readonly development?: ReturnType<typeof developmentOf>
+  readonly operations?: OperationClock
   readonly homes: number
   readonly residents: number
   readonly settlers: number
@@ -284,11 +286,12 @@ const hallOf = (s: Snapshot) => {
 }
 
 /** The official governs for about `minutes` of game time (building nothing new in council); returns the minutes it did. */
-const govern = (town: Headless, rules: Rules, homesCap: number, minutes: number, build = true, watches = true): number => {
+const govern = (town: Headless, rules: Rules, homesCap: number, minutes: number, build = true, watches = true, beforeDecision?: (snapshot: Snapshot) => boolean): number => {
   const { decide } = createMayor({ rules, homesCap, build, watches })
   const steps = Math.max(1, Math.ceil((minutes * 60) / DECIDE_SECONDS - 1e-9))
   for (let i = 0; i < steps; i++) {
-    const snapshot = town.snapshot()
+    let snapshot = town.snapshot()
+    if (beforeDecision?.(snapshot)) snapshot = town.snapshot()
     const edits: Array<Edit> = [...decide(read(snapshot))]
     if (snapshot.resources["Town/Fate"].state === "over") edits.push({ type: "nextTerm" })
     town.edit(...edits)
@@ -825,19 +828,21 @@ const builtBetween = (before: Summary, after: Summary): Array<TownEvent> => {
 const round4 = (v: number) => Math.round(v * 10_000) / 10_000
 
 export const advance = (input: AdvanceInput): AdvanceOutput => {
-  // Carry future AG extensions through ordinary advancement, including after an app rollback.
-  // Only the core save fields and development this engine owns are replaced below.
   const previous = (input.save ? JSON.parse(input.save) : {}) as Record<string, unknown> & {
+    savedAt?: number
     agDevelopment?: { commitment?: number }
+    agConstruction?: { version?: number; pendingMinutes?: number; lastFundMinute?: number }
+    agOperations?: Partial<OperationClock>
   }
-  delete previous.world // the fresh snapshot replaces it; don't retain a second old world in memory
+  // The fresh snapshot replaces the old world. Keep only its extension fields alive during work.
+  delete previous.world
   const hasDay = input.day !== undefined && Number.isFinite(input.day)
   const day = hasDay ? Math.trunc(input.day!) : 0
   const [ax, ay] = input.area ?? [0, 0]
   const weather = hasDay ? weatherOn(day, ax, ay) : null
   const priorCommitment = previous.agDevelopment?.commitment ?? 0
   const development = developmentOf(input.points, Math.max(Number.isFinite(input.commitment) ? input.commitment! : 0, Number.isFinite(priorCommitment) ? priorCommitment : 0))
-  const fed = fedRules(weatherPatches(weather, development.protection))
+  const fed = structuredClone(fedRules(weatherPatches(weather, development.protection)))
   const tier = tierOf(input.points)
   const term = hasDay ? termOf(input.seed, day) : 0
   const official = hasDay ? temperamentOf(input.seed, tier.index, term) : IDEAL
@@ -898,21 +903,26 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   // built, then its decline.
   if (tier.rank > start.rank) events.push({ kind: "tierUp", tier: tier.index, name })
   let raising = seat(town, tier.index)
-  const owed = target - growth
-  const wanted = Math.min(budget, Math.max(owed, raising ? RAISING_MINUTES : 0))
-  if (wanted > 0.01) {
+  const construction = constructionPlan(growth, target, previous.agConstruction?.pendingMinutes, budget, raising ? RAISING_MINUTES : 0)
+  let lastFundMinute = previous.agConstruction?.lastFundMinute
+  if (construction.minutes > 0) {
     // Earned construction has its own material allocation. The public fund pays for discretionary
     // councils; filling the granary must never confiscate the development the customer's use earned.
-    fund(town, tier.index, { left: Number.POSITIVE_INFINITY, spent: 0 })
     // Historical growth is still built before applying hunger, even when catch-up spans calls.
-    const minutes = govern(town, fed, founding || hungry ? earned : cap, wanted, true, watches)
-    growth = Math.min(target, growth + minutes)
+    // Material allocation happens once per simulation minute, not once per HTTP/tick call.
+    // Splitting the same usage into small calls therefore cannot replenish the stores more often.
+    const minutes = govern(town, fed, founding || hungry ? earned : cap, construction.minutes, true, watches,
+      snapshot => {
+        const minute = Math.floor(snapshot.resources["Town/Time"].step / 3600)
+        if (minute === lastFundMinute) return false
+        fund(town, tier.index, { left: Number.POSITIVE_INFINITY, spent: 0 })
+        lastFundMinute = minute
+        return true
+      })
     budget -= minutes
     raising = raising && townHallRaising(town.snapshot())
-  } else if (owed > 0 && owed <= 0.01) {
-    // Less than one look by the official: counted as done.
-    growth = target
   }
+  growth = construction.growth
   const grown = summarize(town.snapshot())
   if (grown.hall > start.hall) events.push({ kind: "seatRaised", level: grown.hall })
   events.push(...builtBetween(start, grown))
@@ -991,17 +1001,41 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   // An empty granary: the works stand idle until the customer is back.
   if (hungry) halt(town)
 
+  // Ordinary production continues on its own clock after construction reaches the land/time cap.
+  // No new mayor decisions, construction credit, material grants or public-fund spending are made.
+  const operations = operationPlan(previous.agOperations, previous.savedAt, input.savedAt ?? 0, budget, hungry, founding)
+  const beforeWork = summarize(town.snapshot())
+  for (let i = 0; i < Math.round(operations.minutes / CONSTRUCTION_STEP_MINUTES); i++) {
+    if (hasDay) {
+      const at = operations.start + (i + 1) * CONSTRUCTION_STEP_MINUTES * OPERATION_REAL_HOUR_MS
+      const workDay = Math.floor((at + 8 * OPERATION_REAL_HOUR_MS) / (24 * OPERATION_REAL_HOUR_MS))
+      Object.assign(fed, fedRules(weatherPatches(weatherOn(workDay, ax, ay), development.protection)))
+    }
+    if (town.snapshot().resources["Town/Fate"].state === "over") town.edit({ type: "nextTerm" })
+    town.run(DECIDE_SECONDS)
+  }
+  if (operations.minutes > 0) {
+    Object.assign(fed, fedRules(weatherPatches(weather, development.protection)))
+    const worked = summarize(town.snapshot())
+    events.push(...builtBetween(beforeWork, worked))
+    if (worked.homes !== beforeWork.homes) events.push({ kind: "homes", delta: worked.homes - beforeWork.homes, total: worked.homes })
+  }
+
   const snapshot = town.snapshot()
   const after = summarize(snapshot)
   if (Math.abs(after.residents - start.residents) >= 5) events.push({ kind: "residents", delta: after.residents - start.residents, total: after.residents })
   // Done: the points' growth built and its seat standing; and when fed, rebuilding paused (the
   // official has stopped adding homes, or the minutes owed for them are used up).
-  const done = growth >= minutesFor(input.points) - 1e-9 && !townHallRaising(snapshot) && after.hall >= tier.hall && !rebuilding()
+  const done = growth >= minutesFor(input.points) - 1e-9 && !operations.pending && !townHallRaising(snapshot) && after.hall >= tier.hall && !rebuilding()
   const wish = createMayor({ rules: fed, homesCap: cap, build: false, watches }).upgradeWish(read(snapshot))
   return {
     goodsApplied: legacy.applied,
     deliveries,
-    save: fileOf(town, name, input.savedAt ?? 0, development, previous),
+    save: fileOf(town, name, input.savedAt ?? 0, development, {
+      ...previous,
+      agConstruction: { ...previous.agConstruction, version: 1, pendingMinutes: construction.pending, lastFundMinute },
+      agOperations: { ...previous.agOperations, ...operations.clock }
+    }),
     tier: tier.index,
     name,
     growthMinutes: growth,
@@ -1011,7 +1045,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     repairMinutes: round4(repair),
     weatherDay: hasDay ? day : null,
     official: hasDay ? { temperament: official.id, term } : null,
-    summary: { ...after, development, wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
+    summary: { ...after, development, operations: operations.clock, wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
     events
   }
 }
