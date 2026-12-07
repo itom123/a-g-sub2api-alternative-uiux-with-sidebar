@@ -31,6 +31,9 @@ import { load as loadWords, type Locale, type Words as WordsValue } from "../ink
 import { fedRules } from "./rules.ts"
 import { landmarks as works, plannedWorks, policyOf, type LandmarkKind, type PolicyId } from "./policy.ts"
 import { landmarksAsset, type Landmark } from "../inkline/src/render/pixi3d/assets/landmarks.ts"
+import { lookKey, siteLooks, type SiteLook } from "../inkline/src/render/pixi3d/assets/site-look.ts"
+
+export type { SiteLook, SiteState } from "../inkline/src/render/pixi3d/assets/site-look.ts"
 import { GRID } from "../inkline/src/game/world/iso.ts"
 import { weatherPatches } from "./weather.ts"
 
@@ -375,6 +378,13 @@ export interface TownViewer {
   stats?(): ReturnType<GameScene["stats"]> & { readonly policy: PolicyId; readonly works: number }
   /** The town's policy line (大方针) and the works it has planned on open land. */
   policy?(): TownPolicy
+  /**
+   * The state AG's server reports for its sites: buildings and homes by entity id, the planned works by
+   * kind. Each is drawn as reported: wet, under snow, standing in water (a pit flooding bench by bench),
+   * pumping, idle, stopped or under repair. The viewer never decides any of it; what is not reported is
+   * drawn as always, and an empty report clears them all.
+   */
+  setSiteLooks?(report: { readonly sites?: ReadonlyArray<{ readonly entity: number; readonly look: SiteLook }>; readonly works?: Partial<Record<LandmarkKind, SiteLook>> }): void
   /** Shows a newer save of the same town, keeping where the camera looks. */
   setSave(save: string): void
   setSpeed(speed: number): void
@@ -517,6 +527,12 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
 
   let presentationDirty = true
   let plan = planLand(file)
+  /** The works' reported states, by kind (see `setSiteLooks`). */
+  let workLooks: Partial<Record<LandmarkKind, SiteLook>> = {}
+  const drawWorks = () => {
+    const placed = plan.placed.map((p) => ({ ...p, look: workLooks[p.kind as LandmarkKind] ?? null }))
+    stage.setLandmarks(JSON.stringify([plan.placed, townHints.development, placed.map((p) => lookKey(p.look))]), () => landmarksAsset(placed))
+  }
   const show = (next: SaveFile) => {
     presentationDirty = true
     for (const registry of [buildingNodes, houseNodes, walkerNodes, treeNodes, rockNodes, fieldNodes, ruinNodes]) registry.clear()
@@ -526,8 +542,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     interaction.founding = false
     // The policy line's works on open land, for this save's development.
     plan = planLand(next)
-    const placed = plan.placed
-    stage.setLandmarks(JSON.stringify([placed, townHints.development]), () => landmarksAsset(placed))
+    drawWorks()
   }
   type View = ReturnType<typeof stage.view>
   /** The view of the last fit and the element's size then; whether the visitor has moved the camera since. */
@@ -661,6 +676,13 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
 
   return {
     stats: () => ({ ...stage.stats(), policy: plan.policy.id, works: plan.placed.length }),
+    setSiteLooks: (report) => {
+      siteLooks.clear()
+      for (const site of report.sites ?? []) if (Number.isInteger(site.entity)) siteLooks.set(site.entity, site.look)
+      workLooks = { ...(report.works ?? {}) }
+      drawWorks()
+      presentationDirty = true
+    },
     policy: () => ({ id: plan.policy.id, zh: plan.policy.zh, en: plan.policy.en, works: plan.placed.map((p) => ({ kind: p.kind as LandmarkKind, ...works[p.kind as LandmarkKind] })).map(({ kind, zh, en, sector }) => ({ kind, zh, en, sector })) }),
     setSave: (text) => {
       const next = readSave(text)
@@ -702,6 +724,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     destroy: () => {
       if (stopped) return
       stopped = true
+      siteLooks.clear()
       resized.disconnect()
       sky.destroy()
       loop.value.stop()

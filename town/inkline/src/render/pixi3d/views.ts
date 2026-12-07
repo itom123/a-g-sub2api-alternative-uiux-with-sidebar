@@ -29,6 +29,7 @@ import type { GameScene, SceneNode } from "./scene.ts"
 import { townHints, seasonHint, treeHints } from "./assets/period.ts"
 import { renewalHomeHeight, renewalSmokeOrigin } from "./assets/renewal.ts"
 import { crewAsset, crewOf } from "./assets/commune-life.ts" // AG change: people at work in the yards
+import { lookKey, quantised, sitedAsset, siteLooks } from "./assets/site-look.ts" // AG change: the state the server reports
 import { palette as tones, mix } from "./assets/primitives.ts" // AG change: the period's jackets
 
 /** Winter's cold light complements the roof snow shader. */
@@ -144,8 +145,10 @@ export class BuildingView extends WorldView {
     // road; anything else its own model with what the upgrade adds (see `upgrade-dress.ts`).
     const level = build >= 1 ? look.level ?? 0 : 0, upgraded = level > 0
     const variant = this.variant
-    this.body.use(`building/${this.kindId}/${level + 1}/${build}/${share}/${doorKey(doors)}/${variant}/${townHints.development}/${townHints.city}/${townHints.waterworks}/${townHints.power}/${townHints.industry}`, () =>
-      buildingAsset(this.kindId, build, share, doors, open, {}, level, variant)
+    // AG change: the site's reported state (water, snow, wet, stopped, repair); none keeps its usual model and key.
+    const site = build >= 1 ? quantised(siteLooks.get(this.entity)) : null
+    this.body.use(`building/${this.kindId}/${level + 1}/${build}/${share}/${doorKey(doors)}/${variant}/${townHints.development}/${townHints.city}/${townHints.waterworks}/${townHints.power}/${townHints.industry}${lookKey(site)}`, () =>
+      sitedAsset(buildingAsset(this.kindId, build, share, doors, open, {}, level, variant), site, kind.size / 2 - 0.04, kind.half * U, buildingHeight(this.kindId, level, variant))
     )
     // While an upgrade is under way, scaffolding stands inside its plot, rising with what has been brought.
     const works = look.works ?? null
@@ -207,11 +210,14 @@ export class BuildingView extends WorldView {
     if (smoking) this.smoke!.group.position.set(...vertex3(origin!))
     this.smoke?.update((this.stage.animationTime ?? performance.now()/1000),Number(smoking))
     // AG change: its crew at their tasks, a beat a little over a second, on the viewer's pausable clock.
-    const crewing = look.working && build >= 1 && !look.burning && crewOf(this.kindId).length > 0
+    // A stopped site or one under repair has no crew at its tasks; an idle one has its crew standing about.
+    const siteState = quantised(siteLooks.get(this.entity))?.state
+    const idle = siteState === "idle"
+    const crewing = (look.working || idle) && build >= 1 && !look.burning && crewOf(this.kindId).length > 0 && siteState !== "stopped" && siteState !== "repair"
     this.crew.root.visible = crewing
     if (crewing) {
-      const beat = Math.floor((this.stage.animationTime ?? performance.now() / 1000) * 1.4 + (this.entity % 7) * 0.31) % 2, id = this.kindId
-      this.crew.use(`crew/${id}/${beat}/${townHints.development}`, () => crewAsset(id, kinds[id].half * U, beat))
+      const beat = idle ? 0 : Math.floor((this.stage.animationTime ?? performance.now() / 1000) * 1.4 + (this.entity % 7) * 0.31) % 2, id = this.kindId
+      this.crew.use(`crew/${id}/${beat}/${townHints.development}${idle ? "/idle" : ""}`, () => crewAsset(id, kinds[id].half * U, beat, idle))
     }
     this.viewTint = look.tint ?? null
     this.emphasis(emphasis)
@@ -248,8 +254,9 @@ export class HouseView extends WorldView {
       doors = { ...noDoors, ...look.doors }
     // AG change: a home's family and details come from its plot, in twelve steps so neighbours share models.
     const n = Math.floor(this.n * 12) / 12 + 0.04
-    this.body.use(`home/${look.tier}/${n}/${build}/${share}/${doorKey(doors)}/${townHints.development}/${townHints.city}`, () =>
-      homeAsset(look.tier, n, build, share, doors)
+    const site = build >= 1 ? quantised(siteLooks.get(this.entity)) : null
+    this.body.use(`home/${look.tier}/${n}/${build}/${share}/${doorKey(doors)}/${townHints.development}/${townHints.city}${lookKey(site)}`, () =>
+      sitedAsset(homeAsset(look.tier, n, build, share, doors), site, 0.46, 0.34, renewalHomeHeight(look.tier, n))
     )
     this.plate.use(`plate/1/${build}`, () => plateAsset(1, build))
     const state=structureState(look,this.stage.frost), H=renewalHomeHeight(look.tier,Math.floor(this.n*12)/12+0.04)

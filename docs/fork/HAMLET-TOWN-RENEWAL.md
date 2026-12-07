@@ -181,3 +181,31 @@ close-up per case that must be at least 90% crisp 2×2 texels): 16 cases on WebG
 pixel-stable pause, export, saved-world and weather updates. Close-ups measured 100% crisp texels.
 The 26,000-point town averaged about 17 ms/frame on WebGPU and 37 ms on WebGL on the RTX 4070 desktop
 (local measurements, not phone guarantees; WebGL is slower than before the redesign).
+
+### Site states the server reports (renderer hooks, 7 December 2026)
+
+The parent session's city systems plan (`HAMLET-CITY-SYSTEMS-PLAN-20261207.md`, §8) asks that the town's
+models show each site's state as the server calculates it, not as a screen overlay or a simulation in
+the browser. The renderer's side of that contract is in place (`assets/site-look.ts`, and the viewer's
+`setSiteLooks`). Nothing produces these states yet: the engine and server work (water balance, snow,
+stoppages, repairs) belongs to the parent session.
+
+- **Contract:** `SiteLook` carries `state` (working, idle, stopped, repair, unknown), `water`, `wet`,
+  `snow` (each 0–1), `pumping` and `repair` (0–1).
+  - Buildings and homes are reported by their saved entity id, the planned works by kind.
+  - Levels are drawn in quarters, so a handful of models covers every state.
+  - A site with no report, or reported as `unknown`, is drawn as always, under its old model key. An
+    empty report clears every state; the real-viewer review checks that the picture comes back
+    (8 pixels at most, by at most 4 of 255, from a rebuilt mesh).
+- **What each state draws:**
+  - Wet darkens roofs, yards and the foot of walls. Snow lies on every surface facing the sky, roofs
+    included.
+  - Standing water shows as puddles, then a sheet over the plot. In the open-pit mine (AG's own
+    proposal for a flooding mine) it rises bench by bench from the floor, up to the inner face of the
+    first bench still above it, submerging what stands below.
+  - Pumping adds a pump house with its pipe.
+  - Idle: the crew stands about empty-handed. Stopped: no crew, and a barrier across the way in. Repair:
+    scaffolding rising with progress, and a repair crew.
+- **Not changed:** engine rules, saves and the API. The renderer never decides a state. It never draws a
+  flood that was not reported, and its levels are drawn as reported rather than invented.
+

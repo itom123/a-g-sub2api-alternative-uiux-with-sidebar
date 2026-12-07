@@ -9,6 +9,7 @@ import { Drawing, palette, type InkAsset, type Vertex } from "./primitives.ts"
 import { block, clock, cone, door, drum, face, flatRoof, mat, mixTone, onWall, panel, roof, shadow, wheel, windows, yardWall, type Mat } from "./commune-kit.ts"
 import { PATTERN } from "../pixel-style.ts"
 import { box, C, person, Z } from "./figures.ts"
+import { lookKey, pumpHouse, quantised, sitedAsset, type SiteLook } from "./site-look.ts"
 
 export type Landmark = {
   readonly kind: string
@@ -19,6 +20,8 @@ export type Landmark = {
   readonly h: number
   readonly grand: boolean
   readonly variant: number
+  /** The state AG's server reports for it (none: as always). */
+  readonly look?: SiteLook | null
 }
 
 const plain = mat.plain
@@ -89,7 +92,10 @@ function rails(d: Drawing, u0: number, u1: number, v: number) {
   for (const s of [-1, 1]) block(d, (u0 + u1) / 2, v + s * 0.025, (u1 - u0) / 2, 0.004, 0.06, 0.6, plain(palette.ink), null)
   for (let u = u0 + 0.03; u < u1; u += 0.06) block(d, u, v, 0.008, 0.045, 0.05, 0.3, plain(palette.timber), null)
 }
+/** Whether the work being drawn has its people about (a stopped or repairing work's yards stand empty of its crowd). */
+let peopled = true
 function people(d: Drawing, a: number, b: number, n: number, variant: number) {
+  if (!peopled) return
   // Workers about the yards at the town's measured scale (see figures.ts): from afar a work is busy; close up
   // each is a man or woman in work clothes, a cap, a straw hat or a headscarf, walking or standing.
   const coats = [palette.workBlue, mixTone(palette.doorGreen, 0.8), mixTone(palette.workBlue, 0.75), palette.cream]
@@ -101,8 +107,8 @@ function people(d: Drawing, a: number, b: number, n: number, variant: number) {
   }
 }
 
-const builders: Record<string, (d: Drawing, a: number, b: number, grand: boolean, variant: number) => void> = {
-  openPitMine(d, a, b, grand, variant) {
+const builders: Record<string, (d: Drawing, a: number, b: number, grand: boolean, variant: number, look: SiteLook | null) => void> = {
+  openPitMine(d, a, b, grand, variant, look) {
     // A pit stepped in benches down to its floor, its rim a berm of spoil: a power shovel on the floor,
     // dump trucks climbing the benches, a headframe and spoil heaps at the edge.
     const steps = grand ? 5 : 3, rise = 3.2
@@ -140,6 +146,14 @@ const builders: Record<string, (d: Drawing, a: number, b: number, grand: boolean
     for (const [u, v] of [[a * 1.0, -b * 0.95], [-a * 0.98, b * 0.95]] as const) cone(d, u, v, 0.28, 0, 12, { color: mixTone(palette.adobe, 0.85), pattern: PATTERN.earth }, 7)
     for (const [x, y] of [[-0.06, -0.06], [0.06, -0.06], [-0.06, 0.06], [0.06, 0.06]] as const) block(d, a * 0.92 + x, b * 0.92 + y, 0.008, 0.008, 0, 40, plain(palette.workBlue), null)
     block(d, a * 0.92, b * 0.92, 0.08, 0.08, 40, 3, plain(palette.workBlue))
+    // Water the server reports in the pit rises bench by bench from the floor: at a level, it fills the pit out to
+    // the inner face of the first bench still above it. A pump house on the rim draws it off when pumping.
+    if (look && look.water > 0) {
+      const zw = Math.min(top - 0.4, look.water * top), k = Math.max(0, Math.min(steps - 1, steps - Math.ceil(zw / rise)))
+      const [wa, wb] = size(k + 1)
+      face(d, [[-wa, -wb, zw], [wa, -wb, zw], [wa, wb, zw], [-wa, wb, zw]], { color: mixTone(palette.water, 0.92), pattern: PATTERN.water }, [0, 0, 1], true)
+    }
+    if (look?.pumping) pumpHouse(d, oa * 0.85, -ob * 0.85, [fa * 0.5, -fb * 0.5, Math.max(0.3, (look.water ?? 0) * top)], top)
     people(d, fa, fb, grand ? 5 : 3, variant)
   },
   coalMine(d, a, b, grand, variant) {
@@ -492,21 +506,34 @@ function kiln(d: Drawing, u0: number, u1: number, v: number, z0: number, z1: num
   }
 }
 
-/** One planned work, centred on its own footprint. */
-export function landmarkAsset(kind: string, w: number, h: number, grand: boolean, variant: number): InkAsset {
-  const d = new Drawing(`landmark-${kind}`, kind, "A work the town's policy line planned on its open land.")
+/**
+ * One planned work, centred on its own footprint, in the state AG's server reports for it (`look`): the
+ * open-pit mine floods bench by bench and pumps; any work weathers, stands in water, stops or is repaired.
+ */
+export function landmarkAsset(kind: string, w: number, h: number, grand: boolean, variant: number, look: SiteLook | null = null): InkAsset {
+  const q = quantised(look)
+  const d = new Drawing(`landmark-${kind}${lookKey(q)}`, kind, "A work the town's policy line planned on its open land.")
   d.asset.category = "buildings"
   d.asset.footprint = Math.max(w, h)
   const build = builders[kind]
-  if (build) build(d, w / 2, h / 2, grand, variant)
-  return d.asset
+  peopled = !q || (q.state !== "stopped" && q.state !== "repair")
+  try {
+    if (build) build(d, w / 2, h / 2, grand, variant, q)
+  } finally {
+    peopled = true
+  }
+  if (!q) return d.asset
+  const height = Math.max(8, ...d.asset.faces.flatMap((f) => f.points.map((p) => p[2])))
+  // The pit draws its own water and pump; everything else of the state is the same for every work.
+  const rest = kind === "openPitMine" ? { ...q, water: 0, pumping: false } : q
+  return sitedAsset(d.asset, rest, Math.min(w, h) / 2 - 0.05, Math.min(w, h) / 2 - 0.3, Math.min(height, 60))
 }
 
 /** Every planned work of a town, as one model in grid space. */
 export function landmarksAsset(list: ReadonlyArray<Landmark>): InkAsset {
   const out: InkAsset = { id: "landmarks", title: "Planned works", note: "", faces: [], strokes: [] }
   for (const l of list) {
-    const a = landmarkAsset(l.kind, l.w, l.h, l.grand, l.variant), cu = l.x + l.w / 2, cv = l.y + l.h / 2
+    const a = landmarkAsset(l.kind, l.w, l.h, l.grand, l.variant, l.look ?? null), cu = l.x + l.w / 2, cv = l.y + l.h / 2
     for (const f of a.faces) out.faces.push({ ...f, points: f.points.map(([u, v, z]): Vertex => [u + cu, v + cv, z]) })
     for (const s of a.strokes) out.strokes.push({ ...s, points: s.points.map(([u, v, z]): Vertex => [u + cu, v + cv, z]) })
   }

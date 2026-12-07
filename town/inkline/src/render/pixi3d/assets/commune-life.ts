@@ -185,13 +185,18 @@ export const crewOf = (id: KindId): ReadonlyArray<Crew> => {
 }
 const crewCoats = () => [palette.workBlue, mixTone(palette.doorGreen, 0.8), mixTone(palette.workBlue, 0.75), palette.cream, mixTone(palette.tileShade, 1.1)]
 
-/** A kind's crew at their tasks in beat `beat` (0 or 1), standing in its yard (half size `a`). */
-export function crewAsset(id: KindId, a: number, beat: number): InkAsset {
-  const d = new Drawing(`crew-${id}-${beat}`, "Crew", "Commune members at work, in pixel art.")
+/**
+ * A kind's crew at their tasks in beat `beat` (0 or 1), standing in its yard (half size `a`); `idle` (the
+ * site reports nothing to work on): the same people standing about, empty-handed.
+ */
+export function crewAsset(id: KindId, a: number, beat: number, idle = false): InkAsset {
+  const d = new Drawing(`crew-${id}-${beat}${idle ? "-idle" : ""}`, "Crew", "Commune members at work, in pixel art.")
   d.asset.category = "people"
   crewOf(id).forEach((task, i) => {
     const u = a + 0.07 + (i % 2) * 0.05, v = -a * 0.55 + i * a * 0.5
-    worker(d, u, v, task, (beat + i) % 2, crewCoats()[(i + id.length) % 5]!, i % 3 === 2 ? "hood" : i % 2 === 0 ? "brim" : "cap", i % 3 === 2)
+    const coat = crewCoats()[(i + id.length) % 5]!, hat = i % 3 === 2 ? "hood" : i % 2 === 0 ? "brim" : "cap", long = i % 3 === 2
+    if (idle) figure(d, u, v, { coat, hat, long }, 0, "swing")
+    else worker(d, u, v, task, (beat + i) % 2, coat, hat, long)
   })
   return d.asset
 }

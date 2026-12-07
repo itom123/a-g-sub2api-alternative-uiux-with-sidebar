@@ -11,6 +11,7 @@ import { inkMesh } from "../inkline/src/render/pixi3d/assets/ink-mesh.ts"
 import { PATTERN } from "../inkline/src/render/pixi3d/pixel-style.ts"
 import { beast, C, MAN, person, WOMAN, Z, type AnimalKind } from "../inkline/src/render/pixi3d/assets/figures.ts"
 import { Drawing } from "../inkline/src/render/pixi3d/assets/primitives.ts"
+import { lookKey, quantised, sitedAsset, weathered, type SiteLook } from "../inkline/src/render/pixi3d/assets/site-look.ts"
 import { darkPalette } from "../src/viewer.ts"
 
 const withHints = <T>(hints: Partial<typeof townHints>, run: () => T): T => {
@@ -189,4 +190,45 @@ test("animals are drawn at their real sizes, each with the traits that tell it a
   // Grazing lowers the head.
   const head = (phase: number) => { const d = new Drawing("s", "s", ""); beast(d, 0, 0, "sheep", 0, phase); return JSON.stringify(d.asset.faces) }
   assert.notEqual(head(0), head(1))
+})
+
+test("a site is drawn in the state the server reports, and as always when it reports none", async () => {
+  const { landmarkAsset } = await import("../inkline/src/render/pixi3d/assets/landmarks.ts")
+  const dry: SiteLook = { state: "working", water: 0, wet: 0, snow: 0 }
+  const home = communeHome(2, 0.3, doors)
+  // Nothing reported, or a working dry site: the same model and the same key as before.
+  assert.equal(lookKey(undefined), "")
+  assert.equal(lookKey(dry), "")
+  assert.equal(quantised(dry), null)
+  assert.equal(sitedAsset(home, null, 0.46, 0.34, 28), home)
+  assert.equal(weathered(home, { ...dry, state: "unknown" }), home, "an unknown state is never drawn as a guess")
+  // Snow whitens what faces the sky, and only that; wet darkens; a walker's sentinel colours stay exact.
+  const snowy = weathered(home, { ...dry, snow: 1 }), wet = weathered(home, { ...dry, wet: 1 })
+  const light = (c: number) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)
+  const changed = home.faces.map((f, i) => [light(f.color), light(snowy.faces[i]!.color), light(wet.faces[i]!.color)] as const)
+  assert.ok(changed.some(([a, s]) => s > a + 60), "roofs and yards whiten under snow")
+  assert.ok(changed.some(([a, s]) => s === a), "walls stay their colour under snow")
+  assert.ok(changed.every(([a, , w]) => w <= a), "wet only darkens")
+  assert.ok(home.faces.every((f) => f.color < 0xff0000 || f.color > 0xff00ff || weathered(home, { ...dry, snow: 1, wet: 1 }).faces.some((g) => g.color === f.color)))
+  // Standing water, pumping, repair and a stop each add what they show; levels are drawn in quarters.
+  const faces = (look: Partial<SiteLook>) => sitedAsset(home, { ...dry, ...look }, 0.46, 0.34, 28).faces
+  const water = (fs: ReadonlyArray<{ color: number; pattern?: number }>) => fs.filter((f) => f.pattern === PATTERN.water).length
+  assert.ok(water(faces({ water: 0.25 })) > 0 && water(faces({ water: 0.5 })) > water(faces({ water: 0.25 })))
+  assert.equal(lookKey({ ...dry, water: 0.3 }), lookKey({ ...dry, water: 0.26 }), "quarters: nearby levels share a model")
+  for (const look of [{ pumping: true }, { state: "repair" as const, repair: 0.5 }, { state: "stopped" as const }]) {
+    const fs = faces(look)
+    assert.ok(fs.length > home.faces.length, JSON.stringify(look))
+    for (const f of fs) for (const p of f.points) for (const v of p) assert.ok(Number.isFinite(v))
+  }
+  // The open-pit mine floods bench by bench: more water stands higher; pumping adds its pump house; a stopped pit
+  // has no crowd in it.
+  const pit = (look: SiteLook | null) => landmarkAsset("openPitMine", 5, 5, true, 0.3, look)
+  const level = (a: InkAsset) => Math.max(0, ...a.faces.filter((f) => f.pattern === PATTERN.water).map((f) => f.points[0]![2]))
+  assert.equal(level(pit(null)), 0)
+  assert.ok(level(pit({ ...dry, water: 0.5 })) > level(pit({ ...dry, water: 0.25 })) && level(pit({ ...dry, water: 0.25 })) > 0)
+  assert.ok(pit({ ...dry, water: 0.5, pumping: true }).faces.length > pit({ ...dry, water: 0.5 }).faces.length)
+  assert.ok(pit({ ...dry, state: "stopped" }).faces.length < pit(null).faces.length + 40, "a stopped pit loses its crowd")
+  for (const kind of ["coalMine", "steelWorks", "school"]) finite(landmarkAsset(kind, 3, 3, false, 0.4, { state: "repair", water: 0.75, wet: 1, snow: 0.5, pumping: true, repair: 0.5 }))
+  // An idle crew stands about without its tools; it is not the working crew.
+  assert.notEqual(JSON.stringify(crewAsset("smithy", 0.5, 0, true).faces), JSON.stringify(crewAsset("smithy", 0.5, 0).faces))
 })
