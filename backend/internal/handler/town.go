@@ -11,5 +11,8 @@ func ProvideTownHandler(svc *town.Service) *town.Handler {
 	return town.NewHandler(svc, func(c *gin.Context) (int64, bool) {
 		subject, ok := middleware2.GetAuthSubjectFromContext(c)
 		return subject.UserID, ok
+	}, func(c *gin.Context) bool {
+		role, ok := middleware2.GetUserRoleFromContext(c)
+		return ok && role == "admin"
 	})
 }

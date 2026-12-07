@@ -532,7 +532,7 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
     // Establish enough desirable homes before adding more cottages or repeating industrial chains.
     const citizenHomes = citizenHomeTarget(w)
     const eligible = w.homes.filter(h => !h.site && (w.appeal[key(h.tile.x, h.tile.y)] ?? 0) >= content.home.tiers[2].appeal).length
-    if (zoned() && residents(w) >= 30 && count(w, "chapel") > 0 && eligible < citizenHomes && spare(w) > 250) {
+    if (zoned() && w.homes.length >= homesCap && residents(w) >= 30 && count(w, "chapel") > 0 && eligible < citizenHomes && spare(w) > 250) {
       const furnishingEdit = furnishing(w)
       if (furnishingEdit) return [...edits, furnishingEdit]
       const large = parkFor(w, 2, 9)
@@ -556,10 +556,11 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
     const goal = content.sizes[w.charter.size].goal.residents
     const sprawling = bot === "sprawl" && fed >= 0.5 && w.stock.planks >= 4
     // Not while the homes there are go hungry: a hungry home holds half its people, and more cottages only spread the food thinner.
-    const short = sprawling || (w.census.jobs! + 6 > residents(w) && fed >= 0.6) || (fed >= 0.8 && w.stock.planks >= 8 && spare(w) > 300 && residents(w) < goal * 1.1 && w.homes.length < Math.ceil(goal / home.tiers[1].residents) && cottageWorth(w, fed) > 2)
+    const short = (build && w.homes.length < homesCap) || sprawling || (w.census.jobs! + 6 > residents(w) && fed >= 0.6) || (fed >= 0.8 && w.stock.planks >= 8 && spare(w) > 300 && residents(w) < goal * 1.1 && w.homes.length < Math.ceil(goal / home.tiers[1].residents) && cottageWorth(w, fed) > 2)
     // AG: within the tier's cap of homes, and not in a council session.
-    if (build && short && w.homes.length + 4 <= homesCap && affordable(w, { coins: home.cost.coins * 4, materials: { planks: 4 } })) {
-      const spots = homeSpots(w, 4)
+    const batch = Math.min(4, Math.max(0, homesCap - w.homes.length))
+    if (build && short && batch > 0 && affordable(w, { coins: home.cost.coins * batch, materials: { planks: batch } })) {
+      const spots = homeSpots(w, batch)
       if (spots.length > 0) return [...edits, { type: "homes", cells: spots }]
       const road = roadToward(w, null)
       if (road.length > 0 && w.coins > road.length * ROAD_COST + 60) return [...edits, { type: "roads", cells: road }]

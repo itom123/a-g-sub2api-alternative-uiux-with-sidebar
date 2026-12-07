@@ -7,7 +7,7 @@
  * those points both grow the town (the ladder in `tiers.ts` counts them for life) and fill its
  * granary. A town keeping S homes eats U(S) = u·S^β points a day, with β = 3/2: twice the homes eat
  * 2.8 times as much (roads, water and order cost more per home in a bigger place). `u` is set so a
- * typical day of use feeds a 200-home city for 10 days; a smaller town far longer (an 18-home town
+ * legacy reference reward feeds a 200-home city for 10 days; a smaller town far longer (an 18-home town
  * eats 0.05 points a day).
  *
  * The granary holds at most `GRANARY_DAYS` days of the earned town's upkeep; each day's upkeep comes
@@ -25,7 +25,7 @@
  * regrows it to what a month's points keep, not past it, so it does not rebuild and fall again.
  *
  * Points the full granary cannot hold go to the town's public fund (公积金): what its official spends on the
- * building its growth calls for, on its council sessions (fixing what the town's markers show,
+ * council sessions (fixing what the town's markers show,
  * upgrades, parks and paving) and on grain for neighbours. AG records what is spent, by day; the
  * purse never feeds the granary, so a town still declines when its customer stops.
  *
@@ -33,7 +33,8 @@
  * engine's `describe` publishes these numbers and sample ledgers so the two are checked against
  * each other.
  */
-import { TYPICAL_DAY_POINTS } from "./points.ts"
+// Preserve the original feeding cost while rewarding heavier use more generously.
+export const FEED_ANCHOR_POINTS = 6 + 20 * Math.LN2
 import { homesFor, tiers, type Condition } from "./tiers.ts"
 
 export const UPKEEP_POWER = 1.5
@@ -46,7 +47,7 @@ export const HALF_LIFE_ANCHOR_HOMES = 18
 /** … halves in this many days. */
 export const HALF_LIFE_ANCHOR_DAYS = 30
 /** u: points a day for one home (a town of one). */
-export const UPKEEP_PER_HOME = TYPICAL_DAY_POINTS / FEED_ANCHOR_DAYS / FEED_ANCHOR_HOMES ** UPKEEP_POWER
+export const UPKEEP_PER_HOME = FEED_ANCHOR_POINTS / FEED_ANCHOR_DAYS / FEED_ANCHOR_HOMES ** UPKEEP_POWER
 /** κ: homes that fall for each point of upkeep the granary cannot pay. */
 export const HOMES_PER_UNPAID_POINT = (2 * (Math.SQRT2 - 1)) / (UPKEEP_PER_HOME * Math.sqrt(HALF_LIFE_ANCHOR_HOMES) * HALF_LIFE_ANCHOR_DAYS)
 /** The granary holds this many days of the earned town's upkeep. */

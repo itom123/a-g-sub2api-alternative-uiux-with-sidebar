@@ -42,6 +42,7 @@
               <EmptyState shape="plot" :title="town.ready ? t('town.page.drawing') : t('town.page.founding')" />
             </div>
             <footer class="ag-town-stage-foot">
+              <p class="ag-town-note">{{ t('town.renewal.era') }} · {{ t('town.renewal.title') }}</p>
               <dl v-if="town.summary" class="ag-town-stats" data-testid="town-stats">
                 <div v-for="stat in stats" :key="stat.key" :data-stat="stat.key"><dt>{{ stat.label }}</dt><dd>{{ stat.value }}</dd></div>
               </dl>
@@ -51,6 +52,7 @@
                 <span>{{ weatherLine }}</span>
                 <span v-for="spell in spells" :key="spell" class="ag-town-spell" data-tone="warn"><Icon name="exclamationTriangle" size="sm" aria-hidden="true" />{{ t(`town.weather.spells.${spell}`) }}</span>
               </p>
+              <p class="ag-town-note" data-testid="town-weather-impact">{{ t('town.renewal.weather') }} {{ weatherEffect }} <template v-if="town.growth">{{ t('town.renewal.protection', { percent: Math.round(town.growth.protection * 100) }) }}</template></p>
               <p class="ag-town-note">
                 {{ t('town.page.watchOnly', { official: officialLabel }) }}<template v-if="town.updatedAt"> · {{ t('town.page.updatedAt', { time: when(town.updatedAt) }) }}</template>
               </p>
@@ -70,6 +72,11 @@
               <OpsMeter size="sm" :value="progressPercent" :scale="ladderScale" :label="t('town.ladder.progress')" :value-text="`${progressPercent}%`" />
               <p class="ag-town-line">{{ town.next ? t('town.ladder.next', { amount: pointsText(toNext, locale), unit, tier: wordsIn(town.next.settlement, locale) }) : t('town.ladder.top') }}</p>
               <p class="ag-town-note">{{ t('town.growth.explain', { unit }) }}</p>
+              <div v-if="town.growth" class="ag-town-build-ledger" data-testid="town-build-ledger">
+                <p>{{ t('town.renewal.homes', { built: town.growth.builtHomes, earned: town.growth.earnedHomes }) }}</p>
+                <p v-if="town.growth.pendingHomes > 0">{{ t('town.renewal.pending', { count: town.growth.pendingHomes }) }}</p>
+                <p>{{ t('town.renewal.infrastructure', { water: town.growth.waterworks, power: town.growth.power, industry: town.growth.industry }) }}</p>
+              </div>
             </section>
             <section class="card account-card ag-town-fact" data-testid="town-provisions" :data-tone="granaryTone">
               <p class="account-caption">{{ t('town.provisions.title') }}</p>
@@ -197,6 +204,12 @@ const weatherLine = computed(() => {
   if (!w) return ''
   const sky = (value: string) => t(`town.weather.skies.${value}`)
   return t('town.weather.line', { today: sky(w.today.sky), tomorrow: sky(w.tomorrow.sky) })
+})
+const weatherEffect = computed(() => {
+  const day = town.value?.weather?.today
+  if (!day) return ''
+  const effect = day.spell || (['clear', 'cloudy', 'rain', 'downpour', 'gale', 'snow', 'frost', 'heat'].includes(day.sky) ? day.sky : 'clear')
+  return t(`town.renewal.effects.${effect}`)
 })
 const spells = computed(() => {
   const w = town.value?.weather

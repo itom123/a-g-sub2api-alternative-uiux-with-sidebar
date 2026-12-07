@@ -70,6 +70,7 @@ export interface TownProvisions {
 }
 
 export interface Town {
+  growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number }
   enabled: boolean
   /** The town has been founded and has a save to show. */
   ready: boolean
@@ -204,4 +205,23 @@ export async function getTownPicture(): Promise<Blob | null> {
   } catch {
     return null
   }
+}
+
+export interface AdminTownEntry {
+  userId: number; email: string; name: string; tier: number; points: number; condition: TownCondition;
+  ready: boolean; catchingUp: boolean; summary: TownSummary; updatedAt?: string;
+}
+export interface AdminTownPage { enabled: boolean; items: AdminTownEntry[]; total: number; page: number; pageSize: number }
+export async function getAdminTowns(page = 1, search = '', signal?: AbortSignal): Promise<AdminTownPage> {
+  const { data } = await apiClient.get<AdminTownPage>('/admin/town', { params: { page, search }, signal })
+  return data
+}
+export async function getAdminTown(userId: number, signal?: AbortSignal): Promise<Town> {
+  const { data } = await apiClient.get<Town>(`/admin/town/${userId}`, { signal })
+  return data
+}
+export async function getAdminTownSave(userId: number, signal?: AbortSignal): Promise<string> {
+  const { data } = await apiClient.get<string>(`/admin/town/${userId}/save`, { responseType: 'text', transformResponse: raw => raw, signal })
+  if (typeof data !== 'string' || !data.startsWith('{')) throw new Error('Invalid town save')
+  return data
 }

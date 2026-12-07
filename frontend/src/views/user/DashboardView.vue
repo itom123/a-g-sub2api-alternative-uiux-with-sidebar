@@ -48,7 +48,7 @@
           :loading="sectionLoading"
           @select-key="openKeyFromExplorer"
         />
-        <TownCard />
+        <TownCard v-if="!authStore.isAdmin" />
         <UserDashboardCharts
           :loading="sectionLoading"
           :range="snapshot.range"

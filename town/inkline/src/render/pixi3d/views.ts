@@ -15,7 +15,7 @@ import { kinds, home, GROWN, ROCK_AMOUNT, type KindId } from "../../game/content
 import { U, type Point } from "../../game/world/iso.ts"
 import { vertex3 } from "./assets/space.ts"
 import { Drawing, type Vertex } from "./assets/primitives.ts"
-import { makeSails, makeFlag, buildingSmokeOrigin, buildingDimensions } from "./assets/buildings.ts"
+import { makeSails, makeFlag, buildingDimensions } from "./assets/buildings.ts"
 import { makeMarker, makeUpgradeMarker } from "./assets/construction.ts"
 import { makeRuin } from "./assets/town-props.ts"
 import { StructureEffects } from "./structure-effects.ts"
@@ -26,6 +26,8 @@ import { makeTree, makeRock, makeField, hash } from "./assets/land.ts"
 import { ModelHandle } from "./pool.ts"
 import { buildingAsset, buildingHeight, buildingTop, homeAsset, homeKey, doorKey, noDoors, quantizeBuild, plateAsset, scaffoldAsset, treeVariant } from "./models.ts"
 import type { GameScene, SceneNode } from "./scene.ts"
+import { townHints, seasonHint } from "./assets/period.ts"
+import { renewalHomeHeight, renewalSmokeOrigin } from "./assets/renewal.ts"
 
 /** Winter's cold light complements the roof snow shader. */
 const FROST = 0xe4ecf6
@@ -133,7 +135,7 @@ export class BuildingView extends WorldView {
     // An upgraded building is drawn as its upgrade: a market hall or a church its own model, turned to face the
     // road; anything else its own model with what the upgrade adds (see `upgrade-dress.ts`).
     const level = build >= 1 ? look.level ?? 0 : 0, upgraded = level > 0
-    this.body.use(`building/${this.kindId}/${level + 1}/${build}/${share}/${doorKey(doors)}/${upgraded ? 0 : open}`, () =>
+    this.body.use(`building/${this.kindId}/${level + 1}/${build}/${share}/${doorKey(doors)}/${upgraded ? 0 : open}/${townHints.development}/${townHints.waterworks}/${townHints.power}/${townHints.industry}`, () =>
       buildingAsset(this.kindId, build, share, doors, open, {}, level)
     )
     // While an upgrade is under way, scaffolding stands inside its plot, rising with what has been brought.
@@ -152,7 +154,7 @@ export class BuildingView extends WorldView {
     this.marker.root.visible = look.problem && look.build >= 1 && !signed
     // An upgrade it could begin now: a gold arrow in the marker's place, bobbing gently, when nothing is wrong.
     this.upgradeMarker.root.visible = !!look.upgradable && look.build >= 1 && !look.problem && !signed
-    if (this.upgradeMarker.root.visible) this.upgradeMarker.root.position.set(0, (top + 8 + Math.sin(performance.now() / 420 + this.entity) * 1.5) / Math.cos(Math.PI / 6), 0)
+    if (this.upgradeMarker.root.visible) this.upgradeMarker.root.position.set(0, (top + 8 + Math.sin(((this.stage.animationTime ?? performance.now() / 1000) * 1000) / 420 + this.entity) * 1.5) / Math.cos(Math.PI / 6), 0)
     const state = structureState(look,this.stage.frost)
     this.body.effects = build >= 1 ? state : surfaceState()
     const serviceModel = upgraded && (this.kindId === "market" || this.kindId === "chapel")
@@ -168,7 +170,7 @@ export class BuildingView extends WorldView {
       this.effects.made.upgraded = upgraded
       this.group.addChild(this.effects.group)
     }
-    this.effects?.set(build>=1?state:surfaceState());this.effects?.update(performance.now()/1000)
+    this.effects?.set(build>=1?state:surfaceState());this.effects?.update((this.stage.animationTime ?? performance.now()/1000))
     this.shade = 0xffffff
     // The market hall has no flag of its own: the flag stays on the tier 1 market.
     // AG change: no flags or sails in the period look (the 碾坊 is a roller under a shed).
@@ -187,14 +189,14 @@ export class BuildingView extends WorldView {
       this.motion.root.position.set(...vertex3([kind.half * U + 3 * U, 0, H - 6]))
       this.motion.root.rotation.x = this.wave
     }
-    const origin = buildingSmokeOrigin(this.kindId, doors)
+    const origin = renewalSmokeOrigin(this.kindId)
     const smoking=look.working&&origin!==null&&look.build>=1&&!look.burning
     if(smoking&&!this.smoke){
       this.smoke=new SmokePlume()
       this.group.addChild(this.smoke.group)
     }
     if (smoking) this.smoke!.group.position.set(...vertex3(origin!))
-    this.smoke?.update(performance.now()/1000,Number(smoking))
+    this.smoke?.update((this.stage.animationTime ?? performance.now()/1000),Number(smoking))
     this.viewTint = look.tint ?? null
     this.emphasis(emphasis)
   }
@@ -228,11 +230,11 @@ export class HouseView extends WorldView {
     const build = quantizeBuild(look.build),
       share = look.site === null ? null : Math.round(look.site * 3) / 3,
       doors = { ...noDoors, ...look.doors }
-    this.body.use(`home/${look.tier}/${homeKey(this.n)}/${build}/${share}/${doorKey(doors)}`, () =>
+    this.body.use(`home/${look.tier}/${homeKey(this.n)}/${build}/${share}/${doorKey(doors)}/${townHints.development}`, () =>
       homeAsset(look.tier, this.n, build, share, doors)
     )
     this.plate.use(`plate/1/${build}`, () => plateAsset(1, build))
-    const state=structureState(look,this.stage.frost), H=home.tiers[look.tier].height
+    const state=structureState(look,this.stage.frost), H=renewalHomeHeight(look.tier)
     this.body.effects=build>=1?state:surfaceState()
     this.body.effectBounds = [(home.half + (look.tier >= 2 ? 1 : 0)) * U * 32 * Math.SQRT2, H / Math.cos(Math.PI / 6), this.n, 1]
     // Recreate emitters only if an actual architectural upgrade changes the roof.
@@ -241,7 +243,7 @@ export class HouseView extends WorldView {
       this.effects=new StructureEffects(homeAsset(look.tier,this.n,1,null,noDoors),H)
       this.effects.made.tier=look.tier;this.group.addChild(this.effects.group)
     }
-    this.effects?.set(build>=1?state:surfaceState());this.effects?.update(performance.now()/1000)
+    this.effects?.set(build>=1?state:surfaceState());this.effects?.update((this.stage.animationTime ?? performance.now()/1000))
     this.shade=look.closed?CLOSED_SHADE:0xffffff
     this.viewTint = look.tint ?? null
     this.emphasis(emphasis)
@@ -286,7 +288,7 @@ export class TreeView extends WorldView {
   update(growth: number, emphasis: Emphasis) {
     const stage = growth >= GROWN.tree ? 1 : growth >= GROWN.tree / 2 ? 0.6 : 0.3,
       v = this.variant
-    this.body.use(`tree/${v.id}/${stage}`, () => makeTree(v.type, stage, "tree", { ...v.seed, segments: 32 }))
+    this.body.use(`tree/${v.id}/${stage}/${seasonHint.month}`, () => makeTree(v.type, stage, "tree", { ...v.seed, segments: 32 }))
     this.emphasis(emphasis)
   }
 }

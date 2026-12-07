@@ -1,4 +1,12 @@
 export default {
+  oversight: {
+    title: '县域建设总览', description: '查看各位用户的小镇与实际建设进展。', refresh: '刷新', customers: '用户小镇', search: '搜索镇名或邮箱', disabled: '小镇尚未开放。', empty: '没有匹配的用户。', unfounded: '尚未建镇', homes: '{count} 户住宅', homesLabel: '住宅', buildings: '公共建筑', state: '现状', previous: '上一页', next: '下一页', select: '选择一位用户，查看其小镇。', readOnly: '此处仅作查看，不会创建或改动用户的小镇。', failed: '暂时无法加载小镇，请重试。'
+  },
+  renewal: {
+    effects: { clear: '各队照常施工，田地与林木按平常节奏生长。', cloudy: '阴天不影响施工，田间生产照常进行。', rain: '雨水滋养田地，庄稼与幼树成熟得更快。', downpour: '暴雨时组织排水，水利设施减轻灾损。', gale: '各队做好防风准备，完善的基础设施减少损失。', snow: '积雪使庄稼与林木生长放缓，基础设施缓解影响。', frost: '霜冻使庄稼生长放缓，水利建设增强抵御能力。', heat: '高温使庄稼与林木生长放缓，基础设施缓解影响。', drought: '旱情使田地生长放缓，水利建设增强抗旱能力。', flood: '内涝使庄稼生长放缓，排水与修缮保障生产。' },
+    title: '人定胜天', homes: '已建 {built} 户 · 规划 {earned} 户', pending: '另有 {count} 户正在安排施工。', infrastructure: '水利 {water} 级 · 电力 {power} 级 · 工业 {industry} 级', weather: '县域气候模拟：天气影响作物生长与建筑状况。', protection: '基础设施抵御 {percent}% 的恶劣天气损害。', era: '公社年代的田园 · ASCII'
+  },
+
   navTitle: '用量小镇',
   title: '用量小镇',
   description: '你每一天使用 AG，都会在你的小岛上建起房屋、工坊和街道。',
@@ -59,7 +67,7 @@ export default {
     points: '累计 {amount} {unit}',
     today: '今天 +{amount}',
     todayNone: '今天还没有用 AG',
-    explain: '每天用 AG 都会攒下{unit}：用了就有 6，平常的一天约 20。隔几天常来，比一天用很多更管用；换便宜或贵的模型，攒得差不多。',
+    explain: '实际用量按比例记工，另有少量每日工分。用得越多，住宅、车间和基础设施建得越多。',
   },
   ladder: {
     official: '主事',

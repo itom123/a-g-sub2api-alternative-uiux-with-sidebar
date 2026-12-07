@@ -1,6 +1,7 @@
 import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type TooltipModel } from 'chart.js'
 import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
 import { applyCompactAxes, remeasureCharts } from './chartCompactAxes'
+import { recoverChartSize } from './chartSizeRecovery'
 
 const dashes = [[], [6, 4], [2, 3], [10, 3, 2, 3], [10, 3, 2, 3, 2, 3], [14, 4], [4, 3, 4, 8], [1, 3]]
 const tooltipElements = new Map<Chart, HTMLDivElement>()
@@ -179,6 +180,7 @@ const monochrome: Plugin = {
   id: 'ag-chart-theme',
   beforeInit: applyChartTheme,
   beforeUpdate: applyChartTheme,
+  resize(chart, { size }) { recoverChartSize(chart, size) },
   afterDestroy(chart) {
     tooltipElements.get(chart)?.remove()
     tooltipElements.delete(chart)

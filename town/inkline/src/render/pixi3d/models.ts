@@ -1,10 +1,8 @@
+import { renewalBuilding, renewalHome, renewalBuildingHeight, renewalHomeHeight } from "./assets/renewal.ts" // AG change
 import { dressedIn, homeMaterial, materialOf, townHints, treeHints } from "./assets/period.ts" // AG change
-import { periodBuilding } from "./assets/period-civic.ts" // AG change
-import { periodHouse, periodHouseSize } from "./assets/period-pieces.ts" // AG change
 import type { TreeType } from "./assets/land.ts" // AG change
 import { buildStages, homeVariant } from "../art.ts"
-import { makeBuilding, buildingDimensions, type BuildingOptions } from "./assets/buildings.ts"
-import { house } from "./assets/homes.ts"
+import { buildingDimensions } from "./assets/buildings.ts"
 import { Drawing, palette, square, type InkAsset, type Vertex, type Side } from "./assets/primitives.ts"
 import { hash } from "./assets/land.ts"
 import { kinds, home, type GroundId, type KindId, type PropId, type Tier } from "../../game/content/index.ts"
@@ -13,11 +11,8 @@ import { key, cellOf, DIRS } from "../../game/world/grid.ts"
 import type { OverlayCell, Preview } from "../../view/contracts.ts"
 import { withAppearance, type Appearance } from "./assets/appearance.ts"
 import { parkAsset, setts } from "./assets/town-props.ts"
-import { isWorkshop, workshopConstruction } from "./assets/workshops.ts"
-import { isTradeYard, tradeConstruction } from "./assets/trades.ts"
-import { serviceBuilding, upgradeHeights, type ServiceKind } from "./assets/service-upgrades.ts"
-import { dressedBuilding, dressedTop, isDressed, scaffoldAsset } from "./assets/upgrade-dress.ts"
-import { carpenterConstruction } from "./assets/carpenter.ts"
+import { upgradeHeights, type ServiceKind } from "./assets/service-upgrades.ts"
+import { dressedTop, isDressed, scaffoldAsset } from "./assets/upgrade-dress.ts"
 import { civicEave } from "./assets/civic.ts"
 export { scaffoldAsset }
 
@@ -70,16 +65,24 @@ export function constructionAsset(size: number, half: number, height: number, bu
         1
       )
   }
-  if (stage.walls > 0) d.box(0, 0, a, a, 0, Math.max(2, Math.round(height * stage.walls)))
+  if (stage.walls > 0) {
+    const H = Math.max(2, Math.round(height * stage.walls))
+    d.box(0, 0, a, a, 0, H, palette.brickTop, palette.brick, palette.brickShade, .6)
+    for (let z = 4; z < H; z += 5) d.line([[-a,a,z],[a,a,z],[a,-a,z]], .5, palette.brickShade)
+  }
+  // Tied bamboo frames and stacked bricks make each stage visibly advance.
+  if (build > .12 && build < .78) for (const x of [-a-.03,a+.03]) {
+    d.line([[x,-a,0],[x,-a,height*.85],[x,a,height*.85],[x,a,0]], 1, palette.adobeShade)
+    d.line([[x,-a,0],[x,a,height*.85],[x,-a,height*.85],[x,a,0]], .75, palette.adobeShade)
+  }
   return d.asset
 }
 /** The height a building of a kind is drawn to its eaves at its level of upgrades (see `upgradeHeights`). */
-export const buildingHeight = (id: KindId, level = 0) =>
-  level > 0 && id === "townhall" ? civicEave(level) : level > 0 && isUpgradable(id) ? upgradeHeights[id].eave : buildingDimensions(id).height
+export const buildingHeight = renewalBuildingHeight
 /** The highest point of a kind's finished model at a level, measured from what is drawn (once each). */
 const drawnTops = new Map<string, number>()
 const drawnTop = (id: KindId, level: number): number => {
-  const k = `${id}/${level}`
+  const k = `${id}/${level}/${townHints.development}/${townHints.waterworks}/${townHints.power}/${townHints.industry}`
   let top = drawnTops.get(k)
   if (top === undefined) {
     const asset = buildingAsset(id, 1, null, { right: true, left: true, backRight: true, backLeft: true }, 0, {}, level)
@@ -101,37 +104,10 @@ export function buildingAsset(id: KindId, build: number, share: number | null, d
   // AG change: built in its period material (period.ts).
   return dressedIn(materialOf(id), () => periodBuildingAsset(id, build, share, doors, open, appearance, level))
 }
-/** AG change: in a city, these workshops have a tall brick chimney (a factory's). */
-const FACTORIES: ReadonlySet<KindId> = new Set<KindId>(["smithy", "weaver", "sawmill", "carpenter", "bakery"])
-function withChimney(asset: InkAsset, corner: number): InkAsset {
-  const d = new Drawing("chimney", "Chimney", "")
-  d.cylinder(-corner, -corner, 1.5 * U, 0, 70, palette.brick, palette.brickTop, 1, 16)
-  d.cylinder(-corner, -corner, 1.75 * U, 66, 4, palette.brickShade, palette.brickTop, 0.8, 16)
-  return { ...asset, id: `${asset.id}-chimney`, faces: [...asset.faces, ...d.asset.faces], strokes: [...asset.strokes, ...d.asset.strokes] }
-}
-function periodBuildingAsset(id: KindId, build: number, share: number | null, doors: DoorSet, open: number, appearance: Appearance = {}, level = 0, plain = false): InkAsset {
-  const upgraded = level > 0
-  const kind = kinds[id],
-    stage = buildStages(build)
-  if (build < 0.78) return isWorkshop(id)
-    ? workshopConstruction(id, build, share, doors)
-    : isTradeYard(id) ? tradeConstruction(id, build, share, doors)
-    : id === "carpenter" ? carpenterConstruction(build, share, doors)
-    : constructionAsset(kind.size, buildingDimensions(id).half / U, buildingDimensions(id).height, build, share)
-  // AG change: the period's own set pieces (period-civic.ts) for the seat, the 礼堂, the 碾坊, the 粮站
-  // and the 供销社, at every level.
-  const period = build >= 0.78 ? periodBuilding(id, level, { doors, fit: stage.fit, city: townHints.city }) : null
-  if (!plain && !period && build >= 1 && townHints.city && FACTORIES.has(id)) {
-    const own: InkAsset = periodBuildingAsset(id, build, share, doors, open, appearance, level, true)
-    return withChimney(own, (kind.size * 8 - 3) * U)
-  }
-  if (period) return build >= 1 ? withAppearance(period, buildingDimensions(id).half, buildingHeight(id, level), appearance) : period
-  // Completed upgrades use their final model; works are drawn separately.
-  if (upgraded && isUpgradable(id)) return withAppearance(serviceBuilding(id, 2, { plate: false, doors }), kind.half * U, buildingHeight(id, level), appearance)
+function periodBuildingAsset(id: KindId, build: number, share: number | null, doors: DoorSet, open: number, appearance: Appearance = {}, level = 0): InkAsset {
   const dimensions = buildingDimensions(id)
-  const own = makeBuilding(id, { doors, open, fit: stage.fit, plate: false, motion: false } satisfies BuildingOptions)
-  // Any other upgrade is the building's own model with what the upgrade adds drawn on (see `upgrade-dress.ts`).
-  const asset = upgraded && isDressed(id) && build >= 1 ? dressedBuilding(id, level, own, dimensions.height, doors) : own
+  if (build < 0.78) return constructionAsset(kinds[id].size, dimensions.half / U, dimensions.height, build, share)
+  const asset = renewalBuilding(id, level, doors, buildStages(build).fit)
   return build >= 1 ? withAppearance(asset, dimensions.half, buildingHeight(id, level), appearance) : asset
 }
 export function homeAsset(tier: Tier, n: number, build: number, share: number | null, doors: DoorSet, appearance: Appearance = {}) {
@@ -140,10 +116,8 @@ export function homeAsset(tier: Tier, n: number, build: number, share: number | 
 }
 function periodHomeAsset(tier: Tier, n: number, build: number, share: number | null, doors: DoorSet, appearance: Appearance = {}) {
   if (build < 0.78) return constructionAsset(1, home.half + (tier >= 2 ? 1 : 0), home.tiers[tier].height, build, share)
-  // AG change: the period's homes (period-pieces.ts): low and wide, facing the lane.
-  const asset = periodHouse(tier, n, { doors, fit: buildStages(build).fit, city: townHints.city })
-  const size = periodHouseSize(tier, townHints.city)
-  return build >= 1 ? withAppearance(asset, size.half, size.height, appearance, true) : asset
+  const asset = renewalHome(tier, n, doors, buildStages(build).fit)
+  return build >= 1 ? withAppearance(asset, (home.half + (tier >= 2 ? 1 : 0)) * U, renewalHomeHeight(tier), appearance, true) : asset
 }
 export function homeKey(n: number) {
   return JSON.stringify(homeVariant(n))
@@ -294,7 +268,7 @@ export function groundAsset(roads: ReadonlySet<number>, water: ReadonlySet<numbe
         d.line([q(half, half), q(0.5, half)], 1.5)
         // AG change: a power line along a straight road (on its left kerb), with a pole now and then.
         const straight = roads.has(key(cell.x - dx, cell.y - dy)) && !roads.has(key(cell.x - dy, cell.y + dx)) && !roads.has(key(cell.x + dy, cell.y - dx))
-        if (straight && !preview && (dx === 1 || dy === 1)) {
+        if (straight && !preview && townHints.power > 0 && (dx === 1 || dy === 1)) {
           d.line([q(-0.5, 0.47, 23), q(0.5, 0.47, 23)], 0.5, palette.ink, 0.75)
           d.line([q(-0.5, 0.41, 23), q(0.5, 0.41, 23)], 0.5, palette.ink, 0.75)
           if (hash(cell.x * 3 + 1, cell.y * 5 + 2) < 0.34) {
@@ -304,8 +278,11 @@ export function groundAsset(roads: ReadonlySet<number>, water: ReadonlySet<numbe
             d.box(at[0], at[1], dx ? arm[1] : arm[0], dx ? arm[0] : arm[1], 22.5, 0.6, palette.adobeShade, palette.adobeShade, palette.adobe, 0.4)
           }
         }
-        d.line([q(0.0625, 0), q(0.1875, 0)], 1, palette.marking) // AG change: from the shared palette
-        d.line([q(0.3125, 0), q(0.4375, 0)], 1, palette.marking)
+        // Packed-earth lanes gain lined drainage, then power, as usage builds infrastructure.
+        if (!preview && townHints.waterworks > 0) {
+          d.line([q(-.5, -.44), q(.5, -.44)], 2, palette.workBlue, .55)
+          d.line([q(-.5, -.47), q(.5, -.47)], .65, palette.brickShade)
+        }
       } else d.line([q(half, -half), q(half, half)], 1.5)
     }
   }

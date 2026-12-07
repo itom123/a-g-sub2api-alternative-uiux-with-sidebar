@@ -1,5 +1,5 @@
 {
-  "engineVersion": "ag-town-7",
+  "engineVersion": "ag-town-8",
   "charter": {
     "size": "large",
     "term": 90,
@@ -7,7 +7,7 @@
   },
   "budgetMinutes": 15,
   "maxHomes": 240,
-  "maxMinutes": 100,
+  "maxMinutes": 180,
   "coinsPerPoint": 50,
   "tiers": [
     {
@@ -29,17 +29,17 @@
       "hall": 0,
       "rank": 0,
       "homes": [
-        6,
-        30
+        8,
+        36
       ],
       "minutes": [
-        2,
-        16
+        4,
+        18
       ]
     },
     {
       "index": 1,
-      "from": 1500,
+      "from": 150,
       "settlement": {
         "zh": "村庄",
         "en": "Village"
@@ -56,17 +56,17 @@
       "hall": 1,
       "rank": 1,
       "homes": [
-        30,
-        70
+        36,
+        84
       ],
       "minutes": [
-        16,
-        35
+        18,
+        45
       ]
     },
     {
       "index": 2,
-      "from": 15000,
+      "from": 1500,
       "settlement": {
         "zh": "城镇",
         "en": "Town"
@@ -83,17 +83,17 @@
       "hall": 2,
       "rank": 2,
       "homes": [
-        70,
-        120
+        84,
+        160
       ],
       "minutes": [
-        35,
-        55
+        45,
+        85
       ]
     },
     {
       "index": 3,
-      "from": 150000,
+      "from": 15000,
       "settlement": {
         "zh": "城市",
         "en": "City"
@@ -110,19 +110,19 @@
       "hall": 2,
       "rank": 3,
       "homes": [
-        120,
-        200
+        160,
+        240
       ],
       "minutes": [
-        55,
-        80
+        85,
+        140
       ]
     }
   ],
   "points": {
     "activeDay": 6,
-    "spend": 10,
-    "work": 10,
+    "spend": 40,
+    "work": 40,
     "referenceCny": 15,
     "referenceWork": 5000000,
     "weights": {
@@ -131,7 +131,7 @@
       "cacheWrite": 1.25,
       "cacheRead": 0.1
     },
-    "typicalDay": 19.862943611198908
+    "typicalDay": 86
   },
   "upkeep": {
     "power": 1.5,
@@ -142,7 +142,7 @@
     "halfLifeAnchorDays": 30,
     "homesPerUnpaidPoint": 9.268259539662093,
     "granaryDays": 120,
-    "smallestHomes": 6,
+    "smallestHomes": 8,
     "recoveryShare": 0.5,
     "stockDays": 30,
     "sustainWindowDays": 30,
@@ -157,85 +157,85 @@
       "points": 0,
       "tier": 0,
       "progress": 0,
-      "minutes": 2,
-      "homes": 6
+      "minutes": 4,
+      "homes": 8
     },
     {
       "points": 1,
       "tier": 0,
-      "progress": 0.013984146438226373,
-      "minutes": 2.195778050135169,
-      "homes": 6
+      "progress": 0.006666666666666667,
+      "minutes": 4.093333333333334,
+      "homes": 8
     },
     {
       "points": 15,
       "tier": 0,
-      "progress": 0.15019048322368797,
-      "minutes": 4.102666765131632,
-      "homes": 10
+      "progress": 0.1,
+      "minutes": 5.4,
+      "homes": 11
     },
     {
       "points": 150,
-      "tier": 0,
-      "progress": 0.5195737064824406,
-      "minutes": 9.274031890754168,
-      "homes": 18
+      "tier": 1,
+      "progress": 0,
+      "minutes": 18,
+      "homes": 36
     },
     {
       "points": 999.5,
-      "tier": 0,
-      "progress": 0.9131074568444701,
-      "minutes": 14.783504395822582,
-      "homes": 28
+      "tier": 1,
+      "progress": 0.6292592592592593,
+      "minutes": 34.99,
+      "homes": 66
     },
     {
       "points": 1499.99,
-      "tier": 0,
-      "progress": 0.9999985697704259,
-      "minutes": 15.999979976785962,
-      "homes": 30
+      "tier": 1,
+      "progress": 0.9999925925925925,
+      "minutes": 44.9998,
+      "homes": 84
     },
     {
       "points": 1500,
-      "tier": 1,
+      "tier": 2,
       "progress": 0,
-      "minutes": 16,
-      "homes": 30
+      "minutes": 45,
+      "homes": 84
     },
     {
       "points": 4000,
-      "tier": 1,
-      "progress": 0.4259687322722811,
-      "minutes": 24.093405913173342,
-      "homes": 47
+      "tier": 2,
+      "progress": 0.18518518518518517,
+      "minutes": 52.407407407407405,
+      "homes": 98
     },
     {
       "points": 15000,
-      "tier": 2,
+      "tier": 3,
       "progress": 0,
-      "minutes": 35,
-      "homes": 70
+      "minutes": 85,
+      "homes": 160
     },
     {
       "points": 99999,
-      "tier": 2,
-      "progress": 0.8239043979777848,
-      "minutes": 51.478087959555694,
-      "homes": 111
+      "tier": 3,
+      "progress": 5.6666,
+      "minutes": 180,
+      "homes": 240
     },
     {
       "points": 150000,
       "tier": 3,
-      "progress": 0,
-      "minutes": 55,
-      "homes": 120
+      "progress": 9,
+      "minutes": 180,
+      "homes": 240
     },
     {
       "points": 2000000,
       "tier": 3,
-      "progress": 1.1249387366083,
-      "minutes": 83.1234684152075,
-      "homes": 210
+      "progress": 132.33333333333334,
+      "minutes": 180,
+      "homes": 240
     }
   ],
   "pointSamples": [
@@ -261,7 +261,7 @@
         "cacheWriteTokens": 0,
         "cacheReadTokens": 0
       },
-      "points": 6.004798848368507
+      "points": 6.0192
     },
     {
       "name": "typical day",
@@ -273,7 +273,7 @@
         "cacheWriteTokens": 400000,
         "cacheReadTokens": 6000000
       },
-      "points": 19.96244691973059
+      "points": 86.8
     },
     {
       "name": "cheap model, a flood of tokens",
@@ -285,7 +285,7 @@
         "cacheWriteTokens": 0,
         "cacheReadTokens": 0
       },
-      "points": 32.26599094693217
+      "points": 459.3333333333333
     },
     {
       "name": "dear model, few tokens",
@@ -297,7 +297,7 @@
         "cacheWriteTokens": 0,
         "cacheReadTokens": 0
       },
-      "points": 29.176707304120868
+      "points": 331.12
     },
     {
       "name": "heavy day",
@@ -309,7 +309,7 @@
         "cacheWriteTokens": 6000000,
         "cacheReadTokens": 400000000
       },
-      "points": 75.86474033693528
+      "points": 2562
     },
     {
       "name": "cache reads only",
@@ -321,7 +321,7 @@
         "cacheWriteTokens": 0,
         "cacheReadTokens": 50000000
       },
-      "points": 13.451069194906562
+      "points": 48.13333333333333
     }
   ],
   "upkeepSamples": [
@@ -404,12 +404,12 @@
       "homes": 43.28667754729954
     },
     {
-      "points": 2.8375633730284155,
-      "homes": 253.68685764074297
+      "points": 12.285714285714286,
+      "homes": 673.9089073840859
     },
     {
-      "points": 19.862943611198908,
-      "homes": 928.3177667225555
+      "points": 86,
+      "homes": 2466.038712825927
     }
   ],
   "conditionSamples": [
@@ -489,12 +489,12 @@
           "rising": false,
           "points": 0,
           "today": 0,
-          "earned": 6,
-          "kept": 6,
+          "earned": 8,
+          "kept": 8,
           "vitality": 1,
           "granary": 0,
-          "granaryCap": 1.2385305908089972,
-          "upkeep": 0.010321088256741643,
+          "granaryCap": 1.9068425866750953,
+          "upkeep": 0.015890354888959127,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
@@ -510,7 +510,7 @@
       "ledger": [
         {
           "day": 0,
-          "points": 19.862943611198908
+          "points": 86
         }
       ],
       "answers": [
@@ -518,18 +518,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 19.862943611198908,
-          "today": 19.862943611198908,
-          "earned": 10,
-          "kept": 10,
+          "points": 86,
+          "today": 86,
+          "earned": 24,
+          "kept": 24,
           "vitality": 1,
-          "granary": 2.664893528873155,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.022207446073942958,
+          "granary": 9.908244726471978,
+          "granaryCap": 9.908244726471978,
+          "upkeep": 0.08256870605393314,
           "ranOut": null,
-          "sustainable": 96.1499713538272,
+          "sustainable": 255.41852164777782,
           "aid": 0,
-          "purse": 17.17584263625181,
+          "purse": 76.00918656747409,
           "spent30": 0,
           "condition": "thriving",
           "day": 0
@@ -538,18 +538,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 19.862943611198908,
+          "points": 86,
           "today": 0,
-          "earned": 10,
-          "kept": 10,
+          "earned": 24,
+          "kept": 24,
           "vitality": 1,
-          "granary": 1.3324467644365758,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.022207446073942958,
+          "granary": 4.954122363235986,
+          "granaryCap": 9.908244726471978,
+          "upkeep": 0.08256870605393314,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 17.17584263625181,
+          "purse": 76.00918656747409,
           "spent30": 0,
           "condition": "thriving",
           "day": 60
@@ -558,18 +558,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 19.862943611198908,
+          "points": 86,
           "today": 0,
-          "earned": 10,
-          "kept": 10,
+          "earned": 24,
+          "kept": 24,
           "vitality": 1,
           "granary": 0,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.022207446073942958,
+          "granaryCap": 9.908244726471978,
+          "upkeep": 0.08256870605393314,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 17.17584263625181,
+          "purse": 76.00918656747409,
           "spent30": 0,
           "condition": "thriving",
           "day": 120
@@ -578,18 +578,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 19.862943611198908,
+          "points": 86,
           "today": 0,
-          "earned": 10,
-          "kept": 10,
+          "earned": 24,
+          "kept": 24,
           "vitality": 1,
           "granary": 0,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.022207446073942958,
+          "granaryCap": 9.908244726471978,
+          "upkeep": 0.08256870605393314,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
-          "purse": 17.17584263625181,
+          "purse": 76.00918656747409,
           "spent30": 0,
           "condition": "hungry",
           "day": 121
@@ -598,18 +598,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 19.862943611198908,
+          "points": 86,
           "today": 0,
-          "earned": 10,
-          "kept": 9.213617018027598,
-          "vitality": 0.9213617018027598,
+          "earned": 24,
+          "kept": 21.147859931577198,
+          "vitality": 0.8811608304823833,
           "granary": 0,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.019640107030418547,
+          "granaryCap": 9.908244726471978,
+          "upkeep": 0.06829646952535438,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
-          "purse": 17.17584263625181,
+          "purse": 76.00918656747409,
           "spent30": 0,
           "condition": "hungry",
           "day": 125
@@ -618,38 +618,38 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 19.862943611198908,
+          "points": 86,
           "today": 0,
-          "earned": 10,
-          "kept": 5.053871889569143,
-          "vitality": 0.5053871889569143,
+          "earned": 24,
+          "kept": 8.993108918698011,
+          "vitality": 0.3747128716124171,
           "granary": 0,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.007978751873242826,
+          "granaryCap": 9.908244726471978,
+          "upkeep": 0.018939277010804997,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
-          "purse": 17.17584263625181,
+          "purse": 76.00918656747409,
           "spent30": 0,
-          "condition": "famine",
+          "condition": "ruined",
           "day": 160
         },
         {
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 19.862943611198908,
+          "points": 86,
           "today": 0,
-          "earned": 10,
-          "kept": 1.8251022755826725,
-          "vitality": 0.18251022755826724,
+          "earned": 24,
+          "kept": 2.523763675788995,
+          "vitality": 0.10515681982454146,
           "granary": 0,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.0017315276303634833,
+          "granaryCap": 9.908244726471978,
+          "upkeep": 0.0028156044580412085,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
-          "purse": 17.17584263625181,
+          "purse": 76.00918656747409,
           "spent30": 0,
           "condition": "ruined",
           "day": 250
@@ -658,18 +658,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 19.862943611198908,
+          "points": 86,
           "today": 0,
-          "earned": 10,
-          "kept": 0.6600631978402713,
-          "vitality": 0.06600631978402713,
+          "earned": 24,
+          "kept": 0.7965559083032403,
+          "vitality": 0.033189829512635015,
           "granary": 0,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.00037659703363965416,
+          "granaryCap": 9.908244726471978,
+          "upkeep": 0.0004992556760734956,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
-          "purse": 17.17584263625181,
+          "purse": 76.00918656747409,
           "spent30": 0,
           "condition": "abandoned",
           "day": 400
@@ -681,15 +681,15 @@
       "ledger": [
         {
           "day": 0,
-          "points": 6.003199488109201
+          "points": 6.0128
         },
         {
           "day": 5,
-          "points": 6.003199488109201
+          "points": 6.0128
         },
         {
           "day": 200,
-          "points": 6.003199488109201
+          "points": 6.0128
         }
       ],
       "answers": [
@@ -697,18 +697,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 6.003199488109201,
+          "points": 6.0128,
           "today": 0,
-          "earned": 8,
-          "kept": 8,
+          "earned": 9,
+          "kept": 9,
           "vitality": 1,
-          "granary": 1.8591715220082181,
-          "granaryCap": 1.9068425866750953,
-          "upkeep": 0.015890354888959127,
+          "granary": 2.2184428341390614,
+          "granaryCap": 2.275325983732371,
+          "upkeep": 0.018961049864436426,
           "ranOut": null,
-          "sustainable": 43.30206453666616,
+          "sustainable": 43.3482189535975,
           "aid": 0,
-          "purse": 4.080466546545146,
+          "purse": 3.718512966403193,
           "spent30": 0,
           "condition": "thriving",
           "day": 3
@@ -717,18 +717,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 12.006398976218401,
+          "points": 12.0256,
           "today": 0,
-          "earned": 9,
-          "kept": 9,
+          "earned": 10,
+          "kept": 10,
           "vitality": 1,
-          "granary": 2.2563649338679346,
-          "granaryCap": 2.275325983732371,
-          "upkeep": 0.018961049864436426,
+          "granary": 2.642686082799212,
+          "granaryCap": 2.664893528873155,
+          "upkeep": 0.022207446073942958,
           "ranOut": null,
-          "sustainable": 68.73774279789872,
+          "sustainable": 68.81100836788852,
           "aid": 0,
-          "purse": 9.632660168176798,
+          "purse": 9.243693775730721,
           "spent30": 0,
           "condition": "thriving",
           "day": 6
@@ -737,18 +737,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 12.006398976218401,
+          "points": 12.0256,
           "today": 0,
-          "earned": 9,
-          "kept": 5.8773949192011665,
-          "vitality": 0.6530438799112407,
+          "earned": 10,
+          "kept": 6.395280323472598,
+          "vitality": 0.6395280323472597,
           "granary": 0,
-          "granaryCap": 2.275325983732371,
-          "upkeep": 0.010006355449455835,
+          "granaryCap": 2.664893528873155,
+          "upkeep": 0.011357637273513358,
           "ranOut": 126,
           "sustainable": 0,
           "aid": 0,
-          "purse": 9.632660168176798,
+          "purse": 9.243693775730721,
           "spent30": 0,
           "condition": "famine",
           "day": 150
@@ -757,18 +757,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 12.006398976218401,
+          "points": 12.0256,
           "today": 0,
-          "earned": 9,
-          "kept": 3.0397264625618323,
-          "vitality": 0.3377473847290925,
+          "earned": 10,
+          "kept": 3.228187145325345,
+          "vitality": 0.32281871453253447,
           "granary": 0,
-          "granaryCap": 2.275325983732371,
-          "upkeep": 0.0037217772136668844,
+          "granaryCap": 2.664893528873155,
+          "upkeep": 0.004073208786321179,
           "ranOut": 126,
           "sustainable": 0,
           "aid": 0,
-          "purse": 9.632660168176798,
+          "purse": 9.243693775730721,
           "spent30": 0,
           "condition": "ruined",
           "day": 199
@@ -777,18 +777,18 @@
           "started": true,
           "fed": true,
           "rising": true,
-          "points": 18.009598464327603,
-          "today": 6.003199488109201,
-          "earned": 10,
-          "kept": 7.002616032698384,
-          "vitality": 0.7002616032698384,
-          "granary": 2.664893528873155,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.013013349291654314,
+          "points": 18.038400000000003,
+          "today": 6.0128,
+          "earned": 11,
+          "kept": 7.595217794567244,
+          "vitality": 0.6904743449606585,
+          "granary": 3.0744603037648988,
+          "granaryCap": 3.0744603037648988,
+          "upkeep": 0.014699716669420486,
           "ranOut": null,
-          "sustainable": 43.30206453666616,
+          "sustainable": 43.3482189535975,
           "aid": 0,
-          "purse": 12.9653370121323,
+          "purse": 12.176009438574603,
           "spent30": 0,
           "condition": "recovering",
           "day": 200
@@ -797,18 +797,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 18.009598464327603,
+          "points": 18.038400000000003,
           "today": 0,
-          "earned": 10,
-          "kept": 10,
+          "earned": 11,
+          "kept": 11,
           "vitality": 1,
-          "granary": 0.4630726145244817,
-          "granaryCap": 2.664893528873155,
-          "upkeep": 0.022207446073942958,
+          "granary": 0.5349121343114657,
+          "granaryCap": 3.0744603037648988,
+          "upkeep": 0.025620502531374156,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 12.9653370121323,
+          "purse": 12.176009438574603,
           "spent30": 0,
           "condition": "thriving",
           "day": 300
@@ -820,215 +820,215 @@
       "ledger": [
         {
           "day": 0,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 7,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 14,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 21,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 28,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 35,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 42,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 49,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 56,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 63,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 70,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 77,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 84,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 91,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 98,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 105,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 112,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 119,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 126,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 133,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 140,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 147,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 154,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 161,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 168,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 175,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 182,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 189,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 196,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 203,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 210,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 217,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 224,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 231,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 238,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 245,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 252,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 259,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 266,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 273,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 280,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 287,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 294,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 301,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 308,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 315,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 322,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 329,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 336,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 343,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 350,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 357,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         },
         {
           "day": 364,
-          "points": 6.872780081070607
+          "points": 9.573333333333334
         }
       ],
       "answers": [
@@ -1036,18 +1036,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 6.872780081070607,
+          "points": 9.573333333333334,
           "today": 0,
-          "earned": 8,
-          "kept": 8,
+          "earned": 10,
+          "kept": 10,
           "vitality": 1,
-          "granary": 1.811500457341341,
-          "granaryCap": 1.9068425866750953,
-          "upkeep": 0.015890354888959127,
+          "granary": 2.531648852429497,
+          "granaryCap": 2.664893528873155,
+          "upkeep": 0.022207446073942958,
           "ranOut": null,
-          "sustainable": 47.38872792969139,
+          "sustainable": 59.10563306293834,
           "aid": 0,
-          "purse": 4.950047139506553,
+          "purse": 6.886232358386238,
           "spent30": 0,
           "condition": "thriving",
           "day": 6
@@ -1056,18 +1056,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 75.60058089177667,
-          "today": 6.872780081070607,
-          "earned": 15,
-          "kept": 15,
+          "points": 105.3066666666667,
+          "today": 9.573333333333334,
+          "earned": 28,
+          "kept": 28,
           "vitality": 1,
-          "granary": 4.895722023438045,
-          "granaryCap": 4.895722023438045,
-          "upkeep": 0.040797683528650375,
+          "granary": 12.485815387234002,
+          "granaryCap": 12.485815387234002,
+          "upkeep": 0.10404846156028334,
           "ranOut": null,
-          "sustainable": 138.5654810577611,
+          "sustainable": 172.82591950433255,
           "aid": 0,
-          "purse": 68.61953020186087,
+          "purse": 88.87929119070257,
           "spent30": 0,
           "condition": "thriving",
           "day": 70
@@ -1076,18 +1076,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 199.3106223510475,
+          "points": 277.62666666666655,
           "today": 0,
-          "earned": 20,
-          "kept": 20,
+          "earned": 41,
+          "kept": 41,
           "vitality": 1,
-          "granary": 7.286208570237913,
-          "granaryCap": 7.537457141625427,
-          "upkeep": 0.06281214284687855,
+          "granary": 21.386139260367298,
+          "granaryCap": 22.123592338310996,
+          "upkeep": 0.18436326948592496,
           "ranOut": null,
-          "sustainable": 119.41211169271855,
+          "sustainable": 148.9368625267168,
           "aid": 0,
-          "purse": 183.01863752302046,
+          "purse": 232.1641975764439,
           "spent30": 0,
           "condition": "thriving",
           "day": 200
@@ -1096,18 +1096,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 364.25734429674236,
-          "today": 6.872780081070607,
-          "earned": 23,
-          "kept": 23,
+          "points": 507.3866666666663,
+          "today": 9.573333333333334,
+          "earned": 49,
+          "kept": 49,
           "vitality": 1,
-          "granary": 9.2954756225079,
-          "granaryCap": 9.2954756225079,
-          "upkeep": 0.07746229685423249,
+          "granary": 28.905067126674197,
+          "granaryCap": 28.905067126674197,
+          "upkeep": 0.24087555938895164,
           "ranOut": null,
-          "sustainable": 138.5654810577611,
+          "sustainable": 172.82591950433255,
           "aid": 0,
-          "purse": 334.49072551686123,
+          "purse": 420.02881901357085,
           "spent30": 0,
           "condition": "thriving",
           "day": 364
@@ -1119,403 +1119,403 @@
       "ledger": [
         {
           "day": 0,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 1,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 2,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 3,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 4,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 5,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 6,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 7,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 8,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 9,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 10,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 11,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 12,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 13,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 14,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 15,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 16,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 17,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 18,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 19,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 20,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 21,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 22,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 23,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 24,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 25,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 26,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 27,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 28,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 29,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 30,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 31,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 32,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 33,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 34,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 35,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 36,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 37,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 38,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 39,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 40,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 41,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 42,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 43,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 44,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 45,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 46,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 47,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 48,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 49,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 50,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 51,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 52,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 53,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 54,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 55,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 56,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 57,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 58,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 59,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 60,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 61,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 62,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 63,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 64,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 65,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 66,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 67,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 68,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 69,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 70,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 71,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 72,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 73,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 74,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 75,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 76,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 77,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 78,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 79,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 80,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 81,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 82,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 83,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 84,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 85,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 86,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 87,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 88,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 89,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 90,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 91,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 92,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 93,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 94,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 95,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 96,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 97,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 98,
-          "points": 72.68736378509637
+          "points": 2182
         },
         {
           "day": 99,
-          "points": 72.68736378509637
+          "points": 2182
         }
       ],
       "answers": [
@@ -1523,18 +1523,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 7268.73637850965,
-          "today": 72.68736378509637,
-          "earned": 57,
-          "kept": 57,
+          "points": 218200,
+          "today": 2182,
+          "earned": 240,
+          "kept": 240,
           "vitality": 1,
-          "granary": 36.26537275617,
-          "granaryCap": 36.26537275617,
-          "upkeep": 0.30221143963475,
+          "granary": 313.3262095000349,
+          "granaryCap": 313.3262095000349,
+          "upkeep": 2.611051745833624,
           "ranOut": null,
-          "sustainable": 2204.4835782940595,
+          "sustainable": 21293.02774776611,
           "aid": 0,
-          "purse": 7212.261580994917,
+          "purse": 217640.4226493194,
           "spent30": 0,
           "condition": "thriving",
           "day": 99
@@ -1543,18 +1543,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 7268.73637850965,
+          "points": 218200,
           "today": 0,
-          "earned": 57,
-          "kept": 57,
+          "earned": 240,
+          "kept": 240,
           "vitality": 1,
-          "granary": 20.852589334797717,
-          "granaryCap": 36.26537275617,
-          "upkeep": 0.30221143963475,
+          "granary": 180.16257046252014,
+          "granaryCap": 313.3262095000349,
+          "upkeep": 2.611051745833624,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 7212.261580994917,
+          "purse": 217640.4226493194,
           "spent30": 0,
           "condition": "thriving",
           "day": 150
@@ -1563,18 +1563,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 7268.73637850965,
+          "points": 218200,
           "today": 0,
-          "earned": 57,
-          "kept": 57,
+          "earned": 240,
+          "kept": 240,
           "vitality": 1,
-          "granary": 2.719902956712731,
-          "granaryCap": 36.26537275617,
-          "upkeep": 0.30221143963475,
+          "granary": 23.499465712502627,
+          "granaryCap": 313.3262095000349,
+          "upkeep": 2.611051745833624,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 7212.261580994917,
+          "purse": 217640.4226493194,
           "spent30": 0,
           "condition": "thriving",
           "day": 210
@@ -1583,18 +1583,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 7268.73637850965,
+          "points": 218200,
           "today": 0,
-          "earned": 57,
-          "kept": 57,
+          "earned": 240,
+          "kept": 240,
           "vitality": 1,
-          "granary": 0,
-          "granaryCap": 36.26537275617,
-          "upkeep": 0.30221143963475,
+          "granary": 1.0658141036401503e-14,
+          "granaryCap": 313.3262095000349,
+          "upkeep": 2.611051745833624,
           "ranOut": 220,
           "sustainable": 0,
           "aid": 0,
-          "purse": 7212.261580994917,
+          "purse": 217640.4226493194,
           "spent30": 0,
           "condition": "hungry",
           "day": 220
@@ -1603,18 +1603,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 7268.73637850965,
+          "points": 218200,
           "today": 0,
-          "earned": 57,
-          "kept": 36.23758894567458,
-          "vitality": 0.635747174485519,
+          "earned": 240,
+          "kept": 101.50450494327913,
+          "vitality": 0.42293543726366306,
           "granary": 0,
-          "granaryCap": 36.26537275617,
-          "upkeep": 0.15319251907847936,
+          "granaryCap": 313.3262095000349,
+          "upkeep": 0.7181688967646612,
           "ranOut": 220,
           "sustainable": 0,
           "aid": 0,
-          "purse": 7212.261580994917,
+          "purse": 217640.4226493194,
           "spent30": 0,
           "condition": "famine",
           "day": 230
@@ -1623,18 +1623,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 7268.73637850965,
+          "points": 218200,
           "today": 0,
-          "earned": 57,
-          "kept": 14.125140254867155,
-          "vitality": 0.24780947815556412,
+          "earned": 240,
+          "kept": 24.907045358902707,
+          "vitality": 0.1037793556620946,
           "granary": 0,
-          "granaryCap": 36.26537275617,
-          "upkeep": 0.03728101857307888,
+          "granaryCap": 313.3262095000349,
+          "upkeep": 0.08729350542061687,
           "ranOut": 220,
           "sustainable": 0,
           "aid": 0,
-          "purse": 7212.261580994917,
+          "purse": 217640.4226493194,
           "spent30": 0,
           "condition": "ruined",
           "day": 260
@@ -1643,18 +1643,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 7268.73637850965,
+          "points": 218200,
           "today": 0,
-          "earned": 57,
-          "kept": 1.8940433736077082,
-          "vitality": 0.03322883111592471,
+          "earned": 240,
+          "kept": 2.2828341817101716,
+          "vitality": 0.009511809090459048,
           "granary": 0,
-          "granaryCap": 36.26537275617,
-          "upkeep": 0.0018305580110363011,
+          "granaryCap": 313.3262095000349,
+          "upkeep": 0.002422200928958314,
           "ranOut": 220,
           "sustainable": 0,
           "aid": 0,
-          "purse": 7212.261580994917,
+          "purse": 217640.4226493194,
           "spent30": 0,
           "condition": "ruined",
           "day": 400
@@ -1666,431 +1666,431 @@
       "ledger": [
         {
           "day": 0,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 1,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 2,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 3,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 4,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 5,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 6,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 7,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 8,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 9,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 10,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 11,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 12,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 13,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 14,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 15,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 16,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 17,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 18,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 19,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 20,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 21,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 22,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 23,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 24,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 25,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 26,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 27,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 28,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 29,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 30,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 31,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 32,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 33,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 34,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 35,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 36,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 37,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 38,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 39,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 40,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 41,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 42,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 43,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 44,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 45,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 46,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 47,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 48,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 49,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 50,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 51,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 52,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 53,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 54,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 55,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 56,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 57,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 58,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 59,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 60,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 61,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 62,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 63,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 64,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 65,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 66,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 67,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 68,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 69,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 70,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 71,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 72,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 73,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 74,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 75,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 76,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 77,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 78,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 79,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 80,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 81,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 82,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 83,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 84,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 85,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 86,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 87,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 88,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 89,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 120,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 150,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 180,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 210,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 240,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 270,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 300,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 330,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 360,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 390,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 420,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 450,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 480,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 510,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 540,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 570,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         },
         {
           "day": 600,
-          "points": 6.271481319190121
+          "points": 7.093333333333334
         }
       ],
       "answers": [
@@ -2098,18 +2098,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 1787.6649250079038,
-          "today": 19.862943611198908,
-          "earned": 33,
-          "kept": 33,
+          "points": 7740,
+          "today": 86,
+          "earned": 119,
+          "kept": 119,
           "vitality": 1,
-          "granary": 15.975364355923345,
-          "granaryCap": 15.975364355923345,
-          "upkeep": 0.1331280362993612,
+          "granary": 109.39571328499711,
+          "granaryCap": 109.39571328499711,
+          "upkeep": 0.9116309440416426,
           "ranOut": null,
-          "sustainable": 928.3177667225552,
+          "sustainable": 2466.038712825927,
           "aid": 0,
-          "purse": 1763.095672365944,
+          "purse": 7572.446020192089,
           "spent30": 0,
           "condition": "thriving",
           "day": 89
@@ -2118,18 +2118,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 1806.4793689654741,
+          "points": 7761.28,
           "today": 0,
-          "earned": 33,
-          "kept": 33,
+          "earned": 119,
+          "kept": 119,
           "vitality": 1,
-          "granary": 13.312803629936125,
-          "granaryCap": 15.975364355923345,
-          "upkeep": 0.1331280362993612,
+          "granary": 29.484678496374602,
+          "granaryCap": 109.39571328499711,
+          "upkeep": 0.9116309440416426,
           "ranOut": null,
-          "sustainable": 44.582748747624166,
+          "sustainable": 48.39721064818253,
           "aid": 0,
-          "purse": 1769.7954650202726,
+          "purse": 7572.446020192089,
           "spent30": 0,
           "condition": "thriving",
           "day": 200
@@ -2138,40 +2138,40 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 1850.379738199805,
+          "points": 7810.9333333333325,
           "today": 0,
-          "earned": 34,
-          "kept": 34,
-          "vitality": 1,
-          "granary": 15.314741719851533,
-          "granaryCap": 16.706990967110762,
-          "upkeep": 0.13922492472592302,
+          "earned": 120,
+          "kept": 49.39721064818252,
+          "vitality": 0.41164342206818766,
+          "granary": 4.647863203950221,
+          "granaryCap": 110.77754373047576,
+          "upkeep": 0.24381041580250506,
           "ranOut": null,
-          "sustainable": 44.582748747624166,
+          "sustainable": 48.39721064818253,
           "aid": 0,
-          "purse": 1784.6354098265297,
+          "purse": 7572.446020192089,
           "spent30": 0,
-          "condition": "thriving",
+          "condition": "hungry",
           "day": 400
         },
         {
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 1894.2801074341357,
-          "today": 6.271481319190121,
-          "earned": 34,
-          "kept": 34,
-          "vitality": 1,
-          "granary": 16.706990967110762,
-          "granaryCap": 16.706990967110762,
-          "upkeep": 0.13922492472592302,
+          "points": 7860.586666666665,
+          "today": 7.093333333333334,
+          "earned": 120,
+          "kept": 48.39721064818255,
+          "vitality": 0.4033100887348546,
+          "granary": 7.093333333333338,
+          "granaryCap": 110.77754373047576,
+          "upkeep": 0.23644444444444454,
           "ranOut": null,
-          "sustainable": 44.582748747624166,
+          "sustainable": 48.39721064818253,
           "aid": 0,
-          "purse": 1799.2985448684165,
+          "purse": 7572.446020192089,
           "spent30": 0,
-          "condition": "thriving",
+          "condition": "hungry",
           "day": 600
         }
       ]
@@ -2181,251 +2181,251 @@
       "ledger": [
         {
           "day": 0,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 1,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 2,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 3,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 4,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 5,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 6,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 7,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 8,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 9,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 10,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 11,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 12,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 13,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 14,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 15,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 16,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 17,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 18,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 19,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 20,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 21,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 22,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 23,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 24,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 25,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 26,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 27,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 28,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 29,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 30,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 31,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 32,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 33,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 34,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 35,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 36,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 37,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 38,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 39,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 40,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 41,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 42,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 43,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 44,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 45,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 46,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 47,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 48,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 49,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 50,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 51,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 52,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 53,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 54,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 55,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 56,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 57,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 58,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 59,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 500,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 501,
-          "points": 19.862943611198908
+          "points": 86
         }
       ],
       "answers": [
@@ -2433,18 +2433,18 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 1191.7766166719355,
+          "points": 5160,
           "today": 0,
-          "earned": 29,
-          "kept": 0.6576307338027938,
-          "vitality": 0.02267692185526875,
+          "earned": 105,
+          "kept": 0.7589536988320162,
+          "vitality": 0.007228130465066821,
           "granary": 0,
-          "granaryCap": 13.160635442899022,
-          "upkeep": 0.0003745172003898004,
+          "granaryCap": 90.670040734833,
+          "upkeep": 0.0004643244350745461,
           "ranOut": 180,
           "sustainable": 0,
           "aid": 0,
-          "purse": 1173.5790601919066,
+          "purse": 5036.189873268397,
           "spent30": 0,
           "condition": "abandoned",
           "day": 499
@@ -2453,18 +2453,18 @@
           "started": true,
           "fed": true,
           "rising": true,
-          "points": 1211.6395602831344,
-          "today": 19.862943611198908,
-          "earned": 29,
-          "kept": 14.827079805593756,
-          "vitality": 0.5112786139859916,
-          "granary": 13.160635442899022,
-          "granaryCap": 13.160635442899022,
-          "upkeep": 0.04009424629466979,
+          "points": 5246,
+          "today": 86,
+          "earned": 105,
+          "kept": 52.87732510972857,
+          "vitality": 0.5035935724736054,
+          "granary": 85.99953961923504,
+          "granaryCap": 90.670040734833,
+          "upkeep": 0.2700242897652414,
           "ranOut": null,
-          "sustainable": 96.1499713538272,
+          "sustainable": 255.41852164777782,
           "aid": 0,
-          "purse": 1180.2809968042686,
+          "purse": 5036.189873268397,
           "spent30": 0,
           "condition": "recovering",
           "day": 500
@@ -2473,18 +2473,18 @@
           "started": true,
           "fed": true,
           "rising": true,
-          "points": 1231.5025038943334,
-          "today": 19.862943611198908,
-          "earned": 29,
-          "kept": 21.913539902796877,
-          "vitality": 0.7556393069929958,
-          "granary": 13.160635442899022,
-          "granaryCap": 13.160635442899022,
-          "upkeep": 0.0720389583702578,
+          "points": 5332,
+          "today": 86,
+          "earned": 106,
+          "kept": 79.93866255486428,
+          "vitality": 0.7541383259892857,
+          "granary": 91.96840616817425,
+          "granaryCap": 91.96840616817425,
+          "upkeep": 0.501919343107925,
           "ranOut": null,
-          "sustainable": 152.62856567377753,
+          "sustainable": 405.45162995584485,
           "aid": 0,
-          "purse": 1200.1038461691728,
+          "purse": 5115.94328640078,
           "spent30": 0,
           "condition": "recovering",
           "day": 501
@@ -2493,18 +2493,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 1231.5025038943334,
+          "points": 5332,
           "today": 0,
-          "earned": 29,
-          "kept": 28.98615925762265,
-          "vitality": 0.9995227330214707,
-          "granary": 12.250429515940047,
-          "granaryCap": 13.160635442899022,
-          "upkeep": 0.10959345718404664,
+          "earned": 106,
+          "kept": 105.94909895030247,
+          "vitality": 0.9995198014179478,
+          "granary": 85.61090229267631,
+          "granaryCap": 91.96840616817425,
+          "upkeep": 0.7658514122841996,
           "ranOut": null,
-          "sustainable": 152.62856567377753,
+          "sustainable": 405.45162995584485,
           "aid": 0,
-          "purse": 1200.1038461691728,
+          "purse": 5115.94328640078,
           "spent30": 0,
           "condition": "thriving",
           "day": 510
@@ -2516,243 +2516,243 @@
       "ledger": [
         {
           "day": 0,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 1,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 2,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 3,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 4,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 5,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 6,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 7,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 8,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 9,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 10,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 11,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 12,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 13,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 14,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 15,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 16,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 17,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 18,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 19,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 20,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 21,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 22,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 23,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 24,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 25,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 26,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 27,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 28,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 29,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 30,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 31,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 32,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 33,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 34,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 35,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 36,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 37,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 38,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 39,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 40,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 41,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 42,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 43,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 44,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 45,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 46,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 47,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 48,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 49,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 50,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 51,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 52,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 53,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 54,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 55,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 56,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 57,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 58,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 59,
-          "points": 19.862943611198908
+          "points": 86
         },
         {
           "day": 10,
@@ -2910,18 +2910,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 119.17766166719346,
-          "today": 19.862943611198908,
-          "earned": 17,
-          "kept": 17,
+          "points": 516,
+          "today": 86,
+          "earned": 49,
+          "kept": 49,
           "vitality": 1,
-          "granary": 5.906813303033207,
-          "granaryCap": 5.906813303033207,
-          "upkeep": 0.04922344419194339,
+          "granary": 28.905067126674197,
+          "granaryCap": 28.905067126674197,
+          "upkeep": 0.24087555938895164,
           "ranOut": null,
-          "sustainable": 317.4802103936398,
+          "sustainable": 843.3733765011797,
           "aid": 0,
-          "purse": 113.03554613299394,
+          "purse": 486.0186636753057,
           "spent30": 0,
           "condition": "thriving",
           "day": 5
@@ -2930,18 +2930,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 258.21826694558587,
-          "today": 19.862943611198908,
-          "earned": 21,
-          "kept": 21,
+          "points": 1118,
+          "today": 86,
+          "earned": 70,
+          "kept": 70,
           "vitality": 1,
-          "granary": 8.109774984230462,
-          "granaryCap": 8.109774984230462,
-          "upkeep": 0.06758145820192052,
+          "granary": 49.354518835045845,
+          "granaryCap": 49.354518835045845,
+          "upkeep": 0.4112876569587154,
           "ranOut": null,
-          "sustainable": 531.5915399569849,
+          "sustainable": 1412.1514894333257,
           "aid": 0,
-          "purse": 174.44245134299098,
+          "purse": 990.2186815618015,
           "spent30": 75,
           "condition": "thriving",
           "day": 12
@@ -2950,18 +2950,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 615.7512519471661,
-          "today": 19.862943611198908,
-          "earned": 25,
-          "kept": 25,
+          "points": 2666,
+          "today": 86,
+          "earned": 91,
+          "kept": 91,
           "vitality": 1,
-          "granary": 10.53391659135357,
-          "granaryCap": 10.53391659135357,
-          "upkeep": 0.08778263826127974,
+          "granary": 73.15465234130535,
+          "granaryCap": 73.15465234130535,
+          "upkeep": 0.6096221028442113,
           "ranOut": null,
-          "sustainable": 928.3177667225552,
+          "sustainable": 2466.038712825927,
           "aid": 0,
-          "purse": 78.09949626511785,
+          "purse": 2054.423754870899,
           "spent30": 525,
           "condition": "thriving",
           "day": 30
@@ -2970,18 +2970,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 913.6954061151503,
-          "today": 19.862943611198908,
-          "earned": 27,
-          "kept": 27,
+          "points": 3956,
+          "today": 86,
+          "earned": 98,
+          "kept": 98,
           "vitality": 1,
-          "granary": 11.82294062281831,
-          "granaryCap": 11.82294062281831,
-          "upkeep": 0.09852450519015259,
+          "granary": 81.75587590369472,
+          "granaryCap": 81.75587590369472,
+          "upkeep": 0.6812989658641226,
           "ranOut": null,
-          "sustainable": 928.3177667225552,
+          "sustainable": 2466.038712825927,
           "aid": 0,
-          "purse": 148.31471691890184,
+          "purse": 3101.1592886912754,
           "spent30": 600,
           "condition": "thriving",
           "day": 45
@@ -2990,18 +2990,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 1191.7766166719355,
-          "today": 19.862943611198908,
-          "earned": 29,
-          "kept": 29,
+          "points": 5160,
+          "today": 86,
+          "earned": 105,
+          "kept": 105,
           "vitality": 1,
-          "granary": 13.160635442899022,
-          "granaryCap": 13.160635442899022,
-          "upkeep": 0.1096719620241585,
+          "granary": 90.670040734833,
+          "granaryCap": 90.670040734833,
+          "upkeep": 0.7555836727902749,
           "ranOut": null,
-          "sustainable": 928.3177667225552,
+          "sustainable": 2466.038712825927,
           "aid": 0,
-          "purse": 423.5790601919064,
+          "purse": 4286.189873268397,
           "spent30": 250,
           "condition": "thriving",
           "day": 59
@@ -3010,18 +3010,18 @@
           "started": true,
           "fed": true,
           "rising": false,
-          "points": 1191.7766166719355,
+          "points": 5160,
           "today": 0,
-          "earned": 29,
-          "kept": 29,
+          "earned": 105,
+          "kept": 105,
           "vitality": 1,
-          "granary": 8.664084999908518,
-          "granaryCap": 13.160635442899022,
-          "upkeep": 0.1096719620241585,
+          "granary": 59.691110150431555,
+          "granaryCap": 90.670040734833,
+          "upkeep": 0.7555836727902749,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 423.5790601919064,
+          "purse": 4286.189873268397,
           "spent30": 0,
           "condition": "thriving",
           "day": 100
@@ -3030,20 +3030,20 @@
           "started": true,
           "fed": false,
           "rising": false,
-          "points": 1191.7766166719355,
+          "points": 5160,
           "today": 0,
-          "earned": 29,
-          "kept": 15.710315304648018,
-          "vitality": 0.5417350105051041,
+          "earned": 105,
+          "kept": 36.59924006172663,
+          "vitality": 0.34856419106406317,
           "granary": 0,
-          "granaryCap": 13.160635442899022,
-          "upkeep": 0.04372964666447909,
+          "granaryCap": 90.670040734833,
+          "upkeep": 0.1554915232330766,
           "ranOut": 180,
           "sustainable": 0,
           "aid": 0,
-          "purse": 423.5790601919064,
+          "purse": 4286.189873268397,
           "spent30": 0,
-          "condition": "famine",
+          "condition": "ruined",
           "day": 200
         }
       ]
@@ -3263,16 +3263,16 @@
           "rising": false,
           "points": 400,
           "today": 0,
-          "earned": 23,
-          "kept": 18.08588453943364,
-          "vitality": 0.7863428060623321,
+          "earned": 45,
+          "kept": 32.31022040552547,
+          "vitality": 0.718004897900566,
           "granary": 0,
-          "granaryCap": 9.2954756225079,
-          "upkeep": 0.05401423718407313,
+          "granaryCap": 25.43891785298581,
+          "upkeep": 0.12897587920728218,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
-          "purse": 390.62706208063787,
+          "purse": 374.349091164906,
           "spent30": 0,
           "condition": "famine",
           "day": 129
@@ -3283,16 +3283,16 @@
           "rising": false,
           "points": 400,
           "today": 0,
-          "earned": 23,
-          "kept": 15.116094365988857,
-          "vitality": 0.6572214941734286,
+          "earned": 45,
+          "kept": 23.60478195033553,
+          "vitality": 0.5245507100074562,
           "granary": 0.02,
-          "granaryCap": 9.2954756225079,
-          "upkeep": 0.04127223691550651,
+          "granaryCap": 25.43891785298581,
+          "upkeep": 0.08053758554712268,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0.21999999999999997,
-          "purse": 390.62706208063787,
+          "purse": 374.349091164906,
           "spent30": 0,
           "condition": "famine",
           "day": 140
@@ -3303,18 +3303,18 @@
           "rising": false,
           "points": 400,
           "today": 0,
-          "earned": 23,
-          "kept": 11.46849362723829,
-          "vitality": 0.4986301577060126,
+          "earned": 45,
+          "kept": 14.093883517849573,
+          "vitality": 0.3131974115077683,
           "granary": 0,
-          "granaryCap": 9.2954756225079,
-          "upkeep": 0.027274586967774538,
+          "granaryCap": 25.43891785298581,
+          "upkeep": 0.03715734141800138,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0.8000000000000004,
-          "purse": 390.62706208063787,
+          "purse": 374.349091164906,
           "spent30": 0,
-          "condition": "famine",
+          "condition": "ruined",
           "day": 170
         }
       ]

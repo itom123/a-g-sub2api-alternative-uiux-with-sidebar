@@ -303,7 +303,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		return nil
 	}
 	deadline := s.now().Add(s.cfg.TickBudget)
-	candidates, err := s.store.Candidates(ctx, 500)
+	candidates, err := s.store.Candidates(ctx, 500, s.ladder.EngineVersion)
 	if err != nil {
 		return err
 	}

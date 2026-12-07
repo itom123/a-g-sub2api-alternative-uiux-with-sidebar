@@ -10,6 +10,7 @@ import "pixi.js/unsafe-eval"
 import { uniformParsers } from "pixi.js"
 import { uboParserFunctions, uniformParserFunctions } from "./noeval-tables.ts"
 import { FixedLoop, Result } from "@typeonce/ritmo"
+import { asciiWorld } from "./ascii.ts"
 
 import type { BuildingView, FieldView, HouseView, RockView, RuinView, TreeView, WalkerView } from "../inkline/src/render/pixi3d/views.ts"
 import { step } from "../inkline/src/game/content/index.ts"
@@ -28,6 +29,7 @@ import { project } from "../inkline/src/view/schedule.ts"
 import { Clock, Interaction, Outbox, Shown, Words } from "../inkline/src/view/services.ts"
 import { load as loadWords, type Locale, type Words as WordsValue } from "../inkline/src/i18n/index.ts"
 import { fedRules } from "./rules.ts"
+import { weatherPatches } from "./weather.ts"
 
 /**
  * AG's CSP forbids eval, so Pixi runs its no-eval polyfill, which looks uniform functions up by
@@ -133,10 +135,15 @@ const waterHints = (file: SaveFile) => {
   // A city's seat is the 市委 (the game's rank 3).
   const fate = (file.world as { resources?: Record<string, unknown> }).resources?.["Town/Fate"] as { rank?: number } | undefined
   townHints.city = (fate?.rank ?? 0) >= 3
+  townHints.development = file.agDevelopment ? Math.floor(Math.log2(1 + file.agDevelopment.points / 1500)) : Math.max(0, (fate?.rank ?? 0) - 1)
+  townHints.waterworks = file.agDevelopment?.waterworks ?? ((fate?.rank ?? 0) > 0 ? 1 : 0)
+  townHints.power = file.agDevelopment?.power ?? ((fate?.rank ?? 0) > 1 ? 1 : 0)
+  townHints.industry = file.agDevelopment?.industry ?? 0
 }
 
 /** The day's weather where the town lies, as AG's API gives it (`weather.today`). */
 export interface TownWeather {
+  readonly month?: number
   readonly sky: "clear" | "cloudy" | "rain" | "downpour" | "gale" | "snow" | "frost" | "heat"
   readonly spell?: "drought" | "flood" | null
   readonly typhoon?: boolean
@@ -159,14 +166,14 @@ const weatherLayer = (mount: HTMLElement, dark: boolean) => {
   let weather: TownWeather | null = null
   let drops: Array<{ x: number; y: number; speed: number; length: number }> = []
   let time = 0
-  const still = prefersLessMotion()
+  let still = prefersLessMotion()
   const seed = (n: number) => {
     let h = 2166136261
     for (let i = 0; i < 4; i++) h = Math.imul(h ^ ((n >> (i * 8)) & 255), 16777619)
     return ((h >>> 0) % 10000) / 10000
   }
   const count = (w: TownWeather) =>
-    w.sky === "rain" ? 140 : w.sky === "downpour" ? 320 : w.sky === "gale" ? (w.typhoon ? 300 : 160) : w.sky === "snow" ? 160 : 0
+    w.sky === "rain" ? 42 : w.sky === "downpour" ? 88 : w.sky === "gale" ? (w.typhoon ? 80 : 38) : w.sky === "snow" ? 48 : 0
   const reset = () => {
     drops = []
     if (!weather) return
@@ -196,7 +203,9 @@ const weatherLayer = (mount: HTMLElement, dark: boolean) => {
     const tint = veil(weather)
     if (tint) {
       context.fillStyle = tint
+      context.globalAlpha = .35
       context.fillRect(0, 0, width, height)
+      context.globalAlpha = 1
     }
     const w = weather
     if (drops.length === 0) return
@@ -212,14 +221,9 @@ const weatherLayer = (mount: HTMLElement, dark: boolean) => {
       const sway = snow ? Math.sin(time * 1.3 + d.x * 40) * 0.01 : 0
       const x = ((((d.x + y * wind + sway) % 1) + 1) % 1) * width
       const py = y * height
-      if (snow) {
-        context.moveTo(x + 1.6 * d.length, py)
-        context.arc(x, py, 1.2 + 1.1 * d.length, 0, Math.PI * 2)
-      } else {
-        const l = (w.sky === "downpour" || w.typhoon ? 16 : 11) * d.length
-        context.moveTo(x, py)
-        context.lineTo(x - wind * l, py + l)
-      }
+      context.font = "10px monospace"
+      context.fillStyle = dark ? "rgba(190,210,225,.55)" : "rgba(50,75,90,.48)"
+      context.fillText(snow ? "*" : w.sky === "gale" ? "~" : "/", Math.round(x / 5) * 5, Math.round(py / 9) * 9)
     }
     if (snow) {
       context.fill()
@@ -233,10 +237,12 @@ const weatherLayer = (mount: HTMLElement, dark: boolean) => {
       // The town is frosted on a day of frost or snow, and not otherwise: AG's towns have no winters
       // of the game's own (see rules.ts), so without the day's weather there is no frost either.
       seasonHint.frost = next ? next.sky === "frost" || next.sky === "snow" : false
+      seasonHint.month = next?.month && next.month >= 1 && next.month <= 12 ? next.month : 6
       reset()
       draw(0)
     },
     frame: draw,
+    pause: (paused: boolean) => { still = paused },
     destroy: () => canvas.remove()
   }
 }
@@ -277,6 +283,8 @@ export interface TownViewerOptions {
 }
 
 export interface TownViewer {
+  /** Optional diagnostic data for rendered acceptance tests; not displayed in the customer UI. */
+  stats?(): ReturnType<GameScene["stats"]>
   /** Shows a newer save of the same town, keeping where the camera looks. */
   setSave(save: string): void
   setSpeed(speed: number): void
@@ -307,6 +315,7 @@ export interface TownViewer {
 }
 
 interface SaveFile {
+  readonly agDevelopment?: { readonly points: number; readonly waterworks: number; readonly power: number; readonly industry: number; readonly protection: number }
   readonly format: string
   readonly version: number
   readonly world: { readonly entities: ReadonlyArray<{ readonly components: Record<string, unknown> }> }
@@ -342,7 +351,7 @@ const outlineOf = (file: SaveFile) => {
 }
 
 /** How tall the town's tallest models stand, in the scene's height units, so the fit leaves their roofs in view. */
-const ROOF_HEIGHT = 56
+const ROOF_HEIGHT = 96
 /** The share of the element the framed town may fill. */
 const FILL = 0.86
 /** The closest a fit comes: a small town is shown with its island around it, not blown up. */
@@ -354,12 +363,20 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   applyPalette({ ...(options.theme === "dark" ? darkPalette : {}), ...options.palette })
   const words: WordsValue = { current: await loadWords(options.locale ?? "zh") }
   let file = readSave(options.save)
+  let shownWeather = options.weather ?? null
+  // A mutable service shell keeps the browser's crop timing aligned with the saved engine rules.
+  const simulationRules = structuredClone(fedRules(weatherPatches(shownWeather, file.agDevelopment?.protection ?? 0)))
+  const updateWeatherRules = () => Object.assign(simulationRules, fedRules(weatherPatches(shownWeather, file.agDevelopment?.protection ?? 0)))
   waterHints(file)
   const interaction = blankInteraction()
   interaction.speed = Math.max(0, Math.min(4, Math.round(options.speed ?? (prefersLessMotion() ? 0 : 1))))
   const shown = blankShown()
   const edits = editQueue()
+  // Keep the renderer's tested capability probe and WebGL fallback, including the glyph pass.
   const stage = await GameScene.create(mount)
+  const ascii = asciiWorld(options.theme === "dark", mount.clientWidth < 500 ? 4 : 5, modelPalette.sea)
+  stage.app.stage.filterArea = stage.app.screen
+  stage.app.stage.filters = [ascii.filter]
   // The canvas fills the element whatever the page's stylesheet says, so the framing is the element's.
   Object.assign(stage.canvas.style, { display: "block", width: "100%", height: "100%" })
   const input: MapInput = new MapInput(stage, interaction, shown, {
@@ -389,7 +406,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       Game.Runtime.service(Outbox, edits),
       Game.Runtime.service(Words, words),
       Game.Runtime.service(Edits, edits),
-      Game.Runtime.service(Rules, fedRules()),
+      Game.Runtime.service(Rules, simulationRules),
       Game.Runtime.service(Clock, clock),
       Game.Runtime.service(StageService, stage),
       Game.Runtime.service(BuildingNodes, buildingNodes),
@@ -406,7 +423,9 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   if (!made.ok) throw new Error(`The town could not start: ${JSON.stringify(made.error)}`)
   const runtime = made.value
 
+  let presentationDirty = true
   const show = (next: SaveFile) => {
+    presentationDirty = true
     for (const registry of [buildingNodes, houseNodes, walkerNodes, treeNodes, rockNodes, fieldNodes, ruinNodes]) registry.clear()
     stage.resetPresentation()
     const restored = runtime.restore(next.world)
@@ -490,7 +509,9 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     source: FixedLoop.source((onTick) => stage.subscribe(onTick)),
     step,
     maxFrameSeconds: 0.25,
-    maxStepsPerFrame: 4,
+    // Saved growth is authoritative. Cosmetic browser life must never replay a backlog at the
+    // expense of camera/input responsiveness on a large town or a slower device.
+    maxStepsPerFrame: 1,
     update: () => {
       // Watch-only: whatever the visitor's gestures queued is dropped before the town steps.
       edits.snapshot()
@@ -504,13 +525,22 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     },
     render: ({ elapsedSeconds }) => {
       input.frame(elapsedSeconds)
-      clock.deltaSeconds = elapsedSeconds
-      clock.elapsed += elapsedSeconds
-      const viewed = runtime.tick(project)
-      if (!viewed.ok) throw new Error(`The town view stopped: ${JSON.stringify(viewed.error)}`)
-      const drawn = runtime.tick(draw)
-      if (!drawn.ok) throw new Error(`The town view stopped: ${JSON.stringify(drawn.error)}`)
+      stage.presentationPaused = interaction.speed === 0
+      if (interaction.speed > 0 || presentationDirty) {
+        clock.deltaSeconds = interaction.speed > 0 ? elapsedSeconds : 0
+        clock.elapsed += clock.deltaSeconds
+        stage.animationTime = clock.elapsed
+        const viewed = runtime.tick(project)
+        if (!viewed.ok) throw new Error(`The town view stopped: ${JSON.stringify(viewed.error)}`)
+        const drawn = runtime.tick(draw)
+        if (!drawn.ok) throw new Error(`The town view stopped: ${JSON.stringify(drawn.error)}`)
+        presentationDirty = false
+        stage.invalidate()
+      }
+      sky.pause(interaction.speed === 0)
       sky.frame(elapsedSeconds)
+      ascii.sea(seasonHint.frost ? modelPalette.seaFrost : modelPalette.sea)
+      ascii.frame(elapsedSeconds, interaction.speed > 0)
       if (!ready) {
         ready = true
         // Framed again on the first frame, when the element has its laid-out size.
@@ -530,19 +560,22 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   if (!loop.ok) throw new Error(`The town could not run (${loop.error.field})`)
 
   return {
+    stats: () => stage.stats(),
     setSave: (text) => {
       const next = readSave(text)
       const camera = stage.view()
       waterHints(next)
       file = next
+      updateWeatherRules()
       show(next)
+      ascii.reveal()
       // Not moved by the visitor: the newer town (grown or shrunk) is framed afresh; else their view stays.
       if (moved || !overview()) stage.setView(camera)
     },
     setSpeed: (speed) => {
       interaction.speed = Math.max(0, Math.min(4, Math.round(speed)))
     },
-    setWeather: (weather) => sky.set(weather),
+    setWeather: (weather) => { shownWeather = weather; updateWeatherRules(); sky.set(weather); presentationDirty = true },
     overview: () => {
       overview()
     },
@@ -572,6 +605,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       sky.destroy()
       loop.value.stop()
       input.dispose()
+      stage.app.stage.filters = []
+      ascii.destroy()
       stage.dispose()
       mount.replaceChildren()
     }

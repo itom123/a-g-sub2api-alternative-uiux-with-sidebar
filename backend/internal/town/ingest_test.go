@@ -44,7 +44,7 @@ func ledgerDB(t *testing.T) (*sql.DB, *sql.DB) {
 	}
 	db := open()
 	_, err = db.Exec(`
-CREATE TABLE users (id BIGINT PRIMARY KEY, deleted_at TIMESTAMPTZ);
+CREATE TABLE users (id BIGINT PRIMARY KEY, role TEXT NOT NULL DEFAULT 'user', email TEXT NOT NULL DEFAULT '', deleted_at TIMESTAMPTZ);
 CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL,
 	input_tokens INT NOT NULL DEFAULT 0, output_tokens INT NOT NULL DEFAULT 0, cache_creation_tokens INT NOT NULL DEFAULT 0,
 	cache_read_tokens INT NOT NULL DEFAULT 0, actual_cost DECIMAL(20,10) NOT NULL DEFAULT 0);

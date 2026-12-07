@@ -19,7 +19,7 @@ until `TOWN_ENABLED=true`.
 | --- | --- |
 | What grows a town | Yuan spent only. Tokens are not a fair measure (a cheap model's tokens cost little) |
 | Top-ups | First shown as the town's 金库; dropped later the same evening ("agreed we can leave that behind"): the town page shows no money at all |
-| Tiers | Steep: a village (村庄, its seat first called 村委会, now 大队部) from 1,500 (first ¥1,500, then points), then tenfold steps |
+| Previous tier calibration (superseded by v8 below) | Steep: a village (村庄, its seat first called 村委会, now 大队部) from 1,500 (first ¥1,500, then points), then tenfold steps |
 | Running the town | An official with a Chinese title manages it and its neighbourhood automatically |
 | Other customers | Every town shares one region and interacts automatically, anonymously |
 | Inactivity | Food runs short, people leave, buildings fall, and a town can die off; forgiving: spending buys a long runway |
@@ -39,37 +39,30 @@ until `TOWN_ENABLED=true`.
 
 ## How a town works
 
-**Points** (`town/src/points.ts`): the town's own unit. A customer earns points on each day they use
-AG:
+**Renewal v8 rules** (`town/src/points.ts`, `tiers.ts`; owner steering, 7 December 2026):
 
-points(day) = 6 + 10·ln(1 + spend/¥15) + 10·ln(1 + work/5M)
+`points(day) = 6 + 40 * spend/15 + 40 * weightedWork/5M` on active days, zero otherwise.
+Weighted work is input + 4*output + 1.25*cache writes + 0.1*cache reads. Top-ups never count.
+Heavy meaningful use earns proportionately more volume credit. Replaying the permanent ledger
+raises or preserves every daily reward; it does not rewrite or reset ledger rows or towns.
 
-- work = input + 4·output + 1.25·cache writes + 0.1·cache reads. These are the usual price ratios
-  between kinds of token, but no model's price level.
-- ¥15 and 5M are production's median active customer-day (read-only aggregates, 2026-12-05: 16
-  customers, 323 active days).
-- Any use earns 6, free models included. A typical day earns about 20, a p90 day 55, a p99 day 78:
-  a 520-fold spread in yuan becomes about 12-fold in points.
-- ¥2 of a cheap model with 56M of work earns 32; ¥120 of a dear one with 0.64M earns 29.
-- A day's points come from its whole use, so coming back on more days counts for more than using
-  more on one.
-- The page shows no yuan of use. The unit's display name is the owner's choice; the API calls it
-  points.
+| Tier | From | Homes allowed | Minutes of building |
+| --- | ---: | ---: | ---: |
+| Hamlet | 0 | 8 to 36 | 4 to 18 |
+| Village | 150 | 36 to 84 | 18 to 45 |
+| Town | 1,500 | 84 to 160 | 45 to 85 |
+| City | 15,000 | 160 to 240 | 85 to 140+ (maximum 180) |
 
-**Ladder** (lifetime points; progress within a tier on a log scale):
+Progress within a tier is linear. A reference day earns 86, ten times the use earns 806,
+one hundred times earns 8,006. Village takes two reference days; historical 75-day
+calibration belongs to the previous rules. Earned construction has a separate virtual material
+allocation and bypasses the stock planner's resident goal. Infrastructure and building quality
+continue beyond the housing limit. Upkeep retains its previous coefficient.
 
-| Tier | From | Official | Seat (Inkline model) | Homes allowed | Minutes of building |
-| --- | ---: | --- | --- | ---: | ---: |
-| 聚落 hamlet | 0 | 组长 | 队部 (town hall) | 6 → 30 | 2 → 16 |
-| 村庄 village | 1,500 | 村书记 | 大队部 (guildhall) | 30 → 70 | 16 → 35 |
-| 城镇 town | 15,000 | 镇长 | 镇委 (city hall) | 70 → 120 | 35 → 55 |
-| 城市 city | 150,000 | 市长 | 市委 (city hall) | 120 → 200 | 55 → 80+ |
-
-Typical daily use reaches 村庄 in about 75 days and 城镇 in about 2 years. Heavy daily use (p90)
-takes 27 days and 9 months. A city takes years for anyone.
-
-With production's use today (December 2026), every customer is a hamlet or a village; nobody is
-near a town.
+The current design is an original ASCII-styled rural settlement inspired by Stardew Valley,
+set in the owner's chosen era and combined with AG's terminal/glitch identity. Administrators
+have a separate read-only customer-town overview rather than a personal town. See
+[Hamlet Town renewal](HAMLET-TOWN-RENEWAL.md) and [API contract](USAGE-TOWN-API.md).
 
 **Official.** Inkline's "sensible" balance bot, turned into a module (`town/src/mayor.ts`) with a
 cap on homes per tier, so a town grows finer rather than wider until its tier rises. The engine sets
@@ -268,7 +261,7 @@ Weather, officials and neighbours (night of 2026-12-05):
 Points and the dark theme (evening of 2026-12-05):
 
 - **Engine.** 15 tests pass. New ones:
-  - any use earns points, with diminishing returns;
+  - any use earns points, with linear volume rewards in v8;
   - a cheap model's flood and a dear model's few earn within 20% of each other;
   - spreading use over days counts for more;
   - weekly use keeps a town whole as it grows;

@@ -110,7 +110,7 @@ type Ladder struct {
 }
 
 // PointsRule is the town's unit (town/src/points.ts): points a customer earns on each day of use,
-// counting use first, then tokens and spend with diminishing returns.
+// with a small presence grant plus linear weighted-token and spend rewards.
 type PointsRule struct {
 	ActiveDay     float64 `json:"activeDay"`
 	Spend         float64 `json:"spend"`
@@ -218,16 +218,16 @@ func (l Ladder) NextTier(points float64) *Tier {
 	return &next
 }
 
-// Progress is how far through its tier lifetime points are, on the engine's logarithmic scale. The
+// Progress is how far through its tier lifetime points are, on the engine's linear scale. The
 // top tier keeps counting past 1.
 func (l Ladder) Progress(points float64) float64 {
 	v := clean(points)
 	t := l.TierOf(v)
-	if t.Index == 0 {
-		top := l.Tiers[1].From
-		return math.Min(1, math.Log10(1+v/15)/math.Log10(1+top/15))
+	top := t.From * 2
+	if t.Index+1 < len(l.Tiers) {
+		top = l.Tiers[t.Index+1].From
 	}
-	return math.Max(0, math.Log10(v/t.From))
+	return math.Max(0, (v-t.From)/(top-t.From))
 }
 
 var numerals = []string{"", "", "二", "三", "四", "五", "六", "七", "八", "九", "十"}

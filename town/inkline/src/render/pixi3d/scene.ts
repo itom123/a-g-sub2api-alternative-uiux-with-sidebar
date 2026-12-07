@@ -1,5 +1,5 @@
 import { Container3D, Plane, Vector3, View3D, type Camera3D } from "@pixi/3d"
-import { Application, RenderTexture, type Renderer } from "pixi.js"
+import { Application, Rectangle, RenderTexture, type Renderer } from "pixi.js"
 import { NodeRegistry } from "@typeonce/ritmo-render"
 import { buildAsset, floorScale, vertex3, type BuiltAsset } from "./assets/renderer.ts"
 import { house } from "./assets/homes.ts"
@@ -83,6 +83,12 @@ export class GameScene {
   groundDirty = true
   /** Winter: the land is frosted and everything standing tinted cold. */
   frost = false
+  /** AG's watch-only viewer supplies a pausable clock; standalone Inkline uses wall time. */
+  animationTime: number | null = null
+  presentationPaused = false
+  private frameDirty = true
+  private lastFrameView = ""
+  invalidate() { this.frameDirty = true }
   private overlayKey = ""
   private overlay: BuiltAsset | null = null
   private landKey: string | null = null
@@ -111,10 +117,10 @@ export class GameScene {
   private drawn = { calls: 0, triangles: 0 }
   private counter: { calls: number; triangles: number }
   /** The renderer draws into `mount`, at its size. */
-  static async create(mount: HTMLElement) {
+  static async create(mount: HTMLElement, preference?: "webgl" | "webgpu") {
     const app = new Application()
     await app.init({
-      preference: await backend(),
+      preference: preference ?? await backend(),
       antialias: true,
       backgroundColor: LAND(),
       // The page's stylesheet sizes the canvas; its buffer follows the pixel ratio.
@@ -317,6 +323,7 @@ export class GameScene {
   resetPresentation() {
     this.generation++
     this.landKey = null
+    this.groundKey = ""
     this.groundDirty = true
     this.parksKey = ""
     this.previewKey = ""
@@ -335,9 +342,10 @@ export class GameScene {
   /** Brings every view and effect up to `now` (milliseconds) and draws the frame. */
   private render(now: number) {
     for (const node of this.nodes) node.orient()
-    this.parks?.updateEffects(now / 1000)
-    this.fish.update(now / 1000)
-    this.parkPreview?.updateEffects(now / 1000)
+    const time = this.animationTime ?? now / 1000
+    this.parks?.updateEffects(time)
+    this.fish.update(time)
+    this.parkPreview?.updateEffects(time)
     this.pool.flush()
     this.counter.calls = 0
     this.counter.triangles = 0
@@ -352,8 +360,14 @@ export class GameScene {
       this.previous = now
       this.frameMS = this.frameMS * 0.95 + Math.min(delta, 250) * 0.05
       onTick({ deltaMS: delta })
-      this.render(now)
-      this.frames++
+      const view = this.view()
+      const frameView = `${view.x}/${view.y}/${view.zoom}/${view.heading}/${view.elevation}/${this.width}/${this.height}/${this.generation}`
+      if (!this.presentationPaused || this.frameDirty || frameView !== this.lastFrameView) {
+        this.render(now)
+        this.frameDirty = false
+        this.lastFrameView = frameView
+        this.frames++
+      }
       this.frame = requestAnimationFrame(loop)
     }
     this.frame = requestAnimationFrame(loop)
@@ -410,7 +424,12 @@ export class GameScene {
     this.camera.zoom = Math.max(0.3, zoom * fit)
     const target = RenderTexture.create({ width, height, resolution: scale, antialias: true })
     const [r, g, b] = channels(this.frost ? FROSTED() : LAND())
-    draw(this.app.renderer, this.world, { target, clearColor: [r, g, b, 1] })
+    // Export the same post-processed world the customer sees, including AG's glyph treatment.
+    const filterArea = this.app.stage.filterArea ?? this.app.screen
+    this.app.stage.filterArea = new Rectangle(0, 0, width, height)
+    sizeFaces(this.app.renderer, this.world, target)
+    this.app.renderer.render({ container: this.app.stage, target, clearColor: [r, g, b, 1] })
+    this.app.stage.filterArea = filterArea
     const out = document.createElement("canvas")
     out.width = width * scale
     out.height = height * scale

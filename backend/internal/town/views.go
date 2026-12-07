@@ -36,6 +36,33 @@ type TownView struct {
 	Official *OfficialView `json:"official,omitempty"`
 	// Neighbours are the town's nearest towns on the region map and how it gets on with each.
 	Neighbours []NeighbourView `json:"neighbours"`
+	Growth     *GrowthView     `json:"growth,omitempty"`
+}
+
+// GrowthView distinguishes actual construction from assigned development and explains protection.
+type GrowthView struct {
+	Rule         string  `json:"rule"`
+	BuiltHomes   int     `json:"builtHomes"`
+	EarnedHomes  int     `json:"earnedHomes"`
+	PendingHomes int     `json:"pendingHomes"`
+	Waterworks   int     `json:"waterworks"`
+	Power        int     `json:"power"`
+	Industry     int     `json:"industry"`
+	Protection   float64 `json:"protection"`
+}
+
+func growthView(l Ladder, points float64, raw json.RawMessage) *GrowthView {
+	var summary Summary
+	_ = json.Unmarshal(raw, &summary)
+	level := func(threshold float64) int {
+		if points < threshold {
+			return 0
+		}
+		return 1 + int(math.Floor(math.Log2(points/threshold)))
+	}
+	w, p, i := level(150), level(1500), level(15000)
+	earned := int(l.HomesFor(points))
+	return &GrowthView{Rule: l.EngineVersion, BuiltHomes: summary.Homes, EarnedHomes: earned, PendingHomes: int(math.Max(0, float64(earned-summary.Homes))), Waterworks: w, Power: p, Industry: i, Protection: round4(math.Min(.7, float64(w)*.07+float64(p)*.04+float64(i)*.03))}
 }
 
 // ProvisionsView is the town's upkeep, in points: its granary, what keeping it costs, and how much
@@ -113,12 +140,19 @@ func round2(v float64) float64 { return math.Round(v*100) / 100 }
 // MyTown is a customer's town as their page shows it; it makes the town if they have none yet and
 // asks for a tick when anything is owed.
 func (s *Service) MyTown(ctx context.Context, userID int64) (TownView, error) {
+	return s.townView(ctx, userID, true)
+}
+
+// townView can inspect an existing customer's town without creating, scheduling or modifying it.
+func (s *Service) townView(ctx context.Context, userID int64, create bool) (TownView, error) {
 	view := TownView{Enabled: s.Enabled(), Credit: Credit, Journal: []Event{}, Neighbours: []NeighbourView{}}
 	if !view.Enabled {
 		return view, nil
 	}
-	if err := s.ensure(ctx, userID); err != nil {
-		return view, err
+	if create {
+		if err := s.ensure(ctx, userID); err != nil {
+			return view, err
+		}
 	}
 	st, err := s.state(ctx, userID)
 	if err != nil || st == nil {
@@ -128,7 +162,7 @@ func (s *Service) MyTown(ctx context.Context, userID int64) (TownView, error) {
 	tier := s.ladder.TierOf(st.up.Points)
 	view.Ready = t.SaveGz != nil
 	view.CatchingUp = s.needsEngine(st)
-	if view.CatchingUp {
+	if view.CatchingUp && create {
 		if t.CaughtUp {
 			// The page saw the town's upkeep change before the ticks did: the next tick takes it.
 			if err := s.store.Stale(ctx, userID); err != nil {
@@ -144,6 +178,7 @@ func (s *Service) MyTown(ctx context.Context, userID int64) (TownView, error) {
 	view.Progress = s.ladder.Progress(st.up.Points)
 	view.Points = round2(st.up.Points)
 	view.PointsToday = round2(st.up.Today)
+	view.Growth = growthView(s.ladder, st.up.Points, t.Summary)
 	view.Condition = st.up.Condition
 	if !view.Ready {
 		view.Condition = "founding"

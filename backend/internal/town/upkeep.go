@@ -7,7 +7,7 @@ import (
 
 // The town's unit and the law of upkeep, as the engine defines them (town/src/points.ts and
 // town/src/upkeep.ts, checked against their samples in ladder_test.go). A customer earns points on
-// each day of use: use first, then tokens and spend with diminishing returns. Lifetime points grow
+// each day of use: a small presence grant plus linear weighted-token and spend rewards. Lifetime points grow
 // the town; points also fill its granary, and a town keeping S homes eats u·S^β of them a day. A day
 // the granary cannot pay is paid in homes, so a big town falls fast and slows as it shrinks; fed
 // again, it regains half of what it lost each day, as far as its granary can feed.
@@ -23,10 +23,10 @@ func (l Ladder) PointsOf(u DayUse) float64 {
 	}
 	points := p.ActiveDay
 	if p.ReferenceCNY > 0 {
-		points += p.Spend * math.Log1p(cny/p.ReferenceCNY)
+		points += p.Spend * (cny / p.ReferenceCNY)
 	}
 	if p.ReferenceWork > 0 {
-		points += p.Work * math.Log1p(work/p.ReferenceWork)
+		points += p.Work * (work / p.ReferenceWork)
 	}
 	return points
 }
