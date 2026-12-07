@@ -1,6 +1,22 @@
 <template>
   <AppLayout>
     <div class="space-y-6">
+      <!-- The period first, above the figures it governs (owner, 7 December 2026: the range sat under the totals and the
+           interval wrapped to its own line). Each label sits above its control; the chart interval shares the line. -->
+      <div class="card ag-usage-range" data-testid="usage-range">
+        <div class="ag-usage-range-field">
+          <span class="ag-usage-range-label">{{ t('admin.dashboard.timeRange') }}</span>
+          <DateRangePicker
+            v-model:start-date="startDate"
+            v-model:end-date="endDate"
+            @change="onDateRangeChange"
+          />
+        </div>
+        <div class="ag-usage-range-field ag-usage-range-interval">
+          <span class="ag-usage-range-label">{{ t('admin.dashboard.granularity') }}</span>
+          <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+        </div>
+      </div>
       <UsageStatsCards v-if="usageStats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
 
       <p v-else class="card p-4 text-sm text-gray-500" role="status">
@@ -8,24 +24,6 @@
       </p>
 
       <div class="space-y-4">
-        <div class="card p-4">
-          <div class="flex flex-wrap items-center gap-4">
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.timeRange') }}:</span>
-              <DateRangePicker
-                v-model:start-date="startDate"
-                v-model:end-date="endDate"
-                @change="onDateRangeChange"
-              />
-            </div>
-            <div class="ml-auto flex items-center gap-2">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.granularity') }}:</span>
-              <div class="w-28">
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
-              </div>
-            </div>
-          </div>
-        </div>
 
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <ModelDistributionChart

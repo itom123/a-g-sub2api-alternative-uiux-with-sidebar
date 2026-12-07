@@ -660,7 +660,7 @@ describe('user KeysView column settings', () => {
       })
       await flushPromises()
       expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
-      expect(wrapper.get('[data-test="usage"]').text()).toContain('¥12.2500')
+      expect(wrapper.get('[data-test="usage"]').text()).toContain('¥12.25')
     })
 
     it('stops showing usage placeholders when the usage request fails', async () => {
@@ -678,8 +678,9 @@ describe('user KeysView column settings', () => {
       })
       await wrapper.get('button[title="Refresh"]').trigger('click')
       await flushPromises()
-      expect(usage()).toContain('¥0.0000')
-      expect(usage()).toContain('¥12.0000')
+      expect(usage()).toContain('¥0')
+      expect(usage()).not.toContain('¥0.0000')
+      expect(usage()).toContain('¥12.00')
 
       await wrapper.get('button[title="Refresh"]').trigger('click')
       await flushPromises()

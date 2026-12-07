@@ -2491,3 +2491,86 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 }
 .ag-glitch-in { animation: ag-tear-in 320ms steps(1, end) both; will-change: transform, clip-path; }
 @media (prefers-reduced-motion: reduce) { .ag-glitch-in { animation: none; } }
+
+/* Composed phone cards (owner, 7 December 2026: account and key cards were desktop rows turned on their side — every
+   field a label/value row with the value pushed right). A table opts in per column with `mobileRole` (components/common/
+   types.ts): the selection box, title and corner share the first line, the lead line runs under it, small figures
+   share a line with their labels above, sections run full width, and any field without a role keeps its row. */
+:root body .data-card-roles:not(#ag) { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--ag-g-12) var(--ag-g-15); }
+:root body .data-card-roles > *:not(#ag) { flex: 1 1 100%; min-width: 0; margin: 0; order: 0; }
+:root body .data-card-roles > [data-mobile-role='select']:not(#ag) { order: -10; flex: none; display: flex; align-items: center; min-height: var(--ag-g-24); }
+:root body .data-card-roles > [data-mobile-role='title']:not(#ag) { order: -9; flex: 1 1 0; align-items: center; }
+:root body .data-card-roles > [data-mobile-role='corner']:not(#ag) { order: -8; flex: none; align-items: center; }
+:root body .data-card-roles > [data-mobile-role='lead']:not(#ag) { order: -7; }
+:root body .data-card-roles > [data-mobile-role='pair']:not(#ag) { order: -6; flex: 1 1 var(--ag-g-64); min-width: min-content; flex-direction: column; justify-content: flex-start; gap: var(--ag-g-4); }
+:root body .data-card-roles > [data-mobile-role='block']:not(#ag) { order: -5; flex-direction: column; justify-content: flex-start; gap: var(--ag-g-7); padding-top: var(--ag-g-12); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .data-card-roles > .data-card-actions:not(#ag) { order: 10; }
+:root body .data-card-roles > [data-mobile-role] .data-card-value:not(#ag) { width: 100%; max-width: 100%; text-align: left; }
+:root body .data-card-roles > [data-mobile-role='pair'] .data-card-value:not(#ag) { width: auto; }
+:root body .data-card-roles > [data-mobile-role='corner'] .data-card-value:not(#ag) { width: auto; text-align: right; }
+:root body .data-card-roles > :is([data-mobile-role='title'], [data-mobile-role='corner'], [data-mobile-role='lead']) .data-card-value:not(#ag) { font-size: var(--ag-type-body); }
+/* Account phone card: the email runs under the name across the card; platform and sign-in type read as one line of
+   text (the sign-in type is plain text, not a second filled box); the usage section's Details sits on its label line. */
+:root body .ag-account-table .data-card [data-field='name'] .ag-account-name > span:not(#ag) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+:root body .ag-account-table .data-card .ag-account-platform :is(.ag-platform-primary, .ag-platform-plan-row):not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); }
+:root body .ag-account-table .data-card .ag-account-platform .ag-platform-item:not(#ag) { flex: none; background: transparent !important; }
+:root body .ag-account-table .data-card .ag-account-platform .ag-platform-item + .ag-platform-item:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-account-table .data-card [data-field='usage']:not(#ag) { position: relative; }
+:root body .ag-account-table .data-card [data-field='usage'] .ag-usage-details-trigger:not(#ag) { position: absolute; top: var(--ag-g-7); right: 0; width: auto; min-height: var(--ag-g-31); border: 0 !important; padding-inline: var(--ag-g-7) 0; }
+/* Key phone card: the six actions as two rows of three (client set-up, then management), icon beside its label. */
+:root body .data-card .ag-key-actions:not(#ag) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-4); }
+:root body .data-card .ag-key-actions > button:not(#ag) { min-width: 0; flex-direction: row; justify-content: flex-start; gap: var(--ag-g-5); min-height: var(--ag-g-39); padding: var(--ag-g-4) var(--ag-g-5); text-align: left; }
+:root body .data-card .ag-key-actions > button > span:not(#ag) { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: var(--ag-lead-caption); }
+/* API endpoints (components/keys/EndpointPopover.vue): one heading, then rows of one shape — name, address, copy, speed
+   test — aligned on a shared grid; phones show the default route and fold the rest behind the count. */
+:root body .ag-endpoints:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-7); min-width: 0; }
+:root body .ag-endpoints-head:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-endpoints-title:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); font-weight: 650; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-endpoints-toggle:not(#ag) { display: none; align-items: center; gap: var(--ag-g-4); min-height: var(--ag-g-31); font-size: var(--ag-type-caption); }
+:root body .ag-endpoint-list:not(#ag) { display: grid; grid-template-columns: max-content minmax(0, 1fr) auto auto; margin: 0; padding: 0; list-style: none; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-endpoint:not(#ag) { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; column-gap: var(--ag-g-12); min-height: var(--ag-g-39); border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; font-size: var(--ag-type-caption); }
+:root body .ag-endpoint-name:not(#ag) { font-weight: 650; white-space: nowrap; }
+:root body .ag-endpoint-address:not(#ag) { min-width: 0; }
+:root body .ag-endpoint-url:not(#ag) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; background: transparent !important; padding: 0; color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-endpoint-url:is(:hover, :focus-visible):not(#ag) { color: var(--ag-ink) !important; text-decoration: underline dashed; text-underline-offset: 3px; }
+:root body .ag-endpoint-action:not(#ag) { display: inline-flex; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); }
+:root body .ag-endpoint-action[data-copied]:not(#ag) { color: var(--ag-live) !important; }
+@media (min-width: 640px) { :root body .ag-endpoint-list:not(#ag) { width: max-content; max-width: 100%; } }
+@media (max-width: 639px) {
+  :root body .ag-endpoints-toggle:not(#ag) { display: inline-flex; }
+  :root body .ag-endpoints:not([data-expanded]) .ag-endpoint[data-extra]:not(#ag) { display: none; }
+}
+/* Usage period and summary (admin and customer Usage). The period comes first: its label above the picker, the chart
+   interval beside it. The summary is one panel: four headline figures on one top-aligned grid (two by two on phones,
+   one row from 1024px), then the token split and the cost bases as two lists with their figures in one right column. */
+:root body .ag-usage-range:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(var(--ag-g-64), max-content); align-items: end; gap: var(--ag-g-12); padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+@media (min-width: 640px) { :root body .ag-usage-range:not(#ag) { grid-template-columns: max-content minmax(7rem, max-content); justify-content: start; gap: var(--ag-g-24); padding: var(--ag-box-y) var(--ag-box-x); } }
+:root body .ag-usage-range-field:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); min-width: 0; }
+:root body .ag-usage-range-label:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-usage-summary:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-19); padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
+@media (min-width: 640px) { :root body .ag-usage-summary:not(#ag) { padding: var(--ag-box-y) var(--ag-box-x); } }
+:root body .ag-usage-figures:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--ag-g-19) var(--ag-g-15); margin: 0; }
+@media (min-width: 1024px) { :root body .ag-usage-figures:not(#ag) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+:root body .ag-usage-figure:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-4); min-width: 0; margin: 0; }
+:root body .ag-usage-figure dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-usage-figure-value:not(#ag) { margin: 0; font-size: clamp(1.25rem, 5.4vw, 1.75rem); line-height: 1.2; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root body .ag-usage-breakdowns:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-12) var(--ag-g-31); padding-top: var(--ag-g-15); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+@media (min-width: 768px) { :root body .ag-usage-breakdowns:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+:root body .ag-usage-breakdown:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+:root body .ag-usage-breakdown > div:not(#ag) { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ag-g-12); }
+:root body .ag-usage-breakdown dt:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
+/* The cache hint's icon keeps full ink: on the muted label it fell under the 3:1 glyph contrast floor. */
+:root body .ag-usage-breakdown dt svg:not(#ag) { color: var(--ag-ink) !important; }
+:root body .ag-usage-breakdown dd:not(#ag) { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+@media (max-width: 639px) {
+  :root body .ag-keys-filters:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Beats the toolbar fill-fit spans ([data-ag-fit-grid]) for this one toolbar: search on its own line, filters paired. */
+  :root body .ag-keys-filters > :first-child:not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: 1 / -1 !important; width: 100%; }
+  :root body .ag-keys-filters > :not(:first-child):not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: span 1 !important; width: 100%; }
+}
+/* Pair labels stay on one line; a pair that no longer fits moves to the next line instead of breaking its label. */
+:root body .data-card-roles > [data-mobile-role='pair'] > .data-card-label:not(#ag) { white-space: nowrap; }
+/* Key concurrency reads as a figure, not a framed box. */
+:root body .data-card [data-field='current_concurrency'] .data-card-value > span:not(#ag) { min-width: 0; padding: 0; border: 0 !important; box-shadow: none !important; background: transparent !important; font-size: var(--ag-type-body); }
+/* Account card: capacity and scheduling share the first line of figures; status (which can carry model limits) follows. */
+:root body .ag-account-table .data-card-roles > [data-field='status']:not(#ag) { order: -5; flex-basis: 100%; }

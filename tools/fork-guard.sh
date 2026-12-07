@@ -186,6 +186,12 @@ if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fa
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
+# 22. Phone cards for accounts and keys; usage summary; endpoint list (docs/fork/CUSTOMIZATIONS.md, section 22).
+require_text frontend/src/components/common/DataTable.vue "data-card-roles" "tables with phone-card roles compose their cards"
+require_text frontend/src/views/admin/AccountsView.vue "mobileRole: 'title'" "account phone cards use composed roles"
+require_text frontend/src/views/user/KeysView.vue "data-testid=\"key-group-button\"" "a key's group is the control that changes it"
+require_text frontend/src/components/keys/EndpointPopover.vue "ag-endpoint-list" "endpoints read as rows of one shape"
+require_text frontend/src/components/admin/usage/UsageStatsCards.vue "ag-usage-summary" "usage figures read as one summary panel"
 # 21. Phone charts, presence markers and quick actions (docs/fork/CUSTOMIZATIONS.md, section 21).
 require_text frontend/src/utils/chartTheme.ts "applyCompactAxes(chart" "narrow charts draw compact axes"
 require_text frontend/src/utils/chartTheme.ts "remeasureCharts(" "charts lay out again once the self-hosted face loads"

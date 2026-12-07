@@ -42,6 +42,27 @@ const stubMobileMatchMedia = () => {
 }
 
 describe('DataTable', () => {
+  it('composes a phone card only for tables whose columns take roles, keeping the labels for screen readers', () => {
+    stubMobileMatchMedia()
+    const columns = [
+      { key: 'name', label: 'Name', mobileRole: 'title' as const },
+      { key: 'id', label: 'ID', mobileRole: 'corner' as const },
+      { key: 'status', label: 'Status', mobileRole: 'pair' as const },
+      { key: 'notes', label: 'Notes' },
+    ]
+    const wrapper = mount(DataTable, { props: { columns, data: [{ id: 7, name: 'C1', status: 'active', notes: 'n' }], selectable: true } })
+    expect(wrapper.find('.data-card-roles').exists()).toBe(true)
+    expect(wrapper.get('[data-field="name"]').attributes('data-mobile-role')).toBe('title')
+    expect(wrapper.get('[data-field="name"] .data-card-label').classes()).toContain('sr-only')
+    expect(wrapper.get('[data-field="status"] .data-card-label').classes()).not.toContain('sr-only')
+    expect(wrapper.get('[data-field="notes"]').attributes('data-mobile-role')).toBeUndefined()
+    expect(wrapper.get('[data-test="select-row"]').element.parentElement?.getAttribute('data-mobile-role')).toBe('select')
+
+    const plain = mount(DataTable, { props: { columns: [{ key: 'name', label: 'Name' }], data: [{ name: 'C1' }] } })
+    expect(plain.find('.data-card-roles').exists()).toBe(false)
+    expect(plain.find('.data-card .space-y-3').exists()).toBe(true)
+  })
+
   beforeEach(() => {
     stubDesktopMatchMedia()
     localStorage.clear()

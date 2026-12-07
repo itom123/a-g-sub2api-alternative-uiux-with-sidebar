@@ -89,6 +89,8 @@ export default {
       copiedHint: 'Copied to clipboard',
       clickToCopy: 'Click to copy this endpoint',
       speedTest: 'Speed Test',
+      allRoutes: 'All {count} routes',
+      fewer: 'Default only',
     },
     allGroups: 'All Groups',
     allStatus: 'All Status',

@@ -3,7 +3,8 @@
     <TablePageLayout>
       <template #filters>
         <div class="flex flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-3">
+          <!-- Phones: search across the width, the two filters side by side under it (ag-keys-filters). -->
+          <div class="ag-keys-filters flex flex-wrap items-center gap-3">
             <SearchInput
               v-model="filterSearch"
               :placeholder="t('keys.searchPlaceholder')"
@@ -164,12 +165,17 @@
 
           <template #cell-group="{ row }">
             <div class="group/dropdown relative">
+              <!-- The group shown is the control that changes it (owner, 7 December 2026): no separate "Select a group"
+                   beside an assigned group; a key without one says so and offers the choice. -->
               <button
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 @click="openGroupSelector(row)"
                 :disabled="isManagedOpenClawKey(row)"
-                class="-mx-2 -my-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-80 dark:hover:bg-dark-700"
+                class="ag-key-group-button -mx-2 -my-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-80 dark:hover:bg-dark-700"
                 :title="isManagedOpenClawKey(row) ? 'OpenClaw workspace keys cannot change group' : t('keys.clickToChangeGroup')"
+                :aria-label="isManagedOpenClawKey(row) ? undefined : `${t('keys.clickToChangeGroup')}: ${row.group?.name ?? t('keys.noGroup')}`"
+                aria-haspopup="listbox"
+                data-testid="key-group-button"
               >
                 <GroupBadge
                   v-if="row.group"
@@ -183,11 +189,8 @@
                   :peak-end="row.group.peak_end"
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
                 />
-                <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
-                  t('keys.noGroup')
-                }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
-                <Icon name="sort" size="compact" class="text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100" :stroke-width="2" />
+                <span v-else class="text-sm text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
+                <Icon v-if="!isManagedOpenClawKey(row)" name="sort" size="compact" class="text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100" :stroke-width="2" />
               </button>
             </div>
           </template>
@@ -214,8 +217,8 @@
                   data-test="usage-pending"
                   class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
                 />
-                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
-                  ¥{{ cnyNumber(usageStats[row.id].today_actual_cost, 4) }}
+                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white" :title="`¥${cnyNumber(usageStats[row.id].today_actual_cost, 4)}`">
+                  ¥{{ scanCost(usageStats[row.id].today_actual_cost) }}
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
@@ -225,8 +228,8 @@
                   v-if="usageLoading"
                   class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
                 />
-                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white">
-                  ¥{{ cnyNumber(usageStats[row.id].total_actual_cost, 4) }}
+                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white" :title="`¥${cnyNumber(usageStats[row.id].total_actual_cost, 4)}`">
+                  ¥{{ scanCost(usageStats[row.id].total_actual_cost) }}
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
@@ -399,7 +402,7 @@
           </template>
 
           <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
+            <div class="ag-key-actions flex items-center gap-1">
               <!-- Use Key Button -->
               <button
                 @click="openUseKeyModal(row)"
@@ -1244,15 +1247,17 @@ const appStore = useAppStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
 const allColumns = computed<Column[]>(() => [
-  { key: 'name', label: t('common.name'), sortable: true },
-  { key: 'id', label: t('keys.id'), sortable: true },
-  { key: 'key', label: t('keys.apiKey'), sortable: false },
-  { key: 'group', label: t('keys.group'), sortable: true },
-  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true },
-  { key: 'usage', label: t('keys.usage'), sortable: false },
+  // Phone card (owner, 7 December 2026): selection, name and status on one line, the masked key and its group under
+  // it, concurrency and expiry side by side, then usage as its own section; the other fields keep their rows.
+  { key: 'name', label: t('common.name'), sortable: true, mobileRole: 'title' },
+  { key: 'id', label: t('keys.id'), sortable: true, mobileRole: 'corner' },
+  { key: 'key', label: t('keys.apiKey'), sortable: false, mobileRole: 'lead' },
+  { key: 'group', label: t('keys.group'), sortable: true, mobileRole: 'lead' },
+  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true, mobileRole: 'pair' },
+  { key: 'usage', label: t('keys.usage'), sortable: false, mobileRole: 'block' },
   { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
-  { key: 'expires_at', label: t('keys.expiresAt'), sortable: true },
-  { key: 'status', label: t('common.status'), sortable: true },
+  { key: 'expires_at', label: t('keys.expiresAt'), sortable: true, mobileRole: 'pair' },
+  { key: 'status', label: t('common.status'), sortable: true, mobileRole: 'corner' },
   { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
   { key: 'last_used_ip', label: t('keys.lastUsedIP'), sortable: false },
   { key: 'created_at', label: t('keys.created'), sortable: true },
@@ -1726,6 +1731,10 @@ const toggleKeyStatus = async (key: ApiKey) => {
     appStore.showError(t('keys.failedToUpdateStatus'))
   }
 }
+
+// Scan values (owner, 7 December 2026: "¥0.0000" on every row): whole zero, two places, and four only below a fen so
+// a tiny charge never reads as zero. The exact four-place figure stays in the title.
+const scanCost = (value: number) => (!value ? '0' : Math.abs(value) < 0.01 ? cnyNumber(value, 4) : cnyNumber(value, 2))
 
 const openGroupSelector = (key: ApiKey) => {
   if (isManagedOpenClawKey(key)) return
