@@ -16,6 +16,7 @@ import { FishWater } from "./fish-effects.ts"
 import { backend, channels } from "./gpu.ts"
 import { draw, sizeFaces } from "./materials.ts"
 import type { ParkCell } from "../../game/world/appeal.ts"
+import { PixelArtEffect } from "./pixel-art.ts" // AG change: the town as pixel art
 
 /** Where the camera stands: the grid cell it looks at, its zoom, and its angles. */
 export interface CameraView {
@@ -98,6 +99,9 @@ export class GameScene {
   private ground: BuiltAsset | null = null
   private parks: BuiltAsset | null = null
   private parksKey = ""
+  /** AG change: the works the town's policy line planned on its open land (see AG's policy.ts). */
+  private landmarks: BuiltAsset | null = null
+  private landmarksKey = ""
   private parkPreview: BuiltAsset | null = null
   private overlays: BuiltAsset | null = null
   private roadPreview: BuiltAsset | null = null
@@ -106,6 +110,12 @@ export class GameScene {
   private plane = new Plane(new Vector3(0, 1, 0), 0)
   /** AG change: the least zoom gestures and views may reach (a host lowers it so a whole town fits a small element). */
   minZoom = 0.35
+  /** AG change: the closest zoom (a host raises it to look at the town's people up close). */
+  maxZoom = 4
+  /** AG change: the pass that shows the scene as pixel art (crisp texels, one-pixel outlines). */
+  readonly pixelArt = new PixelArtEffect()
+  /** AG change: screen pixels (CSS) a texel of the town's pixel art takes. */
+  pixelSize = 3
   private width = 1
   private height = 1
   private observer: ResizeObserver
@@ -121,7 +131,8 @@ export class GameScene {
     const app = new Application()
     await app.init({
       preference: preference ?? await backend(),
-      antialias: true,
+      // AG change: pixel art; its texels are never smoothed.
+      antialias: false,
       backgroundColor: LAND(),
       // The page's stylesheet sizes the canvas; its buffer follows the pixel ratio.
       resolution: Math.min(devicePixelRatio || 1, 2),
@@ -140,6 +151,9 @@ export class GameScene {
     this.world = new View3D({ autoResize: false, width: Math.max(1, mount.clientWidth), height: Math.max(1, mount.clientHeight) })
     this.camera = this.world.camera
     this.camera.useOrthographic(this.world.width / 2, NEAR, FAR)
+    // AG change: drawn at a few screen pixels a texel and shown crisp, outlined by depth.
+    this.world.passes = [this.pixelArt]
+    this.setPixelSize(this.pixelSize)
     app.stage.addChild(this.world)
     const canvas = app.canvas
     canvas.className = "world-canvas"
@@ -155,6 +169,12 @@ export class GameScene {
   }
   get canvas(): HTMLCanvasElement {
     return this.app.canvas
+  }
+  /** AG change: how many CSS pixels a texel of the pixel art takes (2 on a phone, 3 on a desktop). */
+  setPixelSize(px: number) {
+    this.pixelSize = Math.max(1, Math.round(px))
+    this.world.resolution = 1 / this.pixelSize
+    this.frameDirty = true
   }
   /** AG change: public, so a host can make the scene take its element's size before measuring through it. */
   resize() {
@@ -219,7 +239,7 @@ export class GameScene {
   }
   zoomAt(sx: number, sy: number, factor: number) {
     const before = this.groundAt(sx, sy)
-    this.camera.zoom = clamp(this.camera.zoom * factor, this.minZoom, 4) // AG change: the host's least zoom
+    this.camera.zoom = clamp(this.camera.zoom * factor, this.minZoom, this.maxZoom) // AG change: the host's zoom limits
     const after = this.groundAt(sx, sy)
     this.target.x += (before.x - after.x) * floorScale
     this.target.z += (before.y - after.y) * floorScale
@@ -287,6 +307,13 @@ export class GameScene {
   setFish(cells: ReadonlyArray<Point>) {
     this.fish.set(cells)
   }
+  /** AG change: the planned works, as one model, redrawn when the plan (`key`) changes. */
+  setLandmarks(key: string, make: () => InkAsset) {
+    if (key === this.landmarksKey) return
+    this.landmarksKey = key
+    this.landmarks = this.replace(this.landmarks, make())
+    this.frameDirty = true
+  }
   /** The parks, redrawn whenever a cell of one (or a road beside one) changes. */
   setParks(cells: ReadonlyMap<number, ParkCell>, roads: ReadonlySet<number>) {
     const id = [...cells].map(([k, c]) => `${k}:${c.ground}:${c.prop}`).join(",") + "|" + [...roads].join(",")
@@ -326,6 +353,7 @@ export class GameScene {
     this.groundKey = ""
     this.groundDirty = true
     this.parksKey = ""
+    this.landmarksKey = ""
     this.previewKey = ""
     this.fish.set([])
     for (const node of [...this.nodes]) node.destroy()
@@ -405,7 +433,7 @@ export class GameScene {
   setView(view: CameraView) {
     const finite = (n: number, fallback: number) => (Number.isFinite(n) ? n : fallback)
     this.target.set(clamp(finite(view.x, GRID / 2), 0, GRID) * floorScale, 0, clamp(finite(view.y, GRID / 2), 0, GRID) * floorScale)
-    this.camera.zoom = clamp(finite(view.zoom, 1), this.minZoom, 4) // AG change: the host's least zoom
+    this.camera.zoom = clamp(finite(view.zoom, 1), this.minZoom, this.maxZoom) // AG change: the host's zoom limits
     this.heading = finite(view.heading, Math.PI / 4)
     this.elevation = clamp(finite(view.elevation, Math.PI / 6), Math.PI / 12, (Math.PI / 180) * 65)
     this.placeCamera()
@@ -443,7 +471,7 @@ export class GameScene {
     cancelAnimationFrame(this.frame)
     this.observer.disconnect()
     this.resetPresentation()
-    for (const model of [this.land, this.ground, this.parks]) model?.dispose()
+    for (const model of [this.land, this.ground, this.parks, this.landmarks]) model?.dispose()
     this.fish.dispose()
     this.pool.dispose()
     this.app.destroy(true, { children: true })

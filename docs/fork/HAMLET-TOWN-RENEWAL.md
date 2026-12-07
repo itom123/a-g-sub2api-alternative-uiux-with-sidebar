@@ -161,3 +161,128 @@ collapse the spend canvas after its container had returned to full width. A narr
 guard re-reads the live container on the next frame; unchanged and newly strengthened browser checks
 cover it. This release prerequisite does not implement the separately queued site-wide Y-axis-label
 repair, which remains a follow-up after Town's verified live boundary.
+
+
+## Pixel-art redesign, policy lines and planned works (7 December 2026)
+
+Owner steering, the same day: the ASCII treatment was too sloppy and is given up; redesign the
+architecture and the drawing style (cozy pixel art was chosen, then pointed at the look of
+Metropolis 1998: 2:1 isometric pixel art, fine pixels, one sun with cast shadows, edges from light and
+shade rather than black ink, dense small detail); start from a couple of hundred references to real
+period buildings so towns stop looking uniform; have primary, secondary and tertiary industry,
+including big factories and mines; give each town a random policy line (大方针) from its official's
+temperament that shapes its planning; redraw the people with correct proportions; keep the Showa
+colours. Earlier owner rules still hold: no stars, flags, slogans or wall writing; halls are 队部 /
+大队部 / 镇委 / 市委.
+
+- Drawing: the scene renders at 2 CSS pixels a texel and a last pass (`pixel-art.ts`) shows each texel
+  crisp and darkens one pixel where an object stands before what is behind it (a depth step, never a
+  plane), in the object's own colour. Faces are lit by one sun in bands and cast shadows; materials
+  carry pixel surfaces (`pixel-style.ts`: tile courses, brick bond, render, rammed earth, timber,
+  thatch, grass, lanes, water) that fade where they would be finer than three texels.
+- Architecture: `assets/commune.ts` draws every kind and home in families after the references
+  (`HAMLET-TOWN-ARCHITECTURE-REFERENCES.md`: about 230 dated sites from the State Council's 7th and
+  8th batches and China's 20th-century heritage lists, with typology features). Families are chosen
+  by plot, so neighbours differ, and homes are rebuilt to higher tiers as development is earned
+  (dugouts and earth cottages, arched kiln rows, grey-brick courtyard houses, white red-tile rows,
+  Soviet-style blocks, corridor blocks, late slab blocks). Civic fronts carry clocks, not emblems.
+- People, animals and traffic (`assets/figures.ts`, `assets/commune-life.ts`), remodelled after owner
+  feedback that the proportions were still wrong (7 December). Everything is measured at one scale: 4
+  height units a metre (a 3 m storey is 12 units, a door 2.25 m), with the same metre across. This is
+  the usual practice of drawing the person first and sizing everything else to them.
+  - **People:** use 1.64 m and 1.53 m drawing targets. The child cited the 1982 national nutrition
+    survey (CNS-82) as a near-period reference; it is later than the setting and does not establish
+    the exact stature of all 1960s/1970s residents. Six heads, slightly enlarged faces/caps and a
+    roughly 0.46 m shoulder/arm span are deliberate choices for this small pixel-art scene,
+    not universal pixel-art, anthropometric or historical standards. They are not chibi.
+    Earlier figures stood about 1.9 m with matchstick legs and hidden arms.
+  - **Rig:** the legs bend at the knee in stride. The arms swing, rise, reach forward or hold a load at
+    the shoulder, and a driver sits on the walking tractor's bench. Tools hang from the rig's hands at
+    real lengths: a 1.4 m hoe, a 0.9 m sledge on a 0.4 m anvil, a 3 m rod, a 1.6 m crook. Carrying poles
+    run fore and aft over the shoulder.
+  - **Vehicles:** the 板车 handcart has a 2 m bed and 0.66 m wheels. The bicycle is a 28-inch roadster.
+    The walking tractor is about 2.6 m with a 2 m trailer, the 解放-type lorry 6.6 m by 2.4 m, and the
+    wheeled tractor about 3.4 m, at 东方红-28 size with generic, original geometry.
+  - **Animals:** drawn at real sizes, with defining traits pushed for silhouette.
+    - Sheep: a Mongolian-type white fleece, a dark face and a fat tail. About 0.7 m at the withers;
+      this is a breed-informed drawing target, not a universal breed standard. The FAO link in the
+      child's original report was a measurement-method guide rather than a matching breed table;
+      the source correction is recorded in the architecture reference index.
+    - Yellow cattle: about 1.2 m and 1.9 m long.
+    - Water buffalo: about 1.25 m (breed references give 1.20–1.33 m), with wide swept horns.
+    - Two-end-black pigs: about 0.6 m. This is a typical size; no breed standard was found to cite.
+  - The livestock yard holds a flock, two head of cattle or buffalo, and a brick pigsty. Grazing
+    animals lower their heads.
+  - The washing line hangs drab clothes. Its old blue, white and red bands read as a flag, which
+    broke the owner's rule against flags.
+  - `town/test/pixel-town.test.ts` pins these measurements.
+- Policy line (`town/src/policy.ts`): drawn once per town from its seed through the founding
+  official's temperament (实干 → 工业学大庆, 稳当 → 以粮为纲, 精明 → 搞活流通, 老好人 → 改善民生, 急性子 → 以钢为纲,
+  好面子 → 城市建设, 马大哈 → 多种经营, 抠门 → 农业学大寨). Its plan leads with its own sector and turns
+  through the other two, so every town has all three sectors by its third work. Works (orchards, fish ponds, terraces,
+  forest farms, tea gardens; open-pit and coal mines, oil fields, steel, power, fertiliser, cement and
+  textile works, furnaces, tractor stations, reservoirs, aqueducts; railway stations, department stores, exhibition halls, stadiums, cinemas, schools, canteens) are placed by
+  the viewer on free land nearest the town, clearing trees and stones, one in a hamlet and more and
+  grander as development and industry are earned. `viewer.policy()` names the line and its works for
+  a page that wants to show them.
+- Not changed: the engine's own buildings and planner, points, tiers, upkeep, saves, ledger and
+  migration 903. The policy line plans the land around the engine's town in the viewer; making the
+  engine's own build order follow it would be an engine change (new version, parity and save review)
+  and remains part of the already-authorized environment/industry follow-up. The rendered landmarks
+  are not saved productive entities and must not count toward current production or food.
+- Weather is drawn in pixel art on the town's texel grid. AG's glitch remains only for a saved change.
+
+Acceptance run on the real viewer under strict CSP (`frontend/e2e/town-world-review.mjs`, now with a
+close-up per case that must be at least 90% crisp 2×2 texels): 16 cases on WebGPU and 16 on WebGL
+(phone and desktop, light and dark, 26 / 260 / 2,600 / 26,000 points) pass with no browser errors,
+pixel-stable pause, export, saved-world and weather updates. Close-ups measured 100% crisp texels.
+The 26,000-point town averaged about 17 ms/frame on WebGPU and 37 ms on WebGL on the RTX 4070 desktop
+(local measurements, not phone guarantees; WebGL is slower than before the redesign).
+
+### Site states the server reports (renderer hooks, 7 December 2026)
+
+The parent session's city systems plan (`HAMLET-CITY-SYSTEMS-PLAN-20261207.md`, §8) asks that the town's
+models show each site's state as the server calculates it, not as a screen overlay or a simulation in
+the browser. The renderer's side of that contract is in place (`assets/site-look.ts`, and the viewer's
+`setSiteLooks`). Nothing produces these states yet: the engine and server work (water balance, snow,
+stoppages, repairs) belongs to the parent session.
+
+- **Contract:** `SiteLook` carries `state` (working, idle, stopped, repair, unknown), `water`, `wet`,
+  `snow` (each 0–1), `pumping` and `repair` (0–1).
+  - Buildings and homes are reported by their saved entity id, the planned works by kind.
+  - Levels are drawn in quarters, so a handful of models covers every state.
+  - A site with no report, or reported as `unknown`, is drawn as always, under its old model key. An
+    empty report clears every state; the real-viewer review checks that the picture comes back
+    (8 pixels at most, by at most 4 of 255, from a rebuilt mesh).
+- **What each state draws:**
+  - Wet darkens roofs, yards and the foot of walls. Snow lies on every surface facing the sky, roofs
+    included.
+  - Standing water shows as puddles, then a sheet over the plot. In the open-pit mine (AG's own
+    proposal for a flooding mine) it rises bench by bench from the floor, up to the inner face of the
+    first bench still above it, submerging what stands below.
+  - Pumping adds a pump house with its pipe.
+  - Idle: the crew stands about empty-handed. Stopped: no crew, and a barrier across the way in. Repair:
+    scaffolding rising with progress, and a repair crew.
+- **Not changed:** engine rules, saves and the API. The renderer never decides a state. It never draws a
+  flood that was not reported, and its levels are drawn as reported rather than invented.
+
+### Parent integration with engine v9
+
+The art branch is integrated with the strict prosperity and permanent contribution facilities above.
+Saved commitment is passed into model keys and adds up to four visible pump/service modules even
+when ordinary tower/tank dimensions reach their size caps. A combined regression caught the old
+waterworks-8 visual cap; the repaired models retain all four permanent reward steps. Unknown site
+states ignore stale nonzero water/snow values instead of displaying an unverified disaster.
+
+Parent validation: all 44 Town tests, Town typecheck, engine/viewer build, frontend production build
+and static Fork guard pass. Embedded engine bytes remain the v9 artifact, unchanged by this art.
+The rebuilt viewer passes 16 strict-CSP cases on WebGPU and 16 on WebGL, plus four controlled
+same-points/same-world commitment comparisons per backend. The latter change 324–3,392 pixels
+without changing the saved world or points; these are synthetic fixture checks, not production data.
+Pause, camera, export, state clearing and close-up texel alignment pass.
+
+On this RTX 4070 desktop, the large scene's measured animation-frame means were about 16–19 ms
+on WebGPU and 36–40 ms on WebGL. Renderer-only timings are lower and must not be substituted for
+whole-page frame timing. WebGL fallback performance remains a measured optimization item before
+full Town acceptance; emulated phone viewports are not physical-device tests. The art baseline does
+not complete the pending saved policy industries, seeded terrain, water simulation or safe dealings.

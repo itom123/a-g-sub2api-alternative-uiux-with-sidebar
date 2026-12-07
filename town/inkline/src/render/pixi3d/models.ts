@@ -1,5 +1,5 @@
 import { renewalBuilding, renewalHome, renewalBuildingHeight, renewalHomeHeight } from "./assets/renewal.ts" // AG change
-import { dressedIn, homeMaterial, materialOf, townHints, treeHints } from "./assets/period.ts" // AG change
+import { townHints, treeHints } from "./assets/period.ts" // AG change
 import type { TreeType } from "./assets/land.ts" // AG change
 import { buildStages, homeVariant } from "../art.ts"
 import { buildingDimensions } from "./assets/buildings.ts"
@@ -14,6 +14,8 @@ import { parkAsset, setts } from "./assets/town-props.ts"
 import { upgradeHeights, type ServiceKind } from "./assets/service-upgrades.ts"
 import { dressedTop, isDressed, scaffoldAsset } from "./assets/upgrade-dress.ts"
 import { civicEave } from "./assets/civic.ts"
+import { siteAsset } from "./assets/commune-life.ts" // AG change: pixel-art building sites
+import { PATTERN } from "./pixel-style.ts" // AG change: the ground's pixel-art surfaces
 export { scaffoldAsset }
 
 export type DoorSet = Record<Side, boolean>
@@ -24,11 +26,15 @@ export function plateAsset(size: number, build = 1) {
   const d = new Drawing("plate", "Plate", ""),
     stage = buildStages(build),
     a = (size * 8 - 1) * U
-  if (stage.walls > 0) d.face(square(0, 0, a, -0.15), palette.plate, 0)
-  d.line([...square(0, 0, a, -0.13), [-a, -a, -0.13]], 1.5, palette.ink, stage.plate)
+  // AG change: a plot is packed earth under the yard the building draws; no ink around it.
+  if (stage.walls > 0) d.asset.faces.push({ points: square(0, 0, a, -0.15), color: palette.plate, pattern: PATTERN.lane })
   return d.asset
 }
-export function constructionAsset(size: number, half: number, height: number, build: number, share: number | null) {
+export function constructionAsset(size: number, half: number, height: number, build: number, share: number | null): InkAsset {
+  // AG change: a pixel-art building site (commune-life.ts).
+  return siteAsset(size, half, height, build, share)
+}
+export function earlierConstructionAsset(size: number, half: number, height: number, build: number, share: number | null) {
   const d = new Drawing("construction", "Construction", ""),
     stage = buildStages(build),
     a = half * U
@@ -81,11 +87,11 @@ export function constructionAsset(size: number, half: number, height: number, bu
 export const buildingHeight = renewalBuildingHeight
 /** The highest point of a kind's finished model at a level, measured from what is drawn (once each). */
 const drawnTops = new Map<string, number>()
-const drawnTop = (id: KindId, level: number): number => {
-  const k = `${id}/${level}/${townHints.development}/${townHints.waterworks}/${townHints.power}/${townHints.industry}`
+const drawnTop = (id: KindId, level: number, variant = 0.5): number => {
+  const k = `${id}/${level}/${variant}/${townHints.development}/${townHints.city}/${townHints.waterworks}/${townHints.power}/${townHints.industry}/${townHints.commitment}`
   let top = drawnTops.get(k)
   if (top === undefined) {
-    const asset = buildingAsset(id, 1, null, { right: true, left: true, backRight: true, backLeft: true }, 0, {}, level)
+    const asset = buildingAsset(id, 1, null, { right: true, left: true, backRight: true, backLeft: true }, 0, {}, level, variant)
     top = 0
     for (const shape of [...asset.faces, ...asset.strokes]) for (const p of shape.points) top = Math.max(top, p[2])
     drawnTops.set(k, top)
@@ -93,31 +99,25 @@ const drawnTop = (id: KindId, level: number): number => {
   return top
 }
 /** Its highest point, for the marker over it: never below what is drawn, chimney and all. */
-export const buildingTop = (id: KindId, level = 0) =>
+export const buildingTop = (id: KindId, level = 0, variant = 0.5) =>
   Math.max(
-    drawnTop(id, level),
+    drawnTop(id, level, variant),
     level > 0 && isUpgradable(id) ? upgradeHeights[id].top : level > 0 && isDressed(id) ? Math.max(buildingDimensions(id).top, dressedTop(id, level, buildingDimensions(id).height)) : buildingDimensions(id).top
   )
 const isUpgradable = (id: KindId): id is ServiceKind => id === "market" || id === "chapel"
 
-export function buildingAsset(id: KindId, build: number, share: number | null, doors: DoorSet, open: number, appearance: Appearance = {}, level = 0) {
-  // AG change: built in its period material (period.ts).
-  return dressedIn(materialOf(id), () => periodBuildingAsset(id, build, share, doors, open, appearance, level))
-}
-function periodBuildingAsset(id: KindId, build: number, share: number | null, doors: DoorSet, open: number, appearance: Appearance = {}, level = 0): InkAsset {
+// AG change (pixel art, 7 December 2026): the commune families draw their own materials, so no period repaint.
+export function buildingAsset(id: KindId, build: number, share: number | null, doors: DoorSet, open: number, appearance: Appearance = {}, level = 0, variant = 0.5): InkAsset {
   const dimensions = buildingDimensions(id)
-  if (build < 0.78) return constructionAsset(kinds[id].size, dimensions.half / U, dimensions.height, build, share)
-  const asset = renewalBuilding(id, level, doors, buildStages(build).fit)
-  return build >= 1 ? withAppearance(asset, dimensions.half, buildingHeight(id, level), appearance) : asset
+  if (build < 0.78) return constructionAsset(kinds[id].size, kinds[id].half, buildingHeight(id, level, variant), build, share)
+  const asset = renewalBuilding(id, level, doors, buildStages(build).fit, variant)
+  void open
+  return build >= 1 ? withAppearance(asset, dimensions.half, buildingHeight(id, level, variant), appearance) : asset
 }
-export function homeAsset(tier: Tier, n: number, build: number, share: number | null, doors: DoorSet, appearance: Appearance = {}) {
-  // AG change: earth, then brick (period.ts).
-  return dressedIn(homeMaterial(tier), () => periodHomeAsset(tier, n, build, share, doors, appearance))
-}
-function periodHomeAsset(tier: Tier, n: number, build: number, share: number | null, doors: DoorSet, appearance: Appearance = {}) {
-  if (build < 0.78) return constructionAsset(1, home.half + (tier >= 2 ? 1 : 0), home.tiers[tier].height, build, share)
+export function homeAsset(tier: Tier, n: number, build: number, share: number | null, doors: DoorSet, appearance: Appearance = {}): InkAsset {
+  if (build < 0.78) return constructionAsset(1, home.half + (tier >= 2 ? 1 : 0), renewalHomeHeight(tier, n), build, share)
   const asset = renewalHome(tier, n, doors, buildStages(build).fit)
-  return build >= 1 ? withAppearance(asset, (home.half + (tier >= 2 ? 1 : 0)) * U, renewalHomeHeight(tier), appearance, true) : asset
+  return build >= 1 ? withAppearance(asset, (home.half + (tier >= 2 ? 1 : 0)) * U, renewalHomeHeight(tier, n), appearance, true) : asset
 }
 export function homeKey(n: number) {
   return JSON.stringify(homeVariant(n))
@@ -172,40 +172,15 @@ export function landAsset(mask: string, frost = false) {
   for (let y = 0; y < GRID; y++)
     for (let x = 0; x < GRID; x++) {
       if (!land(x, y)) continue
-      d.face(
-        [
-          [x, y, -0.3],
-          [x + 1, y, -0.3],
-          [x + 1, y + 1, -0.3],
-          [x, y + 1, -0.3]
-        ],
-        frost ? palette.landFrost : palette.land, // AG change: from the shared palette
-        0
-      )
+      // AG change: grass (or frost) in pixel art; no grid of cells drawn on it.
+      d.asset.faces.push({ points: [[x, y, -0.3], [x + 1, y, -0.3], [x + 1, y + 1, -0.3], [x, y + 1, -0.3]], color: frost ? palette.landFrost : palette.land, pattern: frost ? PATTERN.none : PATTERN.grass })
       // Windblown flecks complement the material snow on roofs.
       if (frost && hash(x * 7 + 3, y * 5 + 1) < 0.18) {
         const u = x + 0.2 + hash(x, y * 3) * 0.6,
           v = y + 0.2 + hash(y, x * 3) * 0.6
         d.line([[u - 0.05, v, -0.26], [u + 0.05, v, -0.26]], 1, palette.frostFleck) // AG change: from the shared palette
       }
-      if (land(x + 1, y))
-        d.line(
-          [
-            [x + 1, y, -0.27],
-            [x + 1, y + 1, -0.27]
-          ],
-          1,
-          palette.landLine // AG change: from the shared palette
-        )
-      if (land(x, y + 1))
-        d.line(
-          [
-            [x, y + 1, -0.27],
-            [x + 1, y + 1, -0.27]
-          ],
-          1,
-          palette.landLine // AG change: from the shared palette
-        )
+
       for (const [dx, dy] of [
         [1, 0],
         [0, 1],
@@ -233,7 +208,8 @@ export function landAsset(mask: string, frost = false) {
                     [x, y, -0.25],
                     [x + 1, y, -0.25]
                   ]
-        d.line(edge, 1.5, palette.ink, 0.75)
+        // AG change: the coast is outlined by the pixel pass (a depth step to the sea); no ink line.
+        void edge
       }
     }
   return d.asset
@@ -250,7 +226,7 @@ export function groundAsset(roads: ReadonlySet<number>, water: ReadonlySet<numbe
       // AG change: road and paving tones from the shared palette.
       color = stone ? (hash(cell.x, cell.y) < 0.25 ? palette.stoneWorn : palette.stone) : hash(cell.x, cell.y) < 0.25 ? palette.roadWorn : palette.road
     if (stone) setts(d, x, y, half, z + 0.015)
-    d.face(square(x, y, half, z), color, 0)
+    d.asset.faces.push({ points: square(x, y, half, z), color, pattern: stone ? PATTERN.paving : PATTERN.lane }) // AG change: a lane's pixel surface
     for (const { x: dx, y: dy } of DIRS) {
       const q = (along: number, across: number, height = z + 0.02): Vertex => [
         x + dx * along - dy * across,
@@ -258,14 +234,14 @@ export function groundAsset(roads: ReadonlySet<number>, water: ReadonlySet<numbe
         height
       ]
       if (roads.has(key(cell.x + dx, cell.y + dy))) {
-        d.face([q(half, -half, z), q(0.5, -half, z), q(0.5, half, z), q(half, half, z)], color, 0)
+        d.asset.faces.push({ points: [q(half, -half, z), q(0.5, -half, z), q(0.5, half, z), q(half, half, z)], color, pattern: stone ? PATTERN.paving : PATTERN.lane })
         if (stone) {
           // Complete the short joining strip as a pair of stone kerbs.
           const center = q((half + 0.5) / 2, 0, z + 0.015)
           d.box(center[0], center[1], dx ? 0.0575 : half - 0.005, dy ? 0.0575 : half - 0.005, center[2], 0.22, palette.kerb, palette.kerbLeft, palette.kerbRight, 0.5, palette.kerbLine) // AG change
         }
-        d.line([q(half, -half), q(0.5, -half)], 1.5)
-        d.line([q(half, half), q(0.5, half)], 1.5)
+        d.line([q(half, -half), q(0.5, -half)], 1.5, palette.kerbLine, 0.45)
+        d.line([q(half, half), q(0.5, half)], 1.5, palette.kerbLine, 0.45)
         // AG change: a power line along a straight road (on its left kerb), with a pole now and then.
         const straight = roads.has(key(cell.x - dx, cell.y - dy)) && !roads.has(key(cell.x - dy, cell.y + dx)) && !roads.has(key(cell.x + dy, cell.y - dx))
         if (straight && !preview && townHints.power > 0 && (dx === 1 || dy === 1)) {
@@ -280,25 +256,18 @@ export function groundAsset(roads: ReadonlySet<number>, water: ReadonlySet<numbe
         }
         // Packed-earth lanes gain lined drainage, then power, as usage builds infrastructure.
         if (!preview && townHints.waterworks > 0) {
-          d.line([q(-.5, -.44), q(.5, -.44)], 2, palette.workBlue, .55)
-          d.line([q(-.5, -.47), q(.5, -.47)], .65, palette.brickShade)
+          // AG change: a lined drain along the lane, in pixel art: a kerb of brick and a strip of water.
+          d.asset.faces.push({ points: [q(-0.5, -0.47, z + 0.03), q(0.5, -0.47, z + 0.03), q(0.5, -0.445, z + 0.03), q(-0.5, -0.445, z + 0.03)], color: palette.waterDeep, pattern: PATTERN.water })
+          d.asset.faces.push({ points: [q(-0.5, -0.445, z + 0.04), q(0.5, -0.445, z + 0.04), q(0.5, -0.435, z + 0.04), q(-0.5, -0.435, z + 0.04)], color: palette.kerb })
         }
-      } else d.line([q(half, -half), q(half, half)], 1.5)
+      } else d.line([q(half, -half), q(half, half)], 1.5, palette.kerbLine, 0.45)
     }
   }
   for (const k of water) {
     const { x, y } = cellOf(k),
       near = DIRS.every((v) => water.has(key(x + v.x, y + v.y)))
-    d.face(
-      [
-        [x, y, -0.22],
-        [x + 1, y, -0.22],
-        [x + 1, y + 1, -0.22],
-        [x, y + 1, -0.22]
-      ],
-      near ? palette.waterDeep : palette.water, // AG change: from the shared palette
-      0
-    )
+    // AG change: water with its pixel glints.
+    d.asset.faces.push({ points: [[x, y, -0.22], [x + 1, y, -0.22], [x + 1, y + 1, -0.22], [x, y + 1, -0.22]], color: near ? palette.waterDeep : palette.water, pattern: PATTERN.water })
     for (const { x: dx, y: dy } of DIRS) {
       if (water.has(key(x + dx, y + dy))) continue
       const edge: Vertex[] =
@@ -321,7 +290,7 @@ export function groundAsset(roads: ReadonlySet<number>, water: ReadonlySet<numbe
                   [x, y, -0.18],
                   [x + 1, y, -0.18]
                 ]
-      d.line(edge, 1.5, 0x9fb3b0, 0.7)
+      d.line(edge, 1.5, palette.waterDeep, 0.8)
     }
     if (hash(x, y) < 0.34) {
       const u = x + 0.3 + hash(x + 7, y * 3) * 0.4,
@@ -335,7 +304,8 @@ export function groundAsset(roads: ReadonlySet<number>, water: ReadonlySet<numbe
           [6, 0]
         ].map(([sx, sy]): Vertex => [u + sx! / 64 + sy! / 32, v - sx! / 64 + sy! / 32, -0.16]),
         1,
-        0x9fb3b0
+        palette.marking,
+        0.5
       )
     }
     if (hash(y * 13 + 1, x * 31 + 7) < 0.08) {
