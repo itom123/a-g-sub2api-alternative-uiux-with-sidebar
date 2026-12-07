@@ -269,7 +269,8 @@
           <template #cell-expires_at="{ value }">
             <div v-if="value">
               <span
-                class="text-sm"
+                class="whitespace-nowrap text-sm tabular-nums"
+                data-testid="subscription-expiry"
                 :class="
                   isExpiringSoon(value)
                     ? 'text-orange-600 dark:text-orange-400'
@@ -307,42 +308,19 @@
             </span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <button
-                v-if="row.status === 'active' || row.status === 'expired'"
-                @click="handleExtend(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-              >
-                <Icon name="calendar" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.adjust') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'active'"
-                @click="handleResetQuota(row)"
-                :disabled="resettingQuota && resettingSubscription?.id === row.id"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/20 dark:hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Icon name="refresh" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.resetQuota') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'active'"
-                @click="handleRevoke(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="ban" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.revoke') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'revoked'"
-                @click="handleRestore(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
-              >
-                <Icon name="refresh" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.restore') }}</span>
-              </button>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <!-- Groups-standard icon rail (owner, 7 December 2026: the Adjust / Reset weekly quota captions widened the column
+                 and cut the expiry dates). The actions a subscription's status allows, in a fixed order. -->
+            <RowActions
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.user?.email || row.user_id}`"
+              :actions="[
+                (row.status === 'active' || row.status === 'expired') && { key: 'adjust', icon: 'calendar', label: t('admin.subscriptions.adjust'), testid: 'subscription-adjust', onSelect: () => handleExtend(row) },
+                row.status === 'active' && { key: 'reset', icon: 'refresh', label: t('admin.subscriptions.resetQuota'), testid: 'subscription-reset-quota', busy: resettingQuota && resettingSubscription?.id === row.id, onSelect: () => handleResetQuota(row) },
+                row.status === 'active' && { key: 'revoke', icon: 'ban', label: t('admin.subscriptions.revoke'), tone: 'danger', testid: 'subscription-revoke', onSelect: () => handleRevoke(row) },
+                row.status === 'revoked' && { key: 'restore', icon: 'checkCircle', label: t('admin.subscriptions.restore'), tone: 'go', testid: 'subscription-restore', onSelect: () => handleRestore(row) }
+              ]"
+            />
           </template>
 
           <template #empty>
@@ -746,6 +724,7 @@ import { formatDateTimeToMinute } from '@/utils/format'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -827,20 +806,25 @@ const allColumns = computed<Column[]>(() => [
       ? t('admin.subscriptions.columns.user')
       : t('admin.users.columns.username'),
     sortable: false,
-    minWidth: 240
+    minWidth: 180,
+    mobileRole: 'title'
   },
-  { key: 'group', label: t('admin.subscriptions.columns.group'), sortable: false, width: 160 },
+  { key: 'group', label: t('admin.subscriptions.columns.group'), sortable: false, width: 140, mobileRole: 'lead' },
   ...USAGE_COLUMN_KEYS.map((key, index): Column => ({
     key,
     label: t(`admin.subscriptions.${USAGE_PERIODS[index]}`),
     sortable: false,
-    width: 300,
+    width: 280,
     minWidth: 260,
-    mobileLayout: 'stacked'
+    mobileLayout: 'stacked',
+    mobileRole: 'block'
   })),
-  { key: 'expires_at', label: t('admin.subscriptions.columns.expires'), sortable: true, width: 180 },
-  { key: 'status', label: t('admin.subscriptions.columns.status'), sortable: true, width: 100 },
-  { key: 'actions', label: t('admin.subscriptions.columns.actions'), sortable: false, width: 220 }
+  // The expiry keeps its full date and time on one line in a column of its own width (owner, 7 December 2026: the dates
+  // were cut under the action column). The fixed table layout gives unsized columns only what is left, so the email
+  // column takes the slack instead; the action rail is three icons wide now, so it no longer takes the room.
+  { key: 'expires_at', label: t('admin.subscriptions.columns.expires'), sortable: true, width: 190, mobileRole: 'pair' },
+  { key: 'status', label: t('admin.subscriptions.columns.status'), sortable: true, width: 100, mobileRole: 'corner' },
+  { key: 'actions', label: t('admin.subscriptions.columns.actions'), sortable: false, width: 132 }
 ])
 
 // Columns that can be toggled (exclude user and actions which are always visible)

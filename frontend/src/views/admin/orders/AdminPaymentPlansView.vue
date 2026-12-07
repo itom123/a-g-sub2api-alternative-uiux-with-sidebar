@@ -76,17 +76,15 @@
             ]" />
           </button>
         </template>
-        <template #cell-actions="{ row }">
-          <div class="flex items-center gap-2">
-            <button @click="openPlanEdit(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400">
-              <Icon name="edit" size="sm" />
-              <span class="text-xs">{{ t('common.edit') }}</span>
-            </button>
-            <button @click="confirmDeletePlan(row)" class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400">
-              <Icon name="trash" size="sm" />
-              <span class="text-xs">{{ t('common.delete') }}</span>
-            </button>
-          </div>
+        <template #cell-actions="{ row, mobile }">
+          <RowActions
+            :mobile="mobile"
+            :label="`${t('common.actions')} · ${row.name}`"
+            :actions="[
+              { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => openPlanEdit(row) },
+              { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => confirmDeletePlan(row) }
+            ]"
+          />
         </template>
       </DataTable>
     </div>
@@ -111,6 +109,7 @@ import type { AdminUser } from '@/types'
 import type { AdminGroup } from '@/types'
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'

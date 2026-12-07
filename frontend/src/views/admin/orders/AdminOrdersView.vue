@@ -20,39 +20,24 @@
 
       <!-- Table -->
       <OrderTable :orders="orders" :loading="ordersLoading" show-user>
-        <template #actions="{ row }">
-          <div class="flex items-center gap-1">
-            <button @click="showOrderDetail(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-dark-600">
-              <Icon name="eye" size="sm" />
-              {{ t('common.view') }}
-            </button>
-            <button v-if="row.status === 'PENDING'" @click="handleCancelOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-yellow-600 hover:bg-yellow-50 dark:text-yellow-400 dark:hover:bg-yellow-900/20">
-              <Icon name="x" size="sm" />
-              {{ t('payment.orders.cancel') }}
-            </button>
-            <button v-if="row.status === 'FAILED'" @click="handleRetryOrder(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20">
-              <Icon name="refresh" size="sm" />
-              {{ t('payment.admin.retry') }}
-            </button>
-            <template v-if="row.status === 'REFUND_REQUESTED'">
-              <span v-if="row.refund_amount" class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">{{ formatCny(row.refund_amount) }}</span>
-              <button @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
-                <Icon name="check" size="sm" />
-                {{ t('payment.admin.approveRefund') }}
-              </button>
-            </template>
-            <button v-else-if="row.status === 'REFUND_FAILED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-purple-600 hover:bg-purple-50 dark:text-purple-400 dark:hover:bg-purple-900/20">
-              <Icon name="refresh" size="sm" />
-              {{ t('payment.admin.retryRefund') }}
-            </button>
-            <button v-else-if="row.status === 'REFUND_PENDING'" :disabled="refundQueryingIds.has(row.id)" @click="handleQueryRefund(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-orange-600 hover:bg-orange-50 disabled:opacity-60 dark:text-orange-400 dark:hover:bg-orange-900/20">
-              <Icon name="refresh" size="sm" :class="refundQueryingIds.has(row.id) ? 'animate-spin' : ''" />
-              {{ t('payment.admin.queryRefundStatus') }}
-            </button>
-            <button v-else-if="row.status === 'COMPLETED' || row.status === 'PARTIALLY_REFUNDED'" @click="openRefundDialog(row)" class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20">
-              <Icon name="dollar" size="sm" />
-              {{ t('payment.admin.refund') }}
-            </button>
+        <template #actions="{ row, mobile }">
+          <!-- Groups-standard icon rail (owner, 7 December 2026): View, then the one step the order's status allows. A
+               requested refund keeps its amount visible beside the rail. -->
+          <div class="ag-order-actions">
+            <span v-if="row.status === 'REFUND_REQUESTED' && row.refund_amount" class="rounded-full bg-purple-100 px-1.5 py-0.5 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">{{ formatCny(row.refund_amount) }}</span>
+            <RowActions
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.out_trade_no || row.id}`"
+              :actions="[
+                { key: 'view', icon: 'eye', label: t('common.view'), onSelect: () => showOrderDetail(row) },
+                row.status === 'PENDING' && { key: 'cancel', icon: 'x', label: t('payment.orders.cancel'), onSelect: () => handleCancelOrder(row) },
+                row.status === 'FAILED' && { key: 'retry', icon: 'refresh', label: t('payment.admin.retry'), onSelect: () => handleRetryOrder(row) },
+                row.status === 'REFUND_REQUESTED' && { key: 'approve-refund', icon: 'check', label: t('payment.admin.approveRefund'), tone: 'go', onSelect: () => openRefundDialog(row) },
+                row.status === 'REFUND_FAILED' && { key: 'retry-refund', icon: 'refresh', label: t('payment.admin.retryRefund'), onSelect: () => openRefundDialog(row) },
+                row.status === 'REFUND_PENDING' && { key: 'query-refund', icon: 'sync', label: t('payment.admin.queryRefundStatus'), busy: refundQueryingIds.has(row.id), onSelect: () => handleQueryRefund(row) },
+                (row.status === 'COMPLETED' || row.status === 'PARTIALLY_REFUNDED') && { key: 'refund', icon: 'dollar', label: t('payment.admin.refund'), tone: 'danger', onSelect: () => openRefundDialog(row) }
+              ]"
+            />
           </div>
         </template>
       </OrderTable>
@@ -128,6 +113,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import Icon from '@/components/icons/Icon.vue'
 import AdminRefundDialog from '@/components/admin/payment/AdminRefundDialog.vue'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'

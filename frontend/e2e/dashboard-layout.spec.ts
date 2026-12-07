@@ -24,6 +24,8 @@ for (const theme of ['light', 'dark'] as const) {
       await page.screenshot({ path: info.outputPath(`glaud-${width}.png`), fullPage: true })
       await page.goto('/admin/openclaw', { waitUntil: 'networkidle' })
       await expect(page.getByText('Example workspace', { exact: true })).toBeVisible()
+      // The model editor opens on request (owner, 7 December 2026); open one so its long names are measured too.
+      await page.getByTestId('fleet-model-edit').first().click()
       await expect(page.locator('.fleet-model-list .ag-switch-label').first()).toHaveText(models[0])
       await expect(page.locator('.fleet-services li').first()).toContainText('Set-up not finished')
       await noOverflow(page)

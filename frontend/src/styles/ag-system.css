@@ -732,17 +732,21 @@ html.dark {
 :root body .ag-group-accounts[data-tone='warn'] > svg:not(#ag) { color: var(--ag-warn) !important; }
 :root body .ag-group-accounts[data-tone='crit']:not(#ag) { color: var(--ag-crit) !important; }
 :root body .ag-group-accounts[data-tone='none']:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-.ag-group-actions { display: flex; align-items: center; gap: var(--ag-g-4); }
-:root body .ag-group-action:not(#ag) { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); padding: 0 !important; border: 1px solid transparent !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--ag-ink); }
+/* The peer row-action standard (owner, 7 December 2026): Groups is the reference, and RowActions.vue gives every other
+   table the same rail, so these rules serve both class names. */
+:is(.ag-group-actions, .ag-row-actions) { display: flex; align-items: center; gap: var(--ag-g-4); }
+:root body :is(.ag-group-action, .ag-row-action):not(#ag) { display: inline-flex; flex: none; align-items: center; justify-content: center; width: var(--ag-g-31); height: var(--ag-g-31); padding: 0 !important; border: 1px solid transparent !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--ag-ink); }
 /* The groups table has ten columns of short content: 12px cell sides let it fit a laptop without hiding 状态 under the
    sticky actions column. */
 :root body table:has(.ag-group-actions) :is(th, td):not(#ag) { padding-inline: var(--ag-g-12) !important; }
 :root body .ag-group-usage:not(#ag) { display: inline-flex; align-items: baseline; gap: var(--ag-g-5); font-size: var(--ag-type-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root body .ag-group-usage-sep:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
-:root body .ag-group-action:not(:disabled):hover:not(#ag) { border-color: var(--ag-ink) !important; }
-:root body .ag-group-action-danger:not(:disabled):hover:not(#ag) { border-color: var(--ag-crit) !important; color: var(--ag-crit) !important; }
-:root body .ag-group-action:disabled:not(#ag) { cursor: not-allowed; opacity: 0.4; }
-:root body .ag-group-action:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 1px; }
+:root body :is(.ag-group-action, .ag-row-action):not(:disabled):hover:not(#ag) { border-color: var(--ag-ink) !important; }
+:root body :is(.ag-group-action-danger, .ag-row-action[data-tone='danger']):not(:disabled):hover:not(#ag) { border-color: var(--ag-crit) !important; color: var(--ag-crit) !important; }
+:root body :is(.ag-group-action, .ag-row-action):disabled:not(#ag) { cursor: not-allowed; opacity: 0.4; }
+:root body .ag-row-action[aria-busy='true']:disabled:not(#ag) { cursor: progress; opacity: 1; }
+:root body .ag-row-action[data-tone='go']:not(:disabled):hover:not(#ag) { border-color: var(--ag-live) !important; color: var(--ag-live) !important; }
+:root body :is(.ag-group-action, .ag-row-action):focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 1px; }
 
 /* Tooltips are ink with paper text. Inside them goblin.css's bg- reset still painted any child with a bg- utility
    paper (it outranks the tooltip's own transparent rule), so the close button of a click-open help tooltip showed a
@@ -2523,10 +2527,6 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 :root body .ag-account-table .data-card .ag-account-platform .ag-platform-item + .ag-platform-item:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 :root body .ag-account-table .data-card [data-field='usage']:not(#ag) { position: relative; }
 :root body .ag-account-table .data-card [data-field='usage'] .ag-usage-details-trigger:not(#ag) { position: absolute; top: var(--ag-g-7); right: 0; width: auto; min-height: var(--ag-g-31); border: 0 !important; padding-inline: var(--ag-g-7) 0; }
-/* Key phone card: the six actions as two rows of three (client set-up, then management), icon beside its label. */
-:root body .data-card .ag-key-actions:not(#ag) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-4); }
-:root body .data-card .ag-key-actions > button:not(#ag) { min-width: 0; flex-direction: row; justify-content: flex-start; gap: var(--ag-g-5); min-height: var(--ag-g-39); padding: var(--ag-g-4) var(--ag-g-5); text-align: left; }
-:root body .data-card .ag-key-actions > button > span:not(#ag) { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: var(--ag-lead-caption); }
 /* API endpoints (components/keys/EndpointPopover.vue): one heading, then rows of one shape — name, address, copy, speed
    test — aligned on a shared grid; phones show the default route and fold the rest behind the count. */
 :root body .ag-endpoints:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-7); min-width: 0; }
@@ -2687,3 +2687,18 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 /* Set-up route choice (components/keys/SetupRouteSelect.vue): label above a full-width select. */
 :root body .ag-setup-route:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-5); font-size: var(--ag-type-caption); }
 :root body .ag-setup-route select:not(#ag) { width: 100%; min-height: calc(var(--ag-control) - 2px); padding: 0 var(--ag-g-7); border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; font-size: var(--ag-type-body); }
+
+/* Peer row actions on a phone card (RowActions.vue, owner 7 December 2026). A finger cannot hover for a tooltip, so the
+   first actions carry their name beside the icon at touch height and the rest fold into More, whose items are named.
+   Buttons keep their own width and the rail wraps instead of running off the card, so an action never becomes a
+   full-width bar. */
+:root body .ag-row-actions[data-phone]:not(#ag) { flex-wrap: wrap; gap: var(--ag-g-7); width: 100%; }
+:root body .ag-row-actions[data-phone] > .ag-row-action-more:not(#ag) { display: flex; flex: 0 1 auto; min-width: 0; }
+:root body .ag-row-actions[data-phone] .ag-row-action:not(#ag) { flex: 0 1 auto; gap: var(--ag-g-5); width: auto; max-width: 100%; min-width: var(--ag-g-39); height: var(--ag-g-39); padding: 0 var(--ag-g-9) !important; border-color: color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share), transparent) !important; white-space: nowrap; font-size: var(--ag-type-caption); }
+:root body .ag-row-actions[data-phone] .ag-row-action-label:not(#ag) { overflow: hidden; text-overflow: ellipsis; }
+:root body .ag-row-actions[data-phone] .ag-row-action[data-tone='danger']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-row-menu-item:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--ag-g-7); width: 100%; min-height: var(--ag-g-39); padding: var(--ag-g-5) var(--ag-g-12); text-align: left; font-size: var(--ag-type-body); }
+:root body .ag-row-menu-item:is(:hover, :focus-visible):not(:disabled):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
+:root body .ag-row-menu-item:disabled:not(#ag) { cursor: not-allowed; opacity: 0.45; }
+:root body .ag-row-menu-item[data-tone='danger']:not(#ag) { color: var(--ag-crit) !important; }
+:root body .ag-row-menu-note:not(#ag) { flex-basis: 100%; padding-left: calc(16px + var(--ag-g-7)); font-size: var(--ag-type-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }

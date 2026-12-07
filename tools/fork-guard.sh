@@ -186,6 +186,11 @@ if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fa
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
 require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
+# 25. Peer row actions to the Groups standard; ClawHub tenant layout (docs/fork/CUSTOMIZATIONS.md, section 25).
+require_text frontend/src/styles/ag-system.css ":root body :is(.ag-group-action, .ag-row-action):not(#ag)" "peer row actions share the admin Groups icon standard"
+require_text frontend/src/views/admin/SubscriptionsView.vue "<RowActions" "subscription actions are an icon rail, not captions"
+require_text frontend/src/views/user/KeysView.vue "<RowActions" "key table actions are an icon rail, not captions"
+require_text frontend/src/views/admin/OpenClawFleetView.vue "data-testid=\"fleet-model-editor\"" "tenant models open in one editor with a single default selector"
 # 24. Admin Usage: models, users and speed (docs/fork/CUSTOMIZATIONS.md, section 24).
 require_text backend/internal/server/routes/admin.go "usage.GET(\"/performance\", h.Admin.Usage.Performance)" "the admin usage speed snapshot is routed"
 require_text backend/internal/repository/usage_log_repo_performance.go "THEN output_tokens * 1000.0 / duration_ms" "speed keeps the end-to-end output-rate definition"

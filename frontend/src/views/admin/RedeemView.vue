@@ -174,18 +174,15 @@
             </span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center space-x-2">
-              <button
-                v-if="row.status === 'unused'"
-                @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete') }}</span>
-              </button>
-              <span v-else class="text-gray-400 dark:text-dark-500">-</span>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <!-- Only an unused code can be deleted; a used one has no actions. -->
+            <RowActions
+              v-if="row.status === 'unused'"
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.code}`"
+              :actions="[{ key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => handleDelete(row) }]"
+            />
+            <span v-else class="text-gray-400 dark:text-dark-500">-</span>
           </template>
         </DataTable>
       </template>
@@ -605,6 +602,7 @@ import type {
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'

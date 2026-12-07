@@ -96,23 +96,15 @@
             </span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <button
-                @click="openEditDialog(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
-              >
-                <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit', 'Edit') }}</span>
-              </button>
-              <button
-                @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete', 'Delete') }}</span>
-              </button>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <RowActions
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.name}`"
+              :actions="[
+                { key: 'edit', icon: 'edit', label: t('common.edit', 'Edit'), onSelect: () => openEditDialog(row) },
+                { key: 'delete', icon: 'trash', label: t('common.delete', 'Delete'), tone: 'danger', onSelect: () => handleDelete(row) }
+              ]"
+            />
           </template>
 
           <template #empty>
@@ -692,6 +684,7 @@ import { platformTextClass, platformBadgeLightClass, platformLabel as catalogPla
 import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformCatalog'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'

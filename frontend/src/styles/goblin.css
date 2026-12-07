@@ -58,8 +58,6 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 /* Row actions keep their padded hit area, but the group moves left by that padding so the first icon lines up
    with the column heading. */
 :root body td :has(> :is(button, a)[class~="flex-col"][class~="p-1.5"]:first-child) { margin-left: -6px; }
-:root body .ag-account-actions { margin-left: -6px; }
-:root body .ag-account-action { justify-content: flex-start; }
 :root body :is(.card-hover:hover, [class*="hover:-translate"]:hover) { transform: none; }
 :root body :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--ag-ink) !important; outline-offset: 3px; }
 :root body :is(button, input):disabled { opacity: .55 !important; border-style: dashed; cursor: not-allowed; }
@@ -377,11 +375,6 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 .ag-account-platform .ag-platform-compact { gap: 4px; padding: 0; min-width: 0; }
 .ag-account-platform .ag-platform-compact > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-account-platform .ag-platform-compact-marker { flex: 0 0 6px; width: 6px; height: 6px; margin-inline: 3px; border: 1px solid var(--ag-rule); }
-.ag-account-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; container-type: inline-size; }
-:root body .ag-account-action { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 6px; min-width: 32px; min-height: 32px; padding: 6px; white-space: nowrap; }
-.ag-account-action svg { flex-shrink: 0; }
-.ag-account-action-label { display: none; }
-@container (min-width: 240px) { .ag-account-action-label { display: inline; } }
 
 /* Usage summaries stay in their cell; details expand only on request. */
 .ag-usage-preview { display: flex; flex-direction: column; gap: 12px; min-width: 0; width: 100%; text-align: left; }

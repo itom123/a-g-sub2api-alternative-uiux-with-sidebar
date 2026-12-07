@@ -102,37 +102,17 @@
             </span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center space-x-1">
-              <button
-                @click="copyRegisterLink(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
-                :title="t('admin.promo.copyRegisterLink')"
-              >
-                <Icon name="link" size="sm" />
-              </button>
-              <button
-                @click="handleViewUsages(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-                :title="t('admin.promo.viewUsages')"
-              >
-                <Icon name="eye" size="sm" />
-              </button>
-              <button
-                @click="handleEdit(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-dark-600 dark:hover:text-gray-300"
-                :title="t('common.edit')"
-              >
-                <Icon name="edit" size="sm" />
-              </button>
-              <button
-                @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-                :title="t('common.delete')"
-              >
-                <Icon name="trash" size="sm" />
-              </button>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <RowActions
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.code}`"
+              :actions="[
+                { key: 'link', icon: 'link', label: t('admin.promo.copyRegisterLink'), onSelect: () => copyRegisterLink(row) },
+                { key: 'usages', icon: 'eye', label: t('admin.promo.viewUsages'), onSelect: () => handleViewUsages(row) },
+                { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => handleEdit(row) },
+                { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => handleDelete(row) }
+              ]"
+            />
           </template>
         </DataTable>
       </template>
@@ -394,6 +374,7 @@ import type { PromoCode, PromoCodeUsage } from '@/types'
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'

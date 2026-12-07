@@ -60,7 +60,8 @@ describe('MonitorActionsCell duplicate action', () => {
 
     expect(button.attributes('disabled')).toBeDefined()
     expect(button.attributes('title')).toBe('admin.channelMonitor.duplicating')
-    expect(button.text()).toContain('admin.channelMonitor.duplicating')
+    // The rail names the action by its accessible name, not a caption (owner, 7 December 2026).
+    expect(button.attributes('aria-label')).toBe('admin.channelMonitor.duplicating')
   })
 
   it('disables the action when the stored API key cannot be decrypted', () => {

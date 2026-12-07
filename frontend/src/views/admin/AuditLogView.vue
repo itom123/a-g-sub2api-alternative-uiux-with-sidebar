@@ -126,15 +126,11 @@
             <span class="whitespace-nowrap font-mono text-gray-600 dark:text-gray-300">{{ value || '—' }}</span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 font-medium text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-              @click="openDetail(row.id)"
-            >
-              <Icon name="eye" size="sm" />
-              {{ t('admin.audit.columns.detail') }}
-            </button>
+          <template #cell-actions="{ row, mobile }">
+            <RowActions
+              :mobile="mobile"
+              :actions="[{ key: 'detail', icon: 'eye', label: t('admin.audit.columns.detail'), onSelect: () => openDetail(row.id) }]"
+            />
           </template>
 
           <template #empty>
@@ -358,6 +354,7 @@ import { adminAPI, type AuditLog } from '@/api/admin'
 import { totpAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import type { Column } from '@/components/common/types'
 import Pagination from '@/components/common/Pagination.vue'

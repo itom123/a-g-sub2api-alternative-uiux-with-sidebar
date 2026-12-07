@@ -49,6 +49,9 @@ const percentText = computed(() => {
 <style scoped>
 .subscription-usage-cell {
   display: grid;
+  /* One track the cell's own width: a longer figure never stretches this row's bar past the others (owner, 7 December
+     2026: amount, progress and reset time stay aligned down the column). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--ag-g-4, 4px);
   width: 100%;
   min-width: 0;

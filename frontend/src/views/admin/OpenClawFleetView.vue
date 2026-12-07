@@ -25,37 +25,114 @@
         <PageLoading v-if="loading && !items.length" />
         <div v-else-if="!filteredItems.length" class="card fleet-empty">No matching customer workspaces.</div>
         <template v-else>
-        <article v-for="item in filteredItems" :key="item.id" class="card fleet-ws" data-testid="fleet-workspace">
+        <article v-for="item in filteredItems" :key="item.id" class="card fleet-ws" data-testid="fleet-workspace" :data-queued="item.deletion_scheduled_at ? '' : undefined">
+          <!-- Owner, 7 December 2026: each workspace read as one large editor. Now a summary first — who, state, billing,
+               services, usage and the model policy in equal cells — and the model editor opens on request. Revoke and
+               delete are peer actions on the Groups standard. -->
           <header class="fleet-ws-head">
             <div class="fleet-ws-identity">
               <h3 class="fleet-ws-name">{{ item.name }}</h3>
               <p class="fleet-caption">{{ item.tenant_slug }} · {{ item.user_email }}</p>
             </div>
-            <dl class="fleet-ws-facts">
-              <div><dt>State</dt><dd><span class="fleet-chip" :data-state="item.status">{{ item.status }}</span></dd></div>
-              <div><dt>Billing</dt><dd>{{ item.billing_group || 'Unbound' }} · x{{ item.billing_rate.toFixed(2) }} · {{ item.api_key_status || 'no key' }}</dd></div>
-              <div v-if="item.deletion_scheduled_at"><dt>Deletion</dt><dd>Queued for {{ formatDate(item.deletion_scheduled_at) }}</dd></div>
-            </dl>
-            <div class="fleet-ws-actions">
-              <button class="btn btn-secondary btn-sm" :disabled="policyBusy === item.user_id" @click="setSelfService(item.user_id, false)">{{ policyBusy === item.user_id ? 'Saving…' : 'Revoke ClawHub access' }}</button>
-              <button v-if="!item.deletion_scheduled_at" class="btn btn-danger btn-sm" @click="remove(item)">Queue delete</button>
-            </div>
+            <RowActions
+              class="fleet-ws-actions"
+              :mobile="phone"
+              :label="`Workspace actions · ${item.name}`"
+              :actions="[
+                { key: 'revoke', icon: 'ban', label: 'Revoke ClawHub access', busy: policyBusy === item.user_id, testid: 'fleet-revoke', onSelect: () => setSelfService(item.user_id, false) },
+                !item.deletion_scheduled_at && { key: 'delete', icon: 'trash', label: 'Queue delete', tone: 'danger', testid: 'fleet-delete', onSelect: () => remove(item) }
+              ]"
+            />
           </header>
 
-          <div class="fleet-ws-body">
-            <section class="fleet-models" data-testid="fleet-models" :aria-label="`Models of ${item.name}`">
-              <div class="fleet-section-head">
+          <p v-if="item.deletion_scheduled_at" class="fleet-alert" data-testid="fleet-deletion">Queued for deletion on {{ formatDate(item.deletion_scheduled_at) }}. Its models can no longer be changed.</p>
+
+          <dl class="fleet-summary" data-testid="fleet-summary">
+            <div>
+              <dt>State</dt>
+              <dd><span class="fleet-chip" :data-state="item.status">{{ item.status }}</span></dd>
+            </div>
+            <div>
+              <dt>Billing</dt>
+              <dd>
+                <span class="fleet-strong">{{ item.billing_group || 'Unbound' }}</span>
+                <span class="fleet-caption">x{{ item.billing_rate.toFixed(2) }} · key {{ item.api_key_status || 'missing' }}</span>
+              </dd>
+            </div>
+            <div data-testid="fleet-services">
+              <dt>Services</dt>
+              <dd>
+                <ul v-if="connectionsOf(item).length" class="fleet-services">
+                  <li v-for="connection in connectionsOf(item)" :key="`${connection.kind}-${connection.label}`">
+                    <span class="fleet-service-name">{{ connection.title || connection.kind }}<template v-if="connection.label"> · {{ connection.label }}</template></span>
+                    <span class="fleet-chip" :data-state="connection.status">{{ connectionStatus(connection.status) }}</span>
+                  </li>
+                </ul>
+                <p v-else class="fleet-caption">No services</p>
+              </dd>
+            </div>
+            <div data-testid="fleet-usage">
+              <dt>Usage</dt>
+              <dd>
+                <template v-if="item.request_count">
+                  <p><strong class="fleet-usage-cost">{{ money(item.usage_cost) }}</strong> <span class="fleet-caption">billed</span></p>
+                  <p>{{ plural(item.request_count, 'request') }} · {{ formatCompactNumber(item.token_count) }} tokens</p>
+                  <p class="fleet-caption">Last 7 days: {{ plural(item.requests_7d, 'request') }} · {{ money(item.usage_cost_7d) }}</p>
+                  <p v-if="item.last_request_at" class="fleet-caption">Last call <time :datetime="item.last_request_at" :title="formatDate(item.last_request_at)">{{ formatRelativeTime(item.last_request_at) }}</time></p>
+                </template>
+                <p v-else class="fleet-caption">No API calls yet</p>
+              </dd>
+            </div>
+          </dl>
+
+          <section class="fleet-models" data-testid="fleet-models" :aria-label="`Models of ${item.name}`">
+            <div class="fleet-models-head">
+              <div class="fleet-models-summary">
                 <h4>Models</h4>
-                <span class="fleet-caption">{{ modelsSource(item) }}</span>
+                <p v-if="item.mapping_error" class="fleet-alert">Model mapping error: {{ item.mapping_error }}</p>
+                <p v-else-if="!item.mapping_enabled" class="fleet-caption">Model mapping is off for workspaces, so AG does not send models to them.</p>
+                <template v-else>
+                  <p class="fleet-models-line" data-testid="fleet-model-summary">
+                    <span>{{ draftOf(item).models.size }} of {{ offeredModels(item).length }} on</span><span class="fleet-sep" aria-hidden="true"> · </span><span>default <strong>{{ draftOf(item).defaultModel || '—' }}</strong></span><span class="fleet-sep" aria-hidden="true"> · </span><span class="fleet-caption">{{ item.models_customized ? 'Custom for this workspace' : 'Inherited from the group' }}</span>
+                  </p>
+                  <p class="fleet-sync" :data-state="syncState(item)" data-testid="fleet-model-sync">{{ syncLabel(item) }}</p>
+                </template>
               </div>
-              <p v-if="item.mapping_error" class="fleet-alert">Model mapping error: {{ item.mapping_error }}</p>
-              <p v-else-if="!item.mapping_enabled" class="fleet-caption">Model mapping is off for workspaces, so AG does not send models to them.</p>
-              <template v-else>
+              <button
+                v-if="item.mapping_enabled && !item.mapping_error"
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :aria-expanded="isEditing(item)"
+                :aria-controls="`fleet-editor-${item.id}`"
+                data-testid="fleet-model-edit"
+                @click="toggleEditor(item)"
+              >
+                {{ isEditing(item) ? 'Close editor' : item.deletion_scheduled_at ? 'Show models' : 'Edit models' }}
+              </button>
+            </div>
+
+            <div v-if="isEditing(item) && item.mapping_enabled && !item.mapping_error" :id="`fleet-editor-${item.id}`" class="fleet-editor" data-testid="fleet-model-editor">
+              <p class="fleet-caption">{{ modelsSource(item) }}</p>
+              <div class="fleet-default">
+                <span :id="`fleet-default-label-${item.id}`" class="fleet-field-label">Default model</span>
+                <Select
+                  class="fleet-default-select"
+                  :model-value="draftOf(item).defaultModel"
+                  :options="enabledModels(item).map(model => ({ value: model, label: model }))"
+                  :disabled="busy(item) || !!item.deletion_scheduled_at"
+                  :aria-label="`Default model of ${item.name}`"
+                  data-testid="fleet-model-default"
+                  @update:model-value="(value: unknown) => setDefault(item, String(value))"
+                />
+                <span class="fleet-caption">Only a switched-on model can be the default.</span>
+              </div>
+              <fieldset class="fleet-model-set" :disabled="busy(item) || !!item.deletion_scheduled_at">
+                <legend class="fleet-field-label">Offered models</legend>
                 <ul class="fleet-model-list">
                   <li v-for="model in offeredModels(item)" :key="model" class="fleet-model" :data-on="isOn(item, model) || undefined">
                     <button
                       type="button"
-                      class="ag-switch ag-switch-fluid"
+                      class="ag-switch ag-switch-fluid fleet-model-switch"
                       role="switch"
                       :aria-checked="isOn(item, model)"
                       :aria-label="`Offer ${model}`"
@@ -66,57 +143,22 @@
                       <span class="ag-switch-track" aria-hidden="true"><span class="ag-switch-knob" /></span>
                       <span class="ag-switch-label">{{ model }}</span>
                     </button>
-                    <label class="fleet-default" :data-active="draftOf(item).defaultModel === model || undefined">
-                      <input
-                        type="radio"
-                        :name="`default-${item.id}`"
-                        :value="model"
-                        :checked="draftOf(item).defaultModel === model"
-                        :disabled="!isOn(item, model) || busy(item) || !!item.deletion_scheduled_at"
-                        data-testid="fleet-model-default"
-                        @change="setDefault(item, model)"
-                      />
-                      Default
-                    </label>
+                    <span v-if="draftOf(item).defaultModel === model" class="fleet-default-tag" data-testid="fleet-model-default-tag">Default</span>
                   </li>
                 </ul>
-                <p class="fleet-sync" :data-state="syncState(item)" data-testid="fleet-model-sync">{{ syncLabel(item) }}</p>
-                <div class="fleet-model-actions">
-                  <button class="btn btn-primary btn-sm" :disabled="busy(item) || !!item.deletion_scheduled_at || !draftOf(item).models.size" data-testid="fleet-model-apply" @click="apply(item)">
-                    {{ busy(item) ? 'Applying…' : 'Apply to workspace' }}
-                  </button>
-                  <button v-if="item.models_customized" class="btn btn-secondary btn-sm" :disabled="busy(item) || !!item.deletion_scheduled_at" data-testid="fleet-model-reset" @click="resetModels(item)">
-                    Use the group's models
-                  </button>
-                  <button v-else-if="isDirty(item)" class="btn btn-secondary btn-sm" :disabled="busy(item)" @click="discard(item)">Discard changes</button>
-                </div>
-                <p class="fleet-caption">Applying replaces the workspace's model list and default model and can restart its gateway for a few seconds.</p>
-              </template>
-            </section>
-
-            <div class="fleet-side">
-              <section class="fleet-services" data-testid="fleet-services">
-                <div class="fleet-section-head"><h4>Services</h4></div>
-                <ul v-if="connectionsOf(item).length">
-                  <li v-for="connection in connectionsOf(item)" :key="`${connection.kind}-${connection.label}`">
-                    <span class="fleet-service-name">{{ connection.title || connection.kind }}<template v-if="connection.label"> · {{ connection.label }}</template></span>
-                    <span class="fleet-chip" :data-state="connection.status">{{ connectionStatus(connection.status) }}</span>
-                  </li>
-                </ul>
-                <p v-else class="fleet-caption">No services</p>
-              </section>
-              <section class="fleet-usage" data-testid="fleet-usage">
-                <div class="fleet-section-head"><h4>Usage</h4></div>
-                <template v-if="item.request_count">
-                  <p><strong class="fleet-usage-cost">{{ money(item.usage_cost) }}</strong> <span class="fleet-caption">billed</span></p>
-                  <p>{{ plural(item.request_count, 'request') }} · {{ formatCompactNumber(item.token_count) }} tokens</p>
-                  <p class="fleet-caption">Last 7 days: {{ plural(item.requests_7d, 'request') }} · {{ money(item.usage_cost_7d) }}</p>
-                  <p v-if="item.last_request_at" class="fleet-caption">Last call <time :datetime="item.last_request_at" :title="formatDate(item.last_request_at)">{{ formatRelativeTime(item.last_request_at) }}</time></p>
-                </template>
-                <p v-else class="fleet-caption">No API calls yet</p>
-              </section>
+              </fieldset>
+              <div class="fleet-model-actions">
+                <button class="btn btn-primary btn-sm" :disabled="busy(item) || !!item.deletion_scheduled_at || !draftOf(item).models.size" data-testid="fleet-model-apply" @click="apply(item)">
+                  {{ busy(item) ? 'Applying…' : isDirty(item) ? 'Apply to workspace' : 'Apply again' }}
+                </button>
+                <button v-if="isDirty(item)" class="btn btn-secondary btn-sm" :disabled="busy(item)" data-testid="fleet-model-discard" @click="discard(item)">Discard changes</button>
+                <button v-if="item.models_customized" class="btn btn-secondary btn-sm" :disabled="busy(item) || !!item.deletion_scheduled_at" data-testid="fleet-model-reset" @click="resetModels(item)">
+                  Use the group's models
+                </button>
+              </div>
+              <p class="fleet-caption">Applying replaces the workspace's model list and default model and can restart its gateway for a few seconds.</p>
             </div>
-          </div>
+          </section>
         </article>
         </template>
       </section>
@@ -126,7 +168,7 @@
         <DataTable :columns="memberColumns" :data="members" row-key="user_id" :loading="loading" :actions-count="1">
           <template #cell-email="{row}"><div>{{ row.email }}</div><div class="text-xs">{{ row.username }}</div></template>
           <template #cell-granted_at="{value}">{{ formatDate(value) }}</template>
-          <template #cell-actions="{row}"><button class="btn btn-secondary btn-sm" :disabled="policyBusy === row.user_id" @click="setSelfService(row.user_id,false)">Revoke ClawHub access</button></template>
+          <template #cell-actions="{row, mobile}"><RowActions :mobile="mobile" :label="`Member actions · ${row.email}`" :actions="[{ key: 'revoke', icon: 'ban', label: 'Revoke ClawHub access', busy: policyBusy === row.user_id, onSelect: () => setSelfService(row.user_id, false) }]" /></template>
         </DataTable>
       </section>
 
@@ -139,7 +181,7 @@
               <p class="fleet-service-name">{{ request.user_email || `User #${request.user_id}` }} · {{ request.action }}</p>
               <p class="fleet-caption">{{ request.reason || '—' }} · {{ formatDate(request.created_at) }}</p>
             </div>
-            <div class="fleet-ws-actions">
+            <div class="fleet-request-actions">
               <button class="btn btn-primary btn-sm" :disabled="decisionBusy === request.id" @click="decide(request, true)">Approve</button>
               <button class="btn btn-danger btn-sm" :disabled="decisionBusy === request.id" @click="decide(request, false)">Reject</button>
             </div>
@@ -158,6 +200,8 @@ import DataTable from '@/components/common/DataTable.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
+import RowActions from '@/components/common/RowActions.vue'
+import { usePhoneWidth } from '@/composables/usePhoneWidth'
 import { cnyCost } from '@/utils/currency'
 import { formatCompactNumber, formatRelativeTime } from '@/utils/format'
 import { clearAdminOpenClawInstanceModels, listAdminOpenClawAccessMembers, type OpenClawAccessMember, deleteAdminOpenClawInstance, listAdminOpenClawAccessRequests, listAdminOpenClawInstances, reconcileAdminOpenClawInstance, reviewAdminOpenClawAccessRequest, setAdminOpenClawAccessPolicy, setAdminOpenClawInstanceModels, type OpenClawAccessRequest, type OpenClawAdminConnection, type OpenClawAdminInstance } from '@/api/openclaw'
@@ -216,6 +260,24 @@ function isDirty(item: OpenClawAdminInstance) {
 }
 function discard(item: OpenClawAdminInstance) { drafts.set(item.id, freshDraft(item)) }
 function busy(item: OpenClawAdminInstance) { return applyBusy.value === item.id }
+function enabledModels(item: OpenClawAdminInstance) { return offeredModels(item).filter(model => isOn(item, model)) }
+
+// The model editor opens on request. A workspace with unsaved changes or a failed apply opens with it, so a draft or a
+// failure is never hidden, unless the admin closes it on purpose.
+const opened = reactive(new Set<number>())
+const closed = reactive(new Set<number>())
+function needsAttention(item: OpenClawAdminInstance) { return isDirty(item) || item.model_sync === 'failed' }
+function isEditing(item: OpenClawAdminInstance) { return opened.has(item.id) || (needsAttention(item) && !closed.has(item.id)) }
+function toggleEditor(item: OpenClawAdminInstance) {
+  if (isEditing(item)) {
+    opened.delete(item.id)
+    closed.add(item.id)
+  } else {
+    closed.delete(item.id)
+    opened.add(item.id)
+  }
+}
+const phone = usePhoneWidth()
 
 // A service counts as connected only when the workspace runs it. Rows still waiting for a QR scan, a Telegram claim or
 // a Google code are set-ups started and not finished; the backend clears them after a day. Workspaces queued for
@@ -359,50 +421,80 @@ onMounted(load)
 .fleet-search { flex: 1 1 18rem; max-width: 28rem; }
 .fleet-sort { flex: 0 0 12rem; }
 .fleet-toolbar > :last-child { margin-inline-start: auto; }
-.fleet-error, .fleet-alert { margin: 0; padding: var(--ag-g-9) var(--ag-g-12); border: 1px solid var(--ag-crit); color: var(--ag-crit); font-size: var(--ag-type-caption); }
+.fleet-error, .fleet-alert { margin: 0; padding: var(--ag-g-9) var(--ag-g-12); border: 1px solid var(--ag-crit); color: var(--ag-crit); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .fleet-metric { display: grid; gap: var(--ag-g-4); }
-.fleet-list { display: grid; gap: var(--ag-g-24); }
+.fleet-list { display: grid; gap: var(--ag-g-19); }
 .fleet-empty { padding: var(--ag-box-y) var(--ag-box-x); font-size: var(--ag-type-body); }
-.fleet-ws { display: grid; gap: var(--ag-g-19); padding: var(--ag-box-y) var(--ag-box-x); min-width: 0; }
-.fleet-ws-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--ag-g-12) var(--ag-g-24); align-items: start; padding-bottom: var(--ag-g-15); border-bottom: 1px solid var(--ag-rule); }
-.fleet-ws-name { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); }
-.fleet-ws-facts { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--ag-g-9) var(--ag-g-31); margin: 0; }
-.fleet-ws-facts > div { display: grid; gap: var(--ag-g-4); }
-.fleet-ws-facts dt { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
-.fleet-ws-facts dd { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-.fleet-ws-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ag-g-9); grid-row: 1; grid-column: 2; }
-.fleet-ws-body { display: grid; gap: var(--ag-g-24); }
-@media (min-width: 1024px) { .fleet-ws-body { grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); } }
-.fleet-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-15); margin-bottom: var(--ag-g-9); }
-.fleet-section-head h4 { margin: 0; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
 .fleet-caption { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent); }
-.fleet-model-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--ag-g-7) var(--ag-g-24); margin: 0 0 var(--ag-g-12); padding: 0; list-style: none; }
-.fleet-model { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); min-height: var(--ag-control-sm); padding: var(--ag-g-4) 0; border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
-.fleet-model:not([data-on]) .ag-switch-label { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
-.fleet-default { display: inline-flex; flex: none; align-items: center; gap: var(--ag-g-5); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); white-space: nowrap; }
-.fleet-default[data-active] { font-weight: 700; }
-.fleet-sync { margin: 0 0 var(--ag-g-9); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-.fleet-sync[data-state='synced'] { color: var(--ag-good); }
-.fleet-sync[data-state='failed'] { color: var(--ag-crit); }
-.fleet-sync[data-state='unconfirmed'], .fleet-sync[data-state='draft'] { color: var(--ag-warn); }
-.fleet-model-actions { display: flex; flex-wrap: wrap; gap: var(--ag-g-9); margin-bottom: var(--ag-g-7); }
-.fleet-side { display: grid; gap: var(--ag-g-19); align-content: start; }
-.fleet-services ul, .fleet-requests { display: grid; gap: var(--ag-g-7); margin: 0; padding: 0; list-style: none; }
-.fleet-services li, .fleet-requests li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-12); }
-.fleet-requests li { padding: var(--ag-g-9) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
-.fleet-service-name { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
+.fleet-strong { font-weight: 650; }
+
+/* One workspace: identity and its two peer actions, then the summary cells, then the models line with its editor. */
+.fleet-ws { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-15); padding: var(--ag-box-y) var(--ag-box-x); min-width: 0; }
+.fleet-ws-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-24); }
+.fleet-ws-identity { min-width: 0; flex: 1 1 16rem; }
+.fleet-ws-identity .fleet-caption { overflow-wrap: anywhere; }
+.fleet-ws-name { margin: 0; font-size: var(--ag-type-title); font-weight: 650; line-height: var(--ag-lead-title); overflow-wrap: anywhere; }
+.fleet-ws-actions { flex: none; }
+
+/* Summary: equal cells that wrap by available width (four across on a laptop, two on a tablet, one on a phone), each a
+   caption heading over its value, ruled like the stat grid above. */
+.fleet-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); margin: 0; border-top: 1px solid var(--ag-rule); border-left: 1px solid var(--ag-rule); }
+.fleet-summary > div { display: grid; align-content: start; gap: var(--ag-g-5); min-width: 0; padding: var(--ag-g-12); border-right: 1px solid var(--ag-rule); border-bottom: 1px solid var(--ag-rule); }
+.fleet-summary dt { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+.fleet-summary dd { display: grid; gap: var(--ag-g-4); margin: 0; min-width: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.fleet-summary dd p { margin: 0; }
+.fleet-summary dd > .fleet-chip { justify-self: start; }
+.fleet-services { display: grid; gap: var(--ag-g-5); margin: 0; padding: 0; list-style: none; }
+.fleet-services li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-4) var(--ag-g-9); }
+.fleet-service-name { margin: 0; min-width: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
 .fleet-chip { display: inline-flex; align-items: center; height: var(--ag-g-24); padding: 0 var(--ag-g-9); border: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); font-weight: 600; white-space: nowrap; }
 .fleet-chip[data-state='connected'], .fleet-chip[data-state='running'], .fleet-chip[data-state='ready'] { border-color: var(--ag-good); }
 .fleet-chip[data-state='pending'], .fleet-chip[data-state='disconnected'] { border-color: var(--ag-warn); }
-.fleet-usage { display: grid; gap: var(--ag-g-4); }
-.fleet-usage p { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.fleet-chip[data-state='failed'] { border-color: var(--ag-crit); }
 .fleet-usage-cost { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Models: the policy in one line (how many are on, the default, inherited or custom, and where the list stands), and
+   the editor below it on request. */
+/* Every track is the card's width at most: a long model name wraps or ellipsises instead of widening the page. */
+.fleet-models { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-12); min-width: 0; }
+.fleet-models-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--ag-g-9) var(--ag-g-24); }
+.fleet-models-summary { display: grid; gap: var(--ag-g-4); min-width: 0; flex: 1 1 20rem; }
+.fleet-models-summary h4 { margin: 0; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
+.fleet-models-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-7); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.fleet-sep { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+.fleet-models-line > span { min-width: 0; overflow-wrap: anywhere; }
+.fleet-models-line strong { font-weight: 650; overflow-wrap: anywhere; }
+.fleet-sync { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.fleet-sync[data-state='synced'] { color: var(--ag-good); }
+.fleet-sync[data-state='failed'] { color: var(--ag-crit); }
+.fleet-sync[data-state='unconfirmed'], .fleet-sync[data-state='draft'], .fleet-sync[data-state='pending'] { color: var(--ag-warn-ink, var(--ag-warn)); }
+
+.fleet-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-15); padding: var(--ag-g-15); border: 1px solid var(--ag-rule); }
+.fleet-field-label { display: block; margin-bottom: var(--ag-g-5); font-size: var(--ag-type-caption); font-weight: 650; line-height: var(--ag-lead-caption); }
+.fleet-default { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-5); max-width: 24rem; }
+.fleet-default .fleet-field-label { margin-bottom: 0; }
+.fleet-model-set { min-width: 0; margin: 0; padding: 0; border: 0; }
+/* The list wraps into as many columns as names fit (one on a phone). Every switch starts at its row's left edge, so the
+   switches line up whatever the name's length, and a long name wraps under itself instead of pushing into the next
+   column. */
+.fleet-model-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 0 var(--ag-g-24); margin: 0; padding: 0; list-style: none; }
+.fleet-model { display: flex; align-items: center; gap: var(--ag-g-9); min-width: 0; min-height: var(--ag-control-sm); padding: var(--ag-g-4) 0; border-bottom: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
+:root body .fleet-model .fleet-model-switch:not(#ag) { justify-content: flex-start; min-width: 0; padding-inline: 0; border-color: transparent; background: transparent !important; }
+.fleet-model:not([data-on]) .ag-switch-label { color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+.fleet-default-tag { flex: none; margin-inline-start: auto; padding: 0 var(--ag-g-5); border: 1px solid var(--ag-ink); font-size: var(--ag-type-caption); font-weight: 650; line-height: var(--ag-lead-caption); }
+.fleet-model-actions { display: flex; flex-wrap: wrap; gap: var(--ag-g-9); }
+
 .fleet-section { display: grid; gap: var(--ag-g-9); padding: var(--ag-box-y) var(--ag-box-x); }
+.fleet-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-15); margin-bottom: var(--ag-g-9); }
+.fleet-section-head h4 { margin: 0; font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); }
+.fleet-requests { display: grid; gap: var(--ag-g-7); margin: 0; padding: 0; list-style: none; }
+.fleet-requests li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-5) var(--ag-g-12); padding: var(--ag-g-9) 0; border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent); }
+.fleet-request-actions { display: flex; flex-wrap: wrap; gap: var(--ag-g-9); }
 @media (max-width: 639px) {
   .fleet-ws, .fleet-section { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
-  .fleet-ws-head { grid-template-columns: minmax(0, 1fr); }
-  .fleet-ws-actions { grid-row: auto; grid-column: 1; justify-content: flex-start; }
+  .fleet-ws-actions { flex: 1 1 100%; }
   .fleet-sort { flex: 1 1 100%; }
-  .fleet-model-list { grid-template-columns: minmax(0, 1fr); }
+  .fleet-editor { padding: var(--ag-g-12); }
+  .fleet-default { max-width: none; }
 }
 </style>

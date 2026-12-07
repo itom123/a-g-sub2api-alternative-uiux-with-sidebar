@@ -128,7 +128,7 @@ async function openColumnSettings(wrapper: ViewWrapper) {
 }
 
 async function togglePeriod(wrapper: ViewWrapper, label: string) {
-  await wrapper.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === label || button.attributes('aria-label') === label)!.trigger('click')
 }
 
 beforeEach(() => {
@@ -230,7 +230,7 @@ describe('weekly-only admin subscription controls', () => {
 
   it('sends weekly-only parameters for a single quota reset', async () => {
     const wrapper = await renderRows()
-    await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.resetQuota')!.trigger('click')
+    await wrapper.get('[data-testid="subscription-reset-quota"]').trigger('click')
     const dialog = wrapper.findAllComponents({ name: 'ConfirmDialog' }).find(item => item.props('title') === 'admin.subscriptions.resetQuotaTitle')!
     dialog.vm.$emit('confirm')
     await flushPromises()

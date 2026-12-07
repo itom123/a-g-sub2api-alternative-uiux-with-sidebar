@@ -24,7 +24,7 @@
           <Icon name="upload" size="sm" aria-hidden="true" />{{ t('keys.importToCcSwitch') }}
         </button>
         <button type="button" role="menuitem" class="ag-key-menu-item" :aria-label="t('keys.workBuddySetup.title')" @click="pick('workbuddy')">
-          <Icon name="terminal" size="sm" aria-hidden="true" />{{ t('keys.workBuddySetup.title') }}
+          <Icon name="cube" size="sm" aria-hidden="true" />{{ t('keys.workBuddySetup.title') }}
         </button>
       </FloatingMenu>
     </div>

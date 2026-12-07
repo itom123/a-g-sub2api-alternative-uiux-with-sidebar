@@ -172,7 +172,7 @@ const getToggleStatusButton = (wrapper: ReturnType<typeof mountBulkDeleteView>, 
   const button = wrapper
     .get(`[data-test="actions-${id}"]`)
     .findAll('button')
-    .find((candidate) => /admin\.users\.(disable|enable)$/.test(candidate.text()))
+    .find((candidate) => /admin\.users\.(disable|enable)$/.test(candidate.attributes('aria-label') || candidate.text()))
   if (!button) throw new Error(`toggle status button not found for user ${id}`)
   return button
 }
@@ -304,7 +304,7 @@ describe('admin UsersView', () => {
     expect(toggleStatus.mock.calls).toEqual([[42, 'disabled']])
     expect(listUsers).toHaveBeenCalledTimes(1)
     expect(wrapper.get('[data-test="row-state"]').text()).toBe('42:disabled:3,43:active:0')
-    expect(getToggleStatusButton(wrapper, 42).text()).toBe('admin.users.enable')
+    expect(getToggleStatusButton(wrapper, 42).attributes('aria-label')).toBe('admin.users.enable')
     expect(showSuccess).toHaveBeenCalledWith('admin.users.userDisabled')
     wrapper.unmount()
   })
