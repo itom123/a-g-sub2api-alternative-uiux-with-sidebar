@@ -436,7 +436,7 @@ func TestAtomicRealNodeReceiptCommitsWithSavedWorld(t *testing.T) {
 	save := base64.StdEncoding.EncodeToString(row.SaveGz)
 	out, err := engine.Advance(ctx, AdvanceInput{Seed: row.Seed, SaveGzB64: &save, Points: 40, KeptHomes: 20, Vitality: 1, BudgetMinutes: .001, Deliveries: sent})
 	require.NoError(t, err)
-	require.Equal(t, "ag-town-10", out.EngineVersion)
+	require.Equal(t, s.ladder.EngineVersion, out.EngineVersion, "the real receipt comes from the currently bundled engine")
 	require.Equal(t, []DeliveryReceipt{{ID: sent[0].ID, Amount: 10}}, out.Deliveries)
 	compressed, err := base64.StdEncoding.DecodeString(out.SaveGzB64)
 	require.NoError(t, err)
