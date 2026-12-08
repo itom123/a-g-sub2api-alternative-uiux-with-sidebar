@@ -1,7 +1,7 @@
 import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type Scale, type TooltipModel } from 'chart.js'
 import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
 import { applyCompactAxes, remeasureCharts } from './chartCompactAxes'
-import { recoverChartSize } from './chartSizeRecovery'
+import { recoverChartSize, settleDeferredResize } from './chartSizeRecovery'
 import { createGutterGroup, fitGutter, fitValueLabels, leaveGutter, type GutterGroup } from './chartGutters'
 
 const dashes = [[], [6, 4], [2, 3], [10, 3, 2, 3], [10, 3, 2, 3, 2, 3], [14, 4], [4, 3, 4, 8], [1, 3]]
@@ -194,6 +194,8 @@ const monochrome: Plugin = {
   beforeInit: applyChartTheme,
   beforeUpdate: applyChartTheme,
   resize(chart, { size }) { recoverChartSize(chart, size) },
+  // When a chart's animations end, apply a resize Chart.js held back during their last frame (chartSizeRecovery.ts).
+  afterRender(chart) { settleDeferredResize(chart) },
   afterDestroy(chart) {
     tooltipElements.get(chart)?.remove()
     tooltipElements.delete(chart)
