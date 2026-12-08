@@ -30,6 +30,9 @@ export interface InkPart {
   readonly width: number
   /** AG change: for `fill`, its pixel-art surface (0 for none). */
   readonly pattern?: number
+  /** Live models can carry opaque colours on their vertices instead of one mesh per colour. */
+  readonly vertexPaint?: boolean
+  readonly glass?: boolean
 }
 export interface InkMeshOptions {
   /** Faces merged by colour (the live town), or one part a face. */

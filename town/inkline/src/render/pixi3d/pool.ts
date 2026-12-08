@@ -7,6 +7,7 @@ import { copyMaterial, releaseMaterial } from "./materials.ts"
 import { bounds, triangleCount, type MeshData } from "./mesh/geometry.ts"
 import { rayHitsBox, rayTriangle, type Ray } from "./mesh/ray.ts"
 import type { Vec3 } from "./mesh/vec3.ts"
+import { paintBatches } from "./paint-batches.ts"
 
 interface Part {
   readonly part: InkPart
@@ -41,7 +42,16 @@ export class ModelHandle {
   tint = 0xffffff
   alpha = 1
   /** Colours swapped for others on this copy (a walker's coat): source colour to drawn colour. */
-  colors: ReadonlyMap<number, number> | null = null
+  private palette: ReadonlyMap<number, number> | null = null
+  private assetKey: string | null = null
+  private createAsset: (() => InkAsset) | null = null
+  get colors() { return this.palette }
+  set colors(colors: ReadonlyMap<number, number> | null) {
+    const changedPath = (this.palette === null) !== (colors === null)
+    this.palette = colors
+    // A palette override needs the original colour parts, even when assigned after use().
+    if (changedPath && this.assetKey && this.createAsset) this.use(this.assetKey, this.createAsset)
+  }
   effects: SurfaceState = surfaceState()
   /** Its structure's half width and height (world units), a noise seed, and 1 to shade it as one; or all 0. */
   effectBounds: [number, number, number, number] = [0, 0, 0, 0]
@@ -60,9 +70,13 @@ export class ModelHandle {
     this.pickCell = pickCell
   }
   use(key: string, create: () => InkAsset) {
-    if (this.template?.key === key) return
+    this.assetKey = key
+    this.createAsset = create
+    const recolor = this.colors !== null
+    const cacheKey = `${key}\u0000${recolor ? "palette" : "paint"}`
+    if (this.template?.key === cacheKey) return
     this.pool.leave(this)
-    const template = this.pool.acquire(key, create)
+    const template = this.pool.acquire(cacheKey, create, recolor)
     this.template = template
     template.handles.add(this)
     let pieces = this.sets.get(template)
@@ -101,13 +115,14 @@ export class ModelPool {
   private matrix = new Matrix4()
   private inverse = new Matrix4()
   private color = new Float32Array(4)
-  acquire(key: string, create: () => InkAsset): Template {
+  acquire(key: string, create: () => InkAsset, recolor = false): Template {
     let entry = this.templates.get(key)
     if (!entry) {
       // AG change: the pixel art's outlines come from depth (see `pixel-art.ts`), so no silhouette rods or hulls.
       const pieces = inkMesh(create(), { batchFaces: true, meshInk: true, contours: false })
       for (const p of pieces) if (p.role === "line" && p.width > 0) throw new Error("Live model ink must be portable mesh geometry")
-      const solid = pieces.filter((p) => p.role !== "line" && p.role !== "hull")
+      const portable = pieces.filter((p) => p.role !== "line" && p.role !== "hull")
+      const solid = recolor ? portable : paintBatches(portable)
       const extents = solid.map((p) => bounds(p.mesh))
       entry = {
         key,

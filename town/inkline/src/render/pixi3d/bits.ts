@@ -64,6 +64,32 @@ export const plainBit: ShaderBit = {
   gl: { fragment: { material: `{ albedo = material.color.rgb; alpha = material.color.a; }` } }
 }
 
+/** Vertex paint uses the same linear-light tint as the per-colour CPU path. */
+export const paintedBit: ShaderBit = {
+  name: "inkline-painted",
+  requires: [inkCommonBit],
+  attributes: { aColor: "float32x4" },
+  // Integer varyings are flat on both backends: authored face colours must not interpolate at seams.
+  interStage: { vPaint: "vec4<u32>" },
+  bindings: { material: { color: "vec4<f32>" } },
+  gpu: {
+    vertex: { beforeTransform: `{ output.vPaint = vec4<u32>(round(input.aColor * 255.0)); }` },
+    fragment: { material: `{
+      albedo = vec3<f32>(input.vPaint.rgb) / 255.0;
+      if (any(material.color.rgb != vec3<f32>(1.0))) { albedo = inkToDisplay(inkToLinear(albedo) * inkToLinear(material.color.rgb)); }
+      alpha = f32(input.vPaint.a) / 255.0 * material.color.a;
+    }` }
+  },
+  gl: {
+    vertex: { beforeTransform: `{ vPaint = uvec4(round(aColor * 255.0)); }` },
+    fragment: { material: `{
+      albedo = vec3(vPaint.rgb) / 255.0;
+      if (any(notEqual(material.color.rgb, vec3(1.0)))) { albedo = inkToDisplay(inkToLinear(albedo) * inkToLinear(material.color.rgb)); }
+      alpha = float(vPaint.a) / 255.0 * material.color.a;
+    }` }
+  }
+}
+
 /**
  * A sharp contour's edge, shown only where it outlines the model: one of its
  * two faces turns towards the camera and the other away.
