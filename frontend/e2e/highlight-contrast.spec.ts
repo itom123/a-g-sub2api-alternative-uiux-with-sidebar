@@ -28,11 +28,15 @@ async function hoverEveryControl(page: Page): Promise<Array<GlyphIssue & { contr
   }, CONTROLS)
   const issues: Array<GlyphIssue & { control: number }> = []
   for (let i = 0; i < count; i++) {
-    const point = await page.locator(`[data-glyph-control="${i}"]`).evaluate((el) => {
+    // Notifications can expire after enumeration. Query the current nodes without locator auto-wait:
+    // a removed close button should not consume the test's remaining timeout waiting to reappear.
+    const point = await page.locator(`[data-glyph-control="${i}"]`).evaluateAll(([el]) => {
+      if (!el?.isConnected) return null
       el.scrollIntoView({ block: 'center', inline: 'nearest' })
       const rect = el.getBoundingClientRect()
+      if (rect.width <= 2 || rect.height <= 2) return null
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-    }).catch(() => null)
+    })
     if (!point || point.x < 0 || point.y < 0) continue
     await page.mouse.move(point.x, point.y)
     for (const issue of await glyphContrast(page, { scope: `[data-glyph-control="${i}"], ${OVERLAYS}` })) issues.push({ ...issue, control: i })
@@ -74,3 +78,35 @@ for (const theme of ['light', 'dark'] as const) {
     })
   }
 }
+
+test('hover audit continues after an expiring notification is removed', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'hover is a pointer state; the phone project has none')
+  test.setTimeout(15_000)
+  await page.setContent(`
+    <style>
+      body { background: white; color: black; }
+      button { display: block; width: 240px; height: 40px; margin: 8px; background: white; color: black; }
+      [data-testid="probe-unreadable"] { color: white; }
+    </style>
+    <button data-testid="probe-first">First control</button>
+    <button data-testid="probe-transient" class="ag-toast-close">Close notification</button>
+    <button data-testid="probe-unreadable">Unreadable fixture</button>
+    <button data-testid="probe-last">Last control</button>
+  `)
+  await page.evaluate(() => {
+    const visited: string[] = []
+    ;(window as Window & { probeVisited?: string[] }).probeVisited = visited
+    for (const control of document.querySelectorAll('button')) {
+      control.addEventListener('pointerenter', () => visited.push(control.getAttribute('data-testid')!))
+    }
+    document.querySelector('[data-testid="probe-first"]')!.addEventListener('pointerenter', () => {
+      document.querySelector('[data-testid="probe-transient"]')!.remove()
+    }, { once: true })
+  })
+  const issues = await hoverEveryControl(page)
+  await expect(page.getByTestId('probe-transient')).toHaveCount(0)
+  expect(await page.evaluate(() => (window as Window & { probeVisited?: string[] }).probeVisited))
+    .toEqual(['probe-first', 'probe-unreadable', 'probe-last'])
+  // A disappearing control must not hide a real contrast violation in a later control.
+  expect(issues.some(issue => issue.what === 'Unreadable fixture' && issue.fg === '#ffffff' && issue.bg === '#ffffff')).toBe(true)
+})
