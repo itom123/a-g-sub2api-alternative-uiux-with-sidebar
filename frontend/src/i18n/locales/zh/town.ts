@@ -468,6 +468,7 @@ export default {
   },
   atlas: {
     liveTitle: '地区交通与资源图',
+    liveUnavailable: '地区地图当前未开放。',
     liveNamedTowns: '具名聚落',
     liveListed: '已列出 {shown} 处，共知晓 {total} 处',
     liveMore: '查看更多资源点',

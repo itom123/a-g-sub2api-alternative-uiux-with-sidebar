@@ -5,7 +5,7 @@
       <div class="ag-live-actions"><button v-if="!admin" type="button" class="btn btn-secondary btn-sm" @click="emit('close')">{{ t('town.atlas.liveClose') }}</button><button type="button" class="btn btn-secondary btn-sm" :disabled="loading" @click="load">{{ t('town.atlas.reload') }}</button></div>
     </header>
     <p v-if="failed" class="ag-reader-note" role="alert">{{ t('town.atlas.liveFailed') }}</p>
-    <p v-else-if="!atlas" class="ag-reader-note" role="status">{{ t(loading ? 'town.atlas.liveLoading' : 'town.atlas.livePreparing') }}</p>
+    <p v-else-if="!atlas" class="ag-reader-note" role="status">{{ t(loading ? 'town.atlas.liveLoading' : state && !state.enabled ? 'town.atlas.liveUnavailable' : 'town.atlas.livePreparing') }}</p>
     <template v-if="atlas">
       <fieldset class="ag-atlas-layers">
         <legend class="sr-only">{{ t('town.atlas.layers') }}</legend>

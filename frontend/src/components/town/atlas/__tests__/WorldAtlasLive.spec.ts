@@ -30,6 +30,12 @@ beforeEach(() => {
 afterEach(() => { wrapper?.unmount(); wrapper = undefined; vi.restoreAllMocks(); vi.clearAllMocks(); vi.useRealTimers() })
 
 describe('persisted live world', () => {
+  it('distinguishes disabled data from a world awaiting its first normal region tick', async () => {
+    api.atlas.mockResolvedValue({ enabled: false, ready: false, weather: 'clear', day: 123 })
+    const w = render(); await flushPromises()
+    expect(w.get('[role="status"]').text()).toBe('地区地图当前未开放。')
+    expect(w.find('.ag-region-board').exists()).toBe(false)
+  })
   it('waits for the server and never substitutes the review prototype', async () => {
     api.atlas.mockResolvedValue({ enabled: true, ready: false, weather: 'clear', day: 123 })
     const w = render(); await flushPromises()

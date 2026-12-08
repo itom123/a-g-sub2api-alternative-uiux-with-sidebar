@@ -457,6 +457,7 @@ export default {
   },
   atlas: {
     liveTitle: 'Terrain and supply routes',
+    liveUnavailable: 'The regional atlas is currently unavailable.',
     liveNamedTowns: 'Named settlements',
     liveListed: '{shown} of {total} known sites listed',
     liveMore: 'Show more sites',
