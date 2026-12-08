@@ -485,6 +485,7 @@ export interface TownGoodCount { good: string; amount: number }
 interface TownKeeping { condition: number; fire: number; health: number; order: number; burning: boolean }
 export interface TownSiteRead { share: number; owed: TownGoodCount[]; rising: boolean }
 export interface TownBuildingInspection extends TownKeeping {
+  environment?: { day: number; water: number; rate: number; reason: 'clear' | 'waterlogged' | 'flooded' | 'recovering' | 'noPower' | 'noTools' | 'unconnected' | 'noDrainage'; pumpLevel: number; powered: boolean; tools: boolean; pumping: boolean }
   type: 'building'
   id: number
   kind: string

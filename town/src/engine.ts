@@ -1,4 +1,5 @@
 import { developmentOf } from "./development.ts"
+import { environmentRates, environmentSummary, settleEnvironment, type EnvironmentState } from "./environment.ts"
 import { constructionPlan, CONSTRUCTION_STEP_MINUTES, operationPlan, OPERATION_REAL_HOUR_MS, type OperationClock } from "./clocks.ts"
 
 /**
@@ -134,6 +135,7 @@ export interface AdvanceInput {
 
 export interface Summary {
   readonly development?: ReturnType<typeof developmentOf>
+  readonly environment?: ReturnType<typeof environmentSummary>
   readonly operations?: OperationClock
   readonly homes: number
   readonly residents: number
@@ -314,8 +316,11 @@ const halt = (town: Headless) => {
 
 /** Fed again: every workplace reopens (the official decides from there). */
 const reopen = (town: Headless) => {
-  const w = read(town.snapshot())
-  const edits: Array<Edit> = w.buildings.filter((b) => b.status === "paused").map((b) => ({ type: "pause", cell: { x: b.tile.x, y: b.tile.y }, on: false }))
+  const snapshot = town.snapshot()
+  // Only reverse an actual pause edit. An environment-derived status must not buy an extra second
+  // of every other workplace's production each time the same input is retried.
+  const edits: Array<Edit> = snapshot.entities.filter(e => e.components["Town/Paused"] !== undefined && e.components["Town/Building"] && !e.components["Town/Site"])
+    .map(e => ({ type: "pause", cell: { x: e.components["Town/Tile"].x, y: e.components["Town/Tile"].y }, on: false }))
   if (edits.length > 0) {
     town.edit(...edits)
     town.run(1)
@@ -833,6 +838,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     agDevelopment?: { commitment?: number }
     agConstruction?: { version?: number; pendingMinutes?: number; lastFundMinute?: number }
     agOperations?: Partial<OperationClock>
+    agEnvironment?: EnvironmentState
   }
   // The fresh snapshot replaces the old world. Keep only its extension fields alive during work.
   delete previous.world
@@ -863,6 +869,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const cap = keptCap(kept)
   const whole = vitality >= THRIVING_VITALITY
   const hungry = input.hungry ?? false
+  let environment = hasDay ? settleEnvironment(previous.agEnvironment, input.seed, day, [ax, ay], town.snapshot(), development, hungry) : undefined
+  if (environment) Object.assign(fed, { sitePace: environmentRates(environment, day) })
   const purse: Purse = { left: Math.max(0, input.purse ?? Number.POSITIVE_INFINITY), spent: 0 }
   const legacy = exchange(town, input.goods ?? {})
   events.push(...legacy.events)
@@ -1009,18 +1017,27 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     if (hasDay) {
       const at = operations.start + (i + 1) * CONSTRUCTION_STEP_MINUTES * OPERATION_REAL_HOUR_MS
       const workDay = Math.floor((at + 8 * OPERATION_REAL_HOUR_MS) / (24 * OPERATION_REAL_HOUR_MS))
-      Object.assign(fed, fedRules(weatherPatches(weatherOn(workDay, ax, ay), development.protection)))
+      Object.assign(fed, fedRules(weatherPatches(weatherOn(workDay, ax, ay), development.protection)),
+        { sitePace: environment ? environmentRates(environment, workDay) : undefined })
     }
     if (town.snapshot().resources["Town/Fate"].state === "over") town.edit({ type: "nextTerm" })
     town.run(DECIDE_SECONDS)
   }
   if (operations.minutes > 0) {
-    Object.assign(fed, fedRules(weatherPatches(weather, development.protection)))
+    Object.assign(fed, fedRules(weatherPatches(weather, development.protection)),
+      { sitePace: environment ? environmentRates(environment, day) : undefined })
     const worked = summarize(town.snapshot())
     events.push(...builtBetween(beforeWork, worked))
     if (worked.homes !== beforeWork.homes) events.push({ kind: "homes", delta: worked.homes - beforeWork.homes, total: worked.homes })
   }
 
+  // Adopt newly finished mines without backdating their rain; project a stopped face into the
+  // existing status vocabulary. No Paused component is installed, so old writers can recover it.
+  if (environment) {
+    environment = settleEnvironment(environment, input.seed, day, [ax, ay], town.snapshot(), development, hungry)
+    const stopped = new Set(environment.sites.filter(s => s.stopped).map(s => s.entity))
+    if (stopped.size) town.change(s => { for (const e of s.entities) if (stopped.has(e.id)) e.components["Town/Status"] = "paused" })
+  }
   const snapshot = town.snapshot()
   const after = summarize(snapshot)
   if (Math.abs(after.residents - start.residents) >= 5) events.push({ kind: "residents", delta: after.residents - start.residents, total: after.residents })
@@ -1034,7 +1051,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     save: fileOf(town, name, input.savedAt ?? 0, development, {
       ...previous,
       agConstruction: { ...previous.agConstruction, version: 1, pendingMinutes: construction.pending, lastFundMinute },
-      agOperations: { ...previous.agOperations, ...operations.clock }
+      agOperations: { ...previous.agOperations, ...operations.clock },
+      ...(environment ? { agEnvironment: environment } : {})
     }),
     tier: tier.index,
     name,
@@ -1045,7 +1063,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     repairMinutes: round4(repair),
     weatherDay: hasDay ? day : null,
     official: hasDay ? { temperament: official.id, term } : null,
-    summary: { ...after, development, operations: operations.clock, wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
+    summary: { ...after, development, operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
     events
   }
 }

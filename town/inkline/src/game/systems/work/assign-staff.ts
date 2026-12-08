@@ -67,7 +67,8 @@ export const AssignStaff = Game.System(
       const crew = kinds[data.building.get(entity).kind].crew
       const starts = doors(grid, data.tile.get(entity))
       const within: Array<{ readonly home: (typeof homes)[number]; readonly distance: number }> = []
-      if (starts.length > 0 && !data.paused.has(entity) && !data.burning.has(entity)) {
+      // AG: a water-closed face releases its crew to other workplaces, without persisting a pause edit.
+      if (starts.length > 0 && !data.paused.has(entity) && !data.burning.has(entity) && (rules.sitePace?.[entity.id as number] ?? 1) > 0) {
         const roads = reach(grid, starts)
         for (const home of homes) {
           let distance = -1

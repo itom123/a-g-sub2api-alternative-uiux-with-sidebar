@@ -144,9 +144,12 @@ export const Work = Game.System(
       const open = connected(grid, tile)
       const room = stock[recipe.output] + recipe.batch <= inventory.cap
       const fed = recipe.input === null || stock[recipe.input] >= recipe.inputs
+      // AG: a flooded face cannot start a job, consume its inputs or finish its ore batch.
+      // The saved environment supplies this rate; a rollback without it restores normal work.
+      const sitePace = Math.max(0, Math.min(1, rules.sitePace?.[entity.id as number] ?? 1))
       let short = !fed
 
-      if (open && staff.assigned > 0 && recipe.progress === 0 && room && fed) {
+      if (sitePace > 0 && open && staff.assigned > 0 && recipe.progress === 0 && room && fed) {
         const deep = upgradeAt(kind, data.upgraded.get(entity)?.level ?? 0)?.deep ?? false
         if (gatherer && !gather(gatherer.source, tile, gatherer.radius, deep)) short = true
         else {
@@ -155,7 +158,7 @@ export const Work = Game.System(
         }
       }
 
-      const pace = equipmentPace(kind, stock.tools, data.condition.get(entity)?.value ?? Infinity, fishing, rules)
+      const pace = equipmentPace(kind, stock.tools, data.condition.get(entity)?.value ?? Infinity, fishing, rules) * sitePace
       const put = effort(staff, tick, rules)
       if (open && recipe.progress > 0 && put > 0 && paced(pace, tick)) {
         const progress = recipe.progress + put
@@ -167,7 +170,7 @@ export const Work = Game.System(
           if (kind.wear && recipe.made % kind.wear === 0 && stock.tools > 0) stock = { ...stock, tools: stock.tools - 1 }
         } else recipe = { ...recipe, progress }
       }
-      const status: StatusValue = data.paused.has(entity)
+      const status: StatusValue = data.paused.has(entity) || sitePace === 0
         ? "paused"
         : !open
         ? "unconnected"

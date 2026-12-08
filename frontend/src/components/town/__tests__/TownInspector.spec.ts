@@ -18,6 +18,19 @@ const mill = {
 } as const
 
 describe('TownInspector', () => {
+  it('shows authoritative mine water, capacity and drainage causes in both languages', () => {
+    const mine = { ...mill, kind: 'mine', status: 'paused', environment: { day: 20795, water: .8, rate: 0, reason: 'recovering', pumpLevel: 3, powered: true, tools: true, pumping: true } } as unknown as TownInspection
+    const wrapper = render(mine)
+    expect(wrapper.get('[data-row="mine-water"]').text()).toContain('抽排恢复中')
+    expect(wrapper.get('[data-row="mine-water"]').text()).toContain('当前作业能力 0%')
+    expect(wrapper.get('[data-row="mine-drainage"]').text()).toContain('排水设备 3 级')
+    expect(wrapper.get('[data-row="mine-drainage"]').text()).toContain('正在抽排')
+    expect(wrapper.get('[data-row="mine-water"] .ag-meter').attributes('data-tone')).toBe('crit')
+    const english = render(mine, 'en')
+    expect(english.get('[data-row="mine-water"]').text()).toContain('Draining before reopening')
+    expect(english.get('[data-row="mine-drainage"]').text()).toContain('Power service available')
+    expect(render(mill as unknown as TownInspection).find('[data-row="mine-water"]').exists()).toBe(false)
+  })
   it('reads a workplace in the period’s words: its sector, hands at work, what it makes and holds, and its risks', () => {
     const wrapper = render(mill as unknown as TownInspection)
     expect(wrapper.get('[data-testid="town-inspector-title"]').text()).toBe('碾坊')

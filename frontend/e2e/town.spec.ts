@@ -322,6 +322,32 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dark'] as const) {
+  test(`mine water ${language} ${theme} explains the server's stoppage and drainage`, async ({ page }) => {
+    await openTown(page, theme, thriving, '/town', language)
+    await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+    await page.evaluate(() => (window as unknown as { __town: { inspect: (r: unknown) => void } }).__town.inspect({
+      type: 'building', id: 665, kind: 'mine', sector: 2, level: 1, hall: false, status: 'paused',
+      staff: { needed: 4, assigned: 4 }, makes: { input: null, inputs: 0, output: 'ore', batch: 1, seconds: 4, progress: .4, made: 248 },
+      serves: null, stock: [{ good: 'ore', amount: 2 }], cap: 8, carriers: 2, site: null,
+      condition: .92, fire: .08, health: .35, order: .1, burning: false,
+      environment: { day: 20795, water: .8, rate: 0, reason: 'recovering', pumpLevel: 3, powered: true, tools: true, pumping: true }
+    }))
+    const inspector = page.getByTestId('town-inspector')
+    // The English panel can be taller than a phone viewport. Scroll to its reading's heading,
+    // rather than centering the entire panel underneath the sticky site header.
+    await page.getByTestId('town-inspector-title').evaluate(el => el.scrollIntoView({ block: 'center' }))
+    await expect(inspector.locator('[data-row="mine-water"]')).toContainText(language === 'zh' ? '抽排恢复中' : 'Draining before reopening')
+    await expect(inspector.locator('[data-row="mine-water"]')).toContainText('0%')
+    await expect(inspector.locator('[data-row="mine-drainage"]')).toContainText(language === 'zh' ? '供电保障可用' : 'Power service available')
+    const visibleTitle = await page.getByTestId('town-inspector-title').evaluate(el => {
+      const header = document.querySelector('.ag-app-header')!.getBoundingClientRect()
+      return el.getBoundingClientRect().top >= header.bottom
+    })
+    expect(visibleTitle).toBe(true)
+    await audit(page, test.info(), `mine-water-${language}-${theme}`)
+    await page.screenshot({ path: test.info().outputPath('mine-inspector.png'), fullPage: true })
+  })
+
   test(`strict prosperity ${language} ${theme} separates supplies from achieved development`, async ({ page }) => {
     const scene = { ...thriving, town: { ...thriving.town, prosperity: {
       stage: 'starting', contribution30: .01, qualifyingWeeks: 0, lifetimeWeeks: 0, commitment: 0,

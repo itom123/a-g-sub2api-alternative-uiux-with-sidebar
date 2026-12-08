@@ -21,7 +21,11 @@ const inputs = () => ({
 })
 
 type NumericData<T> = T extends number ? number : T extends object ? { readonly [K in keyof T]: NumericData<T[K]> } : T
-export type Rules = Omit<NumericData<ReturnType<typeof inputs>>, "kinds"> & { readonly kinds: typeof content.kinds }
+export type Rules = Omit<NumericData<ReturnType<typeof inputs>>, "kinds"> & {
+  readonly kinds: typeof content.kinds
+  /** AG: server-set capacity by actual entity, absent in upstream/legacy worlds. Never saved as ECS state. */
+  readonly sitePace?: Readonly<Record<number, number>>
+}
 export interface RulePatch { readonly path: string; readonly value: number }
 
 const freeze = <T>(value: T): T => {
