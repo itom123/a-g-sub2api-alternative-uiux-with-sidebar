@@ -233,7 +233,8 @@ describe('TokenUsageTrend', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.ag-golden-split').exists()).toBe(true)
     expect((wrapper.findComponent({ name: 'Line' }).props('options') as any).plugins.legend.display).toBe(false)
-    const rows = () => wrapper.findAll('[data-testid="dashboard-token-trend-list"] li').map(row => row.findAll('span').map(cell => cell.text()).filter(Boolean).join(' '))
+    const rows = () => wrapper.findAll('[data-testid="dashboard-token-trend-list"] li').map(row =>
+      ['.ag-chart-key-name > span', '.ag-chart-key-value', '.ag-chart-key-share'].map(selector => row.get(selector).text()).join(' '))
     // Range totals: input 400, output 200, cache creation 100, cache read 300 of 1,000.
     expect(rows()).toEqual([
       'admin.dashboard.tokenTrend.input 400 40.0%',
