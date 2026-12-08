@@ -60,23 +60,32 @@ type AdvanceInput struct {
 
 // Summary is the part of the engine's summary the service reads; the rest is kept as sent.
 type Summary struct {
-	Development          *Development   `json:"development"`
-	Kinds                map[string]int `json:"kinds"`
-	ProductiveWorkplaces *int           `json:"productiveWorkplaces"`
-	Homes                int            `json:"homes"`
-	Residents            int            `json:"residents"`
-	Citizens             int            `json:"citizens"`
-	Burghers             int            `json:"burghers"`
-	Buildings            int            `json:"buildings"`
-	Ruins                int            `json:"ruins"`
-	Hall                 int            `json:"hall"`
-	Stock                map[string]int `json:"stock"`
+	Development          *Development    `json:"development"`
+	Operations           *OperationState `json:"operations"`
+	Kinds                map[string]int  `json:"kinds"`
+	ProductiveWorkplaces *int            `json:"productiveWorkplaces"`
+	Homes                int             `json:"homes"`
+	Residents            int             `json:"residents"`
+	Citizens             int             `json:"citizens"`
+	Burghers             int             `json:"burghers"`
+	Buildings            int             `json:"buildings"`
+	Ruins                int             `json:"ruins"`
+	Hall                 int             `json:"hall"`
+	Stock                map[string]int  `json:"stock"`
 	// Problems are standing buildings with a "!" over them; Wish the building whose upgrade the
 	// official wishes for next (its arrow).
 	Problems int     `json:"problems"`
 	Wish     *string `json:"wish"`
 	// Damaged are homes and buildings worn below the mending line, for the official to repair.
 	Damaged int `json:"damaged"`
+}
+
+// OperationState is the saved real-time production cursor, separate from earned construction.
+type OperationState struct {
+	Version       int     `json:"version"`
+	Through       int64   `json:"through"`
+	Minutes       float64 `json:"minutes"`
+	SkippedRealMs int64   `json:"skippedRealMs"`
 }
 
 // AdvanceOutput is the engine's answer.

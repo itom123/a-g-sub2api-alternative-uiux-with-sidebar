@@ -364,11 +364,6 @@ type state struct {
 	activity Engagement
 }
 
-// growthStepMinutes is the least growth worth an engine call on its own: a customer using AG all day
-// earns a little every minute, and the town is grown when about half a game minute has built up
-// (or at once for a new tier, or when upkeep changes what it keeps).
-const growthStepMinutes = 0.5
-
 func (s *Service) state(ctx context.Context, userID int64) (*state, error) {
 	t, err := s.store.Town(ctx, userID)
 	if err != nil || t == nil {
@@ -453,18 +448,26 @@ func (s *Service) councilDue(st *state) bool {
 }
 
 // needsEngine says whether a town must go to the engine: never founded, unfinished, goods waiting,
-// a new engine, a new tier, half a game minute or more of growth earned, or upkeep that changes the
-// homes it keeps or stops or restarts its works.
+// a new engine, new usage (including after the construction cap), an hourly ordinary-production
+// update, or upkeep that changes the homes it keeps or stops or restarts its works. The engine
+// persists fractional construction credit; looking at a town never discards that earned work.
 func (s *Service) needsEngine(st *state) bool {
 	t := st.town
 	if t.SaveGz == nil || !t.CaughtUp || len(t.PendingGoods) > 0 || t.EngineVersion != s.ladder.EngineVersion {
 		return true
 	}
-	if s.ladder.TierOf(st.up.Points).Index != t.Tier || s.ladder.MinutesFor(st.up.Points)-t.GrowthMinutes >= growthStepMinutes {
+	if s.ladder.TierOf(st.up.Points).Index != t.Tier || st.up.Points > t.Points+1e-9 {
 		return true
 	}
 	var summary Summary
 	_ = json.Unmarshal(t.Summary, &summary)
+	lastWork := t.AdvancedAt
+	if summary.Operations != nil && summary.Operations.Version == 1 && summary.Operations.Through > 0 {
+		lastWork = sql.NullTime{Time: time.UnixMilli(summary.Operations.Through), Valid: true}
+	}
+	if !lastWork.Valid || s.now().Sub(lastWork.Time) >= time.Hour {
+		return true
+	}
 	if st.activity.Commitment > 0 && (summary.Development == nil || summary.Development.Commitment < st.activity.Commitment) {
 		return true
 	}
