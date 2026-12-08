@@ -27,6 +27,9 @@ func reserveSavedGoods(saveGz, summaryJSON []byte, goods map[string]int) ([]byte
 	if err := json.Unmarshal(raw, &file); err != nil {
 		return nil, nil, err
 	}
+	if err := checkWriterHeader(file["agCompatibility"]); err != nil {
+		return nil, nil, err
+	}
 	var version int
 	if string(file["format"]) != `"inkline-town/save"` || json.Unmarshal(file["version"], &version) != nil || version != 12 {
 		return nil, nil, errors.New("town reservation save format is unsupported")

@@ -515,6 +515,11 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 	}
 	t := st.town
 	up := st.up
+	// A rollback may still serve a newer town for viewing, but must not even update its
+	// upkeep metadata or consume deliveries. This is local to this town, not an engine outage.
+	if err := checkTownSaveWriter(t.SaveGz); err != nil {
+		return false, err
+	}
 	now := s.now()
 	deliveries, err := s.store.PendingDeliveries(ctx, userID, now)
 	if err != nil {

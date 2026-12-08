@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	_ "embed"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -229,6 +230,15 @@ func firstLine(s string) string {
 // Advance moves one town forward (see the engine's AdvanceInput).
 func (e *Engine) Advance(ctx context.Context, in AdvanceInput) (AdvanceOutput, error) {
 	var out AdvanceOutput
+	if in.SaveGzB64 != nil {
+		save, err := base64.StdEncoding.DecodeString(*in.SaveGzB64)
+		if err != nil {
+			return out, err
+		}
+		if err := checkTownSaveWriter(save); err != nil {
+			return out, err
+		}
+	}
 	err := e.call(ctx, map[string]any{"command": "advance", "input": in}, &out)
 	if err == nil && out.SaveGzB64 == "" {
 		err = errors.New("town engine: answer without a town")

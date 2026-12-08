@@ -41,6 +41,7 @@ type Tier struct {
 // upkeep, and samples of each.
 type Ladder struct {
 	EngineVersion     string          `json:"engineVersion"`
+	SaveWriterVersion int             `json:"saveWriterVersion"`
 	BudgetMinutes     float64         `json:"budgetMinutes"`
 	MaxHomes          float64         `json:"maxHomes"`
 	MaxMinutes        float64         `json:"maxMinutes"`

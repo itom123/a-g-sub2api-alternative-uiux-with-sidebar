@@ -15,6 +15,7 @@ func TestLadderMatchesEngine(t *testing.T) {
 	l, err := LoadLadder()
 	require.NoError(t, err)
 	require.NotEmpty(t, l.EngineVersion)
+	require.Equal(t, saveWriterVersion, l.SaveWriterVersion, "Go and the embedded simulator must enforce the same writer protocol")
 	require.Len(t, l.Tiers, 4)
 	require.NotEmpty(t, l.Samples)
 	for _, s := range l.Samples {
