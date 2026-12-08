@@ -10,7 +10,7 @@
  */
 import { FlatMaterial, type ShaderBit, type View3D } from "@pixi/3d"
 import type { Renderer, RenderTexture } from "pixi.js"
-import { copySurfaceBit, faceBiasBit, GLASS, inkLineBit, inkSilhouetteBit, materialSurfaceBit, plainBit } from "./bits.ts"
+import { copySurfaceBit, faceBiasBit, GLASS, inkLineBit, inkSilhouetteBit, materialSurfaceBit, paintedBit, plainBit } from "./bits.ts"
 import { pixelSurfaceBit } from "./pixel-style.ts" // AG change: the town as pixel art
 import type { InkPart, PartRole } from "./assets/ink-mesh.ts"
 import type { SurfaceState } from "./surface-state.ts"
@@ -84,11 +84,11 @@ export function copyMaterial(part: InkPart, blend: boolean): FlatMaterial {
   const material = new FlatMaterial({
     alphaMode: blend ? "blend" : "opaque",
     doubleSided: doubleSided(part.role),
-    extraBits: [plainBit, ...(part.role === "fill" && part.pattern ? [pixelSurfaceBit] : []), ...(part.role === "fill" ? [copySurfaceBit] : []), ...roleBits[part.role]]
+    extraBits: [part.vertexPaint ? paintedBit : plainBit, ...(part.role === "fill" && part.pattern ? [pixelSurfaceBit] : []), ...(part.role === "fill" ? [copySurfaceBit] : []), ...roleBits[part.role]]
   })
   if (part.role === "fill" && part.pattern) material.data.pixelPattern = [part.pattern, 1, 0, 0]
   if (part.role === "fill") {
-    material.data.surfaceGlass = Number(GLASS.includes(part.color))
+    material.data.surfaceGlass = Number(part.glass ?? GLASS.includes(part.color))
     face(material)
   }
   return material
