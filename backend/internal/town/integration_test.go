@@ -332,6 +332,8 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.NoError(t, err)
 	_, err = db.Exec(`DELETE FROM town_region_links WHERE kind IN ('barter', 'relief', 'trade')`)
 	require.NoError(t, err)
+	var deliveryCursor int64
+	require.NoError(t, db.QueryRow(`SELECT COALESCE(MAX(id),0) FROM town_transfer_deliveries`).Scan(&deliveryCursor))
 	require.NoError(t, svc.RegionTick(ctx))
 	nameOf := map[int64]string{}
 	for _, id := range []int64{1, 4} {
@@ -351,7 +353,8 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 		return data
 	}
 	var swap struct {
-		Gave struct {
+		Transfer string `json:"offer"`
+		Gave     struct {
 			Good   string `json:"good"`
 			Amount int    `json:"amount"`
 		} `json:"gave"`
@@ -368,9 +371,25 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.Equal(t, "tools", swap.Got.Good)
 	require.Equal(t, tradeAmount, swap.Gave.Amount)
 	require.InDelta(t, tradeAmount, swap.Got.Amount, 4, "the shrewder official gets a little more")
-	require.Equal(t, 80-swap.Gave.Amount, savedStock(t, svc.store, 1, "wool"), "outgoing goods have already left the real saved warehouses")
+	require.NotEmpty(t, swap.Transfer)
+	// This is a region-wide tick, not an isolated pair: another neighbour can receive a
+	// legitimate gift or trade too. Reconcile every new outgoing leg against the saved stock,
+	// while checking this particular barter's durable incoming receipt separately.
+	var outgoingWool int
+	require.NoError(t, db.QueryRow(`SELECT COALESCE(SUM(d.amount),0) FROM town_transfer_deliveries d
+		JOIN town_transfers x ON x.id=d.transfer_id WHERE d.id>$1 AND d.good='wool' AND
+		((x.from_user=1 AND d.user_id=x.to_user) OR (x.to_user=1 AND d.user_id=x.from_user))`, deliveryCursor).Scan(&outgoingWool))
+	var recordedWool int
+	require.NoError(t, db.QueryRow(`SELECT COALESCE(SUM(CASE WHEN x.from_user=1 AND x.give_good='wool' THEN x.give_amount
+		WHEN x.to_user=1 AND x.want_good='wool' THEN x.want_amount ELSE 0 END),0)
+		FROM town_transfers x WHERE x.id IN (SELECT transfer_id FROM town_transfer_deliveries WHERE id>$1)`, deliveryCursor).Scan(&recordedWool))
+	t.Logf("this region tick: barter wool=%d, recorded outgoing=%d, durable outgoing=%d, saved wool=%d", swap.Gave.Amount, recordedWool, outgoingWool, savedStock(t, svc.store, 1, "wool"))
+	require.GreaterOrEqual(t, outgoingWool, swap.Gave.Amount)
+	require.Equal(t, recordedWool, outgoingWool, "all new transfer debits have matching durable delivery legs")
+	require.Equal(t, 80-outgoingWool, savedStock(t, svc.store, 1, "wool"), "all outgoing goods have already left the real saved warehouses")
 	var incoming int
-	require.NoError(t, db.QueryRow(`SELECT COALESCE(SUM(amount-delivered),0) FROM town_transfer_deliveries WHERE user_id=4 AND good='wool'`).Scan(&incoming))
+	require.NoError(t, db.QueryRow(`SELECT COALESCE(SUM(amount-delivered),0) FROM town_transfer_deliveries
+		WHERE transfer_id=$1 AND id>$2 AND user_id=4 AND good='wool'`, swap.Transfer, deliveryCursor).Scan(&incoming))
 	require.Equal(t, swap.Gave.Amount, incoming, "incoming goods are durable until the saved-world receipt commits")
 	warmed := eventWith(1, "relationChanged", nameOf[4])
 	require.NotNil(t, warmed, "the swap tipped the relation over")
