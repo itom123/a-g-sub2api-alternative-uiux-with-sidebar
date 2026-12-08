@@ -40795,7 +40795,12 @@ var DX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 				pumpLevel: l.pumpLevel,
 				powered: l.powered,
 				tools: l.tools,
-				pumping: l.pumping
+				pumping: l.pumping,
+				...l.fuel === void 0 ? {} : {
+					fuel: l.fuel,
+					fuelUsed: l.totals.fuelUsed ?? 0,
+					toolsUsed: l.totals.toolsUsed ?? 0
+				}
 			} } : {},
 			...MX(r)
 		};

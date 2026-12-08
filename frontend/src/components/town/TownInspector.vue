@@ -32,6 +32,10 @@
           <dd>
             {{ building.environment.pumpLevel ? t('town.inspect.environment.pumps', { level: building.environment.pumpLevel }) : t('town.inspect.environment.noPumps') }}
             <span class="ag-town-inspector-aside">{{ building.environment.powered ? t('town.inspect.environment.powered') : t('town.inspect.environment.noPower') }} · {{ building.environment.pumping ? t('town.inspect.environment.pumping') : t('town.inspect.environment.standby') }}</span>
+            <template v-if="building.environment.fuel !== undefined">
+              <span class="ag-town-inspector-aside">{{ building.environment.fuel ? t('town.inspect.environment.fuelReady') : t('town.inspect.environment.fuelMissing') }} · {{ building.environment.tools ? t('town.inspect.environment.toolsReady') : t('town.inspect.environment.toolsMissing') }}</span>
+              <span class="ag-town-inspector-aside">{{ t('town.inspect.environment.consumed', { wood: number(building.environment.fuelUsed ?? 0), tools: number(building.environment.toolsUsed ?? 0) }) }}</span>
+            </template>
           </dd>
         </div>
         <div v-if="building.staff && building.staff.needed > 0" data-row="staff">

@@ -7,7 +7,7 @@ import { weatherOn } from "../src/weather.ts"
 
 const world = (mine = true) => ({ entities: [
   ...(mine ? [{ id: 7, components: { "Town/Building": { kind: "mine" }, "Town/Tile": { x: 24, y: 32, size: 2 }, "Town/Status": "working" } }] : []),
-  { id: 8, components: { "Town/Inventory": { stock: { tools: 20 } } } },
+  { id: 8, components: { "Town/Inventory": { stock: { tools: 20, wood: 1000 } } } },
   { id: 9, components: { "Town/Road": {}, "Town/Tile": { x: 25, y: 34, size: 1 } } }
 ] }) as unknown as Snapshot
 const weak = developmentOf(40), strong = developmentOf(15_000)

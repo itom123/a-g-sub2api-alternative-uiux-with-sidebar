@@ -2,6 +2,7 @@ import { developmentOf } from "./development.ts"
 import { requireSaveWriter, writerRequirement } from "./save-writer.ts"
 import { capacityAdoption } from "./capacity.ts"
 import { environmentRates, environmentSummary, settleEnvironment, type EnvironmentState } from "./environment.ts"
+import { pumpDebit, withdrawPumpSupply } from "./pump-supply.ts"
 import { constructionPlan, CONSTRUCTION_STEP_MINUTES, operationPlan, OPERATION_REAL_HOUR_MS, type OperationClock } from "./clocks.ts"
 
 /**
@@ -875,6 +876,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const whole = vitality >= THRIVING_VITALITY
   const hungry = input.hungry ?? false
   let environment = hasDay ? settleEnvironment(previous.agEnvironment, input.seed, day, [ax, ay], town.snapshot(), development, hungry) : undefined
+  const pumpCost = environment ? pumpDebit(previous.agEnvironment?.supply, environment.supply) : { wood: 0, tools: 0 }
+  if (pumpCost.wood > 0 || pumpCost.tools > 0) town.change(s => withdrawPumpSupply(s, pumpCost))
   if (environment) Object.assign(fed, { sitePace: environmentRates(environment, day) })
   const purse: Purse = { left: Math.max(0, input.purse ?? Number.POSITIVE_INFINITY), spent: 0 }
   const legacy = exchange(town, input.goods ?? {})

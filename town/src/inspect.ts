@@ -45,7 +45,7 @@ export interface SiteRead {
 }
 
 export interface BuildingInspection extends Keeping {
-  readonly environment?: { readonly day: number; readonly water: number; readonly rate: number; readonly reason: MineReason; readonly pumpLevel: number; readonly powered: boolean; readonly tools: boolean; readonly pumping: boolean }
+  readonly environment?: { readonly day: number; readonly water: number; readonly rate: number; readonly reason: MineReason; readonly pumpLevel: number; readonly powered: boolean; readonly fuel?: boolean; readonly fuelUsed?: number; readonly toolsUsed?: number; readonly tools: boolean; readonly pumping: boolean }
   readonly type: "building"
   readonly id: number
   readonly kind: KindId
@@ -190,7 +190,8 @@ export const inspect = (world: WorldData, id: number): Inspection | null => {
       carriers: (c["Town/Carriers"] as { count?: number } | undefined)?.count ?? 0,
       site: siteOf(c),
       ...(environment ? { environment: { day: world.environment!.throughDay, water: share(environment.water, environment.capacity), rate: environment.rate,
-        reason: environment.reason, pumpLevel: environment.pumpLevel, powered: environment.powered, tools: environment.tools, pumping: environment.pumping } } : {}),
+        reason: environment.reason, pumpLevel: environment.pumpLevel, powered: environment.powered, tools: environment.tools, pumping: environment.pumping,
+        ...(environment.fuel !== undefined ? { fuel: environment.fuel, fuelUsed: environment.totals.fuelUsed ?? 0, toolsUsed: environment.totals.toolsUsed ?? 0 } : {}) } } : {}),
       ...keeping(c)
     }
   }
