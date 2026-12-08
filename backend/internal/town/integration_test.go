@@ -72,6 +72,10 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err)
+	migration, err = os.ReadFile(filepath.Join("..", "..", "migrations", "905_fork_town_world.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(migration))
+	require.NoError(t, err)
 
 	// Customer 1 used AG on two days a few days ago. Customer 2 used it once, 150 days ago: a day of
 	// use fills a hamlet's granary for 120 days, so it has gone without for about 30. Customer 3 never

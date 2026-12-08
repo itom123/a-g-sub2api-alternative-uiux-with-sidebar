@@ -591,3 +591,29 @@ Customers retain their own private Town API and generated-name-only regional map
 See [Hamlet Town renewal](HAMLET-TOWN-RENEWAL.md) for original artwork, historical references,
 compatibility and acceptance requirements. Older dated performance results below describe their
 original engine and must not be taken as v8 calibration.
+
+## Persisted world and travel (ag-world-1)
+
+`GET /api/v1/town/atlas` is a read-only, private/no-store customer view of the one persisted world.
+`enabled` and `ready` distinguish unavailable/not-yet-created data from an actual world; the client
+must never substitute the review prototype. `atlas` contains row-major terrain/elevation, county
+geometry, rivers/basic access, public named-town cells, and only that customer's known deposits.
+Surveyed deposits have a cell and estimated band. Completed dealings can reveal a privately
+jittered area and overlapping coarse bands. No exact reserves, world seed, counterpart inventory
+or private account identifiers are exposed. The administrator reads `/api/v1/admin/town/atlas`
+with server admin authorization, all registered deposit bands, and no personal town/origin.
+
+`GET /api/v1/town/atlas/route?to=<public-town-UUID>` computes from the authenticated customer's
+own town using actual simulated origin weather. The client cannot select an origin or weather.
+It returns `from`, `to`, `cells`, `distance` in authored game cells, `hours` (null if closed),
+`weather` and `model: ag-cart-1`. Distances are not kilometres. Declared travel times freeze at
+dispatch; future weather retiming is not implemented by this slice.
+
+Goods dispatch reserves/debits and records each recipient's journey in the same existing transfer
+transaction. The durable outbox delays delivery until arrival, including on an ag15 rollback.
+`dealings.inTransit` adds `state: travelling` and optional `arrivesAt`; after arrival, existing
+partial warehouse receipts/retries apply. Completed-trade knowledge commits atomically with the
+final receipt, never merely on dispatch, a partial barter leg or a GET. Point-based grain aid
+retains its existing semantics. Migration 905 adds only world/knowledge/journey tables; 903/904,
+Town saves, permanent usage and earned development are preserved. See
+[world scope and acceptance](HAMLET-WORLD-LIVE.md) for unfinished extraction/industry systems.

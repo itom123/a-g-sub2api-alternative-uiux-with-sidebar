@@ -22,6 +22,7 @@ import (
 func (h *Handler) RegisterAdmin(g *gin.RouterGroup) {
 	g.GET("", h.AdminList)
 	g.GET("/overview", h.AdminOverview)
+	g.GET("/atlas", h.AdminAtlas)
 	g.GET("/:id", h.AdminGet)
 	g.GET("/:id/save", h.AdminSave)
 }

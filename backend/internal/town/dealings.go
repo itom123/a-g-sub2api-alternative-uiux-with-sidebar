@@ -130,9 +130,10 @@ type DealingsView struct {
 }
 
 type ShipmentView struct {
-	Good   string `json:"good"`
-	Amount int    `json:"amount"`
-	State  string `json:"state"`
+	Good      string     `json:"good"`
+	Amount    int        `json:"amount"`
+	State     string     `json:"state"`
+	ArrivesAt *time.Time `json:"arrivesAt,omitempty"`
 }
 
 // ── The rules, as plain functions ───────────────────────────────────────────

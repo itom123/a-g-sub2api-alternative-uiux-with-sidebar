@@ -149,6 +149,7 @@
             <header class="account-section-head">
               <h3 class="account-section-title">{{ t('town.region.title') }}</h3>
               <p v-if="region" class="account-section-meta">{{ t('town.region.towns', { count: region.towns.length }) }}</p>
+              <button id="town-world-open" type="button" class="btn btn-secondary btn-sm" :aria-expanded="worldOpen" aria-controls="town-world-atlas" @click="toggleWorld">{{ t(worldOpen ? 'town.atlas.liveClose' : 'town.atlas.liveOpen') }}</button>
             </header>
             <TownRegionMap v-if="region" :region="region" :weather="town?.weather?.today" />
             <p v-else-if="regionFailed" class="ag-town-note" role="status">{{ t('town.region.failed') }}</p>
@@ -156,6 +157,7 @@
           </section>
         </div>
 
+        <WorldAtlasLive v-if="worldOpen" id="town-world-atlas" @close="toggleWorld" />
         <p class="ag-town-credit">{{ t('town.credit') }}</p>
       </template>
     </div>
@@ -163,7 +165,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -174,6 +176,7 @@ import TownSeal from '@/components/town/TownSeal.vue'
 import TownProsperity from '@/components/town/TownProsperity.vue'
 import TownViewer from '@/components/town/TownViewer.vue'
 import TownRegionMap from '@/components/town/TownRegionMap.vue'
+import WorldAtlasLive from '@/components/town/atlas/WorldAtlasLive.vue'
 import TownInspector from '@/components/town/TownInspector.vue'
 import TownLedger from '@/components/town/TownLedger.vue'
 import TownDealings from '@/components/town/TownDealings.vue'
@@ -188,6 +191,16 @@ const town = ref<Town | null>(null)
 const save = ref<string | null>(null)
 const region = ref<Region | null>(null)
 const regionFailed = ref(false)
+const worldOpen = ref(false)
+async function toggleWorld() {
+  worldOpen.value = !worldOpen.value
+  await nextTick()
+  if (worldOpen.value) {
+    const atlas = document.getElementById('town-world-atlas')
+    atlas?.scrollIntoView({ block: 'start' })
+    atlas?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+  } else document.getElementById('town-world-open')?.focus()
+}
 const loading = ref(false)
 const error = ref(false)
 const viewer = ref<InstanceType<typeof TownViewer> | null>(null)

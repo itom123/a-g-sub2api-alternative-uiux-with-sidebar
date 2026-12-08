@@ -34,8 +34,9 @@ type townReader interface {
 }
 
 type Store struct {
-	DB       *sql.DB
-	txReader townReader
+	DB              *sql.DB
+	txReader        townReader
+	afterDeliveries func(context.Context, *sql.Tx, []Delivery) error
 }
 
 func (s Store) read() townReader {
@@ -417,6 +418,11 @@ func (s Store) Advanced(ctx context.Context, userID int64, out AdvanceOutput, sa
 	}
 	if err := confirmDeliveries(ctx, tx, userID, deliveries, out.Deliveries, time.Now()); err != nil {
 		return err
+	}
+	if len(deliveries) > 0 && s.afterDeliveries != nil {
+		if err := s.afterDeliveries(ctx, tx, deliveries); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }

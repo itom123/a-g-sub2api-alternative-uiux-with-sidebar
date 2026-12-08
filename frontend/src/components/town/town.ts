@@ -556,7 +556,7 @@ export function spiritWord(spirit: number): 'high' | 'steady' | 'low' | 'slack' 
 export function dealingWhy(error: unknown, t: Translate, when: (at: string) => string): string {
   const e = (error ?? {}) as { reason?: unknown; metadata?: Record<string, unknown> }
   const reason = typeof e.reason === 'string' ? e.reason : ''
-  const known = ['notFounded', 'notNeighbour', 'notNeeded', 'noFund', 'full', 'waiting', 'noGoods', 'theyLack', 'badGood', 'badAmount', 'sameGood', 'noOffer', 'expired', 'settled', 'requestKey', 'requestMismatch']
+  const known = ['notFounded', 'notNeighbour', 'notNeeded', 'noFund', 'full', 'waiting', 'noGoods', 'theyLack', 'badGood', 'badAmount', 'sameGood', 'noOffer', 'expired', 'settled', 'requestKey', 'requestMismatch', 'worldPreparing', 'routeClosed']
   if (reason === 'waiting' && typeof e.metadata?.next === 'string') return t('town.dealings.why.waitingUntil', { when: when(e.metadata.next) })
   return t(`town.dealings.why.${known.includes(reason) ? reason : 'unknown'}`)
 }

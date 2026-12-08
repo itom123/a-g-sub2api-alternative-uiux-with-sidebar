@@ -19,7 +19,7 @@
       <div v-if="dealings.inTransit?.length" class="ag-town-ledger-block" data-testid="town-shipments">
         <p class="account-caption">{{ t('town.dealings.shipments') }}</p>
         <p class="ag-town-goods">
-          <span v-for="shipment in dealings.inTransit" :key="`${shipment.good}-${shipment.state}`">{{ t('town.dealings.shipment', { good: good(shipment.good), amount: shipment.amount, state: t(`town.dealings.shipmentStates.${shipment.state}`) }) }}</span>
+          <span v-for="shipment in dealings.inTransit" :key="`${shipment.good}-${shipment.state}-${shipment.arrivesAt ?? ''}`">{{ t('town.dealings.shipment', { good: good(shipment.good), amount: shipment.amount, state: t(`town.dealings.shipmentStates.${shipment.state}`) }) }}<template v-if="shipment.arrivesAt"> · {{ t('town.dealings.shipmentArrival', { time: when(shipment.arrivesAt) }) }}</template></span>
         </p>
         <p class="ag-town-note">{{ t('town.dealings.shipmentNote') }}</p>
       </div>

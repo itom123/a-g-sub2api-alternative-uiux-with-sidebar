@@ -24,22 +24,25 @@ const Credit = "Town drawn and simulated with Inkline Town, Copyright 2026 Sandr
 
 // Config turns the town on and tells it where Node is. Off unless TOWN_ENABLED=true.
 type Config struct {
-	Enabled     bool
-	NodePath    string
-	CacheDir    string
-	Secret      []byte
-	TickEvery   time.Duration
-	RegionEvery time.Duration
-	TickBudget  time.Duration
+	Enabled      bool
+	WorldEnabled bool
+	NodePath     string
+	CacheDir     string
+	Secret       []byte
+	TickEvery    time.Duration
+	RegionEvery  time.Duration
+	TickBudget   time.Duration
 }
 
-// ConfigFromEnv reads TOWN_ENABLED, TOWN_NODE and TOWN_CACHE_DIR; the seed secret is the caller's.
+// ConfigFromEnv reads TOWN_ENABLED, TOWN_WORLD_ENABLED, TOWN_NODE and TOWN_CACHE_DIR.
+// The world follows the Town feature unless explicitly disabled; the seed secret is the caller's.
 func ConfigFromEnv(secret string) Config {
 	return Config{
-		Enabled:  strings.EqualFold(strings.TrimSpace(os.Getenv("TOWN_ENABLED")), "true"),
-		NodePath: strings.TrimSpace(os.Getenv("TOWN_NODE")),
-		CacheDir: strings.TrimSpace(os.Getenv("TOWN_CACHE_DIR")),
-		Secret:   []byte(secret),
+		Enabled:      strings.EqualFold(strings.TrimSpace(os.Getenv("TOWN_ENABLED")), "true"),
+		WorldEnabled: !strings.EqualFold(strings.TrimSpace(os.Getenv("TOWN_WORLD_ENABLED")), "false"),
+		NodePath:     strings.TrimSpace(os.Getenv("TOWN_NODE")),
+		CacheDir:     strings.TrimSpace(os.Getenv("TOWN_CACHE_DIR")),
+		Secret:       []byte(secret),
 	}
 }
 
@@ -49,12 +52,14 @@ var nodeFallbacks = []string{"/usr/local/bin/node", "/opt/homebrew/bin/node", "/
 
 // Service keeps the ledger, advances towns and runs the region.
 type Service struct {
-	cfg    Config
-	store  Store
-	ladder Ladder
-	engine *Engine
-	now    func() time.Time
-	log    *slog.Logger
+	cfg     Config
+	store   Store
+	ladder  Ladder
+	engine  *Engine
+	atlasMu sync.RWMutex
+	atlas   *AtlasProfile
+	now     func() time.Time
+	log     *slog.Logger
 
 	kick   chan struct{}
 	stop   chan struct{}
@@ -84,6 +89,7 @@ func NewService(db *sql.DB, cfg Config) *Service {
 	}
 	s := &Service{cfg: cfg, store: Store{DB: db}, now: time.Now, log: slog.Default().With("component", "town"),
 		kick: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{})}
+	s.store.afterDeliveries = s.learnAtlasDeliveries
 	s.tick = s.Tick
 	ladder, err := LoadLadder()
 	if err != nil {

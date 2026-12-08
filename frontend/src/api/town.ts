@@ -251,7 +251,7 @@ export interface TownDealings {
   aidDays: [number, number]
   neighbours: TownDealingNeighbour[]
   offers: TownOffer[]
-  inTransit?: Array<{ good: string; amount: number; state: 'arriving' | 'storage' }>
+  inTransit?: Array<{ good: string; amount: number; state: 'arriving' | 'storage' | 'travelling'; arrivesAt?: string }>
 }
 
 // Retain an intent's key after an uncertain network response. A retry then receives the durable

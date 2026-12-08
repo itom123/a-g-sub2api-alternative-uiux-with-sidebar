@@ -7,13 +7,13 @@
          to the list where it was. -->
     <div ref="root" class="ag-oversight" :data-split="split || undefined" :data-reading="reading || undefined">
       <h1 class="sr-only">{{ t('town.oversight.title') }}</h1>
-      <!-- Two views: the county's real towns, and the larger world's prototype (for review only, never a customer's). -->
+      <!-- Real county oversight and the server's persisted world. No personal administrator town. -->
       <div v-show="!reading" class="ag-hub-tabs ag-underline-tabs ag-oversight-tabs" role="tablist" :aria-label="t('town.oversight.tabs')">
         <button v-for="option in VIEWS" :key="option" type="button" role="tab" class="ag-hub-tab" :aria-selected="view === option" :data-testid="`oversight-tab-${option}`" @click="setView(option)">
           {{ option === 'county' ? t('town.oversight.tabOverview') : t('town.oversight.tabAtlas') }}
         </button>
       </div>
-      <WorldAtlasPrototype v-if="view === 'atlas'" />
+      <WorldAtlasLive v-if="view === 'atlas'" admin />
       <template v-else>
       <CountyBand
         v-show="!reading"
@@ -92,8 +92,8 @@ import { getAdminTown, getAdminTowns, getAdminTownSave, type AdminTownPage } fro
 import { getAdminTownOverview, type AdminTownDetail, type AdminTownOverview } from '@/api/townOversight'
 import { pointsScale, selectionPlace, stepFrom, townParam } from '@/components/town/oversight/oversight'
 
-/** The world prototype loads only when opened (it carries its own generator). */
-const WorldAtlasPrototype = defineAsyncComponent(() => import('@/components/town/atlas/WorldAtlasPrototype.vue'))
+/** The persisted server atlas loads only when opened; no browser world rules run here. */
+const WorldAtlasLive = defineAsyncComponent(() => import('@/components/town/atlas/WorldAtlasLive.vue'))
 const VIEWS = ['county', 'atlas'] as const
 
 /** Where each tier begins until the overview has said (the engine's ladder since v8). */
