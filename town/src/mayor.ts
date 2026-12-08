@@ -20,6 +20,8 @@ import { goalsOf, seasonAt } from "../inkline/src/game/schedule.ts"
 import type { Edit } from "../inkline/src/game/edits.ts"
 import type { Rules } from "../inkline/src/game/rules/config.ts"
 import { capacity, mealsOf, moreAdmin, taxOf } from "../inkline/src/game/rules/households.ts"
+import { infillPlots, infillRoad } from "./infill.ts"
+import { LEGACY_MAX_HOMES } from "./tiers.ts"
 
 // ── Reading the world ─────────────────────────────────────────────────────
 
@@ -247,8 +249,11 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
    * packs homes in beside the industry.
    */
   const homeSpots = (w: World, n: number, near?: Tile): Array<Point> => {
-    const spots: Array<Point> = []
-    for (let y = 0; y < GRID; y++) {
+    // An established city may use short service lanes and its remaining small plots. The
+    // founding plan is unchanged; no existing road, home, farm, park, rock or water is removed.
+    const infill = homesCap > LEGACY_MAX_HOMES && w.homes.length >= LEGACY_MAX_HOMES
+    const spots: Array<Point> = infill ? infillPlots(w) : []
+    for (let y = 0; !infill && y < GRID; y++) {
       for (let x = 0; x < GRID; x++) {
         if (useAt(w.grid, x, y) !== "empty" || lane(x, y)) continue
         if (DIRS.some((d) => isRoad(w.grid, x + d.x, y + d.y))) spots.push({ x, y })
@@ -256,7 +261,7 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
     }
     const industry = bot === "crowded" ? w.buildings.filter((b) => (kinds[b.kind].appeal?.value ?? 0) <= -2) : []
     const score = (c: Point) => {
-      const distance = Math.hypot(c.x - middle, c.y - middle)
+      const distance = Math.hypot(c.x - middle, c.y - middle) + (useAt(w.grid, c.x, c.y) === "tree" ? 8 : 0)
       if (near) return ringOf(near, c.x, c.y)
       if (bot === "crowded") return industry.length > 0 ? Math.min(...industry.map((b) => ringOf(b.tile, c.x, c.y))) + distance / 20 : distance
       if (!zoned()) return distance
@@ -562,7 +567,7 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
     if (build && short && batch > 0 && affordable(w, { coins: home.cost.coins * batch, materials: { planks: batch } })) {
       const spots = homeSpots(w, batch)
       if (spots.length > 0) return [...edits, { type: "homes", cells: spots }]
-      const road = roadToward(w, null)
+      const road = homesCap > LEGACY_MAX_HOMES && w.homes.length >= LEGACY_MAX_HOMES ? infillRoad(w) : roadToward(w, null)
       if (road.length > 0 && w.coins > road.length * ROAD_COST + 60) return [...edits, { type: "roads", cells: road }]
     }
     // An upgrade where it pays, once the coins and the store can bear it (the store is stocked for it meanwhile, see `wanted`).

@@ -60,6 +60,9 @@ func TestUpkeepMatchesEngine(t *testing.T) {
 		}
 		for _, want := range sample.Answers {
 			got := l.maintainDays(rows, want.Day)
+			if sample.CapacityFrom != nil {
+				got = l.maintainDaysFrom(rows, want.Day, *sample.CapacityFrom)
+			}
 			at := fmt.Sprintf("%s, day %d", sample.Name, want.Day)
 			require.Equal(t, want.Started, got.Started, at)
 			require.Equal(t, want.Fed, got.Fed, at)

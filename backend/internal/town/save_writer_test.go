@@ -19,11 +19,11 @@ func TestSaveWriterRequirementsFailClosed(t *testing.T) {
 	require.NoError(t, checkTownSaveWriter(nil))
 	require.Error(t, checkTownSaveWriter([]byte("not gzip")))
 	require.Error(t, checkTownSaveWriter(stockSave(t, `null`)))
-	require.ErrorIs(t, checkWriterHeader(json.RawMessage(`{"version":1,"minimumWriter":15}`)), ErrTownSaveReadOnly)
+	require.ErrorIs(t, checkWriterHeader(json.RawMessage(`{"version":1,"minimumWriter":16}`)), ErrTownSaveReadOnly)
 }
 
 func TestFutureSaveNeverStartsNodeOrReservesStock(t *testing.T) {
-	const text = `{"format":"inkline-town/save","version":12,"agCompatibility":{"version":1,"minimumWriter":15},"world":{"entities":[]}}`
+	const text = `{"format":"inkline-town/save","version":12,"agCompatibility":{"version":1,"minimumWriter":16},"world":{"entities":[]}}`
 	save := stockSave(t, text)
 	encoded := base64.StdEncoding.EncodeToString(save)
 	engine := &Engine{node: "this-node-must-not-start"}

@@ -58,7 +58,7 @@ export const tiers: ReadonlyArray<Tier> = [
   {
     index: 3, from: 15_000,
     settlement: { zh: "城市", en: "City" }, official: { zh: "市长", en: "Mayor" }, seat: { zh: "市委", en: "City committee" },
-    suffix: "市", hall: 2, rank: 3, homes: [160, 240], minutes: [85, 140]
+    suffix: "市", hall: 2, rank: 3, homes: [160, 240], minutes: [85, 192.5]
   }
 ]
 
@@ -81,10 +81,12 @@ export const progressFor = (points: number): number => {
 
 const lerp = ([a, b]: readonly [number, number], t: number) => a + (b - a) * t
 
-/** The most minutes of building any town is given (the land is full well before). */
-export const MAX_MINUTES = 180
-/** The most homes on large land the official will build. */
-export const MAX_HOMES = 240
+/** First capacity stage: enough earned work for the existing city's service lanes and infill. */
+export const MAX_MINUTES = 300
+/** A bounded first expansion on the original land; larger districts remain a separate stage. */
+export const MAX_HOMES = 320
+/** The released pre-expansion entitlement, used only for upkeep before adoption. */
+export const LEGACY_MAX_HOMES = 240
 
 /** Minutes of building lifetime points have earned; never less for more. */
 export const minutesFor = (points: number): number => {

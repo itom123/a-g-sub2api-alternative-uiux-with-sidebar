@@ -1,5 +1,6 @@
 import { developmentOf } from "./development.ts"
 import { requireSaveWriter, writerRequirement } from "./save-writer.ts"
+import { capacityAdoption } from "./capacity.ts"
 import { environmentRates, environmentSummary, settleEnvironment, type EnvironmentState } from "./environment.ts"
 import { constructionPlan, CONSTRUCTION_STEP_MINUTES, operationPlan, OPERATION_REAL_HOUR_MS, type OperationClock } from "./clocks.ts"
 
@@ -847,6 +848,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   delete previous.world
   const hasDay = input.day !== undefined && Number.isFinite(input.day)
   const day = hasDay ? Math.trunc(input.day!) : 0
+  const capacity = previous.agCapacity !== undefined || hasDay ? capacityAdoption(previous.agCapacity, day) : undefined
   const [ax, ay] = input.area ?? [0, 0]
   const weather = hasDay ? weatherOn(day, ax, ay) : null
   const priorCommitment = previous.agDevelopment?.commitment ?? 0
@@ -1054,6 +1056,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     save: fileOf(town, name, input.savedAt ?? 0, development, {
       ...previous,
       agCompatibility: writerRequirement(previous.agCompatibility),
+      ...(capacity ? { agCapacity: capacity } : {}),
       agConstruction: { ...previous.agConstruction, version: 1, pendingMinutes: construction.pending, lastFundMinute },
       agOperations: { ...previous.agOperations, ...operations.clock },
       ...(environment ? { agEnvironment: environment } : {})

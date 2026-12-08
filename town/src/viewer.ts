@@ -734,6 +734,9 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       const next = readSave(text)
       settledWorld = structuredClone(next.world) as unknown as WorldData
       const camera = stage.view()
+      // Controls and pointer gestures change the scene immediately; follow() runs next frame.
+      // A save arriving in between must preserve that view rather than refitting the town.
+      if (framed && !sameView(camera, framed)) moved = true
       waterHints(next)
       file = next
       updateWeatherRules()

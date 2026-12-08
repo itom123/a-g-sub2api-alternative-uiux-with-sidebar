@@ -155,8 +155,9 @@ type Upkeep struct {
 
 // LedgerSample is a made-up ledger (points by day) and the engine's own answers for it, day by day.
 type LedgerSample struct {
-	Name   string `json:"name"`
-	Ledger []struct {
+	CapacityFrom *int64 `json:"capacityFrom,omitempty"`
+	Name         string `json:"name"`
+	Ledger       []struct {
 		Day    int64   `json:"day"`
 		Points float64 `json:"points"`
 		Aid    float64 `json:"aid"`

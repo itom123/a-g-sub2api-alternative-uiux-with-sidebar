@@ -362,6 +362,7 @@ type state struct {
 	town     *TownRow
 	up       Upkept
 	activity Engagement
+	asOf     time.Time
 }
 
 func (s *Service) state(ctx context.Context, userID int64) (*state, error) {
@@ -381,7 +382,12 @@ func (s *Service) state(ctx context.Context, userID int64) (*state, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &state{town: t, up: s.ladder.Maintain(days, aid, spent, s.now()), activity: s.ladder.EngagementOf(days, s.now())}, nil
+	now := s.now()
+	capacityFrom, err := capacityFromSave(t.SaveGz, dayNumber(now))
+	if err != nil {
+		return nil, err
+	}
+	return &state{town: t, up: s.ladder.MaintainFrom(days, aid, spent, now, capacityFrom), activity: s.ladder.EngagementOf(days, now), asOf: now}, nil
 }
 
 // Huddles (碰头会, the official's council sessions): while a fed town shows "!" markers, an upgrade
@@ -520,7 +526,7 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 	if err := checkTownSaveWriter(t.SaveGz); err != nil {
 		return false, err
 	}
-	now := s.now()
+	now := st.asOf
 	deliveries, err := s.store.PendingDeliveries(ctx, userID, now)
 	if err != nil {
 		return false, err
@@ -544,7 +550,7 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 		Deliveries:    deliveries,
 		RepairMinutes: t.RepairMinutes,
 	}
-	today := s.today()
+	today := dayNumber(now)
 	area := s.area(t)
 	in.Day, in.Area = &today, &area
 	if t.WeatherDay.Valid {
