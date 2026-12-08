@@ -40,6 +40,7 @@ for (const theme of ['light', 'dark'] as const) for (const locale of ['zh', 'en'
   test(`${theme} ${locale} ${admin ? 'admin' : 'customer'} persisted world is readable and server scoped`, async ({ page }, info) => {
     const counts = await open(page, admin, theme, locale)
     const atlas = page.getByTestId('world-atlas-live')
+    await expect(atlas.locator('.ag-map-key .ag-seal[data-mine]')).toHaveCount(admin ? 0 : 1)
     await atlas.scrollIntoViewIfNeeded()
     expect(counts()).toEqual({ personalAtlasReads: admin ? 0 : 1, adminAtlasReads: admin ? 1 : 0, routes: 0 })
     const target = fixture.route.to

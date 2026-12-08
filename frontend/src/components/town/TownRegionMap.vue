@@ -134,7 +134,7 @@
       <span class="ag-map-ref">{{ gridRef(shown.x, shown.y, size) }}</span>
     </p>
     <figcaption class="ag-map-key">
-      <span><TownSeal name="你" :size="16" mine decorative />{{ t('town.region.keyMine') }}</span>
+      <span v-if="mine"><TownSeal name="你" :size="16" mine decorative />{{ t('town.region.keyMine') }}</span>
       <span><TownSeal name="邻" :size="16" decorative />{{ t(geographic ? 'town.atlas.liveNamedTowns' : 'town.region.keyNeighbours') }}</span>
       <span class="ag-map-key-symbols">
         <span v-for="tier in [0, 1, 2, 3]" :key="tier">

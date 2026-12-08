@@ -62,6 +62,7 @@ describe('persisted live world', () => {
     const reply = fixture(); reply.atlas!.towns.forEach(town => { town.mine = false }); api.atlas.mockResolvedValue(reply)
     const w = render(true); await flushPromises()
     expect(api.atlas.mock.calls[0]![0]).toBe(true)
+    expect(w.find('.ag-map-key .ag-seal[data-mine]').exists()).toBe(false)
     await w.get('[data-testid="live-atlas-destination"]').setValue('near'); await flushPromises()
     expect(api.route).not.toHaveBeenCalled()
     expect(w.find('[data-testid="live-atlas-route"]').exists()).toBe(false)
