@@ -2,10 +2,11 @@ import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type Scale, ty
 import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
 import { applyCompactAxes, remeasureCharts } from './chartCompactAxes'
 import { recoverChartSize } from './chartSizeRecovery'
-import { createGutterGroup, fitGutter, leaveGutter, type GutterGroup } from './chartGutters'
+import { createGutterGroup, fitGutter, fitValueLabels, leaveGutter, type GutterGroup } from './chartGutters'
 
 const dashes = [[], [6, 4], [2, 3], [10, 3, 2, 3], [10, 3, 2, 3, 2, 3], [14, 4], [4, 3, 4, 8], [1, 3]]
 const tooltipElements = new Map<Chart, HTMLDivElement>()
+const valueLabelFits = new WeakSet<(axis: Scale) => void>()
 
 /** DOM tooltips escape the canvas bounds and keep long labels readable. */
 function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipModel<'line'> }) {
@@ -119,6 +120,14 @@ export function applyChartTheme(chart: Chart) {
     // Narrow charts read fewer, shorter ticks (chartCompactAxes.ts).
     if (axis !== 'r' && scale.type !== 'radialLinear') applyCompactAxes(chart, scale as unknown as Record<string, unknown>, axis)
     if (scale.type !== 'radialLinear') {
+      if (axis === 'y') {
+        const own = scale.afterFit as ((axis: Scale) => void) | undefined
+        if (!own || !valueLabelFits.has(own)) {
+          const fit = (axis: Scale) => { own?.call(axis, axis); fitValueLabels(axis) }
+          valueLabelFits.add(fit)
+          Object.assign(scale, { afterFit: fit })
+        }
+      }
       const cartesian = scale as unknown as CartesianScaleOptions
       // No axis titles (owner, 5 December: "轴标题 ... taking too much space"): a rotated title costs the plot a
       // column at every width. The unit rides on the tick labels (¥, %, ms) or in the chart's heading and legend.

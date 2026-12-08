@@ -45,8 +45,7 @@ export function gutterWidth(group: GutterGroup, floor: number, _chartWidth: numb
  * An `afterFit` for a value axis in a group: records this chart's measured width and applies the group's.
  * Call it from the scale's `afterFit` (the axis width Chart.js computed is still on `axis.width`).
  */
-export function fitGutter(group: GutterGroup, axis: Scale, floor: number) {
-  const chart = axis.chart
+export function fullValueAxisWidth(axis: Scale): number {
   // Chart.js 4's fitted width is itself bounded by the space it was offered. Its label-size cache
   // retains the full measured text width, including the actual loaded/fallback font. Retain a
   // safe fitted-width fallback if a future Chart.js changes this internal cache accessor.
@@ -56,7 +55,19 @@ export function fitGutter(group: GutterGroup, axis: Scale, floor: number) {
   const grid = options?.grid
   const tickLength = grid?.drawTicks === false ? 0 : Number(grid?.tickLength ?? 8)
   const textNeed = Number(sizes?.widest?.width ?? 0) + Number(ticks?.padding ?? 3) * 2 + tickLength
-  const measured = Math.ceil(Math.max(Number.isFinite(axis.width) ? axis.width : 0, Number.isFinite(textNeed) ? textNeed : 0))
+  return Math.ceil(Math.max(Number.isFinite(axis.width) ? axis.width : 0, Number.isFinite(textNeed) ? textNeed : 0))
+}
+
+/** Standalone charts need the same protection as linked charts. */
+export function fitValueLabels(axis: Scale) {
+  const ticks = (axis.options as Scale['options'] & { ticks?: { display?: boolean } }).ticks
+  if (axis.options.display === false || ticks?.display === false) return
+  axis.width = fullValueAxisWidth(axis)
+}
+
+export function fitGutter(group: GutterGroup, axis: Scale, floor: number) {
+  const chart = axis.chart
+  const measured = fullValueAxisWidth(axis)
   group.need.set(chart, measured)
   const width = gutterWidth(group, floor, chart.width)
   axis.width = width

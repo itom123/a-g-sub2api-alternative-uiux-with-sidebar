@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Chart, Scale } from 'chart.js'
-import { createGutterGroup, fitGutter, gutterWidth, leaveGutter } from '../chartGutters'
+import { createGutterGroup, fitGutter, fitValueLabels, gutterWidth, leaveGutter } from '../chartGutters'
 
 const chart = (width = 800) => ({ width, canvas: { isConnected: true }, ctx: {}, update: vi.fn() }) as unknown as Chart & { update: ReturnType<typeof vi.fn> }
 const axis = (owner: Chart, measured: number) => ({ chart: owner, width: measured }) as unknown as Scale
@@ -41,5 +41,18 @@ describe('measured value-axis gutters', () => {
     })
     fitGutter(group, fitted, 56)
     expect(fitted.width).toBe(200)
+  })
+
+  it('protects standalone labels while leaving deliberately hidden ticks alone', () => {
+    const fitted = Object.assign(axis(chart(280), 100), {
+      options: { ticks: { padding: 6, display: true }, grid: { tickLength: 8 } },
+      _getLabelSizes: () => ({ widest: { width: 180 } }),
+    })
+    fitValueLabels(fitted)
+    expect(fitted.width).toBe(200)
+    fitted.width = 0
+    fitted.options.ticks.display = false
+    fitValueLabels(fitted)
+    expect(fitted.width).toBe(0)
   })
 })

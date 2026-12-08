@@ -64,6 +64,16 @@ test('narrow charts retain long signed decimal ticks after an enlarged fallback 
         scale.options.afterTickToLabelConversion = undefined
       }
     } })
+    const fixture = document.createElement('div')
+    fixture.dataset.testid = 'standalone-value-axis'
+    fixture.style.cssText = 'width:280px;max-width:100%;height:200px'
+    const canvas = document.createElement('canvas')
+    canvas.width = 280
+    canvas.height = 200
+    fixture.append(canvas)
+    document.getElementById('app')!.append(fixture)
+    // This chart deliberately has no linked-time host or component-specific gutter.
+    new Chart(canvas, { type: 'line', data: { labels: ['A', 'B'], datasets: [{ data: [1, 2] }] }, options: { responsive: false, animation: false } })
     for (const chart of Object.values(Chart.instances) as any[]) {
       for (const scale of Object.values(chart.scales) as any[]) {
         if (scale.axis !== 'y' || scale.options.display === false) continue
@@ -76,6 +86,7 @@ test('narrow charts retain long signed decimal ticks after an enlarged fallback 
   })
   await page.screenshot({ path: info.outputPath('axis-font-narrow.png'), fullPage: true })
   const changed = await expectReadable(page)
+  expect(changed.axes.some(axis => axis.chart === 'standalone-value-axis')).toBe(true)
   expect(changed.axes.some(axis => axis.need > 120)).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
