@@ -9,7 +9,10 @@ import { bringIntoClearBand, expectItemsReachable, expectOverlayInView, pressOut
 // 83px below a 480px screen, and the date picker opened at x = -15 on a tablet. All of them are now placed by
 // useFloatingPanel. This walks them across both roles, both languages, both themes, six widths and short heights,
 // with local sample data only (no login: prepare() seeds a fixture session).
-const WIDTHS = [320, 360, 390, 414, 768, 1024]
+// Each width still tests opening, both short-height resizes, item reachability and Escape/focus.
+// Keep the sweep in two independent cases: CI reached its last width without a geometry failure,
+// but cumulative browser/trace latency exhausted the 120s case budget.
+const WIDTH_GROUPS = [[320, 360, 390], [414, 768, 1024]] as const
 const heightsFor = (width: number) => [width >= 768 ? 1000 : 844, 640, 480]
 const COMBOS = [['dark', 'en'], ['light', 'zh'], ['light', 'en'], ['dark', 'zh']] as const
 
@@ -85,43 +88,45 @@ test.describe('floating menus stay on screen', () => {
 
   for (const control of CONTROLS) {
     for (const [theme, locale] of COMBOS) {
-      test(`${control.name} · ${theme} · ${locale}`, async ({ page }, info) => {
-        desktopOnly(info)
-        test.setTimeout(120_000)
-        await page.setViewportSize({ width: 390, height: 844 })
-        await prepare(page, theme, true, control.role, locale)
-        await seed(page)
-        await page.goto(control.path)
-        const trigger = page.getByTestId(control.trigger).first()
-        const panel = page.getByTestId(control.panel)
-        await expect(trigger).toBeVisible()
+      for (const widths of WIDTH_GROUPS) {
+        test(`${control.name} · ${theme} · ${locale} · ${widths.join('/')}`, async ({ page }, info) => {
+          desktopOnly(info)
+          test.setTimeout(120_000)
+          await page.setViewportSize({ width: 390, height: 844 })
+          await prepare(page, theme, true, control.role, locale)
+          await seed(page)
+          await page.goto(control.path)
+          const trigger = page.getByTestId(control.trigger).first()
+          const panel = page.getByTestId(control.panel)
+          await expect(trigger).toBeVisible()
 
-        for (const width of WIDTHS) {
-          const [tall, ...short] = heightsFor(width)
-          await page.setViewportSize({ width, height: tall! })
-          await trigger.scrollIntoViewIfNeeded()
-          await trigger.click()
-          await expect(panel).toBeVisible()
-          await settle(page)
-          const label = `${control.name} ${width}x${tall}`
-          const box = await expectOverlayInView(panel, label)
-          await expectItemsReachable(panel, label)
-          await record(page, `${label} ${theme} ${locale}`, box, { items: await panel.locator('button').count() })
-          // Still open while the screen gets shorter (a phone's keyboard, a rotated tablet): placed and capped again.
-          for (const height of short) {
-            await page.setViewportSize({ width, height })
+          for (const width of widths) {
+            const [tall, ...short] = heightsFor(width)
+            await page.setViewportSize({ width, height: tall! })
             await trigger.scrollIntoViewIfNeeded()
-            await settle(page)
+            await trigger.click()
             await expect(panel).toBeVisible()
-            const resized = await expectOverlayInView(panel, `${control.name} ${width}x${height} (resized while open)`)
-            await expectItemsReachable(panel, `${control.name} ${width}x${height} (resized while open)`)
-            await record(page, `${control.name} ${width}x${height} resized ${theme} ${locale}`, resized)
+            await settle(page)
+            const label = `${control.name} ${width}x${tall}`
+            const box = await expectOverlayInView(panel, label)
+            await expectItemsReachable(panel, label)
+            await record(page, `${label} ${theme} ${locale}`, box, { items: await panel.locator('button').count() })
+            // Still open while the screen gets shorter (a phone's keyboard, a rotated tablet): placed and capped again.
+            for (const height of short) {
+              await page.setViewportSize({ width, height })
+              await trigger.scrollIntoViewIfNeeded()
+              await settle(page)
+              await expect(panel).toBeVisible()
+              const resized = await expectOverlayInView(panel, `${control.name} ${width}x${height} (resized while open)`)
+              await expectItemsReachable(panel, `${control.name} ${width}x${height} (resized while open)`)
+              await record(page, `${control.name} ${width}x${height} resized ${theme} ${locale}`, resized)
+            }
+            await page.keyboard.press('Escape')
+            await expect(panel).toBeHidden()
+            await expect(trigger).toBeFocused()
           }
-          await page.keyboard.press('Escape')
-          await expect(panel).toBeHidden()
-          await expect(trigger).toBeFocused()
-        }
-      })
+        })
+      }
     }
   }
 
