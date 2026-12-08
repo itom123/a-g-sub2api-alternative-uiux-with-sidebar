@@ -147,12 +147,24 @@ decision.
   Two reference days reach Village; heavy use reaches materially larger settlements sooner.
 - Earned construction receives its own virtual materials. The resident-goal planner cannot suppress
   homes already earned; a final partial batch can complete the allocation.
+- Capacity stage 15 keeps the existing four tiers and home entitlement slope, continuing from
+  240 homes at 30,000 points to 320 at 45,000. City construction is 85 minutes at 15,000,
+  192.5 at 30,000 and 300 at 45,000 (then bounded). This is an initial capacity stage, not an
+  unlimited-world or new-terrain implementation. Existing land, roads, resources and home IDs
+  stay put. Beyond 240 homes, the official can use ordinary paid short service lanes and unused
+  plots, including clearing trees, instead of being trapped by the founding street grid.
 
 **Upkeep** (the engine's `town/src/upkeep.ts`, in points):
 
 - A town keeping S homes eats u·S^1.5 points a day, so twice the homes eat 2.8 times as much.
 - The legacy reference reward of about 19.86 points feeds a 200-home city for 10 days, and an 18-home town for a year.
 - Points fill the granary, which holds at most 120 days of the earned town's upkeep.
+- Saved `agCapacity: {version: 1, adoptedDay}` fixes the Shanghai adoption day. Earlier days
+  replay with the released 240-home ceiling; the expanded entitlement is maintained only from
+  adoption onward. First adoption never backdates expansion costs. Unknown fields survive;
+  malformed adoption headers fail closed. Existing maintenance losses retain their share at
+  adoption, so an abandoned city cannot revive solely from the larger entitlement. The per-home
+  feeding law stays unchanged.
 - Regular reference use keeps a developed town fed. A tiny visit once a month keeps about 48 homes;
   a bigger town shrinks to that.
 - A day the granary cannot pay costs homes. With nothing coming in:

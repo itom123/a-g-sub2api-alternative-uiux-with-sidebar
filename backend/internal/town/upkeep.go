@@ -181,6 +181,11 @@ func dayStart(day int64) time.Time {
 // spent, from their first day of use to now (the day under way is not closed: a fed town shows
 // today's regrowth at once; an unfed one loses homes when the day closes).
 func (l Ladder) Maintain(days []DayUse, aid []DayAid, spent []DaySpent, now time.Time) Upkept {
+	return l.MaintainFrom(days, aid, spent, now, math.MinInt64)
+}
+
+// MaintainFrom protects a saved town's historical upkeep; the larger capacity starts at adoption.
+func (l Ladder) MaintainFrom(days []DayUse, aid []DayAid, spent []DaySpent, now time.Time, capacityFrom int64) Upkept {
 	// A day's points come from its whole use, so rows for the same day are added up first.
 	uses := map[int64]DayUse{}
 	for _, d := range days {
@@ -210,7 +215,7 @@ func (l Ladder) Maintain(days []DayUse, aid []DayAid, spent []DaySpent, now time
 		r.spent += clean(sp.Points)
 		rows[n] = r
 	}
-	out := l.maintainDays(rows, dayNumber(now))
+	out := l.maintainDaysFrom(rows, dayNumber(now), capacityFrom)
 	if !out.Fed && out.Started {
 		out.RanOut = dayStart(out.ranOut)
 	}
@@ -219,6 +224,10 @@ func (l Ladder) Maintain(days []DayUse, aid []DayAid, spent []DaySpent, now time
 
 // maintainDays is Maintain on day numbers (the engine's `maintain`, line for line).
 func (l Ladder) maintainDays(rows map[int64]ledgerRow, today int64) upkeptDays {
+	return l.maintainDaysFrom(rows, today, math.MinInt64)
+}
+
+func (l Ladder) maintainDaysFrom(rows map[int64]ledgerRow, today, capacityFrom int64) upkeptDays {
 	u := l.Upkeep
 	aidTotal, lifetime := 0.0, 0.0
 	first, started := int64(0), false
@@ -246,6 +255,13 @@ func (l Ladder) maintainDays(rows map[int64]ledgerRow, today int64) upkeptDays {
 		r := rows[day]
 		sum += clean(r.points)
 		earned = l.HomesFor(sum)
+		if day < capacityFrom {
+			earned = math.Min(240, earned)
+		}
+		if day == capacityFrom && earned > 240 {
+			// Preserve the lost share once; adoption alone must not revive an abandoned city.
+			lost *= earned / 240
+		}
 		kept = math.Max(0, earned-lost)
 		upkeep := l.UpkeepFor(kept)
 		store := granary + clean(r.points) + clean(r.aid)

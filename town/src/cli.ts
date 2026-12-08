@@ -25,7 +25,7 @@ import {
 } from "./weather.ts"
 
 /** Points the Go service checks its own copy of the ladder against. */
-const SAMPLE_POINTS = [0, 1, 15, 150, 999.5, 1_499.99, 1_500, 4_000, 15_000, 99_999, 150_000, 2_000_000]
+const SAMPLE_POINTS = [0, 1, 15, 150, 999.5, 1_499.99, 1_500, 4_000, 15_000, 30_000, 31_135.547, 35_000, 45_000, 99_999, 150_000, 2_000_000]
 const SAMPLE_HOMES = [0, 0.4, 1, 6, 18, 30, 70, 120, 200, 240]
 const SAMPLE_INCOMES = [0, 0.1, 1, ACTIVE_DAY_POINTS / 30, TYPICAL_DAY_POINTS / 7, TYPICAL_DAY_POINTS]
 
@@ -47,8 +47,10 @@ const every = (from: number, to: number, by: number, p: number): Array<LedgerDay
   Array.from({ length: Math.floor((to - from) / by) + 1 }, (_, i) => ({ day: from + i * by, points: p }))
 
 /** Ledgers the Go service runs its own `maintain` over, against these answers. */
-const LEDGERS: ReadonlyArray<{ readonly name: string; readonly ledger: ReadonlyArray<LedgerDay>; readonly days: ReadonlyArray<number> }> = [
+const LEDGERS: ReadonlyArray<{ readonly name: string; readonly ledger: ReadonlyArray<LedgerDay>; readonly days: ReadonlyArray<number>; readonly capacityFrom?: number }> = [
   { name: "never used", ledger: [], days: [0] },
+  { name: "legacy heavy city adopts expanded capacity after inactivity", ledger: [{ day: 0, points: 45_000 }], capacityFrom: 150, days: [99, 149, 150, 151, 200, 500] },
+  { name: "legacy heavy city returns at capacity adoption", ledger: [{ day: 0, points: 45_000 }, { day: 150, points: 806 }], capacityFrom: 150, days: [149, 150, 151, 200, 500] },
   { name: "one typical day", ledger: [{ day: 0, points: TYPICAL_DAY_POINTS }], days: [0, 60, 120, 121, 125, 160, 250, 400] },
   { name: "free use, now and then", ledger: [{ day: 0, points: points(0, 800, 200) }, { day: 5, points: points(0, 800, 200) }, { day: 200, points: points(0, 800, 200) }], days: [3, 6, 150, 199, 200, 300] },
   { name: "light use every week", ledger: every(0, 364, 7, points(0.5, 200_000, 20_000)), days: [6, 70, 200, 364] },
@@ -74,7 +76,7 @@ const SAMPLE_AREAS: ReadonlyArray<readonly [number, number]> = [[0, 0], [1, 2], 
 const SAMPLE_CHANCES: ReadonlyArray<ReadonlyArray<number>> = [[1], [1, 2], [5, 4242, 1, 3], [3, 20_792, 4242], [7, -1, 2 ** 31, 2 ** 32 + 5], [2, 0, 0, 0]]
 
 /** Bumped whenever the same input could give a different town (the engine's rules or the official changed). */
-export const ENGINE_VERSION = "ag-town-14"
+export const ENGINE_VERSION = "ag-town-15"
 
 const readStdin = async (): Promise<string> => {
   const chunks: Array<Buffer> = []
@@ -148,7 +150,7 @@ const run = (request: Request): unknown => {
           { started: true, fed: false, rising: false, vitality: 0.39, kept: 7 },
           { started: true, fed: false, rising: false, vitality: 0.05, kept: 0.9 }
         ].map((u) => ({ ...u, condition: conditionFor(u) })),
-        ledgerSamples: LEDGERS.map(({ name, ledger, days }) => ({ name, ledger, answers: days.map((day) => ({ ...maintain(ledger, day), day })) })),
+        ledgerSamples: LEDGERS.map(({ name, ledger, days, capacityFrom }) => ({ name, ledger, ...(capacityFrom !== undefined ? { capacityFrom } : {}), answers: days.map((day) => ({ ...maintain(ledger, day, capacityFrom), day })) })),
         weather: {
           areaCells: AREA_CELLS, persist: PERSIST, memory: MEMORY, spellDays: SPELL_DAYS, droughtWetDays: DROUGHT_WET_DAYS,
           floodDownpours: FLOOD_DOWNPOURS, typhoonMonths: TYPHOON_MONTHS, skies: SKIES, climate: CLIMATE, disasters: DISASTERS

@@ -51,7 +51,7 @@ raises or preserves every daily reward; it does not rewrite or reset ledger rows
 | Hamlet | 0 | 8 to 36 | 4 to 18 |
 | Village | 150 | 36 to 84 | 18 to 45 |
 | Town | 1,500 | 84 to 160 | 45 to 85 |
-| City | 15,000 | 160 to 240 | 85 to 140+ (maximum 180) |
+| City | 15,000 | 160 to 320 (240 at 30,000; 320 at 45,000) | 85 to 300 (192.5 at 30,000) |
 
 Progress within a tier is linear. A reference day earns 86, ten times the use earns 806,
 one hundred times earns 8,006. Village takes two reference days; historical 75-day
@@ -59,8 +59,8 @@ calibration belongs to the previous rules. Earned construction has a separate vi
 allocation and bypasses the stock planner's resident goal. Infrastructure and building quality
 continue beyond the housing limit. Upkeep retains its previous coefficient.
 
-The current design is an original ASCII-styled rural settlement inspired by Stardew Valley,
-set in the owner's chosen era and combined with AG's terminal/glitch identity. Administrators
+The current design is an original cozy pixel rural settlement inspired by Stardew Valley,
+with Chinese 1960s/1970s construction and AG's terminal/glitch identity. Administrators
 have a separate read-only customer-town overview rather than a personal town. See
 [Hamlet Town renewal](HAMLET-TOWN-RENEWAL.md) and [API contract](USAGE-TOWN-API.md).
 

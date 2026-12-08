@@ -41363,7 +41363,7 @@ var DX = (e) => e.sky === "frost" || e.sky === "snow" ? {
 			let t = QX(e);
 			i = structuredClone(t.world);
 			let n = d.view();
-			WX(t), r = t, s(), O(t), c.selected !== null && ue(), f.reveal(), (k || !A()) && d.setView(n);
+			ee && !ne(n, ee) && (k = !0), WX(t), r = t, s(), O(t), c.selected !== null && ue(), f.reveal(), (k || !A()) && d.setView(n);
 		},
 		setSpeed: (e) => {
 			c.speed = Math.max(0, Math.min(4, Math.round(e)));

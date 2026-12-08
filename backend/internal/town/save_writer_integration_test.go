@@ -14,7 +14,7 @@ func TestFutureSaveRollbackLeavesTownAndTransferLedgerUntouched(t *testing.T) {
 	before, err := s.store.Town(ctx, 1)
 	require.NoError(t, err)
 	file := stockJSON(t, before.SaveGz)
-	file["agCompatibility"] = map[string]any{"version": 1, "minimumWriter": 15}
+	file["agCompatibility"] = map[string]any{"version": 1, "minimumWriter": saveWriterVersion + 1}
 	text, err := json.Marshal(file)
 	require.NoError(t, err)
 	compressed := stockSave(t, string(text))
