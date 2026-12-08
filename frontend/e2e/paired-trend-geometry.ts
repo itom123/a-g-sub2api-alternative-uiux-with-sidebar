@@ -26,7 +26,14 @@ export async function assertPairedGeometry(page: Page) {
     try {
       const [a, b] = await readPairedGeometry(page)
       if (!a || !b || a.right - a.left < 100 || b.right - b.left < 100 || a.height < 100 || b.height < 100 || a.buckets.length !== b.buckets.length) return false
+      // A resize updates the canvas and axes in separate callbacks. Wait for the whole native layout,
+      // including bucket/tick positions, rather than accepting temporarily matching old chart areas.
       return ['left', 'right', 'topInset', 'bottomInset', 'height'].every(key => Math.abs(a[key as keyof typeof a] as number - (b[key as keyof typeof b] as number)) <= 1)
+        && a.ticks.length === b.ticks.length
+        && a.ticks.every((tick, index) => tick.value === b.ticks[index].value)
+        && a.yTicks.length === b.yTicks.length
+        && a.yTicks.every((value, index) => Math.abs(value - b.yTicks[index]) <= 1)
+        && a.buckets.every((bucket, index) => bucket.label === b.buckets[index].label && Math.abs(bucket.x - b.buckets[index].x) <= 1)
     } catch { return false }
   }).toBe(true)
   const [a, b] = await readPairedGeometry(page)

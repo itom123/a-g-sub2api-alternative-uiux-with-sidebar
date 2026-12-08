@@ -82,6 +82,13 @@ for (const locale of ['en', 'zh'] as const) for (const theme of ['light', 'dark'
       await assertPairedGeometry(page)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
     }
+    // A queued observer can report a positive size from before the viewport/sidebar changed.
+    // Reproduce that delivery without changing the container: both plots must recover to its current size.
+    await comparison.locator('canvas').first().evaluate(canvas => {
+      const chart = (canvas as HTMLCanvasElement & { accountTrendChart?: any }).accountTrendChart
+      chart.resize(chart.width - 48, chart.height)
+    })
+    await assertPairedGeometry(page)
     trend = []
     await page.getByRole('button', { name: locale === 'zh' ? '刷新' : 'Refresh', exact: true }).last().click()
     await expect(comparison.locator('canvas')).toHaveCount(0)
