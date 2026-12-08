@@ -73,7 +73,7 @@ const SAMPLE_AREAS: ReadonlyArray<readonly [number, number]> = [[0, 0], [1, 2], 
 const SAMPLE_CHANCES: ReadonlyArray<ReadonlyArray<number>> = [[1], [1, 2], [5, 4242, 1, 3], [3, 20_792, 4242], [7, -1, 2 ** 31, 2 ** 32 + 5], [2, 0, 0, 0]]
 
 /** Bumped whenever the same input could give a different town (the engine's rules or the official changed). */
-export const ENGINE_VERSION = "ag-town-12"
+export const ENGINE_VERSION = "ag-town-13"
 
 const readStdin = async (): Promise<string> => {
   const chunks: Array<Buffer> = []

@@ -11,6 +11,7 @@
  */
 import { CONDITION_MAX, goodIds, home, kinds, RISK_MAX, type GoodId, type KindId, type Need, type ServiceId, type Tier } from "../inkline/src/game/content/index.ts"
 import { statuses, type Status } from "../inkline/src/game/schema.ts"
+import type { EnvironmentState, MineReason } from "./environment.ts"
 
 export type Sector = 1 | 2 | 3
 
@@ -44,6 +45,7 @@ export interface SiteRead {
 }
 
 export interface BuildingInspection extends Keeping {
+  readonly environment?: { readonly day: number; readonly water: number; readonly rate: number; readonly reason: MineReason; readonly pumpLevel: number; readonly powered: boolean; readonly tools: boolean; readonly pumping: boolean }
   readonly type: "building"
   readonly id: number
   readonly kind: KindId
@@ -123,6 +125,7 @@ export interface TownLedger {
 
 /** A world as the engine saves it: `save.world`, or the viewer's `runtime.snapshot()`. */
 export interface WorldData {
+  readonly environment?: Pick<EnvironmentState, "throughDay" | "sites">
   readonly entities: ReadonlyArray<{ readonly id: number; readonly components: Readonly<Record<string, unknown>> }>
   readonly resources: Readonly<Record<string, unknown>>
 }
@@ -168,6 +171,7 @@ export const inspect = (world: WorldData, id: number): Inspection | null => {
     const recipe = c["Town/Recipe"] as { input: GoodId | null; inputs: number; output: GoodId; batch: number; period: number; progress: number; made: number } | undefined
     const inventory = c["Town/Inventory"] as { stock: Record<GoodId, number>; cap: number } | undefined
     const status = c["Town/Status"] as Status | undefined
+    const environment = world.environment?.sites.find(s => s.entity === id)
     return {
       type: "building",
       id,
@@ -185,6 +189,8 @@ export const inspect = (world: WorldData, id: number): Inspection | null => {
       cap: inventory?.cap ?? null,
       carriers: (c["Town/Carriers"] as { count?: number } | undefined)?.count ?? 0,
       site: siteOf(c),
+      ...(environment ? { environment: { day: world.environment!.throughDay, water: share(environment.water, environment.capacity), rate: environment.rate,
+        reason: environment.reason, pumpLevel: environment.pumpLevel, powered: environment.powered, tools: environment.tools, pumping: environment.pumping } } : {}),
       ...keeping(c)
     }
   }

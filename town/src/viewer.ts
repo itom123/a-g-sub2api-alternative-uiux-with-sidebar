@@ -431,6 +431,7 @@ export interface TownViewer {
 }
 
 interface SaveFile {
+  readonly agEnvironment?: import("./environment.ts").EnvironmentState
   readonly agDevelopment?: { readonly points: number; readonly waterworks: number; readonly power: number; readonly industry: number; readonly protection: number; readonly commitment?: number }
   readonly format: string
   readonly version: number
@@ -559,6 +560,11 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     interaction.founding = false
     // The policy line's works on open land, for this save's development.
     plan = planLand(next)
+    siteLooks.clear()
+    for (const s of next.agEnvironment?.sites ?? []) siteLooks.set(s.entity, {
+      state: s.stopped ? "stopped" : "working", water: s.water / s.capacity,
+      wet: s.wet, snow: s.snow, pumping: s.pumping
+    })
     drawWorks()
   }
   type View = ReturnType<typeof stage.view>
@@ -631,7 +637,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   sky.set(options.weather ?? null)
 
   /** Quantities come from the server save; local walkers, weather and production are animation. */
-  const world = (): WorldData => settledWorld
+  const world = (): WorldData => ({ ...settledWorld, ...(file.agEnvironment ? { environment: file.agEnvironment } : {}) })
   /** The pick the page was last told of, and when it was last read again. */
   let told: number | null = null
   let readAt = 0
@@ -732,6 +738,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       file = next
       updateWeatherRules()
       show(next)
+      if (interaction.selected !== null) tell()
       glitch.reveal()
       // Not moved by the visitor: the newer town (grown or shrunk) is framed afresh; else their view stays.
       if (moved || !overview()) stage.setView(camera)

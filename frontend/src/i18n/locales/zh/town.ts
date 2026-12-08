@@ -183,6 +183,12 @@ export default {
   // Reading the town (owner, 7 December: "显示各种属性食物等参数"): a tap on a building or home in the viewer, and the whole
   // town's figures, in the period's own words (出工, 口粮, 干劲), never the game engine's.
   inspect: {
+    environment: {
+      water: '水仓占用', drainage: '矿区排水', capacity: '当前作业能力 {pct}%',
+      pumps: '排水设备 {level} 级', noPumps: '尚无排水设备', powered: '供电保障可用', noPower: '排水待供电',
+      pumping: '正在抽排', standby: '设备待命',
+      reasons: { clear: '采区正常', waterlogged: '积水限产', flooded: '积水停工', recovering: '抽排恢复中', noPower: '排水供电不足', noTools: '排水待机修工具', unconnected: '采区道路未通', noDrainage: '依靠自然渗排' }
+    },
     label: '查看所选',
     hint: '点按建筑或住宅，查看它的情况',
     close: '收起',

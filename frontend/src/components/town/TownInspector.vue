@@ -19,6 +19,21 @@
 
     <template v-if="building">
       <dl class="ag-town-inspector-rows">
+        <div v-if="building.environment" data-row="mine-water">
+          <dt>{{ t('town.inspect.environment.water') }}</dt>
+          <dd>
+            <span>{{ t(`town.inspect.environment.reasons.${building.environment.reason}`) }} · <b>{{ pct(building.environment.water) }}%</b></span>
+            <OpsMeter size="sm" :value="pct(building.environment.water)" :tone="building.environment.rate === 0 ? 'crit' : building.environment.water >= .2 ? 'warn' : undefined" :label="t('town.inspect.environment.water')" :value-text="`${pct(building.environment.water)}%`" />
+            <span class="ag-town-inspector-aside">{{ t('town.inspect.environment.capacity', { pct: pct(building.environment.rate) }) }}</span>
+          </dd>
+        </div>
+        <div v-if="building.environment" data-row="mine-drainage">
+          <dt>{{ t('town.inspect.environment.drainage') }}</dt>
+          <dd>
+            {{ building.environment.pumpLevel ? t('town.inspect.environment.pumps', { level: building.environment.pumpLevel }) : t('town.inspect.environment.noPumps') }}
+            <span class="ag-town-inspector-aside">{{ building.environment.powered ? t('town.inspect.environment.powered') : t('town.inspect.environment.noPower') }} · {{ building.environment.pumping ? t('town.inspect.environment.pumping') : t('town.inspect.environment.standby') }}</span>
+          </dd>
+        </div>
         <div v-if="building.staff && building.staff.needed > 0" data-row="staff">
           <dt>{{ t('town.inspect.staff') }}</dt>
           <dd>
