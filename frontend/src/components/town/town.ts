@@ -337,7 +337,12 @@ const LABEL_GAP = 3
 /** Before the board is measured (and in tests): a typical board width. */
 const LABEL_BOARD = 480
 
-export function labelWidth(text: string): number {
+export interface LabelMetrics { width: number; height: number }
+export type MeasureLabel = (text: string) => LabelMetrics | null
+
+export function labelWidth(text: string, measure?: MeasureLabel): number {
+  const actual = measure?.(text)
+  if (actual) return actual.width
   let width = 0
   for (const ch of text) width += /[⺀-鿿豈-﫿＀-￯]/.test(ch) ? LABEL_FONT : LABEL_FONT * 0.62
   return width + LABEL_PAD * 2
@@ -392,8 +397,11 @@ export function spreadTowns<T extends SealSpot>(seals: T[], size: number, gap: n
 
 /** Places names on a square board `boardWidth` pixels wide showing `size` cells: the customer's own first, then
  * the others nearest to it. Each takes the first side (below, above, right, left) that stays on the board and
- * covers no other seal or name. The customer's own name always shows; any other with no room is left out. */
-export function placeLabels(requests: LabelRequest[], seals: SealSpot[], size: number, boardWidth: number): PlacedLabel[] {
+ * covers no other seal, mark or name; at the board's edge a name may slide along the edge to stay whole (above and
+ * below sideways, right and left up or down). The customer's own name always shows: with no clear side, it takes the
+ * side that covers least. Any other name with no room is left out. A seal spot whose id is `<town id>:<mark>` (a
+ * town's signal) is avoided by every name, the town's own included. */
+export function placeLabels(requests: LabelRequest[], seals: SealSpot[], size: number, boardWidth: number, measure?: MeasureLabel): PlacedLabel[] {
   const width = boardWidth > 0 ? boardWidth : LABEL_BOARD
   const cell = width / Math.max(1, size)
   const sealBoxes = seals.map((seal) => ({ id: seal.id, box: { x: (seal.cx - seal.seal / 2) * cell, y: (seal.cy - seal.seal / 2) * cell, w: seal.seal * cell, h: seal.seal * cell } }))
@@ -404,21 +412,25 @@ export function placeLabels(requests: LabelRequest[], seals: SealSpot[], size: n
   const taken: Box[] = []
   const placed: PlacedLabel[] = []
   for (const label of order) {
-    const w = labelWidth(label.text)
-    const h = LABEL_LINE
+    const w = labelWidth(label.text, measure)
+    const h = measure?.(label.text)?.height ?? LABEL_LINE
     const x = label.cx * cell
     const y = label.cy * cell
     const half = (label.seal * cell) / 2
-    const sides: Array<{ place: LabelPlace; box: Box; at: [number, number] }> = [
+    const sides: LabelSpot[] = [
       { place: 'below', box: { x: x - w / 2, y: y + half + LABEL_GAP, w, h }, at: [x, y + half + LABEL_GAP] },
       { place: 'above', box: { x: x - w / 2, y: y - half - LABEL_GAP - h, w, h }, at: [x, y - half - LABEL_GAP] },
       { place: 'right', box: { x: x + half + LABEL_GAP, y: y - h / 2, w, h }, at: [x + half + LABEL_GAP, y] },
       { place: 'left', box: { x: x - half - LABEL_GAP - w, y: y - h / 2, w, h }, at: [x - half - LABEL_GAP, y] },
     ]
-    const clear = (box: Box) => !taken.some((other) => overlaps(box, other)) && !sealBoxes.some((seal) => seal.id !== label.id && overlaps(box, seal.box))
-    let side = sides.find((candidate) => inside(candidate.box) && clear(candidate.box))
+    const slid = sides.map((side) => slideInside(side, width)).filter((side, index) => side.box.x !== sides[index]!.box.x || side.box.y !== sides[index]!.box.y)
+    const candidates = [...sides, ...slid]
+    const others = sealBoxes.filter((seal) => seal.id !== label.id).map((seal) => seal.box)
+    const clear = (box: Box) => !taken.some((other) => overlaps(box, other)) && !others.some((other) => overlaps(box, other))
+    let side = candidates.find((candidate) => inside(candidate.box) && clear(candidate.box))
     if (!side && label.mine) {
-      side = sides.find((candidate) => inside(candidate.box))
+      const covered = (box: Box) => [...taken, ...others].reduce((sum, other) => sum + overlapArea(box, other), 0)
+      side = candidates.filter((candidate) => inside(candidate.box)).reduce<LabelSpot | undefined>((best, candidate) => (!best || covered(candidate.box) < covered(best.box) ? candidate : best), undefined)
       if (!side) {
         const bx = Math.min(Math.max(x - w / 2, 0), width - w)
         const by = Math.min(Math.max(y + half + LABEL_GAP, 0), width - h)
@@ -431,6 +443,34 @@ export function placeLabels(requests: LabelRequest[], seals: SealSpot[], size: n
   }
   return placed
 }
+
+interface LabelSpot { place: LabelPlace; box: Box; at: [number, number] }
+const overlapArea = (a: Box, b: Box) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y))
+/** A name pushed back onto the board along the edge it crossed: still beside its mark, now whole. */
+function slideInside(side: LabelSpot, width: number): LabelSpot {
+  const { box } = side
+  if (side.place === 'below' || side.place === 'above') {
+    const x = Math.min(Math.max(box.x, 0), Math.max(0, width - box.w))
+    return { ...side, box: { ...box, x }, at: [x + box.w / 2, side.at[1]] }
+  }
+  const y = Math.min(Math.max(box.y, 0), Math.max(0, width - box.h))
+  return { ...side, box: { ...box, y }, at: [side.at[0], y + box.h / 2] }
+}
+
+/** Boxes a name or mark would take on the board, in board pixels, from its anchor and side (as `.ag-region-label`
+ * hangs it), so marks placed later can keep clear of it. */
+export function labelBox(label: Pick<PlacedLabel, 'text' | 'place' | 'left' | 'top'>, boardWidth: number, measure?: MeasureLabel): Box {
+  const w = labelWidth(label.text, measure)
+  const h = measure?.(label.text)?.height ?? LABEL_LINE
+  const x = (label.left / 100) * boardWidth
+  const y = (label.top / 100) * boardWidth
+  if (label.place === 'below') return { x: x - w / 2, y, w, h }
+  if (label.place === 'above') return { x: x - w / 2, y: y - h, w, h }
+  if (label.place === 'right') return { x, y: y - h / 2, w, h }
+  return { x: x - w, y: y - h / 2, w, h }
+}
+export { overlaps as boxesOverlap }
+export type { Box as LabelBox }
 
 /** The camera as the stage's controls show it. Zoom is a factor: 1 is the viewer's own scale. */
 export interface TownCamera {

@@ -1,0 +1,101 @@
+/**
+ * The proposed world-atlas contract (docs/fork/HAMLET-WORLD-ATLAS.md). Nothing here is served yet: the server owns the
+ * world when it ships (seed, terrain, deposits, routes, travel times, policies), and the page only draws what it is
+ * sent. Until then the administrator's oversight page previews it from a deterministic PROTOTYPE generator
+ * (atlasPrototype.ts), labelled as such on every layer. These types are the shape the server is asked to send.
+ */
+
+/** Where a layer's facts come from: the live server, authored world content, or the prototype generator. */
+export type Provenance = 'live' | 'authored' | 'prototype'
+
+/** Terrain classes, one per cell. `legacy` marks the original county's ground, kept buildable around every old town. */
+export type Terrain = 'sea' | 'lake' | 'plain' | 'farmland' | 'forest' | 'hills' | 'mountain' | 'rock' | 'desert' | 'marsh'
+export const TERRAINS: Terrain[] = ['sea', 'lake', 'plain', 'farmland', 'forest', 'hills', 'mountain', 'rock', 'desert', 'marsh']
+
+export type ResourceKind = 'grain' | 'timber' | 'stone' | 'clay' | 'iron' | 'coal' | 'salt' | 'fish'
+export const RESOURCES: ResourceKind[] = ['grain', 'timber', 'stone', 'clay', 'iron', 'coal', 'salt', 'fish']
+
+/** A deposit's size as a town may know it: a band, never the server's exact quantity. */
+export type QuantityBand = 'trace' | 'small' | 'medium' | 'large' | 'rich'
+export const BANDS: QuantityBand[] = ['trace', 'small', 'medium', 'large', 'rich']
+
+/**
+ * What a town knows of a deposit:
+ *   surveyed  its own exploration found it: kind, cell and band (and how fast it is being worked);
+ *   traded    a completed trade revealed that a counterpart works this kind: kind, an area and a band ±1, no cell;
+ *   rumoured  a neighbour's dealings hint at it: kind and area only;
+ *   unknown   not sent at all (the page draws nothing; hidden deposits are never in a customer's payload).
+ */
+export type Knowledge = 'surveyed' | 'traded' | 'rumoured'
+
+export interface AtlasDeposit {
+  id: string
+  kind: ResourceKind
+  knowledge: Knowledge
+  /** The cell, for surveyed deposits only. */
+  at?: [number, number]
+  /** For traded and rumoured knowledge: the centre and radius (cells) of the area it lies in. */
+  area?: { at: [number, number]; radius: number }
+  /** Surveyed: the band; traded: the band ±1 as [low, high]. */
+  band?: QuantityBand | [QuantityBand, QuantityBand]
+  /** Surveyed and worked: the share already taken (0–1) and whether it recovers (timber, fish) or runs out (ore). */
+  worked?: number
+  renews?: boolean
+}
+
+export interface AtlasTown {
+  id: string
+  name: string
+  tier: number
+  /** The town's cell in world coordinates. An original county town keeps its county cell plus the county's origin. */
+  at: [number, number]
+  county: string
+  mine?: boolean
+}
+
+export interface AtlasCounty {
+  id: string
+  name: string
+  origin: [number, number]
+  size: number
+  /** The original county (legacy core): its towns, ids and cells never move, and its ground stays buildable. */
+  legacy: boolean
+}
+
+/** A modelled journey: the cells it crosses and its time under the given weather, as the server would compute it. */
+export interface AtlasRoute {
+  from: string
+  to: string
+  cells: Array<[number, number]>
+  /** Hours of travel under `weather`; null when no way is open. */
+  hours: number | null
+  weather: AtlasWeather
+  /** The rules that produced the time (so a cached ETA can be told from a stale one). */
+  model: string
+}
+
+export type AtlasWeather = 'clear' | 'rain' | 'downpour' | 'snow'
+
+export interface WorldAtlas {
+  provenance: Provenance
+  /** Generator and rules versions; the seed itself never leaves the server. */
+  generator: { id: string; version: number }
+  size: number
+  /** Cells are the map's own unit: they are never presented as kilometres. */
+  unit: 'cell'
+  /** Terrain, row by row (size × size). */
+  terrain: Terrain[]
+  /** Elevation 0–1 per cell (hachures and hill shading). */
+  elevation: number[]
+  rivers: Array<Array<[number, number]>>
+  counties: AtlasCounty[]
+  towns: AtlasTown[]
+  deposits: AtlasDeposit[]
+}
+
+/** The optional policy (方针) a customer may set; the official decides whatever is left to it. */
+export interface AtlasPolicy {
+  explore: 'auto' | 'none' | 'near' | 'far'
+  trade: 'auto' | 'self' | 'neighbours' | 'outward'
+  reserve: 'auto' | 'lean' | 'normal' | 'deep'
+}

@@ -137,10 +137,16 @@ describe('chart theme', () => {
     const left = make({ x: {}, y: {} })
     const both = make({ x: {}, y: {}, y1: { position: 'right' } })
     for (const chart of [left, both]) { plugin.beforeUpdate?.(chart, { mode: 'default', cancelable: true }, {}); plugin.afterInit?.(chart, {}, {}) }
-    const fit = (chart: Chart, id: string) => { const axis = { width: 0 }; (chart.config.options?.scales?.[id] as { afterFit: (a: { width: number }) => void }).afterFit(axis); return axis.width }
+    // The gutter is the widest label the group measured, never less than the host's floor (owner, 7 December 2026:
+    // `200.00M` was cut by a fixed 56px gutter).
+    const fit = (chart: Chart, id: string, measured = 0) => { const axis = { width: measured, chart }; (chart.config.options?.scales?.[id] as { afterFit: (a: { width: number }) => void }).afterFit(axis); return axis.width }
     expect(fit(left, 'y')).toBe(64)
     expect(fit(both, 'y')).toBe(64)
     expect(fit(both, 'y1')).toBe(48)
+    // One chart's wider labels widen the whole group, so a bucket stays at one x in every chart.
+    expect(fit(left, 'y', 71)).toBe(71)
+    expect(fit(both, 'y', 40)).toBe(71)
+    expect(fit(left, 'y', 50)).toBe(64)
     // A chart without a right axis pads its right side by the same gutter, so both plots end at one x.
     expect(left.config.options?.layout?.padding).toMatchObject({ left: 0, right: 48 })
     expect(both.config.options?.layout?.padding).toMatchObject({ left: 0, right: 0 })

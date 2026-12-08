@@ -1,10 +1,12 @@
-import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type TooltipModel } from 'chart.js'
+import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type Scale, type TooltipModel } from 'chart.js'
 import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
 import { applyCompactAxes, remeasureCharts } from './chartCompactAxes'
 import { recoverChartSize } from './chartSizeRecovery'
+import { createGutterGroup, fitGutter, fitValueLabels, leaveGutter, type GutterGroup } from './chartGutters'
 
 const dashes = [[], [6, 4], [2, 3], [10, 3, 2, 3], [10, 3, 2, 3, 2, 3], [14, 4], [4, 3, 4, 8], [1, 3]]
 const tooltipElements = new Map<Chart, HTMLDivElement>()
+const valueLabelFits = new WeakSet<(axis: Scale) => void>()
 
 /** DOM tooltips escape the canvas bounds and keep long labels readable. */
 function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipModel<'line'> }) {
@@ -118,6 +120,14 @@ export function applyChartTheme(chart: Chart) {
     // Narrow charts read fewer, shorter ticks (chartCompactAxes.ts).
     if (axis !== 'r' && scale.type !== 'radialLinear') applyCompactAxes(chart, scale as unknown as Record<string, unknown>, axis)
     if (scale.type !== 'radialLinear') {
+      if (axis === 'y') {
+        const own = scale.afterFit as ((axis: Scale) => void) | undefined
+        if (!own || !valueLabelFits.has(own)) {
+          const fit = (axis: Scale) => { own?.call(axis, axis); fitValueLabels(axis) }
+          valueLabelFits.add(fit)
+          Object.assign(scale, { afterFit: fit })
+        }
+      }
       const cartesian = scale as unknown as CartesianScaleOptions
       // No axis titles (owner, 5 December: "轴标题 ... taking too much space"): a rotated title costs the plot a
       // column at every width. The unit rides on the tick labels (¥, %, ms) or in the chart's heading and legend.
@@ -129,6 +139,9 @@ export function applyChartTheme(chart: Chart) {
     const legend = plugins.legend ||= {}
     legend.labels = { ...legend.labels, color: ink, font: { family, size: 12 }, boxWidth: 20, boxHeight: 8 }
     if (type === 'line') Object.assign(legend.labels, { usePointStyle: true, pointStyle: 'line', pointStyleWidth: 64 })
+    // No key is drawn on a canvas (owner, 7 December 2026: every diagram keeps the admin dashboard's separate array of
+    // keys and values): a chart's key is components/charts/ChartKey.vue beside, above or below it, or its own table.
+    legend.display = false
   }
   {
     plugins.tooltip = { ...plugins.tooltip, enabled: false, external: externalTooltip, backgroundColor: ink, titleColor: paper, bodyColor: paper,
@@ -203,9 +216,17 @@ const monochrome: Plugin = {
  * Linked time charts (owner, 5 December: charts that share a time axis read vertically, cross-referencing each
  * other). Charts inside one `[data-ag-time-group]` element get the same axis gutters, so a bucket sits at the same x
  * in every chart of the column, and hovering one chart marks that bucket in all of them: a dashed line, and the
- * points at that bucket lit. The gutters come from `data-ag-time-gutter` (left) and `data-ag-time-gutter-right`.
+ * points at that bucket lit. `data-ag-time-gutter` (left) and `data-ag-time-gutter-right` are each gutter's floor; the
+ * gutter itself is the widest tick label any chart of the group measured (utils/chartGutters.ts), so a figure such as
+ * `200.00M` is never cut at the canvas edge (owner, 7 December).
  */
 interface TimeGroup { charts: Set<Chart>; label: string | null }
+const timeGutters = new Map<string, { left: GutterGroup; right: GutterGroup }>()
+function gutterGroups(name: string) {
+  let groups = timeGutters.get(name)
+  if (!groups) timeGutters.set(name, (groups = { left: createGutterGroup(), right: createGutterGroup() }))
+  return groups
+}
 const timeGroups = new Map<string, TimeGroup>()
 const timeGroupListeners = new Map<string, Set<(label: string | null) => void>>()
 // Only charts along a time axis join a group; a doughnut in the same section is left alone.
@@ -237,13 +258,14 @@ const timeLink: Plugin = {
     if (!host) return
     const left = Number(host.dataset.agTimeGutter || 56)
     const right = Number(host.dataset.agTimeGutterRight || 0)
+    const groups = gutterGroups(host.dataset.agTimeGroup || '')
     const options = chart.config.options ||= {}
     let hasRight = false
     for (const [id, scale] of Object.entries(options.scales || {})) {
       if (!scale || axisOf(id, scale as { axis?: string; position?: unknown }) !== 'y' || (scale as { display?: unknown }).display === false) continue
       const onRight = (scale as { position?: unknown }).position === 'right'
       hasRight ||= onRight
-      Object.assign(scale, { afterFit: (axis: { width: number }) => { axis.width = onRight ? right : left } })
+      Object.assign(scale, { afterFit: (axis: Scale) => fitGutter(onRight ? groups.right : groups.left, axis, onRight ? right : left) })
     }
     const layout = (options.layout ||= {}) as { padding?: unknown }
     const padding = typeof layout.padding === 'object' && layout.padding ? layout.padding as Record<string, number> : { top: Number(layout.padding) || 0, bottom: Number(layout.padding) || 0 }
@@ -287,6 +309,11 @@ const timeLink: Plugin = {
       if (!group.charts.delete(chart)) continue
       if (!group.charts.size) timeGroups.delete(name)
     }
+    for (const [name, groups] of timeGutters) {
+      leaveGutter(groups.left, chart)
+      leaveGutter(groups.right, chart)
+      if (!groups.left.need.size && !groups.right.need.size) timeGutters.delete(name)
+    }
   },
 }
 
@@ -317,6 +344,7 @@ export function installChartTheme() {
   const remeasure = () => remeasureCharts(Object.values(Chart.instances))
   void document.fonts?.ready.then(remeasure)
   document.fonts?.addEventListener?.('loadingdone', remeasure)
+  document.fonts?.addEventListener?.('loadingerror', remeasure)
   // Existing charts must redraw when the sidebar or public header changes theme.
   new MutationObserver(() => {
     for (const chart of Object.values(Chart.instances)) chart.update('none')

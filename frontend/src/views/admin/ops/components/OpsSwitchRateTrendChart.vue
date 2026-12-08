@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Chart as ChartJS,
@@ -19,6 +19,7 @@ import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import { meanOf, useChartKey, useKeyFocus } from '@/components/charts/chartKey'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
 
@@ -41,6 +42,17 @@ const colors = computed(() => ({
 }))
 
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
+// One series takes no key: its heading says what it is, and carries the range's mean or the hovered time's value.
+const key = useChartKey({ followHover: true })
+const figureRoot = ref<HTMLElement | null>(null)
+const keyFocus = useKeyFocus(figureRoot, () => (chartData.value?.labels ?? []) as string[], key)
+const figure = computed(() => {
+  const data = chartData.value
+  if (!data) return ''
+  const value = meanOf(data.datasets[0]!.data as number[], keyFocus.value)
+  const when = keyFocus.value === null ? t('chartKey.average') : String(data.labels[keyFocus.value] ?? '')
+  return value === null ? '' : `${when} ${value.toFixed(3)}`
+})
 
 const chartData = computed(() => {
   if (!props.points.length || totalRequests.value <= 0) return null
@@ -79,11 +91,8 @@ const options = computed(() => {
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 10 } }
-      },
+      // The key sits outside the canvas (ChartKey), or in the heading for one series.
+      legend: { display: false },
       tooltip: {
         backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
         titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
@@ -136,10 +145,11 @@ const options = computed(() => {
         {{ t('admin.ops.switchRateTrend') }}
         <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.switchRateTrend')" />
       </h3>
+      <span ref="figureRoot" class="ag-chart-figure" data-testid="switch-rate-figure">{{ figure }}</span>
     </div>
 
     <div class="min-h-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
+      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" :plugins="[key.plugin]" />
       <div v-else class="flex h-full items-center justify-center">
         <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
         <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />

@@ -15,15 +15,6 @@
         </p>
       </div>
       <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto">
-        <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-red-500"></span>{{ t('channelMonitorV2.chart.errorLegend') }}
-        </span>
-        <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>{{ t('channelMonitorV2.chart.cacheLegend') }}
-        </span>
-        <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-sky-500"></span>{{ t('channelMonitorV2.chart.ttftLegend') }}
-        </span>
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
         <button
           type="button"
@@ -39,14 +30,18 @@
       <div v-if="loading" class="flex h-[280px] items-center justify-center sm:h-[300px]">
         <div class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
       </div>
-      <div
-        v-else-if="chartData"
-        ref="chartRef"
-        class="h-[280px] sm:h-[300px]"
-        @wheel="onChartWheel"
-      >
-        <Line :data="chartData" :options="chartOptions" />
-      </div>
+      <template v-else-if="chartData">
+        <!-- One key (ChartKey, §26) for the error and cache rates and first-token time: the range's average or the hovered
+             time's, in each line's drawn ink and dash. It replaces the coloured dots and the canvas legend (two keys). -->
+        <ChartKey ref="keyRoot" class="ag-monitor-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" />
+        <div
+          ref="chartRef"
+          class="h-[280px] sm:h-[300px]"
+          @wheel="onChartWheel"
+        >
+          <Line :data="chartData" :options="chartOptions" :plugins="[key.plugin]" />
+        </div>
+      </template>
       <div v-else class="flex h-[280px] items-center justify-center sm:h-[300px]">
         <EmptyState shape="plot" :title="t('channelMonitorV2.chart.emptyTitle')"
           :description="t('channelMonitorV2.empty.description')"
@@ -73,6 +68,8 @@ import {
 import { Line } from 'vue-chartjs'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Icon from '@/components/icons/Icon.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 import type { MonitorCoverage, MonitorMetric, MonitorHealth } from '@/api/channelMonitorV2'
 import { hasMonitorObservation, formatMonitorMs, formatMonitorPercent } from '@/features/channel-monitor-v2/monitorFormat'
 import {
@@ -203,6 +200,17 @@ function smoothTrend(values: Array<number | null>): Array<number | null> {
   })
 }
 
+const key = useChartKey({ followHover: true })
+const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
+const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (chartData.value?.labels ?? []) as string[], key)
+const keyCaption = computed(() => (keyFocus.value === null ? t('chartKey.average') : String(chartData.value?.labels[keyFocus.value] ?? '')))
+const keySections = computed<ChartKeySection[]>(() => {
+  const data = chartData.value
+  if (!data) return []
+  return [{ key: 'monitor', title: t('channelMonitorV2.chart.title'), valueLabel: t('chartKey.average'), rows: datasetRows(data.datasets, key, keyFocus.value,
+    (value, index) => (value === null ? '—' : index === 2 ? formatMonitorMs(value) : formatMonitorPercent(value / 100)), () => 'mean') }]
+})
+
 const chartOptions = computed(() => {
   const text = '#000000'
   const grid = '#000000'
@@ -214,7 +222,8 @@ const chartOptions = computed(() => {
     maintainAspectRatio: false,
     interaction: { mode: 'index' as const, intersect: false },
     plugins: {
-      legend: { display: true, labels: { color: '#000000', boxWidth: 24, font: { size: 12 } } },
+      // The key sits outside the canvas (ChartKey above the plot).
+      legend: { display: false },
       tooltip: {
         backgroundColor: tooltipBg,
         titleColor: tooltipTitle,

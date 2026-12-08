@@ -150,7 +150,7 @@
               <h3 class="account-section-title">{{ t('town.region.title') }}</h3>
               <p v-if="region" class="account-section-meta">{{ t('town.region.towns', { count: region.towns.length }) }}</p>
             </header>
-            <TownRegionMap v-if="region" :region="region" />
+            <TownRegionMap v-if="region" :region="region" :weather="town?.weather?.today" />
             <p v-else-if="regionFailed" class="ag-town-note" role="status">{{ t('town.region.failed') }}</p>
             <p class="ag-town-note">{{ t('town.region.explain') }}</p>
           </section>

@@ -16,6 +16,7 @@ import telegramBot from './telegramBot'
 import accountInsights from './accountInsights'
 import town from './town'
 import ipCheck from './ipCheck'
+import chartKey from './chartKey'
 
 export default {
   serviceNotices,
@@ -36,4 +37,5 @@ export default {
   accountInsights,
   town,
   ipCheck,
+  chartKey,
 }
