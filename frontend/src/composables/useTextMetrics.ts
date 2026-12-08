@@ -9,6 +9,7 @@ type TextStyle = Record<(typeof properties)[number], string>
 export function useTextMetrics(root: Ref<HTMLElement | null>, selector: string) {
   const revision = ref(0)
   const cache = new Map<string, TextMetricsBox>()
+  let host: HTMLSpanElement | null = null
   let probe: HTMLSpanElement | null = null
   let active = false
   let resize: ResizeObserver | null = null
@@ -20,7 +21,7 @@ export function useTextMetrics(root: Ref<HTMLElement | null>, selector: string) 
     revision.value++
   }
   const observe = () => {
-    if (probe && root.value && probe.parentElement !== root.value) root.value.append(probe)
+    if (host && root.value && host.parentElement !== root.value) root.value.append(host)
     resize?.disconnect()
     if (root.value) resize?.observe(root.value)
     mutation?.disconnect()
@@ -33,9 +34,14 @@ export function useTextMetrics(root: Ref<HTMLElement | null>, selector: string) 
   watch(root, observe, { flush: 'post' })
   onMounted(() => {
     active = true
+    host = document.createElement('span')
+    host.setAttribute('aria-hidden', 'true')
+    host.style.cssText = 'position:fixed;left:-100000px;top:0;display:block;width:0;height:0;visibility:hidden;pointer-events:none;contain:strict;'
     probe = document.createElement('span')
-    probe.setAttribute('aria-hidden', 'true')
-    probe.style.cssText = 'position:fixed;left:-100000px;top:0;display:inline-block;visibility:hidden;pointer-events:none;white-space:pre;width:max-content;max-width:none;contain:layout style;'
+    probe.style.cssText = 'display:inline-block;white-space:pre;width:max-content;max-width:none;'
+    // Measurements change text and inline fonts many times. A closed shadow tree keeps those
+    // changes out of the portal's document-wide button observers and confines style invalidation.
+    host.attachShadow({ mode: 'closed' }).append(probe)
     if (typeof ResizeObserver !== 'undefined') resize = new ResizeObserver(refresh)
     if (typeof MutationObserver !== 'undefined') {
       mutation = new MutationObserver(refresh)
@@ -55,7 +61,8 @@ export function useTextMetrics(root: Ref<HTMLElement | null>, selector: string) 
     document.fonts?.removeEventListener?.('loadingerror', refresh)
     window.removeEventListener('resize', refresh)
     document.head.removeEventListener('load', refresh, true)
-    probe?.remove()
+    host?.remove()
+    host = null
     probe = null
   })
   return (text: string): TextMetricsBox | null => {
