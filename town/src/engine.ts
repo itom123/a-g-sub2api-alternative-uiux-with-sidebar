@@ -1,4 +1,5 @@
 import { developmentOf } from "./development.ts"
+import { requireSaveWriter, writerRequirement } from "./save-writer.ts"
 import { environmentRates, environmentSummary, settleEnvironment, type EnvironmentState } from "./environment.ts"
 import { constructionPlan, CONSTRUCTION_STEP_MINUTES, operationPlan, OPERATION_REAL_HOUR_MS, type OperationClock } from "./clocks.ts"
 
@@ -840,6 +841,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     agOperations?: Partial<OperationClock>
     agEnvironment?: EnvironmentState
   }
+  // Check before opening, simulating, delivering goods, or replacing any save field.
+  requireSaveWriter(previous)
   // The fresh snapshot replaces the old world. Keep only its extension fields alive during work.
   delete previous.world
   const hasDay = input.day !== undefined && Number.isFinite(input.day)
@@ -1050,6 +1053,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     deliveries,
     save: fileOf(town, name, input.savedAt ?? 0, development, {
       ...previous,
+      agCompatibility: writerRequirement(previous.agCompatibility),
       agConstruction: { ...previous.agConstruction, version: 1, pendingMinutes: construction.pending, lastFundMinute },
       agOperations: { ...previous.agOperations, ...operations.clock },
       ...(environment ? { agEnvironment: environment } : {})

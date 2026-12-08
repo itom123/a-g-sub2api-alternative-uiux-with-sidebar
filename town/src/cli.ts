@@ -9,6 +9,7 @@
 import { gunzipSync, gzipSync } from "node:zlib"
 import { advance, CHARTER, COINS_PER_POINT, DEFAULT_BUDGET_MINUTES, type AdvanceInput } from "./engine.ts"
 import { chance } from "./chance.ts"
+import { SAVE_WRITER_VERSION } from "./save-writer.ts"
 import { ENGAGEMENT_RULES, engagementOf } from "./engagement.ts"
 import { nameOf, stems } from "./names.ts"
 import { ACTIVE_DAY_POINTS, pointsOf, REFERENCE_CNY, REFERENCE_WORK, SPEND_POINTS, TYPICAL_DAY_POINTS, WORK_POINTS, WORK_WEIGHTS, type DayUse } from "./points.ts"
@@ -73,7 +74,7 @@ const SAMPLE_AREAS: ReadonlyArray<readonly [number, number]> = [[0, 0], [1, 2], 
 const SAMPLE_CHANCES: ReadonlyArray<ReadonlyArray<number>> = [[1], [1, 2], [5, 4242, 1, 3], [3, 20_792, 4242], [7, -1, 2 ** 31, 2 ** 32 + 5], [2, 0, 0, 0]]
 
 /** Bumped whenever the same input could give a different town (the engine's rules or the official changed). */
-export const ENGINE_VERSION = "ag-town-13"
+export const ENGINE_VERSION = "ag-town-14"
 
 const readStdin = async (): Promise<string> => {
   const chunks: Array<Buffer> = []
@@ -91,6 +92,7 @@ const run = (request: Request): unknown => {
     case "describe":
       return {
         engineVersion: ENGINE_VERSION,
+        saveWriterVersion: SAVE_WRITER_VERSION,
         engagement: ENGAGEMENT_RULES,
         engagementSamples: [
           { day: 84, ledger: Array.from({ length: 12 }, (_, week) => ({ day: week * 7, use: use(0, 1) })) },
