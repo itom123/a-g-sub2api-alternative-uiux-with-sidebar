@@ -30,15 +30,55 @@ async function axes(page: Page): Promise<{ axes: AxisReport[]; finite: boolean }
       const name = chart.canvas.closest('[data-testid]')?.getAttribute('data-testid') ?? chart.canvas.closest('section,div[class]')?.className ?? 'chart'
       for (const scale of Object.values(chart.scales) as Array<any>) {
         if (scale.axis !== 'y' || scale.options.display === false || !scale.ticks?.length) continue
-        const sizes = scale._getLabelSizes?.()
+        const font = scale.options.ticks?.font ?? chart.options.font
+        const context = chart.ctx
+        context.save()
+        context.font = `${font?.style ?? 'normal'} ${font?.weight ?? 400} ${font?.size ?? 12}px ${font?.family ?? chart.options.font?.family ?? 'sans-serif'}`
+        const widest = Math.max(0, ...scale.ticks.flatMap((tick: any) => (Array.isArray(tick.label) ? tick.label : [tick.label]).map((label: unknown) => context.measureText(String(label ?? '')).width)))
+        context.restore()
         const tick = scale.options.grid?.drawTicks === false ? 0 : (scale.options.grid?.tickLength ?? 8)
-        const need = (sizes?.widest?.width ?? 0) + (scale.options.ticks?.padding ?? 3) + tick
+        const need = widest + (scale.options.ticks?.padding ?? 3) + tick
         out.push({ chart: String(name).slice(0, 60), axis: scale.id, width: scale.width, need, left: scale.left, group: chart.canvas.closest('[data-ag-time-group]')?.getAttribute('data-ag-time-group') ?? null })
       }
     }
     return { axes: out, finite }
   })
 }
+
+test('narrow charts retain long signed decimal ticks after an enlarged fallback font', async ({ page }, info) => {
+  await prepare(page, 'light', true, 'admin', 'en')
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.route('**/api/v1/admin/dashboard/snapshot-v2**', route => route.fulfill(ok({ ...(fixtureResponse('/admin/dashboard/snapshot-v2') as object), trend: bigTrend, granularity: 'hour' })))
+  await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
+  await expectReadable(page)
+  await page.evaluate(async () => {
+    const url = performance.getEntriesByType('resource').map(entry => entry.name).find(name => /chart__js\.js|chart\.js\/dist\/chart\.js/.test(name))!
+    const { Chart } = await import(/* @vite-ignore */ url)
+    // The production theme intentionally reapplies its font and compact format on beforeUpdate.
+    // Apply this stress case after that hook, so it actually draws the enlarged, full tick strings.
+    Chart.register({ id: 'fixture-enlarged-value-labels', beforeLayout(chart: any) {
+      for (const scale of Object.values(chart.scales) as any[]) {
+        if (scale.axis !== 'y' || scale.options.display === false) continue
+        scale.options.ticks.font = { family: 'Georgia, serif', size: 18, weight: 'bold' }
+        scale.options.ticks.callback = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        scale.options.afterTickToLabelConversion = undefined
+      }
+    } })
+    for (const chart of Object.values(Chart.instances) as any[]) {
+      for (const scale of Object.values(chart.scales) as any[]) {
+        if (scale.axis !== 'y' || scale.options.display === false) continue
+        const options = chart.options.scales[scale.id]
+        options.min = -250_000_000.25
+        options.max = 250_000_000.25
+      }
+      chart.update('none')
+    }
+  })
+  await page.screenshot({ path: info.outputPath('axis-font-narrow.png'), fullPage: true })
+  const changed = await expectReadable(page)
+  expect(changed.axes.some(axis => axis.need > 120)).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
 
 async function expectReadable(page: Page) {
   await page.evaluate(() => document.fonts.ready)

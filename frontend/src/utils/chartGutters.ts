@@ -8,7 +8,7 @@ import type { Chart, Scale } from 'chart.js'
  * A gutter group now takes each member's own measured axis width (Chart.js has just fitted the labels in the face that
  * is drawn) and gives every member the widest, never less than the group's floor. When a member needs more room than
  * the others were given, the others lay out again once; widths depend only on each chart's own labels, so this settles
- * in one round. The gutter never takes more than 40% of a chart, so a tiny canvas still has a plot (no NaN collapse).
+ * in one round. A narrow chart must not shrink that measured text space: doing so cuts the values off again.
  */
 export interface GutterGroup {
   /** Each member's measured need, in CSS pixels. */
@@ -36,10 +36,9 @@ function relayout(chart: Chart) {
   else setTimeout(run, 0)
 }
 
-/** The widest member's need, at least `floor`, and at most 40% of this chart's width. */
-export function gutterWidth(group: GutterGroup, floor: number, chartWidth: number): number {
-  const widest = Math.max(floor, ...group.need.values())
-  return chartWidth > 0 ? Math.min(widest, Math.max(floor, Math.floor(chartWidth * 0.4))) : widest
+/** Keep the entire widest label even when it occupies more than 40% of a narrow chart. */
+export function gutterWidth(group: GutterGroup, floor: number, _chartWidth: number): number {
+  return Math.max(floor, ...group.need.values())
 }
 
 /**
@@ -48,7 +47,16 @@ export function gutterWidth(group: GutterGroup, floor: number, chartWidth: numbe
  */
 export function fitGutter(group: GutterGroup, axis: Scale, floor: number) {
   const chart = axis.chart
-  const measured = Number.isFinite(axis.width) ? Math.ceil(axis.width) : 0
+  // Chart.js 4's fitted width is itself bounded by the space it was offered. Its label-size cache
+  // retains the full measured text width, including the actual loaded/fallback font. Retain a
+  // safe fitted-width fallback if a future Chart.js changes this internal cache accessor.
+  const sizes = (axis as Scale & { _getLabelSizes?: () => { widest?: { width?: number } } })._getLabelSizes?.()
+  const options = axis.options as Scale['options'] & { ticks?: { padding?: number }; grid?: { drawTicks?: boolean; tickLength?: number } }
+  const ticks = options?.ticks
+  const grid = options?.grid
+  const tickLength = grid?.drawTicks === false ? 0 : Number(grid?.tickLength ?? 8)
+  const textNeed = Number(sizes?.widest?.width ?? 0) + Number(ticks?.padding ?? 3) * 2 + tickLength
+  const measured = Math.ceil(Math.max(Number.isFinite(axis.width) ? axis.width : 0, Number.isFinite(textNeed) ? textNeed : 0))
   group.need.set(chart, measured)
   const width = gutterWidth(group, floor, chart.width)
   axis.width = width

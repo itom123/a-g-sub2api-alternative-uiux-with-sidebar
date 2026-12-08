@@ -162,6 +162,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { Region, RegionTown, TownWeatherDay } from '@/api/town'
 import TownSeal from './TownSeal.vue'
+import { useTextMetrics } from '@/composables/useTextMetrics'
 import { boxesOverlap, conditionIcon, conditionTone, labelBox, labelWidth, neighbourIds, placeLabels, sizeOf, spreadTowns, type LabelBox, type LabelPlace } from './town'
 import { ZOOMS, along, angleOf, cellDistance, dealingsOf, distanceText, gridRef, gridStep, panView, project, settlementSymbol, symbolSize, viewAt, type View } from './cartography'
 
@@ -170,6 +171,8 @@ const { t } = useI18n()
 const hovered = ref<string | null>(null)
 const selected = ref<string | null>(null)
 const board = ref<HTMLElement | null>(null)
+const measureName = useTextMetrics(board, '.ag-region-label[data-mine], .ag-region-label')
+const measureDistance = useTextMetrics(board, '.ag-map-distance')
 /** The board's width in pixels: labels are 12px text at any width, so where they fit depends on it. */
 const boardWidth = ref(0)
 let resize: ResizeObserver | null = null
@@ -382,6 +385,7 @@ const labels = computed<Array<{ id: string; mine: boolean; text: string; place: 
     [...inView.map((town) => ({ id: town.id, ...toView(town) })), ...marks],
     size.value,
     boardWidth.value,
+    measureName,
   )
   return placed.map((label) => ({ ...label, mine: named.find((town) => town.id === label.id)?.mine === true }))
 })
@@ -392,7 +396,7 @@ const distanceMarks = computed(() => {
   const width = boardWidth.value > 0 ? boardWidth.value : 480
   const v = view.value
   const scale = width / v.side
-  const taken: LabelBox[] = labels.value.map((label) => labelBox(label, width))
+  const taken: LabelBox[] = labels.value.map((label) => labelBox(label, width, measureName))
   const seals = towns.value.map((town) => {
     const side = (showSeal(town) ? town.seal : town.symbol) * scale
     return { x: (town.cx - v.x) * scale - side / 2, y: (town.cy - v.y) * scale - side / 2, w: side, h: side }
@@ -401,8 +405,8 @@ const distanceMarks = computed(() => {
   const chosen = links.value.filter((link) => link.selected).sort((a, b) => cellDistance(a.a, a.b) - cellDistance(b.a, b.b))
   for (const link of chosen) {
     const text = t('town.region.cells', { cells: distanceText(cellDistance(link.a, link.b)) })
-    const w = labelWidth(text)
-    const h = 19
+    const w = labelWidth(text, measureDistance)
+    const h = measureDistance(text)?.height ?? 19
     for (const share of [0.5, 0.38, 0.62, 0.28, 0.72]) {
       const at = project(v, link.a.cx + (link.b.cx - link.a.cx) * share, link.a.cy + (link.b.cy - link.a.cy) * share)
       if (!at.inside) continue

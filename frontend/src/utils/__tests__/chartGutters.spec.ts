@@ -22,13 +22,24 @@ describe('measured value-axis gutters', () => {
     return new Promise<void>((resolve) => requestAnimationFrame(() => { expect(a.update).toHaveBeenCalledWith('none'); expect(b.update).not.toHaveBeenCalled(); resolve() }))
   })
 
-  it('never takes more than 40% of a small chart, and forgets destroyed charts', () => {
+  it('keeps the entire measured label on a narrow chart, and forgets destroyed charts', () => {
     const group = createGutterGroup()
     const small = chart(120)
     const label = axis(small, 90)
     fitGutter(group, label, 30)
-    expect(label.width).toBe(48)
+    expect(label.width).toBe(90)
     leaveGutter(group, small)
     expect(gutterWidth(group, 30, 800)).toBe(30)
+  })
+
+  it('retains the full text need when the chart library already constrained the fitted scale', () => {
+    const group = createGutterGroup()
+    const owner = chart(300)
+    const fitted = Object.assign(axis(owner, 100), {
+      options: { ticks: { padding: 6 }, grid: { tickLength: 8 } },
+      _getLabelSizes: () => ({ widest: { width: 180 } }),
+    })
+    fitGutter(group, fitted, 56)
+    expect(fitted.width).toBe(200)
   })
 })

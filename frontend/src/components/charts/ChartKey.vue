@@ -29,7 +29,7 @@
             >
               <span v-if="toggleable" class="ag-chart-key-checkcell"><i v-if="canToggle(row)" class="ag-check" aria-hidden="true" /></span>
               <KeySwatch :row="row" />
-              <span class="ag-chart-key-name"><Icon v-if="row.tone" :name="row.tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" class="ag-chart-key-tone" :data-tone="row.tone" aria-hidden="true" />{{ row.label }}</span>
+              <span class="ag-chart-key-name"><Icon v-if="row.tone" :name="row.tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" class="ag-chart-key-tone" :data-tone="row.tone" aria-hidden="true" /><span>{{ row.label }}</span></span>
               <span class="ag-chart-key-value">{{ row.value }}</span>
               <span v-if="hasShare" class="ag-chart-key-share">{{ row.share ?? '' }}</span>
             </component>
@@ -74,6 +74,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, ref, type PropType } from 'vue'
 import { useElementSize } from '@vueuse/core'
+import { useTextMetrics } from '@/composables/useTextMetrics'
 import Icon from '@/components/icons/Icon.vue'
 import { dashAttribute, type ChartKeyRow, type ChartKeySection } from './chartKey'
 
@@ -97,9 +98,10 @@ const emit = defineEmits<{ toggle: [key: string]; highlight: [key: string | null
 const cells = computed(() => props.sections.flatMap((section) => section.rows))
 const root = ref<HTMLElement | null>(null)
 const { width } = useElementSize(root)
+const measure = useTextMetrics(root, '.ag-chart-key-cell-name > span')
 /** Cells share one width (DESIGN.md, one column grid): up to five in a row, more in two even rows; a short last row's
  * final cell spans what is left, so the array never ends in an empty slot. Where the key is too narrow for that many
- * cells to show their names (each on two lines at most, no word cut), it takes fewer to a row. */
+ * cells to show their names, it takes fewer to a row. Names remain whole if a fallback face needs another line. */
 const columns = computed(() => {
   const count = cells.value.length
   const even = count <= 5 ? Math.max(1, count) : Math.ceil(count / 2)
@@ -123,9 +125,9 @@ const CJK = 12
 /** The narrowest cell that shows `label` whole on at most two lines without cutting a word: padding, the box, the
  * swatch and their gaps, then the longest word or half the name, whichever is wider. */
 function cellNeed(label: string, box: boolean, tone: boolean): number {
-  const wide = (text: string) => [...text].reduce((sum, ch) => sum + (/[⺀-鿿豈-﫿＀-￯]/.test(ch) ? CJK : LATIN), 0)
+  const wide = (text: string) => measure(text)?.width ?? [...text].reduce((sum, ch) => sum + (/[⺀-鿿豈-﫿＀-￯]/.test(ch) ? CJK : LATIN), 0)
   const words = label.split(/\s+/).filter(Boolean)
-  const longest = Math.max(0, ...words.map((word) => (/[⺀-鿿]/.test(word) ? CJK * 2 : wide(word))))
+  const longest = Math.max(0, ...words.map((word) => (/[⺀-鿿]/.test(word) ? Math.max(...[...word].map(wide)) : wide(word))))
   const marks = 18 + (box ? 13 + 7 : 0) + 24 + 7 + (tone ? 12 + 7 : 0)
   return Math.ceil(marks + Math.max(longest, wide(label) / 2) + 2)
 }

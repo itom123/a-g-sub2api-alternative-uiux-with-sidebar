@@ -337,7 +337,12 @@ const LABEL_GAP = 3
 /** Before the board is measured (and in tests): a typical board width. */
 const LABEL_BOARD = 480
 
-export function labelWidth(text: string): number {
+export interface LabelMetrics { width: number; height: number }
+export type MeasureLabel = (text: string) => LabelMetrics | null
+
+export function labelWidth(text: string, measure?: MeasureLabel): number {
+  const actual = measure?.(text)
+  if (actual) return actual.width
   let width = 0
   for (const ch of text) width += /[⺀-鿿豈-﫿＀-￯]/.test(ch) ? LABEL_FONT : LABEL_FONT * 0.62
   return width + LABEL_PAD * 2
@@ -396,7 +401,7 @@ export function spreadTowns<T extends SealSpot>(seals: T[], size: number, gap: n
  * below sideways, right and left up or down). The customer's own name always shows: with no clear side, it takes the
  * side that covers least. Any other name with no room is left out. A seal spot whose id is `<town id>:<mark>` (a
  * town's signal) is avoided by every name, the town's own included. */
-export function placeLabels(requests: LabelRequest[], seals: SealSpot[], size: number, boardWidth: number): PlacedLabel[] {
+export function placeLabels(requests: LabelRequest[], seals: SealSpot[], size: number, boardWidth: number, measure?: MeasureLabel): PlacedLabel[] {
   const width = boardWidth > 0 ? boardWidth : LABEL_BOARD
   const cell = width / Math.max(1, size)
   const sealBoxes = seals.map((seal) => ({ id: seal.id, box: { x: (seal.cx - seal.seal / 2) * cell, y: (seal.cy - seal.seal / 2) * cell, w: seal.seal * cell, h: seal.seal * cell } }))
@@ -407,8 +412,8 @@ export function placeLabels(requests: LabelRequest[], seals: SealSpot[], size: n
   const taken: Box[] = []
   const placed: PlacedLabel[] = []
   for (const label of order) {
-    const w = labelWidth(label.text)
-    const h = LABEL_LINE
+    const w = labelWidth(label.text, measure)
+    const h = measure?.(label.text)?.height ?? LABEL_LINE
     const x = label.cx * cell
     const y = label.cy * cell
     const half = (label.seal * cell) / 2
@@ -454,9 +459,9 @@ function slideInside(side: LabelSpot, width: number): LabelSpot {
 
 /** Boxes a name or mark would take on the board, in board pixels, from its anchor and side (as `.ag-region-label`
  * hangs it), so marks placed later can keep clear of it. */
-export function labelBox(label: Pick<PlacedLabel, 'text' | 'place' | 'left' | 'top'>, boardWidth: number): Box {
-  const w = labelWidth(label.text)
-  const h = LABEL_LINE
+export function labelBox(label: Pick<PlacedLabel, 'text' | 'place' | 'left' | 'top'>, boardWidth: number, measure?: MeasureLabel): Box {
+  const w = labelWidth(label.text, measure)
+  const h = measure?.(label.text)?.height ?? LABEL_LINE
   const x = (label.left / 100) * boardWidth
   const y = (label.top / 100) * boardWidth
   if (label.place === 'below') return { x: x - w / 2, y, w, h }

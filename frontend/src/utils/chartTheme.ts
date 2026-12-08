@@ -335,6 +335,7 @@ export function installChartTheme() {
   const remeasure = () => remeasureCharts(Object.values(Chart.instances))
   void document.fonts?.ready.then(remeasure)
   document.fonts?.addEventListener?.('loadingdone', remeasure)
+  document.fonts?.addEventListener?.('loadingerror', remeasure)
   // Existing charts must redraw when the sidebar or public header changes theme.
   new MutationObserver(() => {
     for (const chart of Object.values(Chart.instances)) chart.update('none')

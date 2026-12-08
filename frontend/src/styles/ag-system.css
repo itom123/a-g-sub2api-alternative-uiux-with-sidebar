@@ -3141,7 +3141,8 @@ html.dark {
 .ag-chart-key-checkcell { display: flex; align-items: center; }
 .ag-chart-key-swatch { display: block; width: var(--ag-g-24); height: var(--ag-g-12); }
 :root body .ag-chart-key-fill:not(#ag) { display: block; width: var(--ag-g-12); height: var(--ag-g-12); border: 1px solid var(--ag-rule) !important; background: var(--ag-key) !important; }
-:root body .ag-chart-key-name:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-4); min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:root body .ag-chart-key-name:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-4); min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+:root body .ag-chart-key-name > span:not(#ag) { min-width: 0; overflow-wrap: anywhere; }
 :root body .ag-chart-key-value:not(#ag) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 :root body .ag-chart-key-share:not(#ag) { font-size: var(--ag-type-caption); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 :root body .ag-chart-key-tone[data-tone='warn']:not(#ag) { color: var(--ag-warn) !important; }
@@ -3158,7 +3159,7 @@ html.dark {
 :root body .ag-chart-key-cell-name:not(#ag) { display: flex; align-items: flex-start; gap: var(--ag-g-7); min-width: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 /* The marks stand on the name's first line (19px): a 13px box 3px down, a 12px swatch 3.5px down. */
 :root body .ag-chart-key-cell-name > :is(.ag-check, .ag-chart-key-swatch, .ag-chart-key-fill, .ag-chart-key-tone):not(#ag) { flex: none; margin-top: 3px; }
-:root body .ag-chart-key-cell-name > span:not(#ag) { display: -webkit-box; min-width: 0; overflow: hidden; overflow-wrap: break-word; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+:root body .ag-chart-key-cell-name > span:not(#ag) { display: block; min-width: 0; overflow-wrap: anywhere; }
 :root body .ag-chart-key-cell-value:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ag-g-7); font-variant-numeric: tabular-nums; }
 :root body .ag-chart-key-cell-value > b:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); white-space: nowrap; }
 :root body .ag-chart-key-cell-value > small:not(#ag) { font-size: var(--ag-type-caption); white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }

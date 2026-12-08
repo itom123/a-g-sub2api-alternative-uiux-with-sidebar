@@ -106,6 +106,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useElementSize } from '@vueuse/core'
+import { useTextMetrics } from '@/composables/useTextMetrics'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { TERRAINS, type AtlasPolicy, type AtlasWeather, type QuantityBand, type ResourceKind, type Terrain } from './atlasContract'
@@ -138,6 +139,8 @@ const hover = ref<[number, number] | null>(null)
 /** The board's drawn width: names and times are fixed-size type over a map that zooms, so where they fit depends on it. */
 const board = ref<HTMLElement | null>(null)
 const { width: boardWidth } = useElementSize(board)
+const measureTown = useTextMetrics(board, '.ag-atlas-label')
+const measureContour = useTextMetrics(board, '.ag-atlas-contour')
 const destinations = computed(() => atlas.value.towns.filter((town) => !town.mine).sort((a, b) => a.name.localeCompare(b.name, 'zh')))
 
 function family(kind: ResourceKind): (typeof FAMILIES)[number] {
@@ -177,8 +180,8 @@ const contourMarks = computed<ContourMark[]>(() => {
   const obstacles: Box[] = [
     ...atlas.value.towns.map((town) => ({ x: (town.at[0] - 0.6) * px, y: (town.at[1] - 0.6) * px, w: 2.2 * px, h: 2.2 * px })),
     ...townLabels.value.map((label) => {
-      const w = textWidth(label.text) + 8
-      return { x: (label.left / 100) * SIZE * px - w / 2, y: (label.top / 100) * SIZE * px, w, h: 19 }
+      const w = measureTown(label.text)?.width ?? textWidth(label.text) + 8
+      return { x: (label.left / 100) * SIZE * px - w / 2, y: (label.top / 100) * SIZE * px, w, h: measureTown(label.text)?.height ?? 19 }
     }),
   ]
   const rays = RAYS.map(([dx, dy]) => {
@@ -201,8 +204,8 @@ const contourMarks = computed<ContourMark[]>(() => {
     const ex = crossing.x + 0.5 - crossing.dx * 0.5
     const ey = crossing.y + 0.5 - crossing.dy * 0.5
     const text = t('town.atlas.hours', { hours: BANDS_HOURS[crossing.band] })
-    const w = textWidth(text) + 10
-    const h = 17
+    const w = measureContour(text)?.width ?? textWidth(text) + 10
+    const h = measureContour(text)?.height ?? 17
     const ax = ex * px
     const ay = ey * px
     const sides = Math.abs(crossing.dx) >= Math.abs(crossing.dy) ? ['above', 'below'] : ['right', 'left']

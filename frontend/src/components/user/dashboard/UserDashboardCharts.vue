@@ -18,11 +18,12 @@
           <div class="account-trend-heading"><h3>{{ t('admin.dashboard.tokenUsageTrend') }}</h3></div>
           <TokenUsageTrend :trend-data="orderedTrend" :labels="labels" :loading="loading && !trend.length" :embedded="true" :comparison="tokenComparison" />
         </section>
-        <!-- One key for both charts (owner, 7 December: the admin's separate array of keys and values, not a band of
-             buttons over the plot): the day on either chart (or the range), its spend and each token type, with each
-             series' drawn line; token types switch off as square checkboxes (ChartKey, ag-system.css §26). -->
+        <!-- Each unit has its own array: token types together, and money in a separate read-only list.
+             The selected day stays linked across the two plots and both readouts. -->
         <div class="account-trend-key" data-testid="account-trend-readout">
-          <ChartKey layout="cells" :sections="keySections" :caption="keyCaption" :footer="keyFooter" :label="t('accountInsights.charts.compareLabel')" toggle @toggle="toggleKey" />
+          <ChartKey v-for="section in [...keySections].reverse()" :key="section.key" :layout="section.key === 'tokens' ? 'cells' : 'list'"
+            :sections="[section]" :caption="`${section.title} · ${keyCaption}`" :footer="section.key === 'tokens' ? keyFooter : ''"
+            :label="section.title" :toggle="section.key === 'tokens'" @toggle="toggleKey" />
           <p id="account-trend-help" class="account-trend-help">{{ t('accountInsights.charts.compareHelp') }}</p>
           <p class="sr-only" aria-live="polite" aria-atomic="true">{{ liveText }}</p>
         </div>
