@@ -3179,7 +3179,7 @@ html.dark {
 
 :root body .ag-oversight-tabs:not(#ag) { margin: 0; }
 
-/* ===================================================================== 27. World atlas (prototype, administrators only)
+/* ===================================================================== 27. World atlas and retained review prototype
    The larger world the owner asked for (7 December 2026), previewed from a fixed-seed generator for review. Its tag is a
    dashed frame, the system's mark for "not a firm reading". Terrain is pixel art on a canvas, scaled whole; colour
    carries meaning only where it is the convention or a quantity: water teal, sand orange, the travel-time bands the
@@ -3243,6 +3243,13 @@ html.dark body .ag-atlas-contour:not(#ag) { border-color: #b49ad6 !important; }
 :root body .ag-atlas-contour[data-side='right']:not(#ag) { transform: translate(3px, -50%); }
 :root body .ag-atlas-contour[data-side='left']:not(#ag) { transform: translate(calc(-100% - 3px), -50%); }
 :root body .ag-atlas-known > li:not(#ag) { display: grid; grid-template-columns: var(--ag-g-12) auto minmax(0, 1fr); align-items: center; gap: var(--ag-g-7); }
+/* Live records have three real data columns, rather than the prototype's symbol/name/caption. */
+:root body .ag-atlas-live .ag-atlas-known > li:not(#ag) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: start; gap: var(--ag-g-9); }
+:root body .ag-atlas-live .ag-atlas-known > li > span:not(#ag) { min-width: 0; overflow-wrap: anywhere; }
+:root body .ag-atlas-live .ag-atlas-known:not(#ag) { max-height: 18rem; overflow-y: auto; }
+:root body .ag-atlas-live .ag-live-resource-list:not(#ag) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+:root body .ag-atlas-live:not(#ag) { scroll-margin-top: 100px; }
+.ag-atlas-live .ag-region-map > image { image-rendering: pixelated; }
 :root body .ag-atlas-deposit-key:not(#ag) { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--ag-paper) !important; background: var(--ag-family, var(--ag-ink)) !important; }
 :root body .ag-atlas-deposit-key[data-knowledge='traded']:not(#ag), :root body .ag-atlas-deposit-key[data-knowledge='rumoured']:not(#ag) { border: 1px dashed var(--ag-family, var(--ag-ink)) !important; background: var(--ag-paper) !important; }
 :root body .ag-atlas-policy:not(#ag) { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; gap: var(--ag-g-9); font-size: var(--ag-type-caption); }

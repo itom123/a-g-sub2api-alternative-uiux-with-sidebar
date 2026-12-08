@@ -60,6 +60,10 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err)
+	migration, err = os.ReadFile(filepath.Join("..", "..", "migrations", "905_fork_town_world.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(migration))
+	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err, "the additive settlement migration is repeatable")
 

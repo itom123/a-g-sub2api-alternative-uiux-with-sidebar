@@ -28,7 +28,7 @@ async function render(path = '/admin/town') {
     attachTo: document.body,
     global: {
       plugins: [router, createI18n({ legacy: false, locale: 'en', messages: { en } })],
-      stubs: { AppLayout: { template: '<main><slot /></main>' }, TownViewer: { props: ['save'], template: '<div data-testid="world">{{ save }}</div>' }, WorldAtlasPrototype: { template: '<div data-testid="atlas-stub" />' } },
+      stubs: { AppLayout: { template: '<main><slot /></main>' }, TownViewer: { props: ['save'], template: '<div data-testid="world">{{ save }}</div>' }, WorldAtlasLive: { props: { admin: Boolean }, template: '<div data-testid="atlas-stub" :data-admin="admin" />' } },
     },
   })
   await flushPromises()
@@ -188,7 +188,7 @@ describe('administrator Town oversight', () => {
     wrapper.unmount()
   })
 
-  it('shows the ledger even when the county figures fail, and opens the world prototype only on request', async () => {
+  it('shows the ledger even when county figures fail, and opens the live admin atlas only on request', async () => {
     overviewApi.getAdminTownOverview.mockRejectedValueOnce(new Error('offline'))
     const { wrapper, router } = await render()
     expect(wrapper.get('[data-testid="county-band"]').text()).toContain('could not be loaded')
@@ -197,6 +197,7 @@ describe('administrator Town oversight', () => {
     await wrapper.get('[data-testid="oversight-tab-atlas"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.view).toBe('atlas')
+    expect(wrapper.get('[data-testid="atlas-stub"]').attributes('data-admin')).toBe('true')
     wrapper.unmount()
   })
 })

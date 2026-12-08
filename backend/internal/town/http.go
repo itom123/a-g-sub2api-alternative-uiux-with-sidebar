@@ -38,6 +38,8 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/state", h.State)
 	g.GET("/save", h.SaveFile)
 	g.GET("/region", h.Region)
+	g.GET("/atlas", h.Atlas)
+	g.GET("/atlas/route", h.AtlasRoute)
 	g.GET("/picture", h.GetPicture)
 	g.PUT("/picture", h.PutPicture)
 	h.registerDealings(g)

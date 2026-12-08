@@ -266,7 +266,7 @@ function nearest(towns: AtlasTown[], from: AtlasTown, count: number): AtlasTown[
 /* Travel (demonstration parameters): hours to cross one cell on foot with a cart, by ground; rivers are forded except
    in a downpour; sea, lakes and bare rock stop a cart. Weather multiplies the time. */
 export const CELL_HOURS: Record<Terrain, number> = { plain: 1, farmland: 1, desert: 2.2, forest: 1.8, hills: 2, marsh: 2.6, mountain: 4.5, rock: Infinity, sea: Infinity, lake: Infinity }
-export const WEATHER_FACTOR: Record<AtlasWeather, number> = { clear: 1, rain: 1.25, downpour: 1.7, snow: 1.6 }
+export const WEATHER_FACTOR: Record<AtlasWeather, number> = { clear: 1, rain: 1.25, downpour: 1.7, snow: 1.6, frost: 1.1, gale: 1.5, typhoon: 2 }
 export const TRAVEL_MODEL = 'prototype-cart-v1'
 
 /** Hours from one cell to every other (Dijkstra over the eight neighbours), with the way back to each. */

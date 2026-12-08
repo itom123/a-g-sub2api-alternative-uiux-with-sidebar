@@ -28,6 +28,8 @@
       >
         <svg class="ag-region-map" :viewBox="`${view.x} ${view.y} ${view.side} ${view.side}`" role="img" :aria-label="t('town.region.mapLabel', { count: towns.length })">
           <rect class="ag-region-field" x="0" y="0" :width="size" :height="size" />
+          <image v-if="terrainImage" :href="terrainImage" x="0" y="0" :width="size" :height="size" preserveAspectRatio="none" aria-hidden="true" />
+          <slot name="geography" />
           <line v-for="at in grid" :key="`v${at}`" class="ag-region-grid" :x1="at" y1="0" :x2="at" :y2="size" />
           <line v-for="at in grid" :key="`h${at}`" class="ag-region-grid" x1="0" :y1="at" :x2="size" :y2="at" />
           <!-- Links: everyone's in a fine grey line; the customer's own in ink, by how the officials get on. -->
@@ -128,12 +130,12 @@
       </span>
       <span v-else>{{ t(`town.status.${shown.condition}`) }}</span>
       <em v-if="!shown.mine && shown.neighbour">{{ t('town.region.neighbour') }}<template v-if="relationWith(shown.id)"> · {{ t(`town.relation.levels.${relationWith(shown.id)}`) }}</template></em>
-      <span v-if="!shown.mine && mine" data-testid="town-region-distance">{{ t('town.region.distance', { cells: distanceText(cellDistance(shown, mine)) }) }}</span>
+      <span v-if="!shown.mine && mine" data-testid="town-region-distance">{{ t(geographic ? 'town.atlas.liveStraightDistance' : 'town.region.distance', { cells: distanceText(cellDistance(shown, mine)) }) }}</span>
       <span class="ag-map-ref">{{ gridRef(shown.x, shown.y, size) }}</span>
     </p>
     <figcaption class="ag-map-key">
       <span><TownSeal name="你" :size="16" mine decorative />{{ t('town.region.keyMine') }}</span>
-      <span><TownSeal name="邻" :size="16" decorative />{{ t('town.region.keyNeighbours') }}</span>
+      <span><TownSeal name="邻" :size="16" decorative />{{ t(geographic ? 'town.atlas.liveNamedTowns' : 'town.region.keyNeighbours') }}</span>
       <span class="ag-map-key-symbols">
         <span v-for="tier in [0, 1, 2, 3]" :key="tier">
           <svg class="ag-map-key-symbol" :data-symbol="settlementSymbol(tier)" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
@@ -143,12 +145,14 @@
       </span>
       <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="ag-map-signal" data-tone="warn"><path d="M7 2 13 12H1z" /></svg>{{ t('town.status.hungry') }}</span>
       <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="ag-map-signal" data-tone="crit"><rect x="1.5" y="1.5" width="11" height="11" /><path d="M4 4l6 6M10 4l-6 6" /></svg>{{ t('town.region.keyFamine') }}</span>
-      <span><i class="ag-region-key-line" aria-hidden="true" />{{ t('town.region.keyLinks') }}</span>
-      <span><i class="ag-region-key-line" data-relation="strained" aria-hidden="true" />{{ t('town.relation.levels.strained') }}</span>
-      <span><i class="ag-region-key-line" data-relation="twinned" aria-hidden="true" />{{ t('town.relation.levels.twinned') }}</span>
-      <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path class="ag-map-dealing" d="M3 3l8 4-8 4z" /></svg>{{ t('town.region.keyAid') }}</span>
-      <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path class="ag-map-dealing" data-kind="goods" d="M3.5 3.5l7 3.5-7 3.5z" /></svg>{{ t('town.region.keyGoods') }}</span>
-      <span class="ag-map-key-note">{{ t('town.region.scaleNote') }}</span>
+      <template v-if="!geographic">
+        <span><i class="ag-region-key-line" aria-hidden="true" />{{ t('town.region.keyLinks') }}</span>
+        <span><i class="ag-region-key-line" data-relation="strained" aria-hidden="true" />{{ t('town.relation.levels.strained') }}</span>
+        <span><i class="ag-region-key-line" data-relation="twinned" aria-hidden="true" />{{ t('town.relation.levels.twinned') }}</span>
+        <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path class="ag-map-dealing" d="M3 3l8 4-8 4z" /></svg>{{ t('town.region.keyAid') }}</span>
+        <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path class="ag-map-dealing" data-kind="goods" d="M3.5 3.5l7 3.5-7 3.5z" /></svg>{{ t('town.region.keyGoods') }}</span>
+        <span class="ag-map-key-note">{{ t('town.region.scaleNote') }}</span>
+      </template>
     </figcaption>
     <ul class="sr-only">
       <li v-for="town in towns" :key="`sr-${town.id}`">{{ describe(town) }}</li>
@@ -166,10 +170,13 @@ import { useTextMetrics } from '@/composables/useTextMetrics'
 import { boxesOverlap, conditionIcon, conditionTone, labelBox, labelWidth, neighbourIds, placeLabels, sizeOf, spreadTowns, type LabelBox, type LabelPlace } from './town'
 import { ZOOMS, along, angleOf, cellDistance, dealingsOf, distanceText, gridRef, gridStep, panView, project, settlementSymbol, symbolSize, viewAt, type View } from './cartography'
 
-const props = defineProps<{ region: Region; weather?: TownWeatherDay | null }>()
+const props = defineProps<{ region: Region; weather?: TownWeatherDay | null; terrainImage?: string; geographic?: boolean; modelValue?: string | null; initialZoom?: number }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
 const { t } = useI18n()
 const hovered = ref<string | null>(null)
 const selected = ref<string | null>(null)
+watch(() => props.modelValue, value => { if (value !== undefined) selected.value = value }, { immediate: true })
+watch(selected, value => emit('update:modelValue', value))
 const board = ref<HTMLElement | null>(null)
 const measureName = useTextMetrics(board, '.ag-region-label[data-mine], .ag-region-label')
 const measureDistance = useTextMetrics(board, '.ag-map-distance')
@@ -200,15 +207,18 @@ const SEAL_CLEARANCE = 31
 /** Towns are spread once, at the whole-county view, so they hold still while the map zooms. */
 const towns = computed<PlacedTown[]>(() => {
   const cell = (boardWidth.value > 0 ? boardWidth.value : 480) / size.value
-  return spreadTowns(
-    props.region.towns.map((town) => ({
+  const placed = props.region.towns.map((town) => ({
       ...town,
       cx: town.x + 0.5,
       cy: town.y + 0.5,
       seal: town.mine ? SEAL.mine : SEAL[sizeOf(town)],
       symbol: symbolSize(town.tier),
       neighbour: neighbours.value.has(town.id),
-    })),
+    }))
+  // A schematic county can make room for seals. A geographic map must keep actual coordinates,
+  // otherwise a route or a deposit would appear to meet a different settlement.
+  return props.geographic ? placed : spreadTowns(
+    placed,
     size.value,
     SEAL_CLEARANCE / cell,
   )
@@ -216,7 +226,7 @@ const towns = computed<PlacedTown[]>(() => {
 const byId = computed(() => new Map(towns.value.map((town) => [town.id, town])))
 
 /* Zoom and pan: a square window on the field. One step is ×1.5; drag moves the window once zoomed in. */
-const zoomIndex = ref(0)
+const zoomIndex = ref(Math.max(0, Math.min(ZOOMS.length - 1, props.initialZoom ?? 0)))
 const center = ref<[number, number]>([24, 24])
 watch(size, (next) => { center.value = [next / 2, next / 2] }, { immediate: true })
 /** Zoomed in, the window may run two cells past the rim, so a town on the edge is seen whole. */

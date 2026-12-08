@@ -1,0 +1,203 @@
+package town
+
+import (
+	"context"
+	"errors"
+)
+
+type AtlasTownView struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Tier      int       `json:"tier"`
+	At        AtlasCell `json:"at"`
+	County    string    `json:"county"`
+	Mine      bool      `json:"mine,omitempty"`
+	Condition string    `json:"condition"`
+}
+type AtlasDepositView struct {
+	ID        string         `json:"id"`
+	Kind      string         `json:"kind"`
+	Knowledge string         `json:"knowledge"`
+	At        *AtlasCell     `json:"at,omitempty"`
+	Area      *AtlasAreaView `json:"area,omitempty"`
+	Band      any            `json:"band"`
+	Renews    *bool          `json:"renews,omitempty"`
+}
+type AtlasAreaView struct {
+	At     AtlasCell `json:"at"`
+	Radius int       `json:"radius"`
+}
+type AtlasGeneratorView struct {
+	ID      string `json:"id"`
+	Version int    `json:"version"`
+}
+
+// Construct this response explicitly. AtlasProfile and AtlasReserve are private storage types.
+type AtlasView struct {
+	Provenance string             `json:"provenance"`
+	Generator  AtlasGeneratorView `json:"generator"`
+	Size       int                `json:"size"`
+	Unit       string             `json:"unit"`
+	Terrain    []string           `json:"terrain"`
+	Elevation  []float64          `json:"elevation"`
+	Rivers     []AtlasPath        `json:"rivers"`
+	Roads      []AtlasPath        `json:"roads"`
+	Counties   []AtlasCounty      `json:"counties"`
+	Towns      []AtlasTownView    `json:"towns"`
+	Deposits   []AtlasDepositView `json:"deposits"`
+}
+type TownAtlasView struct {
+	Enabled bool       `json:"enabled"`
+	Ready   bool       `json:"ready"`
+	Atlas   *AtlasView `json:"atlas,omitempty"`
+	Weather string     `json:"weather"`
+	Day     int64      `json:"day"`
+}
+
+var atlasBands = []string{"trace", "small", "medium", "large", "rich"}
+
+func atlasKnowledgeView(d AtlasReserve, k atlasKnown) AtlasDepositView {
+	v := AtlasDepositView{ID: d.ID, Kind: d.Kind, Knowledge: k.Knowledge}
+	if k.Knowledge == "surveyed" {
+		at := d.At
+		v.At = &at
+		v.Band = atlasBands[d.Band-1]
+		renews := d.Renews
+		v.Renews = &renews
+	} else {
+		v.Area = &AtlasAreaView{At: k.At, Radius: k.Radius}
+		v.Band = [2]string{atlasBands[k.Low-1], atlasBands[k.High-1]}
+	}
+	return v
+}
+
+func (s *Service) atlasWeather(t *RegionTown) string {
+	if t == nil {
+		return "clear"
+	}
+	area := s.ladder.AreaOf(t.X.Int64, t.Y.Int64)
+	w := s.ladder.WeatherOn(s.today(), area[0], area[1])
+	if w.Typhoon {
+		return "typhoon"
+	}
+	switch w.Sky {
+	case "rain":
+		return "rain"
+	case "downpour":
+		return "downpour"
+	case "snow":
+		return "snow"
+	case "frost":
+		return "frost"
+	case "gale":
+		return "gale"
+	default:
+		return "clear"
+	}
+}
+
+func (s *Service) WorldAtlas(ctx context.Context, userID int64, admin bool) (TownAtlasView, error) {
+	v := TownAtlasView{Enabled: s.Enabled() && s.cfg.WorldEnabled, Weather: "clear", Day: s.today()}
+	if !v.Enabled {
+		return v, nil
+	}
+	p, err := s.currentAtlas(ctx)
+	if err != nil || p == nil {
+		return v, err
+	}
+	towns, err := s.store.RegionTowns(ctx)
+	if err != nil {
+		return v, err
+	}
+	a := &AtlasView{Provenance: "live", Generator: AtlasGeneratorView{p.Generator, p.Version}, Size: p.Size, Unit: "cell", Terrain: p.Terrain, Elevation: p.Elevation, Rivers: p.Rivers, Roads: p.Roads, Counties: p.Counties, Towns: []AtlasTownView{}, Deposits: []AtlasDepositView{}}
+	var me *RegionTown
+	for _, t := range towns {
+		at, ok := atlasTownCell(t)
+		if !ok {
+			continue
+		}
+		mine := !admin && t.UserID == userID
+		a.Towns = append(a.Towns, AtlasTownView{t.PublicID, t.Name, t.Tier, at, "legacy", mine, t.Condition})
+		if mine {
+			copy := t
+			me = &copy
+		}
+	}
+	if !admin && me == nil {
+		return v, nil
+	}
+	v.Weather = s.atlasWeather(me)
+	if admin {
+		for _, d := range p.Deposits {
+			a.Deposits = append(a.Deposits, atlasKnowledgeView(d, atlasKnown{Knowledge: "surveyed"}))
+		}
+	} else {
+		known := map[string]atlasKnown{}
+		rows, err := s.store.read().QueryContext(ctx, `SELECT deposit_id,knowledge,area_x,area_y,radius,band_low,band_high FROM town_atlas_knowledge WHERE user_id=$1 AND world_id=1 ORDER BY deposit_id`, userID)
+		if err != nil {
+			return v, err
+		}
+		defer func() { _ = rows.Close() }()
+		for rows.Next() {
+			var k atlasKnown
+			if err := rows.Scan(&k.Deposit, &k.Knowledge, &k.At[0], &k.At[1], &k.Radius, &k.Low, &k.High); err != nil {
+				return v, err
+			}
+			if k.Low < 1 || k.High > 5 || k.Low > k.High || !atlasInside(k.At) ||
+				(k.Knowledge != "surveyed" && k.Knowledge != "traded") ||
+				(k.Knowledge == "surveyed" && (k.Radius != 0 || k.Low != k.High)) ||
+				(k.Knowledge == "traded" && (k.Radius < 4 || k.Radius > 8 || k.Low == k.High)) {
+				return v, errors.New("atlas: invalid stored knowledge")
+			}
+			known[k.Deposit] = k
+		}
+		if err := rows.Err(); err != nil {
+			return v, err
+		}
+		for _, d := range p.Deposits {
+			if k, ok := known[d.ID]; ok {
+				a.Deposits = append(a.Deposits, atlasKnowledgeView(d, k))
+			}
+		}
+	}
+	v.Ready, v.Atlas = true, a
+	return v, nil
+}
+
+func (s *Service) WorldRoute(ctx context.Context, userID int64, to string) (AtlasRoute, error) {
+	if !s.Enabled() || !s.cfg.WorldEnabled {
+		return AtlasRoute{}, refuse("notFounded")
+	}
+	p, err := s.currentAtlas(ctx)
+	if err != nil {
+		return AtlasRoute{}, err
+	}
+	if p == nil {
+		return AtlasRoute{}, refuse("worldPreparing")
+	}
+	towns, err := s.store.RegionTowns(ctx)
+	if err != nil {
+		return AtlasRoute{}, err
+	}
+	var from, peer *RegionTown
+	for i := range towns {
+		t := &towns[i]
+		if _, ok := atlasTownCell(*t); !ok {
+			continue
+		}
+		if t.UserID == userID {
+			from = t
+		}
+		if t.PublicID == to {
+			peer = t
+		}
+	}
+	if from == nil || peer == nil {
+		return AtlasRoute{}, refuse("notFounded")
+	}
+	f, _ := atlasTownCell(*from)
+	t, _ := atlasTownCell(*peer)
+	route, err := p.route(f, t, s.atlasWeather(from))
+	route.From, route.To = from.PublicID, peer.PublicID
+	return route, err
+}

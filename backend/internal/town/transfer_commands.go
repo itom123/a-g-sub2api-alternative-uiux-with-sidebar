@@ -59,6 +59,7 @@ func bumpTransferRelation(ctx context.Context, tx *sql.Tx, a, b *lockedTown, cha
 // dispatchGoods is shared by gifts and official two-way trades. Both real debits and both durable
 // credits commit together. Caller limits and neighbourhood checks happen before and inside the lock.
 func (s *Service) dispatchGoods(ctx context.Context, userID int64, to string, give, want GoodAmount, key, kind, turn string, chosen bool, gain float64) error {
+	world, worldErr := s.currentAtlas(ctx)
 	_, err := s.store.transferRequest(ctx, userID, key, transferCommand{Action: kind, To: to, Give: give, Want: want, Chosen: chosen}, func(tx *sql.Tx) (any, string, error) {
 		txView := s.transactionView(tx)
 		p, n, err := txView.dealingStart(ctx, userID, to)
@@ -131,6 +132,9 @@ func (s *Service) dispatchGoods(ctx context.Context, userID int64, to string, gi
 			}
 		}
 		if err := bumpTransferRelation(ctx, tx, from, receiver, gain, kind, now); err != nil {
+			return nil, "", err
+		}
+		if err := s.scheduleAtlasJourney(ctx, tx, world, worldErr, id, userID, n.UserID, now); err != nil {
 			return nil, "", err
 		}
 		return struct{}{}, id, nil
@@ -209,6 +213,7 @@ func (s *Service) reserveOffer(ctx context.Context, userID int64, to string, giv
 }
 
 func (s *Service) answerReservedOffer(ctx context.Context, userID int64, id, answer, key string) error {
+	world, worldErr := s.currentAtlas(ctx)
 	_, err := s.store.transferRequest(ctx, userID, key, transferCommand{Action: "answer", Offer: id, Answer: answer, Chosen: true}, func(tx *sql.Tx) (any, string, error) {
 		txView := s.transactionView(tx)
 		if !s.Enabled() {
@@ -299,6 +304,9 @@ func (s *Service) answerReservedOffer(ctx context.Context, userID int64, id, ans
 				return nil, "", err
 			}
 			if err := bumpTransferRelation(ctx, tx, sender, receiver, barterGain, "barter", now); err != nil {
+				return nil, "", err
+			}
+			if err := s.scheduleAtlasJourney(ctx, tx, world, worldErr, id, from.Int64, to.Int64, now); err != nil {
 				return nil, "", err
 			}
 			nextState = "dispatched"

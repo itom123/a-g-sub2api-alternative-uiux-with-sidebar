@@ -1,8 +1,7 @@
 /**
- * The proposed world-atlas contract (docs/fork/HAMLET-WORLD-ATLAS.md). Nothing here is served yet: the server owns the
- * world when it ships (seed, terrain, deposits, routes, travel times, policies), and the page only draws what it is
- * sent. Until then the administrator's oversight page previews it from a deterministic PROTOTYPE generator
- * (atlasPrototype.ts), labelled as such on every layer. These types are the shape the server is asked to send.
+ * Shared atlas drawing contract. WorldAtlasLive accepts only the persisted server's live profile and routes.
+ * atlasPrototype.ts remains an explicitly labelled review fixture, never a customer or admin data fallback.
+ * Optional future policy/extraction fields below are not claims of implemented simulation.
  */
 
 /** Where a layer's facts come from: the live server, authored world content, or the prototype generator. */
@@ -22,7 +21,7 @@ export const BANDS: QuantityBand[] = ['trace', 'small', 'medium', 'large', 'rich
 /**
  * What a town knows of a deposit:
  *   surveyed  its own exploration found it: kind, cell and band (and how fast it is being worked);
- *   traded    a completed trade revealed that a counterpart works this kind: kind, an area and a band ±1, no cell;
+ *   traded    a completed trade revealed this kind near a counterpart: an approximate area and overlapping coarse bands;
  *   rumoured  a neighbour's dealings hint at it: kind and area only;
  *   unknown   not sent at all (the page draws nothing; hidden deposits are never in a customer's payload).
  */
@@ -36,7 +35,7 @@ export interface AtlasDeposit {
   at?: [number, number]
   /** For traded and rumoured knowledge: the centre and radius (cells) of the area it lies in. */
   area?: { at: [number, number]; radius: number }
-  /** Surveyed: the band; traded: the band ±1 as [low, high]. */
+  /** Surveyed: the band; traded: an overlapping coarse group [low, high], never a reversible symmetric interval. */
   band?: QuantityBand | [QuantityBand, QuantityBand]
   /** Surveyed and worked: the share already taken (0–1) and whether it recovers (timber, fish) or runs out (ore). */
   worked?: number
@@ -51,6 +50,7 @@ export interface AtlasTown {
   at: [number, number]
   county: string
   mine?: boolean
+  condition?: string
 }
 
 export interface AtlasCounty {
@@ -72,9 +72,10 @@ export interface AtlasRoute {
   weather: AtlasWeather
   /** The rules that produced the time (so a cached ETA can be told from a stale one). */
   model: string
+  distance?: number
 }
 
-export type AtlasWeather = 'clear' | 'rain' | 'downpour' | 'snow'
+export type AtlasWeather = 'clear' | 'rain' | 'downpour' | 'snow' | 'frost' | 'gale' | 'typhoon'
 
 export interface WorldAtlas {
   provenance: Provenance
@@ -88,6 +89,7 @@ export interface WorldAtlas {
   /** Elevation 0–1 per cell (hachures and hill shading). */
   elevation: number[]
   rivers: Array<Array<[number, number]>>
+  roads?: Array<Array<[number, number]>>
   counties: AtlasCounty[]
   towns: AtlasTown[]
   deposits: AtlasDeposit[]

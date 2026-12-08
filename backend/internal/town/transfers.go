@@ -337,9 +337,12 @@ func systemRequestKey(kind string, from, to int64, now time.Time) string {
 // Only this customer's incoming quantities are exposed; delivery row IDs and peer inventories
 // stay private. Ready-at backoff distinguishes goods waiting for capacity from a new dispatch.
 func (s Store) IncomingShipments(ctx context.Context, userID int64, now time.Time) ([]ShipmentView, error) {
-	rows, err := s.read().QueryContext(ctx, `SELECT good,SUM(amount-delivered),CASE WHEN next_attempt_at>$2 THEN 'storage' ELSE 'arriving' END
-		FROM town_transfer_deliveries WHERE user_id=$1 AND delivered<amount
-		GROUP BY good,CASE WHEN next_attempt_at>$2 THEN 'storage' ELSE 'arriving' END ORDER BY good,3`, userID, now)
+	rows, err := s.read().QueryContext(ctx, `SELECT d.good,SUM(d.amount-d.delivered),
+		CASE WHEN j.arrives_at>$2 THEN 'travelling' WHEN d.next_attempt_at>$2 THEN 'storage' ELSE 'arriving' END,
+		CASE WHEN j.arrives_at>$2 THEN j.arrives_at END
+		FROM town_transfer_deliveries d LEFT JOIN town_transfer_journeys j ON j.transfer_id=d.transfer_id AND j.user_id=d.user_id
+		WHERE d.user_id=$1 AND d.delivered<d.amount
+		GROUP BY d.good,3,4 ORDER BY d.good,3,4`, userID, now)
 	if err != nil {
 		return nil, err
 	}
@@ -347,8 +350,12 @@ func (s Store) IncomingShipments(ctx context.Context, userID int64, now time.Tim
 	out := []ShipmentView{}
 	for rows.Next() {
 		var x ShipmentView
-		if err := rows.Scan(&x.Good, &x.Amount, &x.State); err != nil {
+		var arrival sql.NullTime
+		if err := rows.Scan(&x.Good, &x.Amount, &x.State, &arrival); err != nil {
 			return nil, err
+		}
+		if arrival.Valid {
+			x.ArrivesAt = &arrival.Time
 		}
 		out = append(out, x)
 	}

@@ -88,7 +88,7 @@ func helpingCondition(c string) bool { return c == "thriving" || c == "recoverin
 
 // placeTowns gives every town without a cell one, deterministically from its seed: the first free
 // cell scanning from the seed's own. Towns keep their cells for life.
-func placeTowns(towns []RegionTown) map[int64][2]int {
+func placeTowns(towns []RegionTown, allowed ...func(int, int) bool) map[int64][2]int {
 	taken := map[[2]int]bool{}
 	for _, t := range towns {
 		if t.X.Valid && t.Y.Valid {
@@ -106,7 +106,7 @@ func placeTowns(towns []RegionTown) map[int64][2]int {
 		for i := 0; i < RegionSize*RegionSize; i++ {
 			n := (start + i*7919) % (RegionSize * RegionSize)
 			cell := [2]int{n % RegionSize, n / RegionSize}
-			if !taken[cell] {
+			if !taken[cell] && (len(allowed) == 0 || allowed[0](cell[0], cell[1])) {
 				taken[cell] = true
 				placed[t.UserID] = cell
 				break
@@ -201,12 +201,27 @@ func (s *Service) RegionTick(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for id, cell := range placeTowns(towns) {
+	world, err := s.currentAtlas(ctx)
+	if err != nil {
+		return err
+	}
+	allowed := func(int, int) bool { return true }
+	if world != nil {
+		allowed = world.foundingAllowed()
+	}
+	for id, cell := range placeTowns(towns, allowed) {
 		if err := s.store.Place(ctx, id, cell[0], cell[1]); err != nil {
 			return err
 		}
 	}
 	if towns, err = s.store.RegionTowns(ctx); err != nil {
+		return err
+	}
+	world, err = s.ensureAtlas(ctx, towns)
+	if err != nil {
+		return err
+	}
+	if err := s.surveyAtlas(ctx, world, towns); err != nil {
 		return err
 	}
 	now := s.now()
