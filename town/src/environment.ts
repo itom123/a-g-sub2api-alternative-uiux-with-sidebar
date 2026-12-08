@@ -8,6 +8,7 @@ import type { Snapshot } from "../inkline/src/game/headless.ts"
 import { entrances } from "../inkline/src/game/world/grid.ts"
 import type { Development } from "./development.ts"
 import { weatherOn, type Weather } from "./weather.ts"
+import { PUMP_FUEL_PER_WATER, PUMP_TOOLS_PER_WATER, pumpStock, pumpSupply, type PumpSupply } from "./pump-supply.ts"
 
 export const ENVIRONMENT_VERSION = 1
 export const ENVIRONMENT_CATCH_UP_DAYS = 30
@@ -25,7 +26,7 @@ export interface Substrate {
   readonly permeability: ReadonlyArray<number>
   readonly aquifer: ReadonlyArray<number>
 }
-export type MineReason = "clear" | "waterlogged" | "flooded" | "recovering" | "noPower" | "noTools" | "unconnected" | "noDrainage"
+export type MineReason = "clear" | "waterlogged" | "flooded" | "recovering" | "noPower" | "noFuel" | "noTools" | "unconnected" | "noDrainage"
 export interface MineCondition {
   readonly entity: number
   readonly kind: "mine" | "quarry"
@@ -39,12 +40,14 @@ export interface MineCondition {
   readonly pumpCapacity: number
   readonly outletCapacity: number
   readonly powered: boolean
+  /** Absent only in legacy, unmetered drainage snapshots. */
+  readonly fuel?: boolean
   readonly tools: boolean
   readonly connected: boolean
   readonly pumping: boolean
   readonly wet: number
   readonly snow: number
-  readonly totals: { readonly rain: number; readonly groundwater: number; readonly drained: number; readonly seeped: number; readonly overflow: number }
+  readonly totals: { readonly rain: number; readonly groundwater: number; readonly drained: number; readonly seeped: number; readonly overflow: number; readonly fuelUsed?: number; readonly toolsUsed?: number }
 }
 export interface EnvironmentState {
   readonly version: 1
@@ -54,6 +57,7 @@ export interface EnvironmentState {
   readonly sites: ReadonlyArray<MineCondition>
   /** Start-of-day conditions for the existing bounded ordinary-work catch-up. */
   readonly history: ReadonlyArray<{ readonly day: number; readonly rates: Readonly<Record<number, number>> }>
+  readonly supply?: PumpSupply
 }
 
 // Independent hash channel: art/official random draws cannot change the town's groundwater.
@@ -125,18 +129,18 @@ export const mineRate = (water: number, capacity: number, wasStopped: boolean) =
 }
 const describe = (site: MineCondition, w: Weather): MineCondition => {
   const state = mineRate(site.water, site.capacity, site.stopped)
-  const pumping = site.water > EPS && site.powered && site.tools && site.connected && site.pumpCapacity > 0 && site.outletCapacity > 0
+  const pumping = site.water > EPS && site.powered && site.fuel !== false && site.tools && site.connected && site.pumpCapacity > 0 && site.outletCapacity > 0
   const reason: MineReason = !site.connected ? "unconnected" : state.stopped ? (pumping ? "recovering" : "flooded") :
     site.water / site.capacity >= .2 ? "waterlogged" : site.pumpLevel > 0 && !site.powered ? "noPower" :
-    site.pumpLevel > 0 && !site.tools ? "noTools" : site.pumpLevel === 0 ? "noDrainage" : "clear"
+    site.pumpLevel > 0 && site.fuel === false ? "noFuel" : site.pumpLevel > 0 && !site.tools ? "noTools" : site.pumpLevel === 0 ? "noDrainage" : "clear"
   return { ...site, ...state, reason, pumping, wet: w.sky === "downpour" ? 1 : w.sky === "rain" ? .65 : site.water > .1 ? .35 : 0,
     snow: w.sky === "snow" ? .8 : w.sky === "frost" ? .2 : 0 }
 }
 
 /**
- * Daily hydrology is a deliberately bounded first slice. Existing usage-earned water/power service
- * pays for attached drainage modules. It is not a fuel/electricity network or a new terrain atlas.
- * Today's new equipment does not retroactively drain yesterday's water.
+ * Usage-earned water/power service installs drainage modules. From the saved supply adoption day,
+ * actual pumping also consumes stored wood fuel and repair-tool wear. Legacy days are not charged
+ * retroactively. This local shared-stock abstraction is not a power grid or a haulage simulation.
  */
 export const settleEnvironment = (previous: EnvironmentState | undefined, seed: number, day: number,
   area: readonly [number, number], world: Snapshot, development: Development, hungry = false): EnvironmentState => {
@@ -146,7 +150,9 @@ export const settleEnvironment = (previous: EnvironmentState | undefined, seed: 
   const profile = previous ? checkedProfile(previous.profile) : substrateFor(seed)
   const current = sitesOf(world)
   const old = new Map(previous?.sites.map(s => [s.entity, s]))
-  const hasTools = world.entities.some(e => (e.components["Town/Inventory"]?.stock?.tools ?? 0) > 0)
+  const stock = pumpStock(world)
+  let supply = pumpSupply(previous?.supply, day)
+  const hasTools = stock.tools + supply.toolsCredit > EPS
   const make = (s: Site): MineCondition => old.get(s.entity) ?? {
     entity: s.entity, kind: s.kind, capacity: (s.kind === "mine" ? 12 : 8) + Math.max(0, s.level) * 4,
     water: 0, stopped: false, rate: 1, reason: "clear", pumpLevel: 0, pumpCapacity: 0, outletCapacity: 0,
@@ -159,20 +165,41 @@ export const settleEnvironment = (previous: EnvironmentState | undefined, seed: 
   const record = (d: number) => { const i = history.findIndex(h => h.day === d); const value = { day: d, rates: rates(sites) }; if (i < 0) history.push(value); else history[i] = value }
   for (let d = start; d < day; d++) {
     const w = weatherOn(d, ...area)
-    sites = sites.map(s => {
+    const metered = d >= supply.adoptedDay
+    const inflows = sites.map(s => {
       const info = current.find(c => c.entity === s.entity)!
       const permeability = profile.permeability[info.cell]!, aquifer = profile.aquifer[info.cell]!
-      const rain = rainOf(w) * (1.2 - permeability * .6)
-      const groundwater = .12 + aquifer * .6
-      const pumped = s.powered && s.tools && s.connected ? s.pumpCapacity : 0
+      const rain = rainOf(w) * (1.2 - permeability * .6), groundwater = .12 + aquifer * .6
+      const seepage = .12 + permeability * .5
+      const demand = s.powered && s.fuel !== false && s.tools && s.connected ?
+        Math.min(Math.max(0, s.water + rain + groundwater - seepage), s.pumpCapacity, s.outletCapacity) : 0
+      return { rain, groundwater, seepage, demand }
+    })
+    const demand = inflows.reduce((sum, v) => sum + v.demand, 0)
+    const share = metered && demand > EPS ? Math.min(1, (stock.wood + supply.fuelCredit) / (demand * PUMP_FUEL_PER_WATER), (stock.tools + supply.toolsCredit) / (demand * PUMP_TOOLS_PER_WATER)) : 1
+    let drained = 0
+    sites = sites.map((s, i) => {
+      const { rain, groundwater, seepage, demand } = inflows[i]!
       const balance = waterBalance({ water: s.water, capacity: s.capacity, rain, groundwater,
-        seepage: .12 + permeability * .5, pump: pumped, outlet: s.outletCapacity })
+        seepage, pump: demand * share, outlet: s.outletCapacity })
+      drained += balance.drained
       return describe({ ...s, water: balance.water, totals: {
         ...s.totals,
         rain: s.totals.rain + rain, groundwater: s.totals.groundwater + groundwater,
-        drained: s.totals.drained + balance.drained, seeped: s.totals.seeped + balance.seeped, overflow: s.totals.overflow + balance.overflow
+        drained: s.totals.drained + balance.drained, seeped: s.totals.seeped + balance.seeped, overflow: s.totals.overflow + balance.overflow,
+        fuelUsed: (s.totals.fuelUsed ?? 0) + (metered ? balance.drained * PUMP_FUEL_PER_WATER : 0),
+        toolsUsed: (s.totals.toolsUsed ?? 0) + (metered ? balance.drained * PUMP_TOOLS_PER_WATER : 0)
       } }, weatherOn(d + 1, ...area))
     })
+    if (metered) {
+      const fuel = drained * PUMP_FUEL_PER_WATER, tools = drained * PUMP_TOOLS_PER_WATER
+      const fuelIssued = Math.min(stock.wood, Math.ceil(Math.max(0, fuel - supply.fuelCredit) - EPS))
+      const toolsIssued = Math.min(stock.tools, Math.ceil(Math.max(0, tools - supply.toolsCredit) - EPS))
+      stock.wood -= fuelIssued; stock.tools -= toolsIssued
+      supply = { ...supply, fuelUsed: supply.fuelUsed + fuel, toolsUsed: supply.toolsUsed + tools,
+        fuelIssued: supply.fuelIssued + fuelIssued, toolsIssued: supply.toolsIssued + toolsIssued,
+        fuelCredit: Math.max(0, supply.fuelCredit + fuelIssued - fuel), toolsCredit: Math.max(0, supply.toolsCredit + toolsIssued - tools) }
+    }
     record(d + 1)
   }
   const worked = new Map(sites.map(s => [s.entity, s]))
@@ -181,22 +208,22 @@ export const settleEnvironment = (previous: EnvironmentState | undefined, seed: 
     const pumpLevel = Math.max(0, development.waterworks)
     return describe({ ...s, capacity: Math.max(s.capacity, (info.kind === "mine" ? 12 : 8) + Math.max(0, info.level) * 4), pumpLevel, pumpCapacity: Math.min(16, pumpLevel * 1.6),
       outletCapacity: Math.min(18, pumpLevel * 1.8), powered: development.power > 0 && !hungry,
-      tools: hasTools, connected: info.connected }, weatherOn(day, ...area))
+      fuel: stock.wood + supply.fuelCredit > EPS, tools: stock.tools + supply.toolsCredit > EPS, connected: info.connected }, weatherOn(day, ...area))
   })
   const currentRates = { day, rates: rates(sites) }
   const kept = history.filter(h => h.day >= day - 3 && h.day < day)
   return { ...previous, version: 1, profile, throughDay: day,
     skippedDays: (previous?.skippedDays ?? 0) + Math.max(0, start - (previous?.throughDay ?? day)),
-    sites, history: [...kept, currentRates] }
+    sites, supply, history: [...kept, currentRates] }
 }
 
 export const environmentRates = (state: EnvironmentState, day: number): Readonly<Record<number, number>> =>
   state.history.find(h => h.day === day)?.rates ?? {}
 
 export const environmentSummary = (state: EnvironmentState) => ({
-  throughDay: state.throughDay, skippedDays: state.skippedDays,
+  throughDay: state.throughDay, skippedDays: state.skippedDays, ...(state.supply ? { supply: state.supply } : {}),
   mines: state.sites.length, stopped: state.sites.filter(s => s.stopped).length,
   sites: state.sites.map(s => ({ entity: s.entity, kind: s.kind, water: s.water / s.capacity,
     rate: s.rate, reason: s.reason, pumping: s.pumping, pumpLevel: s.pumpLevel,
-    powered: s.powered, tools: s.tools, wet: s.wet, snow: s.snow }))
+    powered: s.powered, fuel: s.fuel, tools: s.tools, wet: s.wet, snow: s.snow }))
 })

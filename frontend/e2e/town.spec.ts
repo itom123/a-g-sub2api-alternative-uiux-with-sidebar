@@ -325,13 +325,14 @@ for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dar
   test(`mine water ${language} ${theme} explains the server's stoppage and drainage`, async ({ page }) => {
     await openTown(page, theme, thriving, '/town', language)
     await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
-    await page.evaluate(() => (window as unknown as { __town: { inspect: (r: unknown) => void } }).__town.inspect({
+    const mine = {
       type: 'building', id: 665, kind: 'mine', sector: 2, level: 1, hall: false, status: 'paused',
       staff: { needed: 4, assigned: 4 }, makes: { input: null, inputs: 0, output: 'ore', batch: 1, seconds: 4, progress: .4, made: 248 },
       serves: null, stock: [{ good: 'ore', amount: 2 }], cap: 8, carriers: 2, site: null,
       condition: .92, fire: .08, health: .35, order: .1, burning: false,
-      environment: { day: 20795, water: .8, rate: 0, reason: 'recovering', pumpLevel: 3, powered: true, tools: true, pumping: true }
-    }))
+      environment: { day: 20795, water: .8, rate: 0, reason: 'recovering', pumpLevel: 3, powered: true, tools: true, fuel: true, fuelUsed: 1.25, toolsUsed: .125, pumping: true }
+    }
+    await page.evaluate(reading => (window as unknown as { __town: { inspect: (r: unknown) => void } }).__town.inspect(reading), mine)
     const inspector = page.getByTestId('town-inspector')
     // The English panel can be taller than a phone viewport. Scroll to its reading's heading,
     // rather than centering the entire panel underneath the sticky site header.
@@ -339,6 +340,7 @@ for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dar
     await expect(inspector.locator('[data-row="mine-water"]')).toContainText(language === 'zh' ? '抽排恢复中' : 'Draining before reopening')
     await expect(inspector.locator('[data-row="mine-water"]')).toContainText('0%')
     await expect(inspector.locator('[data-row="mine-drainage"]')).toContainText(language === 'zh' ? '供电保障可用' : 'Power service available')
+    await expect(inspector.locator('[data-row="mine-drainage"]')).toContainText(language === 'zh' ? '木材 1.25、工具 0.125' : '1.25 wood fuel, 0.125 repair tools')
     const visibleTitle = await page.getByTestId('town-inspector-title').evaluate(el => {
       const header = document.querySelector('.ag-app-header')!.getBoundingClientRect()
       return el.getBoundingClientRect().top >= header.bottom
@@ -346,6 +348,14 @@ for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dar
     expect(visibleTitle).toBe(true)
     await audit(page, test.info(), `mine-water-${language}-${theme}`)
     await page.screenshot({ path: test.info().outputPath('mine-inspector.png'), fullPage: true })
+    await page.evaluate(reading => (window as unknown as { __town: { inspect: (r: unknown) => void } }).__town.inspect({ ...reading,
+      status: 'working', environment: { ...reading.environment, water: .1, rate: 1, reason: 'noFuel', fuel: false, tools: false, pumping: false }
+    }), mine)
+    await expect(inspector.locator('[data-row="mine-drainage"]')).toContainText(language === 'zh' ? '等待木材燃料' : 'Awaiting wood fuel')
+    await expect(inspector.locator('[data-row="mine-drainage"]')).toContainText(language === 'zh' ? '等待机修工具' : 'Awaiting repair tools')
+    await expect(inspector.locator('[data-row="mine-water"]')).toContainText(language === 'zh' ? '当前作业能力 100%' : 'Current working capacity 100%')
+    await audit(page, test.info(), `mine-supplies-${language}-${theme}`)
+    await page.screenshot({ path: test.info().outputPath('mine-awaiting-supplies.png'), fullPage: true })
   })
 
   test(`strict prosperity ${language} ${theme} separates supplies from achieved development`, async ({ page }) => {

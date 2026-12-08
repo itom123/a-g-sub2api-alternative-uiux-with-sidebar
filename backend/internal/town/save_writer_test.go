@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -19,11 +20,11 @@ func TestSaveWriterRequirementsFailClosed(t *testing.T) {
 	require.NoError(t, checkTownSaveWriter(nil))
 	require.Error(t, checkTownSaveWriter([]byte("not gzip")))
 	require.Error(t, checkTownSaveWriter(stockSave(t, `null`)))
-	require.ErrorIs(t, checkWriterHeader(json.RawMessage(`{"version":1,"minimumWriter":16}`)), ErrTownSaveReadOnly)
+	require.ErrorIs(t, checkWriterHeader(json.RawMessage(fmt.Sprintf(`{"version":1,"minimumWriter":%d}`, saveWriterVersion+1))), ErrTownSaveReadOnly)
 }
 
 func TestFutureSaveNeverStartsNodeOrReservesStock(t *testing.T) {
-	const text = `{"format":"inkline-town/save","version":12,"agCompatibility":{"version":1,"minimumWriter":16},"world":{"entities":[]}}`
+	text := fmt.Sprintf(`{"format":"inkline-town/save","version":12,"agCompatibility":{"version":1,"minimumWriter":%d},"world":{"entities":[]}}`, saveWriterVersion+1)
 	save := stockSave(t, text)
 	encoded := base64.StdEncoding.EncodeToString(save)
 	engine := &Engine{node: "this-node-must-not-start"}

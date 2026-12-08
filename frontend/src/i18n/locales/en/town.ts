@@ -183,7 +183,9 @@ export default {
       water: 'Sump occupied', drainage: 'Mine drainage', capacity: 'Current working capacity {pct}%',
       pumps: 'Drainage equipment, level {level}', noPumps: 'No drainage equipment', powered: 'Power service available', noPower: 'Drainage awaiting power',
       pumping: 'Pumping', standby: 'On standby',
-      reasons: { clear: 'Face operating normally', waterlogged: 'Water limits production', flooded: 'Face closed by water', recovering: 'Draining before reopening', noPower: 'Drainage needs power', noTools: 'Drainage needs repair tools', unconnected: 'Face disconnected from roads', noDrainage: 'Natural seepage only' }
+      fuelReady: 'Wood fuel available', fuelMissing: 'Awaiting wood fuel', toolsReady: 'Repair supplies available', toolsMissing: 'Awaiting repair tools',
+      consumed: 'Used by this site: {wood} wood fuel, {tools} repair tools; deducted from stored goods',
+      reasons: { clear: 'Face operating normally', waterlogged: 'Water limits production', flooded: 'Face closed by water', recovering: 'Draining before reopening', noPower: 'Drainage needs power', noFuel: 'Drainage awaits wood fuel', noTools: 'Drainage needs repair tools', unconnected: 'Face disconnected from roads', noDrainage: 'Natural seepage only' }
     },
     label: 'Picked',
     hint: 'Tap a building or home to see how it is doing',

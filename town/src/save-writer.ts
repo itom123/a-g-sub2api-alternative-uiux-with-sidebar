@@ -1,5 +1,5 @@
 /** The oldest engine allowed to mutate a save, independently of Inkline's world format. */
-export const SAVE_WRITER_VERSION = 15
+export const SAVE_WRITER_VERSION = 16
 
 /** Legacy saves have no requirement. Unknown or malformed requirements must never be ignored. */
 export const requireSaveWriter = (file: Record<string, unknown>): void => {

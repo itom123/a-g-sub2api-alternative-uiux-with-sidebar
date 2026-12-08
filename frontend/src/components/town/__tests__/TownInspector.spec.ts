@@ -18,6 +18,15 @@ const mill = {
 } as const
 
 describe('TownInspector', () => {
+  it('shows actual pump supplies and per-site consumption without inventing fuel in legacy saves', () => {
+    const mine = { ...mill, kind: 'mine', environment: { day: 20795, water: .1, rate: 1, reason: 'noFuel', pumpLevel: 2, powered: true, tools: false, fuel: false, fuelUsed: 1.25, toolsUsed: .125, pumping: false } } as unknown as TownInspection
+    const chinese = render(mine)
+    expect(chinese.get('[data-row="mine-drainage"]').text()).toContain('等待木材燃料')
+    expect(chinese.get('[data-row="mine-drainage"]').text()).toContain('木材 1.25、工具 0.125')
+    const english = render(mine, 'en')
+    expect(english.get('[data-row="mine-drainage"]').text()).toContain('Awaiting repair tools')
+    expect(english.get('[data-row="mine-drainage"]').text()).toContain('1.25 wood fuel, 0.125 repair tools')
+  })
   it('shows authoritative mine water, capacity and drainage causes in both languages', () => {
     const mine = { ...mill, kind: 'mine', status: 'paused', environment: { day: 20795, water: .8, rate: 0, reason: 'recovering', pumpLevel: 3, powered: true, tools: true, pumping: true } } as unknown as TownInspection
     const wrapper = render(mine)
