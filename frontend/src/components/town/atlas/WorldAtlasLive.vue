@@ -115,7 +115,7 @@ function valid(reply: TownAtlasReply): boolean {
   const paths = (value: unknown) => Array.isArray(value) && value.every(path => Array.isArray(path) && path.length <= a.size * a.size && path.every(inside))
   return Array.isArray(a.terrain) && a.terrain.length === a.size * a.size && a.terrain.every(kind => TERRAINS.includes(kind))
     && Array.isArray(a.elevation) && a.elevation.length === a.terrain.length && a.elevation.every(v => Number.isFinite(v) && v >= 0 && v <= 1)
-    && Array.isArray(a.towns) && a.towns.length <= 2304 && a.towns.every(town => typeof town.id === 'string' && typeof town.name === 'string' && Number.isInteger(town.tier) && town.tier >= 0 && town.tier <= 3 && inside(town.at) && conditions.includes(town.condition ?? ''))
+    && Array.isArray(a.towns) && a.towns.length <= 2304 && a.towns.every(town => typeof town.id === 'string' && typeof town.name === 'string' && Number.isInteger(town.tier) && town.tier >= 0 && town.tier <= 11 && inside(town.at) && conditions.includes(town.condition ?? ''))
     && paths(a.rivers) && (a.roads === undefined || paths(a.roads))
     && Array.isArray(a.counties) && a.counties.every(county => typeof county.id === 'string' && typeof county.name === 'string' && inside(county.origin) && Number.isInteger(county.size) && county.size > 0 && county.origin.every(v => v + county.size <= a.size))
     && Array.isArray(a.deposits) && a.deposits.length <= 10000 && a.deposits.every(d => typeof d.id === 'string' && RESOURCES.includes(d.kind) && (d.knowledge === 'surveyed'

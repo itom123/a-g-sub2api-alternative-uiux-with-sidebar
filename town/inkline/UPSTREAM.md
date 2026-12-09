@@ -18,6 +18,8 @@ Changes inside this folder (each marked `AG change:` in the code):
 - `src/render/pixi3d/models.ts`: the land cells read `palette.land` / `palette.landFrost`.
 - `src/render/pixi3d/scene.ts`: the background (water) reads `palette.sea` / `palette.seaFrost`;
   `minZoom` and `resize()` open to the viewer's framing.
+  `picture()` keeps its 0.3 floor unless the host's `minZoom` is lower (a whole city with its districts),
+  then goes as low as the host allows (2026-12-09).
 - The ground's other greys and a ruin's masonry read palette tones (`primitives.ts`, `models.ts`,
   `town-props.ts`), so a dark theme recolours them.
 - The period look (六七十年代的中国村镇, 2026-12-05):
@@ -53,6 +55,10 @@ Changes inside this folder (each marked `AG change:` in the code):
   `models.ts` draws lanes, water and grass with surfaces, no cell grid and no ink coast; `views.ts` picks
   families by plot, gives workplaces their crews and walkers period jackets; `period.ts` `treeHints.cleared`
   hides trees and stones under planned works; `structure-effects.ts` thins a fire risk's smoke.
+- Districts (9 December 2026): `src/render/pixi3d/assets/districts.ts` is new (the rings of quarters past a
+  town's core: 苏式 blocks, 筒子楼, towers, superblocks, megablocks, arcologies, works, civic halls, rail yards
+  and bridges, placed from AG's `../src/metro.ts`); `pixel-style.ts` gains a `windows` surface (a storey grid
+  of windows, so a tall wall stays one face).
 - `src/game/content/kinds/kind.ts`: `upgradeAt` stops at the second upgrade (upstream returned the
   second again for a third level, which a save cannot hold; big towns and cities crashed).
 

@@ -112,7 +112,7 @@ watch(() => [props.selectedId, props.items] as const, ([id]) => {
 })
 
 const ticks = computed(() => props.tierFrom.slice(1).map((from) => props.scale.at(from)))
-const tierWord = (tier: number) => t(`town.tiers.${Math.max(0, Math.min(3, tier))}.settlement`)
+const tierWord = (tier: number) => t(`town.tiers.${Math.max(0, Math.min(11, tier))}.settlement`)
 const spanText = computed(() => {
   const span = pageSpan(props.page, props.items.length)
   if (!span) return props.search ? t('town.oversight.emptySearch', { query: props.search }) : ''

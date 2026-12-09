@@ -111,7 +111,7 @@ const name = computed(() => props.town?.name || props.entry?.name || '')
 const email = computed(() => props.town?.customer?.email || props.entry?.email || '')
 const condition = computed(() => props.town?.condition || (props.entry?.ready ? props.entry.condition : undefined))
 const tierIndex = computed(() => props.town?.tier?.index ?? props.entry?.tier ?? 0)
-const tierText = computed(() => (props.town?.tier ? wordsIn(props.town.tier.settlement, locale.value) : props.entry?.ready ? t(`town.tiers.${Math.max(0, Math.min(3, props.entry.tier))}.settlement`) : ''))
+const tierText = computed(() => (props.town?.tier ? wordsIn(props.town.tier.settlement, locale.value) : props.entry?.ready ? t(`town.tiers.${Math.max(0, Math.min(11, props.entry.tier))}.settlement`) : ''))
 const officialText = computed(() => {
   const official = props.town?.official
   const tier = props.town?.tier

@@ -15,7 +15,8 @@ func TestCapacityAdoptionProtectsHistoricalUpkeep(t *testing.T) {
 	adopted := l.maintainDaysFrom(rows, 150, 150)
 	require.Equal(t, legacy.Points, adopted.Points)
 	require.GreaterOrEqual(t, adopted.Kept, legacy.Kept)
-	require.Equal(t, 80.0, adopted.Earned-legacy.Earned)
+	// Households since ag-town-18: the large city's districts on top of the core's 320 homes.
+	require.Equal(t, l.HouseholdsFor(45000)-240, adopted.Earned-legacy.Earned)
 	require.InDelta(t, legacy.Granary, adopted.Granary, 1e-8)
 	require.Equal(t, adopted, l.maintainDaysFrom(rows, 150, 150))
 	require.NotEqual(t, adopted, l.maintainDays(rows, 150))

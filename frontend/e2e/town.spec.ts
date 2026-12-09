@@ -68,11 +68,11 @@ export async function mountTown(el, options) {
 interface Scene { town: unknown; region: unknown; state: unknown }
 interface ViewerRecord { speeds: number[]; mounts: Array<{ locale: string; theme?: string; palette: Record<string, number> | null; speed?: number; weather?: { sky: string } | null }>; destroyed: number; pictures: Array<{ width: number; height: number; type: string; frame: string }>; overviews: number; turns: number[] }
 
-async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path = '/town', language: 'zh' | 'en' = 'zh') {
+async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path = '/town', language: 'zh' | 'en' = 'zh', viewer = FAKE_VIEWER) {
   await prepare(page, theme, true, 'user', language)
   const calls = { town: 0, pictures: 0, kept: null as Buffer | null }
   // The dev server asks for `viewer.js?import` (Vite marks runtime imports); the build asks for `viewer.js`.
-  await page.route('**/town-viewer/viewer.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_VIEWER }))
+  await page.route('**/town-viewer/viewer.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: viewer }))
   await page.route('**/api/v1/town**', (route) => {
     const request = route.request()
     const at = new URL(request.url()).pathname.replace(/^\/api\/v1/, '')
@@ -102,6 +102,57 @@ async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path 
 const viewerRecord = (page: Page) => page.evaluate(() => (window as unknown as { __town?: ViewerRecord }).__town ?? null)
 /** Sum of a 0xRRGGBB colour's channels: under 384 reads as dark paper, over as light. */
 const lightness = (colour: number) => ((colour >> 16) & 255) + ((colour >> 8) & 255) + (colour & 255)
+
+for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dark'] as const) {
+  test(`the highest city level and household ledger fit ${language} ${theme}`, async ({ page }) => {
+    const scene = structuredClone(thriving)
+    scene.town.tier = { ...scene.town.tier, index: 11, from: 1_000_000,
+      settlement: { zh: '终极城景', en: 'Ultimate cityscape' },
+      official: { zh: '市长', en: 'Mayor' }, seat: { zh: '市委', en: 'City committee' }, rank: 3 }
+    scene.town.next = null
+    scene.town.points = 2_000_000
+    // Synthetic API data for the page's largest numbers; actual district meshes
+    // and engine saves have a separate real-viewer acceptance probe.
+    scene.town.growth = { rule: 'ag-town-18', builtHomes: 320, earnedHomes: 320, pendingHomes: 0,
+      waterworks: 8, power: 5, industry: 2, protection: .7, commitment: 0, upgradesPending: false,
+      earnedHouseholds: 100_000, metro: { version: 1, households: 100_000, core: 320, districts: 99_680,
+        list: [{ kind: 'arcology', households: 99_680, storeys: 300, ring: 1, slot: 0 }] } }
+    await openTown(page, theme, scene, '/town', language)
+    await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+    await expect(page.getByTestId('town-head')).toContainText(language === 'zh' ? '终极城景' : 'Ultimate cityscape')
+    await expect(page.getByTestId('town-households')).toContainText(/100,?000/)
+    const ledger = page.getByTestId('town-build-ledger')
+    await ledger.scrollIntoViewIfNeeded()
+    await page.evaluate(async () => { await document.fonts.ready })
+    const outsideText = () => ledger.evaluate((node) => {
+      const card = node.getBoundingClientRect(), walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      const outside: Array<{ text: string; left: number; right: number }> = []
+      while (walker.nextNode()) {
+        if (!walker.currentNode.textContent?.trim()) continue
+        const range = document.createRange(); range.selectNodeContents(walker.currentNode)
+        for (const rect of range.getClientRects()) if (rect.width > 0 && (rect.left < card.left - 1 || rect.right > card.right + 1)) {
+          outside.push({ text: walker.currentNode.textContent, left: rect.left - card.left, right: rect.right - card.right })
+        }
+      }
+      return outside
+    })
+    expect(await outsideText()).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+    await page.screenshot({ path: test.info().outputPath('highest-level-households.png'), fullPage: true })
+    // A core still being built must not be counted as standing households.
+    scene.town.growth.metro = { ...scene.town.growth.metro, households: 99_692, core: 12, kept: 100_000, earnedCore: 320 }
+    scene.town.growth.builtHomes = 12
+    scene.town.growth.pendingHomes = 308
+    scene.town.version++
+    await page.getByTestId('town-refresh').click()
+    await expect(page.getByTestId('town-households')).toContainText(/99,?692/)
+    await expect(page.getByTestId('town-core-building')).toContainText('12')
+    await expect(page.getByTestId('town-core-building')).toContainText('320')
+    expect(await outsideText()).toEqual([])
+    await page.screenshot({ path: test.info().outputPath('highest-level-core-in-progress.png'), fullPage: true })
+    await audit(page, test.info(), `highest-level-households-${language}-${theme}`)
+  })
+}
 
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} your town is marked as yours, and every other town is only a generated name`, async ({ page }) => {
@@ -193,6 +244,22 @@ test('the camera controls sit in the stage, read the zoom, and stop at its limit
   await page.getByTestId('town-zoom-out').focus()
   await page.keyboard.press('Enter')
   await expect(zoom).toHaveText('0.8×')
+})
+
+test('a whole-city phone fit keeps a readable, nonzero zoom in the camera bar', async ({ page }) => {
+  const phoneFit = FAKE_VIEWER.replace('let zoom = 1', 'let zoom = 0.0245').replaceAll('0.35', '0.012')
+  await openTown(page, 'light', thriving, '/town', 'zh', phoneFit)
+  const zoom = page.getByTestId('town-zoom')
+  await expect(zoom).toHaveText('0.025×')
+  await page.getByTestId('town-zoom-out').click()
+  await expect(zoom).toHaveText('0.020×')
+  await page.getByTestId('town-zoom-in').click()
+  await expect(zoom).toHaveText('0.025×')
+  await page.evaluate(async () => { await document.fonts.ready })
+  const [bar, readout] = await Promise.all([page.getByTestId('town-camera').boundingBox(), zoom.boundingBox()])
+  expect(readout!.x).toBeGreaterThanOrEqual(bar!.x)
+  expect(readout!.x + readout!.width).toBeLessThanOrEqual(bar!.x + bar!.width + 1)
+  await page.screenshot({ path: test.info().outputPath('whole-city-small-zoom.png') })
 })
 
 test('camera readiness does not wait for unrelated background traffic', async ({ page }) => {

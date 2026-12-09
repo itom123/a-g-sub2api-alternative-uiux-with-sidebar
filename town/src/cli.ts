@@ -13,7 +13,7 @@ import { SAVE_WRITER_VERSION } from "./save-writer.ts"
 import { ENGAGEMENT_RULES, engagementOf } from "./engagement.ts"
 import { nameOf, stems } from "./names.ts"
 import { ACTIVE_DAY_POINTS, pointsOf, REFERENCE_CNY, REFERENCE_WORK, SPEND_POINTS, TYPICAL_DAY_POINTS, WORK_POINTS, WORK_WEIGHTS, type DayUse } from "./points.ts"
-import { homesFor, MAX_HOMES, MAX_MINUTES, minutesFor, progressFor, tierOf, tiers } from "./tiers.ts"
+import { homesFor, householdsFor, MAX_HOMES, MAX_HOUSEHOLDS, MAX_MINUTES, minutesFor, progressFor, tierOf, tiers } from "./tiers.ts"
 import {
   ABANDONED_BELOW_HOMES, conditionFor, FAMINE_VITALITY, FEED_ANCHOR_DAYS, FEED_ANCHOR_HOMES, GRANARY_DAYS, HALF_LIFE_ANCHOR_DAYS, HALF_LIFE_ANCHOR_HOMES,
   halfLifeDays, HOMES_PER_UNPAID_POINT, HUNGRY_VITALITY, keptCap, maintain, RECOVERY_SHARE, RISING_SHARE, SMALLEST_HOMES, STOCK_DAYS, SUSTAIN_WINDOW_DAYS,
@@ -25,7 +25,7 @@ import {
 } from "./weather.ts"
 
 /** Points the Go service checks its own copy of the ladder against. */
-const SAMPLE_POINTS = [0, 1, 15, 150, 999.5, 1_499.99, 1_500, 4_000, 15_000, 30_000, 31_135.547, 35_000, 45_000, 99_999, 150_000, 2_000_000]
+const SAMPLE_POINTS = [0, 1, 15, 150, 999.5, 1_499.99, 1_500, 4_000, 15_000, 29_999, 30_000, 31_135.547, 35_000, 45_000, 60_000, 99_999, 150_000, 250_000, 650_000, 1_000_000, 2_000_000, 3_000_000]
 const SAMPLE_HOMES = [0, 0.4, 1, 6, 18, 30, 70, 120, 200, 240]
 const SAMPLE_INCOMES = [0, 0.1, 1, ACTIVE_DAY_POINTS / 30, TYPICAL_DAY_POINTS / 7, TYPICAL_DAY_POINTS]
 
@@ -76,7 +76,7 @@ const SAMPLE_AREAS: ReadonlyArray<readonly [number, number]> = [[0, 0], [1, 2], 
 const SAMPLE_CHANCES: ReadonlyArray<ReadonlyArray<number>> = [[1], [1, 2], [5, 4242, 1, 3], [3, 20_792, 4242], [7, -1, 2 ** 31, 2 ** 32 + 5], [2, 0, 0, 0]]
 
 /** Bumped whenever the same input could give a different town (the engine's rules or the official changed). */
-export const ENGINE_VERSION = "ag-town-17"
+export const ENGINE_VERSION = "ag-town-18"
 
 const readStdin = async (): Promise<string> => {
   const chunks: Array<Buffer> = []
@@ -105,6 +105,7 @@ const run = (request: Request): unknown => {
         charter: CHARTER,
         budgetMinutes: DEFAULT_BUDGET_MINUTES,
         maxHomes: MAX_HOMES,
+        maxHouseholds: MAX_HOUSEHOLDS,
         maxMinutes: MAX_MINUTES,
         coinsPerPoint: COINS_PER_POINT,
         tiers,
@@ -136,7 +137,7 @@ const run = (request: Request): unknown => {
           abandonedBelowHomes: ABANDONED_BELOW_HOMES,
           risingShare: RISING_SHARE
         },
-        samples: SAMPLE_POINTS.map((p) => ({ points: p, tier: tierOf(p).index, progress: progressFor(p), minutes: minutesFor(p), homes: homesFor(p) })),
+        samples: SAMPLE_POINTS.map((p) => ({ points: p, tier: tierOf(p).index, progress: progressFor(p), minutes: minutesFor(p), homes: homesFor(p), households: householdsFor(p) })),
         pointSamples: SAMPLE_USES.map(({ name, use }) => ({ name, use, points: pointsOf(use) })),
         upkeepSamples: SAMPLE_HOMES.map((homes) => ({ homes, upkeep: upkeepFor(homes), halfLifeDays: halfLifeDays(homes), cap: keptCap(homes) })),
         incomeSamples: SAMPLE_INCOMES.map((perDay) => ({ points: perDay, homes: sustainableHomes(perDay) })),
@@ -171,10 +172,10 @@ const run = (request: Request): unknown => {
             .filter((s, i) => s.strike !== null || i % 61 === 0)
         ),
         temperamentSamples: SAMPLE_SEEDS.flatMap((seed) =>
-          [0, 1, 2, 3].flatMap((tier) => [0, 100, 200, 400].map((offset) => {
+          tiers.map((t) => t.index).flatMap((tier) => [0, 100, 200, 400].map((offset) => {
             const day = SAMPLE_DAY + offset
             const term = termOf(seed, day)
-            return { seed, tier, day, term, termStart: termStart(seed, term), temperament: temperamentOf(seed, tier as 0 | 1 | 2 | 3, term).id }
+            return { seed, tier, day, term, termStart: termStart(seed, term), temperament: temperamentOf(seed, tier, term).id }
           }))
         ),
         stems: stems()

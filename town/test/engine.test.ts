@@ -37,15 +37,16 @@ const homeDistances = (save: string): Array<number> => {
 }
 
 test("the ladder: linear development within tiers, monotonic minutes and homes", () => {
-  assert.deepEqual(tiers.map(t => t.from), [0, 150, 1500, 15000])
-  for (const [points,tier] of [[149.99,0],[150,1],[1499.99,1],[1500,2],[14999.99,2],[15000,3]]) assert.equal(tierOf(points!).index,tier)
+  // Twelve levels since ag-town-18 (owner, 8 December 2026); the first four where they always were.
+  assert.deepEqual(tiers.map(t => t.from), [0, 150, 1500, 15000, 30000, 60000, 100000, 160000, 250000, 400000, 650000, 1000000])
+  for (const [points,tier] of [[149.99,0],[150,1],[1499.99,1],[1500,2],[14999.99,2],[15000,3],[29999.99,3],[30000,4],[999999,10],[1e6,11]]) assert.equal(tierOf(points!).index,tier)
   assert.equal(tierOf(Number.NaN).index,0)
   let lastMinutes=-1,lastHomes=-1
   for(const points of [0,1,10,50,149.99,150,500,1499.99,1500,5000,14999.99,15000,30000,1e9]){
     assert.ok(minutesFor(points)>=lastMinutes);assert.ok(homesFor(points)>=lastHomes)
     lastMinutes=minutesFor(points);lastHomes=homesFor(points)
   }
-  for(const boundary of [150,1500,15000]) assert.ok(Math.abs(minutesFor(boundary-.001)-minutesFor(boundary))<.01)
+  for(const boundary of [150,1500,15000,30000,60000]) assert.ok(Math.abs(minutesFor(boundary-.001)-minutesFor(boundary))<.01)
 })
 
 test("points: heavier work earns linear credit and the daily grant remains secondary",()=>{

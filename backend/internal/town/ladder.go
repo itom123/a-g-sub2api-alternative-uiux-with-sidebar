@@ -35,6 +35,8 @@ type Tier struct {
 	Rank       int        `json:"rank"`
 	Homes      [2]float64 `json:"homes"`
 	Minutes    [2]float64 `json:"minutes"`
+	// Households earned at the start and end of the tier, core and districts (片区) together (ag-town-18 on).
+	Households [2]float64 `json:"households"`
 }
 
 // Ladder is the engine's description of itself: tiers, the town's unit (points), the law of
@@ -44,6 +46,7 @@ type Ladder struct {
 	SaveWriterVersion int             `json:"saveWriterVersion"`
 	BudgetMinutes     float64         `json:"budgetMinutes"`
 	MaxHomes          float64         `json:"maxHomes"`
+	MaxHouseholds     float64         `json:"maxHouseholds"`
 	MaxMinutes        float64         `json:"maxMinutes"`
 	CoinsPerPoint     float64         `json:"coinsPerPoint"`
 	Tiers             []Tier          `json:"tiers"`
@@ -59,11 +62,12 @@ type Ladder struct {
 		Expected Engagement `json:"expected"`
 	} `json:"engagementSamples"`
 	Samples []struct {
-		Points   float64 `json:"points"`
-		Tier     int     `json:"tier"`
-		Progress float64 `json:"progress"`
-		Minutes  float64 `json:"minutes"`
-		Homes    float64 `json:"homes"`
+		Points     float64 `json:"points"`
+		Tier       int     `json:"tier"`
+		Progress   float64 `json:"progress"`
+		Minutes    float64 `json:"minutes"`
+		Homes      float64 `json:"homes"`
+		Households float64 `json:"households"`
 	} `json:"samples"`
 	PointSamples []struct {
 		Name   string  `json:"name"`

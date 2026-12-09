@@ -127,7 +127,7 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'tended': return tendedLine(d, t)
     case 'overQuota': return overQuotaLine(d, t)
     case 'disaster': return disasterLine(d, t)
-    case 'termBegan': return t('town.journal.termBegan', { official: t(`town.tiers.${Math.max(0, Math.min(3, count(d.tier)))}.official`), phrase: temperWords(d.temperament, t, text(d.zh)).phrase })
+    case 'termBegan': return t('town.journal.termBegan', { official: t(`town.tiers.${Math.max(0, Math.min(11, count(d.tier)))}.official`), phrase: temperWords(d.temperament, t, text(d.zh)).phrase })
     case 'barter': {
       const gave = (d.gave ?? {}) as Record<string, unknown>, got = (d.got ?? {}) as Record<string, unknown>
       return t(d.pending === true ? 'town.journal.barterDispatched' : d.chosen === true ? 'town.journal.barterChosen' : 'town.journal.barter', { with: text(d.with), gave: good(gave.good), gaveAmount: count(gave.amount), got: good(got.good), gotAmount: count(got.amount) })
@@ -623,6 +623,15 @@ let loading: Promise<ViewerModule> | null = null
 export function viewerUrl(): string {
   const base = import.meta.env.BASE_URL || '/'
   return `${base.endsWith('/') ? base : `${base}/`}town-viewer/viewer.js`
+}
+
+/**
+ * The camera's zoom as its bar shows it: one decimal from 0.1 up; below that, two significant figures, so a whole
+ * city framed on a phone (about 0.02–0.03×) reads as itself and never as 0.0×.
+ */
+export function zoomFactorText(zoom: number): string {
+  if (!Number.isFinite(zoom) || zoom <= 0) return '—'
+  return zoom >= 0.1 ? zoom.toFixed(1) : zoom.toPrecision(2)
 }
 
 export function loadViewer(): Promise<ViewerModule> {

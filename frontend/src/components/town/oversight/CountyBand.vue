@@ -146,7 +146,7 @@ const conditionRows = computed(() => (aggregate.value ? conditionShares(aggregat
 const stageRows = computed(() => (aggregate.value ? stageShares(aggregate.value) : []))
 const conditionWord = (key: string) => (key === 'unfounded' ? t('town.oversight.unfoundedKey') : t(`town.status.${key}`))
 const stageWord = (key: string) => t(`town.prosperity.stages.${key}`)
-const tierWord = (index: number) => t(`town.tiers.${Math.max(0, Math.min(3, index))}.settlement`)
+const tierWord = (index: number) => t(`town.tiers.${Math.max(0, Math.min(11, index))}.settlement`)
 const fillOf = (key: string) => conditionFill(key as never)
 const iconOf = (key: string) => (key === 'unfounded' ? null : conditionIcon(key))
 const toneOf = (key: string) => conditionTone(key)

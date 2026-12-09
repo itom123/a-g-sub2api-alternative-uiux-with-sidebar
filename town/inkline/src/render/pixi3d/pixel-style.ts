@@ -9,7 +9,9 @@ import type { ShaderBit } from "@pixi/3d"
 
 /** The surfaces, as `Face.pattern` names them. */
 export const PATTERN = {
-  none: 0, grass: 1, tile: 2, brick: 3, plaster: 4, earth: 5, water: 6, lane: 7, timber: 8, furrow: 9, thatch: 10, concrete: 11, leaves: 12, paving: 13
+  none: 0, grass: 1, tile: 2, brick: 3, plaster: 4, earth: 5, water: 6, lane: 7, timber: 8, furrow: 9, thatch: 10, concrete: 11, leaves: 12, paving: 13,
+  // AG change: a storey-by-storey grid of windows (3 m storeys, 2.4 m bays), so a tower's wall is one face whatever its height.
+  windows: 14
 } as const
 export type Pattern = keyof typeof PATTERN
 
@@ -60,9 +62,17 @@ float pxSurface(float k, vec3 P, vec3 N, float texel){
   } else if (k < 12.5) {
     float g = pxHash(floor(P.xy / 2.4) + floor(P.z / 2.4) * 7.0);
     t = (g > 0.78 ? 0.09 : g < 0.2 ? -0.08 : 0.0) * fine;
-  } else {
+  } else if (k < 13.5) {
     float row = floor(ground.y / 3.0);
     t = -0.05 * max(pxStripe(ground.y, 3.0, 0.6), pxStripe(ground.x + mod(row, 2.0) * 1.5, 3.0, 0.6)) * fine;
+  } else {
+    // AG change: windows. 13.86 world units a storey (3 m), 11.1 a bay (2.4 m); a few panes lit or dark.
+    float sy = mod(wall.y, 13.86);
+    float sx = mod(wall.x, 11.1);
+    float pane = step(4.2, sy) * step(sy, 11.6) * step(2.8, sx) * step(sx, 8.3);
+    float h = pxHash(vec2(floor(wall.x / 11.1), floor(wall.y / 13.86)));
+    float big = smoothstep(1.2, 2.6, 12.0 / max(texel, 0.0001));
+    t = (pane * (h > 0.86 ? 0.1 : -0.2) - 0.05 * pxStripe(wall.y, 13.86, 0.8)) * big * (1.0 - level);
   }
   return t;
 }
@@ -114,9 +124,17 @@ fn pxSurface(k: f32, P: vec3<f32>, N: vec3<f32>, texel: f32) -> f32 {
   } else if (k < 12.5) {
     let g = pxHash(floor(P.xy / 2.4) + floor(P.z / 2.4) * 7.0);
     t = select(select(0.0, -0.08, g < 0.2), 0.09, g > 0.78) * fine;
-  } else {
+  } else if (k < 13.5) {
     let row = floor(ground.y / 3.0);
     t = -0.05 * max(pxStripe(ground.y, 3.0, 0.6), pxStripe(ground.x + (row - 2.0 * floor(row * 0.5)) * 1.5, 3.0, 0.6)) * fine;
+  } else {
+    // AG change: windows (see the WebGL version).
+    let sy = wall.y - 13.86 * floor(wall.y / 13.86);
+    let sx = wall.x - 11.1 * floor(wall.x / 11.1);
+    let pane = step(4.2, sy) * step(sy, 11.6) * step(2.8, sx) * step(sx, 8.3);
+    let h = pxHash(vec2<f32>(floor(wall.x / 11.1), floor(wall.y / 13.86)));
+    let big = smoothstep(1.2, 2.6, 12.0 / max(texel, 0.0001));
+    t = (pane * select(-0.2, 0.1, h > 0.86) - 0.05 * pxStripe(wall.y, 13.86, 0.8)) * big * (1.0 - level);
   }
   return t;
 }
