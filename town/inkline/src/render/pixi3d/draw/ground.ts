@@ -2,6 +2,7 @@ import { Game, Park, Paved, Road, Tile, Water } from "../../../game/schema.ts"
 import { key, type TileLike } from "../../../game/world/grid.ts"
 import { ParkRead } from "../../../view/frame.ts"
 import { StageService } from "../services.ts"
+import { bridgeHints } from "../assets/period.ts" // AG change
 
 /** Roads, water, and parks, each redrawn as one layer whenever one is laid or anything is removed. */
 export const DrawGround = Game.System(
@@ -24,7 +25,10 @@ export const DrawGround = Game.System(
     const cellsOf = <E>(query: { each(): ReadonlyArray<E>; readonly data: { readonly tile: { get(entity: E): TileLike } } }) =>
       new Set(query.each().map((entity) => key(query.data.tile.get(entity).x, query.data.tile.get(entity).y)))
     const roads = cellsOf(queries.roads)
-    services.stage.setGround(roads, cellsOf(queries.water), cellsOf(queries.paved))
+    // AG change: a bridge's span is drawn as the water under it; its raised deck is the land layer's (`terrain.ts`).
+    const water = cellsOf(queries.water)
+    for (const k of bridgeHints.cells) if (roads.has(k)) { roads.delete(k); water.add(k) }
+    services.stage.setGround(roads, water, cellsOf(queries.paved))
     const parks = queries.parks.data
     services.stage.setParks(new Map(queries.parks.each().map((entity) => [key(parks.tile.get(entity).x, parks.tile.get(entity).y), { ...parks.tile.get(entity), ...parks.park.get(entity) }])), roads)
   }

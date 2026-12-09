@@ -22,9 +22,10 @@ func (s *Service) scheduleAtlasJourney(ctx context.Context, tx *sql.Tx, p *Atlas
 		return refuse("worldPreparing")
 	}
 	var a, b RegionTown
+	var aSummary, bSummary []byte
 	a.UserID, b.UserID = from, to
-	err := tx.QueryRowContext(ctx, `SELECT a.public_id::text,a.region_x,a.region_y,b.public_id::text,b.region_x,b.region_y
-	 FROM towns a CROSS JOIN towns b WHERE a.user_id=$1 AND b.user_id=$2`, from, to).Scan(&a.PublicID, &a.X, &a.Y, &b.PublicID, &b.X, &b.Y)
+	err := tx.QueryRowContext(ctx, `SELECT a.public_id::text,a.region_x,a.region_y,a.summary,b.public_id::text,b.region_x,b.region_y,b.summary
+	 FROM towns a CROSS JOIN towns b WHERE a.user_id=$1 AND b.user_id=$2`, from, to).Scan(&a.PublicID, &a.X, &a.Y, &aSummary, &b.PublicID, &b.X, &b.Y, &bSummary)
 	if err != nil {
 		return err
 	}
@@ -56,18 +57,42 @@ func (s *Service) scheduleAtlasJourney(ctx context.Context, tx *sql.Tx, p *Atlas
 		return errors.New("atlas: journey has no reserved delivery")
 	}
 	for _, recipient := range recipients {
-		sender, receiver, start, end := a, b, ac, bc
+		sender, receiver, start, end, sent, got := a, b, ac, bc, aSummary, bSummary
 		if recipient == from {
-			sender, receiver, start, end = b, a, bc, ac
+			sender, receiver, start, end, sent, got = b, a, bc, ac, bSummary, aSummary
 		} else if recipient != to {
 			return errors.New("atlas: unknown journey recipient")
 		}
-		route, err := p.route(start, end, s.atlasWeather(&sender))
+		// 水陆空: the way the shipment goes, by what both towns can ship from and the weather (atlas_network.go).
+		var amount int
+		if err := tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(amount),0) FROM town_transfer_deliveries WHERE transfer_id=$1 AND user_id=$2`, id, recipient).Scan(&amount); err != nil {
+			return err
+		}
+		options, err := p.journeyOptions(start, end, terminalsOf(sent), terminalsOf(got), amount, s.atlasWeather(&sender))
 		if err != nil {
 			return err
 		}
-		if route.Hours == nil {
+		route, ok := chooseJourney(options, "auto")
+		if !ok || route.Hours == nil {
 			return refuse("routeClosed")
+		}
+		// The sender pays the freight from its treasury, as much as it holds; the shipment goes either way.
+		if route.Freight > 0 {
+			var saveGz, summary []byte
+			if err := tx.QueryRowContext(ctx, `SELECT save_gz,summary FROM towns WHERE user_id=$1 AND save_gz IS NOT NULL FOR UPDATE`, sender.UserID).Scan(&saveGz, &summary); err == nil {
+				nextSave, nextSummary, paid, err := debitSavedCoins(saveGz, summary, route.Freight)
+				if err != nil {
+					return err
+				}
+				if paid > 0 {
+					if _, err := tx.ExecContext(ctx, `UPDATE towns SET save_gz=$2,summary=$3,version=version+1,caught_up=FALSE,updated_at=NOW() WHERE user_id=$1`, sender.UserID, nextSave, nextSummary); err != nil {
+						return err
+					}
+				}
+				route.Paid = paid
+			} else if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
 		}
 		if !math.IsNaN(*route.Hours) && !math.IsInf(*route.Hours, 0) && *route.Hours >= 0 && *route.Hours <= 720 {
 			route.From, route.To = sender.PublicID, receiver.PublicID

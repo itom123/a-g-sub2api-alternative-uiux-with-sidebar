@@ -103,6 +103,79 @@ export const applyMaterials = () => {
 /** What AG's viewer knows of the town: a city (its seat is the 市委, not the 镇委). */
 export const townHints: { city: boolean; development: number; waterworks: number; power: number; industry: number; commitment: number } = { city: false, development: 0, waterworks: 0, power: 0, industry: 0, commitment: 0 }
 
+/**
+ * AG change: the town's bridges (set by AG's viewer from the land plan): the cells of water a bridge spans, drawn as
+ * water under its raised deck (the engine keeps them road), and the deck's height under a walker anywhere (on a
+ * span, its full height; on an approach, rising to it; elsewhere nothing), in height units.
+ */
+export const bridgeHints: {
+  cells: ReadonlySet<number>
+  deck: (x: number, y: number) => number
+  /**
+   * Where a road user at (x, y) waits instead, while an opening span there is lifted (at its end on the side of
+   * `from`, where the user was last drawn); null to go on.
+   */
+  hold: (x: number, y: number, from?: readonly [number, number] | null) => readonly [number, number] | null
+} = { cells: new Set(), deck: () => 0, hold: () => null }
+
+/**
+ * AG change: where a road user is drawn, given where the town has it. Its front (`reach` ahead of it the way it goes:
+ * a cart's or a tractor's nose) decides: at a closed leaf it stops with its front short of the leaf, on the side it
+ * came from. While it waits the town's walker goes on, and the way it went is kept; when the leaf is down the figure
+ * walks on from where it stood along that same way, a little quicker than the town's walker, until it has caught up
+ * (it never jumps and never cuts a corner). One for each walker.
+ */
+export const roadUser = (reach = 0.3) => {
+  let shownAt: readonly [number, number] | null = null
+  let dir: readonly [number, number] = [0, 0]
+  // The town's walker's way since the figure stopped, still to be walked.
+  let trail: Array<readonly [number, number]> = []
+  let waiting = false
+  // Where the town's walker was a frame ago: its own pace.
+  let simWas: readonly [number, number] | null = null
+  const ahead = (p: readonly [number, number]): readonly [number, number] => [p[0] + dir[0] * reach, p[1] + dir[1] * reach]
+  const place = (x: number, y: number, hold: (x: number, y: number, from?: readonly [number, number] | null) => readonly [number, number] | null): readonly [number, number] => {
+    const last = trail.at(-1)
+    if ((waiting || trail.length) && (!last || Math.hypot(x - last[0], y - last[1]) > 0.02)) trail.push([x, y])
+    let wx = x, wy = y
+    if (trail.length && shownAt) {
+      // Catching up: along the kept way, its own pace and a twentieth of a cell a frame more.
+      const sim = simWas ? Math.hypot(x - simWas[0], y - simWas[1]) : 0
+      let budget = 0.05 + Math.min(0.2, sim), at: readonly [number, number] = shownAt
+      while (trail.length && budget > 1e-9) {
+        const [tx, ty] = trail[0]!, d = Math.hypot(tx - at[0], ty - at[1])
+        if (d <= budget) { at = [tx, ty]; budget -= d; trail.shift() }
+        else { at = [at[0] + ((tx - at[0]) / d) * budget, at[1] + ((ty - at[1]) / d) * budget]; budget = 0 }
+      }
+      ;[wx, wy] = at
+    }
+    // The way it goes, for its front.
+    if (shownAt) {
+      const mx = wx - shownAt[0], my = wy - shownAt[1], m = Math.hypot(mx, my)
+      if (m > 1e-6) dir = [mx / m, my / m]
+    }
+    // Wherever that would put its front, a closed way over a leaf holds it short.
+    const held = hold(...ahead([wx, wy]), shownAt ? ahead(shownAt) : null)
+    waiting = held !== null
+    if (held) {
+      // Short of the leaf: where it stood. Caught on it as it rose: its front back onto the end it came from.
+      const was = shownAt ? ahead(shownAt) : null
+      ;[wx, wy] = shownAt && was && was[0] === held[0] && was[1] === held[1] ? shownAt : [held[0] - dir[0] * reach, held[1] - dir[1] * reach]
+      if (!trail.length) trail.push([x, y])
+    }
+    shownAt = [wx, wy]
+    simWas = [x, y]
+    return shownAt
+  }
+  // Live readings (getters on the function itself: Object.assign would copy their values once).
+  return Object.defineProperties(place as typeof place & { readonly behind: boolean; readonly facing: readonly [number, number] }, {
+    /** It is drawn behind the town's walker: waiting at a leaf, or walking on along the kept way. */
+    behind: { get: () => waiting || trail.length > 0 },
+    /** The way it is drawn going (kept while it waits): what it faces while behind. */
+    facing: { get: () => dir }
+  })
+}
+
 /** Whether the town is frosted: by the real day's weather when AG's viewer knows it, else the game's own season. */
 export const seasonHint: { frost: boolean | null; month: number } = { frost: null, month: 6 }
 

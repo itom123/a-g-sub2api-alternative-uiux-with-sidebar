@@ -20,8 +20,8 @@ import { Edits, Game, Rules, saves } from "../inkline/src/game/schema.ts"
 import { SAVE_FORMAT, SAVE_VERSION } from "../inkline/src/platform/save.ts"
 import { MapInput } from "../inkline/src/render/pixi3d/input.ts"
 import { GameScene } from "../inkline/src/render/pixi3d/scene.ts"
-import { palette as modelPalette } from "../inkline/src/render/pixi3d/assets/primitives.ts"
-import { applyMaterials, seasonHint, townHints, treeHints } from "../inkline/src/render/pixi3d/assets/period.ts"
+import { mix as mixColour, palette as modelPalette } from "../inkline/src/render/pixi3d/assets/primitives.ts"
+import { applyMaterials, bridgeHints, seasonHint, townHints, treeHints } from "../inkline/src/render/pixi3d/assets/period.ts"
 import { draw } from "../inkline/src/render/pixi3d/schedule.ts"
 import { BuildingNodes, FieldNodes, HouseNodes, RockNodes, RuinNodes, StageService, TreeNodes, WalkerNodes } from "../inkline/src/render/pixi3d/services.ts"
 import { blankInteraction, blankShown } from "../inkline/src/view/contracts.ts"
@@ -30,8 +30,16 @@ import { Clock, Interaction, Outbox, Shown, Words } from "../inkline/src/view/se
 import { load as loadWords, type Locale, type Words as WordsValue } from "../inkline/src/i18n/index.ts"
 import { fedRules } from "./rules.ts"
 import { landmarks as works, planOf, policyOf, type LandmarkKind, type PolicyId, type Slot } from "./policy.ts"
+import { geographyOf, geographyPatches, type Geography } from "./geography.ts"
 import { landmarksAsset, type Landmark } from "../inkline/src/render/pixi3d/assets/landmarks.ts"
-import { districtsAsset, slotRect, type DistrictPlace } from "../inkline/src/render/pixi3d/assets/districts.ts"
+import { districtsAsset, slotRect, type DistrictPlace, type Rect } from "../inkline/src/render/pixi3d/assets/districts.ts"
+import { KIND_TINT, landArtAssets, leafAsset, type LandArt, type TerrainLook } from "../inkline/src/render/pixi3d/assets/terrain.ts"
+import { bridgeNetwork, type BridgeNetwork } from "../inkline/src/render/pixi3d/assets/bridges.ts"
+import { featuresFor, riseAt, type LandPlan } from "./landplan.ts"
+import { layoutLand, watersideOf, type LandLayout as Layout } from "./landlayout.ts"
+import { airManoeuvre } from "./manoeuvre.ts"
+import { Traffic, type TrafficAir, type TrafficJourney, type TrafficWater, type XY } from "../inkline/src/render/pixi3d/traffic.ts"
+import { mixTone } from "../inkline/src/render/pixi3d/assets/commune-kit.ts"
 import { lookKey, siteLooks, type SiteLook } from "../inkline/src/render/pixi3d/assets/site-look.ts"
 
 export type { SiteLook, SiteState } from "../inkline/src/render/pixi3d/assets/site-look.ts"
@@ -375,6 +383,11 @@ export interface TownViewerOptions {
   /** Today's weather over the town (`weather.today` from AG's API); none drawn when absent. */
   readonly weather?: TownWeather | null
   /**
+   * The town's shipments by water and air (AG's atlas, `land.journeys`): each played at its real times at the
+   * quay or airfield, leaving or arriving on the other town's bearing (see `traffic.ts`).
+   */
+  readonly journeys?: ReadonlyArray<TrafficJourney>
+  /**
    * Called when the visitor taps a building, home, ruin or park (its reading, see `inspect.ts`), taps
    * open ground (null), and every couple of seconds while one is picked and the town runs, so a page
    * can show what it is doing. Reading changes nothing.
@@ -425,6 +438,10 @@ export interface TownViewer {
    * element changes size.
    */
   overview(): void
+  /** The town's shipments by water and air, as in `TownViewerOptions.journeys`. */
+  setJourneys(journeys: ReadonlyArray<TrafficJourney>): void
+  /** Plays a shipment's departure or arrival from a few seconds from now; false when it is not known or has no craft here. */
+  replayJourney(id: string, part: "departure" | "arrival"): boolean
   /** Camera steps for the page's own controls (Inkline's toolbar is not shown). Drag, wheel and pinch also work. */
   zoomIn(): void
   zoomOut(): void
@@ -434,6 +451,10 @@ export interface TownViewer {
   turn(direction: 1 | -1): void
   /** The camera now: zoom and its limits. */
   camera(): TownCamera
+  /** Diagnostic, for rendered acceptance tests: centres the view on a cell at a zoom (the camera counts as moved). */
+  look?(x: number, y: number, zoom?: number): void
+  /** Diagnostic, for rendered acceptance tests: the traffic now (each bascule leaf's angle, the lorries and the craft). */
+  traffic?(): ReturnType<Traffic["probe"]> | null
   /**
    * A picture of the town (for a private download, or the dashboard card). `frame`: "camera" (default)
    * as the visitor sees it now; "overview" as the whole-town framing, whatever the camera, which
@@ -448,6 +469,10 @@ interface SaveFile {
   readonly agDevelopment?: { readonly points: number; readonly waterworks: number; readonly power: number; readonly industry: number; readonly protection: number; readonly commitment?: number }
   /** The districts (片区) past the core, from AG's engine (`metro.ts`, ag-town-18 on). */
   readonly agMetro?: { readonly list?: ReadonlyArray<DistrictPlace> }
+  /** The land the town stands on, from AG's engine (`geography.ts`, ag-town-19 on). */
+  readonly agGeography?: Geography
+  /** The land drawn into the town: its plan, cell by cell, and its terminals (`landplan.ts`, ag-town-19 on). */
+  readonly agLand?: LandPlan
   readonly format: string
   readonly version: number
   readonly world: { readonly entities: ReadonlyArray<{ readonly components: Record<string, unknown> }> }
@@ -479,9 +504,9 @@ const outlineOf = (file: SaveFile) => {
     maxY = Math.max(maxY, tile.y + size)
   }
   if (!Number.isFinite(minX)) return { corners: [[28, 28], [36, 28], [28, 36], [36, 36]] as ReadonlyArray<readonly [number, number]>, x: 32, y: 32 }
-  // AG: the districts are part of the town: the whole-town view frames them too.
-  for (const q of districtsOf(file)) {
-    const r = slotRect(q.ring, q.slot)
+  // AG: the districts are part of the town: the whole-town view frames them too, where the land put them.
+  for (const r of layoutOf(file).rects) {
+    if (!r) continue
     for (const [x, y] of [[r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1], [r.x1, r.y1]] as const) corners.set(`${x},${y}`, [x, y])
     minX = Math.min(minX, r.x0)
     minY = Math.min(minY, r.y0)
@@ -489,6 +514,186 @@ const outlineOf = (file: SaveFile) => {
     maxY = Math.max(maxY, r.y1)
   }
   return { corners: [...corners.values()], x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
+}
+
+/** The cells a town's outline reaches, and at least the island: where the camera's centre may go. */
+const boundsOf = (corners: ReadonlyArray<readonly [number, number]>) => {
+  let x0 = 0, y0 = 0, x1 = GRID, y1 = GRID
+  for (const [x, y] of corners) {
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y)
+    }
+  }
+  return { x0, y0, x1, y1 }
+}
+
+/** The land a save stands on, for the drawing: its kind and the sides its sea and river lie on. */
+const landLook = (file: SaveFile): TerrainLook => {
+  const seed = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0
+  const g = file.agGeography ?? geographyOf(null, seed)
+  return { kind: g.kind, seaSides: g.facts.seaSides ?? 0, riverSides: g.facts.riverSides ?? 0, seed: seed >>> 0 }
+}
+
+interface ViewLayout {
+  /** The land layer's input (`terrain.ts`). */
+  readonly art: LandArt
+  /** Each district's plot, where the land had room for it (null where none was found). */
+  readonly rects: ReadonlyArray<Rect | null>
+  readonly layout: Layout
+  readonly plan: LandPlan | null
+  /** The vessel's berth and its planned ways (`landlayout.ts`), when the town has a water terminal. */
+  readonly side: ReturnType<typeof watersideOf>
+  /** The bridges as one raised network, its opening spans where a low deck crosses the vessel's way (`bridges.ts`). */
+  readonly bridges: BridgeNetwork
+}
+
+/** How high a craft stands above the water (height units, a margin added): what a bridge must clear or open for. */
+const AIR_DRAFT = { jetty: 7.6, wharf: 23.8, port: 47 } as const
+
+/** Every cell a hull covers on any of its planned poses. */
+const wayOf = (side: NonNullable<ReturnType<typeof watersideOf>>) => {
+  const way = new Set<number>()
+  for (const m of side.manoeuvres) for (const p of [...m.departure, ...m.arrival]) {
+    const ax = Math.cos(p.heading), ay = Math.sin(p.heading)
+    for (let s = -side.hull.length / 2; s <= side.hull.length / 2 + 1e-9; s += 0.25)
+      for (const o of [-side.hull.beam / 2, 0, side.hull.beam / 2]) way.add(Math.floor(p.y + ay * s + ax * o) * 4096 + Math.floor(p.x + ax * s - ay * o))
+  }
+  return (x: number, y: number) => way.has(y * 4096 + x)
+}
+const layouts = new WeakMap<SaveFile, ViewLayout>()
+
+/** The town on its land (`landlayout.ts`): the plan's code at any cell, the districts on it, and the streets that join them. */
+const layoutOf = (file: SaveFile): ViewLayout => {
+  const known = layouts.get(file)
+  if (known) return known
+  const resources = (file.world as { resources?: Record<string, unknown> }).resources ?? {}
+  const seed = ((resources["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0) >>> 0
+  const mask = (resources["Town/Land"] as { mask?: string } | undefined)?.mask ?? ""
+  const raw = file.agLand
+  const plan = raw && raw.version === 1 && typeof raw.cells === "string" && raw.cells.length === GRID * GRID && typeof raw.base === "string" ? raw : null
+  let hall: readonly [number, number] = [GRID / 2, GRID / 2]
+  for (const e of file.world.entities) if (e.components["Town/TownHall"] !== undefined) {
+    const t = e.components["Town/Tile"] as { x: number; y: number; size?: number } | undefined
+    if (t) hall = [t.x + (t.size ?? 3) / 2, t.y + (t.size ?? 3) / 2]
+  }
+  const features = plan?.features ?? featuresFor(file.agGeography ?? geographyOf(null, seed), seed, hall)
+  const layout = layoutLand({ plan, mask, features, entities: file.world.entities, quarters: districtsOf(file) })
+  const water = plan?.terminals.water, air = plan?.terminals.air
+  // A street the town's network reaches, with nothing built on it: where a bridge may ramp or land.
+  const street = (x: number, y: number) => layout.road(x, y) && !(x >= 0 && y >= 0 && x < GRID && y < GRID && layout.built(x, y) && !layout.road(x, y))
+  const side = watersideOf(plan, layout)
+  const spans: Array<{ x: number; y: number }> = []
+  for (let y = layout.extent.y0; y < layout.extent.y1; y++) for (let x = layout.extent.x0; x < layout.extent.x1; x++) if (layout.at(x, y) === "=") spans.push({ x, y })
+  const bridges = bridgeNetwork(spans, street, side && side.manoeuvres.length ? wayOf(side) : () => false, water ? AIR_DRAFT[water.kind] : AIR_DRAFT.wharf)
+  const view: ViewLayout = {
+    rects: layout.rects, layout, plan, side, bridges,
+    art: {
+      at: layout.at, core: layout.core, built: layout.built, extent: layout.extent, seed, grain: features.grain,
+      rise: (x, y) => riseAt(features, x, y),
+      street, bridges,
+      water: water ? { kind: water.kind, on: water.on, quay: water.quay, ...(water.breakwater ? { breakwater: water.breakwater } : {}) } : null,
+      air: air ? { kind: air.kind, from: air.from, to: air.to, width: air.width, apron: air.apron, aircraft: air.aircraft } : null
+    }
+  }
+  layouts.set(file, view)
+  return view
+}
+
+/**
+ * The bridges a save's land has, for the ground layer (their spans drawn as water under the deck) and the
+ * walkers (who climb the approach and cross on the deck): set before the town is drawn.
+ */
+const setBridges = (view: ViewLayout) => {
+  const net = view.bridges
+  bridgeHints.cells = new Set(net.cells.filter((c) => c.kind === "span" && view.layout.core(c.x, c.y)).map((c) => c.y * GRID + c.x))
+  bridgeHints.deck = (x, y) => net.height(x, y)
+}
+
+/** The traffic's water: the vessel bow-out at its berth, its planned manoeuvres (every pose afloat), and the lorries' road. */
+const trafficWaterOf = (view: ViewLayout): TrafficWater | null => {
+  const w = view.plan?.terminals.water
+  const side = view.side
+  if (!w || !side || !side.manoeuvres.length) return null
+  const q = w.quay[Math.floor(w.quay.length / 2)]!
+  const route = view.layout.routeToHall(q.x, q.y) ?? []
+  const second = w.berths[1]
+  // The opening spans over its way, lifted as it passes.
+  const leaves = view.bridges.leaves.map((l) => ({ asset: leafAsset(view.bridges, l, w.kind === "port"), hinge: l.hinge, axis: l.axis, toward: l.toward, cells: l.cells, gates: l.gates }))
+  return {
+    kind: w.kind, on: w.on, berth: side.berth, vessel: side.hull, manoeuvres: side.manoeuvres, road: route.slice(0, 28),
+    ...(second ? { second: { x: second.x, y: second.y, heading: side.berth.heading } } : {}),
+    ...(leaves.length ? { leaves } : {})
+  }
+}
+
+/** The traffic's air: its flights to and from any bearing (planned once a bearing), the stand, and the lorries' road. */
+const trafficAirOf = (view: ViewLayout): TrafficAir | null => {
+  const a = view.plan?.terminals.air
+  if (!a) return null
+  let road: Array<XY> = []
+  for (let x = a.apron.x - 1; x <= a.apron.x + a.apron.w && !road.length; x++) for (const y of [a.apron.y - 1, a.apron.y + a.apron.h]) {
+    const r = view.layout.routeToHall(x, y)
+    if (r) { road = r.slice(0, 28); break }
+  }
+  for (let y = a.apron.y; y < a.apron.y + a.apron.h && !road.length; y++) for (const x of [a.apron.x - 1, a.apron.x + a.apron.w]) {
+    const r = view.layout.routeToHall(x, y)
+    if (r) { road = r.slice(0, 28); break }
+  }
+  const runway = { kind: a.kind, from: a.from, to: a.to, width: a.width, apron: a.apron, aircraft: a.aircraft }
+  const flights = new Map<number, ReturnType<typeof airManoeuvre>>()
+  const flight = (bearing: number) => {
+    const k = Math.round(bearing * 100) / 100
+    let f = flights.get(k)
+    if (!f) { f = airManoeuvre(runway, k); flights.set(k, f) }
+    return f
+  }
+  return { kind: a.kind, flight, stand: flight(0).stand, road }
+}
+
+/**
+ * What a narrow (phone) frame shows first: the hall and the land's works by it, its bridges and its quay,
+ * so the waterfront is legible; the whole town is still one tap away (`overview`).
+ */
+const focusOf = (file: SaveFile) => {
+  const view = layoutOf(file)
+  const plan = view.plan
+  if (!plan) return null
+  const [hx, hy] = view.layout.hall
+  const corners: Array<readonly [number, number]> = [[hx - 7, hy - 7], [hx + 7, hy - 7], [hx - 7, hy + 7], [hx + 7, hy + 7]]
+  let extra = 0
+  // The town's quay, however far out it lies (an outer berth too), and the vessel moored there: its whole hull and a
+  // little water round it, all four corners, so it stays in frame whichever way it lies.
+  const w = plan.terminals.water
+  for (const q of w?.quay ?? []) { corners.push([q.x, q.y], [q.x + 1, q.y + 1]); extra++ }
+  for (const b of w?.berths ?? []) {
+    const reach = w!.vessel.length / 2 + 1.2
+    corners.push([b.x - reach, b.y - reach], [b.x + reach, b.y - reach], [b.x - reach, b.y + reach], [b.x + reach, b.y + reach])
+  }
+  for (let k = 0; k < GRID * GRID; k++) if (plan.cells[k] === "=" && plan.base[k] === "1") {
+    const x = k % GRID, y = Math.floor(k / GRID)
+    if (Math.hypot(x - hx, y - hy) < 26) { corners.push([x, y], [x + 1, y + 1]); extra++ }
+  }
+  if (!extra) return null
+  const xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1])
+  return { corners, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 }
+}
+
+/** The island's open plots: land with nothing on it (no building, home, road, field, park, tree, rock or water). */
+const openCells = (file: SaveFile): Array<{ x: number; y: number }> => {
+  const mask = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Land"] as { mask?: string } | undefined)?.mask ?? ""
+  const taken = new Uint8Array(GRID * GRID)
+  for (const e of file.world.entities) {
+    const tile = e.components["Town/Tile"] as { x: number; y: number; size?: number } | undefined
+    if (!tile) continue
+    const size = Math.max(1, tile.size ?? 1)
+    for (let dy = 0; dy < size; dy++) for (let dx = 0; dx < size; dx++) {
+      const x = tile.x + dx, y = tile.y + dy
+      if (x >= 0 && y >= 0 && x < GRID && y < GRID) taken[y * GRID + x] = 1
+    }
+  }
+  const out: Array<{ x: number; y: number }> = []
+  for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (mask[y * GRID + x] === "1" && !taken[y * GRID + x]) out.push({ x, y })
+  return out
 }
 
 /** The districts a save carries, checked: only well-formed quarters are drawn. */
@@ -524,6 +729,8 @@ const skylineOf = (asset: { readonly faces: ReadonlyArray<{ readonly points: Rea
 }
 /** The share of the element the framed town may fill. */
 const FILL = 0.86
+/** A frame narrower than this (CSS px: a phone's column) opens on the waterfront rather than the whole town. */
+const NARROW_WIDTH = 560
 /** The closest a fit comes: a small town is shown with its island around it, not blown up. */
 const FIT_MAX_ZOOM = 1
 
@@ -531,13 +738,30 @@ const FIT_MAX_ZOOM = 1
 export const mountTown = async (mount: HTMLElement, options: TownViewerOptions): Promise<TownViewer> => {
   checkNoEval()
   applyPalette({ ...(options.theme === "dark" ? darkPalette : {}), ...options.palette })
+  // AG: the land the town stands on tints its ground, and a town inland stands on land, not open sea.
+  const night = options.theme === "dark"
+  const tintLand = (look: TerrainLook) => {
+    const tint = KIND_TINT[look.kind]
+    const tones = modelPalette as Record<string, number>
+    tones.land = mixColour(tones.land!, night ? mixTone(tint, 0.38) : tint, night ? 0.4 : 0.42)
+    // Inland, the ground runs on past what is drawn: no edge where the land layer stops.
+    if (look.kind !== "coast") tones.sea = tones.land!
+  }
   const words: WordsValue = { current: await loadWords(options.locale ?? "zh") }
   let file = readSave(options.save)
+  tintLand(landLook(file))
   let settledWorld = structuredClone(file.world) as unknown as WorldData
   let shownWeather = options.weather ?? null
   // A mutable service shell keeps the browser's crop timing aligned with the saved engine rules.
-  const simulationRules = structuredClone(fedRules(weatherPatches(shownWeather, file.agDevelopment?.protection ?? 0)))
-  const updateWeatherRules = () => Object.assign(simulationRules, fedRules(weatherPatches(shownWeather, file.agDevelopment?.protection ?? 0)))
+  // AG: the same land rules as the engine runs (`geography.ts`), so the town lives on screen as it does on the server.
+  const landRules = () => {
+    const seed = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0
+    const land = geographyPatches(file.agGeography ?? geographyOf(null, seed), file.agLand?.terminals?.water?.kind ?? "none")
+    const pace = { field: land.find((p) => p.path === "grown.field")!.value as number, tree: land.find((p) => p.path === "grown.tree")!.value as number }
+    return fedRules([...land, ...weatherPatches(shownWeather, file.agDevelopment?.protection ?? 0, pace)])
+  }
+  const simulationRules = structuredClone(landRules())
+  const updateWeatherRules = () => Object.assign(simulationRules, landRules())
   waterHints(file)
   const interaction = blankInteraction()
   interaction.speed = Math.max(0, Math.min(4, Math.round(options.speed ?? (prefersLessMotion() ? 0 : 1))))
@@ -607,16 +831,22 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     // AG: the districts past the core are drawn with the planned works, as one model.
     const quarters = districtsOf(file)
     const seed = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0
-    stage.setLandmarks(JSON.stringify([plan.placed, townHints.development, placed.map((p) => lookKey(p.look)), quarters]), () => {
-      const works = landmarksAsset(placed)
-      const model = quarters.length === 0 ? works : (() => {
-        const rings = districtsAsset(quarters, seed)
-        return { ...works, faces: [...works.faces, ...rings.faces], strokes: [...works.strokes, ...rings.strokes] }
-      })()
-      // What the districts and works stand to, as drawn, for the whole-town view (`overview`).
-      skyline = skylineOf(model)
-      return model
+    // AG: land is drawn into the town; retain the handed9bb skyline contract for works and districts.
+    const look = landLook(file)
+    const layout = layoutOf(file)
+    setBridges(layout)
+    const key = JSON.stringify([plan.placed, townHints.development, placed.map((p) => lookKey(p.look)), quarters, look, file.agLand?.cells ?? "", file.agLand?.terminals ?? null])
+    let near: ReturnType<typeof landArtAssets>["near"] | null = null
+    stage.setLandmarks(key, () => {
+      const art = landArtAssets(layout.art)
+      near = art.near
+      const built = [landmarksAsset(placed), ...(quarters.length ? [districtsAsset(quarters, seed, layout.rects, layout.layout.hall)] : [])]
+      skyline = skylineOf({ faces: built.flatMap((a) => a.faces) })
+      const parts = [built[0]!, art.ground, ...built.slice(1)]
+      return { ...parts[0]!, faces: parts.flatMap((a) => a.faces), strokes: parts.flatMap((a) => a.strokes) }
     })
+    // AG: the land's close detail (trees, furrows, reeds), drawn only while near enough to read (`scene.ts`).
+    stage.setCloseDetail(key, () => near ?? landArtAssets(layout.art).near)
   }
   const show = (next: SaveFile) => {
     presentationDirty = true
@@ -633,6 +863,24 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       wet: s.wet, snow: s.snow, pumping: s.pumping
     })
     drawWorks()
+    makeTraffic(next)
+  }
+  // AG: the town's 水陆空 in motion: craft at its quay and airfield, playing its shipments (`traffic.ts`).
+  let traffic: Traffic | null = null
+  let journeys: ReadonlyArray<TrafficJourney> = options.journeys ?? []
+  function makeTraffic(next: SaveFile) {
+    traffic?.dispose()
+    traffic = null
+    bridgeHints.hold = () => null
+    const view = layoutOf(next)
+    const water = trafficWaterOf(view), air = trafficAirOf(view)
+    if (!water && !air) return
+    traffic = new Traffic(water, air, (x, y) => view.bridges.height(x, y))
+    // Road users keep off an opening span while it is lifted.
+    traffic.bindHints(bridgeHints)
+    traffic.setJourneys(journeys)
+    stage.world.root.addChild(traffic.group)
+    traffic.update(Date.now())
   }
   type View = ReturnType<typeof stage.view>
   /** The view of the last fit and the element's size then; whether the visitor has moved the camera since. */
@@ -646,7 +894,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
    * what stands taller (`skyline`). The camera is orthographic, so a point's place on screen is an affine map of its
    * cells and height: read from the scene's own projection at four points, then applied to the thousands of tops.
    */
-  const outlineBox = (corners: ReadonlyArray<readonly [number, number]>) => {
+  const outlineBox = (corners: ReadonlyArray<readonly [number, number]>, withSkyline = true) => {
     const o = stage.project(0, 0, 0), ex = stage.project(1, 0, 0), ey = stage.project(0, 1, 0), ez = stage.project(0, 0, 1)
     const ax = [ex.x - o.x, ey.x - o.x, ez.x - o.x], ay = [ex.y - o.y, ey.y - o.y, ez.y - o.y]
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
@@ -658,14 +906,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       if (sy > bottom) bottom = sy
     }
     for (const [x, y] of corners) { at(x, y, 0); at(x, y, ROOF_HEIGHT) }
-    for (const [x, y, z] of skyline) at(x, y, z)
+    if (withSkyline) for (const [x, y, z] of skyline) at(x, y, z)
     return { left, right, top, bottom }
-  }
-  /** The zoom that fits the town in an element of this size, at a turn (zoom 1 measured, then scaled). */
-  const fitAt = (view: Omit<View, "zoom">, corners: ReadonlyArray<readonly [number, number]>, width: number, height: number) => {
-    stage.setView({ ...view, zoom: 1 })
-    const box = outlineBox(corners)
-    return Math.min((FILL * width) / Math.max(1, box.right - box.left), (FILL * height) / Math.max(1, box.bottom - box.top))
   }
   /**
    * Frames the town: its outline (the cells it covers, with their roofs) centred and zoomed to fill
@@ -675,8 +917,17 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
    * needs it, so zooming out always gets back to the whole town. Says whether it could (an element
    * without a size cannot be framed yet).
    */
-  const overview = (): boolean => {
-    const outline = outlineOf(file)
+  const overview = (whole = false): boolean => {
+    const rect0 = stage.canvas.getBoundingClientRect()
+    // A narrow (phone) or tall frame shows the hall and its waterfront first, so the bridges and the vessel read; the
+    // whole town stays one tap away (`overview(true)`, the page's Overview).
+    const narrow = rect0.width < NARROW_WIDTH || rect0.height > rect0.width * 1.25
+    const focus = !whole && narrow ? focusOf(file) : null
+    const town = outlineOf(file)
+    const outline = focus ?? town
+    // AG: the camera's centre may go wherever the town reaches (its districts can lie far past the core, all on one side
+    // of a coast); the scene keeps it to these bounds, the island alone otherwise.
+    stage.viewBounds = boundsOf(town.corners)
     const view = { x: outline.x, y: outline.y, heading: Math.PI / 4, elevation: Math.PI / 6 }
     const rect = stage.canvas.getBoundingClientRect()
     if (rect.width < 8 || rect.height < 8) return false
@@ -684,18 +935,23 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     // measured through the old size would be one layout behind.
     stage.resize()
     stage.minZoom = FLOOR_ZOOM
-    const zoom = Math.max(FLOOR_ZOOM, Math.min(FIT_MAX_ZOOM, fitAt(view, outline.corners, rect.width, rect.height)))
+    stage.setView({ ...view, zoom: 1 })
+    // The whole town is measured to its drawn skyline; a phone's first view of the hall and its waterfront to its roofs.
+    const box = outlineBox(outline.corners, !focus)
+    // Framing the waterfront on a phone, the sides may crop a little so the bridges and quay read large.
+    const across = focus ? 0.98 : FILL
+    const zoom = Math.max(FLOOR_ZOOM, Math.min(FIT_MAX_ZOOM, (across * rect.width) / Math.max(1, box.right - box.left), (FILL * rect.height) / Math.max(1, box.bottom - box.top)))
     stage.setView({ ...view, zoom })
     // The outline's own middle to the element's middle (an L-shaped town is not centred on its bounds).
-    const fitted = outlineBox(outline.corners)
+    const fitted = outlineBox(outline.corners, !focus)
     stage.pan(rect.left + rect.width / 2 - (fitted.left + fitted.right) / 2, rect.top + rect.height / 2 - (fitted.top + fitted.bottom) / 2)
     const framing = stage.view()
-    // Zooming out reaches the whole town at any of the four turns: a turn pivots on the framed middle, so each turn's
-    // reach is measured from that point (its farthest side), not from the middle of that turn's own box.
+    // Zooming out reaches the whole town (all of it, whatever the first view framed) at any of the four turns: a turn
+    // pivots on the framed middle, so each turn's reach is measured from that point (its farthest side).
     let least = zoom
     for (const turn of [0, 1, 2, 3]) {
       stage.setView({ ...framing, heading: framing.heading + (turn * Math.PI) / 2, zoom: 1 })
-      const box = outlineBox(outline.corners), pivot = stage.project(framing.x, framing.y, 0)
+      const box = outlineBox(town.corners), pivot = stage.project(framing.x, framing.y, 0)
       least = Math.min(least, (FILL * rect.width) / 2 / Math.max(1, pivot.x - box.left, box.right - pivot.x), (FILL * rect.height) / 2 / Math.max(1, pivot.y - box.top, box.bottom - pivot.y))
     }
     stage.minZoom = Math.min(MIN_ZOOM, Math.max(FLOOR_ZOOM, least))
@@ -766,6 +1022,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       // A tap is read by the view even while the town is paused.
       if (interaction.gestures.length > 0) presentationDirty = true
       stage.presentationPaused = interaction.speed === 0
+      // The craft keep real time, whether the town runs or not.
+      if (traffic?.update(Date.now())) stage.invalidate()
       if (interaction.speed > 0 || presentationDirty) {
         clock.deltaSeconds = interaction.speed > 0 ? elapsedSeconds : 0
         clock.elapsed += clock.deltaSeconds
@@ -844,7 +1102,22 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     },
     setWeather: (weather) => { shownWeather = weather; updateWeatherRules(); sky.set(weather); presentationDirty = true },
     overview: () => {
-      overview()
+      overview(true)
+    },
+    setJourneys: (list) => {
+      journeys = list
+      traffic?.setJourneys(list)
+      presentationDirty = true
+    },
+    replayJourney: (id, part) => {
+      const ok = traffic?.replay(id, part, Date.now()) ?? false
+      if (ok) stage.invalidate()
+      return ok
+    },
+    traffic: () => traffic?.probe() ?? null,
+    look: (x, y, zoom = 2) => {
+      stage.setView({ ...stage.view(), x, y, zoom })
+      moved = true
     },
     zoomIn: () => stage.zoomBy(1.25),
     zoomOut: () => stage.zoomBy(0.8),
@@ -856,23 +1129,32 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     picture: (width, height, type = "image/jpeg", quality = 0.86, frame = "camera") =>
       new Promise<Blob>((resolve, reject) => {
         const kept = stage.view()
+        const limits = { minZoom: stage.minZoom, viewBounds: stage.viewBounds }
         const following = { framed, framedSize, moved }
-        if (frame === "overview" && overview()) {
-          // The card's own shape, not the element's (a phone's portrait view into a landscape card), about the framed
-          // middle: the picture's zoom is the scene's times its fit (`GameScene.picture`), so the camera is set to
-          // the picture's fit over that.
-          const middle = stage.view(), rect = stage.canvas.getBoundingClientRect()
-          stage.setView({ ...middle, zoom: 1 })
-          const box = outlineBox(outlineOf(file).corners), pivot = stage.project(middle.x, middle.y, 0)
-          const want = Math.min(FIT_MAX_ZOOM, (FILL * width) / 2 / Math.max(1, pivot.x - box.left, box.right - pivot.x), (FILL * height) / 2 / Math.max(1, pivot.y - box.top, box.bottom - pivot.y))
-          stage.setView({ ...middle, zoom: want / Math.min(width / Math.max(1, rect.width), height / Math.max(1, rect.height)) })
+        try {
+          if (frame === "overview" && overview(true)) {
+            // The card's own shape, not the element's (a phone's portrait view into a landscape card), about the framed
+            // middle: the picture's zoom is the scene's times its fit (`GameScene.picture`), so the camera is set to
+            // the picture's fit over that.
+            const middle = stage.view(), rect = stage.canvas.getBoundingClientRect()
+            stage.setView({ ...middle, zoom: 1 })
+            const box = outlineBox(outlineOf(file).corners), pivot = stage.project(middle.x, middle.y, 0)
+            const want = Math.min(FIT_MAX_ZOOM, (FILL * width) / 2 / Math.max(1, pivot.x - box.left, box.right - pivot.x), (FILL * height) / 2 / Math.max(1, pivot.y - box.top, box.bottom - pivot.y))
+            stage.setView({ ...middle, zoom: want / Math.min(width / Math.max(1, rect.width), height / Math.max(1, rect.height)) })
+          }
+          const canvas = stage.picture(width, height, 1)
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The picture could not be made"))), type, quality)
+        } finally {
+          if (frame === "overview") {
+            stage.minZoom = limits.minZoom
+            stage.viewBounds = limits.viewBounds
+            stage.setView(kept)
+            // Panning may legitimately leave the town's bounds; restoring an export must keep that view too.
+            const restored = stage.view()
+            stage.panGrid(kept.x - restored.x, kept.y - restored.y)
+            ;({ framed, framedSize, moved } = following)
+          }
         }
-        const canvas = stage.picture(width, height, 1)
-        if (frame === "overview") {
-          stage.setView(kept)
-          ;({ framed, framedSize, moved } = following)
-        }
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The picture could not be made"))), type, quality)
       }),
     destroy: () => {
       if (stopped) return
@@ -884,6 +1166,9 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       input.dispose()
       stage.app.stage.filters = []
       glitch.destroy()
+      traffic?.dispose()
+      bridgeHints.hold = () => null
+      traffic = null
       stage.dispose()
       mount.replaceChildren()
     }

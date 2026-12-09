@@ -26,7 +26,7 @@ import { makeTree, makeRock, makeField, hash } from "./assets/land.ts"
 import { ModelHandle } from "./pool.ts"
 import { buildingAsset, buildingHeight, buildingTop, homeAsset, homeKey, doorKey, noDoors, quantizeBuild, plateAsset, scaffoldAsset, treeVariant } from "./models.ts"
 import type { GameScene, SceneNode } from "./scene.ts"
-import { townHints, seasonHint, treeHints } from "./assets/period.ts"
+import { townHints, seasonHint, treeHints, bridgeHints, roadUser } from "./assets/period.ts" // AG change: bridgeHints, roadUser
 import { renewalHomeHeight, renewalSmokeOrigin } from "./assets/renewal.ts"
 import { crewAsset, crewOf } from "./assets/commune-life.ts" // AG change: people at work in the yards
 import { lookKey, quantised, sitedAsset, siteLooks } from "./assets/site-look.ts" // AG change: the state the server reports
@@ -368,6 +368,8 @@ export class WalkerView extends WorldView {
   private faithDress: PersonDress | null = null
   private currentDress: PersonDress | null = null
   private serviceDresses = new Map<ServiceRole, PersonDress>()
+  /** AG change: where the figure is drawn at a lifted leaf (it waits on its side and walks on after; never jumps). */
+  private readonly onRoad = roadUser()
   constructor(stage: GameScene, entity: number, dress: PersonDress, cart: CartLook | null) {
     super(stage, entity)
     this.dress = dress
@@ -402,8 +404,13 @@ export class WalkerView extends WorldView {
     const key = JSON.stringify([canonicalDress, canonicalCart, phase, visualLoad])
     // AG change: the walker (and its cart, tractor or truck) draws its own pixel-art shadow; the key follows the town's development, which changes its vehicle.
     this.body.use("walker/" + key + "/" + townHints.development + "/" + townHints.city, () => makePerson("walker", "Walker", canonicalDress, visualLoad, canonicalCart, phase))
-    this.group.position.set(...vertex3([x, y, 0]))
-    if (dir.x || dir.y) this.group.rotation.y = Math.atan2(-dir.y, dir.x)
+    // AG change: over a bridge a walker climbs its approach and crosses on its raised deck. At a lifted leaf it waits on
+    // the side it came from; when the leaf is down it walks on from there, catching up with the town (never jumping).
+    const [wx, wy] = this.onRoad(x, y, bridgeHints.hold)
+    this.group.position.set(...vertex3([wx, wy, bridgeHints.deck(wx, wy)]))
+    // Behind the town (waiting, or walking on after), it faces the way it is drawn going, not where the town has it.
+    const [fx, fy] = this.onRoad.behind ? this.onRoad.facing : [dir.x, dir.y]
+    if (fx || fy) this.group.rotation.y = Math.atan2(-fy, fx)
     this.body.alpha = this.alpha
   }
 }

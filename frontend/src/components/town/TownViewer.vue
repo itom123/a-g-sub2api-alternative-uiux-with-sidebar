@@ -39,8 +39,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import type { TownWeatherDay } from '@/api/town'
-import { loadViewer, townLook, zoomFactorText, type TownCamera, type TownInspection, type TownViewer } from './town'
+import type { TownJourney, TownWeatherDay } from '@/api/town'
+import { loadViewer, townLook, zoomFactorText, type TownCamera, type TownInspection, type TownViewer, type TownViewerJourney } from './town'
 
 const props = defineProps<{
   /** The town's save file (JSON text). A newer one replaces the town in place, keeping the camera. */
@@ -49,7 +49,17 @@ const props = defineProps<{
   label: string
   /** Today's weather, drawn over the town: rain, snow, frost, haze. */
   weather?: TownWeatherDay | null
+  /** The town's shipments by water and air, played by the craft at its quay and airfield. */
+  journeys?: TownJourney[] | null
 }>()
+/** The page's shipments as the stage plays them. */
+const staged = (): TownViewerJourney[] => (props.journeys ?? []).flatMap((j) => {
+  const departsAt = Date.parse(j.departsAt), arrivesAt = Date.parse(j.arrivesAt)
+  if (!Number.isFinite(departsAt) || !Number.isFinite(arrivesAt) || !Number.isFinite(j.bearing)) return []
+  const movesAt = j.movesAt ? Date.parse(j.movesAt) : NaN, movedAt = j.movedAt ? Date.parse(j.movedAt) : NaN
+  return [{ id: j.id, mode: j.mode === 'air' ? 'air' : 'water', out: j.out, departsAt, arrivesAt, bearing: j.bearing, ...(j.vessel ? { craft: j.vessel } : {}),
+    ...(Number.isFinite(movesAt) && Number.isFinite(movedAt) ? { movesAt, movedAt } : {}) }]
+})
 const emit = defineEmits<{ ready: []; error: [error: Error]; inspect: [inspection: TownInspection | null] }>()
 const { t } = useI18n()
 const mount = ref<HTMLElement | null>(null)
@@ -86,6 +96,7 @@ async function start() {
       locale: props.locale,
       speed: moving.value ? 1 : 0,
       weather: props.weather ?? null,
+      journeys: staged(),
       ...townLook(),
       onReady: () => {
         if (run !== generation) return
@@ -135,6 +146,14 @@ watch(() => (props.weather ? `${props.weather.day}:${props.weather.sky}:${props.
   viewer?.setWeather?.(props.weather ?? null)
 })
 
+// New shipments reach the stage without a remount.
+watch(() => (props.journeys ?? []).map((j) => `${j.id}:${j.departsAt}:${j.arrivesAt}:${j.movesAt ?? ''}:${j.movedAt ?? ''}:${j.vessel ?? ''}`).join(','), () => {
+  viewer?.setJourneys?.(staged())
+})
+
+/** Plays a shipment's departure or arrival on the stage now (the page's "watch" control). */
+const replay = (id: string, part: 'departure' | 'arrival') => viewer?.replayJourney?.(id, part) ?? false
+
 watch(() => props.save, (save) => {
   if (!viewer || !save) return
   try {
@@ -174,5 +193,7 @@ defineExpose({
   ledger: () => (state.value === 'ready' ? viewer?.ledger?.() ?? null : null),
   policy: () => (state.value === 'ready' ? viewer?.policy?.() ?? null : null),
   select: (id: number | null) => viewer?.select?.(id),
+  /** Plays a shipment's departure or arrival now; false when the town has no craft for it. */
+  replay,
 })
 </script>

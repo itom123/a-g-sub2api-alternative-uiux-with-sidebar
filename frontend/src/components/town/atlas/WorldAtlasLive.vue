@@ -18,7 +18,7 @@
               <g class="ag-live-geography" aria-hidden="true">
                 <rect v-for="county in shown.includes('counties') ? atlas.counties : []" :key="county.id" class="ag-live-county" :data-legacy="county.legacy || undefined" :x="county.origin[0]" :y="county.origin[1]" :width="county.size" :height="county.size" />
                 <polyline v-for="(path, index) in shown.includes('roads') ? atlas.roads ?? [] : []" :key="`road-${index}`" class="ag-live-road" :points="points(path)" />
-                <polyline v-for="(path, index) in shown.includes('rivers') ? atlas.rivers : []" :key="`river-${index}`" class="ag-live-river" :points="points(path)" />
+                <polyline v-for="(path, index) in shown.includes('rivers') ? atlas.rivers ?? [] : []" :key="`river-${index}`" class="ag-live-river" :points="points(path)" />
                 <template v-if="shown.includes('resources')">
                   <template v-for="deposit in markedDeposits" :key="deposit.id">
                     <rect v-if="deposit.at" class="ag-atlas-deposit" :data-family="family(deposit.kind)" :x="deposit.at[0] + 0.05" :y="deposit.at[1] + 0.05" width="0.9" height="0.9" />
@@ -26,6 +26,11 @@
                   </template>
                 </template>
                 <polyline v-if="route && route.to === selected && route.cells.length" class="ag-live-route" :points="points(route.cells)" />
+                <!-- 水陆空: the customer's shipments, each by its way, and the craft where it is now. -->
+                <template v-for="j in journeys" :key="j.id">
+                  <polyline class="ag-live-journey" :data-mode="j.mode" :points="points(j.cells)" />
+                  <circle class="ag-live-craft" :data-mode="j.mode" :data-journey="j.id" :cx="j.at[0] + 0.5" :cy="j.at[1] + 0.5" r="0.9" data-testid="live-atlas-craft" />
+                </template>
               </g>
             </template>
           </TownRegionMap>
@@ -35,6 +40,7 @@
             <li><i class="ag-live-line-key" data-kind="river" aria-hidden="true" />{{ t('town.atlas.layer.rivers') }}</li>
             <li><i class="ag-live-line-key" data-kind="road" aria-hidden="true" />{{ t('town.atlas.layer.roads') }}</li>
             <li><i class="ag-live-line-key" data-kind="route" aria-hidden="true" />{{ t('town.atlas.liveRouteKey') }}</li>
+            <li v-for="mode in shownModes" :key="mode"><i class="ag-live-line-key" :data-kind="`journey-${mode}`" aria-hidden="true" />{{ t(`town.land.journeys.modes.${mode}`) }}</li>
           </ul>
           <p class="ag-reader-note">{{ t('town.atlas.liveUnitRule') }}</p>
         </div>
@@ -44,7 +50,17 @@
             <label class="ag-atlas-policy"><span>{{ t('town.atlas.destination') }}</span><select v-model="selected" class="input" data-testid="live-atlas-destination"><option :value="null">{{ t('town.atlas.liveChooseTown') }}</option><option v-for="town in destinations" :key="town.id" :value="town.id">{{ town.name }}</option></select></label>
             <p v-if="routeLoading" class="ag-reader-note" role="status">{{ t('town.atlas.liveRouteLoading') }}</p>
             <p v-else-if="routeFailed" class="ag-reader-note" role="alert">{{ t('town.atlas.liveRouteFailed') }}</p>
-            <p v-else-if="route && target" class="ag-atlas-route-line" data-testid="live-atlas-route">{{ route.hours === null ? t('town.atlas.noWay') : t('town.atlas.liveRouteLine', { from: mine?.name, to: target.name, time: duration(route.hours), cells: route.distance, weather: t(`town.atlas.weathers.${route.weather}`) }) }}</p>
+            <template v-else-if="route && target">
+              <p class="ag-atlas-route-line" data-testid="live-atlas-route">{{ route.hours === null ? t('town.atlas.noWay') : t('town.atlas.liveRouteLine', { from: mine?.name, to: target.name, time: duration(route.hours), cells: route.distance, weather: t(`town.atlas.weathers.${route.weather}`) }) }}</p>
+              <!-- 水陆空: every way open now, with its craft, time, freight and loads; the one a shipment takes first. -->
+              <ul v-if="route.ways?.length" class="ag-live-ways" data-testid="live-atlas-ways">
+                <li v-for="w in route.ways" :key="w.mode" :data-mode="w.mode" :aria-current="w.mode === route.mode ? 'true' : undefined">
+                  <b>{{ w.vessel ? t(`town.land.journeys.vessels.${w.vessel}`) : t(`town.land.journeys.modes.${w.mode}`) }}</b>
+                  <span>{{ duration(w.hours) }} · {{ t('town.atlas.wayFreight', { freight: w.freight, amount: route.amount ?? 10 }) }} · {{ t('town.land.journeys.load', { load: w.load, count: w.trips }) }}</span>
+                  <small v-if="w.mode === route.mode">{{ t('town.atlas.wayChosen') }}</small>
+                </li>
+              </ul>
+            </template>
             <p v-else class="ag-reader-note">{{ t(mine ? 'town.atlas.liveRouteHint' : 'town.atlas.liveAdminHint') }}</p>
             <p v-if="mine" class="ag-reader-note">{{ t('town.atlas.liveJourneyRule') }}</p>
           </section>
@@ -74,7 +90,7 @@ import { getWorldAtlas, getWorldRoute, type TownAtlasReply } from '@/api/townAtl
 import type { Region, TownCondition } from '@/api/town'
 import TownRegionMap from '../TownRegionMap.vue'
 import { gridRef } from '../cartography'
-import { TERRAINS, RESOURCES, BANDS, type AtlasDeposit, type AtlasRoute, type QuantityBand, type ResourceKind, type Terrain } from './atlasContract'
+import { TERRAINS, RESOURCES, BANDS, type AtlasDeposit, type AtlasJourney, type AtlasRoute, type QuantityBand, type ResourceKind, type Terrain } from './atlasContract'
 import { paintAtlasTerrain, type AtlasInks } from './atlasPainting'
 
 const props = defineProps<{ admin?: boolean }>()
@@ -98,6 +114,47 @@ const markedDeposits = computed(() => (atlas.value?.deposits ?? []).filter(d => 
 const listedDeposits = computed(() => markedDeposits.value.slice(0, rowsShown.value))
 const resources = computed(() => RESOURCES.map(kind => ({ kind, count: atlas.value?.deposits.filter(d => d.kind === kind).length ?? 0 })).filter(row => row.count > 0))
 const points = (path: Array<[number, number]>) => path.map(([x, y]) => `${x + .5},${y + .5}`).join(' ')
+/** The clock the craft move by: a tick every twenty seconds. */
+const now = ref(Date.now())
+/**
+ * Where a journey's craft has got to, as a share of its way's cells: its stretches (legs) laid over its real times,
+ * the craft standing at the start while the goods go to the quay or apron, moving only through the way itself, and
+ * standing at the end while they are handed on.
+ */
+const travelled = (j: AtlasJourney, from: number, to: number, at: number) => {
+  const legs = (j.legs ?? []).filter((l) => l && Number.isFinite(l.hours) && l.hours >= 0)
+  const total = legs.reduce((sum, l) => sum + l.hours, 0)
+  if (!legs.length || total <= 0 || !legs.some((l) => l.moves)) return to > from ? Math.max(0, Math.min(1, (at - from) / (to - from))) : 1
+  const scale = (to - from) / total
+  let start = from
+  for (const l of legs) {
+    const end = start + l.hours * scale
+    if (at < end || l === legs.at(-1)) {
+      if (!l.moves) return legs.indexOf(l) < legs.findIndex((q) => q.moves) ? 0 : 1
+      return end > start ? Math.max(0, Math.min(1, (at - start) / (end - start))) : 1
+    }
+    start = end
+  }
+  return 1
+}
+/** The shipments on the map, each with the cell its craft has reached (in the stretch under way now). */
+const journeys = computed(() => (atlas.value?.journeys ?? []).flatMap((j) => {
+  const from = Date.parse(j.departsAt), to = Date.parse(j.arrivesAt)
+  if (!Array.isArray(j.cells) || j.cells.length < 1 || !Number.isFinite(from) || !Number.isFinite(to)) return []
+  const share = travelled(j, from, to, now.value)
+  const cells = j.cells
+  // Along the path by length, the flight's straight line included.
+  const lengths = cells.slice(1).map((c, i) => Math.hypot(c[0] - cells[i]![0], c[1] - cells[i]![1]))
+  let left = share * lengths.reduce((a, b) => a + b, 0), at: [number, number] = cells[0]!
+  for (let i = 0; i < lengths.length; i++) {
+    const a = cells[i]!, b = cells[i + 1]!, l = lengths[i]!
+    if (left <= l || i === lengths.length - 1) { const u = l > 0 ? Math.min(1, left / l) : 1; at = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; break }
+    left -= l
+  }
+  return [{ ...j, at }]
+}))
+const shownModes = computed(() => [...new Set(journeys.value.map((j) => j.mode))])
+let clock: ReturnType<typeof setInterval> | null = null
 const family = (kind: ResourceKind) => kind === 'iron' || kind === 'coal' ? 'fuel' : kind === 'timber' || kind === 'stone' || kind === 'clay' ? 'build' : kind === 'salt' ? 'salt' : 'food'
 const band = (value: AtlasDeposit['band']) => Array.isArray(value) ? value.map(word => t(`town.atlas.bands.${word}`)).join('–') : value ? t(`town.atlas.bands.${value as QuantityBand}`) : '—'
 const duration = (hours: number) => hours < 1 ? t('town.atlas.liveMinutes', { minutes: Math.ceil(hours * 60) }) : t('town.atlas.hours', { hours: Number(hours.toFixed(1)) })
@@ -116,7 +173,7 @@ function valid(reply: TownAtlasReply): boolean {
   return Array.isArray(a.terrain) && a.terrain.length === a.size * a.size && a.terrain.every(kind => TERRAINS.includes(kind))
     && Array.isArray(a.elevation) && a.elevation.length === a.terrain.length && a.elevation.every(v => Number.isFinite(v) && v >= 0 && v <= 1)
     && Array.isArray(a.towns) && a.towns.length <= 2304 && a.towns.every(town => typeof town.id === 'string' && typeof town.name === 'string' && Number.isInteger(town.tier) && town.tier >= 0 && town.tier <= 11 && inside(town.at) && conditions.includes(town.condition ?? ''))
-    && paths(a.rivers) && (a.roads === undefined || paths(a.roads))
+    && (a.rivers == null || paths(a.rivers)) && (a.roads == null || paths(a.roads))
     && Array.isArray(a.counties) && a.counties.every(county => typeof county.id === 'string' && typeof county.name === 'string' && inside(county.origin) && Number.isInteger(county.size) && county.size > 0 && county.origin.every(v => v + county.size <= a.size))
     && Array.isArray(a.deposits) && a.deposits.length <= 10000 && a.deposits.every(d => typeof d.id === 'string' && RESOURCES.includes(d.kind) && (d.knowledge === 'surveyed'
       ? inside(d.at) && typeof d.band === 'string' && BANDS.includes(d.band) && !d.area
@@ -145,7 +202,9 @@ async function loadRoute(id: string | null) {
     if (generation !== routeGeneration) return
     const size = atlas.value?.size ?? 0
     const weather = ['clear', 'rain', 'downpour', 'snow', 'frost', 'gale', 'typhoon']
-    if (next.from !== mine.value?.id || next.to !== id || next.model !== 'ag-cart-1' || !weather.includes(next.weather)
+    const ways = ['cart', 'barge', 'ship', 'air']
+    if (next.from !== mine.value?.id || next.to !== id || (next.model !== 'ag-cart-1' && next.model !== 'ag-network-1') || !weather.includes(next.weather)
+      || (next.ways !== undefined && (!Array.isArray(next.ways) || next.ways.some((w) => !ways.includes(w.mode) || !Number.isFinite(w.hours) || w.hours < 0 || !Number.isInteger(w.freight) || !Number.isInteger(w.load) || !Number.isInteger(w.trips))))
       || !Array.isArray(next.cells) || next.cells.length > size * size || next.cells.some(cell => !Array.isArray(cell) || cell.length !== 2 || cell.some(v => !Number.isInteger(v) || v < 0 || v >= size))
       || !Number.isFinite(next.distance) || next.distance! < 0
       || (next.hours === null ? next.cells.length !== 0 : !Number.isFinite(next.hours) || next.hours < 0 || next.hours > 720 || next.cells.length === 0)) throw new Error('Invalid live route')
@@ -177,9 +236,10 @@ watch(() => props.admin, () => { state.value = null; selected.value = null; void
 onMounted(() => {
   void load()
   timer = setInterval(() => { if (document.visibilityState === 'visible' && !loading.value) void load() }, 60_000)
+  clock = setInterval(() => { now.value = Date.now() }, 20_000)
   observer = new MutationObserver(paint); observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 })
-onBeforeUnmount(() => { ++loadGeneration; ++routeGeneration; loadController?.abort(); routeController?.abort(); if (timer) clearInterval(timer); observer?.disconnect() })
+onBeforeUnmount(() => { ++loadGeneration; ++routeGeneration; loadController?.abort(); routeController?.abort(); if (timer) clearInterval(timer); if (clock) clearInterval(clock); observer?.disconnect() })
 </script>
 
 <style scoped>
@@ -193,6 +253,24 @@ onBeforeUnmount(() => { ++loadGeneration; ++routeGeneration; loadController?.abo
 .ag-live-line-key { display: inline-block; width: 19px; border-top: 2px solid var(--ag-zone-connect); }
 .ag-live-line-key[data-kind='road'] { border-top: 1px dashed var(--ag-ink); }
 .ag-live-line-key[data-kind='route'] { border-color: var(--ag-series-1); }
+/* 水陆空 on the map: road brown and dashed, barges and ships along the water, flights a dotted straight line. */
+.ag-live-journey { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.ag-live-journey[data-mode='cart'] { stroke: var(--ag-series-3, #b0753a); stroke-dasharray: 5 3; }
+.ag-live-journey[data-mode='barge'] { stroke: var(--ag-zone-connect); }
+.ag-live-journey[data-mode='ship'] { stroke: var(--ag-series-2, #2a6f97); }
+.ag-live-journey[data-mode='air'] { stroke: var(--ag-series-1); stroke-dasharray: 1 4; }
+.ag-live-ways { display: grid; gap: var(--ag-g-4); margin: var(--ag-g-5) 0 0; padding: 0; list-style: none; }
+.ag-live-ways > li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ag-g-2) var(--ag-g-5); min-width: 0; font-variant-numeric: tabular-nums; }
+.ag-live-ways > li > span { min-width: 0; overflow-wrap: anywhere; color: var(--ag-ink-2); }
+.ag-live-ways > li[aria-current='true'] > b { text-decoration: underline; text-underline-offset: 3px; }
+.ag-live-ways > li > small { color: var(--ag-ink-3); }
+.ag-live-craft { fill: var(--ag-paper, #fff); stroke: var(--ag-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ag-live-craft[data-mode='air'] { fill: var(--ag-series-1); }
+.ag-live-craft[data-mode='ship'], .ag-live-craft[data-mode='barge'] { fill: var(--ag-zone-connect); }
+.ag-live-line-key[data-kind='journey-cart'] { border-top: 2px dashed var(--ag-series-3, #b0753a); }
+.ag-live-line-key[data-kind='journey-barge'] { border-color: var(--ag-zone-connect); }
+.ag-live-line-key[data-kind='journey-ship'] { border-color: var(--ag-series-2, #2a6f97); }
+.ag-live-line-key[data-kind='journey-air'] { border-top: 2px dotted var(--ag-series-1); }
 .ag-live-resource-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-4); }
 .ag-live-resource-list button { display: flex; align-items: center; gap: var(--ag-g-7); min-width: 0; min-height: var(--ag-control-sm); padding: var(--ag-g-4) var(--ag-g-7); text-align: start; }
 .ag-live-resource-list strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; flex: 0 0 auto; white-space: nowrap; }

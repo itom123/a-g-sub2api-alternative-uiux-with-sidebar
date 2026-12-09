@@ -47,6 +47,8 @@ export async function mountTown(el, options) {
     setSave() { record.saves++ },
     setSpeed(speed) { record.speeds.push(speed) },
     setWeather(day) { record.weathers.push(day) },
+    setJourneys(journeys) { record.journeys = journeys },
+    replayJourney(id, part) { (record.replays ??= []).push({ id, part }); return true },
     overview() { record.overviews++; zoomTo(1) },
     zoomIn() { zoomTo(zoom * 1.25) },
     zoomOut() { zoomTo(zoom * 0.8) },
@@ -102,6 +104,39 @@ async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path 
 const viewerRecord = (page: Page) => page.evaluate(() => (window as unknown as { __town?: ViewerRecord }).__town ?? null)
 /** Sum of a 0xRRGGBB colour's channels: under 384 reads as dark paper, over as light. */
 const lightness = (colour: number) => ((colour >> 16) & 255) + ((colour >> 8) & 255) + (colour & 255)
+
+for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dark'] as const) {
+  test(`geography and water-air freight remain readable and replayable ${language} ${theme}`, async ({ page }, info) => {
+    const scene = structuredClone(thriving)
+    scene.town.land = { kind: 'riverPlain', fertility: 1.6, water: 1.5, timber: .9, stone: .7, fish: 1.2, harshness: .19,
+      river: true, coast: false, lake: true, drawn: false, livelihood: { homes: 80, fed: .95, provided: .6, sick: .05 },
+      plan: { kind: 'riverPlain', blocked: .2, cells: { land: 2206, river: 228, lake: 145, field: 743 },
+        river: { width: 5, navigable: true }, coast: false, bridges: 2,
+        water: { kind: 'wharf', on: 'river', berths: 2, quay: 8, outer: false, narrowest: 3, vessel: 3.8 },
+        air: { kind: 'airstrip', length: 28, outer: false } } }
+    scene.town.journeys = [{ id: 'synthetic-flight-leg', mode: 'air', vessel: 'biplane', out: false,
+      departsAt: '2026-12-09T01:00:00Z', arrivesAt: '2026-12-09T04:35:00Z', bearing: 1,
+      cargo: [{ good: 'stone', amount: 8 }], load: 8, trips: 1, freight: 121, paid: 121 }]
+    await openTown(page, theme, scene, '/town', language)
+    await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+    const land = page.getByTestId('town-land')
+    await expect(land.getByTestId('town-land-kind')).toHaveText(language === 'zh' ? '河谷平原' : 'River plain')
+    await expect(land.getByTestId('town-land-blocked')).toContainText('20%')
+    await expect(land.getByTestId('town-land-river')).toContainText('50')
+    await expect(land.getByTestId('town-journey-cargo')).toContainText('8')
+    await expect(land.getByTestId('town-journey-load')).toContainText('121')
+    await land.getByTestId('town-journey-watch-synthetic-flight-leg').click()
+    await expect.poll(() => page.evaluate(() => (window as any).__town.replays)).toEqual([{ id: 'synthetic-flight-leg', part: 'arrival' }])
+    // In-card bounds detect text clipped by the card even when the document itself has no overflow.
+    for (const width of info.project.name === 'phone' ? [390, 320] : [1440]) {
+      await page.setViewportSize({ width, height: width < 500 ? 700 : 900 })
+      await land.scrollIntoViewIfNeeded()
+      const outside = await land.evaluate(card => { const box = card.getBoundingClientRect(); return [...card.querySelectorAll('p,li,button,dt,dd,b,small')].filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1) }).map(el => el.tagName) })
+      expect(outside).toEqual([])
+    }
+    await audit(page, info, `geography-freight-${language}-${theme}`)
+  })
+}
 
 for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dark'] as const) {
   test(`the highest city level and household ledger fit ${language} ${theme}`, async ({ page }) => {

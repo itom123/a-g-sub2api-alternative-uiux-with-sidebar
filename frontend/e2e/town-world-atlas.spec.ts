@@ -64,6 +64,12 @@ for (const theme of ['light', 'dark'] as const) for (const locale of ['zh', 'en'
       await expect(atlas.locator('.ag-live-route')).toHaveCSS('stroke-width', '3px')
       await expect(atlas.locator('.ag-live-route')).not.toHaveCSS('stroke', 'none')
       await expect(atlas.locator('.ag-region-map')).toBeVisible()
+      if (fixture.route.model === 'ag-network-1') {
+        const ways = atlas.getByTestId('live-atlas-ways')
+        await expect(ways.locator('li')).toHaveCount(fixture.route.ways!.length)
+        await expect(ways.locator('[aria-current="true"]')).toHaveAttribute('data-mode', fixture.route.mode!)
+        await expect(ways).toContainText(String(fixture.route.freight))
+      }
       expect(counts().routes).toBe(1)
     }
     expect(await atlas.getAttribute('data-paint-ms')).not.toBe('0')

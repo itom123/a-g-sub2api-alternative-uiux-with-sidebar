@@ -105,6 +105,40 @@ describe('persisted live world', () => {
     expect(w.find('[data-testid="live-atlas-route"]').exists()).toBe(false)
     expect(w.find('.ag-atlas-side [role="alert"]').exists()).toBe(true)
   })
+  it('loads an island with no rivers and no roads (empty or null layers)', async () => {
+    const reply = fixture()
+    ;(reply.atlas as unknown as Record<string, unknown>).rivers = null
+    ;(reply.atlas as unknown as Record<string, unknown>).roads = null
+    api.atlas.mockResolvedValue(reply)
+    const w = render(); await flushPromises()
+    expect(w.find('.ag-region-board').exists()).toBe(true)
+    // Only the test canvas's own paint warning, never the map refused.
+    expect(w.findAll('[role="alert"]').map((a) => a.text())).not.toContain(zh.town.atlas.liveFailed)
+    expect(w.findAll('.ag-live-river')).toHaveLength(0)
+  })
+  it('lists every way a shipment could take, the chosen one marked, by the network model', async () => {
+    api.route.mockImplementation(async (id: string): Promise<AtlasRoute> => ({ ...journey(id), model: 'ag-network-1', mode: 'ship', vessel: 'sampan', amount: 10, freight: 9, load: 12, trips: 1,
+      ways: [{ mode: 'ship', vessel: 'sampan', hours: 3.2, freight: 9, load: 12, trips: 1 }, { mode: 'cart', hours: 9.5, freight: 14, load: 20, trips: 1 }] }))
+    const w = render(); await flushPromises()
+    await w.get('[data-testid="live-atlas-destination"]').setValue('near'); await flushPromises()
+    const ways = w.findAll('[data-testid="live-atlas-ways"] li')
+    expect(ways).toHaveLength(2)
+    expect(ways[0]!.text()).toContain('舢板')
+    expect(ways[0]!.attributes('aria-current')).toBe('true')
+    expect(ways[1]!.text()).toContain('陆运')
+    expect(w.get('[data-testid="live-atlas-route"]').text()).not.toContain('无路可达')
+  })
+  it('moves a craft only in its own stretch: it waits at the start while the goods go to the quay', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-09T10:00:00Z'), toFake: ['Date'] })
+    const reply = fixture()
+    // Six hours in all: two by lorry to the quay, three at sea, one from the quay; an hour in, still on the lorry leg.
+    reply.atlas!.journeys = [{ id: 'j1', mode: 'ship', out: true, departsAt: '2026-12-09T09:00:00Z', arrivesAt: '2026-12-09T15:00:00Z',
+      cells: [[2, 2], [5, 2], [8, 2]], legs: [{ mode: 'cart', hours: 2, moves: false }, { mode: 'ship', hours: 3, moves: true }, { mode: 'cart', hours: 1, moves: false }] }]
+    api.atlas.mockResolvedValue(reply)
+    const w = render(); await flushPromises()
+    const marker = w.get('[data-testid="live-atlas-craft"][data-journey="j1"]')
+    expect([marker.attributes('cx'), marker.attributes('cy')]).toEqual(['2.5', '2.5'])
+  })
   it('retains the last valid map on a refresh failure and aborts on unmount', async () => {
     const w = render(); await flushPromises()
     api.atlas.mockRejectedValue(new Error('network'))

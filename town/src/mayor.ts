@@ -585,12 +585,59 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true, rat
     // Homes when workers run short, or (they are the town's income) when food reaches most of them and
     // there are coins to spare; not far past the goal, where upgrading homes pays better than more of them.
     const goal = content.sizes[w.charter.size].goal.residents
+    /** The first want of the plan the town can act on (a building, or a road toward one), or nothing. */
+    const fromPlan = (): Array<Edit> | null => {
+      for (const want of build ? plan(w) : []) {
+        if (!want.when) continue
+        const kind = kinds[want.kind]
+        if (!unlocked(w, kind)) continue
+        // AG: never past the town's 编制; a worked-out gatherer at its cap makes way for one on fresh land.
+        if (!within(w, want.kind)) {
+          const spent = workedOut(w, want.kind)
+          if (spent) return [...edits, { type: "remove", cell: { x: spent.tile.x, y: spent.tile.y } }]
+          continue
+        }
+        // The first of each of the citizens' chain is saved up for, rather than spending on what comes after it.
+        if (!affordable(w, kind.cost)) {
+          if (saving.includes(want.kind) && count(w, want.kind) < 1) return null
+          continue
+        }
+        // Another of a kind will not help while one stands without workers.
+        if (want.kind !== "fishery" && w.buildings.some((b) => b.kind === want.kind && !b.site && b.status === "unstaffed")) continue
+        // AG: no second of a kind the town has no workers for (the homes cap keeps the workers what they
+        // are; a workplace nobody can staff only stands there with a "!" over it). The first of each still goes up.
+        if (kind.workers > 0 && count(w, want.kind) > 0 && w.census.jobs! + kind.workers > residents(w)) continue
+        if ((resting.get(want.kind) ?? 0) > w.tick) continue
+        const spot = spotFor(w, kind)
+        if (spot) {
+          roading.delete(want.kind)
+          return [...edits, { type: "building", kind: want.kind, cell: spot, open: false }]
+        }
+        // Lay a road towards what it needs, a few times; if there is still no room, leave it for a few minutes.
+        const road = roadToward(w, kind)
+        if (road.length > 0 && w.coins > road.length * ROAD_COST + kind.cost.coins && (roading.get(want.kind) ?? 0) < 4) {
+          roading.set(want.kind, (roading.get(want.kind) ?? 0) + 1)
+          return [...edits, { type: "roads", cells: road }]
+        }
+        roading.delete(want.kind)
+        resting.set(want.kind, w.tick + 5 * 3600)
+      }
+      return null
+    }
     const sprawling = bot === "sprawl" && fed >= 0.5 && w.stock.planks >= 4
     // Not while the homes there are go hungry: a hungry home holds half its people, and more cottages only spread the food thinner.
     const short = (build && w.homes.length < homesCap) || sprawling || (w.census.jobs! + 6 > residents(w) && fed >= 0.6) || (fed >= 0.8 && w.stock.planks >= 8 && spare(w) > 300 && residents(w) < goal * 1.1 && w.homes.length < Math.ceil(goal / home.tiers[1].residents) && cottageWorth(w, fed) > 2)
     // AG: within the tier's cap of homes, and not in a council session.
     const batch = Math.min(4, Math.max(0, homesCap - w.homes.length))
     if (build && short && batch > 0 && affordable(w, { coins: home.cost.coins * batch, materials: { planks: batch } })) {
+      // AG: homes take every decision while there are spots for them, and on harsh land spots keep opening where
+      // homes burned or fell (a dry desert burns, everything wears), so a town whose workplaces burned, fell or
+      // closed never put them back. While it has fewer than one building (standing or going up) for every ten
+      // homes, the plan goes first; an ordinary town, three or four homes to a building, is untouched.
+      if (w.homes.length >= 12 && w.buildings.filter((b) => b.kind !== "townhall").length * 10 < w.homes.length) {
+        const first = fromPlan()
+        if (first) return first
+      }
       const spots = homeSpots(w, batch)
       if (spots.length > 0) return [...edits, { type: "homes", cells: spots }]
       const road = homesCap > LEGACY_MAX_HOMES && w.homes.length >= LEGACY_MAX_HOMES ? infillRoad(w) : roadToward(w, null)
@@ -601,41 +648,8 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true, rat
     if (wish && spare(w) >= wish.up.cost.coins + 300 && (Object.entries(wish.up.cost.materials) as Array<[GoodId, number]>).every(([g, n]) => w.stock[g] >= n))
       return [...edits, { type: "upgrade", cell: { x: wish.tile.x, y: wish.tile.y } }]
     // AG: nothing new in a council session.
-    for (const want of build ? plan(w) : []) {
-      if (!want.when) continue
-      const kind = kinds[want.kind]
-      if (!unlocked(w, kind)) continue
-      // AG: never past the town's 编制; a worked-out gatherer at its cap makes way for one on fresh land.
-      if (!within(w, want.kind)) {
-        const spent = workedOut(w, want.kind)
-        if (spent) return [...edits, { type: "remove", cell: { x: spent.tile.x, y: spent.tile.y } }]
-        continue
-      }
-      // The first of each of the citizens' chain is saved up for, rather than spending on what comes after it.
-      if (!affordable(w, kind.cost)) {
-        if (saving.includes(want.kind) && count(w, want.kind) < 1) break
-        continue
-      }
-      // Another of a kind will not help while one stands without workers.
-      if (want.kind !== "fishery" && w.buildings.some((b) => b.kind === want.kind && !b.site && b.status === "unstaffed")) continue
-      // AG: no second of a kind the town has no workers for (the homes cap keeps the workers what they
-      // are; a workplace nobody can staff only stands there with a "!" over it). The first of each still goes up.
-      if (kind.workers > 0 && count(w, want.kind) > 0 && w.census.jobs! + kind.workers > residents(w)) continue
-      if ((resting.get(want.kind) ?? 0) > w.tick) continue
-      const spot = spotFor(w, kind)
-      if (spot) {
-        roading.delete(want.kind)
-        return [...edits, { type: "building", kind: want.kind, cell: spot, open: false }]
-      }
-      // Lay a road towards what it needs, a few times; if there is still no room, leave it for a few minutes.
-      const road = roadToward(w, kind)
-      if (road.length > 0 && w.coins > road.length * ROAD_COST + kind.cost.coins && (roading.get(want.kind) ?? 0) < 4) {
-        roading.set(want.kind, (roading.get(want.kind) ?? 0) + 1)
-        return [...edits, { type: "roads", cells: road }]
-      }
-      roading.delete(want.kind)
-      resting.set(want.kind, w.tick + 5 * 3600)
-    }
+    const planned = fromPlan()
+    if (planned) return planned
     // Parks, then (with stone to spare) paving, where homes fall a little short of the next tier: furnish
     // the parks there are first, then lay a small lawn (a bigger one once the treasury is comfortable).
     if (zoned() && spare(w) > 150) {

@@ -51,6 +51,8 @@ import { collapseRules, fedRules } from "./rules.ts"
 import { IDEAL, keepsWatches, noticeChance, preparedFactor, rebuildPace, reserveShare, slipChance, temperamentOf, termOf, type Temperament, type TemperamentId } from "./temperament.ts"
 import { homesFor, householdsFor, minutesFor, tierOf, tiers, type TierIndex } from "./tiers.ts"
 import { metroOf, type Metro } from "./metro.ts"
+import { geographyOf, geographyPatches, type Geography, type GeographyFacts, type Livelihood } from "./geography.ts"
+import { applyLand, landPlanOf, landSummary, type LandPlan, type LandSummary } from "./landplan.ts"
 import { keptCap, THRIVING_VITALITY } from "./upkeep.ts"
 import { disasterOn, weatherOn, weatherPatches, type Disaster, type Sky, type Strike, type Weather } from "./weather.ts"
 
@@ -135,6 +137,8 @@ export interface AdvanceInput {
   readonly weatherFrom?: number
   /** Game minutes of rebuilding owed for what disasters brought down. */
   readonly repairMinutes?: number
+  /** What lies around the town in AG's world (`geography.ts`); its seed's own land when absent. */
+  readonly geography?: GeographyFacts | null
   /** Most game minutes to simulate in this call. */
   readonly budgetMinutes?: number
   /** Written into the save file (milliseconds); the engine itself never reads a clock. */
@@ -143,6 +147,12 @@ export interface AdvanceInput {
 
 export interface Summary {
   readonly development?: ReturnType<typeof developmentOf>
+  /** The land the town stands on and what it does to the town (`geography.ts`). */
+  readonly geography?: Geography
+  /** How the town lives: homes fed, fully supplied and sick (`geography.ts`). */
+  readonly livelihood?: Livelihood
+  /** The land drawn into the town, in brief: its blocked share, river, bridges and terminals (`landplan.ts`). */
+  readonly land?: LandSummary
   /** Households kept, core and districts (片区), and the districts' quarters (`metro.ts`). */
   readonly metro?: Metro
   /** The town's 编制: used and cap for every kind, sector and rating (`quota.ts`). */
@@ -378,6 +388,25 @@ interface Purse {
   spent: number
 }
 
+/** Past this a home's sickness sign is up (Inkline's `risk.warn`). */
+const RISK_WARN = 5000
+
+/** How the town lives: of its standing, lived-in homes, the shares fed, fully supplied and sick. */
+const livelihoodOf = (w: World): Livelihood => {
+  const homes = w.homes.filter((h) => !h.site && h.residents > 0)
+  const n = homes.length
+  const share = (k: number) => (n > 0 ? Math.round((k / n) * 1000) / 1000 : 1)
+  return {
+    homes: n,
+    fed: share(Math.min(n, w.census.food ?? 0)),
+    provided: share(homes.filter((h) => h.provided).length),
+    sick: n > 0 ? Math.round((homes.filter((h) => h.risk.health >= RISK_WARN).length / n) * 1000) / 1000 : 0
+  }
+}
+
+/** Goods a town eats: never topped up from the purse. */
+const FOOD: ReadonlySet<GoodId> = new Set<GoodId>(["fish", "smoked", "wheat", "flour", "bread"])
+
 /**
  * The official draws on the purse: the town's coins topped up to its working floor (what a new town
  * on its land starts with, more for a higher tier, times `scale`: a thrifty official keeps less in
@@ -398,7 +427,9 @@ const fund = (town: Headless, tier: TierIndex, purse: Purse, scale = 1): number 
       drawn += coinsPoints
     }
     const inventory = hallOf(s).components["Town/Inventory"] as { stock: Record<GoodId, number>; cap: number }
-    const short = goodIds.map((g) => [g, Math.max(0, Math.min(inventory.cap, (start.stock[g] ?? 0) * level) - (inventory.stock[g] ?? 0))] as const).filter(([, n]) => n > 0)
+    // AG: the purse pays for earned construction, never food: a town feeds itself from its land, its trade and its
+    // neighbours (owner, 8 December: "all cities are now too comfy").
+    const short = goodIds.filter((g) => !FOOD.has(g)).map((g) => [g, Math.max(0, Math.min(inventory.cap, (start.stock[g] ?? 0) * level) - (inventory.stock[g] ?? 0))] as const).filter(([, n]) => n > 0)
     const cost = short.reduce((sum, [g, n]) => sum + n * goods[g].price, 0) / COINS_PER_POINT
     if (cost > 0 && cost <= purse.left) {
       for (const [g, n] of short) inventory.stock[g] = (inventory.stock[g] ?? 0) + n
@@ -678,7 +709,19 @@ const seat = (town: Headless, tier: TierIndex): boolean => {
   const s = town.snapshot()
   const hall = hallOf(s)
   const level = (hall.components["Town/Upgraded"] as { level: number } | undefined)?.level ?? 0
-  if (hall.components["Town/Works"] !== undefined) return true
+  if (hall.components["Town/Works"] !== undefined) {
+    // The raising is AG's grant. What it still owes that the town's stores cannot give it (the town's own needs took
+    // the grant from the hall's store, or the town makes none of it: a desert town weaves no cloth) is delivered to
+    // it, so a seat never waits forever and its town is not left unfinished.
+    town.change((snap) => {
+      const works = hallOf(snap).components["Town/Works"] as { owed: Record<string, number> } | undefined
+      if (!works) return
+      const stored = (g: string) => snap.entities.reduce((n, e) =>
+        n + (e.components["Town/Storage"] !== undefined ? ((e.components["Town/Inventory"] as { stock: Record<string, number> } | undefined)?.stock[g] ?? 0) : 0), 0)
+      for (const g of Object.keys(works.owed)) if ((works.owed[g] ?? 0) > 0 && stored(g) < works.owed[g]!) works.owed[g] = 0
+    })
+    return true
+  }
   if (level >= want.hall) return false
   const up = level === 0 ? kinds.townhall.upgrade : kinds.townhall.upgrade?.next
   if (!up) return false
@@ -929,6 +972,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     agConstruction?: { version?: number; pendingMinutes?: number; lastFundMinute?: number }
     agOperations?: Partial<OperationClock>
     agEnvironment?: EnvironmentState
+    agLand?: LandPlan
   }
   // Check before opening, simulating, delivering goods, or replacing any save field.
   requireSaveWriter(previous)
@@ -941,7 +985,12 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const weather = hasDay ? weatherOn(day, ax, ay) : null
   const priorCommitment = previous.agDevelopment?.commitment ?? 0
   const development = developmentOf(input.points, Math.max(Number.isFinite(input.commitment) ? input.commitment! : 0, Number.isFinite(priorCommitment) ? priorCommitment : 0))
-  const fed = structuredClone(fedRules(weatherPatches(weather, development.protection)))
+  // The land the town stands on: its pace of crops, woods and fish, its sickness, fire and wear (`geography.ts`).
+  const geography = geographyOf(input.geography, input.seed)
+  let land = geographyPatches(geography, previous.agLand?.terminals.water?.kind ?? "none")
+  const pace = { field: land.find((p) => p.path === "grown.field")!.value as number, tree: land.find((p) => p.path === "grown.tree")!.value as number }
+  const rulesOn = (w: Weather | null) => fedRules([...land, ...weatherPatches(w, development.protection, pace)])
+  const fed = structuredClone(rulesOn(weather))
   const tier = tierOf(input.points)
   const term = hasDay ? termOf(input.seed, day) : 0
   const official = hasDay ? temperamentOf(input.seed, tier.index, term) : IDEAL
@@ -951,6 +1000,20 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const founding = !input.save
   let town = input.save ? open(input.save, fed) : found(input.seed, fed)
   if (founding) events.push({ kind: "founded", name })
+  // The land drawn into the town (`landplan.ts`): water, ridges, dunes, reeds and the airstrip are written into
+  // the world once (again when the land changes), terminals as the tier grows; nothing built moves. Only a call
+  // that works the town lays it: a bookkeeping call (no time to run: a delivery settled, a save adopted) leaves
+  // the world as it was.
+  const priorLand = previous.agLand && previous.agLand.version === 1 ? previous.agLand : null
+  const works = founding || (input.budgetMinutes ?? DEFAULT_BUDGET_MINUTES) > 0
+  const landPlan = works ? landPlanOf(geography, input.seed, town.snapshot(), tier.index, priorLand) : priorLand
+  if (landPlan && landPlan !== priorLand) {
+    town.change((s) => applyLand(s, landPlan, priorLand))
+    if ((landPlan.terminals.water?.kind ?? "none") !== (priorLand?.terminals.water?.kind ?? "none")) {
+      land = geographyPatches(geography, landPlan.terminals.water?.kind ?? "none")
+      Object.assign(fed, structuredClone(rulesOn(weather)))
+    }
+  }
   let budget = Math.max(0, input.budgetMinutes ?? DEFAULT_BUDGET_MINUTES)
   let growth = Math.max(0, input.growthMinutes)
   let rebuild = Math.max(0, input.rebuildMinutes ?? 0)
@@ -1120,14 +1183,14 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     if (hasDay) {
       const at = operations.start + (i + 1) * CONSTRUCTION_STEP_MINUTES * OPERATION_REAL_HOUR_MS
       const workDay = Math.floor((at + 8 * OPERATION_REAL_HOUR_MS) / (24 * OPERATION_REAL_HOUR_MS))
-      Object.assign(fed, fedRules(weatherPatches(weatherOn(workDay, ax, ay), development.protection)),
+      Object.assign(fed, rulesOn(weatherOn(workDay, ax, ay)),
         { sitePace: environment ? environmentRates(environment, workDay) : undefined })
     }
     if (town.snapshot().resources["Town/Fate"].state === "over") town.edit({ type: "nextTerm" })
     town.run(DECIDE_SECONDS)
   }
   if (operations.minutes > 0) {
-    Object.assign(fed, fedRules(weatherPatches(weather, development.protection)),
+    Object.assign(fed, rulesOn(weather),
       { sitePace: environment ? environmentRates(environment, day) : undefined })
     const worked = summarize(town.snapshot())
     events.push(...builtBetween(beforeWork, worked))
@@ -1151,6 +1214,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const quota = quotaSummary(quotaInput(read(snapshot), development), kindOrder)
   // The households standing (the core's homes as built, the districts as drawn) and what they are entitled to (`metro.ts`).
   const metro = metroOf(input.seed, tier.index, input.keptHomes ?? householdsFor(input.points), homesFor(input.points), after.homes)
+  const livelihood = livelihoodOf(read(snapshot))
   return {
     goodsApplied: legacy.applied,
     deliveries,
@@ -1162,6 +1226,9 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
       agOperations: { ...previous.agOperations, ...operations.clock },
       // The districts past the core, for the viewer to draw (`metro.ts`).
       agMetro: metro,
+      // The land, for the viewer to draw and to run the same rules (`geography.ts`).
+      agGeography: geography,
+      ...(landPlan ? { agLand: landPlan } : {}),
       ...(environment ? { agEnvironment: environment } : {})
     }),
     tier: tier.index,
@@ -1173,7 +1240,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     repairMinutes: round4(repair),
     weatherDay: hasDay ? day : null,
     official: hasDay ? { temperament: official.id, term } : null,
-    summary: { ...after, development, quota, metro, operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
+    summary: { ...after, development, geography, livelihood, ...(landPlan ? { land: landSummary(landPlan) } : {}), quota, metro, operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
     events
   }
 }

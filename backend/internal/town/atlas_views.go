@@ -45,6 +45,8 @@ type AtlasView struct {
 	Counties   []AtlasCounty      `json:"counties"`
 	Towns      []AtlasTownView    `json:"towns"`
 	Deposits   []AtlasDepositView `json:"deposits"`
+	// Journeys are the customer's own shipments on the map, by way (水陆空): absent for an admin's view.
+	Journeys []AtlasJourneyView `json:"journeys,omitempty"`
 }
 type TownAtlasView struct {
 	Enabled bool       `json:"enabled"`
@@ -110,6 +112,16 @@ func (s *Service) WorldAtlas(ctx context.Context, userID int64, admin bool) (Tow
 		return v, err
 	}
 	a := &AtlasView{Provenance: "live", Generator: AtlasGeneratorView{p.Generator, p.Version}, Size: p.Size, Unit: "cell", Terrain: p.Terrain, Elevation: p.Elevation, Rivers: p.Rivers, Roads: p.Roads, Counties: p.Counties, Towns: []AtlasTownView{}, Deposits: []AtlasDepositView{}}
+	// A world without rivers or roads still sends its layers, empty (never null).
+	if a.Rivers == nil {
+		a.Rivers = []AtlasPath{}
+	}
+	if a.Roads == nil {
+		a.Roads = []AtlasPath{}
+	}
+	if a.Counties == nil {
+		a.Counties = []AtlasCounty{}
+	}
 	var me *RegionTown
 	for _, t := range towns {
 		at, ok := atlasTownCell(t)
@@ -127,6 +139,11 @@ func (s *Service) WorldAtlas(ctx context.Context, userID int64, admin bool) (Tow
 		return v, nil
 	}
 	v.Weather = s.atlasWeather(me)
+	if !admin {
+		if journeys, err := s.store.AtlasJourneys(ctx, userID, s.now()); err == nil {
+			a.Journeys = journeys
+		}
+	}
 	if admin {
 		for _, d := range p.Deposits {
 			a.Deposits = append(a.Deposits, atlasKnowledgeView(d, atlasKnown{Knowledge: "surveyed"}))
@@ -197,7 +214,26 @@ func (s *Service) WorldRoute(ctx context.Context, userID int64, to string) (Atla
 	}
 	f, _ := atlasTownCell(*from)
 	t, _ := atlasTownCell(*peer)
-	route, err := p.route(f, t, s.atlasWeather(from))
+	// Every way the two towns' land allows now (水陆空, atlas_network.go), for a typical shipment: the way a
+	// shipment would take is the route; the rest are listed with their times and freight.
+	options, err := p.journeyOptions(f, t, terminalsFrom(from.Summary), terminalsFrom(peer.Summary), routeInspectionAmount, s.atlasWeather(from))
+	if err != nil {
+		return AtlasRoute{}, err
+	}
+	route, ok := chooseJourney(options, "auto")
+	if !ok {
+		// No way open: the road's own answer (no hours), in the network's model.
+		if route, err = p.route(f, t, s.atlasWeather(from)); err != nil {
+			return AtlasRoute{}, err
+		}
+		route.Model, route.Mode, route.Amount = atlasNetworkModel, "cart", routeInspectionAmount
+	}
+	for _, o := range options {
+		route.Ways = append(route.Ways, AtlasWay{Mode: o.Mode, Vessel: o.Vessel, Hours: *o.Hours, Freight: o.Freight, Load: o.Load, Trips: o.Trips})
+	}
 	route.From, route.To = from.PublicID, peer.PublicID
-	return route, err
+	return route, nil
 }
+
+// routeInspectionAmount is the shipment a route inspection prices: a typical gift of goods.
+const routeInspectionAmount = 10

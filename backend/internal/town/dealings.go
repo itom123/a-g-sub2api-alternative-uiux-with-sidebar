@@ -134,6 +134,8 @@ type ShipmentView struct {
 	Amount    int        `json:"amount"`
 	State     string     `json:"state"`
 	ArrivesAt *time.Time `json:"arrivesAt,omitempty"`
+	// Mode is the way it comes (cart, barge, ship or air; empty before the network).
+	Mode string `json:"mode,omitempty"`
 }
 
 // ── The rules, as plain functions ───────────────────────────────────────────

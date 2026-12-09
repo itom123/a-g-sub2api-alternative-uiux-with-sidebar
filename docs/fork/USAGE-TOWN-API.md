@@ -630,6 +630,24 @@ dispatch; future weather retiming is not implemented by this slice.
 
 Goods dispatch reserves/debits and records each recipient's journey in the same existing transfer
 transaction. The durable outbox delays delivery until arrival, including on an ag15 rollback.
+`dealings.inTransit` entries also carry `mode` (`cart`, `barge`, `ship` or `air`), the way a shipment comes
+(水陆空, from ag-network-1; empty before it). The town (`GET /api/v1/town`) gains `land.plan`: the land drawn
+into the town (`kind`, `blocked` share, `cells` counted by kind, `river {width, navigable}`, `coast`,
+`bridges`, `water {kind, on, berths, quay, outer, narrowest, vessel}` or `waterWhy`, `air {kind, length, outer}`
+or `airWhy`), and `journeys`: its shipments by water or air under way or due (`id`, `mode`, `out`, `departsAt`,
+`arrivesAt`, `bearing` in radians on the town's grid, towards the other town; `cargo` as `{good, amount}` rows,
+`vessel` the craft that makes it at both towns: `sampan`, `barge`, `coaster`, `freighter`, `biplane` or `twin`;
+`load` a trip, `trips`, `freight` and what the sender `paid` of it; `movesAt` and `movedAt`, when its way itself
+starts and ends, the loading and unloading either side), which the viewer plays. The world atlas
+(`GET /api/v1/town/world`) gains `atlas.journeys` for the customer's own shipments of every way (`id`, `mode`,
+`out`, `departsAt`, `arrivesAt`, `cells`, `vessel`, and `legs` as `{mode, hours, moves}`: the craft moves along
+`cells` only in the leg that `moves`; in both lists a journey's `id` is `<transfer>:to` or `<transfer>:from`, the leg
+to the transfer's addressee or back to its sender, the same from either town and never a customer's number), and
+always sends `rivers`, `roads` and `counties` as lists (empty, never
+null). A journey's route records `mode`, `vessel`, `legs`, `freight`, `load`, `trips`, `amount` and `paid`
+(model `ag-network-1`). A route inspection (`GET /api/v1/town/atlas/route?to=`) answers in `ag-network-1`: the way
+a shipment of `amount` (10) would take, with `ways`, every way open now (`mode`, `vessel`, `hours`, `freight`,
+`load`, `trips`), quickest first; with no way open it keeps `hours: null`. See `HAMLET-TOWN-GEOGRAPHY.md`.
 `dealings.inTransit` adds `state: travelling` and optional `arrivesAt`; after arrival, existing
 partial warehouse receipts/retries apply. Completed-trade knowledge commits atomically with the
 final receipt, never merely on dispatch, a partial barter leg or a GET. Point-based grain aid

@@ -478,6 +478,30 @@ type AtlasRoute struct {
 	Distance float64   `json:"distance"`
 	Weather  string    `json:"weather"`
 	Model    string    `json:"model"`
+	// From ag-network-1 (atlas_network.go): the way (cart, barge, ship or air), its legs, the freight in the
+	// sender's coins, a trip's load and the trips it took, and what the sender's treasury paid.
+	Mode    string     `json:"mode,omitempty"`
+	Legs    []AtlasLeg `json:"legs,omitempty"`
+	Freight int        `json:"freight,omitempty"`
+	Load    int        `json:"load,omitempty"`
+	Trips   int        `json:"trips,omitempty"`
+	Paid    int        `json:"paid,omitempty"`
+	// The craft: by water a sampan at a landing, a barge, a coaster or a freighter (the smaller of the two quays'
+	// own); by air the biplane (an airstrip at either end) or the twin; the amount the freight was worked out for.
+	Vessel string `json:"vessel,omitempty"`
+	Amount int    `json:"amount,omitempty"`
+	// Every way open now (a route inspection): its time, freight and loads, quickest first.
+	Ways []AtlasWay `json:"ways,omitempty"`
+}
+
+// AtlasWay is one way a shipment could go now, in brief.
+type AtlasWay struct {
+	Mode    string  `json:"mode"`
+	Vessel  string  `json:"vessel,omitempty"`
+	Hours   float64 `json:"hours"`
+	Freight int     `json:"freight"`
+	Load    int     `json:"load"`
+	Trips   int     `json:"trips"`
 }
 
 type atlasQueueItem struct {

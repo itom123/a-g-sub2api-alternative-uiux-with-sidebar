@@ -17,6 +17,7 @@ import { backend, channels } from "./gpu.ts"
 import { draw, sizeFaces } from "./materials.ts"
 import type { ParkCell } from "../../game/world/appeal.ts"
 import { PixelArtEffect } from "./pixel-art.ts" // AG change: the town as pixel art
+import { CLOSE_ZOOM, depthFor, FAR, NEAR } from "./camera-depth.ts" // AG change: the clipping planes follow the zoom
 
 /** Where the camera stands: the grid cell it looks at, its zoom, and its angles. */
 export interface CameraView {
@@ -34,7 +35,6 @@ export interface SceneNode {
 }
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
-const DISTANCE = 6000, NEAR = 0.1, FAR = 14000
 // AG change: the water comes from the shared palette (see assets/primitives.ts), read when used.
 const LAND = () => palette.sea, FROSTED = () => palette.seaFrost
 
@@ -184,13 +184,18 @@ export class GameScene {
     this.world.setSize(this.width, this.height)
     this.camera.orthographicSize = this.width / 2
   }
-  private placeCamera() {
+  private placeCamera(height = this.height) {
+    // AG change: the clipping planes follow the zoom (`camera-depth.ts`), so a whole city seen from far out is not cut.
+    const { distance, far, threshold } = depthFor(height, this.camera.zoom, this.elevation)
+    this.camera.far = far
+    this.pixelArt.threshold = threshold
     this.camera.position.set(
-      this.target.x + Math.sin(this.heading) * Math.cos(this.elevation) * DISTANCE,
-      this.target.y + Math.sin(this.elevation) * DISTANCE,
-      this.target.z + Math.cos(this.heading) * Math.cos(this.elevation) * DISTANCE
+      this.target.x + Math.sin(this.heading) * Math.cos(this.elevation) * distance,
+      this.target.y + Math.sin(this.elevation) * distance,
+      this.target.z + Math.cos(this.heading) * Math.cos(this.elevation) * distance
     )
     this.camera.lookAt(this.target)
+    this.showCloseDetail()
   }
   /** A point on the page (client pixels) as a point on the view (its own pixels). */
   private local(sx: number, sy: number) {
@@ -308,6 +313,20 @@ export class GameScene {
     this.fish.set(cells)
   }
   /** AG change: the planned works, as one model, redrawn when the plan (`key`) changes. */
+  // AG change: the land's close detail (`terrain.ts` landArtAssets: trees, furrows, reeds, the surf), drawn only while the
+  // camera is near enough for it to read, so from far out its crowns and linework do not speckle the ground.
+  private closeDetail: BuiltAsset | null = null
+  private closeDetailKey = ""
+  setCloseDetail(key: string, make: () => InkAsset) {
+    if (key === this.closeDetailKey) return
+    this.closeDetailKey = key
+    this.closeDetail = this.replace(this.closeDetail, make())
+    this.showCloseDetail()
+    this.frameDirty = true
+  }
+  private showCloseDetail() {
+    if (this.closeDetail) this.closeDetail.group.visible = this.camera.zoom >= CLOSE_ZOOM
+  }
   setLandmarks(key: string, make: () => InkAsset) {
     if (key === this.landmarksKey) return
     this.landmarksKey = key
@@ -354,6 +373,7 @@ export class GameScene {
     this.groundDirty = true
     this.parksKey = ""
     this.landmarksKey = ""
+    this.closeDetailKey = ""
     this.previewKey = ""
     this.fish.set([])
     for (const node of [...this.nodes]) node.destroy()
@@ -429,10 +449,17 @@ export class GameScene {
   view(): CameraView {
     return { x: this.target.x / floorScale, y: this.target.z / floorScale, zoom: this.camera.zoom, heading: this.heading, elevation: this.elevation }
   }
+  /**
+   * AG change: where the camera's centre may go, in cells: the island unless the host widens it to the whole town (a
+   * city's districts can lie far past the core, all on one side of a coast). Clamping to the island alone pulled a
+   * framed coastal city's centre back and cropped it (stage-19 release review).
+   */
+  viewBounds: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } = { x0: 0, y0: 0, x1: GRID, y1: GRID }
   /** Looks from a shared view, kept within the limits the controls keep to. */
   setView(view: CameraView) {
     const finite = (n: number, fallback: number) => (Number.isFinite(n) ? n : fallback)
-    this.target.set(clamp(finite(view.x, GRID / 2), 0, GRID) * floorScale, 0, clamp(finite(view.y, GRID / 2), 0, GRID) * floorScale)
+    const b = this.viewBounds
+    this.target.set(clamp(finite(view.x, GRID / 2), b.x0, b.x1) * floorScale, 0, clamp(finite(view.y, GRID / 2), b.y0, b.y1) * floorScale)
     this.camera.zoom = clamp(finite(view.zoom, 1), this.minZoom, this.maxZoom) // AG change: the host's zoom limits
     this.heading = finite(view.heading, Math.PI / 4)
     this.elevation = clamp(finite(view.elevation, Math.PI / 6), Math.PI / 12, (Math.PI / 180) * 65)
@@ -447,33 +474,41 @@ export class GameScene {
     const zoom = this.camera.zoom,
       fit = Math.min(width / this.width, height / this.height)
     this.pool.flush()
-    this.world.setSize(width, height)
-    this.camera.orthographicSize = width / 2
-    // AG change: no closer than 0.3 (a picture of a small view stays legible), unless the host let the camera go wider
-    // for a whole town that needs it (a city with its districts); then as wide as the host allows.
-    this.camera.zoom = Math.max(Math.min(0.3, this.minZoom), zoom * fit)
-    const target = RenderTexture.create({ width, height, resolution: scale, antialias: true })
-    const [r, g, b] = channels(this.frost ? FROSTED() : LAND())
-    // Export the same post-processed world the customer sees, including AG's glyph treatment.
     const filterArea = this.app.stage.filterArea ?? this.app.screen
-    this.app.stage.filterArea = new Rectangle(0, 0, width, height)
-    sizeFaces(this.app.renderer, this.world, target)
-    this.app.renderer.render({ container: this.app.stage, target, clearColor: [r, g, b, 1] })
-    this.app.stage.filterArea = filterArea
-    const out = document.createElement("canvas")
-    out.width = width * scale
-    out.height = height * scale
-    out.getContext("2d")!.drawImage(this.app.renderer.extract.canvas(target) as HTMLCanvasElement, 0, 0, out.width, out.height)
-    target.destroy(true)
-    this.camera.zoom = zoom
-    this.resize()
-    return out
+    let target: RenderTexture | null = null
+    try {
+      this.world.setSize(width, height)
+      this.camera.orthographicSize = width / 2
+      // AG change: retain the 0.3 floor for ordinary views. A whole city's wider minimum belongs to the element's
+      // size: scale it into the picture as well, or a smaller landscape card clamps away the host's fitted view.
+      const minimum = this.minZoom < 0.3 ? this.minZoom * fit : 0.3
+      this.camera.zoom = Math.max(minimum, zoom * fit)
+      this.placeCamera(height) // AG change: the planes for the picture's own view
+      target = RenderTexture.create({ width, height, resolution: scale, antialias: true })
+      const [r, g, b] = channels(this.frost ? FROSTED() : LAND())
+      // Export the same post-processed world the customer sees, including AG's glyph treatment.
+      this.app.stage.filterArea = new Rectangle(0, 0, width, height)
+      sizeFaces(this.app.renderer, this.world, target)
+      this.app.renderer.render({ container: this.app.stage, target, clearColor: [r, g, b, 1] })
+      const out = document.createElement("canvas")
+      out.width = width * scale
+      out.height = height * scale
+      out.getContext("2d")!.drawImage(this.app.renderer.extract.canvas(target) as HTMLCanvasElement, 0, 0, out.width, out.height)
+      return out
+    } finally {
+      // AG change: a failed export must not leave an offscreen viewport, filter or texture behind.
+      this.app.stage.filterArea = filterArea
+      target?.destroy(true)
+      this.camera.zoom = zoom
+      this.resize()
+      this.placeCamera()
+    }
   }
   dispose() {
     cancelAnimationFrame(this.frame)
     this.observer.disconnect()
     this.resetPresentation()
-    for (const model of [this.land, this.ground, this.parks, this.landmarks]) model?.dispose()
+    for (const model of [this.land, this.ground, this.parks, this.landmarks, this.closeDetail]) model?.dispose()
     this.fish.dispose()
     this.pool.dispose()
     this.app.destroy(true, { children: true })

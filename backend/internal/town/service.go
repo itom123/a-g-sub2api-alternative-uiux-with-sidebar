@@ -556,6 +556,12 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 		Deliveries:    deliveries,
 		RepairMinutes: t.RepairMinutes,
 	}
+	// The land around the town (ag-town-19): read from the stored world, never drawn on the server.
+	atlas, err := s.currentAtlas(ctx)
+	if err != nil {
+		return false, err
+	}
+	in.Geography = s.geographyFor(atlas, t)
 	today := dayNumber(now)
 	area := s.area(t)
 	in.Day, in.Area = &today, &area
