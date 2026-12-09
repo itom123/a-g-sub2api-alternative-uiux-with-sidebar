@@ -66,6 +66,9 @@ type JWTClaims struct {
 	SessionID string `json:"sid,omitempty"`
 	// BindingHash 会话指纹哈希（IP+UA），会话绑定开启时校验；空值表示旧 token（平滑升级）。
 	BindingHash string `json:"bnd,omitempty"`
+	// SuppressActivityTracking marks host-signed verification credentials. Normal
+	// login/refresh tokens never set it; request headers cannot opt users out.
+	SuppressActivityTracking bool `json:"suppress_activity_tracking,omitempty"`
 	jwt.RegisteredClaims
 }
 
