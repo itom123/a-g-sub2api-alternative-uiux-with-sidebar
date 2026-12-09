@@ -40,7 +40,9 @@
             <TownViewer v-if="save" ref="viewer" :save="save" :locale="locale" :weather="town.weather?.today ?? null" :label="t('town.page.viewerLabel', { name: town.name })" @ready="onViewerReady" @error="viewerReady = false" @inspect="inspection = $event" />
             <!-- What the visitor tapped: a building or home read for people (owner, 7 December). Read only. -->
             <TownInspector v-if="inspection" :inspection="inspection" :seat="t(`town.seats.${Math.max(0, Math.min(3, tierIndex))}`)" :locale="locale" :quota="inspectedQuota" @close="closeInspector" />
-            <div v-else class="ag-town-stage" data-state="founding">
+            <!-- Only while there is no town to draw yet: a `v-else` here bound to the inspector and kept this placeholder
+                 beside the live viewer whenever nothing was picked. -->
+            <div v-if="!save" class="ag-town-stage" data-state="founding">
               <EmptyState shape="plot" :title="town.ready ? t('town.page.drawing') : t('town.page.founding')" />
             </div>
             <footer class="ag-town-stage-foot">
