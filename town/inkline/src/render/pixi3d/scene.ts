@@ -449,7 +449,9 @@ export class GameScene {
     this.pool.flush()
     this.world.setSize(width, height)
     this.camera.orthographicSize = width / 2
-    this.camera.zoom = Math.max(0.3, zoom * fit)
+    // AG change: no closer than 0.3 (a picture of a small view stays legible), unless the host let the camera go wider
+    // for a whole town that needs it (a city with its districts); then as wide as the host allows.
+    this.camera.zoom = Math.max(Math.min(0.3, this.minZoom), zoom * fit)
     const target = RenderTexture.create({ width, height, resolution: scale, antialias: true })
     const [r, g, b] = channels(this.frost ? FROSTED() : LAND())
     // Export the same post-processed world the customer sees, including AG's glyph treatment.

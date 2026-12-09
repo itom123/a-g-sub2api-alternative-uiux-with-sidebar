@@ -27,13 +27,16 @@ export interface District {
 
 export interface Metro {
   readonly version: 1
-  /** Households the town keeps up, core and districts. */
+  /** Households that stand now: the core's and the districts'. */
   readonly households: number
-  /** Households in the core: its homes, one household a home. */
+  /** Households in the core: its homes standing, one household a home (fewer than `earnedCore` while it is built). */
   readonly core: number
-  /** Households in the districts. */
+  /** Households in the districts, as drawn. */
   readonly districts: number
   readonly list: ReadonlyArray<District>
+  /** What the town is entitled to: the households its use keeps, and the core homes those earn. */
+  readonly kept: number
+  readonly earnedCore: number
 }
 
 /**
@@ -76,11 +79,13 @@ export const ringLevel = (tier: number, ring: number, slot: number) => Math.min(
  * homes of their ring's family. Earlier districts keep their kind and place as the town grows, so the
  * rings fill outwards and empty from the outside in.
  */
-export const metroOf = (seed: number, tier: TierIndex, kept: number, coreHomes: number): Metro => {
+export const metroOf = (seed: number, tier: TierIndex, kept: number, coreHomes: number, built: number = coreHomes): Metro => {
   const households = Math.max(0, Math.round(Number.isFinite(kept) ? kept : 0))
-  const core = Math.max(0, Math.min(households, Math.round(Number.isFinite(coreHomes) ? coreHomes : 0)))
-  const beyond = households - core
-  if (!FAMILY[tier] || beyond <= 0) return { version: 1, households, core, districts: 0, list: [] }
+  const earnedCore = Math.max(0, Math.min(households, Math.round(Number.isFinite(coreHomes) ? coreHomes : 0)))
+  // The core as it stands (a town still catching up has built fewer of its homes than it has earned).
+  const core = Math.max(0, Math.min(earnedCore, Math.round(Number.isFinite(built) ? built : 0)))
+  const beyond = households - earnedCore
+  if (!FAMILY[tier] || beyond <= 0) return { version: 1, households: core, core, districts: 0, list: [], kept: households, earnedCore }
   const list: Array<District> = []
   let left = beyond, i = 0, ring = 1, slot = 0
   while (left > 0 && i < 2_000) {
@@ -100,5 +105,5 @@ export const metroOf = (seed: number, tier: TierIndex, kept: number, coreHomes: 
       slot = 0
     }
   }
-  return { version: 1, households, core, districts: beyond, list }
+  return { version: 1, households: core + beyond, core, districts: beyond, list, kept: households, earnedCore }
 }

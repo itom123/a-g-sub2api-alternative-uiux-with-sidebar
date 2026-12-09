@@ -202,6 +202,21 @@ describe('TownView', () => {
     expect(ledger.text()).toContain('片区 3 处，最高 7 层')
     expect(ledger.text()).toContain('规划 1500 户')
     expect(ledger.text()).toContain('级别越高，维持所需越多')
+    expect(ledger.find('[data-testid="town-core-building"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('while the core is still being built, counts only the homes standing and says how many are to come', async () => {
+    // A hamlet whose use now earns a 大城市: 12 homes stand of the 245 earned; the districts are drawn.
+    const metro = { version: 1, households: 29, core: 12, districts: 17, kept: 262, earnedCore: 245, list: [{ kind: 'blocks', households: 17, storeys: 4, ring: 1, slot: 0 }] }
+    api.getTown.mockResolvedValue({ ...thriving, catchingUp: true, growth: { rule: 'ag-town-18', builtHomes: 12, earnedHomes: 245, pendingHomes: 233, waterworks: 1, power: 0, industry: 0, protection: 0.1, earnedHouseholds: 262, metro } })
+    api.getRegion.mockResolvedValue(regionThriving)
+    const wrapper = render()
+    await flushPromises()
+    const ledger = wrapper.get('[data-testid="town-build-ledger"]')
+    expect(ledger.get('[data-testid="town-households"]').text()).toBe('共 29 户 · 城区 12 户 · 片区 17 户')
+    expect(ledger.get('[data-testid="town-core-building"]').text()).toBe('城区住宅在建：已建 12 户，应建 245 户')
+    expect(ledger.text()).toContain('规划 262 户')
     wrapper.unmount()
   })
 

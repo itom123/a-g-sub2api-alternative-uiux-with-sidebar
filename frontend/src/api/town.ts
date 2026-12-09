@@ -12,10 +12,14 @@ import { apiClient } from './client'
  */
 export interface TownMetro {
   version: number
+  /** What stands: the core's homes as built and the districts as drawn. */
   households: number
   core: number
   districts: number
   list: Array<{ kind: string; households: number; storeys: number; ring: number; slot: number }>
+  /** What the town is entitled to: the households its use keeps, and the core homes they earn. */
+  kept?: number
+  earnedCore?: number
 }
 
 /**

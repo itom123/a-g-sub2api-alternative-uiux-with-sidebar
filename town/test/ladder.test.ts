@@ -84,7 +84,14 @@ test("a heavy ledger earns households past the core, and a town that stops keeps
 })
 
 test("the districts take what the core cannot, ring by ring, the same for the same town, and empty from the outside in", () => {
-  assert.deepEqual(metroOf(7, 3, 240, 240), { version: 1, households: 240, core: 240, districts: 0, list: [] })
+  assert.deepEqual(metroOf(7, 3, 240, 240), { version: 1, households: 240, core: 240, districts: 0, list: [], kept: 240, earnedCore: 240 })
+  // A core still being built counts the homes standing, not those it has earned.
+  const building = metroOf(7, 7, 7_000, 320, 12)
+  assert.equal(building.core, 12)
+  assert.equal(building.earnedCore, 320)
+  assert.equal(building.kept, 7_000)
+  assert.equal(building.households, 12 + building.districts)
+  assert.deepEqual(building.list, metroOf(7, 7, 7_000, 320).list, "the districts are drawn the same")
   const full = metroOf(4_242, 7, 7_000, 320)
   assert.equal(full.districts, 7_000 - 320)
   assert.equal(full.list.reduce((n, d) => n + d.households, 0), full.districts)
@@ -109,8 +116,12 @@ test("a town that passes into a new city level hears of it, and its summary carr
   assert.ok(up && up.kind === "tierUp" && up.tier === 4, "the journal names the new level")
   const metro = out.summary.metro
   assert.ok(metro)
-  assert.equal(metro.households, householdsFor(31_000))
-  assert.equal(metro.core, homesFor(31_000))
+  // What stands: the saved core's homes (no time to build in this call) and the districts as drawn; and what it earns.
+  assert.equal(metro.core, out.summary.homes)
+  assert.equal(metro.districts, metro.list.reduce((n, d) => n + d.households, 0))
+  assert.equal(metro.households, metro.core + metro.districts)
+  assert.equal(metro.kept, householdsFor(31_000))
+  assert.equal(metro.earnedCore, homesFor(31_000))
   assert.equal(metro.districts, householdsFor(31_000) - homesFor(31_000))
   // Called again at the same points, nothing new is announced.
   const again = advance({ seed: 8721, save: out.save, points: 31_000, growthMinutes: out.growthMinutes, budgetMinutes: 0, savedAt: 0 })

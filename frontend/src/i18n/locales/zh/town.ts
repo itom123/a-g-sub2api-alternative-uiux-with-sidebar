@@ -23,7 +23,7 @@ export default {
   },
   renewal: {
     effects: { clear: '各队照常施工，田地与林木按平常节奏生长。', cloudy: '阴天不影响施工，田间生产照常进行。', rain: '雨水滋养田地，庄稼与幼树成熟得更快。', downpour: '暴雨时组织排水，水利设施减轻灾损。', gale: '各队做好防风准备，完善的基础设施减少损失。', snow: '积雪使庄稼与林木生长放缓，基础设施缓解影响。', frost: '霜冻使庄稼生长放缓，水利建设增强抵御能力。', heat: '高温使庄稼与林木生长放缓，基础设施缓解影响。', drought: '旱情使田地生长放缓，水利建设增强抗旱能力。', flood: '内涝使庄稼生长放缓，排水与修缮保障生产。' },
-    households: '共 {total} 户 · 城区 {core} 户 · 片区 {districts} 户', householdsEarned: '规划 {earned} 户；用量养得起的才保得住，级别越高，维持所需越多。', districtsLine: '片区 {count} 处，最高 {storeys} 层',
+    households: '共 {total} 户 · 城区 {core} 户 · 片区 {districts} 户', coreBuilding: '城区住宅在建：已建 {built} 户，应建 {earned} 户', householdsEarned: '规划 {earned} 户；用量养得起的才保得住，级别越高，维持所需越多。', districtsLine: '片区 {count} 处，最高 {storeys} 层',
     quotaIndustry: '工业 {level} 级 · 重工业 {heavy}/{cap} 处（矿井、铁匠铺）', quotaRatings: '电力 {power} 级 · 水利 {water} 级（农田另加 {farms} 块）',
     quotaSectors: '编制 · 农林牧渔 {s1} · 工矿制造 {s2} · 供销与公共服务 {s3}', quotaNote: '每类设施都有编制上限，超出的由官员裁撤；用量增长，编制随之扩大。',
     title: '人定胜天', homes: '已建 {built} 户 · 规划 {earned} 户', pending: '另有 {count} 户正在安排施工。', infrastructure: '水利 {water} 级 · 电力 {power} 级 · 工业 {industry} 级', weather: '县域气候模拟：天气影响作物生长与建筑状况。', protection: '基础设施抵御 {percent}% 的恶劣天气损害。', era: '六七十年代的田园 · 像素画'

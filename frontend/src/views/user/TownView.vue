@@ -80,6 +80,8 @@
                 <!-- Households, core and districts (ag-town-18): past the city the districts hold what the island cannot. -->
                 <template v-if="town.growth.metro && town.growth.metro.districts > 0">
                   <p data-testid="town-households">{{ t('town.renewal.households', { total: town.growth.metro.households, core: town.growth.metro.core, districts: town.growth.metro.districts }) }}</p>
+                  <!-- The core still going up: its homes standing against those earned (not counted as households yet). -->
+                  <p v-if="(town.growth.metro.earnedCore ?? 0) > town.growth.metro.core" data-testid="town-core-building">{{ t('town.renewal.coreBuilding', { built: town.growth.metro.core, earned: town.growth.metro.earnedCore }) }}</p>
                   <p>{{ t('town.renewal.districtsLine', { count: town.growth.metro.list.length, storeys: Math.max(...town.growth.metro.list.map((d) => d.storeys)) }) }}</p>
                   <p class="ag-town-note">{{ t('town.renewal.householdsEarned', { earned: town.growth.earnedHouseholds ?? town.growth.metro.households }) }}</p>
                 </template>

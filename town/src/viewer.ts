@@ -351,8 +351,11 @@ const MIN_ZOOM = 0.35
 const MAX_ZOOM = 6
 /** CSS pixels a texel of the town's pixel art takes. */
 const PIXEL = 2
-/** No fit goes below this, however small the element. */
-const FLOOR_ZOOM = 0.08
+/**
+ * No fit goes below this, however small the element. Low enough for the largest town on a narrow phone: a tier-11
+ * city with its whole ring of districts stands about 13,700 px across at zoom 1, so a 320 px element needs about 0.02.
+ */
+const FLOOR_ZOOM = 0.012
 
 export interface TownViewerOptions {
   /** The town's save file (JSON text), as `/api/v1/town/save` serves it. */
@@ -493,8 +496,32 @@ const districtsOf = (file: SaveFile): ReadonlyArray<DistrictPlace> =>
   (file.agMetro?.list ?? []).filter((q) => q && typeof q.kind === "string" && Number.isInteger(q.ring) && q.ring >= 1 && q.ring <= 12 &&
     Number.isInteger(q.slot) && q.slot >= 0 && q.slot < 8 * q.ring && Number.isFinite(q.storeys) && q.storeys >= 1 && q.storeys <= 400).slice(0, 400)
 
-/** How tall the town's tallest models stand, in the scene's height units, so the fit leaves their roofs in view. */
+/**
+ * How tall the core's own models stand, in the scene's height units, so the fit leaves their roofs in view. The
+ * districts and the land's works are measured as drawn (`skylineOf`): a tower or an arcology stands far taller.
+ */
 const ROOF_HEIGHT = 96
+/** The skyline's grain, in cells: each column of a drawn model is kept at its highest point on a quarter-cell grid. */
+const SKYLINE_GRAIN = 4
+
+/**
+ * The tops of a model's columns: for each quarter cell it stands on, its highest point (cells, cells, height units).
+ * A column's lower points lie on screen between its top and its foot, and its foot is inside the outline's ground or
+ * is itself a top (a work on open land past the built outline is drawn from the ground up), so these and the
+ * outline's corners bound everything the town draws, at any turn.
+ */
+const skylineOf = (asset: { readonly faces: ReadonlyArray<{ readonly points: ReadonlyArray<readonly [number, number, number]> }> }): ReadonlyArray<readonly [number, number, number]> => {
+  const top = new Map<number, number>()
+  for (const f of asset.faces) for (const [u, v, z] of f.points) {
+    const k = Math.round(u * SKYLINE_GRAIN) * 65536 + Math.round(v * SKYLINE_GRAIN)
+    const was = top.get(k)
+    if (was === undefined || z > was) top.set(k, z)
+  }
+  return [...top].map(([k, z]) => {
+    const iu = Math.round(k / 65536), iv = k - iu * 65536
+    return [iu / SKYLINE_GRAIN, iv / SKYLINE_GRAIN, z] as const
+  })
+}
 /** The share of the element the framed town may fill. */
 const FILL = 0.86
 /** The closest a fit comes: a small town is shown with its island around it, not blown up. */
@@ -573,6 +600,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   let plan = planLand(file)
   /** The works' reported states, by kind (see `setSiteLooks`). */
   let workLooks: Partial<Record<LandmarkKind, SiteLook>> = {}
+  /** The tops of the drawn districts and works (`skylineOf`), for the whole-town view. */
+  let skyline: ReadonlyArray<readonly [number, number, number]> = []
   const drawWorks = () => {
     const placed = plan.placed.map((p) => ({ ...p, look: workLooks[p.kind as LandmarkKind] ?? null }))
     // AG: the districts past the core are drawn with the planned works, as one model.
@@ -580,9 +609,13 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     const seed = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0
     stage.setLandmarks(JSON.stringify([plan.placed, townHints.development, placed.map((p) => lookKey(p.look)), quarters]), () => {
       const works = landmarksAsset(placed)
-      if (quarters.length === 0) return works
-      const rings = districtsAsset(quarters, seed)
-      return { ...works, faces: [...works.faces, ...rings.faces], strokes: [...works.strokes, ...rings.strokes] }
+      const model = quarters.length === 0 ? works : (() => {
+        const rings = districtsAsset(quarters, seed)
+        return { ...works, faces: [...works.faces, ...rings.faces], strokes: [...works.strokes, ...rings.strokes] }
+      })()
+      // What the districts and works stand to, as drawn, for the whole-town view (`overview`).
+      skyline = skylineOf(model)
+      return model
     })
   }
   const show = (next: SaveFile) => {
@@ -608,17 +641,31 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   let moved = false
   const sameView = (a: View, b: View) =>
     Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6 && Math.abs(a.zoom - b.zoom) < 1e-6 && Math.abs(a.heading - b.heading) < 1e-6 && Math.abs(a.elevation - b.elevation) < 1e-6
-  /** The screen box around the town's outline, ground to roofs, as the camera sees it now. */
+  /**
+   * The screen box around the town as the camera sees it now: its outline, ground to the core's roofs, and the tops of
+   * what stands taller (`skyline`). The camera is orthographic, so a point's place on screen is an affine map of its
+   * cells and height: read from the scene's own projection at four points, then applied to the thousands of tops.
+   */
   const outlineBox = (corners: ReadonlyArray<readonly [number, number]>) => {
+    const o = stage.project(0, 0, 0), ex = stage.project(1, 0, 0), ey = stage.project(0, 1, 0), ez = stage.project(0, 0, 1)
+    const ax = [ex.x - o.x, ey.x - o.x, ez.x - o.x], ay = [ex.y - o.y, ey.y - o.y, ez.y - o.y]
     let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity
-    for (const [x, y] of corners)
-      for (const p of [stage.project(x, y, 0), stage.project(x, y, ROOF_HEIGHT)]) {
-        left = Math.min(left, p.x)
-        right = Math.max(right, p.x)
-        top = Math.min(top, p.y)
-        bottom = Math.max(bottom, p.y)
-      }
+    const at = (x: number, y: number, z: number) => {
+      const sx = o.x + ax[0]! * x + ax[1]! * y + ax[2]! * z, sy = o.y + ay[0]! * x + ay[1]! * y + ay[2]! * z
+      if (sx < left) left = sx
+      if (sx > right) right = sx
+      if (sy < top) top = sy
+      if (sy > bottom) bottom = sy
+    }
+    for (const [x, y] of corners) { at(x, y, 0); at(x, y, ROOF_HEIGHT) }
+    for (const [x, y, z] of skyline) at(x, y, z)
     return { left, right, top, bottom }
+  }
+  /** The zoom that fits the town in an element of this size, at a turn (zoom 1 measured, then scaled). */
+  const fitAt = (view: Omit<View, "zoom">, corners: ReadonlyArray<readonly [number, number]>, width: number, height: number) => {
+    stage.setView({ ...view, zoom: 1 })
+    const box = outlineBox(corners)
+    return Math.min((FILL * width) / Math.max(1, box.right - box.left), (FILL * height) / Math.max(1, box.bottom - box.top))
   }
   /**
    * Frames the town: its outline (the cells it covers, with their roofs) centred and zoomed to fill
@@ -637,14 +684,22 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     // measured through the old size would be one layout behind.
     stage.resize()
     stage.minZoom = FLOOR_ZOOM
-    stage.setView({ ...view, zoom: 1 })
-    const box = outlineBox(outline.corners)
-    const zoom = Math.max(FLOOR_ZOOM, Math.min(FIT_MAX_ZOOM, (FILL * rect.width) / Math.max(1, box.right - box.left), (FILL * rect.height) / Math.max(1, box.bottom - box.top)))
-    stage.minZoom = Math.min(MIN_ZOOM, zoom)
+    const zoom = Math.max(FLOOR_ZOOM, Math.min(FIT_MAX_ZOOM, fitAt(view, outline.corners, rect.width, rect.height)))
     stage.setView({ ...view, zoom })
     // The outline's own middle to the element's middle (an L-shaped town is not centred on its bounds).
     const fitted = outlineBox(outline.corners)
     stage.pan(rect.left + rect.width / 2 - (fitted.left + fitted.right) / 2, rect.top + rect.height / 2 - (fitted.top + fitted.bottom) / 2)
+    const framing = stage.view()
+    // Zooming out reaches the whole town at any of the four turns: a turn pivots on the framed middle, so each turn's
+    // reach is measured from that point (its farthest side), not from the middle of that turn's own box.
+    let least = zoom
+    for (const turn of [0, 1, 2, 3]) {
+      stage.setView({ ...framing, heading: framing.heading + (turn * Math.PI) / 2, zoom: 1 })
+      const box = outlineBox(outline.corners), pivot = stage.project(framing.x, framing.y, 0)
+      least = Math.min(least, (FILL * rect.width) / 2 / Math.max(1, pivot.x - box.left, box.right - pivot.x), (FILL * rect.height) / 2 / Math.max(1, pivot.y - box.top, box.bottom - pivot.y))
+    }
+    stage.minZoom = Math.min(MIN_ZOOM, Math.max(FLOOR_ZOOM, least))
+    stage.setView(framing)
     framed = stage.view()
     framedSize = { width: mount.clientWidth, height: mount.clientHeight }
     moved = false
@@ -802,7 +857,16 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       new Promise<Blob>((resolve, reject) => {
         const kept = stage.view()
         const following = { framed, framedSize, moved }
-        if (frame === "overview") overview()
+        if (frame === "overview" && overview()) {
+          // The card's own shape, not the element's (a phone's portrait view into a landscape card), about the framed
+          // middle: the picture's zoom is the scene's times its fit (`GameScene.picture`), so the camera is set to
+          // the picture's fit over that.
+          const middle = stage.view(), rect = stage.canvas.getBoundingClientRect()
+          stage.setView({ ...middle, zoom: 1 })
+          const box = outlineBox(outlineOf(file).corners), pivot = stage.project(middle.x, middle.y, 0)
+          const want = Math.min(FIT_MAX_ZOOM, (FILL * width) / 2 / Math.max(1, pivot.x - box.left, box.right - pivot.x), (FILL * height) / 2 / Math.max(1, pivot.y - box.top, box.bottom - pivot.y))
+          stage.setView({ ...middle, zoom: want / Math.min(width / Math.max(1, rect.width), height / Math.max(1, rect.height)) })
+        }
         const canvas = stage.picture(width, height, 1)
         if (frame === "overview") {
           stage.setView(kept)

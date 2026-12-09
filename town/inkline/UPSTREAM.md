@@ -18,6 +18,8 @@ Changes inside this folder (each marked `AG change:` in the code):
 - `src/render/pixi3d/models.ts`: the land cells read `palette.land` / `palette.landFrost`.
 - `src/render/pixi3d/scene.ts`: the background (water) reads `palette.sea` / `palette.seaFrost`;
   `minZoom` and `resize()` open to the viewer's framing.
+  `picture()` keeps its 0.3 floor unless the host's `minZoom` is lower (a whole city with its districts),
+  then goes as low as the host allows (2026-12-09).
 - The ground's other greys and a ruin's masonry read palette tones (`primitives.ts`, `models.ts`,
   `town-props.ts`), so a dark theme recolours them.
 - The period look (六七十年代的中国村镇, 2026-12-05):

@@ -1149,7 +1149,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const done = growth >= minutesFor(input.points) - 1e-9 && !operations.pending && !townHallRaising(snapshot) && after.hall >= tier.hall && !rebuilding()
   const wish = createMayor({ rules: fed, homesCap: cap, build: false, watches, ratings: development }).upgradeWish(read(snapshot))
   const quota = quotaSummary(quotaInput(read(snapshot), development), kindOrder)
-  const metro = metroOf(input.seed, tier.index, input.keptHomes ?? householdsFor(input.points), homesFor(input.points))
+  // The households standing (the core's homes as built, the districts as drawn) and what they are entitled to (`metro.ts`).
+  const metro = metroOf(input.seed, tier.index, input.keptHomes ?? householdsFor(input.points), homesFor(input.points), after.homes)
   return {
     goodsApplied: legacy.applied,
     deliveries,
