@@ -44644,7 +44644,11 @@ var A$ = [
 			injured: I$(t.losses?.injured),
 			left: I$(t.losses?.left)
 		},
-		today: Array.isArray(t.today) ? t.today.filter((e) => e && typeof e == "object" && typeof e.id == "string" && r.has(e.kind) && F$(e.day)).slice(-8) : []
+		today: Array.isArray(t.today) ? t.today.filter((e) => e && typeof e == "object" && typeof e.id == "string" && r.has(e.kind) && F$(e.day)).slice(-8) : [],
+		...t.raided && F$(t.raided.day) && Array.isArray(t.raided.ids) ? { raided: {
+			day: t.raided.day,
+			ids: t.raided.ids.filter((e) => typeof e == "string" && e.length > 0 && e.length <= 80).slice(-32)
+		} } : {}
 	};
 }, R$ = (e, t, n = gD) => {
 	if (!t) return [...e];

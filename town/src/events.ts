@@ -192,6 +192,8 @@ export interface Ideology {
   readonly losses: { readonly deaths: number; readonly detained: number; readonly injured: number; readonly left: number }
   /** Today's events (the viewer draws them). */
   readonly today: ReadonlyArray<DayEvent>
+  /** AG: the raids taken in on the last day settled (their ids): a raid sent again that day is taken once. */
+  readonly raided?: { readonly day: number; readonly ids: ReadonlyArray<string> }
 }
 
 export const FRESH: Omit<Ideology, "day"> = { version: 1, fervour: 10, alignment: 0, detained: [], stopped: [], pending: [], improved: 0, losses: { deaths: 0, detained: 0, injured: 0, left: 0 }, today: [] }
@@ -220,7 +222,10 @@ export const ideologyOf = (raw: unknown): Ideology | null => {
     ...(whole(r.team) ? { team: r.team } : {}),
     improved: Math.min(5, count(r.improved)),
     losses: { deaths: count(r.losses?.deaths), detained: count(r.losses?.detained), injured: count(r.losses?.injured), left: count(r.losses?.left) },
-    today: Array.isArray(r.today) ? r.today.filter((e) => e && typeof e === "object" && typeof e.id === "string" && kinds.has(e.kind) && whole(e.day)).slice(-8) : []
+    today: Array.isArray(r.today) ? r.today.filter((e) => e && typeof e === "object" && typeof e.id === "string" && kinds.has(e.kind) && whole(e.day)).slice(-8) : [],
+    ...(r.raided && whole(r.raided.day) && Array.isArray(r.raided.ids)
+      ? { raided: { day: r.raided.day, ids: r.raided.ids.filter((x: unknown): x is string => typeof x === "string" && x.length > 0 && x.length <= 80).slice(-32) } }
+      : {})
   }
 }
 
@@ -496,6 +501,11 @@ export const settleEvents = (town: Headless, previous: Ideology | null, input: E
     return true
   }
   const playerPaused = (c: Cell) => input.playerPaused(c.x, c.y)
+  /** AG: today's raids taken in (`Ideology.raided`): each raid once, however many calls bring it that day. */
+  const raidedOn = (d: number) => new Set<string>(s.raided?.day === d ? s.raided.ids : [])
+  const noteRaid = (d: number, id: string) => { s = { ...s, raided: { day: d, ids: [...(s.raided?.day === d ? s.raided.ids : []), id].slice(-32) } } }
+  const raidId = (d: number, r: { readonly id: string }) => `${d}:raid:${r.id}`.slice(0, 80)
+  const raidOk = (r: { readonly id: unknown; readonly severity: unknown }) => typeof r.id === "string" && r.id.length > 0 && typeof r.severity === "number" && r.severity > 0
 
   /** One piece of work on the world, written into it at its end. */
   const withActs = <T>(work: (acts: Acts, snap: Snapshot) => T): T => {
@@ -662,8 +672,9 @@ export const settleEvents = (town: Headless, previous: Ideology | null, input: E
     for (const k of DRAW_ORDER) if (kinds.length < 2 && next() < PROBABILITY[k](f, c, inf?.links ?? 0)) kinds.push(k)
     const heavy: Array<Pending> = kinds.filter((k) => HEAVY.has(k)).map((k) => ({ id: `${d}:${k}`, kind: k, day: d, roles: [] }))
     for (const r of d === input.day ? input.raids ?? [] : []) {
-      if (typeof r.id !== "string" || !r.id || !(r.severity > 0)) continue
-      heavy.push({ id: `${d}:raid:${r.id}`.slice(0, 80), kind: "fighting", day: d, roles: [], severity: clamp(r.severity, 0, 1) })
+      if (!raidOk(r) || raidedOn(d).has(raidId(d, r))) continue
+      noteRaid(d, raidId(d, r))
+      heavy.push({ id: raidId(d, r), kind: "fighting", day: d, roles: [], severity: clamp(r.severity, 0, 1) })
     }
 
     day.push(...withActs((acts, snap) => {
@@ -792,6 +803,30 @@ export const settleEvents = (town: Headless, previous: Ideology | null, input: E
     s = { ...s, day: d }
     settled.push(...day)
     if (d === input.day) todays = day
+  }
+
+  // AG: a raid that reaches the town after it settled today (a region's raids can come in later the same day; the
+  // release review found them lost) is taken in now, each once (`raided`; what waits or was settled today counts as
+  // taken): it waits for the player's answer, or the official answers it and pays for that once. The day's own draw,
+  // the 牛棚, its food and deaths are not settled again.
+  if (todays === null && s.day === input.day) {
+    const seen = raidedOn(input.day)
+    for (const e of before) seen.add(e.id)
+    for (const p of s.pending) seen.add(p.id)
+    const theme = campaignOn(input.day, input.area).theme
+    for (const r of input.raids ?? []) {
+      if (!raidOk(r) || seen.has(raidId(input.day, r))) continue
+      const h: Pending = { id: raidId(input.day, r), kind: "fighting", day: input.day, roles: [], severity: clamp(r.severity, 0, 1) }
+      seen.add(h.id)
+      noteRaid(input.day, h.id)
+      let event: DayEvent
+      if (input.manual) {
+        s = { ...s, pending: [...s.pending, h].slice(-8) }
+        event = { id: h.id, kind: "fighting", day: input.day, theme, pending: true, raid: true }
+      } else event = officialSettles(h, input.day)
+      settled.push(event)
+      now.push(event)
+    }
   }
 
   // 平反: the player clears the 牛棚 from the public fund; the campaign's heat falls.
