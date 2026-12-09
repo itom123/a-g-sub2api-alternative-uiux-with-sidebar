@@ -121,6 +121,59 @@ export interface TownSummary {
   hall?: number
   paused?: number
   kinds?: Record<string, number>
+  /** Who runs what (engine ag-town-20 on): each domain's switch, the policy line chosen, what the player holds. */
+  control?: TownControl
+}
+
+/**
+ * The player's hand (owner, 8 December 2026: autopilot by default, the player may take over anything). Each domain is
+ * run by the official (auto) or by the player (manual): 建设 building, 生产 production (pauses), 贸易 trade, 维修 repairs,
+ * 方针 the policy line, 事件 events (with stage 5).
+ */
+export type TownDomain = 'build' | 'production' | 'trade' | 'repair' | 'policy' | 'events'
+export type TownMode = 'auto' | 'manual'
+export interface TownPoint { x: number; y: number }
+export interface TownControl {
+  switches: Record<TownDomain, TownMode>
+  policy?: string
+  policyAt?: { tier: number; term: number }
+  /** What the player built or paused, which the official leaves as it is. */
+  marks: Array<TownPoint & { what: 'built' | 'paused' }>
+  /** Game minutes of the official's building and repairs kept for it while the player holds those domains. */
+  held: { build: number; repair: number }
+}
+/** An order to the town, as the page's gestures and buttons make it (town/src/commands.ts). */
+export type TownOrderEdit =
+  | { type: 'building'; kind: string; cell: TownPoint; open?: boolean }
+  | { type: 'homes' | 'roads' | 'pave'; cells: TownPoint[] }
+  | { type: 'ground'; ground: string; cells: TownPoint[] }
+  | { type: 'prop'; prop: string; cell: TownPoint }
+  | { type: 'remove' | 'upgrade'; cell: TownPoint }
+  | { type: 'pause'; cell: TownPoint; on: boolean }
+  | { type: 'trade'; good: string; mode: 'sell' | 'buy' | 'none'; amount?: number }
+  | { type: 'reserve'; amount: number }
+  | { type: 'tax'; tier: 'settlers' | 'citizens'; rate: number }
+export type TownOrder =
+  | { edit: TownOrderEdit }
+  | { switch: { domain: TownDomain; mode: TownMode } }
+  | { policy: string | null }
+  | { handback: TownPoint }
+  | { repair: TownPoint }
+/** Why the town refused an order: its own reasons (a good short is `short:<good>`). */
+export type TownOrderReason =
+  | 'invalid' | 'hungry' | 'overQuota' | 'notEarned' | 'noRoom' | 'locked' | 'rankTooLow' | 'hallStays' | 'parkFirst'
+  | 'rockUnworked' | 'notHeld' | 'notDamaged' | 'policyLocked' | 'nothingThere' | `short:${string}`
+export interface TownOrderView {
+  id: string
+  key: string
+  kind: 'edit' | 'switch' | 'policy' | 'handback' | 'repair'
+  command: TownOrder
+  /** Queued until the town's next engine call; then applied, or refused with the town's reason. */
+  state: 'queued' | 'applied' | 'refused'
+  reason?: TownOrderReason
+  partial?: boolean
+  createdAt: string
+  settledAt?: string
 }
 
 export type TownCondition = 'founding' | 'thriving' | 'recovering' | 'hungry' | 'famine' | 'ruined' | 'abandoned'
@@ -165,6 +218,8 @@ export interface Town {
   land?: TownLand
   /** Shipments by water and air under way or due (the 水陆空 release on). */
   journeys?: TownJourney[]
+  /** The customer's recent orders to their town (stage 4). */
+  commands?: TownOrderView[]
   growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number; commitment?: number; upgradesPending?: boolean; quota?: TownQuota; earnedHouseholds?: number; metro?: TownMetro }
   enabled: boolean
   /** The town has been founded and has a save to show. */
@@ -358,6 +413,30 @@ async function townCommand(path: string, body?: unknown): Promise<TownDealings> 
     if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) pendingTownCommands.delete(intent)
     throw error
   }
+}
+
+// An order keeps its key across an uncertain network failure, so a retry is the same order (the server queues a key once).
+const pendingOrders = new Map<string, string>()
+/** Sends an order to the customer's own town: queued, applied at the town's next engine call (POST /town/commands). */
+export async function sendTownOrder(order: TownOrder): Promise<TownOrderView> {
+  const intent = JSON.stringify(order)
+  const key = pendingOrders.get(intent) ?? crypto.randomUUID()
+  pendingOrders.set(intent, key)
+  try {
+    const { data } = await apiClient.post<TownOrderView>('/town/commands', { key, command: order })
+    pendingOrders.delete(intent)
+    return data
+  } catch (error) {
+    const failure = error as { status?: number; response?: { status?: number } }
+    const status = failure?.status ?? failure?.response?.status
+    if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) pendingOrders.delete(intent)
+    throw error
+  }
+}
+/** The customer's recent orders and what became of them, newest first. */
+export async function getTownOrders(): Promise<TownOrderView[]> {
+  const { data } = await apiClient.get<TownOrderView[]>('/town/commands')
+  return data
 }
 
 export async function getDealings(): Promise<TownDealings> {

@@ -5,7 +5,7 @@
  * customer; only the customer's own town is marked, by the `mine` flag the server sets.
  */
 import { ref } from 'vue'
-import type { Region, RegionNews, RegionTown, Town, TownCondition, TownEvent, TownWeatherDay, TownWords } from '@/api/town'
+import type { Region, RegionNews, RegionTown, Town, TownCondition, TownEvent, TownOrderEdit, TownWeatherDay, TownWords } from '@/api/town'
 
 /**
  * Whether the town is switched on, as the card or the page last read it (null until one has). The
@@ -490,7 +490,13 @@ export interface TownCamera {
 /** A tapped building, home, ruin or green as the viewer reads it (town/src/inspect.ts): plain numbers and ids; the page words them. */
 export type TownSector = 1 | 2 | 3
 export interface TownGoodCount { good: string; amount: number }
-interface TownKeeping { condition: number; fire: number; health: number; order: number; burning: boolean }
+interface TownKeeping {
+  condition: number; fire: number; health: number; order: number; burning: boolean
+  /** Its corner cell (for orders), whether it is stopped, and what the player holds of it (engine ag-town-20 on). */
+  cell?: { x: number; y: number }
+  paused?: boolean
+  held?: 'built' | 'paused'
+}
 export interface TownSiteRead { share: number; owed: TownGoodCount[]; rising: boolean }
 export interface TownBuildingInspection extends TownKeeping {
   environment?: { day: number; water: number; rate: number; reason: 'clear' | 'waterlogged' | 'flooded' | 'recovering' | 'noPower' | 'noFuel' | 'noTools' | 'unconnected' | 'noDrainage'; pumpLevel: number; powered: boolean; fuel?: boolean; fuelUsed?: number; toolsUsed?: number; tools: boolean; pumping: boolean }
@@ -501,6 +507,8 @@ export interface TownBuildingInspection extends TownKeeping {
   level: number
   hall: boolean
   status: string
+  /** It can be upgraded now (engine ag-town-20 on). */
+  upgradable?: boolean
   staff: { needed: number; assigned: number } | null
   makes: { input: string | null; inputs: number; output: string; batch: number; seconds: number; progress: number; made: number } | null
   serves: string | null
@@ -522,8 +530,19 @@ export interface TownHomeInspection extends TownKeeping {
 export type TownInspection =
   | TownBuildingInspection
   | TownHomeInspection
-  | { type: 'ruin'; id: number; cause: string }
-  | { type: 'park'; id: number; ground: string; prop: string }
+  | { type: 'ruin'; id: number; cause: string; cell?: { x: number; y: number } }
+  | { type: 'park'; id: number; ground: string; prop: string; cell?: { x: number; y: number } }
+
+/** 施工: a tool in hand for the map's gestures. */
+export type TownTool =
+  | { tool: 'place'; kind: string }
+  | { tool: 'home' | 'road' | 'pave' | 'bulldoze' }
+  | { tool: 'ground'; ground: 'lawn' | 'flowers' | 'path' | 'square' }
+  | { tool: 'prop'; prop: 'lamp' | 'fountain' | 'statue' }
+/** A kind the player may build: its size, cost and what unlocks it. */
+export interface TownPaletteKind { kind: string; size: number; coins: number; materials: Record<string, number>; unlock: { residents: number; citizens: number }; locked: boolean }
+/** The town's trade line: tax rates (per cent of the usual), the reserve it keeps, what it sells and buys. */
+export interface TownTradeLine { settlers: number; citizens: number; reserve: number; sells: string[]; buys: string[] }
 
 /** The whole town's figures as the viewer counts them (town/src/inspect.ts `ledger`). */
 export interface TownLedger {
@@ -573,6 +592,12 @@ export function dealingWhy(error: unknown, t: Translate, when: (at: string) => s
 
 /** What the viewer hands back (contract: docs/fork/USAGE-TOWN-API.md, the town engine's). */
 export interface TownViewer {
+  /** 施工: a tool in hand (null: back to looking); what the gestures make reaches `onEdit` as an order. */
+  setTool?(tool: TownTool | null): void
+  /** Orders sent and not yet answered, drawn as ghosts. */
+  setPending?(orders: ReadonlyArray<TownOrderEdit>): void
+  palette?(): ReadonlyArray<TownPaletteKind>
+  trade?(): TownTradeLine | null
   setSave(save: string): void
   setSpeed(speed: number): void
   /** Frames the whole town in the stage. */
@@ -631,6 +656,8 @@ export interface TownViewerOptions {
   onInspect?: (inspection: TownInspection | null) => void
   /** The town's shipments by water and air. */
   journeys?: ReadonlyArray<TownViewerJourney>
+  /** 施工: what the visitor's gestures make with a tool in hand, as an order for the server (never applied on the stage). */
+  onEdit?: (edit: TownOrderEdit) => void
 }
 
 interface ViewerModule {

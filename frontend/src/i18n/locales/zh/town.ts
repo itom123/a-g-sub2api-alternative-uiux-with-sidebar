@@ -96,7 +96,7 @@ export default {
     disabled: '用量小镇暂未开放。',
     viewerFailed: '这台设备暂时无法绘制小镇。',
     viewerLabel: '你的{name}的立体画面，可拖动、缩放和旋转',
-    watchOnly: '只可观看：这里的事务由{official}打理，每隔几小时开一次碰头会，处理「!」和升级箭头。',
+    watchOnly: '这里的事务由{official}打理，每隔几小时开一次碰头会，处理「!」和升级箭头；你可以在「谁来管」里接手任何一部分，或用「施工」亲自建设。',
     officialTemper: '{official}（{temper}）',
     updatedAt: '更新于 {time}',
     stats: '镇况',
@@ -224,7 +224,52 @@ export default {
   },
   // Reading the town (owner, 7 December: "显示各种属性食物等参数"): a tap on a building or home in the viewer, and the whole
   // town's figures, in the period's own words (出工, 口粮, 干劲), never the game engine's.
+  control: {
+    title: '谁来管',
+    auto: '自动', manual: '亲自',
+    eventsLater: '随事件系统开放',
+    held: '你接手期间，官员留着 {build} 分钟的建设时间、{repair} 分钟的修缮时间，交还后照做。',
+    domains: {
+      build: { name: '建设', hint: '盖房、修路、铺路、绿化、拆除、升级' },
+      production: { name: '生产', hint: '停工与复工' },
+      trade: { name: '贸易', hint: '买卖、储备与税率' },
+      repair: { name: '维修', hint: '修缮灾后破损的房屋' },
+      policy: { name: '方针', hint: '大方针决定空地规划' },
+      events: { name: '事件', hint: '运动与集会的应对' },
+    },
+    policy: {
+      title: '大方针', chosen: '你定的方针：{line}', official: '官员的方针：{line}', none: '尚未定方针',
+      choose: '改定方针', leave: '交给官员', rule: '每一级、每一任官员期间只能定一次方针；交还官员随时可以。',
+    },
+    lines: { industry: '工业学大庆', grain: '以粮为纲', waterworks: '农业学大寨', steel: '以钢为纲', commerce: '搞活流通', welfare: '改善民生', civic: '城市建设', sidelines: '多种经营' },
+    trade: { title: '贸易', reserve: '储备（每种货物）', settlers: '社员税率', citizens: '工人户税率', apply: '下令', sell: '卖', buy: '买', none: '不动' },
+    log: { title: '最近的命令', queued: '等待结算', applied: '已执行', partial: '部分执行', refused: '被拒：{reason}' },
+  },
+  orders: {
+    switch: '{domain}：{mode}', policy: '方针：{line}', policyBack: '方针交还官员', handback: '交还官员', repair: '修缮',
+    building: '修建{kind}', homes: '建住宅 {count} 处', roads: '修路 {count} 格', pave: '铺路 {count} 格', ground: '绿化 {count} 格', prop: '布置', remove: '拆除', upgrade: '升级',
+    pause: '停工', resume: '复工', trade: '{good}：{mode}', reserve: '储备 {amount}', tax: '{tier} {rate}%', coins: '钱',
+    reasons: {
+      invalid: '命令无效', hungry: '粮仓已空，暂停施工', overQuota: '超出编制', notEarned: '用量还撑不起更多住户', noRoom: '这里放不下',
+      locked: '人口还不够', rankTooLow: '级别还不够', hallStays: '队部不能拆', parkFirst: '先铺绿地', rockUnworked: '石头还没采完',
+      notHeld: '这不是你接手的', notDamaged: '完好，无需修缮', policyLocked: '本级本任已定过方针', nothingThere: '那里什么都没有', short: '缺{good}',
+    },
+  },
+  build: {
+    title: '施工', open: '施工', close: '收起施工', toolsLabel: '工具',
+    tools: { home: '住宅', road: '道路', pave: '铺路', lawn: '草地', flowers: '花坛', bulldoze: '拆除' },
+    coins: '{count} 币', quota: '编制 {used}/{cap}', locked: '需 {count} 人', lockedCitizens: '需 {count} 工人户',
+    hint: '选一样，再点地图上的位置；道路、住宅和绿地可以拖动连成一片。花的是小镇自己的钱和材料，受编制和住户上限约束。',
+    placing: '点地图上的位置下令；再点一次所选的工具收起。',
+    sent: '已下令，等待结算', applied: '已执行', refused: '被拒：{reason}', failed: '没有送达，请再试一次', tooMany: '待办命令太多，先等一等',
+  },
   inspect: {
+    orders: {
+      label: '下令',
+      pause: '停工', resume: '复工', upgrade: '升级', repair: '修缮', remove: '拆除', confirmRemove: '确认拆除', handback: '交还官员',
+      held: { built: '这是你亲自修建的：官员不会拆它。', paused: '这是你亲自停的工：官员不会让它复工。' },
+      note: '小镇由官员打理；你也可以亲自下令，花的是小镇自己的钱和材料，受编制约束，下次结算时生效。',
+    },
     environment: {
       water: '水仓占用', drainage: '矿区排水', capacity: '当前作业能力 {pct}%',
       pumps: '排水设备 {level} 级', noPumps: '尚无排水设备', powered: '供电保障可用', noPower: '排水待供电',

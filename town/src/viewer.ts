@@ -13,8 +13,8 @@ import { FixedLoop, Result } from "@typeonce/ritmo"
 import { revealGlitch } from "./reveal.ts"
 
 import type { BuildingView, FieldView, HouseView, RockView, RuinView, TreeView, WalkerView } from "../inkline/src/render/pixi3d/views.ts"
-import { step } from "../inkline/src/game/content/index.ts"
-import { editQueue } from "../inkline/src/game/edits.ts"
+import { kindOrder, kinds, step, type GoodId, type GroundId, type KindId, type PropId } from "../inkline/src/game/content/index.ts"
+import { editQueue, type Edit } from "../inkline/src/game/edits.ts"
 import { blankResources, simulate } from "../inkline/src/game/schedule.ts"
 import { Edits, Game, Rules, saves } from "../inkline/src/game/schema.ts"
 import { SAVE_FORMAT, SAVE_VERSION } from "../inkline/src/platform/save.ts"
@@ -29,7 +29,7 @@ import { project } from "../inkline/src/view/schedule.ts"
 import { Clock, Interaction, Outbox, Shown, Words } from "../inkline/src/view/services.ts"
 import { load as loadWords, type Locale, type Words as WordsValue } from "../inkline/src/i18n/index.ts"
 import { fedRules } from "./rules.ts"
-import { landmarks as works, planOf, policyOf, type LandmarkKind, type PolicyId, type Slot } from "./policy.ts"
+import { landmarks as works, planOf, policies, policyOf, type LandmarkKind, type PolicyId, type Slot } from "./policy.ts"
 import { geographyOf, geographyPatches, type Geography } from "./geography.ts"
 import { landmarksAsset, type Landmark } from "../inkline/src/render/pixi3d/assets/landmarks.ts"
 import { districtsAsset, slotRect, type DistrictPlace, type Rect } from "../inkline/src/render/pixi3d/assets/districts.ts"
@@ -177,7 +177,9 @@ const planLand = (file: SaveFile) => {
   const resources = (file.world as { resources?: Record<string, unknown> }).resources ?? {}
   const seed = ((resources["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0) >>> 0
   const mask = (resources["Town/Land"] as { mask?: string } | undefined)?.mask ?? ""
-  const policy = policyOf(seed)
+  // The line the player chose (方针, `commands.ts`), or the founding official's.
+  const chosen = file.agControl?.policy
+  const policy = chosen && Object.hasOwn(policies, chosen) ? { ...policies[chosen], temperament: policyOf(seed).temperament } : policyOf(seed)
   // The plan keeps to the town's ratings (its 编制): no oil field at 工业 0 级; the rest wait, saying what they need.
   const entries = planOf(policy, { development: townHints.development, waterworks: townHints.waterworks, power: townHints.power, industry: townHints.industry })
   const planned = entries.filter((e) => e.built).map(({ kind, grand }) => ({ kind, grand }))
@@ -393,7 +395,40 @@ export interface TownViewerOptions {
    * can show what it is doing. Reading changes nothing.
    */
   readonly onInspect?: (inspection: Inspection | null) => void
+  /**
+   * 施工 (`setTool`): what the visitor's gestures make with a tool in hand, as the page's order (`commands.ts`).
+   * The town on screen is the server's: an order shows as a ghost (`setPending`) until the server's next save.
+   */
+  readonly onEdit?: (edit: Edit) => void
 }
+
+/** A kind a player may build (`palette`). */
+export interface TownPaletteKind {
+  readonly kind: KindId
+  readonly size: number
+  readonly coins: number
+  readonly materials: Partial<Record<GoodId, number>>
+  readonly unlock: { readonly residents: number; readonly citizens: number }
+  readonly locked: boolean
+}
+/** The town's trade line (`trade`). */
+export interface TownTradeLine {
+  readonly settlers: number
+  readonly citizens: number
+  readonly reserve: number
+  readonly sells: ReadonlyArray<GoodId>
+  readonly buys: ReadonlyArray<GoodId>
+}
+
+/** A tool for the map's gestures in 施工: place a kind, lay homes, roads, paving or park, set a furnishing, pull down. */
+export type TownTool =
+  | { readonly tool: "place"; readonly kind: KindId }
+  | { readonly tool: "home" | "road" | "pave" | "bulldoze" }
+  | { readonly tool: "ground"; readonly ground: GroundId }
+  | { readonly tool: "prop"; readonly prop: PropId }
+
+/** Edits that are a player's order (the rest a gesture may make, such as the guide's bookkeeping, stay local). */
+const ORDERS: ReadonlySet<Edit["type"]> = new Set(["building", "homes", "roads", "pave", "ground", "prop", "remove", "upgrade", "pause", "trade", "reserve", "tax"])
 
 /** The town's policy line and what it has planned, for a page that wants to name them. */
 export interface TownPolicy {
@@ -455,6 +490,14 @@ export interface TownViewer {
   look?(x: number, y: number, zoom?: number): void
   /** Diagnostic, for rendered acceptance tests: the traffic now (each bascule leaf's angle, the lorries and the craft). */
   traffic?(): ReturnType<Traffic["probe"]> | null
+  /** 施工: a tool in hand for the map's gestures (null: back to looking); what they make goes to `onEdit`. */
+  setTool?(tool: TownTool | null): void
+  /** 施工: the kinds a player may build, with their size, cost and what unlocks them (locked: the town lacks the people yet). */
+  palette?(): ReadonlyArray<TownPaletteKind>
+  /** The town's trade line now (贸易): its tax rates, the reserve it keeps, what it sells and what it buys. */
+  trade?(): TownTradeLine | null
+  /** Orders sent and not yet answered: drawn as ghosts where they will stand. */
+  setPending?(orders: ReadonlyArray<Edit>): void
   /**
    * A picture of the town (for a private download, or the dashboard card). `frame`: "camera" (default)
    * as the visitor sees it now; "overview" as the whole-town framing, whatever the camera, which
@@ -473,6 +516,8 @@ interface SaveFile {
   readonly agGeography?: Geography
   /** The land drawn into the town: its plan, cell by cell, and its terminals (`landplan.ts`, ag-town-19 on). */
   readonly agLand?: LandPlan
+  /** Who runs what (`commands.ts`, ag-town-20 on): the policy line the player chose, and what they hold. */
+  readonly agControl?: { readonly policy?: PolicyId; readonly marks?: ReadonlyArray<{ readonly x: number; readonly y: number; readonly what: "built" | "paused" }> }
   readonly format: string
   readonly version: number
   readonly world: { readonly entities: ReadonlyArray<{ readonly components: Record<string, unknown> }> }
@@ -767,6 +812,17 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   interaction.speed = Math.max(0, Math.min(4, Math.round(options.speed ?? (prefersLessMotion() ? 0 : 1))))
   const shown = blankShown()
   const edits = editQueue()
+  // AG: the town on screen is the server's. With a tool in hand (施工) the gestures' edits are the player's orders, sent
+  // to the page and never applied here; otherwise they are dropped before the town steps (watch-only).
+  const outbox = {
+    push: (...queued: ReadonlyArray<Edit>) => {
+      if (interaction.tool === "select" || !options.onEdit) { edits.push(...queued); return }
+      for (const e of queued) if (ORDERS.has(e.type)) options.onEdit(e)
+    }
+  }
+  /** Orders waiting for the server, drawn as ghosts. */
+  let pending: { ghosts: Array<{ what: KindId | "home"; cell: { x: number; y: number } }>; roads: Array<{ x: number; y: number }> } = { ghosts: [], roads: [] }
+  let pointerWas = ""
   // Keep the renderer's tested capability probe and WebGL fallback, including the glyph pass.
   const stage = await GameScene.create(mount)
   // The town as pixel art (see the renderer's `pixel-art.ts`), and AG's glitch on a saved change, on the stage only while it tears.
@@ -800,7 +856,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     services: Game.Runtime.services(
       Game.Runtime.service(Interaction, interaction),
       Game.Runtime.service(Shown, shown),
-      Game.Runtime.service(Outbox, edits),
+      Game.Runtime.service(Outbox, outbox),
       Game.Runtime.service(Words, words),
       Game.Runtime.service(Edits, edits),
       Game.Runtime.service(Rules, simulationRules),
@@ -847,6 +903,13 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     })
     // AG: the land's close detail (trees, furrows, reeds), drawn only while near enough to read (`scene.ts`).
     stage.setCloseDetail(key, () => near ?? landArtAssets(layout.art).near)
+  }
+  /** An inspection with what the player holds of it (built or paused by them), from the save's control. */
+  const held = (reading: Inspection | null): Inspection | null => {
+    if (!reading || (reading.type !== "building" && reading.type !== "home")) return reading
+    const mark = (file.agControl?.marks ?? []).filter((m) => m.x === reading.cell.x && m.y === reading.cell.y)
+    const what = mark.some((m) => m.what === "paused") ? "paused" : mark.some((m) => m.what === "built") ? "built" : undefined
+    return what ? { ...reading, held: what } : reading
   }
   const show = (next: SaveFile) => {
     presentationDirty = true
@@ -989,7 +1052,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   const INSPECT_EVERY = 2
   const tell = () => {
     const picked = interaction.selected
-    const reading = picked === null ? null : inspect(world(), picked)
+    const reading = picked === null ? null : held(inspect(world(), picked))
     told = picked
     readAt = clock.elapsed
     options.onInspect?.(reading)
@@ -1019,8 +1082,10 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     },
     render: ({ elapsedSeconds }) => {
       input.frame(elapsedSeconds)
-      // A tap is read by the view even while the town is paused.
+      // A tap is read by the view even while the town is paused; in 施工 the ghost follows the pointer.
       if (interaction.gestures.length > 0) presentationDirty = true
+      const pointerIs = interaction.tool === "select" ? "" : `${interaction.pointer?.x},${interaction.pointer?.y},${interaction.dragFrom?.x},${interaction.dragFrom?.y}`
+      if (pointerIs !== pointerWas) { pointerWas = pointerIs; presentationDirty = true }
       stage.presentationPaused = interaction.speed === 0
       // The craft keep real time, whether the town runs or not.
       if (traffic?.update(Date.now())) stage.invalidate()
@@ -1030,6 +1095,11 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
         stage.animationTime = clock.elapsed
         const viewed = runtime.tick(project)
         if (!viewed.ok) throw new Error(`The town view stopped: ${JSON.stringify(viewed.error)}`)
+        // AG: orders sent and not yet built stand as ghosts on their cells.
+        if (pending.ghosts.length || pending.roads.length) {
+          shown.scene.preview.ghosts.push(...pending.ghosts)
+          shown.scene.preview.roads.push(...pending.roads)
+        }
         const drawn = runtime.tick(draw)
         if (!drawn.ok) throw new Error(`The town view stopped: ${JSON.stringify(drawn.error)}`)
         presentationDirty = false
@@ -1071,7 +1141,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       presentationDirty = true
     },
     ledger: () => ledger(world()),
-    inspection: () => (interaction.selected === null ? null : inspect(world(), interaction.selected)),
+    inspection: () => (interaction.selected === null ? null : held(inspect(world(), interaction.selected))),
     select: (id) => {
       interaction.selected = id
       presentationDirty = true
@@ -1115,6 +1185,41 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       return ok
     },
     traffic: () => traffic?.probe() ?? null,
+    setTool: (tool) => {
+      interaction.dragFrom = null
+      interaction.stroke = null
+      if (!tool) { interaction.tool = "select"; interaction.placing = null }
+      else {
+        interaction.tool = tool.tool
+        interaction.placing = tool.tool === "place" ? tool.kind : null
+        if (tool.tool === "ground") interaction.ground = tool.ground
+        if (tool.tool === "prop") interaction.prop = tool.prop
+        interaction.selected = null
+      }
+      presentationDirty = true
+    },
+    palette: () => {
+      const census = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Census"] ?? {}) as { settlers?: number; citizens?: number }
+      const citizens = census.citizens ?? 0, residents = (census.settlers ?? 0) + citizens
+      return kindOrder.filter((k) => kinds[k].buildable && k !== "townhall").map((k) => {
+        const kind = kinds[k]
+        return { kind: k, size: kind.size, coins: kind.cost.coins, materials: kind.cost.materials, unlock: kind.unlock, locked: residents < kind.unlock.residents || citizens < kind.unlock.citizens }
+      })
+    },
+    trade: () => {
+      const p = (file.world as { resources?: Record<string, unknown> }).resources?.["Town/Policy"] as TownTradeLine | undefined
+      return p ? { settlers: p.settlers, citizens: p.citizens, reserve: p.reserve, sells: [...p.sells], buys: [...p.buys] } : null
+    },
+    setPending: (orders) => {
+      const ghosts: typeof pending.ghosts = [], roads: typeof pending.roads = []
+      for (const e of orders.slice(0, 64)) {
+        if (e.type === "building" && kinds[e.kind]) ghosts.push({ what: e.kind, cell: { x: e.cell.x, y: e.cell.y } })
+        if (e.type === "homes") for (const c of e.cells.slice(0, 64)) ghosts.push({ what: "home", cell: { x: c.x, y: c.y } })
+        if (e.type === "roads") for (const c of e.cells.slice(0, 64)) roads.push({ x: c.x, y: c.y })
+      }
+      pending = { ghosts, roads }
+      presentationDirty = true
+    },
     look: (x, y, zoom = 2) => {
       stage.setView({ ...stage.view(), x, y, zoom })
       moved = true
