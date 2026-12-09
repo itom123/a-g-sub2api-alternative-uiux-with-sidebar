@@ -82,7 +82,7 @@ Changes inside this folder (each marked `AG change:` in the code):
   second again for a third level, which a save cannot hold; big towns and cities crashed).
 - `src/render/pixi3d/scene.ts` and `src/render/pixi3d/camera-depth.ts` (new, 9 December 2026): the clipping planes
   follow the zoom. The camera stands back as far as the view shows the ground and the far plane lies past it, the
-  pixel pass's outline step kept in world units, so a whole city seen from far out is not cut off in front and its
+  pixel pass's outline step left in raw depth (it grows with the range, as the pixels do), so a whole city seen from far out is not cut off in front and its
   far land is not sliced into marks; `picture()` sets them for its own view. `assets/terrain.ts`: past its 16-cell
   blocks the land runs on in rings of 64- and 256-cell blocks (no woods), so even the least zoom finds no edge.
 
