@@ -449,10 +449,17 @@ export class GameScene {
   view(): CameraView {
     return { x: this.target.x / floorScale, y: this.target.z / floorScale, zoom: this.camera.zoom, heading: this.heading, elevation: this.elevation }
   }
+  /**
+   * AG change: where the camera's centre may go, in cells: the island unless the host widens it to the whole town (a
+   * city's districts can lie far past the core, all on one side of a coast). Clamping to the island alone pulled a
+   * framed coastal city's centre back and cropped it (stage-19 release review).
+   */
+  viewBounds: { readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number } = { x0: 0, y0: 0, x1: GRID, y1: GRID }
   /** Looks from a shared view, kept within the limits the controls keep to. */
   setView(view: CameraView) {
     const finite = (n: number, fallback: number) => (Number.isFinite(n) ? n : fallback)
-    this.target.set(clamp(finite(view.x, GRID / 2), 0, GRID) * floorScale, 0, clamp(finite(view.y, GRID / 2), 0, GRID) * floorScale)
+    const b = this.viewBounds
+    this.target.set(clamp(finite(view.x, GRID / 2), b.x0, b.x1) * floorScale, 0, clamp(finite(view.y, GRID / 2), b.y0, b.y1) * floorScale)
     this.camera.zoom = clamp(finite(view.zoom, 1), this.minZoom, this.maxZoom) // AG change: the host's zoom limits
     this.heading = finite(view.heading, Math.PI / 4)
     this.elevation = clamp(finite(view.elevation, Math.PI / 6), Math.PI / 12, (Math.PI / 180) * 65)

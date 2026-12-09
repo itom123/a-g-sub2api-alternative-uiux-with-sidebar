@@ -516,6 +516,17 @@ const outlineOf = (file: SaveFile) => {
   return { corners: [...corners.values()], x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
 }
 
+/** The cells a town's outline reaches, and at least the island: where the camera's centre may go. */
+const boundsOf = (corners: ReadonlyArray<readonly [number, number]>) => {
+  let x0 = 0, y0 = 0, x1 = GRID, y1 = GRID
+  for (const [x, y] of corners) {
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y)
+    }
+  }
+  return { x0, y0, x1, y1 }
+}
+
 /** The land a save stands on, for the drawing: its kind and the sides its sea and river lie on. */
 const landLook = (file: SaveFile): TerrainLook => {
   const seed = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0
@@ -914,6 +925,9 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     const focus = !whole && narrow ? focusOf(file) : null
     const town = outlineOf(file)
     const outline = focus ?? town
+    // AG: the camera's centre may go wherever the town reaches (its districts can lie far past the core, all on one side
+    // of a coast); the scene keeps it to these bounds, the island alone otherwise.
+    stage.viewBounds = boundsOf(town.corners)
     const view = { x: outline.x, y: outline.y, heading: Math.PI / 4, elevation: Math.PI / 6 }
     const rect = stage.canvas.getBoundingClientRect()
     if (rect.width < 8 || rect.height < 8) return false
