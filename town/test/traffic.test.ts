@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { Traffic, type TrafficJourney } from "../inkline/src/render/pixi3d/traffic.ts"
-import { roadUser } from "../inkline/src/render/pixi3d/assets/period.ts"
+import { bridgeHints, roadUser } from "../inkline/src/render/pixi3d/assets/period.ts"
 
 // A river along y = 5.5 with a bascule leaf over its cells (10, 5) and (10, 6), hinged at y = 5, and a road across it
 // along x = 10.5. The barge berths beside the leaf, its hull reaching within half a cell of it.
@@ -59,7 +59,9 @@ test("a lorry that comes to a lifted leaf stops short of it, waits on its own si
       const p = traffic.probe()
       p.lorries.forEach((l, i) => {
         if (!l) { last[i] = null; return }
-        if (p.leaves[0]! > 0.01) assert.ok(!onLeaf(l.x, l.y), "never on a lifted leaf")
+        // Bumper, centre and tailboard all stay short of the leaf while it is up.
+        if (p.leaves[0]! > 0.01) for (const r of [0.4, 0, -0.4])
+          assert.ok(!onLeaf(l.x + Math.cos(l.heading) * r, l.y + Math.sin(l.heading) * r), `no part of a lorry over a lifted leaf (${r})`)
         if (last[i]) {
           const step = Math.hypot(l.x - last[i]!.x, l.y - last[i]!.y)
           assert.ok(step <= 0.026, `no jump (${step.toFixed(3)} cells in 50 ms)`)
@@ -73,36 +75,39 @@ test("a lorry that comes to a lifted leaf stops short of it, waits on its own si
   assert.ok(met > 0, "some round meets the leaf up")
 })
 
-test("a walker waits at the end it came from while the leaf is up, and walks on from there when it is down, never jumping", () => {
-  // The leaf is up from 2 s to 9 s; a walker crosses it at a cell a second.
-  let up = false
-  // As the traffic holds a road user: short of the leaf where it was last drawn; off at its own end if caught on it.
-  const hold = (x: number, y: number, from?: readonly [number, number] | null) => {
-    if (!up || !onLeaf(x, y)) return null
-    if (from && !onLeaf(from[0], from[1])) return from
-    const [fx, fy] = from ?? [x, y]
-    const gates: Array<[number, number]> = [[10.5, 4.25], [10.5, 7.75]]
-    return gates.sort((a, b) => Math.hypot(a[0] - fx, a[1] - fy) - Math.hypot(b[0] - fx, b[1] - fy))[0]!
-  }
-  const walker = roadUser()
-  let prev: readonly [number, number] | null = null, waitedAt: readonly [number, number] | null = null, caught = false
-  for (let t = 0; t <= 20; t += 1 / 60) {
-    up = t >= 2 && t < 9
-    const simY = 1 + t, at = walker(10.5, simY, hold)
-    if (up) assert.ok(!onLeaf(at[0], at[1]), "never drawn on the lifted leaf")
-    if (up && onLeaf(10.5, simY)) {
-      waitedAt ??= at
-      assert.ok(at[1] < 5 && at[1] > 4.9, `it waits short of the leaf on the side it came from (${at[1].toFixed(3)})`)
+test("a walker, bound as the viewer binds it, stops with its front short of a closing leaf and walks on after, never jumping", () => {
+  // The real binding: the traffic's own hold behind bridgeHints, and the walker's roadUser with its last drawn point.
+  const traffic = new Traffic(water as never, null)
+  traffic.bindHints(bridgeHints)
+  try {
+    traffic.setJourneys([{ id: "out", mode: "water", out: true, departsAt: T0 - 3_600_000, movesAt: T0 + 20_000, movedAt: T0 + 3_600_000, arrivesAt: T0 + 7_200_000, bearing: 0 }])
+    for (const [start, step] of [[-9, 1], [20, -1]] as const) {
+      // From the north (y rising) and from the south, a cell a second, reaching the leaf while the way is closed.
+      const walker = roadUser(0.3)
+      let prev: readonly [number, number] | null = null, waited = false, caught = false
+      for (let ms = 0; ms <= 80_000; ms += 1000 / 60) {
+        const now = T0 + ms
+        traffic.update(now)
+        const up = traffic.probe().leaves[0]! > 0.01
+        const simY = start + (step * ms) / 1000
+        const at = walker(10.5, simY, bridgeHints.hold)
+        const dir = prev && Math.hypot(at[0] - prev[0], at[1] - prev[1]) > 1e-9 ? Math.sign(at[1] - prev[1]) : step
+        if (up) assert.ok(!onLeaf(at[0], at[1] + dir * 0.3) && !onLeaf(at[0], at[1]), `never over a lifted leaf (from ${step > 0 ? "north" : "south"}, y ${at[1].toFixed(3)})`)
+        if (prev) {
+          // At most its own pace and a twentieth of a cell a frame: a brisk walk, never a jump.
+          const d = Math.hypot(at[0] - prev[0], at[1] - prev[1])
+          assert.ok(d <= 0.05 + 1 / 60 + 1e-9, `never jumps (${d.toFixed(3)} at ${(ms / 1000).toFixed(2)} s)`)
+          if (d < 1e-9 && step * (simY - at[1]) > 0.2) waited = true
+        }
+        if (waited && !up && Math.abs(at[1] - simY) < 0.06) caught = true
+        prev = at
+      }
+      assert.ok(waited, "it met the leaf closed and waited")
+      assert.ok(caught, "and caught up with the town after")
     }
-    if (prev) {
-      const step = Math.hypot(at[0] - prev[0], at[1] - prev[1]), behind = Math.hypot(10.5 - prev[0], simY - prev[1])
-      assert.ok(step <= 0.12 + 0.04 * behind + 1 / 60 + 1e-9, `never jumps (${step.toFixed(3)})`)
-    }
-    if (!up && t > 9 && Math.abs(at[1] - simY) < 0.06) caught = true
-    prev = at
+  } finally {
+    bridgeHints.hold = () => null
   }
-  assert.ok(waitedAt, "it met the leaf up")
-  assert.ok(caught, "and caught up with the town after")
 })
 
 test("each craft moves only in its journey's own leg: loading, the way, unloading", () => {

@@ -62,9 +62,11 @@ streets are short the deck goes on rising over its first spans past the bank (an
 with short streets at both ends, a humpback bridge). A span over the vessel's way still lower than the craft
 needs is an opening span: a bascule leaf hinged at its lower end, lifted only for a hull that passes over its cells
 (never for one lying beside it or passing by), starting while the vessel is still loading when it must pass at once.
-The way over it closes first, for as long as a lorry takes to cross it and a second more, so whoever is on it gets
-off; anyone coming to it stops where they are, short of the leaf on their own side, and walks (or drives) on from
-there when it is down. Lorries ride the decks and ramps.
+The way over it closes first, for as long as a whole lorry takes to cross it (bumper on to tailboard off) and half a
+second more, so whoever is on it gets off; anyone coming to it stops with its front (a lorry's bumper, a cart's nose)
+short of the leaf on its own side. When it is down a lorry drives on from where it stopped, and a walker walks on
+along the way the town's walker went meanwhile, a little quicker, until it has caught up (never jumping, never
+cutting a corner). Lorries ride the decks and ramps.
 
 ### Aprons (`town/inkline/src/render/pixi3d/assets/apron.ts`)
 

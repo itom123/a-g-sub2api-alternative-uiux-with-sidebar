@@ -83,8 +83,14 @@ const WORK_MS = 10 * 60_000
 const LEAF_OPEN = (72 * Math.PI) / 180
 const LEAF_RISE = 4
 const LEAF_LEAD = 2
-/** Seconds the way is closed before a leaf rises, so whoever is on it has crossed: a lorry's time over it (half a cell a second), and a second more. */
-const clearOf = (leaf: TrafficLeaf) => new Set(leaf.cells.map((c) => (leaf.axis === "x" ? c.y : c.x))).size / 0.5 + 1
+/** A lorry's reach ahead of its centre (bumper and front tyres) and behind it (tailboard), in cells. */
+const LORRY_FRONT = 0.4
+const LORRY_REAR = 0.4
+/**
+ * Seconds the way is closed before a leaf rises, so whoever is on it has crossed: a whole lorry's time over it, front
+ * bumper on to tailboard off (half a cell a second), and half a second more.
+ */
+const clearOf = (leaf: TrafficLeaf) => (new Set(leaf.cells.map((c) => (leaf.axis === "x" ? c.y : c.x))).size + LORRY_FRONT + LORRY_REAR) / 0.5 + 0.5
 /** The longest of them, for the timelines' windows. */
 const LEAF_CLEAR_MOST = 13
 
@@ -394,6 +400,11 @@ export class Traffic {
     return moving
   }
 
+  /** Binds the walkers' `bridgeHints.hold` to this traffic's leaves, passing on where each walker was last drawn. */
+  bindHints(hints: { hold: (x: number, y: number, from?: readonly [number, number] | null) => readonly [number, number] | null }) {
+    hints.hold = (x, y, from) => this.hold(x, y, from ?? null)
+  }
+
   /** Diagnostics for rendered acceptance tests: each leaf's angle, each lorry's and craft's pose (null: hidden). */
   probe() {
     return {
@@ -431,6 +442,10 @@ export class Traffic {
     if (road.length < 2) return false
     const len = lengthOf(road), period = (2 * len) / 0.5
     const onClosed = (x: number, y: number) => this.leaves.some((l) => (l.closed || l.up) && l.leaf.cells.some((c) => c.x === Math.floor(x) && c.y === Math.floor(y)))
+    // A lorry's front (bumper and front tyres) and its tailboard, at a pose.
+    const front = (q: { x: number; y: number }, h: number): readonly [number, number] => [q.x + Math.cos(h) * LORRY_FRONT, q.y + Math.sin(h) * LORRY_FRONT]
+    const rear = (q: { x: number; y: number }, h: number): readonly [number, number] => [q.x - Math.cos(h) * LORRY_REAR, q.y - Math.sin(h) * LORRY_REAR]
+    const touches = (q: { x: number; y: number }, h: number) => [front(q, h), [q.x, q.y] as const, rear(q, h)].some(([x, y]) => onClosed(x, y))
     for (const [i, lorry] of this.lorries.entries()) {
       const state = this.lorryState[i] ?? (this.lorryState[i] = { delay: 0, at: null })
       const where = () => {
@@ -439,13 +454,20 @@ export class Traffic {
         return { p, heading: t < period / 2 ? p.heading : p.heading + Math.PI }
       }
       let { p, heading } = where()
-      // Coming out onto a closed way over a leaf, it starts short of it, on its way to it.
-      if (!state.at) for (let k = 0; k < 300 && onClosed(p.x, p.y); k++) { state.delay += 100; ({ p, heading } = where()) }
-      const wait = this.hold(p.x, p.y, state.at ? [state.at.x, state.at.y] : null)
+      // Coming out onto a closed way over a leaf, it starts wholly short of it, on its way to it.
+      if (!state.at) for (let k = 0; k < 300 && touches(p, heading); k++) { state.delay += 100; ({ p, heading } = where()) }
+      // Its front decides: it stops with its bumper short of a closed leaf, and drives off one it was already on.
+      const [fx, fy] = front(p, heading)
+      const wait = this.hold(fx, fy, state.at ? front(state.at, state.at.heading) : null)
       if (wait) {
-        // Waiting at the leaf, short of it: the run's clock stands still.
+        // Waiting at the leaf, wholly short of it: the run's clock stands still.
         state.delay += dt
-        if (!state.at || state.at.x !== wait[0] || state.at.y !== wait[1]) state.at = { x: wait[0], y: wait[1], z: this.deck(wait[0], wait[1]), heading }
+        const was = state.at ? front(state.at, state.at.heading) : null
+        // Caught on it as it rises (it should have cleared): it backs its front onto the end it came from.
+        if (!state.at || !was || was[0] !== wait[0] || was[1] !== wait[1]) {
+          const x = wait[0] - Math.cos(heading) * LORRY_FRONT, y = wait[1] - Math.sin(heading) * LORRY_FRONT
+          state.at = { x, y, z: this.deck(x, y), heading }
+        }
         lorry.place(state.at)
         continue
       }

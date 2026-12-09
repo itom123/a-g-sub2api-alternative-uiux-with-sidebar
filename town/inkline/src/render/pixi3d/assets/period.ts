@@ -119,32 +119,52 @@ export const bridgeHints: {
 } = { cells: new Set(), deck: () => 0, hold: () => null }
 
 /**
- * AG change: where a road user is drawn, given where the town has it. At a lifted leaf it waits at the leaf's end on
- * the side it came from; when the leaf is down it walks on from there, a little quicker than walking, until it has
- * caught up with the town (it never jumps). One for each walker.
+ * AG change: where a road user is drawn, given where the town has it. Its front (`reach` ahead of it the way it goes:
+ * a cart's or a tractor's nose) decides: at a closed leaf it stops with its front short of the leaf, on the side it
+ * came from. While it waits the town's walker goes on, and the way it went is kept; when the leaf is down the figure
+ * walks on from where it stood along that same way, a little quicker than the town's walker, until it has caught up
+ * (it never jumps and never cuts a corner). One for each walker.
  */
-export const roadUser = () => {
+export const roadUser = (reach = 0.3) => {
   let shownAt: readonly [number, number] | null = null
-  let waited = false
+  let dir: readonly [number, number] = [0, 0]
+  // The town's walker's way since the figure stopped, still to be walked.
+  let trail: Array<readonly [number, number]> = []
+  let waiting = false
+  // Where the town's walker was a frame ago: its own pace.
+  let simWas: readonly [number, number] | null = null
+  const ahead = (p: readonly [number, number]): readonly [number, number] => [p[0] + dir[0] * reach, p[1] + dir[1] * reach]
   return (x: number, y: number, hold: (x: number, y: number, from?: readonly [number, number] | null) => readonly [number, number] | null): readonly [number, number] => {
+    const last = trail.at(-1)
+    if ((waiting || trail.length) && (!last || Math.hypot(x - last[0], y - last[1]) > 0.02)) trail.push([x, y])
     let wx = x, wy = y
-    // Catching up after a wait: a quick walk from where it stood towards where the town has it.
-    if (waited && shownAt) {
-      const dx = x - shownAt[0], dy = y - shownAt[1], d = Math.hypot(dx, dy)
-      if (d <= 0.05) waited = false
-      else {
-        const step = Math.min(d, 0.12 + 0.04 * d)
-        wx = shownAt[0] + (dx / d) * step
-        wy = shownAt[1] + (dy / d) * step
+    if (trail.length && shownAt) {
+      // Catching up: along the kept way, its own pace and a twentieth of a cell a frame more.
+      const sim = simWas ? Math.hypot(x - simWas[0], y - simWas[1]) : 0
+      let budget = 0.05 + Math.min(0.2, sim), at: readonly [number, number] = shownAt
+      while (trail.length && budget > 1e-9) {
+        const [tx, ty] = trail[0]!, d = Math.hypot(tx - at[0], ty - at[1])
+        if (d <= budget) { at = [tx, ty]; budget -= d; trail.shift() }
+        else { at = [at[0] + ((tx - at[0]) / d) * budget, at[1] + ((ty - at[1]) / d) * budget]; budget = 0 }
       }
+      ;[wx, wy] = at
     }
-    // Wherever that would put it, a closed way over a leaf holds it short.
-    const held = hold(wx, wy, shownAt ?? [wx, wy])
+    // The way it goes, for its front.
+    if (shownAt) {
+      const mx = wx - shownAt[0], my = wy - shownAt[1], m = Math.hypot(mx, my)
+      if (m > 1e-6) dir = [mx / m, my / m]
+    }
+    // Wherever that would put its front, a closed way over a leaf holds it short.
+    const held = hold(...ahead([wx, wy]), shownAt ? ahead(shownAt) : null)
+    waiting = held !== null
     if (held) {
-      ;[wx, wy] = held
-      waited = true
+      // Short of the leaf: where it stood. Caught on it as it rose: its front back onto the end it came from.
+      const was = shownAt ? ahead(shownAt) : null
+      ;[wx, wy] = shownAt && was && was[0] === held[0] && was[1] === held[1] ? shownAt : [held[0] - dir[0] * reach, held[1] - dir[1] * reach]
+      if (!trail.length) trail.push([x, y])
     }
     shownAt = [wx, wy]
+    simWas = [x, y]
     return shownAt
   }
 }

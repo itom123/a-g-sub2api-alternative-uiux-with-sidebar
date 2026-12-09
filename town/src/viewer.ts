@@ -861,8 +861,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     if (!water && !air) return
     traffic = new Traffic(water, air, (x, y) => view.bridges.height(x, y))
     // Road users keep off an opening span while it is lifted.
-    const lifted = traffic
-    bridgeHints.hold = (x, y) => lifted.hold(x, y)
+    traffic.bindHints(bridgeHints)
     traffic.setJourneys(journeys)
     stage.world.root.addChild(traffic.group)
     traffic.update(Date.now())

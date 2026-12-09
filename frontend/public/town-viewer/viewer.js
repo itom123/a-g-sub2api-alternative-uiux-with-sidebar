@@ -29032,20 +29032,30 @@ var OH = () => {
 	cells: /* @__PURE__ */ new Set(),
 	deck: () => 0,
 	hold: () => null
-}, jH = () => {
-	let e = null, t = !1;
-	return (n, r, i) => {
-		let a = n, o = r;
-		if (t && e) {
-			let i = n - e[0], s = r - e[1], c = Math.hypot(i, s);
-			if (c <= .05) t = !1;
-			else {
-				let t = Math.min(c, .12 + .04 * c);
-				a = e[0] + i / c * t, o = e[1] + s / c * t;
+}, jH = (e = .3) => {
+	let t = null, n = [0, 0], r = [], i = !1, a = null, o = (t) => [t[0] + n[0] * e, t[1] + n[1] * e];
+	return (s, c, l) => {
+		let u = r.at(-1);
+		(i || r.length) && (!u || Math.hypot(s - u[0], c - u[1]) > .02) && r.push([s, c]);
+		let d = s, f = c;
+		if (r.length && t) {
+			let e = a ? Math.hypot(s - a[0], c - a[1]) : 0, n = .05 + Math.min(.2, e), i = t;
+			for (; r.length && n > 1e-9;) {
+				let [e, t] = r[0], a = Math.hypot(e - i[0], t - i[1]);
+				a <= n ? (i = [e, t], n -= a, r.shift()) : (i = [i[0] + (e - i[0]) / a * n, i[1] + (t - i[1]) / a * n], n = 0);
 			}
+			[d, f] = i;
 		}
-		let s = i(a, o, e ?? [a, o]);
-		return s && ([a, o] = s, t = !0), e = [a, o], e;
+		if (t) {
+			let e = d - t[0], r = f - t[1], i = Math.hypot(e, r);
+			i > 1e-6 && (n = [e / i, r / i]);
+		}
+		let p = l(...o([d, f]), t ? o(t) : null);
+		if (i = p !== null, p) {
+			let i = t ? o(t) : null;
+			[d, f] = t && i && i[0] === p[0] && i[1] === p[1] ? t : [p[0] - n[0] * e, p[1] - n[1] * e], r.length || r.push([s, c]);
+		}
+		return t = [d, f], a = [s, c], t;
 	};
 }, MH = {
 	frost: null,
@@ -43740,7 +43750,7 @@ function DQ() {
 	return e.asset;
 }
 // inkline/src/render/pixi3d/traffic.ts
-var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <= e.arrivesAt ? e.movesAt : e.departsAt, kQ = (e) => e.movedAt !== void 0 && e.movedAt >= OQ(e) && e.movedAt <= e.arrivesAt ? e.movedAt : e.arrivesAt, AQ = 6e5, jQ = 72 * Math.PI / 180, MQ = 4, NQ = 2, PQ = (e) => new Set(e.cells.map((t) => e.axis === "x" ? t.y : t.x)).size / .5 + 1, FQ = 13, IQ = (e, t) => {
+var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <= e.arrivesAt ? e.movesAt : e.departsAt, kQ = (e) => e.movedAt !== void 0 && e.movedAt >= OQ(e) && e.movedAt <= e.arrivesAt ? e.movedAt : e.arrivesAt, AQ = 6e5, jQ = 72 * Math.PI / 180, MQ = 4, NQ = 2, PQ = .4, FQ = .4, IQ = (e) => (new Set(e.cells.map((t) => e.axis === "x" ? t.y : t.x)).size + PQ + FQ) / .5 + .5, LQ = 13, RQ = (e, t) => {
 	let n = Math.max(0, t);
 	for (let t = 1; t < e.length; t++) {
 		let r = e[t - 1], i = e[t], a = Math.hypot(i[0] - r[0], i[1] - r[1]);
@@ -43762,7 +43772,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		z: 0,
 		heading: 0
 	};
-}, LQ = (e) => e.reduce((t, n, r) => r ? t + Math.hypot(n[0] - e[r - 1][0], n[1] - e[r - 1][1]) : 0, 0), RQ = (e, t) => Math.abs(Math.atan2(Math.sin(e - t), Math.cos(e - t))), zQ = (e, t) => Math.atan2(Math.sin(t - e), Math.cos(t - e)), BQ = (e, t) => {
+}, zQ = (e) => e.reduce((t, n, r) => r ? t + Math.hypot(n[0] - e[r - 1][0], n[1] - e[r - 1][1]) : 0, 0), BQ = (e, t) => Math.abs(Math.atan2(Math.sin(e - t), Math.cos(e - t))), VQ = (e, t) => Math.atan2(Math.sin(t - e), Math.cos(t - e)), HQ = (e, t) => {
 	if (t <= e[0].t) return e[0];
 	if (t >= e.at(-1).t) return e.at(-1);
 	let n = 0, r = e.length - 1;
@@ -43775,9 +43785,9 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		x: i.x + (a.x - i.x) * o,
 		y: i.y + (a.y - i.y) * o,
 		z: i.z + (a.z - i.z) * o,
-		heading: i.heading + zQ(i.heading, a.heading) * o
+		heading: i.heading + VQ(i.heading, a.heading) * o
 	};
-}, VQ = (e, t) => {
+}, UQ = (e, t) => {
 	let n = new pR("craft-shadow", "Shadow", ""), r = (e, t, r, i) => n.asset.faces.push({
 		points: [
 			[
@@ -43805,7 +43815,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		opacity: .22
 	});
 	return r(-e * .08, -e / 2, e * .08, e / 2), r(-t / 2, -e * .06, t / 2, e * .06), n.asset;
-}, HQ = (e) => e !== "biplane" && e !== "twin", UQ = (e) => e <= 2.5 ? "sampan" : e <= 4.5 ? "barge" : e <= 6 ? "coaster" : "freighter", WQ = (e) => e === "sampan" ? xQ() : e === "barge" ? bQ() : e === "coaster" ? SQ(5.2, 1) : e === "freighter" ? SQ(7, 1.2) : e === "twin" ? EQ() : TQ(), GQ = class {
+}, WQ = (e) => e !== "biplane" && e !== "twin", GQ = (e) => e <= 2.5 ? "sampan" : e <= 4.5 ? "barge" : e <= 6 ? "coaster" : "freighter", KQ = (e) => e === "sampan" ? xQ() : e === "barge" ? bQ() : e === "coaster" ? SQ(5.2, 1) : e === "freighter" ? SQ(7, 1.2) : e === "twin" ? EQ() : TQ(), qQ = class {
 	built;
 	constructor(e, t) {
 		this.built = qz(e, { batchFaces: !0 }), this.built.group.visible = !1, t.addChild(this.built.group);
@@ -43822,12 +43832,12 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	dispose() {
 		this.built.dispose();
 	}
-}, KQ = class {
+}, JQ = class {
 	built;
 	leaf;
 	angle = -1;
 	constructor(e, t) {
-		this.leaf = e, this.clear = Math.min(FQ, PQ(e)), this.built = qz(e.asset, { batchFaces: !0 }), this.built.group.position.set(...gR([
+		this.leaf = e, this.clear = Math.min(LQ, IQ(e)), this.built = qz(e.asset, { batchFaces: !0 }), this.built.group.position.set(...gR([
 			e.hinge.x,
 			e.hinge.y,
 			e.hinge.z
@@ -43850,12 +43860,12 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	dispose() {
 		this.built.dispose();
 	}
-}, qQ = (e, t, n) => {
+}, YQ = (e, t, n) => {
 	let r = [];
 	if (!e.length) return r;
 	let i = e.at(-1).t, a = (e, n) => t.some((t) => e > t.x && e < t.x + 1 && n > t.y && n < t.y + 1), o = null;
 	for (let t = 0; t <= i + .25; t += .25) {
-		let s = BQ(e, Math.min(t, i)), c = Math.cos(s.heading), l = Math.sin(s.heading), u = !1;
+		let s = HQ(e, Math.min(t, i)), c = Math.cos(s.heading), l = Math.sin(s.heading), u = !1;
 		for (let e = -n.length / 2; e <= n.length / 2 + 1e-9 && !u; e += .25) for (let t of [
 			-n.beam / 2,
 			0,
@@ -43867,14 +43877,14 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		u && o === null && (o = t), !u && o !== null && (r.push([o, t]), o = null);
 	}
 	return o !== null && r.push([o, i]), r;
-}, JQ = (e, t, n) => e.some(([e, r]) => t >= e - NQ - MQ - n && t <= r + NQ + MQ), YQ = (e, t) => {
+}, XQ = (e, t, n) => e.some(([e, r]) => t >= e - NQ - MQ - n && t <= r + NQ + MQ), ZQ = (e, t) => {
 	let n = 0;
 	for (let [r, i] of e) {
 		let e = r - NQ - MQ, a = r - NQ, o = i + NQ, s = i + NQ + MQ, c = t < e || t > s ? 0 : t < a ? (t - e) / MQ : t <= o ? 1 : 1 - (t - o) / MQ;
 		n = Math.max(n, c);
 	}
 	return jQ * (n * n * (3 - 2 * n));
-}, XQ = class {
+}, QQ = class {
 	group = new je({ label: "traffic" });
 	home;
 	crafts = /* @__PURE__ */ new Map();
@@ -43893,11 +43903,11 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	deck;
 	constructor(e, t, n = () => 0) {
 		this.water = e, this.air = t, this.deck = n, this.home = {
-			water: e ? UQ(e.kind === "jetty" ? 1.6 : e.vessel.length) : null,
+			water: e ? GQ(e.kind === "jetty" ? 1.6 : e.vessel.length) : null,
 			air: t ? t.kind === "airfield" ? "twin" : "biplane" : null
-		}, this.second = e?.second ? new GQ(bQ(!1), this.group) : null;
-		for (let n = 0; n < 2 && (e || t); n++) this.lorries.push(new GQ(DQ(), this.group));
-		for (let t of e?.leaves ?? []) this.leaves.push(new KQ(t, this.group));
+		}, this.second = e?.second ? new qQ(bQ(!1), this.group) : null;
+		for (let n = 0; n < 2 && (e || t); n++) this.lorries.push(new qQ(DQ(), this.group));
+		for (let t of e?.leaves ?? []) this.leaves.push(new JQ(t, this.group));
 	}
 	lift(e, t, n) {
 		let r = !1;
@@ -43906,24 +43916,24 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		if (e && !i && this.water) {
 			let t = this.water.vessel;
 			i = {
-				departure: this.leaves.map((n) => qQ(e.departure, n.leaf.cells, t)),
-				arrival: this.leaves.map((n) => qQ(e.arrival, n.leaf.cells, t))
+				departure: this.leaves.map((n) => YQ(e.departure, n.leaf.cells, t)),
+				arrival: this.leaves.map((n) => YQ(e.arrival, n.leaf.cells, t))
 			}, this.leafTimes.set(e, i);
 		}
 		return this.leaves.forEach((e, a) => {
-			e.closed = i ? JQ(i[t][a], n, e.clear) : !1, r = e.open(i ? YQ(i[t][a], n) : 0) || r;
+			e.closed = i ? XQ(i[t][a], n, e.clear) : !1, r = e.open(i ? ZQ(i[t][a], n) : 0) || r;
 		}), r;
 	}
 	piece(e) {
 		let t = this.crafts.get(e);
-		return t || (t = new GQ(WQ(e), this.group), this.crafts.set(e, t)), t;
+		return t || (t = new qQ(KQ(e), this.group), this.crafts.set(e, t)), t;
 	}
 	shadowOf(e) {
 		let t = this.shadows.get(e);
-		return t || (t = new GQ(e === "twin" ? VQ(3.3, 2.4) : VQ(1.6, 1.1), this.group), this.shadows.set(e, t)), t;
+		return t || (t = new qQ(e === "twin" ? UQ(3.3, 2.4) : UQ(1.6, 1.1), this.group), this.shadows.set(e, t)), t;
 	}
 	show(e, t, n) {
-		for (let [n, r] of this.crafts) HQ(n) === (e === "water") && n !== t && r.place(null);
+		for (let [n, r] of this.crafts) WQ(n) === (e === "water") && n !== t && r.place(null);
 		t && this.piece(t).place(n);
 	}
 	setJourneys(e) {
@@ -43949,7 +43959,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			};
 		}), a = (t) => [...t].sort((t, n) => Math.min(Math.abs(e - t.moves), Math.abs(e - t.moved)) - Math.min(Math.abs(e - n.moves), Math.abs(e - n.moved)));
 		if (this.water && this.home.water) {
-			let o = this.water, s = (e) => [...o.manoeuvres].sort((t, n) => RQ(t.bearing, e) - RQ(n.bearing, e))[0], c = {
+			let o = this.water, s = (e) => [...o.manoeuvres].sort((t, n) => BQ(t.bearing, e) - BQ(n.bearing, e))[0], c = {
 				x: o.berth.x,
 				y: o.berth.y,
 				z: 0,
@@ -43958,7 +43968,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			for (let n of a(i.filter((e) => e.mode === "water"))) {
 				let r = s(n.bearing);
 				if (!r) break;
-				let i = n.craft && HQ(n.craft) ? n.craft : this.home.water;
+				let i = n.craft && WQ(n.craft) ? n.craft : this.home.water;
 				if (n.out) {
 					let a = (e - n.moves) / 1e3, o = r.departure.at(-1).t;
 					if (a >= -19 && a <= o + NQ + MQ && (u = {
@@ -43970,7 +43980,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 						break;
 					}
 					if (a >= 0 && a <= o) {
-						c = BQ(r.departure, a), t = !0, d = i;
+						c = HQ(r.departure, a), t = !0, d = i;
 						break;
 					}
 					if (a >= 0 && e < n.arrivesAt) {
@@ -43984,7 +43994,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 						part: "arrival",
 						t: s
 					}), e >= o && e < n.moved) {
-						c = BQ(r.arrival, s), t = !0, d = i;
+						c = HQ(r.arrival, s), t = !0, d = i;
 						break;
 					}
 					if (e >= n.moved && e < n.arrivesAt) {
@@ -44012,7 +44022,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 				heading: o.stand.heading
 			}, c = !1, l = this.home.air;
 			for (let n of a(i.filter((e) => e.mode === "air"))) {
-				let r = o.flight(n.bearing), i = n.craft && !HQ(n.craft) ? n.craft : this.home.air;
+				let r = o.flight(n.bearing), i = n.craft && !WQ(n.craft) ? n.craft : this.home.air;
 				if (n.out) {
 					let a = n.moves - r.rollAt * 1e3;
 					if (e >= n.departsAt && e < a) {
@@ -44021,7 +44031,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 					}
 					let o = (e - a) / 1e3;
 					if (o >= 0 && o <= r.departure.at(-1).t) {
-						s = BQ(r.departure, o), t = !0, l = i;
+						s = HQ(r.departure, o), t = !0, l = i;
 						break;
 					}
 					if (o >= 0 && e < n.arrivesAt) {
@@ -44031,7 +44041,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 				} else {
 					let a = n.moved - r.touchAt * 1e3, o = (e - a) / 1e3, u = r.arrival.at(-1).t;
 					if (o >= 0 && o <= u) {
-						s = BQ(r.arrival, o), t = !0, l = i;
+						s = HQ(r.arrival, o), t = !0, l = i;
 						break;
 					}
 					if (o > u && e < n.arrivesAt) {
@@ -44059,6 +44069,9 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		});
 		return this.last = t ? "moving" : "still", t;
 	}
+	bindHints(e) {
+		e.hold = (e, t, n) => this.hold(e, t, n ?? null);
+	}
 	probe() {
 		return {
 			leaves: this.leaves.map((e) => e.lift),
@@ -44079,31 +44092,43 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	}
 	shuttle(e, t, n) {
 		if (n.length < 2) return !1;
-		let r = LQ(n), i = 2 * r / .5, a = (e, t) => this.leaves.some((n) => (n.closed || n.up) && n.leaf.cells.some((n) => n.x === Math.floor(e) && n.y === Math.floor(t)));
-		for (let [o, s] of this.lorries.entries()) {
-			let c = this.lorryState[o] ?? (this.lorryState[o] = {
+		let r = zQ(n), i = 2 * r / .5, a = (e, t) => this.leaves.some((n) => (n.closed || n.up) && n.leaf.cells.some((n) => n.x === Math.floor(e) && n.y === Math.floor(t))), o = (e, t) => [e.x + Math.cos(t) * PQ, e.y + Math.sin(t) * PQ], s = (e, t) => [e.x - Math.cos(t) * FQ, e.y - Math.sin(t) * FQ], c = (e, t) => [
+			o(e, t),
+			[e.x, e.y],
+			s(e, t)
+		].some(([e, t]) => a(e, t));
+		for (let [a, s] of this.lorries.entries()) {
+			let l = this.lorryState[a] ?? (this.lorryState[a] = {
 				delay: 0,
 				at: null
-			}), l = () => {
-				let t = (((e - c.delay) / 1e3 + o * i * .5) % i + i) % i, a = IQ(n, t < i / 2 ? t * .5 : r - (t - i / 2) * .5);
+			}), u = () => {
+				let t = (((e - l.delay) / 1e3 + a * i * .5) % i + i) % i, o = RQ(n, t < i / 2 ? t * .5 : r - (t - i / 2) * .5);
 				return {
-					p: a,
-					heading: t < i / 2 ? a.heading : a.heading + Math.PI
+					p: o,
+					heading: t < i / 2 ? o.heading : o.heading + Math.PI
 				};
-			}, { p: u, heading: d } = l();
-			if (!c.at) for (let e = 0; e < 300 && a(u.x, u.y); e++) c.delay += 100, {p: u, heading: d} = l();
-			let f = this.hold(u.x, u.y, c.at ? [c.at.x, c.at.y] : null);
-			f ? (c.delay += t, c.at && c.at.x === f[0] && c.at.y === f[1] || (c.at = {
-				x: f[0],
-				y: f[1],
-				z: this.deck(f[0], f[1]),
-				heading: d
-			}), s.place(c.at)) : (c.at = {
-				x: u.x,
-				y: u.y,
-				z: this.deck(u.x, u.y),
-				heading: d
-			}, s.place(c.at));
+			}, { p: d, heading: f } = u();
+			if (!l.at) for (let e = 0; e < 300 && c(d, f); e++) l.delay += 100, {p: d, heading: f} = u();
+			let [p, m] = o(d, f), h = this.hold(p, m, l.at ? o(l.at, l.at.heading) : null);
+			if (h) {
+				l.delay += t;
+				let e = l.at ? o(l.at, l.at.heading) : null;
+				if (!l.at || !e || e[0] !== h[0] || e[1] !== h[1]) {
+					let e = h[0] - Math.cos(f) * PQ, t = h[1] - Math.sin(f) * PQ;
+					l.at = {
+						x: e,
+						y: t,
+						z: this.deck(e, t),
+						heading: f
+					};
+				}
+				s.place(l.at);
+			} else l.at = {
+				x: d.x,
+				y: d.y,
+				z: this.deck(d.x, d.y),
+				heading: f
+			}, s.place(l.at);
 		}
 		return !0;
 	}
@@ -44117,7 +44142,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		]) e?.dispose();
 		this.group.destroy({ children: !0 });
 	}
-}, ZQ = (e) => e.sky === "frost" || e.sky === "snow" ? {
+}, $Q = (e) => e.sky === "frost" || e.sky === "snow" ? {
 	field: 8,
 	tree: 2
 } : e.spell === "drought" ? {
@@ -44135,9 +44160,9 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 } : {
 	field: 1,
 	tree: 1
-}, QQ = (e, t = 0, n = gD.grown) => {
+}, e$ = (e, t = 0, n = gD.grown) => {
 	if (!e) return [];
-	let r = ZQ(e), i = Math.max(0, Math.min(.7, t)), a = {
+	let r = $Q(e), i = Math.max(0, Math.min(.7, t)), a = {
 		field: r.field > 1 ? 1 + (r.field - 1) * (1 - i) : r.field,
 		tree: r.tree > 1 ? 1 + (r.tree - 1) * (1 - i) : r.tree
 	}, o = [];
@@ -44148,7 +44173,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		path: "grown.tree",
 		value: Math.round(n.tree * a.tree)
 	}), o;
-}, $Q = {
+}, t$ = {
 	lumberjack: 1,
 	forester: 1,
 	fishery: 1,
@@ -44173,31 +44198,31 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	healer: 3,
 	hospital: 3,
 	watchhouse: 3
-}, e$ = (e, t) => t > 0 ? Math.max(0, Math.min(1, e / t)) : 0, t$ = (e) => {
+}, n$ = (e, t) => t > 0 ? Math.max(0, Math.min(1, e / t)) : 0, r$ = (e) => {
 	let t = e ?? {};
 	return Fn.filter((e) => (t[e] ?? 0) > 0).map((e) => ({
 		good: e,
 		amount: Math.round(t[e] ?? 0)
 	}));
-}, n$ = (e) => {
+}, i$ = (e) => {
 	let t = e["Town/Risk"] ?? {};
 	return {
-		condition: e$(e["Town/Condition"]?.value ?? 1e3, an),
-		fire: e$(t.fire ?? 0, Rt),
-		health: e$(t.health ?? 0, Rt),
-		order: e$(t.order ?? 0, Rt),
+		condition: n$(e["Town/Condition"]?.value ?? 1e3, an),
+		fire: n$(t.fire ?? 0, Rt),
+		health: n$(t.health ?? 0, Rt),
+		order: n$(t.order ?? 0, Rt),
 		burning: e["Town/Burning"] !== void 0
 	};
-}, r$ = (e) => {
+}, a$ = (e) => {
 	let t = e["Town/Site"], n = e["Town/Rising"] !== void 0;
 	if (!t && !n) return null;
-	let r = t$(t?.owed), i = r.reduce((e, t) => e + t.amount, 0);
+	let r = r$(t?.owed), i = r.reduce((e, t) => e + t.amount, 0);
 	return {
-		share: t ? 1 - e$(i, t.total) : 1,
+		share: t ? 1 - n$(i, t.total) : 1,
 		owed: r,
 		rising: n
 	};
-}, i$ = (e, t) => {
+}, o$ = (e, t) => {
 	let n = e.entities.find((e) => e.id === t);
 	if (!n) return null;
 	let r = n.components, i = r["Town/Building"];
@@ -44207,7 +44232,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			type: "building",
 			id: t,
 			kind: n,
-			sector: $Q[n],
+			sector: t$[n],
 			level: r["Town/Upgraded"]?.level ?? 0,
 			hall: r["Town/TownHall"] !== void 0,
 			status: c !== void 0 && $T.includes(c) ? c : "building",
@@ -44221,17 +44246,17 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 				output: o.output,
 				batch: o.batch,
 				seconds: Math.round(o.period / 60 * 10) / 10,
-				progress: e$(o.progress, o.period),
+				progress: n$(o.progress, o.period),
 				made: o.made
 			} : null,
 			serves: r["Town/Service"]?.service ?? null,
-			stock: t$(s?.stock),
+			stock: r$(s?.stock),
 			cap: s?.cap ?? null,
 			carriers: r["Town/Carriers"]?.count ?? 0,
-			site: r$(r),
+			site: a$(r),
 			...l ? { environment: {
 				day: e.environment.throughDay,
-				water: e$(l.water, l.capacity),
+				water: n$(l.water, l.capacity),
 				rate: l.rate,
 				reason: l.reason,
 				pumpLevel: l.pumpLevel,
@@ -44244,7 +44269,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 					toolsUsed: l.totals.toolsUsed ?? 0
 				}
 			} } : {},
-			...n$(r)
+			...i$(r)
 		};
 	}
 	let a = r["Town/House"];
@@ -44259,11 +44284,11 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			needs: e.map((e) => ({
 				need: e,
 				met: (a[e] ?? 0) > 0,
-				left: e$(a[e] ?? 0, hn.lasts[e])
+				left: n$(a[e] ?? 0, hn.lasts[e])
 			})),
 			sick: r["Town/Sick"] !== void 0,
-			site: r$(r),
-			...n$(r)
+			site: a$(r),
+			...i$(r)
 		};
 	}
 	let o = r["Town/Ruin"];
@@ -44279,7 +44304,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		ground: s.ground,
 		prop: s.prop
 	} : null;
-}, a$ = (e) => {
+}, s$ = (e) => {
 	let t = {
 		settlers: 0,
 		citizens: 0,
@@ -44312,7 +44337,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		if (_ && xn[_.kind]) {
 			if (e) l += 1;
 			else {
-				i[$Q[_.kind]] += 1;
+				i[t$[_.kind]] += 1;
 				let e = h["Town/Status"];
 				e !== void 0 && e in r && (r[e] += 1);
 				let t = h["Town/Staff"];
@@ -44344,7 +44369,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			eaten: h.eatenLast ?? 0,
 			rotted: h.rottedLast ?? 0
 		},
-		stores: t$(a),
+		stores: r$(a),
 		spirit: Math.max(-100, Math.min(100, Math.round(g.approval ?? 0))),
 		sectors: i,
 		works: r,
@@ -44355,9 +44380,9 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		parks: p,
 		ruins: m
 	};
-}, o$ = () => {
+}, c$ = () => {
 	if (mi.length < l.length || hi.length < l.length) throw Error(`Town viewer: Pixi's no-eval tables (${mi.length}/${hi.length}) do not cover its ${l.length} uniform parsers; update town/patches.`);
-}, s$ = { ...z }, c$ = {
+}, l$ = { ...z }, u$ = {
 	ink: 724244,
 	land: 3032115,
 	landFrost: 3820114,
@@ -44419,7 +44444,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	creamShade: 7038031,
 	orange: 11037226,
 	plum: 4666463
-}, l$ = {
+}, d$ = {
 	landLine: "land",
 	frostFleck: "landFrost",
 	road: "land",
@@ -44438,27 +44463,27 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	ruinBase: "plate",
 	ruin: "plate",
 	ruinShade: "plate"
-}, u$ = (e, t) => e >> t & 255, d$ = (e) => .2126 * u$(e, 16) + .7152 * u$(e, 8) + .0722 * u$(e, 0), f$ = (e, t, n, r, i) => {
-	let a = d$(n) - d$(t), o = a === 0 ? 0 : (d$(e) - d$(t)) / a;
+}, f$ = (e, t) => e >> t & 255, p$ = (e) => .2126 * f$(e, 16) + .7152 * f$(e, 8) + .0722 * f$(e, 0), m$ = (e, t, n, r, i) => {
+	let a = p$(n) - p$(t), o = a === 0 ? 0 : (p$(e) - p$(t)) / a;
 	return [
 		16,
 		8,
 		0
 	].reduce((a, s) => {
-		let c = u$(e, s) - (u$(t, s) + (u$(n, s) - u$(t, s)) * o), l = Math.round(u$(r, s) + (u$(i, s) - u$(r, s)) * o + c);
+		let c = f$(e, s) - (f$(t, s) + (f$(n, s) - f$(t, s)) * o), l = Math.round(f$(r, s) + (f$(i, s) - f$(r, s)) * o + c);
 		return a | Math.max(0, Math.min(255, l)) << s;
 	}, 0);
-}, p$ = (e) => {
-	Object.assign(z, s$);
+}, h$ = (e) => {
+	Object.assign(z, l$);
 	let t = z;
 	for (let [n, r] of Object.entries(e ?? {})) {
-		if (!(n in s$)) throw Error(`Town viewer: unknown palette tone "${n}"`);
+		if (!(n in l$)) throw Error(`Town viewer: unknown palette tone "${n}"`);
 		if (typeof r != "number" || !Number.isInteger(r) || r < 0 || r > 16777215) throw Error(`Town viewer: palette tone "${n}" must be 0xRRGGBB`);
 		t[n] = r;
 	}
-	for (let [n, r] of Object.entries(l$)) e && n in e || (t[n] = f$(s$[n], s$[r], s$.ink, z[r], z.ink));
+	for (let [n, r] of Object.entries(d$)) e && n in e || (t[n] = m$(l$[n], l$[r], l$.ink, z[r], z.ink));
 	OH();
-}, m$ = (e) => {
+}, g$ = (e) => {
 	let t = /* @__PURE__ */ new Set();
 	for (let n of e.world.entities) {
 		if (n.components["Town/Water"] === void 0) continue;
@@ -44468,7 +44493,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	NH.nearWater = (e, n) => t.has(n * 4096 + e);
 	let n = e.world.resources?.["Town/Fate"];
 	kH.city = (n?.rank ?? 0) >= 3, kH.development = e.agDevelopment ? Math.floor(Math.log2(1 + e.agDevelopment.points / 1500)) : Math.max(0, (n?.rank ?? 0) - 1), kH.waterworks = e.agDevelopment?.waterworks ?? +((n?.rank ?? 0) > 0), kH.power = e.agDevelopment?.power ?? +((n?.rank ?? 0) > 1), kH.industry = e.agDevelopment?.industry ?? 0, kH.commitment = e.agDevelopment?.commitment ?? 0;
-}, h$ = (e) => {
+}, _$ = (e) => {
 	let t = e.world.resources ?? {}, n = (t["Town/Charter"]?.seed ?? 0) >>> 0, r = t["Town/Land"]?.mask ?? "", i = fX(n), a = hX(i, {
 		development: kH.development,
 		waterworks: kH.waterworks,
@@ -44487,7 +44512,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			n < 0 || o < 0 || n >= 64 || o >= 64 || (i ? c[o * 64 + n] = 1 : s[o * 64 + n] = 1, r && (l[o * 64 + n] = 1));
 		}
 	}
-	let u = C$(e), d = (e, t) => e >= 0 && t >= 0 && e < 64 && t < 64 && r[t * 64 + e] === "1" && !s[t * 64 + e], f = [], p = /* @__PURE__ */ new Set(), m = o.map((e, t) => ({
+	let u = T$(e), d = (e, t) => e >= 0 && t >= 0 && e < 64 && t < 64 && r[t * 64 + e] === "1" && !s[t * 64 + e], f = [], p = /* @__PURE__ */ new Set(), m = o.map((e, t) => ({
 		...e,
 		i: t
 	})).sort((e, t) => lX[t.kind].size[0] * lX[t.kind].size[1] - lX[e.kind].size[0] * lX[e.kind].size[1] || e.i - t.i);
@@ -44539,7 +44564,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			...t ? { needs: t } : {}
 		}))
 	};
-}, g$ = (e, t) => {
+}, v$ = (e, t) => {
 	let n = document.createElement("canvas");
 	Object.assign(n.style, {
 		position: "absolute",
@@ -44548,7 +44573,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		height: "100%",
 		pointerEvents: "none"
 	}), n.setAttribute("aria-hidden", "true"), getComputedStyle(e).position === "static" && (e.style.position = "relative"), e.appendChild(n);
-	let r = n.getContext("2d"), i = null, a = [], o = 0, s = _$(), c = (e) => {
+	let r = n.getContext("2d"), i = null, a = [], o = 0, s = y$(), c = (e) => {
 		let t = 2166136261;
 		for (let n = 0; n < 4; n++) t = Math.imul(t ^ e >> n * 8 & 255, 16777619);
 		return (t >>> 0) % 1e4 / 1e4;
@@ -44568,7 +44593,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		p && (r.fillStyle = p, r.globalAlpha = .35, r.fillRect(0, 0, l, u), r.globalAlpha = 1);
 		let m = i;
 		if (a.length === 0) return;
-		let h = m.sky === "snow", g = m.sky === "gale" ? m.typhoon ? .55 : .4 : m.sky === "downpour" ? .18 : h ? .08 : .1, _ = h ? .08 : m.sky === "downpour" || m.typhoon ? 1.5 : 1.1, v = b$;
+		let h = m.sky === "snow", g = m.sky === "gale" ? m.typhoon ? .55 : .4 : m.sky === "downpour" ? .18 : h ? .08 : .1, _ = h ? .08 : m.sky === "downpour" || m.typhoon ? 1.5 : 1.1, v = S$;
 		r.fillStyle = h ? t ? "rgba(236, 242, 250, 0.9)" : "rgba(255, 255, 255, 0.95)" : t ? "rgba(170, 196, 222, 0.55)" : "rgba(64, 98, 128, 0.42)";
 		for (let e of a) {
 			let t = ((e.y + o * _ * e.speed) % 1 + 1) % 1, n = h ? Math.sin(o * 1.3 + e.x * 40) * .01 : 0, i = Math.round(((e.x + t * g + n) % 1 + 1) % 1 * l / v) * v, a = Math.round(t * u / v) * v;
@@ -44592,11 +44617,11 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		},
 		destroy: () => n.remove()
 	};
-}, _$ = () => typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, v$ = .35, y$ = 6, b$ = 2, x$ = .08, S$ = (e) => {
+}, y$ = () => typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, b$ = .35, x$ = 6, S$ = 2, C$ = .08, w$ = (e) => {
 	let t = JSON.parse(e);
 	if (t.format !== "inkline-town/save" || t.version !== 12 || !t.world) throw Error(`Not a town this viewer can show (version ${String(t.version)})`);
 	return t;
-}, C$ = (e) => {
+}, T$ = (e) => {
 	let t = /* @__PURE__ */ new Map(), n = Infinity, r = Infinity, i = -Infinity, a = -Infinity;
 	for (let o of e.world.entities) {
 		let e = o.components;
@@ -44622,7 +44647,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		x: 32,
 		y: 32
 	};
-	for (let o of O$(e).rects) if (o) {
+	for (let o of A$(e).rects) if (o) {
 		for (let [e, n] of [
 			[o.x0, o.y0],
 			[o.x1, o.y0],
@@ -44636,7 +44661,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		x: (n + i) / 2,
 		y: (r + a) / 2
 	};
-}, w$ = (e) => {
+}, E$ = (e) => {
 	let t = e.world.resources?.["Town/Charter"]?.seed ?? 0, n = e.agGeography ?? xX(null, t);
 	return {
 		kind: n.kind,
@@ -44644,11 +44669,11 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		riverSides: n.facts.riverSides ?? 0,
 		seed: t >>> 0
 	};
-}, T$ = {
+}, D$ = {
 	jetty: 7.6,
 	wharf: 23.8,
 	port: 47
-}, E$ = (e) => {
+}, O$ = (e) => {
 	let t = /* @__PURE__ */ new Set();
 	for (let n of e.manoeuvres) for (let r of [...n.departure, ...n.arrival]) {
 		let n = Math.cos(r.heading), i = Math.sin(r.heading);
@@ -44659,8 +44684,8 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		]) t.add(Math.floor(r.y + i * a + n * o) * 4096 + Math.floor(r.x + n * a - i * o));
 	}
 	return (e, n) => t.has(n * 4096 + e);
-}, D$ = /* @__PURE__ */ new WeakMap(), O$ = (e) => {
-	let t = D$.get(e);
+}, k$ = /* @__PURE__ */ new WeakMap(), A$ = (e) => {
+	let t = k$.get(e);
 	if (t) return t;
 	let n = e.world.resources ?? {}, r = (n["Town/Charter"]?.seed ?? 0) >>> 0, i = n["Town/Land"]?.mask ?? "", a = e.agLand, o = a && a.version === 1 && typeof a.cells == "string" && a.cells.length === 4096 && typeof a.base == "string" ? a : null, s = [32, 32];
 	for (let t of e.world.entities) if (t.components["Town/TownHall"] !== void 0) {
@@ -44672,13 +44697,13 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		mask: i,
 		features: c,
 		entities: e.world.entities,
-		quarters: N$(e)
+		quarters: F$(e)
 	}), u = o?.terminals.water, d = o?.terminals.air, f = (e, t) => l.road(e, t) && !(e >= 0 && t >= 0 && e < 64 && t < 64 && l.built(e, t) && !l.road(e, t)), p = gQ(o, l), m = [];
 	for (let e = l.extent.y0; e < l.extent.y1; e++) for (let t = l.extent.x0; t < l.extent.x1; t++) l.at(t, e) === "=" && m.push({
 		x: t,
 		y: e
 	});
-	let h = fZ(m, f, p && p.manoeuvres.length ? E$(p) : () => !1, u ? T$[u.kind] : T$.wharf), g = {
+	let h = fZ(m, f, p && p.manoeuvres.length ? O$(p) : () => !1, u ? D$[u.kind] : D$.wharf), g = {
 		rects: l.rects,
 		layout: l,
 		plan: o,
@@ -44710,11 +44735,11 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			} : null
 		}
 	};
-	return D$.set(e, g), g;
-}, k$ = (e) => {
+	return k$.set(e, g), g;
+}, j$ = (e) => {
 	let t = e.bridges;
 	AH.cells = new Set(t.cells.filter((t) => t.kind === "span" && e.layout.core(t.x, t.y)).map((e) => e.y * 64 + e.x)), AH.deck = (e, n) => t.height(e, n);
-}, A$ = (e) => {
+}, M$ = (e) => {
 	let t = e.plan?.terminals.water, n = e.side;
 	if (!t || !n || !n.manoeuvres.length) return null;
 	let r = t.quay[Math.floor(t.quay.length / 2)], i = e.layout.routeToHall(r.x, r.y) ?? [], a = t.berths[1], o = e.bridges.leaves.map((n) => ({
@@ -44739,7 +44764,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		} } : {},
 		...o.length ? { leaves: o } : {}
 	};
-}, j$ = (e) => {
+}, N$ = (e) => {
 	let t = e.plan?.terminals.air;
 	if (!t) return null;
 	let n = [];
@@ -44774,8 +44799,8 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		stand: a(0).stand,
 		road: n
 	};
-}, M$ = (e) => {
-	let t = O$(e), n = t.plan;
+}, P$ = (e) => {
+	let t = A$(e), n = t.plan;
 	if (!n) return null;
 	let [r, i] = t.layout.hall, a = [
 		[r - 7, i - 7],
@@ -44799,28 +44824,28 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		x: (Math.min(...c) + Math.max(...c)) / 2,
 		y: (Math.min(...l) + Math.max(...l)) / 2
 	};
-}, N$ = (e) => (e.agMetro?.list ?? []).filter((e) => e && typeof e.kind == "string" && Number.isInteger(e.ring) && e.ring >= 1 && e.ring <= 12 && Number.isInteger(e.slot) && e.slot >= 0 && e.slot < 8 * e.ring && Number.isFinite(e.storeys) && e.storeys >= 1 && e.storeys <= 400).slice(0, 400), P$ = 96, F$ = .86, I$ = 560, L$ = 1, R$ = async (e, t) => {
-	o$(), p$({
-		...t.theme === "dark" ? c$ : {},
+}, F$ = (e) => (e.agMetro?.list ?? []).filter((e) => e && typeof e.kind == "string" && Number.isInteger(e.ring) && e.ring >= 1 && e.ring <= 12 && Number.isInteger(e.slot) && e.slot >= 0 && e.slot < 8 * e.ring && Number.isFinite(e.storeys) && e.storeys >= 1 && e.storeys <= 400).slice(0, 400), I$ = 96, L$ = .86, R$ = 560, z$ = 1, B$ = async (e, t) => {
+	c$(), h$({
+		...t.theme === "dark" ? u$ : {},
 		...t.palette
 	});
 	let n = t.theme === "dark", r = (e) => {
 		let t = hZ[e.kind], r = z;
 		r.land = lR(r.land, n ? Y(t, .38) : t, n ? .4 : .42), e.kind !== "coast" && (r.sea = r.land);
-	}, i = { current: await lH(t.locale ?? "zh") }, a = S$(t.save);
-	r(w$(a));
+	}, i = { current: await lH(t.locale ?? "zh") }, a = w$(t.save);
+	r(E$(a));
 	let o = structuredClone(a.world), s = t.weather ?? null, c = () => {
 		let e = a.world.resources?.["Town/Charter"]?.seed ?? 0, t = SX(a.agGeography ?? xX(null, e), a.agLand?.terminals?.water?.kind ?? "none"), n = {
 			field: t.find((e) => e.path === "grown.field").value,
 			tree: t.find((e) => e.path === "grown.tree").value
 		};
-		return rX([...t, ...QQ(s, a.agDevelopment?.protection ?? 0, n)]);
+		return rX([...t, ...e$(s, a.agDevelopment?.protection ?? 0, n)]);
 	}, l = structuredClone(c()), u = () => Object.assign(l, c());
-	m$(a);
+	g$(a);
 	let d = PJ();
-	d.speed = Math.max(0, Math.min(4, Math.round(t.speed ?? +!_$())));
+	d.speed = Math.max(0, Math.min(4, Math.round(t.speed ?? +!y$())));
 	let f = FJ(), p = Ud(), m = await WK.create(e);
-	m.maxZoom = y$, m.setPixelSize(b$);
+	m.maxZoom = x$, m.setPixelSize(S$);
 	let h = Hd();
 	m.app.stage.filterArea = m.app.screen, Object.assign(m.canvas.style, {
 		display: "block",
@@ -44849,12 +44874,12 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		saves: dD
 	});
 	if (!T.ok) throw Error(`The town could not start: ${JSON.stringify(T.error)}`);
-	let E = T.value, D = !0, O = h$(a), ee = {}, k = () => {
+	let E = T.value, D = !0, O = _$(a), ee = {}, k = () => {
 		let e = O.placed.map((e) => ({
 			...e,
 			look: ee[e.kind] ?? null
-		})), t = N$(a), n = a.world.resources?.["Town/Charter"]?.seed ?? 0, r = w$(a), i = O$(a);
-		k$(i), m.setLandmarks(JSON.stringify([
+		})), t = F$(a), n = a.world.resources?.["Town/Charter"]?.seed ?? 0, r = E$(a), i = A$(a);
+		j$(i), m.setLandmarks(JSON.stringify([
 			O.placed,
 			kH.development,
 			e.map((e) => Yq(e.look)),
@@ -44888,7 +44913,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		m.resetPresentation();
 		let t = E.restore(e.world);
 		if (!t.ok) throw Error(`The town could not be shown: ${t.error._tag}`);
-		d.founding = !1, O = h$(e), Xq.clear();
+		d.founding = !1, O = _$(e), Xq.clear();
 		for (let t of e.agEnvironment?.sites ?? []) Xq.set(t.entity, {
 			state: t.stopped ? "stopped" : "working",
 			water: t.water / t.capacity,
@@ -44900,18 +44925,15 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	}, te = null, j = t.journeys ?? [];
 	function ne(e) {
 		te?.dispose(), te = null, AH.hold = () => null;
-		let t = O$(e), n = A$(t), r = j$(t);
-		if (!n && !r) return;
-		te = new XQ(n, r, (e, n) => t.bridges.height(e, n));
-		let i = te;
-		AH.hold = (e, t) => i.hold(e, t), te.setJourneys(j), m.world.root.addChild(te.group), te.update(Date.now());
+		let t = A$(e), n = M$(t), r = N$(t);
+		(n || r) && (te = new QQ(n, r, (e, n) => t.bridges.height(e, n)), te.bindHints(AH), te.setJourneys(j), m.world.root.addChild(te.group), te.update(Date.now()));
 	}
 	let re = null, ie = {
 		width: 0,
 		height: 0
 	}, ae = !1, oe = (e, t) => Math.abs(e.x - t.x) < 1e-6 && Math.abs(e.y - t.y) < 1e-6 && Math.abs(e.zoom - t.zoom) < 1e-6 && Math.abs(e.heading - t.heading) < 1e-6 && Math.abs(e.elevation - t.elevation) < 1e-6, se = (e) => {
 		let t = Infinity, n = -Infinity, r = Infinity, i = -Infinity;
-		for (let [a, o] of e) for (let e of [m.project(a, o, 0), m.project(a, o, P$)]) t = Math.min(t, e.x), n = Math.max(n, e.x), r = Math.min(r, e.y), i = Math.max(i, e.y);
+		for (let [a, o] of e) for (let e of [m.project(a, o, 0), m.project(a, o, I$)]) t = Math.min(t, e.x), n = Math.max(n, e.x), r = Math.min(r, e.y), i = Math.max(i, e.y);
 		return {
 			left: t,
 			right: n,
@@ -44919,19 +44941,19 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			bottom: i
 		};
 	}, ce = (t = !1) => {
-		let n = m.canvas.getBoundingClientRect(), r = n.width < I$ || n.height > n.width * 1.25, i = !t && r ? M$(a) : null, o = i ?? C$(a), s = {
+		let n = m.canvas.getBoundingClientRect(), r = n.width < R$ || n.height > n.width * 1.25, i = !t && r ? P$(a) : null, o = i ?? T$(a), s = {
 			x: o.x,
 			y: o.y,
 			heading: Math.PI / 4,
 			elevation: Math.PI / 6
 		}, c = m.canvas.getBoundingClientRect();
 		if (c.width < 8 || c.height < 8) return !1;
-		m.resize(), m.minZoom = x$, m.setView({
+		m.resize(), m.minZoom = C$, m.setView({
 			...s,
 			zoom: 1
 		});
-		let l = se(o.corners), u = Math.max(x$, Math.min(L$, (i ? .98 : F$) * c.width / Math.max(1, l.right - l.left), F$ * c.height / Math.max(1, l.bottom - l.top)));
-		m.minZoom = Math.min(v$, u), m.setView({
+		let l = se(o.corners), u = Math.max(C$, Math.min(z$, (i ? .98 : L$) * c.width / Math.max(1, l.right - l.left), L$ * c.height / Math.max(1, l.bottom - l.top)));
+		m.minZoom = Math.min(b$, u), m.setView({
 			...s,
 			zoom: u
 		});
@@ -44946,13 +44968,13 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	A(a), ce();
 	let ue = new ResizeObserver(le);
 	ue.observe(e);
-	let M = g$(e, t.theme === "dark");
+	let M = v$(e, t.theme === "dark");
 	M.set(t.weather ?? null);
 	let de = () => ({
 		...o,
 		...a.agEnvironment ? { environment: a.agEnvironment } : {}
 	}), fe = null, pe = 0, me = () => {
-		let e = d.selected, n = e === null ? null : i$(de(), e);
+		let e = d.selected, n = e === null ? null : o$(de(), e);
 		fe = e, pe = _.elapsed, t.onInspect?.(n);
 	}, he = !1, ge = !1, _e = {
 		zoom: NaN,
@@ -44960,7 +44982,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 	}, ve = () => ({
 		zoom: m.view().zoom,
 		minZoom: m.minZoom,
-		maxZoom: y$
+		maxZoom: x$
 	}), ye = Hi({
 		source: Bi((e) => m.subscribe(e)),
 		step: gr,
@@ -45007,8 +45029,8 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			for (let t of e.sites ?? []) Number.isInteger(t.entity) && Xq.set(t.entity, t.look);
 			ee = { ...e.works ?? {} }, k(), D = !0;
 		},
-		ledger: () => a$(de()),
-		inspection: () => d.selected === null ? null : i$(de(), d.selected),
+		ledger: () => s$(de()),
+		inspection: () => d.selected === null ? null : o$(de(), d.selected),
 		select: (e) => {
 			d.selected = e, D = !0;
 		},
@@ -45034,10 +45056,10 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			}))
 		}),
 		setSave: (e) => {
-			let t = S$(e);
+			let t = w$(e);
 			o = structuredClone(t.world);
 			let n = m.view();
-			re && !oe(n, re) && (ae = !0), m$(t), a = t, u(), A(t), d.selected !== null && me(), h.reveal(), (ae || !ce()) && m.setView(n);
+			re && !oe(n, re) && (ae = !0), g$(t), a = t, u(), A(t), d.selected !== null && me(), h.reveal(), (ae || !ce()) && m.setView(n);
 		},
 		setSpeed: (e) => {
 			d.speed = Math.max(0, Math.min(4, Math.round(e)));
@@ -45086,4 +45108,4 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		}
 	};
 };
-export { c$ as darkPalette, R$ as mountTown };
+export { u$ as darkPalette, B$ as mountTown };
