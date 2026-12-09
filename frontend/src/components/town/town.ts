@@ -625,6 +625,15 @@ export function viewerUrl(): string {
   return `${base.endsWith('/') ? base : `${base}/`}town-viewer/viewer.js`
 }
 
+/**
+ * The camera's zoom as its bar shows it: one decimal from 0.1 up; below that, two significant figures, so a whole
+ * city framed on a phone (about 0.02–0.03×) reads as itself and never as 0.0×.
+ */
+export function zoomFactorText(zoom: number): string {
+  if (!Number.isFinite(zoom) || zoom <= 0) return '—'
+  return zoom >= 0.1 ? zoom.toFixed(1) : zoom.toPrecision(2)
+}
+
 export function loadViewer(): Promise<ViewerModule> {
   loading ??= (import(/* @vite-ignore */ viewerUrl()) as Promise<ViewerModule>).catch((error: unknown) => {
     loading = null

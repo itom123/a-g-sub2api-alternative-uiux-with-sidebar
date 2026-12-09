@@ -40,7 +40,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import type { TownWeatherDay } from '@/api/town'
-import { loadViewer, townLook, type TownCamera, type TownInspection, type TownViewer } from './town'
+import { loadViewer, townLook, zoomFactorText, type TownCamera, type TownInspection, type TownViewer } from './town'
 
 const props = defineProps<{
   /** The town's save file (JSON text). A newer one replaces the town in place, keeping the camera. */
@@ -62,7 +62,7 @@ let generation = 0
 
 /** A step's worth of room, so a zoom that the viewer clamped exactly at its limit reads as at the limit. */
 const EDGE = 0.001
-const zoomText = computed(() => (camera.value ? `${camera.value.zoom.toFixed(1)}×` : '—'))
+const zoomText = computed(() => (camera.value ? `${zoomFactorText(camera.value.zoom)}×` : '—'))
 const canZoomIn = computed(() => Boolean(camera.value && camera.value.zoom < camera.value.maxZoom - EDGE))
 const canZoomOut = computed(() => Boolean(camera.value && camera.value.zoom > camera.value.minZoom + EDGE))
 
