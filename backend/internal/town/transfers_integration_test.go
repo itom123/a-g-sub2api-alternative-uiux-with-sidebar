@@ -50,7 +50,7 @@ func atomicFixture(t *testing.T) (*Service, *sql.DB, map[int64]string) {
 		balance NUMERIC NOT NULL DEFAULT 0,total_recharged NUMERIC NOT NULL DEFAULT 0,deleted_at TIMESTAMPTZ);
 		CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT);`)
 	require.NoError(t, err)
-	for _, name := range []string{"903_fork_usage_town.sql", "904_fork_town_transfers.sql", "905_fork_town_world.sql", "906_fork_town_commands.sql"} {
+	for _, name := range []string{"903_fork_usage_town.sql", "904_fork_town_transfers.sql", "905_fork_town_world.sql", "906_fork_town_commands.sql", "907_fork_town_ideology.sql"} {
 		text, err := os.ReadFile(filepath.Join("..", "..", "migrations", name))
 		require.NoError(t, err)
 		_, err = db.Exec(string(text))

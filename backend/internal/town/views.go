@@ -262,9 +262,17 @@ func (s *Service) neighbours(ctx context.Context, userID int64) ([]NeighbourView
 		return out, err
 	}
 	now := s.now()
+	var me RegionTown
+	for _, t := range placed {
+		if t.UserID == userID {
+			me = t
+		}
+	}
 	for _, n := range neighboursOf(placed)[userID] {
 		lo, hi := pairOf(userID, n.UserID)
-		out = append(out, NeighbourView{ID: n.PublicID, Name: n.Name, Tier: n.Tier, Condition: n.Condition, Relation: relationView(drifted(relations[[2]int64{lo, hi}], now))})
+		rel := drifted(relations[[2]int64{lo, hi}], now)
+		out = append(out, NeighbourView{ID: n.PublicID, Name: n.Name, Tier: n.Tier, Condition: n.Condition, Relation: relationView(rel),
+			Leaning: leaningView(n.Summary), Severed: severed(rel.Score, me.Summary, n.Summary), Hostile: hostile(rel.Score, me.Summary, n.Summary)})
 	}
 	return out, nil
 }
@@ -293,6 +301,25 @@ type RegionEntry struct {
 	Size      int    `json:"size"`
 	Homes     *int   `json:"homes,omitempty"`
 	Mine      bool   `json:"mine"`
+	// Leaning is the town's 热度 and 派性 in the campaign (ag-town-21 on), in steps of five, for the map's overlay;
+	// Events the kinds of its events today, gravest first (at most three).
+	Leaning *LeaningView `json:"leaning,omitempty"`
+	Events  []string     `json:"events,omitempty"`
+}
+
+// LeaningView is a town's place in the campaign, rounded: its 热度 (0–100) and 派性 (−100 保守 … +100 造反).
+type LeaningView struct {
+	Fervour   int `json:"fervour"`
+	Alignment int `json:"alignment"`
+}
+
+func leaningView(s Summary) *LeaningView {
+	f, a, ok := leaning(s)
+	if !ok {
+		return nil
+	}
+	step := func(v float64) int { return int(math.Round(v/5) * 5) }
+	return &LeaningView{Fervour: step(f), Alignment: step(a)}
 }
 
 // sizeOf buckets a town's homes into 1, 2 or 3, so others' sizes say little about their spend.
@@ -342,6 +369,9 @@ type RegionRelation struct {
 	A        string       `json:"a"`
 	B        string       `json:"b"`
 	Relation RelationView `json:"relation"`
+	// Severed: broken off over the campaign (断交, no dealings); Hostile: they may clash (武斗). See ideology.go.
+	Severed bool `json:"severed,omitempty"`
+	Hostile bool `json:"hostile,omitempty"`
 }
 
 // RelationView is a relation as the page shows it: its score (-100 to 100) and level (strained,
@@ -380,6 +410,10 @@ type NeighbourView struct {
 	Tier      int          `json:"tier"`
 	Condition string       `json:"condition"`
 	Relation  RelationView `json:"relation"`
+	// Leaning, Severed and Hostile: the neighbour's place in the campaign and what it does between the two (ideology.go).
+	Leaning *LeaningView `json:"leaning,omitempty"`
+	Severed bool         `json:"severed,omitempty"`
+	Hostile bool         `json:"hostile,omitempty"`
 }
 
 // Region is the shared map as one customer sees it (their own town marked).
@@ -399,7 +433,7 @@ func (s *Service) Region(ctx context.Context, userID int64) (RegionView, error) 
 		}
 		placed = append(placed, t)
 		entry := RegionEntry{ID: t.PublicID, Name: t.Name, Tier: t.Tier, Condition: t.Condition,
-			X: int(t.X.Int64), Y: int(t.Y.Int64), Size: sizeOf(t.Summary.Homes), Mine: t.UserID == userID}
+			X: int(t.X.Int64), Y: int(t.Y.Int64), Size: sizeOf(t.Summary.Homes), Mine: t.UserID == userID, Leaning: leaningView(t.Summary), Events: eventsOf(t.Summary)}
 		if entry.Mine {
 			homes := t.Summary.Homes
 			entry.Homes = &homes
@@ -428,7 +462,15 @@ func (s *Service) Region(ctx context.Context, userID int64) (RegionView, error) 
 				seen[pair] = true
 				view.Links = append(view.Links, pair)
 				lo, hi := pairOf(id, n.UserID)
-				view.Relations = append(view.Relations, RegionRelation{A: pair[0], B: pair[1], Relation: relationView(drifted(relations[[2]int64{lo, hi}], now))})
+				rel := drifted(relations[[2]int64{lo, hi}], now)
+				var me RegionTown
+				for _, t := range placed {
+					if t.UserID == id {
+						me = t
+					}
+				}
+				view.Relations = append(view.Relations, RegionRelation{A: pair[0], B: pair[1], Relation: relationView(rel),
+					Severed: severed(rel.Score, me.Summary, n.Summary), Hostile: hostile(rel.Score, me.Summary, n.Summary)})
 			}
 		}
 	}

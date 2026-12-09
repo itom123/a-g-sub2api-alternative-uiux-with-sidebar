@@ -115,4 +115,12 @@ describe('TownInspector', () => {
     expect(hall.find('[data-testid="town-inspector-orders"]').exists()).toBe(false)
     expect(render(held).find('[data-testid="town-inspector-orders"]').exists()).toBe(false)
   })
+  it('says why a campaign stopped a site, and offers no restart the town would refuse', () => {
+    const stopped = { ...mill, status: 'paused', cell: { x: 4, y: 6 }, paused: true, upgradable: false, condition: 1, campaign: { why: 'struggle', until: 20440 } } as unknown as TownInspection
+    const w = mount(TownInspector, { props: { inspection: stopped, seat: '大队部', locale: 'zh', orderable: true }, global: { plugins: [i18n('zh')] } })
+    expect(w.get('[data-testid="town-inspector-campaign"]').text()).toBe('因批斗会停工，12月18日复工。')
+    expect(w.findAll('[data-testid="town-inspector-orders"] button').map((b) => b.attributes('data-order'))).toEqual(['remove'])
+    const en = mount(TownInspector, { props: { inspection: stopped, seat: 'Brigade office', locale: 'en', orderable: true }, global: { plugins: [i18n('en')] } })
+    expect(en.get('[data-testid="town-inspector-campaign"]').text()).toBe('Stopped by the campaign (Struggle session) until 18 Dec.')
+  })
 })

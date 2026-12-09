@@ -58,7 +58,7 @@ panel's global and heavy rate limits.
 | `POST /api/v1/town/dealings/gift` | `{to, good, amount}` (1–10): goods from the town's store. Answers the `DealingsView` |
 | `POST /api/v1/town/dealings/offers` | `{to, give: {good, amount}, want: {good, amount}}` (1–20 each): reserves the offered goods until accepted, declined, withdrawn or expired. Answers the `DealingsView` |
 | `POST /api/v1/town/dealings/offers/:id/accept`, `/decline`, `/withdraw` | The offered town accepts or declines; the offering town withdraws. The first answer settles it. Answers the `DealingsView` |
-| `POST /api/v1/town/commands` | `{key, command}` (engine `ag-town-20`): an order to the customer's own town (`key` 8–64 letters, digits, `_` or `-`; `command` exactly one of `edit`, `switch`, `policy`, `handback`, `repair`). Answers the order as queued, or as it already stands for a key used before. `409` with `reason` `invalidCommand`, `tooManyCommands` (64 waiting) or `notFounded` |
+| `POST /api/v1/town/commands` | `{key, command}` (engine `ag-town-20`; `ag-town-21` adds `respond`, `rehabilitate` and `stance`): an order to the customer's own town (`key` 8–64 letters, digits, `_` or `-`; `command` exactly one of `edit`, `switch`, `policy`, `handback`, `repair`, `respond`, `rehabilitate`, `stance`). Answers the order as queued, or as it already stands for a key used before. `409` with `reason` `invalidCommand`, `tooManyCommands` (64 waiting) or `notFounded` |
 | `GET /api/v1/town/commands` | The customer's last 30 orders, newest first: `{id, key, kind, command, state (queued, applied, refused), reason?, partial?, createdAt, settledAt?}` |
 
 A dealing the rules refuse answers `409` with `reason` (`notFounded`, `notNeighbour`, `notNeeded`,
@@ -668,3 +668,26 @@ order's `reason` is the town's own: `invalid`, `hungry`, `overQuota`, `notEarned
 `short:<good>` (`short:coins`). The viewer adds `setTool`, `setPending`, `palette`, `trade` and the `onEdit` option
 (施工), and its inspections add `cell`, `paused`, `held` and, for buildings, `upgradable`. See
 `HAMLET-TOWN-CONTROL.md`.
+
+## Campaigns and events (engine ag-town-21, writer 21, migration 907)
+
+Orders gain `respond {event, choice}` (`choice`: `join`, `production`, `protect`, `mediate` 15 points, `team` 30
+points), `rehabilitate: true` (12 points a person) and `stance` (`zealous`, `moderate`, `protective`, or `null` for the
+official's). New refusal reasons: `campaign` (a site the campaign stopped), `answered`, `short:fund`. Migration 907
+widens `town_commands.kind` to the three and adds `towns.ideology_inputs` (`{day, influence {alignment, fervour,
+links}, raids [{id, severity, day?}]}`), written by the region tick and handed to the engine as `influence` and `raids`.
+An omitted raid day means its inputs' day. Unhanded raids remain owed for that day and the next, including across
+a region write or an overlapping save commit; they dispatch an idle town without waiting for usage or an hour.
+The summary adds `ideology`: `campaign {theme, intensity}`, `fervour`, `alignment`, `stance?`, `detained`, `held
+[{role, count, until}]`, `losses {deaths, detained, injured, left}`, `seized? {temperament, term}`, `team?` (a day),
+`improved`, `stopped`, `pending [{id, kind, day, until, roles, raid?}]`, `today` (the day's events), and `raided` (the
+region raid IDs already handed, used for dispatch deduplication). The save adds `agIdeology`; its raid memory uses
+`raided: [{id, day}]`, with the day handed, so a retry across midnight cannot apply it twice. Journal events add
+`campaign` (`{event}`) and `relationChanged` gains the reason `ideology`. The region
+view's towns add `leaning {fervour, alignment}` (steps of five) and `events` (today's kinds, gravest first, at most
+three) and its relations `severed` and `hostile`; neighbours add the same; dealings refuse a severed pair (`severed`).
+The atlas's towns add `leaning` and `events`, and the atlas adds `conflicts [{a, b, relation, severed?, hostile?}]`
+(linked pairs the campaign set against each other). The atlas draws towns of all twelve levels (0–11); the review
+prototype is gone. The engine's `official` stays the appointed one; a seizure
+is the campaign's (`ideology.seized`). The viewer adds `gatherings()` (diagnostics) and inspections add `campaign
+{why, until}` for a stopped site. See `HAMLET-TOWN-EVENTS.md`.

@@ -1,6 +1,7 @@
 /**
  * Shared atlas drawing contract. WorldAtlasLive accepts only the persisted server's live profile and routes.
- * atlasPrototype.ts remains an explicitly labelled review fixture, never a customer or admin data fallback.
+ * The review prototype that stood in while the map was finished is gone (point 7: no prototype data anywhere); a
+ * payload that says it is one is still refused.
  * Optional future policy/extraction fields below are not claims of implemented simulation.
  */
 
@@ -51,6 +52,18 @@ export interface AtlasTown {
   county: string
   mine?: boolean
   condition?: string
+  /** Its place in the campaign (热度 0–100, 派性 −100 … 100, in steps of five) and today's events, gravest first. */
+  leaning?: { fervour: number; alignment: number }
+  events?: string[]
+}
+
+/** A pair of linked towns the campaign set against each other: broken off (断交), or hostile (武斗). */
+export interface AtlasConflict {
+  a: string
+  b: string
+  relation: { score: number; level: string }
+  severed?: boolean
+  hostile?: boolean
 }
 
 export interface AtlasCounty {
@@ -129,6 +142,8 @@ export interface WorldAtlas {
   deposits: AtlasDeposit[]
   /** The customer's shipments under way, by way (absent in an admin's view). */
   journeys?: AtlasJourney[]
+  /** The pairs the campaign set against each other (engine ag-town-21 on). */
+  conflicts?: AtlasConflict[]
 }
 
 /** The optional policy (方针) a customer may set; the official decides whatever is left to it. */

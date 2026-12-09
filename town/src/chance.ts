@@ -29,7 +29,10 @@ export const PURPOSE = {
   temperament: 5,
   strike: 6,
   notice: 7,
-  slip: 8
+  slip: 8,
+  /** The county's campaign waves (运动) and the town's events (事件), `events.ts`. */
+  wave: 9,
+  event: 10
 } as const
 
 /** A sequence of chances for one purpose, for the engine's choices within a call. */

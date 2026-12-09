@@ -142,4 +142,40 @@ describe('TownRegionMap', () => {
     expect(wrapper.find('ul.sr-only').findAll('li')).toHaveLength((regionThriving as unknown as Region).towns.length)
     wrapper.unmount()
   })
+  it('marks each town’s leaning in the campaign, and pairs that broke off or turned hostile', async () => {
+    const base = regionThriving as unknown as Region
+    const [a, b] = base.links[0]!
+    const region: Region = {
+      ...base,
+      towns: base.towns.map((town, i) => ({ ...town, leaning: { fervour: i % 2 ? 75 : 20, alignment: i % 2 ? 60 : -45 } })),
+      relations: [{ a, b, relation: { score: -70, level: 'strained' }, severed: true, hostile: true }, ...(base.relations ?? []).filter((r) => !(r.a === a && r.b === b))],
+    }
+    const wrapper = render(region)
+    const pips = wrapper.findAll('svg.ag-region-map circle.ag-map-leaning')
+    expect(pips.length).toBe(base.towns.length)
+    expect(new Set(pips.map((p) => p.attributes('data-side')))).toEqual(new Set(['radical', 'conservative']))
+    expect(wrapper.findAll('.ag-region-link[data-severed]').length).toBe(1)
+    expect(wrapper.findAll('.ag-region-link[data-hostile]').length).toBe(1)
+    expect(wrapper.text()).toContain('断交')
+    expect(wrapper.text()).toContain('敌对')
+    wrapper.unmount()
+  })
+  it('marks today’s events at each town and keys twelve levels once a town stands past 城市', () => {
+    const base = regionThriving as unknown as Region
+    const region: Region = {
+      ...base,
+      towns: base.towns.map((town, i) => ({ ...town, tier: i === 0 ? 9 : town.tier, events: i === 0 ? ['fighting', 'rally'] : i === 1 ? ['parade'] : undefined })),
+    }
+    const wrapper = render(region)
+    const marks = wrapper.findAll('svg.ag-region-map [data-testid="town-region-event"]')
+    expect(marks.map((m) => m.attributes('data-kind'))).toEqual(['fighting', 'gathering'])
+    expect(wrapper.findAll('.ag-map-key-symbol')).toHaveLength(12)
+    expect(wrapper.text()).toContain('巨构都市')
+    expect(wrapper.text()).toContain('今日集会、游行或批斗')
+    wrapper.unmount()
+    const quiet = render(regionThriving)
+    expect(quiet.findAll('.ag-map-key-symbol')).toHaveLength(4)
+    expect(quiet.find('[data-testid="town-region-event"]').exists()).toBe(false)
+    quiet.unmount()
+  })
 })

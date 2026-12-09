@@ -5,6 +5,7 @@ import { environmentRates, environmentSummary, settleEnvironment, type Environme
 import { pumpDebit, withdrawPumpSupply } from "./pump-supply.ts"
 import { allows, capsFor, excessOf, quotaSummary, type FacilityKind, type QuotaSummary, type Ratings } from "./quota.ts"
 import { applyCommands, controlOf, controlSummary, officialMay, pruneMarks, REPAIR_PLANKS, type Command, type ControlSummary, type Domain, type Receipt } from "./commands.ts"
+import { campaignOn, FRESH, ideologyOf, ideologySummary, noteRaids, settleEvents, withIdeology, type DayEvent, type Ideology, type IdeologySummary } from "./events.ts"
 import { constructionPlan, CONSTRUCTION_STEP_MINUTES, operationPlan, OPERATION_REAL_HOUR_MS, type OperationClock } from "./clocks.ts"
 
 /**
@@ -49,7 +50,7 @@ import { createMayor, read, type World } from "./mayor.ts"
 import { nameOf } from "./names.ts"
 import { draws, PURPOSE } from "./chance.ts"
 import { collapseRules, fedRules } from "./rules.ts"
-import { IDEAL, keepsWatches, noticeChance, preparedFactor, rebuildPace, reserveShare, slipChance, temperamentOf, termOf, type Temperament, type TemperamentId } from "./temperament.ts"
+import { IDEAL, keepsWatches, noticeChance, preparedFactor, rebuildPace, reserveShare, slipChance, temperamentOf, temperaments, termOf, type Temperament, type TemperamentId } from "./temperament.ts"
 import { homesFor, householdsFor, minutesFor, tierOf, tiers, type TierIndex } from "./tiers.ts"
 import { metroOf, type Metro } from "./metro.ts"
 import { geographyOf, geographyPatches, type Geography, type GeographyFacts, type Livelihood } from "./geography.ts"
@@ -148,6 +149,12 @@ export interface AdvanceInput {
    * answered in `receipts`. At most `ORDERS_PER_CALL` are taken; the rest wait for the next call.
    */
   readonly commands?: ReadonlyArray<Command>
+  /**
+   * 事件 (`events.ts`): the pull of the towns this one is linked with in AG's region (their mean 派性 and 热度, and how
+   * many links), and 武斗 reaching it today from hostile towns (AG draws them from the region's relations).
+   */
+  readonly influence?: { readonly alignment: number; readonly fervour: number; readonly links: number } | null
+  readonly raids?: ReadonlyArray<{ readonly id: string; readonly severity: number }>
 }
 
 export interface Summary {
@@ -164,6 +171,8 @@ export interface Summary {
   readonly quota?: QuotaSummary
   /** Who runs what (`commands.ts`): each domain's switch, the policy line chosen, what the player holds, the official's time held. */
   readonly control?: ControlSummary
+  /** The campaign over the town, its 热度 and 派性, the 牛棚, its losses, what waits for an answer, today's events (`events.ts`). */
+  readonly ideology?: IdeologySummary
   readonly environment?: ReturnType<typeof environmentSummary>
   readonly operations?: OperationClock
   readonly homes: number
@@ -272,6 +281,11 @@ export type TownEvent =
       readonly typhoon: boolean
       /** The calendar day it struck. */
       readonly day: number
+    }
+  | {
+      /** One of the campaign's events (运动, `events.ts`): what happened, how it was answered and what it cost. */
+      readonly kind: "campaign"
+      readonly event: DayEvent
     }
 
 export interface AdvanceOutput {
@@ -993,6 +1007,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     agEnvironment?: EnvironmentState
     agLand?: LandPlan
     agControl?: unknown
+    agIdeology?: unknown
   }
   // Check before opening, simulating, delivering goods, or replacing any save field.
   requireSaveWriter(previous)
@@ -1007,14 +1022,20 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const development = developmentOf(input.points, Math.max(Number.isFinite(input.commitment) ? input.commitment! : 0, Number.isFinite(priorCommitment) ? priorCommitment : 0))
   // The land the town stands on: its pace of crops, woods and fish, its sickness, fire and wear (`geography.ts`).
   const geography = geographyOf(input.geography, input.seed)
-  let land = geographyPatches(geography, previous.agLand?.terminals.water?.kind ?? "none")
+  // The town's ideology (`events.ts`) bears on its rules too: a tense town is less content and less orderly.
+  let ideology: Ideology | null = ideologyOf(previous.agIdeology)
+  let land = withIdeology(geographyPatches(geography, previous.agLand?.terminals.water?.kind ?? "none"), ideology)
   const pace = { field: land.find((p) => p.path === "grown.field")!.value as number, tree: land.find((p) => p.path === "grown.tree")!.value as number }
   const rulesOn = (w: Weather | null) => fedRules([...land, ...weatherPatches(w, development.protection, pace)])
   const fed = structuredClone(rulesOn(weather))
   const tier = tierOf(input.points)
   const term = hasDay ? termOf(input.seed, day) : 0
-  const official = hasDay ? temperamentOf(input.seed, tier.index, term) : IDEAL
-  const watches = keepsWatches(official)
+  // The official in office: the term's own, or the radicals' who seized the hall in this term (`events.ts`).
+  const appointedOn = (d: number) => ({ temperament: temperamentOf(input.seed, tier.index, termOf(input.seed, d)), term: termOf(input.seed, d) })
+  const seizedIn = (s: Ideology | null, appointed: Temperament) =>
+    s?.seized && s.seized.term === term ? (temperaments.find((t) => t.id === s.seized!.temperament) ?? appointed) : appointed
+  let official = hasDay ? seizedIn(ideology, temperamentOf(input.seed, tier.index, term)) : IDEAL
+  let watches = keepsWatches(official)
   const name = nameOf(input.seed, tier.index, input.stem)
   const events: Array<TownEvent> = []
   const founding = !input.save
@@ -1030,7 +1051,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   if (landPlan && landPlan !== priorLand) {
     town.change((s) => applyLand(s, landPlan, priorLand))
     if ((landPlan.terminals.water?.kind ?? "none") !== (priorLand?.terminals.water?.kind ?? "none")) {
-      land = geographyPatches(geography, landPlan.terminals.water?.kind ?? "none")
+      land = withIdeology(geographyPatches(geography, landPlan.terminals.water?.kind ?? "none"), ideology)
       Object.assign(fed, structuredClone(rulesOn(weather)))
     }
   }
@@ -1071,11 +1092,33 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
       return allows(capsFor(q), q.counts, kind)
     },
     homesRoom: () => cap - homesIn(town.snapshot()).length,
-    hungry, tier: tier.index, term
+    hungry, tier: tier.index, term,
+    stopped: (x, y) => (ideology?.stopped ?? []).some((q) => q.x === x && q.y === y)
   })
   let control = orders.control
   const holds = (d: Domain) => control.switches[d] === "manual"
-  const may = officialMay(control)
+  // 事件 (`events.ts`): the days since the last call (the wave, the day's events, the 牛棚) and the player's answers,
+  // 平反 and stance. A town is quiet on the day it is founded (a raid reaching it then is noted, and does nothing). A
+  // seizure puts the radicals' official in the hall.
+  const eventReceipts: Array<Receipt> = []
+  if (hasDay && founding) ideology = noteRaids({ ...FRESH, day }, day, (input.raids ?? []).map((r) => r.id))
+  else if (hasDay) {
+    const settled = settleEvents(town, ideology, {
+      seed: input.seed, day, area: [ax, ay], tier: tier.index, officialOn: appointedOn, manual: holds("events"),
+      influence: input.influence ?? null, raids: input.raids ?? [], orders: orders.events, purse,
+      playerPaused: (x, y) => control.marks.some((m) => m.what === "paused" && m.x === x && m.y === y)
+    }, fed)
+    ideology = settled.ideology
+    official = settled.official
+    watches = keepsWatches(official)
+    for (const event of settled.events) events.push({ kind: "campaign", event })
+    eventReceipts.push(...settled.receipts)
+    land = withIdeology(geographyPatches(geography, landPlan?.terminals.water?.kind ?? "none"), ideology)
+    Object.assign(fed, structuredClone(rulesOn(weather)))
+  } else for (const o of orders.events) eventReceipts.push({ id: o.id, applied: false, reason: "nothingThere" })
+  const stoppedCells = new Set((ideology?.stopped ?? []).map((q) => `${q.x},${q.y}`))
+  const campaignStopped = (x: number, y: number) => stoppedCells.has(`${x},${y}`)
+  const may = officialMay(control, campaignStopped)
   const marked = (what: "built" | "paused") => {
     const cells = new Set(control.marks.filter((m) => m.what === what).map((m) => `${m.x},${m.y}`))
     return (x: number, y: number) => cells.has(`${x},${y}`)
@@ -1088,7 +1131,10 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   // Fed again after a fall: the works reopen, relief arrives (once), and the official rebuilds with
   // the minutes the fallen buildings stood for, a minute at a time while it is still adding homes
   // upkeep keeps (once the town is whole again, the rest of them go on its other buildings).
-  if (!hungry) reopen(town, marked("paused"))
+  if (!hungry) {
+    const paused = marked("paused")
+    reopen(town, (x, y) => paused(x, y) || campaignStopped(x, y))
+  }
   if (!hungry && input.relief) events.push(...relieve(town, tier.index))
   const homesNow = () => homesIn(town.snapshot()).length
   let stalled = 0
@@ -1278,7 +1324,9 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
       ...(landPlan ? { agLand: landPlan } : {}),
       ...(environment ? { agEnvironment: environment } : {}),
       // Who runs what (`commands.ts`).
-      agControl: control
+      agControl: control,
+      // The campaign over the town and what it has done (`events.ts`).
+      ...(ideology ? { agIdeology: ideology } : {})
     }),
     tier: tier.index,
     name,
@@ -1288,9 +1336,11 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     spent: round4(purse.spent),
     repairMinutes: round4(repair),
     weatherDay: hasDay ? day : null,
-    official: hasDay ? { temperament: official.id, term } : null,
-    summary: { ...after, development, geography, livelihood, ...(landPlan ? { land: landSummary(landPlan) } : {}), quota, metro, control: controlSummary(control), operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
+    // The official appointed for the term (AG keeps it, and its term's journal line); a seizure's radicals, who govern
+    // in its place, are the campaign's (`summary.ideology.seized`).
+    official: hasDay ? { temperament: temperamentOf(input.seed, tier.index, term).id, term } : null,
+    summary: { ...after, development, geography, livelihood, ...(landPlan ? { land: landSummary(landPlan) } : {}), quota, metro, control: controlSummary(control), ...(ideology && hasDay ? { ideology: ideologySummary(ideology, campaignOn(day, [ax, ay])) } : {}), operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
     events,
-    receipts: orders.receipts
+    receipts: [...orders.receipts, ...eventReceipts]
   }
 }

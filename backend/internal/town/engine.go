@@ -61,6 +61,10 @@ type AdvanceInput struct {
 	Geography *GeographyFacts `json:"geography,omitempty"`
 	// Commands are the player's queued orders, oldest first, each with its id (ag-town-20 on, commands.go).
 	Commands []json.RawMessage `json:"commands,omitempty"`
+	// Influence and Raids are 事件 between towns (ag-town-21 on, ideology.go): the pull of the town's linked towns,
+	// and 武斗 reaching it today from hostile ones.
+	Influence *Influence `json:"influence,omitempty"`
+	Raids     []Raid     `json:"raids,omitempty"`
 }
 
 // Summary is the part of the engine's summary the service reads; the rest is kept as sent.
@@ -95,6 +99,9 @@ type Summary struct {
 	// Land is the land drawn into the town (its land plan) in brief: what blocks building, its river, bridges and
 	// terminals for water and air (ag-town-19 on, town/src/landplan.ts).
 	Land *LandPlanSummary `json:"land,omitempty"`
+	// Ideology is the campaign over the town (ag-town-21 on, town/src/events.ts): its 热度 and 派性, the 牛棚 and its
+	// losses; the region reads it for influence, 断交 and raids (ideology.go). The page reads the whole of it.
+	Ideology *IdeologyView `json:"ideology,omitempty"`
 }
 
 // LandWaterTerminal is a town's quay: a landing, wharf or port on a river or the sea, the berths it has, and

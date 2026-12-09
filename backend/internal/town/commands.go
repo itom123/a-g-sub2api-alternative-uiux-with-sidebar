@@ -1,6 +1,6 @@
 package town
 
-// The player's hand (stage 4, engine ag-town-20; town/src/commands.ts). A customer's order to their town is queued
+// The player's hand (stage 4, engine ag-town-20, and stage 5's 事件 orders, ag-town-21; town/src/commands.ts). A customer's order to their town is queued
 // here with their idempotency key and applied by the engine at the town's next call (the service is kicked at once),
 // in order, each answered applied or refused with the town's own reason. The answer is written in the same
 // transaction as the save the order changed, so a lost save never loses or doubles an order. The engine checks every
@@ -64,7 +64,9 @@ func commandKind(raw json.RawMessage) (string, json.RawMessage) {
 		return "", nil
 	}
 	kind := ""
-	kinds := map[string]string{"edit": "edit", "switch": "switch", "policy": "policy", "handback": "handback", "repair": "repair"}
+	// 事件 (ag-town-21 on): an answer to an event that waits, 平反 for the 牛棚, the player's stance.
+	kinds := map[string]string{"edit": "edit", "switch": "switch", "policy": "policy", "handback": "handback", "repair": "repair",
+		"respond": "respond", "rehabilitate": "rehabilitate", "stance": "stance"}
 	clean := map[string]json.RawMessage{}
 	for k, v := range fields {
 		name, ok := kinds[k]

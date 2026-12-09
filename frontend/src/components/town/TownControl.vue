@@ -1,6 +1,6 @@
 <template>
   <!-- 谁来管 (owner, 8 December 2026: "users should be allowed to change everything ... autopiloting as the default").
-       Each part of the town is run by the official (自动) or by the player (亲自). The official never acts in a part the
+       Each part of the town is run by the official (自动) or by the player (亲自); 事件 opens with stage 5's campaign. The official never acts in a part the
        player holds, nor undoes what the player built or paused; its building and repair time waits for it meanwhile.
        The policy line (方针) is chosen once in each level and term. Orders cost the town's own coins and goods. -->
   <section class="card account-card ag-town-fact ag-town-control" data-testid="town-control">
@@ -9,11 +9,11 @@
       <li v-for="d in domains" :key="d" :data-domain="d" :data-mode="mode(d)">
         <div>
           <b>{{ t(`town.control.domains.${d}.name`) }}</b>
-          <small>{{ d === 'events' ? t('town.control.eventsLater') : t(`town.control.domains.${d}.hint`) }}</small>
+          <small>{{ t(`town.control.domains.${d}.hint`) }}</small>
         </div>
         <div class="tabs" role="radiogroup" :aria-label="t(`town.control.domains.${d}.name`)">
           <button v-for="m in modes" :key="m" type="button" role="radio" :class="['tab', 'text-xs', { 'tab-active': mode(d) === m }]" :aria-checked="mode(d) === m"
-            :disabled="busy || d === 'events' || pendingSwitch(d)" :data-testid="`town-control-${d}-${m}`" @click="setMode(d, m)">
+            :disabled="busy || pendingSwitch(d)" :data-testid="`town-control-${d}-${m}`" @click="setMode(d, m)">
             {{ t(`town.control.${m}`) }}
           </button>
         </div>
@@ -133,6 +133,10 @@ function describe(o: TownOrderView): string {
   if ('policy' in c) return c.policy ? t('town.orders.policy', { line: lineName(c.policy) }) : t('town.orders.policyBack')
   if ('handback' in c) return t('town.orders.handback')
   if ('repair' in c) return t('town.orders.repair')
+  // 事件 (stage 5): an answer, 平反, a stance.
+  if ('respond' in c) return t('town.orders.respond', { response: t(`town.campaign.responses.${c.respond.choice}`) })
+  if ('rehabilitate' in c) return t('town.orders.rehabilitate')
+  if ('stance' in c) return c.stance ? t('town.orders.stance', { stance: t(`town.campaign.stance.${c.stance}`) }) : t('town.orders.stanceBack')
   const e = c.edit
   switch (e.type) {
     case 'building': return t('town.orders.building', { kind: t(`town.kinds.${e.kind}`) })
@@ -157,7 +161,7 @@ const reasonText = (reason?: string) => {
   if (!reason) return t('town.orders.reasons.invalid')
   if (reason.startsWith('short:')) {
     const good = reason.slice(6)
-    return t('town.orders.reasons.short', { good: good === 'coins' ? t('town.orders.coins') : t(`town.goods.${good}`) })
+    return t('town.orders.reasons.short', { good: good === 'coins' ? t('town.orders.coins') : good === 'fund' ? t('town.orders.fund') : t(`town.goods.${good}`) })
   }
   return t(`town.orders.reasons.${reason}`)
 }

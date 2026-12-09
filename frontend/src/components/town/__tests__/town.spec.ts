@@ -304,4 +304,18 @@ describe('neighbourly dealings (邻里互助)', () => {
     expect(spiritWord(0)).toBe('low')
     expect(spiritWord(-60)).toBe('slack')
   })
+describe('the campaign in the journal', () => {
+  it('words the campaign’s events plainly, casualties included, and a relation spoiled by it', () => {
+    const line = (event: Record<string, unknown>) => journalLine({ at: '', kind: 'campaign', data: { kind: 'campaign', event } }, t)
+    expect(line({ id: 'a', kind: 'parade', day: 20430, theme: 'struggle', stopped: 3 })).toBe('街上游行，3 处停工一日。')
+    expect(line({ id: 'b', kind: 'struggle', day: 20430, theme: 'ranks', response: 'protect', by: 'player', roles: ['technician', 'cadre'], outcomes: [], deaths: 0, detained: 1, injured: 0, seizedBy: 'hasty' }))
+      .toBe(`批斗会，点名技术员、老干部。你选择「保护技术骨干」：1 人被关押。老干部倒台，造反派夺权，按${t('town.temper.hasty.phrase')}的作风行事。`)
+    expect(line({ id: 'c', kind: 'custody', day: 20430, theme: null, deaths: 2 })).toBe('牛棚里 2 人死亡。')
+    expect(line({ id: 'd', kind: 'released', day: 20430, theme: null, arrived: 3, by: 'player', cost: 36 })).toBe('平反：3 人走出牛棚，花去公积金 36 分。')
+    expect(line({ id: 'e', kind: 'sentDown', day: 20430, theme: 'sentDown', left: 4 })).toBe('4 名知识青年上山下乡，离开了小镇。')
+    expect(line({ id: 'f', kind: 'seizure', day: 20430, theme: 'struggle', response: 'team', by: 'official', averted: true })).toBe('夺权未成。官员选择「请求工宣队」。')
+    expect(journalLine({ at: '', kind: 'campaign', data: { kind: 'campaign' } }, t)).toBeNull()
+    expect(journalLine({ at: '', kind: 'relationChanged', data: { kind: 'relationChanged', with: '银山屯', level: 'strained', reason: 'ideology' } }, t)).toContain('派性')
+  })
+})
 })

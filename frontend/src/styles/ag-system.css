@@ -2160,6 +2160,14 @@ html.dark {
    viewer framed the town for a canvas twice the width the visitor sees). */
 :root body .ag-town-stage-card:not(#ag) { grid-template-columns: minmax(0, 1fr); }
 :root body .ag-town-stage-card > .ag-town-stage:not(#ag) { align-self: stretch; width: 100%; min-width: 0; }
+/* Beside a side column much taller than the town (运动, 谁来管, the land and the rest), the stage keeps its own 16:10 and
+   stays in view while the column scrolls, rather than stretching into a canvas taller than the screen. */
+@media (min-width: 1024px) {
+  :root body .ag-town-row > .ag-town-stage-card:not(#ag) { align-self: start; }
+}
+@media (min-width: 1024px) and (min-height: 760px) {
+  :root body .ag-town-row > .ag-town-stage-card:not(#ag) { position: sticky; top: calc(var(--ag-g-64) + var(--ag-g-24)); }
+}
 .ag-town-canvas { position: absolute; inset: 0; }
 :root body .ag-town-overlay:not(#ag) { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ag-g-12); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; pointer-events: none; }
 :root body .ag-town-overlay .btn:not(#ag) { pointer-events: auto; }
@@ -2293,6 +2301,18 @@ html.dark {
 :root body .ag-town-build-kinds button[aria-pressed='true']:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
 :root body .ag-town-build-kinds button:disabled:not(#ag) { opacity: .55; cursor: not-allowed; }
 :root body .ag-town-build-kinds small[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+/* 运动 (stage 5): the campaign card: 派性 on a track from 保守 (teal) to 造反 (red), answer cards with their stated costs. */
+:root body .ag-town-leaning:not(#ag) { display: grid; gap: var(--ag-g-4); }
+:root body .ag-town-leaning-track:not(#ag) { position: relative; display: block; height: 6px; background: linear-gradient(90deg, var(--ag-zone-connect), color-mix(in srgb, var(--ag-ink) 16%, var(--ag-paper)) 50%, var(--ag-zone-money)); }
+:root body .ag-town-leaning-track > i:not(#ag) { position: absolute; top: -4px; width: 3px; height: 14px; margin-left: -1.5px; background: var(--ag-ink); }
+:root body .ag-town-leaning-ends:not(#ag) { display: flex; justify-content: space-between; gap: var(--ag-g-4); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-town-answer:not(#ag) { display: grid; gap: var(--ag-g-5); padding-top: var(--ag-g-7); border-top: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); }
+:root body .ag-town-answer-head:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-2) var(--ag-g-7); margin: 0; }
+:root body :is(.ag-town-answer-head, .ag-town-answers) small:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-town-answers:not(#ag) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--ag-g-5); }
+:root body .ag-town-answers > button:not(#ag) { display: grid; align-content: start; justify-content: stretch !important; justify-items: start; gap: var(--ag-g-2); height: auto !important; min-height: 2.75rem; padding: var(--ag-g-5) var(--ag-g-7); text-align: left !important; white-space: normal; }
+:root body .ag-town-campaign [data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-town-losses > span:not(#ag) { white-space: nowrap; }
 :root body .ag-town-inspector-orders:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-5); }
 :root body .ag-town-land [data-tone='warn'].ag-town-line:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .ag-town-ledger-grid > div:not(#ag) { display: grid; gap: var(--ag-g-4); align-content: start; min-width: 0; }
@@ -2356,8 +2376,8 @@ html.dark {
    square with an open centre. A ruined or abandoned town's sign fades and breaks into dashes. */
 :root body .ag-map-settlement-frame:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: 0.16; }
 :root body .ag-map-settlement-inner:not(#ag) { fill: var(--ag-ink); stroke: none; }
-:root body [data-symbol='village'] > .ag-map-settlement-frame:not(#ag), :root body [data-symbol='city'] > .ag-map-settlement-frame:not(#ag) { fill: var(--ag-ink); }
-:root body [data-symbol='city'] > .ag-map-settlement-inner:not(#ag) { fill: var(--ag-paper); }
+:root body [data-symbol='village'] > .ag-map-settlement-frame:not(#ag), :root body :is([data-symbol='city'], [data-symbol='large'], [data-symbol='mega'], [data-symbol='super'], [data-symbol='metropolis'], [data-symbol='conurbation'], [data-symbol='megastructure'], [data-symbol='arcology'], [data-symbol='ultimate']) > .ag-map-settlement-frame:not(#ag) { fill: var(--ag-ink); }
+:root body :is([data-symbol='city'], [data-symbol='large'], [data-symbol='mega'], [data-symbol='super'], [data-symbol='metropolis'], [data-symbol='conurbation'], [data-symbol='megastructure'], [data-symbol='arcology'], [data-symbol='ultimate']) > .ag-map-settlement-inner:not(#ag) { fill: var(--ag-paper); }
 :root body .ag-map-key-symbol .ag-map-settlement-frame:not(#ag) { stroke-width: 1; }
 :root body .ag-map-settlement[data-fade]:not(#ag) { opacity: 0.5; }
 :root body .ag-map-settlement[data-fade] > .ag-map-settlement-frame:not(#ag) { stroke-dasharray: 0.3 0.25; }
@@ -2411,6 +2431,26 @@ html.dark {
 :root body .ag-region-key-line:not(#ag) { display: inline-block; flex: none; width: var(--ag-g-15); height: 0; border-top: 2px solid var(--ag-ink) !important; }
 :root body .ag-region-key-line[data-relation='strained']:not(#ag) { border-top-style: dashed !important; }
 :root body .ag-region-key-line[data-relation='twinned']:not(#ag) { height: 4px; border-top-width: 1px !important; border-bottom: 1px solid var(--ag-ink) !important; }
+/* 运动 (stage 5): towns' leanings as pips at the seal (红 造反, teal 保守, grey in the middle; fainter when calm), and
+   pairs broken off (断交: dashed amber) or hostile (dotted red). */
+:root body .ag-region-link[data-severed]:not(#ag) { stroke: var(--ag-warn); stroke-width: 0.16; stroke-dasharray: 0.5 0.35; }
+:root body .ag-region-link[data-hostile]:not(#ag) { stroke: var(--ag-crit); stroke-width: 0.2; stroke-dasharray: 0.22 0.22; }
+:root body .ag-map-leaning:not(#ag) { stroke: var(--ag-paper); stroke-width: 0.18; }
+:root body .ag-map-key svg .ag-map-leaning:not(#ag) { stroke-width: 1; }
+:root body .ag-map-leaning[data-side='radical']:not(#ag) { fill: var(--ag-zone-money); }
+:root body .ag-map-leaning[data-side='conservative']:not(#ag) { fill: var(--ag-zone-connect); }
+:root body .ag-map-leaning[data-side='middle']:not(#ag) { fill: color-mix(in srgb, var(--ag-ink) 45%, var(--ag-paper)); }
+:root body .ag-map-leaning[data-heat='cool']:not(#ag) { fill-opacity: .45; }
+:root body .ag-map-leaning[data-heat='warm']:not(#ag) { fill-opacity: .75; }
+:root body .ag-region-key-line[data-severed]:not(#ag) { border-top: 2px dashed var(--ag-warn) !important; }
+:root body .ag-region-key-line[data-hostile]:not(#ag) { border-top: 2px dotted var(--ag-crit) !important; }
+/* The twelve level signs: above 城市, an ink mark inside the city's frame. Today's events: a red banner, or smoke. */
+:root body .ag-map-settlement-mark:not(#ag) { fill: var(--ag-ink); stroke: none; }
+:root body .ag-map-event-pole:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.12; }
+:root body .ag-map-key svg .ag-map-event-pole:not(#ag) { stroke-width: 1.2; }
+:root body .ag-map-event-flag:not(#ag) { fill: var(--ag-zone-money); stroke: var(--ag-ink); stroke-width: 0.06; }
+:root body .ag-map-key svg .ag-map-event-flag:not(#ag) { stroke-width: 0.8; }
+:root body .ag-map-event[data-kind='fighting'] circle:not(#ag) { fill: color-mix(in srgb, var(--ag-ink) 55%, var(--ag-paper)); fill-opacity: .8; stroke: none; }
 
 /* The dashboard card: the town's last picture (61.8) beside its seal, name, rank and granary (38.2). */
 :root body .ag-town-card:not(#ag) { display: grid; gap: var(--ag-g-15); }

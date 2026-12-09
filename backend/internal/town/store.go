@@ -84,6 +84,8 @@ type TownRow struct {
 	PictureAt     sql.NullTime
 	AdvancedAt    sql.NullTime
 	UpdatedAt     time.Time
+	// IdeologyInputs are what the region hands the town for its next call (ideology.go), or empty.
+	IdeologyInputs json.RawMessage
 }
 
 // Event is one line of a town's journal.
@@ -242,16 +244,17 @@ func (s Store) DaysMany(ctx context.Context, ids []int64) (map[int64][]DayUse, e
 }
 
 const townColumns = `user_id, public_id::text, seed, stem, name, tier, condition, points, growth_minutes, rebuild_minutes, kept_homes, hungry, council_at,
-	repair_minutes, weather_day, disaster_at, official, official_term, pending_goods, summary, save_gz, engine_version, version, caught_up, region_x, region_y, picture_at, advanced_at, updated_at`
+	repair_minutes, weather_day, disaster_at, official, official_term, pending_goods, summary, save_gz, engine_version, version, caught_up, region_x, region_y, picture_at, advanced_at, updated_at, ideology_inputs`
 
 func scanTown(row interface{ Scan(...any) error }) (*TownRow, error) {
 	t := &TownRow{}
 	var goods []byte
-	var summary []byte
+	var summary, ideology []byte
 	if err := row.Scan(&t.UserID, &t.PublicID, &t.Seed, &t.Stem, &t.Name, &t.Tier, &t.Condition, &t.Points, &t.GrowthMinutes, &t.RebuildMinutes, &t.KeptHomes, &t.Hungry, &t.CouncilAt,
-		&t.RepairMinutes, &t.WeatherDay, &t.DisasterAt, &t.Official, &t.OfficialTerm, &goods, &summary, &t.SaveGz, &t.EngineVersion, &t.Version, &t.CaughtUp, &t.RegionX, &t.RegionY, &t.PictureAt, &t.AdvancedAt, &t.UpdatedAt); err != nil {
+		&t.RepairMinutes, &t.WeatherDay, &t.DisasterAt, &t.Official, &t.OfficialTerm, &goods, &summary, &t.SaveGz, &t.EngineVersion, &t.Version, &t.CaughtUp, &t.RegionX, &t.RegionY, &t.PictureAt, &t.AdvancedAt, &t.UpdatedAt, &ideology); err != nil {
 		return nil, err
 	}
+	t.IdeologyInputs = json.RawMessage(ideology)
 	t.PendingGoods = map[string]int{}
 	if len(goods) > 0 {
 		_ = json.Unmarshal(goods, &t.PendingGoods)
@@ -316,9 +319,10 @@ func (s Store) UsersWithoutTown(ctx context.Context, limit int) ([]int64, error)
 }
 
 // Candidates are towns that may need the engine: unfinished, new use since they were last looked
-// at, goods waiting, or not looked at for an hour (granaries run out and days close with time).
-// The service decides cheaply whether to run.
-func (s Store) Candidates(ctx context.Context, limit int, engineVersion string) ([]int64, error) {
+// at, goods waiting, a raid they have not been handed (today being the day number), or not looked
+// at for an hour (granaries run out and days close with time). The service decides cheaply whether
+// to run.
+func (s Store) Candidates(ctx context.Context, limit int, engineVersion string, today int64) ([]int64, error) {
 	return s.ids(ctx, `SELECT t.user_id FROM towns t
 		JOIN users u ON u.id = t.user_id AND u.deleted_at IS NULL
 		WHERE t.engine_version <> $2 OR t.save_gz IS NULL OR NOT t.caught_up OR t.pending_goods <> '{}'::jsonb
@@ -326,8 +330,9 @@ func (s Store) Candidates(ctx context.Context, limit int, engineVersion string) 
 			OR EXISTS (SELECT 1 FROM town_usage_daily d WHERE d.user_id = t.user_id AND d.updated_at > t.advanced_at)
 			OR EXISTS (SELECT 1 FROM town_transfer_deliveries d WHERE d.user_id=t.user_id AND d.delivered<d.amount AND d.next_attempt_at<=NOW())
 			OR EXISTS (SELECT 1 FROM town_commands c WHERE c.user_id=t.user_id AND c.state='queued')
+			OR `+raidsOwedSQL("$3")+`
 		ORDER BY (t.save_gz IS NULL) DESC, t.advanced_at ASC NULLS FIRST
-		LIMIT $1`, limit, engineVersion)
+		LIMIT $1`, limit, engineVersion, today)
 }
 
 func (s Store) ids(ctx context.Context, query string, args ...any) ([]int64, error) {

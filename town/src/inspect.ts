@@ -74,6 +74,11 @@ export interface BuildingInspection extends Keeping {
   readonly site: SiteRead | null
   /** It can be upgraded now (a next level, nothing under way); the town's rank and stores decide whether it goes. */
   readonly upgradable: boolean
+  /**
+   * Stopped by a campaign (AG's viewer fills this from the save's ideology, `events.ts`): which event stopped it and
+   * the day it reopens (a 批斗会 took its master, a rally its crew, fighting reached it).
+   */
+  readonly campaign?: { readonly why: string; readonly until: number }
 }
 
 export interface HomeInspection extends Keeping {

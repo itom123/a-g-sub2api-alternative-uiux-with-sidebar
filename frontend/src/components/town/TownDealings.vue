@@ -51,6 +51,9 @@
             <TownSeal :name="n.name" :tier="n.tier" :condition="n.condition" :size="28" decorative />
             <strong>{{ n.name }}</strong>
             <em>{{ t(`town.relation.levels.${n.relation.level}`) }}</em>
+            <!-- 运动 (stage 5): broken off over the campaign (断交: no dealings), or hostile (they may clash). -->
+            <em v-if="n.severed" data-tone="warn" data-testid="town-deal-severed">{{ t('town.relation.severed') }}</em>
+            <em v-if="n.hostile" data-tone="warn" data-testid="town-deal-hostile">{{ t('town.relation.hostile') }}</em>
             <span class="ag-town-state" :data-tone="conditionTone(n.condition)"><Icon v-if="conditionIcon(n.condition)" :name="conditionIcon(n.condition)!" size="sm" aria-hidden="true" />{{ t(`town.status.${n.condition}`) }}</span>
           </div>
           <p class="ag-town-note">{{ t('town.dealings.goodsLine', { short: goodsList(n.short), spare: goodsList(n.spare) }) }}</p>

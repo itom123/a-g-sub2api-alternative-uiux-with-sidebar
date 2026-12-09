@@ -14,7 +14,7 @@ the switches say.
 | 贸易 Trade | What the town sells and buys, the reserve it keeps, the two tax rates |
 | 维修 Repairs | Mending what storms and floods wore down |
 | 方针 Policy line | The 大方针 that plans the open land (chosen once in each level and each official's term) |
-| 事件 Events | Answers to campaigns and meetings (opens with stage 5) |
+| 事件 Events | Answers to the campaign's heavy events, and the player's stance (stage 5, `HAMLET-TOWN-EVENTS.md`) |
 
 The official never acts in a part the player holds, never pulls down or restarts what the player built or stopped
 (those carry a mark), and still upgrades what the player built. While the player holds building or repairs, the

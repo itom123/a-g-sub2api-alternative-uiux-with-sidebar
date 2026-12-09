@@ -41,6 +41,9 @@ import { airManoeuvre } from "./manoeuvre.ts"
 import { Traffic, type TrafficAir, type TrafficJourney, type TrafficWater, type XY } from "../inkline/src/render/pixi3d/traffic.ts"
 import { mixTone } from "../inkline/src/render/pixi3d/assets/commune-kit.ts"
 import { lookKey, siteLooks, type SiteLook } from "../inkline/src/render/pixi3d/assets/site-look.ts"
+import { Gatherings, type SceneBlock, type SceneColumn, type ScenePlan } from "../inkline/src/render/pixi3d/gatherings.ts"
+import { barricadeAsset, columnAsset, crowdAsset, postersAsset, sequence, shedAsset, stageAsset, stagePeopleAsset, terraceAsset, type ColumnKind } from "../inkline/src/render/pixi3d/assets/gatherings.ts"
+import { ideologyOf, withIdeology, type DayEvent, type Ideology } from "./events.ts"
 
 export type { SiteLook, SiteState } from "../inkline/src/render/pixi3d/assets/site-look.ts"
 import { GRID } from "../inkline/src/game/world/iso.ts"
@@ -490,6 +493,8 @@ export interface TownViewer {
   look?(x: number, y: number, zoom?: number): void
   /** Diagnostic, for rendered acceptance tests: the traffic now (each bascule leaf's angle, the lorries and the craft). */
   traffic?(): ReturnType<Traffic["probe"]> | null
+  /** The campaign's scenes drawn now (`events.ts`), for diagnostics. */
+  gatherings?(): ReturnType<Gatherings["probe"]> | null
   /** 施工: a tool in hand for the map's gestures (null: back to looking); what they make goes to `onEdit`. */
   setTool?(tool: TownTool | null): void
   /** 施工: the kinds a player may build, with their size, cost and what unlocks them (locked: the town lacks the people yet). */
@@ -518,6 +523,8 @@ interface SaveFile {
   readonly agLand?: LandPlan
   /** Who runs what (`commands.ts`, ag-town-20 on): the policy line the player chose, and what they hold. */
   readonly agControl?: { readonly policy?: PolicyId; readonly marks?: ReadonlyArray<{ readonly x: number; readonly y: number; readonly what: "built" | "paused" }> }
+  /** The campaign over the town (`events.ts`, ag-town-21 on): today's events, the 牛棚, what a campaign stopped. */
+  readonly agIdeology?: unknown
   readonly format: string
   readonly version: number
   readonly world: { readonly entities: ReadonlyArray<{ readonly components: Record<string, unknown> }> }
@@ -652,6 +659,132 @@ const setBridges = (view: ViewLayout) => {
   const net = view.bridges
   bridgeHints.cells = new Set(net.cells.filter((c) => c.kind === "span" && view.layout.core(c.x, c.y)).map((c) => c.y * GRID + c.x))
   bridgeHints.deck = (x, y) => net.height(x, y)
+}
+
+/** Kinds a crowd gathers before the hall for. */
+const AT_HALL: ReadonlySet<DayEvent["kind"]> = new Set(["rally", "seizure", "fourOlds", "team"])
+const COLUMN_OF: Partial<Record<DayEvent["kind"], ColumnKind>> = { parade: "march", exchange: "visitors", sentDown: "youth", team: "team" }
+const hashOf = (text: string) => { let h = 2166136261; for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619); return h >>> 0 }
+
+/**
+ * The campaign's scenes for a save (`events.ts`), where they happen: a crowd before the hall (a rally, a seizure, a
+ * 破四旧 or a team come), a struggle session's stage with its crowd, a poster board, a barricade where factions
+ * clashed, members at the terraces; columns marching along the town's roads; and the 牛棚 while anyone is held.
+ */
+const scenesOf = (file: SaveFile): ScenePlan => {
+  const ideology: Ideology | null = ideologyOf(file.agIdeology)
+  if (!ideology) return { blocks: [], columns: [] }
+  const today = ideology.today
+  const held = ideology.detained.reduce((n, x) => n + x.count, 0)
+  if (!today.length && !held) return { blocks: [], columns: [] }
+  const L = layoutOf(file).layout
+  const [hx, hy] = L.hall
+  const homes = file.world.entities.filter((e) => e.components["Town/House"] !== undefined).length
+  const perBlock = Math.max(8, Math.min(14, 6 + Math.round(homes / 12)))
+  const taken = new Set<number>()
+  for (const e of file.world.entities) {
+    const t = e.components["Town/Tile"] as { x: number; y: number; size?: number } | undefined
+    if (t) for (let dy = 0; dy < (t.size ?? 1); dy++) for (let dx = 0; dx < (t.size ?? 1); dx++) taken.add((t.y + dy) * GRID + t.x + dx)
+  }
+  const used = new Set<number>()
+  const distance = (x: number, y: number, to: readonly [number, number] = [hx, hy]) => Math.hypot(x + 0.5 - to[0], y + 0.5 - to[1])
+  const facing = (x: number, y: number, to: readonly [number, number]) => Math.atan2(to[1] - (y + 0.5), to[0] - (x + 0.5))
+  // Road cells near the hall, and open ground near it (nothing on it), nearest first.
+  const ring: Array<[number, number]> = [], open: Array<[number, number]> = []
+  for (let y = Math.floor(hy) - 9; y <= Math.floor(hy) + 9; y++) for (let x = Math.floor(hx) - 9; x <= Math.floor(hx) + 9; x++) {
+    if (x < 0 || y < 0 || x >= GRID || y >= GRID) continue
+    if (L.road(x, y) && distance(x, y) <= 6.5) ring.push([x, y])
+    else if (L.core(x, y) && L.at(x, y) === "." && !taken.has(y * GRID + x) && !L.road(x, y) && distance(x, y) >= 2) open.push([x, y])
+  }
+  ring.sort((a, b) => distance(...a) - distance(...b) || a[1] - b[1] || a[0] - b[0])
+  open.sort((a, b) => distance(...a) - distance(...b) || a[1] - b[1] || a[0] - b[0])
+  const pick = (list: ReadonlyArray<[number, number]>, near: readonly [number, number], min = 0) => {
+    const c = [...list].filter(([x, y]) => !used.has(y * GRID + x) && distance(x, y) >= min).sort((a, b) => distance(a[0], a[1], near) - distance(b[0], b[1], near))[0]
+    if (c) used.add(c[1] * GRID + c[0])
+    return c ?? null
+  }
+  const blocks: Array<SceneBlock> = [], columns: Array<SceneColumn> = []
+  /** Crowd blocks on the road cells nearest a place, each turned to it. */
+  const crowd = (count: number, to: readonly [number, number], seed: number, mood: "chant" | "watch" = "chant") => {
+    for (let i = 0; i < count; i++) {
+      const c = pick(ring, to)
+      if (!c) return
+      blocks.push({ asset: crowdAsset(perBlock, seed + i, mood), x: c[0] + 0.5, y: c[1] + 0.5, heading: facing(c[0], c[1], to) })
+    }
+  }
+  const crowds = Math.max(2, Math.min(5, 1 + Math.round(homes / 30)))
+  // The roads from the hall outward (a breadth-first walk), for the columns.
+  const from = new Map<number, number>(), depth = new Map<number, number>()
+  const queue: Array<number> = []
+  for (const [x, y] of ring) if (distance(x, y) <= 4.5) { const k = y * GRID + x; from.set(k, -1); depth.set(k, 0); queue.push(k) }
+  for (let h = 0; h < queue.length; h++) {
+    const k = queue[h]!, x = k % GRID, y = Math.floor(k / GRID)
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nx = x + dx, ny = y + dy, n = ny * GRID + nx
+      if (nx < 0 || ny < 0 || nx >= GRID || ny >= GRID || from.has(n) || !L.road(nx, ny)) continue
+      from.set(n, k); depth.set(n, depth.get(k)! + 1); queue.push(n)
+    }
+  }
+  /** A way along the roads from a cell some way out to the hall (cell centres), chosen by `seed`. */
+  const wayIn = (lo: number, hi: number, seed: number): Array<readonly [number, number]> => {
+    const far = queue.filter((k) => depth.get(k)! >= lo && depth.get(k)! <= hi)
+    const choices = far.length ? far : queue.filter((k) => depth.get(k)! >= Math.min(lo, Math.max(...depth.values())))
+    if (!choices.length) return []
+    let k = choices[seed % choices.length]!
+    const out: Array<readonly [number, number]> = []
+    while (k !== -1 && k !== undefined) { out.push([(k % GRID) + 0.5, Math.floor(k / GRID) + 0.5]); k = from.get(k)! }
+    return out
+  }
+  const march = (kind: ColumnKind, pairs: number, route: ReadonlyArray<readonly [number, number]>, seed: number) => {
+    if (route.length < 3) return
+    columns.push({ frames: [columnAsset(kind, pairs, 0, seed), columnAsset(kind, pairs, 1, seed)], route, speed: 0.12, offset: (seed % 97) * 1.7, rest: 25 })
+  }
+
+  for (const e of today) {
+    const seed = hashOf(e.id)
+    const column = COLUMN_OF[e.kind]
+    if (column) {
+      const route = wayIn(10, 24, seed)
+      march(column, column === "march" ? 6 + (seed % 5) : 4 + (seed % 3), column === "youth" ? [...route].reverse() : route, seed)
+    }
+    if (e.pending) { crowd(2, [hx, hy], seed); continue }
+    if (AT_HALL.has(e.kind)) crowd(e.kind === "seizure" ? crowds + 1 : e.kind === "team" ? 1 : crowds, [hx, hy], seed)
+    if (e.kind === "struggle" && e.outcomes) {
+      const spot = pick(open, [hx, hy])
+      if (spot) {
+        const at: readonly [number, number] = [spot[0] + 0.5, spot[1] + 0.5]
+        const near = ring.filter(([x, y]) => !used.has(y * GRID + x)).sort((a, b) => distance(a[0], a[1], at) - distance(b[0], b[1], at))[0]
+        const heading = near ? facing(spot[0], spot[1], [near[0] + 0.5, near[1] + 0.5]) : facing(spot[0], spot[1], [hx, hy])
+        blocks.push({ asset: stageAsset(seed), x: at[0], y: at[1], heading })
+        blocks.push({ asset: stagePeopleAsset(e.roles?.length ?? 1, seed), x: at[0], y: at[1], heading, z: 4 })
+        crowd(crowds, at, seed)
+      }
+    }
+    if (e.kind === "posters") {
+      const spot = pick(open, [hx, hy])
+      if (spot) {
+        blocks.push({ asset: postersAsset(seed), x: spot[0] + 0.5, y: spot[1] + 0.5, heading: facing(spot[0], spot[1], [hx, hy]) + Math.PI })
+        crowd(1, [spot[0] + 0.5, spot[1] + 0.5], seed, "watch")
+      }
+    }
+    if (e.kind === "fighting") {
+      const target: readonly [number, number] = e.at ? [e.at.x + 0.5, e.at.y + 0.5] : [hx, hy]
+      const spot = pick([...open, ...ring], target)
+      if (spot) blocks.push({ asset: barricadeAsset(seed), x: spot[0] + 0.5, y: spot[1] + 0.5, heading: facing(spot[0], spot[1], target) })
+    }
+    if (e.kind === "dazhai") {
+      const fields = file.world.entities.map((x) => x.components).filter((c) => c["Town/Field"] !== undefined && c["Town/Tile"] !== undefined)
+        .map((c) => c["Town/Tile"] as { x: number; y: number }).sort((a, b) => distance(a.x, a.y) - distance(b.x, b.y))
+      const next = sequence(seed)
+      for (const f of fields.slice(0, 12).filter(() => next() < 0.35).slice(0, 3)) blocks.push({ asset: terraceAsset(6, seed % 2, seed + f.x), x: f.x + 0.5, y: f.y + 0.5, heading: next() * Math.PI * 2 })
+    }
+  }
+  // The 牛棚 while anyone is held: a little way from the hall.
+  if (held > 0) {
+    const spot = pick(open, [hx + 6, hy + 6], 4)
+    if (spot) blocks.push({ asset: shedAsset(held, 7 + held), x: spot[0] + 0.5, y: spot[1] + 0.5, heading: facing(spot[0], spot[1], [hx, hy]) })
+  }
+  return { blocks: blocks.slice(0, 14), columns: columns.slice(0, 3) }
 }
 
 /** The traffic's water: the vessel bow-out at its berth, its planned manoeuvres (every pose afloat), and the lorries' road. */
@@ -801,7 +934,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   // AG: the same land rules as the engine runs (`geography.ts`), so the town lives on screen as it does on the server.
   const landRules = () => {
     const seed = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0
-    const land = geographyPatches(file.agGeography ?? geographyOf(null, seed), file.agLand?.terminals?.water?.kind ?? "none")
+    // AG: and the same ideology (`events.ts`): a tense town is less content and less orderly, 大寨 land ripens sooner.
+    const land = withIdeology(geographyPatches(file.agGeography ?? geographyOf(null, seed), file.agLand?.terminals?.water?.kind ?? "none"), ideologyOf(file.agIdeology))
     const pace = { field: land.find((p) => p.path === "grown.field")!.value as number, tree: land.find((p) => p.path === "grown.tree")!.value as number }
     return fedRules([...land, ...weatherPatches(shownWeather, file.agDevelopment?.protection ?? 0, pace)])
   }
@@ -908,8 +1042,11 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   const held = (reading: Inspection | null): Inspection | null => {
     if (!reading || (reading.type !== "building" && reading.type !== "home")) return reading
     const mark = (file.agControl?.marks ?? []).filter((m) => m.x === reading.cell.x && m.y === reading.cell.y)
-    const what = mark.some((m) => m.what === "paused") ? "paused" : mark.some((m) => m.what === "built") ? "built" : undefined
-    return what ? { ...reading, held: what } : reading
+    const what: "built" | "paused" | undefined = mark.some((m) => m.what === "paused") ? "paused" : mark.some((m) => m.what === "built") ? "built" : undefined
+    // AG: a site a campaign stopped (`events.ts`): why, and the day it reopens.
+    const stop = reading.type === "building" ? ideologyOf(file.agIdeology)?.stopped.find((q) => q.x === reading.cell.x && q.y === reading.cell.y) : undefined
+    const out: Inspection = what ? { ...reading, held: what } : reading
+    return stop && out.type === "building" ? { ...out, campaign: { why: stop.why, until: stop.until } } : out
   }
   const show = (next: SaveFile) => {
     presentationDirty = true
@@ -927,6 +1064,19 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     })
     drawWorks()
     makeTraffic(next)
+    makeGatherings(next)
+  }
+  // AG: the campaign's scenes, where today's events happen (`events.ts`).
+  let gatherings: Gatherings | null = null
+  function makeGatherings(next: SaveFile) {
+    gatherings?.dispose()
+    gatherings = null
+    const plan = scenesOf(next)
+    if (!plan.blocks.length && !plan.columns.length) return
+    const view = layoutOf(next)
+    gatherings = new Gatherings(plan, (x, y) => view.bridges.height(x, y))
+    stage.world.root.addChild(gatherings.group)
+    gatherings.update(Date.now(), false)
   }
   // AG: the town's 水陆空 in motion: craft at its quay and airfield, playing its shipments (`traffic.ts`).
   let traffic: Traffic | null = null
@@ -1089,6 +1239,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       stage.presentationPaused = interaction.speed === 0
       // The craft keep real time, whether the town runs or not.
       if (traffic?.update(Date.now())) stage.invalidate()
+      // The campaign's columns march while the town runs.
+      if (gatherings?.update(Date.now(), interaction.speed > 0)) stage.invalidate()
       if (interaction.speed > 0 || presentationDirty) {
         clock.deltaSeconds = interaction.speed > 0 ? elapsedSeconds : 0
         clock.elapsed += clock.deltaSeconds
@@ -1185,6 +1337,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       return ok
     },
     traffic: () => traffic?.probe() ?? null,
+    gatherings: () => gatherings?.probe() ?? null,
     setTool: (tool) => {
       interaction.dragFrom = null
       interaction.stroke = null
@@ -1274,6 +1427,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       traffic?.dispose()
       bridgeHints.hold = () => null
       traffic = null
+      gatherings?.dispose()
+      gatherings = null
       stage.dispose()
       mount.replaceChildren()
     }

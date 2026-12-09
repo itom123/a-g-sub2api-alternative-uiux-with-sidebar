@@ -99,3 +99,6 @@ its header. Any further change here is marked the same way and listed above.
 Upgrading: replace this folder from a newer upstream commit, update the commit above, run
 `pnpm typecheck` and `pnpm test` in `town/`, and keep stored towns loading (the engine re-saves
 every town in the current save version on its next advance).
+- The campaign's scenes (运动, 2026-12-09): `src/render/pixi3d/gatherings.ts` (models placed on cells and columns
+  marched along roads) and `src/render/pixi3d/assets/gatherings.ts` (crowds, the stage, the 牛棚, the poster board,
+  columns, the barricade, the terraces) are new; `assets/figures.ts` gains the `raise` arms (the right hand raised).
