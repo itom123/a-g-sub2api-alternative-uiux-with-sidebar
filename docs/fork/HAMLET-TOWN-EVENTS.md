@@ -6,8 +6,9 @@ ideology influence, it should also have conflicts with other towns too in this r
 事件 will have real influence on cities and users". On 批斗会: "it is supposed to be and should introduce casualty,
 loss of population and jail system".
 
-The principle: harm is never a benefit. No event raises production; 热度 is its only "gain", and it costs order,
-approval and labour. Nothing here touches 工分, the balance or the usage ledger. Deaths are permanent.
+The principle: harm is never a benefit. Events can cost order, approval and labour; harm does not award goods or
+usage points. The separate 大寨 land-improvement effect shortens crop ripening, as described below. No event changes
+earned 工分, the account balance or the usage ledger; paid responses use the town's public fund. Deaths are permanent.
 
 ## The county's campaigns (运动)
 
@@ -77,6 +78,11 @@ by its ideological day: alike and hot, closer; far apart and hot, further apart.
 - 武斗 between towns: a badly strained pair (below −65), both at 热度 55 or more, alignments 60 apart, may clash on a
   day; both towns take a raid as hard as the other runs hot.
 
+A raid arriving after the town settled that day is taken on the next call, once. Under 亲自 it waits for an answer;
+under 自动 the official answers and pays once. `agIdeology.raided` retains that day's taken raid IDs, including those
+already answered. This does not repeat the day's natural draw, custody, food or casualties. Linked-town influence
+is a daily pull: a changed input after settlement affects the next settlement.
+
 ## On the page
 
 - 运动, beside 谁来管: the wave and its theme, the 热度 meter, the 派性 track, who answers, what waits (with the
@@ -92,3 +98,22 @@ by its ideological day: alike and hot, closer; far apart and hot, further apart.
   armbands, the 批斗会's stage, the 牛棚 with its fenced yard, a 大字报 board, columns marching along the roads, a
   barricade with smoke, members at the terraces. Banners, flags, armbands, placards and posters are shapes only, never
   writing and never a star.
+
+## Adoption and release checks
+
+- Existing saves adopt the current day's campaign, without replaying historical years of events or casualties.
+  The engine and save writer are 21; writer 20 refuses writer-21 saves and is a read-only rollback target.
+- Migration 907 adds nullable `towns.ideology_inputs` and widens the existing command-kind constraint. It does not
+  rewrite saves or the permanent usage ledger. Verify it twice on a disposable PostgreSQL copy, preserve existing
+  commands and migration ledgers, and rehearse old-gateway compatibility before the guarded production rollout.
+  Migrations 903–906 must not be replayed.
+- Check actual current-day adoption, summary/save agreement, permanent-loss counters, shared facility quotas,
+  private command scope and cross-town map privacy. Repeated raids and repeated answer keys must not charge or
+  apply physical effects twice. Test same-day reload and compiled old-save upgrades as well as fresh towns.
+- Render event families through the real viewer in WebGPU and WebGL: crowds, columns, stage, custody shed,
+  posters, barricade and terraces. Verify phone framing, all turns, export, clearing and lifecycle, with the existing
+  40 ms mean-frame budget. Synthetic event histories are renderer fixtures, not evidence of naturally occurring
+  customer events.
+- A merged PR or package is not live acceptance. Verify the immutable package, controller, loaded listener,
+  current public assets on both origins, private authorization and activity invariance, preserved saved towns and
+  subsequent real usage through a later natural poll. Never restore an old database or strip the writer guard.
