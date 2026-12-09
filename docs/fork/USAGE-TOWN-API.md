@@ -599,7 +599,11 @@ until the town has been advanced by `ag-town-17`. Every cap is kept by the engin
 
 `ag-town-18` adds twelve levels and households: `growth.earnedHouseholds` (core and districts) and
 `growth.metro` (`households`, `core`, `districts`, `list` of quarters with `kind`, `households`, `storeys`,
-`ring`, `slot`). Upkeep counts households. The save carries the districts as `agMetro` for the viewer. See
+`ring`, `slot`). The first three values count represented housing: built core homes plus districts,
+not unbuilt core entitlements. `metro.kept` is the maintenance-supported household entitlement and
+`metro.earnedCore` the core entitlement; Go omits these two fields only when zero. For a core still
+being built, `households` may be less than `kept`; the page displays the built/earned distinction.
+Upkeep continues to use the supported household entitlement. The save carries the districts as `agMetro` for the viewer. See
 [HAMLET-TOWN-LEVELS](HAMLET-TOWN-LEVELS.md).
 
 See [Hamlet Town renewal](HAMLET-TOWN-RENEWAL.md) for original artwork, historical references,

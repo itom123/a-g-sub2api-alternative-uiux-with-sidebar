@@ -68,11 +68,11 @@ export async function mountTown(el, options) {
 interface Scene { town: unknown; region: unknown; state: unknown }
 interface ViewerRecord { speeds: number[]; mounts: Array<{ locale: string; theme?: string; palette: Record<string, number> | null; speed?: number; weather?: { sky: string } | null }>; destroyed: number; pictures: Array<{ width: number; height: number; type: string; frame: string }>; overviews: number; turns: number[] }
 
-async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path = '/town', language: 'zh' | 'en' = 'zh') {
+async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path = '/town', language: 'zh' | 'en' = 'zh', viewer = FAKE_VIEWER) {
   await prepare(page, theme, true, 'user', language)
   const calls = { town: 0, pictures: 0, kept: null as Buffer | null }
   // The dev server asks for `viewer.js?import` (Vite marks runtime imports); the build asks for `viewer.js`.
-  await page.route('**/town-viewer/viewer.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_VIEWER }))
+  await page.route('**/town-viewer/viewer.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: viewer }))
   await page.route('**/api/v1/town**', (route) => {
     const request = route.request()
     const at = new URL(request.url()).pathname.replace(/^\/api\/v1/, '')
@@ -124,7 +124,7 @@ for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dar
     const ledger = page.getByTestId('town-build-ledger')
     await ledger.scrollIntoViewIfNeeded()
     await page.evaluate(async () => { await document.fonts.ready })
-    const outsideText = await ledger.evaluate((node) => {
+    const outsideText = () => ledger.evaluate((node) => {
       const card = node.getBoundingClientRect(), walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
       const outside: Array<{ text: string; left: number; right: number }> = []
       while (walker.nextNode()) {
@@ -136,9 +136,20 @@ for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dar
       }
       return outside
     })
-    expect(outsideText).toEqual([])
+    expect(await outsideText()).toEqual([])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
     await page.screenshot({ path: test.info().outputPath('highest-level-households.png'), fullPage: true })
+    // A core still being built must not be counted as standing households.
+    scene.town.growth.metro = { ...scene.town.growth.metro, households: 99_692, core: 12, kept: 100_000, earnedCore: 320 }
+    scene.town.growth.builtHomes = 12
+    scene.town.growth.pendingHomes = 308
+    scene.town.version++
+    await page.getByTestId('town-refresh').click()
+    await expect(page.getByTestId('town-households')).toContainText(/99,?692/)
+    await expect(page.getByTestId('town-core-building')).toContainText('12')
+    await expect(page.getByTestId('town-core-building')).toContainText('320')
+    expect(await outsideText()).toEqual([])
+    await page.screenshot({ path: test.info().outputPath('highest-level-core-in-progress.png'), fullPage: true })
     await audit(page, test.info(), `highest-level-households-${language}-${theme}`)
   })
 }
@@ -233,6 +244,22 @@ test('the camera controls sit in the stage, read the zoom, and stop at its limit
   await page.getByTestId('town-zoom-out').focus()
   await page.keyboard.press('Enter')
   await expect(zoom).toHaveText('0.8×')
+})
+
+test('a whole-city phone fit keeps a readable, nonzero zoom in the camera bar', async ({ page }) => {
+  const phoneFit = FAKE_VIEWER.replace('let zoom = 1', 'let zoom = 0.0245').replaceAll('0.35', '0.012')
+  await openTown(page, 'light', thriving, '/town', 'zh', phoneFit)
+  const zoom = page.getByTestId('town-zoom')
+  await expect(zoom).toHaveText('0.025×')
+  await page.getByTestId('town-zoom-out').click()
+  await expect(zoom).toHaveText('0.020×')
+  await page.getByTestId('town-zoom-in').click()
+  await expect(zoom).toHaveText('0.025×')
+  await page.evaluate(async () => { await document.fonts.ready })
+  const [bar, readout] = await Promise.all([page.getByTestId('town-camera').boundingBox(), zoom.boundingBox()])
+  expect(readout!.x).toBeGreaterThanOrEqual(bar!.x)
+  expect(readout!.x + readout!.width).toBeLessThanOrEqual(bar!.x + bar!.width + 1)
+  await page.screenshot({ path: test.info().outputPath('whole-city-small-zoom.png') })
 })
 
 test('camera readiness does not wait for unrelated background traffic', async ({ page }) => {

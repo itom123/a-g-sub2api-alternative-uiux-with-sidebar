@@ -57,8 +57,16 @@ homes, so the law is unchanged for every town below a large city.
 
 ## API and save
 
-- `GET /api/v1/town`: `growth.earnedHouseholds`, and `growth.metro` (`households`, `core`, `districts`, and
-  `list` of quarters: `kind`, `households`, `storeys`, `ring`, `slot`).
+- `GET /api/v1/town`: `growth.earnedHouseholds` is the lifetime entitlement. `growth.metro.households`
+  counts the core as built plus the represented districts; `core`, `districts` and their sum are actual
+  housing readouts. `kept` is the maintenance-supported entitlement and `earnedCore` the core entitlement;
+  these are separate while construction catches up. The page explicitly shows the core built/earned
+  counts. Go omits `kept` and `earnedCore` only when zero. `list` gives each quarter's `kind`, `households`,
+  `storeys`, `ring` and `slot`.
+- For example, a still-building core with 12 homes, 245 earned core plots and 17 represented district
+  households reports 29 actual households, `core: 12`, `districts: 17`, `kept: 262`, `earnedCore: 245`.
+  The upkeep law remains based on the supported entitlement, rather than treating unbuilt core plots
+  as existing households in the construction readout.
 - The engine journals `tierUp` for every new level (it reads the last call's points from the save, since the
   game's own rank stops at the city) and writes the districts into the save as `agMetro` for the viewer.
 - `describe.json`: twelve tiers with `households`, `maxHouseholds`, household samples; Go mirrors
@@ -72,3 +80,7 @@ homes, so the law is unchanged for every town below a large city.
   upkeep follows their households.
 - The viewer draws the districts and frames them in the whole-town view at desktop and phone sizes; heavy
   scenes stay inside the 40 ms frame budget (a full 终极城景 measured about 17 ms on uk-03, WebGPU).
+- Check the drawn geometry at 320 px and 390 px, all four turns at least zoom, resize-follow and moved-camera
+  preservation, and the overview export's own aspect ratio. Reaching the old minimum zoom is insufficient
+  if roofs or sides are still outside the canvas. Measure both WebGPU and WebGL, retaining the 40 ms mean
+  budget and distinguishing emulated phone viewports from physical-device measurements.
