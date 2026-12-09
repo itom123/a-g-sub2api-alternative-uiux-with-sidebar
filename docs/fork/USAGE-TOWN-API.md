@@ -58,6 +58,8 @@ panel's global and heavy rate limits.
 | `POST /api/v1/town/dealings/gift` | `{to, good, amount}` (1–10): goods from the town's store. Answers the `DealingsView` |
 | `POST /api/v1/town/dealings/offers` | `{to, give: {good, amount}, want: {good, amount}}` (1–20 each): reserves the offered goods until accepted, declined, withdrawn or expired. Answers the `DealingsView` |
 | `POST /api/v1/town/dealings/offers/:id/accept`, `/decline`, `/withdraw` | The offered town accepts or declines; the offering town withdraws. The first answer settles it. Answers the `DealingsView` |
+| `POST /api/v1/town/commands` | `{key, command}` (engine `ag-town-20`): an order to the customer's own town (`key` 8–64 letters, digits, `_` or `-`; `command` exactly one of `edit`, `switch`, `policy`, `handback`, `repair`). Answers the order as queued, or as it already stands for a key used before. `409` with `reason` `invalidCommand`, `tooManyCommands` (64 waiting) or `notFounded` |
+| `GET /api/v1/town/commands` | The customer's last 30 orders, newest first: `{id, key, kind, command, state (queued, applied, refused), reason?, partial?, createdAt, settledAt?}` |
 
 A dealing the rules refuse answers `409` with `reason` (`notFounded`, `notNeighbour`, `notNeeded`,
 `noFund`, `full`, `waiting`, `noGoods`, `theyLack`, `badGood`, `badAmount`, `sameGood`, `noOffer`,
@@ -654,3 +656,15 @@ final receipt, never merely on dispatch, a partial barter leg or a GET. Point-ba
 retains its existing semantics. Migration 905 adds only world/knowledge/journey tables; 903/904,
 Town saves, permanent usage and earned development are preserved. See
 [world scope and acceptance](HAMLET-WORLD-LIVE.md) for unfinished extraction/industry systems.
+
+## The player's hand (engine ag-town-20, writer 20, migration 906)
+
+`TownView` adds `commands` (the last orders, as `GET /api/v1/town/commands`). The summary adds `control`:
+`switches` (`build`, `production`, `trade`, `repair`, `policy`, `events`: `auto` or `manual`), `policy` and
+`policyAt {tier, term}` when the player chose a line, `marks` (`{x, y, what: built | paused}`: what the official
+leaves alone) and `held {build, repair}` (game minutes kept for the official). The save adds `agControl`. A refused
+order's `reason` is the town's own: `invalid`, `hungry`, `overQuota`, `notEarned`, `noRoom`, `locked`, `rankTooLow`,
+`hallStays`, `parkFirst`, `rockUnworked`, `notHeld`, `notDamaged`, `policyLocked`, `nothingThere`, or
+`short:<good>` (`short:coins`). The viewer adds `setTool`, `setPending`, `palette`, `trade` and the `onEdit` option
+(施工), and its inspections add `cell`, `paused`, `held` and, for buildings, `upgradable`. See
+`HAMLET-TOWN-CONTROL.md`.

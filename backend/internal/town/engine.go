@@ -59,6 +59,8 @@ type AdvanceInput struct {
 	RepairMinutes float64 `json:"repairMinutes"`
 	// Geography is what lies around the town in the world (ag-town-19 on); nil draws a land from the seed.
 	Geography *GeographyFacts `json:"geography,omitempty"`
+	// Commands are the player's queued orders, oldest first, each with its id (ag-town-20 on, commands.go).
+	Commands []json.RawMessage `json:"commands,omitempty"`
 }
 
 // Summary is the part of the engine's summary the service reads; the rest is kept as sent.
@@ -243,6 +245,8 @@ type AdvanceOutput struct {
 	Summary   json.RawMessage   `json:"summary"`
 	Events    []json.RawMessage `json:"events"`
 	SaveGzB64 string            `json:"saveGzB64"`
+	// Receipts answer the orders the engine took up in this call (ag-town-20 on).
+	Receipts []CommandReceipt `json:"receipts"`
 }
 
 // ParsedSummary reads the fields the service needs from the engine's summary.

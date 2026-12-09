@@ -66,6 +66,10 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err, "the additive settlement migration is repeatable")
+	migration, err = os.ReadFile(filepath.Join("..", "..", "migrations", "906_fork_town_commands.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(migration))
+	require.NoError(t, err)
 
 	// Two clusters of four towns: 11, 12, 13 and 18 near the origin; 14, 16, 17 and 19 far off. Town 11 has
 	// a full public fund; 12 is hungry; 13 and 18 are thriving traders; 14 is no neighbour of 11's.

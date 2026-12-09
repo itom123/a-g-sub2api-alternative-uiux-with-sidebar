@@ -325,6 +325,7 @@ func (s Store) Candidates(ctx context.Context, limit int, engineVersion string) 
 			OR t.advanced_at IS NULL OR t.advanced_at < NOW() - INTERVAL '1 hour'
 			OR EXISTS (SELECT 1 FROM town_usage_daily d WHERE d.user_id = t.user_id AND d.updated_at > t.advanced_at)
 			OR EXISTS (SELECT 1 FROM town_transfer_deliveries d WHERE d.user_id=t.user_id AND d.delivered<d.amount AND d.next_attempt_at<=NOW())
+			OR EXISTS (SELECT 1 FROM town_commands c WHERE c.user_id=t.user_id AND c.state='queued')
 		ORDER BY (t.save_gz IS NULL) DESC, t.advanced_at ASC NULLS FIRST
 		LIMIT $1`, limit, engineVersion)
 }
@@ -356,6 +357,8 @@ type Applied struct {
 	Spent     float64
 	// Harmed: a disaster brought something down or damaged it in this call.
 	Harmed bool
+	// Commands are the queued orders handed to the engine in this call; its receipts settle them with the save.
+	Commands []int64
 }
 
 // Advanced records an engine answer: the new town, what AG shows beside it, and its journal.
@@ -417,6 +420,9 @@ func (s Store) Advanced(ctx context.Context, userID int64, out AdvanceOutput, sa
 		return err
 	}
 	if err := confirmDeliveries(ctx, tx, userID, deliveries, out.Deliveries, time.Now()); err != nil {
+		return err
+	}
+	if err := settleCommands(ctx, tx, userID, applied.Commands, out.Receipts); err != nil {
 		return err
 	}
 	if len(deliveries) > 0 && s.afterDeliveries != nil {

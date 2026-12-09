@@ -42,6 +42,9 @@ func (h *Handler) Register(g *gin.RouterGroup) {
 	g.GET("/atlas/route", h.AtlasRoute)
 	g.GET("/picture", h.GetPicture)
 	g.PUT("/picture", h.PutPicture)
+	// The player's orders (stage 4): queued, applied at the town's next call.
+	g.GET("/commands", h.Commands)
+	g.POST("/commands", h.QueueCommand)
 	h.registerDealings(g)
 }
 
