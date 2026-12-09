@@ -45,6 +45,8 @@ type AtlasView struct {
 	Counties   []AtlasCounty      `json:"counties"`
 	Towns      []AtlasTownView    `json:"towns"`
 	Deposits   []AtlasDepositView `json:"deposits"`
+	// Journeys are the customer's own shipments on the map, by way (水陆空): absent for an admin's view.
+	Journeys []AtlasJourneyView `json:"journeys,omitempty"`
 }
 type TownAtlasView struct {
 	Enabled bool       `json:"enabled"`
@@ -127,6 +129,11 @@ func (s *Service) WorldAtlas(ctx context.Context, userID int64, admin bool) (Tow
 		return v, nil
 	}
 	v.Weather = s.atlasWeather(me)
+	if !admin {
+		if journeys, err := s.store.AtlasJourneys(ctx, userID, s.now()); err == nil {
+			a.Journeys = journeys
+		}
+	}
 	if admin {
 		for _, d := range p.Deposits {
 			a.Deposits = append(a.Deposits, atlasKnowledgeView(d, atlasKnown{Knowledge: "surveyed"}))

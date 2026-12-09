@@ -570,14 +570,15 @@ const setBridges = (view: ViewLayout) => {
   for (const s of bridgeSpans(cells, view.layout.at)) {
     for (const c of s.cells) decks.set(`${c.x},${c.y}`, () => DECK)
     const first = s.cells[0]!
-    for (const p of s.approaches) {
-      // Rising across the approach cell towards the span.
-      const before = s.along === "x" ? p.x < first.x : p.y < first.y
+    for (const ramp of s.approaches) ramp.forEach((p, i) => {
+      // Rising along the ramp towards the span: from the street at its far end to the deck at the span.
+      const n = ramp.length, before = s.along === "x" ? p.x < first.x : p.y < first.y
       decks.set(`${p.x},${p.y}`, (fx, fy) => {
         const u = s.along === "x" ? fx - p.x : fy - p.y
-        return DECK * Math.max(0, Math.min(1, before ? u : 1 - u))
+        const into = before ? u : 1 - u
+        return DECK * Math.max(0, Math.min(1, (n - i - 1 + into) / n))
       })
-    }
+    })
   }
   bridgeHints.cells = new Set(cells.filter((c) => view.layout.core(c.x, c.y)).map((c) => c.y * GRID + c.x))
   bridgeHints.deck = (x, y) => decks.get(`${Math.floor(x)},${Math.floor(y)}`)?.(x, y) ?? 0

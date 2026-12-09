@@ -630,6 +630,15 @@ dispatch; future weather retiming is not implemented by this slice.
 
 Goods dispatch reserves/debits and records each recipient's journey in the same existing transfer
 transaction. The durable outbox delays delivery until arrival, including on an ag15 rollback.
+`dealings.inTransit` entries also carry `mode` (`cart`, `barge`, `ship` or `air`), the way a shipment comes
+(水陆空, from ag-network-1; empty before it). The town (`GET /api/v1/town`) gains `land.plan`: the land drawn
+into the town (`kind`, `blocked` share, `cells` counted by kind, `river {width, navigable}`, `coast`,
+`bridges`, `water {kind, on, berths, quay, outer, narrowest, vessel}` or `waterWhy`, `air {kind, length, outer}`
+or `airWhy`), and `journeys`: its shipments by water or air under way or due (`id`, `mode`, `out`, `departsAt`,
+`arrivesAt`, `bearing` in radians on the town's grid, towards the other town), which the viewer plays. The
+world atlas (`GET /api/v1/town/world`) gains `atlas.journeys` for the customer's own shipments of every way
+(`id`, `mode`, `out`, `departsAt`, `arrivesAt`, `cells`). A journey's route records `mode`, `legs`,
+`freight`, `load`, `trips` and `paid` (model `ag-network-1`). See `HAMLET-TOWN-GEOGRAPHY.md`.
 `dealings.inTransit` adds `state: travelling` and optional `arrivesAt`; after arrival, existing
 partial warehouse receipts/retries apply. Completed-trade knowledge commits atomically with the
 final receipt, never merely on dispatch, a partial barter leg or a GET. Point-based grain aid

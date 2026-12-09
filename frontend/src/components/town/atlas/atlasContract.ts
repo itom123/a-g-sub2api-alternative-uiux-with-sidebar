@@ -75,6 +75,16 @@ export interface AtlasRoute {
   distance?: number
 }
 
+/** One of the customer's own shipments on the map (水陆空): its way, out or in, its times, and the cells it crosses. */
+export interface AtlasJourney {
+  id: string
+  mode: 'cart' | 'barge' | 'ship' | 'air'
+  out: boolean
+  departsAt: string
+  arrivesAt: string
+  cells: Array<[number, number]>
+}
+
 export type AtlasWeather = 'clear' | 'rain' | 'downpour' | 'snow' | 'frost' | 'gale' | 'typhoon'
 
 export interface WorldAtlas {
@@ -93,6 +103,8 @@ export interface WorldAtlas {
   counties: AtlasCounty[]
   towns: AtlasTown[]
   deposits: AtlasDeposit[]
+  /** The customer's shipments under way, by way (absent in an admin's view). */
+  journeys?: AtlasJourney[]
 }
 
 /** The optional policy (方针) a customer may set; the official decides whatever is left to it. */

@@ -26,6 +26,11 @@
                   </template>
                 </template>
                 <polyline v-if="route && route.to === selected && route.cells.length" class="ag-live-route" :points="points(route.cells)" />
+                <!-- 水陆空: the customer's shipments, each by its way, and the craft where it is now. -->
+                <template v-for="j in journeys" :key="j.id">
+                  <polyline class="ag-live-journey" :data-mode="j.mode" :points="points(j.cells)" />
+                  <circle class="ag-live-craft" :data-mode="j.mode" :cx="j.at[0] + 0.5" :cy="j.at[1] + 0.5" r="0.9" data-testid="live-atlas-craft" />
+                </template>
               </g>
             </template>
           </TownRegionMap>
@@ -35,6 +40,7 @@
             <li><i class="ag-live-line-key" data-kind="river" aria-hidden="true" />{{ t('town.atlas.layer.rivers') }}</li>
             <li><i class="ag-live-line-key" data-kind="road" aria-hidden="true" />{{ t('town.atlas.layer.roads') }}</li>
             <li><i class="ag-live-line-key" data-kind="route" aria-hidden="true" />{{ t('town.atlas.liveRouteKey') }}</li>
+            <li v-for="mode in shownModes" :key="mode"><i class="ag-live-line-key" :data-kind="`journey-${mode}`" aria-hidden="true" />{{ t(`town.land.journeys.modes.${mode}`) }}</li>
           </ul>
           <p class="ag-reader-note">{{ t('town.atlas.liveUnitRule') }}</p>
         </div>
@@ -98,6 +104,26 @@ const markedDeposits = computed(() => (atlas.value?.deposits ?? []).filter(d => 
 const listedDeposits = computed(() => markedDeposits.value.slice(0, rowsShown.value))
 const resources = computed(() => RESOURCES.map(kind => ({ kind, count: atlas.value?.deposits.filter(d => d.kind === kind).length ?? 0 })).filter(row => row.count > 0))
 const points = (path: Array<[number, number]>) => path.map(([x, y]) => `${x + .5},${y + .5}`).join(' ')
+/** The clock the craft move by: a tick every twenty seconds. */
+const now = ref(Date.now())
+/** The shipments on the map, each with the cell its craft has reached (by the share of its time gone). */
+const journeys = computed(() => (atlas.value?.journeys ?? []).flatMap((j) => {
+  const from = Date.parse(j.departsAt), to = Date.parse(j.arrivesAt)
+  if (!Array.isArray(j.cells) || j.cells.length < 1 || !Number.isFinite(from) || !Number.isFinite(to)) return []
+  const share = to > from ? Math.max(0, Math.min(1, (now.value - from) / (to - from))) : 1
+  const cells = j.out ? j.cells : j.cells
+  // Along the path by length, the flight's straight line included.
+  const lengths = cells.slice(1).map((c, i) => Math.hypot(c[0] - cells[i]![0], c[1] - cells[i]![1]))
+  let left = share * lengths.reduce((a, b) => a + b, 0), at: [number, number] = cells[0]!
+  for (let i = 0; i < lengths.length; i++) {
+    const a = cells[i]!, b = cells[i + 1]!, l = lengths[i]!
+    if (left <= l || i === lengths.length - 1) { const u = l > 0 ? Math.min(1, left / l) : 1; at = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; break }
+    left -= l
+  }
+  return [{ ...j, at }]
+}))
+const shownModes = computed(() => [...new Set(journeys.value.map((j) => j.mode))])
+let clock: ReturnType<typeof setInterval> | null = null
 const family = (kind: ResourceKind) => kind === 'iron' || kind === 'coal' ? 'fuel' : kind === 'timber' || kind === 'stone' || kind === 'clay' ? 'build' : kind === 'salt' ? 'salt' : 'food'
 const band = (value: AtlasDeposit['band']) => Array.isArray(value) ? value.map(word => t(`town.atlas.bands.${word}`)).join('–') : value ? t(`town.atlas.bands.${value as QuantityBand}`) : '—'
 const duration = (hours: number) => hours < 1 ? t('town.atlas.liveMinutes', { minutes: Math.ceil(hours * 60) }) : t('town.atlas.hours', { hours: Number(hours.toFixed(1)) })
@@ -177,9 +203,10 @@ watch(() => props.admin, () => { state.value = null; selected.value = null; void
 onMounted(() => {
   void load()
   timer = setInterval(() => { if (document.visibilityState === 'visible' && !loading.value) void load() }, 60_000)
+  clock = setInterval(() => { now.value = Date.now() }, 20_000)
   observer = new MutationObserver(paint); observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
 })
-onBeforeUnmount(() => { ++loadGeneration; ++routeGeneration; loadController?.abort(); routeController?.abort(); if (timer) clearInterval(timer); observer?.disconnect() })
+onBeforeUnmount(() => { ++loadGeneration; ++routeGeneration; loadController?.abort(); routeController?.abort(); if (timer) clearInterval(timer); if (clock) clearInterval(clock); observer?.disconnect() })
 </script>
 
 <style scoped>
@@ -193,6 +220,19 @@ onBeforeUnmount(() => { ++loadGeneration; ++routeGeneration; loadController?.abo
 .ag-live-line-key { display: inline-block; width: 19px; border-top: 2px solid var(--ag-zone-connect); }
 .ag-live-line-key[data-kind='road'] { border-top: 1px dashed var(--ag-ink); }
 .ag-live-line-key[data-kind='route'] { border-color: var(--ag-series-1); }
+/* 水陆空 on the map: road brown and dashed, barges and ships along the water, flights a dotted straight line. */
+.ag-live-journey { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.ag-live-journey[data-mode='cart'] { stroke: var(--ag-series-3, #b0753a); stroke-dasharray: 5 3; }
+.ag-live-journey[data-mode='barge'] { stroke: var(--ag-zone-connect); }
+.ag-live-journey[data-mode='ship'] { stroke: var(--ag-series-2, #2a6f97); }
+.ag-live-journey[data-mode='air'] { stroke: var(--ag-series-1); stroke-dasharray: 1 4; }
+.ag-live-craft { fill: var(--ag-paper, #fff); stroke: var(--ag-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.ag-live-craft[data-mode='air'] { fill: var(--ag-series-1); }
+.ag-live-craft[data-mode='ship'], .ag-live-craft[data-mode='barge'] { fill: var(--ag-zone-connect); }
+.ag-live-line-key[data-kind='journey-cart'] { border-top: 2px dashed var(--ag-series-3, #b0753a); }
+.ag-live-line-key[data-kind='journey-barge'] { border-color: var(--ag-zone-connect); }
+.ag-live-line-key[data-kind='journey-ship'] { border-color: var(--ag-series-2, #2a6f97); }
+.ag-live-line-key[data-kind='journey-air'] { border-top: 2px dotted var(--ag-series-1); }
 .ag-live-resource-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-4); }
 .ag-live-resource-list button { display: flex; align-items: center; gap: var(--ag-g-7); min-width: 0; min-height: var(--ag-control-sm); padding: var(--ag-g-4) var(--ag-g-7); text-align: start; }
 .ag-live-resource-list strong { margin-inline-start: auto; font-variant-numeric: tabular-nums; flex: 0 0 auto; white-space: nowrap; }

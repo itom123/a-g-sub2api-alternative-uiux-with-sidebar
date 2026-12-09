@@ -181,7 +181,7 @@ export const DECK = 26
  * on a long span, beside its middle) so the channel stays clear, and an approach ramp on the road cell at each
  * end rising to it. `cells` run along `along` ("x" or "y").
  */
-function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: boolean, approaches: ReadonlyArray<Pt>) {
+function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: boolean, approaches: ReadonlyArray<ReadonlyArray<Pt>>) {
   const deck: Mat = city ? mat.concrete() : { color: palette.stone, pattern: PATTERN.paving }
   const side = mat.plain(mixTone(city ? palette.concreteShade : palette.stoneWorn, 0.9))
   const rail = mat.plain(city ? palette.concrete : palette.stoneWorn)
@@ -199,25 +199,27 @@ function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: bool
   const sorted = [...cells].sort((p, q) => (along === "x" ? p.x - q.x : p.y - q.y))
   const ends = [sorted[0]!, sorted.at(-1)!]
   const at = (c: Pt, toward: number) => (along === "x" ? [c.x + 0.5 + toward * 0.5, c.y + 0.5] : [c.x + 0.5, c.y + 0.5 + toward * 0.5]) as [number, number]
+  // Only at its ends: the whole span between them is clear water for the craft under it.
   const piers: Array<[number, number]> = [at(ends[0]!, -1), at(ends[1]!, 1)]
-  if (sorted.length >= 6) { const m = Math.floor(sorted.length / 2); piers.push(at(sorted[m - 2]!, 0), at(sorted[m + 1]!, 0)) }
   for (const [px, py] of piers) block(d, px, py, along === "x" ? 0.12 : 0.34, along === "x" ? 0.34 : 0.12, -2.4, DECK - 1.2, pier, null)
-  // The approaches: a ramp on each end's road cell, rising from the street to the deck, with low walls.
-  for (const p of approaches) {
-    const toward = along === "x" ? Math.sign(sorted[0]!.x - p.x) || 1 : Math.sign(sorted[0]!.y - p.y) || 1
-    const nearEnd = along === "x" ? (p.x < sorted[0]!.x ? 1 : -1) : (p.y < sorted[0]!.y ? 1 : -1)
-    void toward
-    const x0 = p.x, x1 = p.x + 1, y0 = p.y, y1 = p.y + 1, w = 0.42
-    const z = (u: number) => DECK * u
-    if (along === "x") {
-      const low = nearEnd > 0 ? x0 : x1, high = nearEnd > 0 ? x1 : x0, cy = p.y + 0.5
-      face(d, [[low, cy - w, 0.2], [high, cy - w, z(1)], [high, cy + w, z(1)], [low, cy + w, 0.2]], deck, [0, 0, 1])
-      for (const s of [-1, 1]) face(d, [[low, cy + s * w, 0], [high, cy + s * w, 0], [high, cy + s * w, z(1)], [low, cy + s * w, 0.2]], side, [0, s, 0])
-    } else {
-      const low = nearEnd > 0 ? y0 : y1, high = nearEnd > 0 ? y1 : y0, cx = p.x + 0.5
-      face(d, [[cx - w, low, 0.2], [cx - w, high, z(1)], [cx + w, high, z(1)], [cx + w, low, 0.2]], deck, [0, 0, 1])
-      for (const s of [-1, 1]) face(d, [[cx + s * w, low, 0], [cx + s * w, high, 0], [cx + s * w, high, z(1)], [cx + s * w, low, 0.2]], side, [s, 0, 0])
-    }
+  // The approaches: a ramp along the road at each end, as long as the straight road there allows (up to four
+  // cells, about a 17% grade), rising from the street to the deck, with low walls.
+  for (const ramp of approaches) {
+    const n = ramp.length
+    ramp.forEach((p, i) => {
+      // `i` counts out from the span: the deck's height falls from `DECK` at the span to the street at the far end.
+      const hi = DECK * (1 - i / n), lo = DECK * (1 - (i + 1) / n), w = 0.42
+      const before = along === "x" ? p.x < sorted[0]!.x : p.y < sorted[0]!.y
+      if (along === "x") {
+        const near = before ? p.x + 1 : p.x, far = before ? p.x : p.x + 1, cy = p.y + 0.5
+        face(d, [[far, cy - w, lo + 0.2], [near, cy - w, hi], [near, cy + w, hi], [far, cy + w, lo + 0.2]], deck, [0, 0, 1])
+        for (const s2 of [-1, 1]) face(d, [[far, cy + s2 * w, 0], [near, cy + s2 * w, 0], [near, cy + s2 * w, hi], [far, cy + s2 * w, lo + 0.2]], side, [0, s2, 0])
+      } else {
+        const near = before ? p.y + 1 : p.y, far = before ? p.y : p.y + 1, cx = p.x + 0.5
+        face(d, [[cx - w, far, lo + 0.2], [cx - w, near, hi], [cx + w, near, hi], [cx + w, far, lo + 0.2]], deck, [0, 0, 1])
+        for (const s2 of [-1, 1]) face(d, [[cx + s2 * w, far, 0], [cx + s2 * w, near, 0], [cx + s2 * w, near, hi], [cx + s2 * w, far, lo + 0.2]], side, [s2, 0, 0])
+      }
+    })
   }
 }
 
@@ -225,7 +227,7 @@ function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: bool
 export const bridgeSpans = (cells: ReadonlyArray<Pt>, at: (x: number, y: number) => string) => {
   const key = (x: number, y: number) => `${x},${y}`
   const left = new Map(cells.map((c) => [key(c.x, c.y), c]))
-  const spans: Array<{ cells: Array<Pt>; along: "x" | "y"; approaches: Array<Pt> }> = []
+  const spans: Array<{ cells: Array<Pt>; along: "x" | "y"; approaches: Array<Array<Pt>> }> = []
   const road = (c: string) => c === "+" || c === "q" || c === "." || c === "b"
   for (const c of cells) {
     if (!left.has(key(c.x, c.y))) continue
@@ -237,7 +239,13 @@ export const bridgeSpans = (cells: ReadonlyArray<Pt>, at: (x: number, y: number)
     while (left.has(key(x - dx, y - dy))) { x -= dx; y -= dy }
     while (left.has(key(x, y))) { run.push(left.get(key(x, y))!); left.delete(key(x, y)); x += dx; y += dy }
     const first = run[0]!, last = run.at(-1)!
-    const approaches = [{ x: first.x - dx, y: first.y - dy }, { x: last.x + dx, y: last.y + dy }].filter((p) => road(at(p.x, p.y)))
+    // Each end's approach: the straight road out from it along the bridge, up to four cells.
+    const out = (from: Pt, sx: number, sy: number) => {
+      const ramp: Array<Pt> = []
+      for (let i = 1; i <= 4; i++) { const p = { x: from.x + sx * i, y: from.y + sy * i }; if (!road(at(p.x, p.y)) || left.has(key(p.x, p.y))) break; ramp.push(p) }
+      return ramp
+    }
+    const approaches = [out(first, -dx, -dy), out(last, dx, dy)].filter((r) => r.length > 0)
     spans.push({ cells: run, along: alongX ? "x" : "y", approaches })
   }
   return spans

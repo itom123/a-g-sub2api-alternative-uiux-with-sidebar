@@ -30,14 +30,18 @@ export interface Hull {
   readonly beam: number
 }
 
-/** Whether a hull at a pose lies wholly on water: its outline (the bow narrowing) sampled every quarter cell. */
+/**
+ * Whether a hull at a pose lies wholly on water: its whole length and beam (taken square at both ends, so a
+ * hull checked one way round is checked the other way round too), sampled every quarter cell.
+ */
 export const afloat = (pose: { x: number; y: number; heading: number }, hull: Hull, wet: (x: number, y: number) => boolean) => {
   const ax = Math.cos(pose.heading), ay = Math.sin(pose.heading)
   const half = hull.length / 2, side = hull.beam / 2
-  for (let s = -half; s <= half + 1e-9; s += 0.25) {
-    // The bow's last fifth narrows to its stem.
-    const w = s > half * 0.6 ? side * Math.max(0.15, (half - s) / (half * 0.4)) : side
-    for (const o of [-w, 0, w]) {
+  // Evenly from end to end (and side to side), so the samples are the same whichever way the hull points.
+  const n = Math.max(2, Math.ceil((2 * half) / 0.25))
+  for (let k = 0; k <= n; k++) {
+    const s = -half + (2 * half * k) / n
+    for (const o of [-side, 0, side]) {
       const px = pose.x + ax * s - ay * o, py = pose.y + ay * s + ax * o
       if (!wet(Math.floor(px), Math.floor(py))) return false
     }

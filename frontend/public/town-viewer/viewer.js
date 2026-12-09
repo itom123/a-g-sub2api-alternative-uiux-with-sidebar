@@ -41701,123 +41701,121 @@ function vZ(e, t, n, r, i) {
 		for (let r of [-1, 1]) q(e, n === "x" ? t : t + r * .4, n === "x" ? i + r * .4 : i, n === "x" ? .5 : .03, n === "x" ? .03 : .5, 26, 2.3, s, null);
 	}
 	let l = [...t].sort((e, t) => n === "x" ? e.x - t.x : e.y - t.y), u = [l[0], l.at(-1)], d = (e, t) => n === "x" ? [e.x + .5 + t * .5, e.y + .5] : [e.x + .5, e.y + .5 + t * .5], f = [d(u[0], -1), d(u[1], 1)];
-	if (l.length >= 6) {
-		let e = Math.floor(l.length / 2);
-		f.push(d(l[e - 2], 0), d(l[e + 1], 0));
-	}
 	for (let [t, r] of f) q(e, t, r, n === "x" ? .12 : .34, n === "x" ? .34 : .12, -2.4, 24.8, c, null);
 	for (let t of i) {
-		Math.sign(n === "x" ? l[0].x - t.x : l[0].y - t.y);
-		let r = n === "x" ? t.x < l[0].x ? 1 : -1 : t.y < l[0].y ? 1 : -1, i = t.x, s = t.x + 1, c = t.y, u = t.y + 1, d = .42, f = (e) => 26 * e;
-		if (n === "x") {
-			let n = r > 0 ? i : s, c = r > 0 ? s : i, l = t.y + .5;
-			K(e, [
-				[
-					n,
-					l - d,
-					.2
-				],
-				[
-					c,
-					l - d,
-					f(1)
-				],
-				[
-					c,
-					l + d,
-					f(1)
-				],
-				[
-					n,
-					l + d,
-					.2
-				]
-			], a, [
-				0,
-				0,
-				1
-			]);
-			for (let t of [-1, 1]) K(e, [
-				[
-					n,
-					l + t * d,
+		let r = t.length;
+		t.forEach((t, i) => {
+			let s = 26 * (1 - i / r), c = 26 * (1 - (i + 1) / r), u = .42, d = n === "x" ? t.x < l[0].x : t.y < l[0].y;
+			if (n === "x") {
+				let n = d ? t.x + 1 : t.x, r = d ? t.x : t.x + 1, i = t.y + .5;
+				K(e, [
+					[
+						r,
+						i - u,
+						c + .2
+					],
+					[
+						n,
+						i - u,
+						s
+					],
+					[
+						n,
+						i + u,
+						s
+					],
+					[
+						r,
+						i + u,
+						c + .2
+					]
+				], a, [
+					0,
+					0,
+					1
+				]);
+				for (let t of [-1, 1]) K(e, [
+					[
+						r,
+						i + t * u,
+						0
+					],
+					[
+						n,
+						i + t * u,
+						0
+					],
+					[
+						n,
+						i + t * u,
+						s
+					],
+					[
+						r,
+						i + t * u,
+						c + .2
+					]
+				], o, [
+					0,
+					t,
 					0
-				],
-				[
-					c,
-					l + t * d,
+				]);
+			} else {
+				let n = d ? t.y + 1 : t.y, r = d ? t.y : t.y + 1, i = t.x + .5;
+				K(e, [
+					[
+						i - u,
+						r,
+						c + .2
+					],
+					[
+						i - u,
+						n,
+						s
+					],
+					[
+						i + u,
+						n,
+						s
+					],
+					[
+						i + u,
+						r,
+						c + .2
+					]
+				], a, [
+					0,
+					0,
+					1
+				]);
+				for (let t of [-1, 1]) K(e, [
+					[
+						i + t * u,
+						r,
+						0
+					],
+					[
+						i + t * u,
+						n,
+						0
+					],
+					[
+						i + t * u,
+						n,
+						s
+					],
+					[
+						i + t * u,
+						r,
+						c + .2
+					]
+				], o, [
+					t,
+					0,
 					0
-				],
-				[
-					c,
-					l + t * d,
-					f(1)
-				],
-				[
-					n,
-					l + t * d,
-					.2
-				]
-			], o, [
-				0,
-				t,
-				0
-			]);
-		} else {
-			let n = r > 0 ? c : u, i = r > 0 ? u : c, s = t.x + .5;
-			K(e, [
-				[
-					s - d,
-					n,
-					.2
-				],
-				[
-					s - d,
-					i,
-					f(1)
-				],
-				[
-					s + d,
-					i,
-					f(1)
-				],
-				[
-					s + d,
-					n,
-					.2
-				]
-			], a, [
-				0,
-				0,
-				1
-			]);
-			for (let t of [-1, 1]) K(e, [
-				[
-					s + t * d,
-					n,
-					0
-				],
-				[
-					s + t * d,
-					i,
-					0
-				],
-				[
-					s + t * d,
-					i,
-					f(1)
-				],
-				[
-					s + t * d,
-					n,
-					.2
-				]
-			], o, [
-				t,
-				0,
-				0
-			]);
-		}
+				]);
+			}
+		});
 	}
 }
 var yZ = (e, t) => {
@@ -41827,17 +41825,22 @@ var yZ = (e, t) => {
 		let e = r.has(n(o.x - 1, o.y)) || r.has(n(o.x + 1, o.y)) || !r.has(n(o.x, o.y - 1)) && !r.has(n(o.x, o.y + 1)) && (a(t(o.x - 1, o.y)) || a(t(o.x + 1, o.y))), s = [], [c, l] = e ? [1, 0] : [0, 1], u = o.x, d = o.y;
 		for (; r.has(n(u - c, d - l));) u -= c, d -= l;
 		for (; r.has(n(u, d));) s.push(r.get(n(u, d))), r.delete(n(u, d)), u += c, d += l;
-		let f = s[0], p = s.at(-1), m = [{
-			x: f.x - c,
-			y: f.y - l
-		}, {
-			x: p.x + c,
-			y: p.y + l
-		}].filter((e) => a(t(e.x, e.y)));
+		let f = s[0], p = s.at(-1), m = (e, i, o) => {
+			let s = [];
+			for (let c = 1; c <= 4; c++) {
+				let l = {
+					x: e.x + i * c,
+					y: e.y + o * c
+				};
+				if (!a(t(l.x, l.y)) || r.has(n(l.x, l.y))) break;
+				s.push(l);
+			}
+			return s;
+		}, h = [m(f, -c, -l), m(p, c, l)].filter((e) => e.length > 0);
 		i.push({
 			cells: s,
 			along: e ? "x" : "y",
-			approaches: m
+			approaches: h
 		});
 	}
 	return i;
@@ -42201,16 +42204,16 @@ function EZ(e) {
 }
 // src/manoeuvre.ts
 var DZ = (e, t, n) => {
-	let r = Math.cos(e.heading), i = Math.sin(e.heading), a = t.length / 2, o = t.beam / 2;
-	for (let t = -a; t <= a + 1e-9; t += .25) {
-		let s = t > a * .6 ? o * Math.max(.15, (a - t) / (a * .4)) : o;
-		for (let a of [
-			-s,
+	let r = Math.cos(e.heading), i = Math.sin(e.heading), a = t.length / 2, o = t.beam / 2, s = Math.max(2, Math.ceil(2 * a / .25));
+	for (let t = 0; t <= s; t++) {
+		let c = -a + 2 * a * t / s;
+		for (let t of [
+			-o,
 			0,
-			s
+			o
 		]) {
-			let o = e.x + r * t - i * a, s = e.y + i * t + r * a;
-			if (!n(Math.floor(o), Math.floor(s))) return !1;
+			let a = e.x + r * c - i * t, o = e.y + i * c + r * t;
+			if (!n(Math.floor(a), Math.floor(o))) return !1;
 		}
 	}
 	return !0;
@@ -44331,13 +44334,13 @@ var yQ = 6e5, bQ = (e, t) => {
 	for (let t of yZ(a, e.layout.at)) {
 		for (let e of t.cells) o.set(`${e.x},${e.y}`, () => 26);
 		let e = t.cells[0];
-		for (let n of t.approaches) {
-			let r = t.along === "x" ? n.x < e.x : n.y < e.y;
-			o.set(`${n.x},${n.y}`, (e, i) => {
-				let a = t.along === "x" ? e - n.x : i - n.y;
-				return 26 * Math.max(0, Math.min(1, r ? a : 1 - a));
+		for (let n of t.approaches) n.forEach((r, i) => {
+			let a = n.length, s = t.along === "x" ? r.x < e.x : r.y < e.y;
+			o.set(`${r.x},${r.y}`, (e, n) => {
+				let o = t.along === "x" ? e - r.x : n - r.y, c = s ? o : 1 - o;
+				return 26 * Math.max(0, Math.min(1, (a - i - 1 + c) / a));
 			});
-		}
+		});
 	}
 	AH.cells = new Set(a.filter((t) => e.layout.core(t.x, t.y)).map((e) => e.y * 64 + e.x)), AH.deck = (e, t) => o.get(`${Math.floor(e)},${Math.floor(t)}`)?.(e, t) ?? 0;
 }, a$ = (e) => {

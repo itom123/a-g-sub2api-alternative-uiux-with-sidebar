@@ -34,4 +34,22 @@ describe('TownLand', () => {
     expect(w.find('[data-testid="town-livelihood"]').exists()).toBe(false)
     expect(w.text()).toContain('Not yet placed on the county map')
   })
+  it('shows the land drawn into the town, its quay and airfield, and its shipments with a watch control', async () => {
+    const land: Land = { ...river, plan: { kind: 'riverPlain', blocked: 0.2, cells: { land: 2206, river: 228, lake: 145, field: 743 }, river: { width: 5, navigable: true }, coast: false, bridges: 2,
+      water: { kind: 'wharf', on: 'river', berths: 1, quay: 8, outer: false, narrowest: 5, vessel: 3.8 }, air: { kind: 'airstrip', length: 28, outer: false } } }
+    const journeys = [{ id: 't1:1', mode: 'barge' as const, out: false, departsAt: '2026-12-09T01:00:00Z', arrivesAt: '2026-12-09T05:30:00Z', bearing: 3.14 }]
+    const w = mount(TownLand, { props: { land, journeys }, global: { plugins: [i18n('zh')] } })
+    expect(w.get('[data-testid="town-land-blocked"]').text()).toContain('20%')
+    expect(w.get('[data-testid="town-land-river"]').text()).toBe('河宽约 50 米，可通驳船；桥 2 座')
+    expect(w.get('[data-testid="town-land-cells"]').text()).toContain('河道 10%')
+    expect(w.get('[data-testid="town-land-water"]').text()).toBe('码头（内河）· 岸线 8 格 · 泊位 1 个 · 可泊 35 米船')
+    expect(w.get('[data-testid="town-land-air"]').text()).toBe('简易机场 · 跑道约 275 米')
+    expect(w.get('[data-testid="town-journeys"]').text()).toContain('驳船 · 邻镇运来')
+    await w.get('[data-testid="town-journey-watch-t1:1"]').trigger('click')
+    expect(w.emitted('replay')).toEqual([['t1:1', 'arrival']])
+    const none = mount(TownLand, { props: { land: { ...desert, plan: { kind: 'desert', blocked: 0.46, coast: false, bridges: 0, waterWhy: 'noWater', airWhy: 'room' } } }, global: { plugins: [i18n('en')] } })
+    expect(none.get('[data-testid="town-land-water"]').text()).toBe('No navigable water nearby: goods go by road.')
+    expect(none.get('[data-testid="town-land-air"]').text()).toBe('No free stretch of level ground for a runway.')
+    expect(none.find('[data-testid="town-journeys"]').exists()).toBe(false)
+  })
 })

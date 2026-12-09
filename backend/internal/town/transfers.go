@@ -382,7 +382,7 @@ func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]Jou
 	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,j.route,j.departed_at,j.arrives_at
 		FROM town_transfer_journeys j JOIN town_transfers t ON t.id=j.transfer_id
 		WHERE (j.user_id=$1 OR (j.user_id<>$1 AND (t.from_user=$1 OR t.to_user=$1)))
-		  AND j.arrives_at>$2 - INTERVAL '1 hour' AND j.departed_at>$2 - INTERVAL '1 day'
+		  AND j.arrives_at>$2::timestamptz - INTERVAL '1 hour' AND j.departed_at>$2::timestamptz - INTERVAL '1 day'
 		  AND j.route->>'mode' IN ('barge','ship','air')
 		ORDER BY j.departed_at,j.transfer_id,j.user_id LIMIT 24`, userID, now)
 	if err != nil {
@@ -410,6 +410,50 @@ func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]Jou
 			dx, dy = -dx, -dy
 		}
 		out = append(out, JourneyView{ID: fmt.Sprintf("%s:%d", id, recipient), Mode: route.Mode, Out: !incoming, DepartsAt: departed, ArrivesAt: arrives, Bearing: math.Round(math.Atan2(dy, dx)*1000) / 1000})
+	}
+	return out, rows.Err()
+}
+
+// AtlasJourneyView is one of a customer's shipments on the atlas: its way, out or in, its times, and the cells
+// it crosses (a straight line for a flight), so the map can draw it and the craft on it now.
+type AtlasJourneyView struct {
+	ID        string    `json:"id"`
+	Mode      string    `json:"mode"`
+	Out       bool      `json:"out"`
+	DepartsAt time.Time `json:"departsAt"`
+	ArrivesAt time.Time `json:"arrivesAt"`
+	Cells     AtlasPath `json:"cells"`
+}
+
+// AtlasJourneys are a customer's shipments still under way (or arrived within the hour), every way, for the map.
+func (s Store) AtlasJourneys(ctx context.Context, userID int64, now time.Time) ([]AtlasJourneyView, error) {
+	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,j.route,j.departed_at,j.arrives_at
+		FROM town_transfer_journeys j JOIN town_transfers t ON t.id=j.transfer_id
+		WHERE (j.user_id=$1 OR (j.user_id<>$1 AND (t.from_user=$1 OR t.to_user=$1)))
+		  AND j.arrives_at>$2::timestamptz - INTERVAL '1 hour' AND j.departed_at>$2::timestamptz - INTERVAL '2 days'
+		ORDER BY j.departed_at,j.transfer_id,j.user_id LIMIT 24`, userID, now)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []AtlasJourneyView{}
+	for rows.Next() {
+		var id string
+		var recipient int64
+		var raw []byte
+		var departed, arrives time.Time
+		if err := rows.Scan(&id, &recipient, &raw, &departed, &arrives); err != nil {
+			return nil, err
+		}
+		var route AtlasRoute
+		if json.Unmarshal(raw, &route) != nil || len(route.Cells) == 0 {
+			continue
+		}
+		mode := route.Mode
+		if mode == "" {
+			mode = "cart"
+		}
+		out = append(out, AtlasJourneyView{ID: fmt.Sprintf("%s:%d", id, recipient), Mode: mode, Out: recipient != userID, DepartsAt: departed, ArrivesAt: arrives, Cells: route.Cells})
 	}
 	return out, rows.Err()
 }
