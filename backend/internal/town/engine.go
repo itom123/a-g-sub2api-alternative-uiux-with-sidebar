@@ -57,6 +57,8 @@ type AdvanceInput struct {
 	Area          *[2]int `json:"area,omitempty"`
 	WeatherFrom   *int64  `json:"weatherFrom,omitempty"`
 	RepairMinutes float64 `json:"repairMinutes"`
+	// Geography is what lies around the town in the world (ag-town-19 on); nil draws a land from the seed.
+	Geography *GeographyFacts `json:"geography,omitempty"`
 }
 
 // Summary is the part of the engine's summary the service reads; the rest is kept as sent.
@@ -84,6 +86,70 @@ type Summary struct {
 	Quota *QuotaView `json:"quota,omitempty"`
 	// Metro is the households the town keeps, core and districts (片区), from engine ag-town-18 on.
 	Metro *MetroView `json:"metro,omitempty"`
+	// Geography is the land the town stands on and what it does to the town, from engine ag-town-19 on.
+	Geography *GeographySummary `json:"geography,omitempty"`
+	// Livelihood is how the town lives: shares of its lived-in homes fed, fully supplied and sick (ag-town-19 on).
+	Livelihood *Livelihood `json:"livelihood,omitempty"`
+	// Land is the land drawn into the town (its land plan) in brief: what blocks building, its river, bridges and
+	// terminals for water and air (ag-town-19 on, town/src/landplan.ts).
+	Land *LandPlanSummary `json:"land,omitempty"`
+}
+
+// LandWaterTerminal is a town's quay: a landing, wharf or port on a river or the sea, the berths it has, and
+// the vessel it takes (its length, in cells).
+type LandWaterTerminal struct {
+	Kind      string  `json:"kind"`
+	On        string  `json:"on"`
+	Berths    int     `json:"berths"`
+	Quay      int     `json:"quay"`
+	Outer     bool    `json:"outer"`
+	Narrowest float64 `json:"narrowest"`
+	Vessel    float64 `json:"vessel"`
+}
+
+// LandAirTerminal is a town's airstrip (in or by its core) or airfield (past it), and its runway's length in cells.
+type LandAirTerminal struct {
+	Kind   string `json:"kind"`
+	Length int    `json:"length"`
+	Outer  bool   `json:"outer"`
+}
+
+// LandPlanSummary is the engine's land plan in brief.
+type LandPlanSummary struct {
+	Kind    string         `json:"kind"`
+	Blocked float64        `json:"blocked"`
+	Cells   map[string]int `json:"cells,omitempty"`
+	River   *struct {
+		Width     int  `json:"width"`
+		Navigable bool `json:"navigable"`
+	} `json:"river,omitempty"`
+	Coast    bool               `json:"coast"`
+	Bridges  int                `json:"bridges"`
+	Water    *LandWaterTerminal `json:"water,omitempty"`
+	Air      *LandAirTerminal   `json:"air,omitempty"`
+	WaterWhy string             `json:"waterWhy,omitempty"`
+	AirWhy   string             `json:"airWhy,omitempty"`
+}
+
+// Livelihood is how a town lives, from the engine's last settlement.
+type Livelihood struct {
+	Homes    int     `json:"homes"`
+	Fed      float64 `json:"fed"`
+	Provided float64 `json:"provided"`
+	Sick     float64 `json:"sick"`
+}
+
+// GeographySummary is the engine's reading of a town's land (`town/src/geography.ts`).
+type GeographySummary struct {
+	Kind      string         `json:"kind"`
+	Facts     GeographyFacts `json:"facts"`
+	Fertility float64        `json:"fertility"`
+	Water     float64        `json:"water"`
+	Timber    float64        `json:"timber"`
+	Stone     float64        `json:"stone"`
+	Fish      float64        `json:"fish"`
+	Harshness float64        `json:"harshness"`
+	Drawn     bool           `json:"drawn"`
 }
 
 // MetroView is the town's households, core and districts, as the engine reports them (`town/src/metro.ts`).

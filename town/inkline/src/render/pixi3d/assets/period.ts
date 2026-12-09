@@ -103,6 +103,13 @@ export const applyMaterials = () => {
 /** What AG's viewer knows of the town: a city (its seat is the 市委, not the 镇委). */
 export const townHints: { city: boolean; development: number; waterworks: number; power: number; industry: number; commitment: number } = { city: false, development: 0, waterworks: 0, power: 0, industry: 0, commitment: 0 }
 
+/**
+ * AG change: the town's bridges (set by AG's viewer from the land plan): the cells of water a bridge spans, drawn as
+ * water under its raised deck (the engine keeps them road), and the deck's height under a walker anywhere (on a
+ * span, its full height; on an approach, rising to it; elsewhere nothing), in height units.
+ */
+export const bridgeHints: { cells: ReadonlySet<number>; deck: (x: number, y: number) => number } = { cells: new Set(), deck: () => 0 }
+
 /** Whether the town is frosted: by the real day's weather when AG's viewer knows it, else the game's own season. */
 export const seasonHint: { frost: boolean | null; month: number } = { frost: null, month: 6 }
 

@@ -2261,6 +2261,17 @@ html.dark {
 /* Nothing inside the ledger may widen its single track past the card. */
 :root body .ag-town-ledger > *:not(#ag), :root body .ag-town-ledger-block > *:not(#ag) { min-width: 0; }
 :root body .ag-town-ledger-grid:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: var(--ag-g-12) var(--ag-g-24); margin: 0; }
+/* 土地与民生: the land's five yields in a compact two-column grid of labelled meters, never wider than its card. */
+:root body .ag-town-land > *:not(#ag) { min-width: 0; }
+:root body .ag-town-land-yields:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8.5rem, 100%), 1fr)); gap: var(--ag-g-7) var(--ag-g-15); margin: 0; }
+:root body .ag-town-land-yields > div:not(#ag) { display: grid; gap: var(--ag-g-4); min-width: 0; }
+:root body .ag-town-land-yields dt:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-town-land-yields dd:not(#ag) { margin: 0; }
+:root body .ag-town-land-sub:not(#ag) { margin-top: var(--ag-g-7); }
+:root body .ag-town-journeys:not(#ag) { display: grid; gap: var(--ag-g-5); margin: 0; padding: 0; list-style: none; }
+:root body .ag-town-journeys > li:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-4) var(--ag-g-7); min-width: 0; }
+:root body .ag-town-journeys > li > span:not(#ag) { min-width: 0; overflow-wrap: anywhere; }
+:root body .ag-town-land [data-tone='warn'].ag-town-line:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .ag-town-ledger-grid > div:not(#ag) { display: grid; gap: var(--ag-g-4); align-content: start; min-width: 0; }
 :root body .ag-town-ledger-grid dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 :root body .ag-town-ledger-block:not(#ag) { display: grid; gap: var(--ag-g-7); }

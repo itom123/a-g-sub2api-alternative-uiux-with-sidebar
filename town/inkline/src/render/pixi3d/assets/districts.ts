@@ -69,15 +69,32 @@ function plot(d: Drawing, x0: number, y0: number, x1: number, y1: number) {
     d.line([[ax, ay, -0.2], [bx, by, -0.2]], 1, palette.kerbLine)
 }
 
-/** Lots across a rectangle: `w` × `h` cells each, `gap` cells between, inset by `edge`. */
+/**
+ * AG: how much of the quarter is built yet (its households against what it holds when full), and the point it
+ * grows from (the town's side): a new quarter is a row or two along its approach, the rest still open ground.
+ */
+let growth = { fill: 1, toward: [0, 0] as readonly [number, number] }
+/** The lots built so far, for the quarter's paving. */
+let built: Array<{ u: number; v: number; w: number; h: number }> = []
+
+/** Lots across a rectangle: `w` × `h` cells each, `gap` cells between, inset by `edge`; only as many as are built yet, nearest the town first. */
 function lots(x0: number, y0: number, x1: number, y1: number, w: number, h: number, gap: number, edge = 0.8) {
   const out: Array<{ u: number; v: number }> = []
   const across = Math.max(1, Math.floor((x1 - x0 - 2 * edge + gap) / (w + gap)))
   const down = Math.max(1, Math.floor((y1 - y0 - 2 * edge + gap) / (h + gap)))
   const sx = (x1 - x0 - across * w - (across - 1) * gap) / 2, sy = (y1 - y0 - down * h - (down - 1) * gap) / 2
   for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) out.push({ u: x0 + sx + i * (w + gap) + w / 2, v: y0 + sy + j * (h + gap) + h / 2 })
-  return out
+  const [tx, ty] = growth.toward
+  const keep = Math.max(1, Math.ceil(out.length * growth.fill - 1e-9))
+  const kept = [...out].sort((a, b) => Math.hypot(a.u - tx, a.v - ty) - Math.hypot(b.u - tx, b.v - ty) || a.v - b.v || a.u - b.u).slice(0, keep)
+  for (const l of kept) built.push({ u: l.u, v: l.v, w, h })
+  return kept
 }
+
+/** What a quarter of a kind holds when full (`town/src/metro.ts`): a quarter fills its lots as its households come. */
+const fullOf = (kind: string, storeys: number) =>
+  kind === "blocks" ? 60 : kind === "dormitory" ? 100 : kind === "towers" ? (storeys > 25 ? 400 : 160) : kind === "superblock" ? 260
+    : kind === "megablock" ? 650 : kind === "arcology" ? (storeys > 250 ? 1600 : 1000) : 0
 
 /** 苏式 blocks (level 4): four- and five-storey slabs in rows, cream and grey brick under tiled roofs. */
 function sovietBlocks(d: Drawing, r: Rect, storeys: number, seed: number) {
@@ -249,7 +266,7 @@ function railYard(d: Drawing, r: Rect) {
   roof(d, u, v, a, b, 40, 16, long ? "u" : "v", mat.plain(palette.tileShade), 0.04)
 }
 
-type Rect = { x0: number; y0: number; x1: number; y1: number }
+export type Rect = { x0: number; y0: number; x1: number; y1: number }
 
 /** Short bridges from the island to the first ring, and between rings, at the middle of each side. */
 function bridges(d: Drawing, rings: number) {
@@ -267,13 +284,20 @@ function bridges(d: Drawing, rings: number) {
 }
 
 /** Every district of a town, with the bridges between its rings: one model. */
-export function districtsAsset(list: ReadonlyArray<DistrictPlace>, seed: number): InkAsset {
+export function districtsAsset(list: ReadonlyArray<DistrictPlace>, seed: number, rects?: ReadonlyArray<Rect | null>, toward?: readonly [number, number]): InkAsset {
   const d = new Drawing("districts", "Districts", "")
   let rings = 0
   for (const [i, q] of list.entries()) {
-    const r = slotRect(q.ring, q.slot)
+    // AG: on land, a quarter stands where the land plan has room for it (`viewer.ts`); the streets and bridges
+    // between quarters are the land layer's.
+    const r = rects ? rects[i] : slotRect(q.ring, q.slot)
+    if (!r) continue
     rings = Math.max(rings, q.ring)
-    plot(d, r.x0, r.y0, r.x1, r.y1)
+    // As many of its lots as its households fill, along the side nearest the town; works, halls and yards whole.
+    const full = fullOf(q.kind, q.storeys)
+    growth = { fill: full > 0 ? Math.max(0.05, Math.min(1, q.households / full)) : 1, toward: toward ?? [GRID / 2, GRID / 2] }
+    built = []
+    const at = d.asset.faces.length
     const inner = { x0: r.x0 + 0.6, y0: r.y0 + 0.6, x1: r.x1 - 0.6, y1: r.y1 - 0.6 }
     const s = (seed >>> 0) + i * 7919
     switch (q.kind) {
@@ -288,7 +312,18 @@ export function districtsAsset(list: ReadonlyArray<DistrictPlace>, seed: number)
       case "rail": railYard(d, inner); break
       default: towers(d, inner, q.storeys, s)
     }
+    // The ground: paved where it is built (the whole plot for works, halls and yards), lawn and courtyards on the rest.
+    const faces = d.asset.faces.splice(at)
+    if (full > 0 && growth.fill < 1 && built.length) {
+      const bx0 = Math.max(r.x0, Math.min(...built.map((b) => b.u - b.w / 2)) - 0.8), bx1 = Math.min(r.x1, Math.max(...built.map((b) => b.u + b.w / 2)) + 0.8)
+      const by0 = Math.max(r.y0, Math.min(...built.map((b) => b.v - b.h / 2)) - 0.8), by1 = Math.min(r.y1, Math.max(...built.map((b) => b.v + b.h / 2)) + 0.8)
+      plot(d, bx0, by0, bx1, by1)
+      const lawn = { color: mixTone(palette.land, 1.04), pattern: PATTERN.grass }
+      for (const [x0, y0, x1, y1] of [[r.x0, r.y0, r.x1, by0], [r.x0, by1, r.x1, r.y1], [r.x0, by0, bx0, by1], [bx1, by0, r.x1, by1]] as const)
+        if (x1 - x0 > 0.05 && y1 - y0 > 0.05) face(d, [[x0, y0, -0.25], [x1, y0, -0.25], [x1, y1, -0.25], [x0, y1, -0.25]], lawn, [0, 0, 1])
+    } else plot(d, r.x0, r.y0, r.x1, r.y1)
+    d.asset.faces.push(...faces)
   }
-  if (rings > 0) bridges(d, rings)
+  if (rings > 0 && !rects) bridges(d, rings)
   return d.asset
 }

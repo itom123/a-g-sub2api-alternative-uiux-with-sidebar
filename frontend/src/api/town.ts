@@ -7,6 +7,53 @@ import { apiClient } from './client'
 
 /** A label in both languages the site speaks, as the town engine names it. */
 /**
+ * The land a town stands on (engine ag-town-19 on): its kind, five yields around 1, how harsh it is (0 to 1),
+ * what lies by it, whether it was drawn from the seed, and how the town lives on it.
+ */
+export interface TownLand {
+  kind: 'riverPlain' | 'farmland' | 'plain' | 'hills' | 'mountain' | 'forest' | 'desert' | 'marsh' | 'coast'
+  fertility: number
+  water: number
+  timber: number
+  stone: number
+  fish: number
+  harshness: number
+  river: boolean
+  coast: boolean
+  lake: boolean
+  drawn: boolean
+  livelihood?: { homes: number; fed: number; provided: number; sick: number }
+  /** The land drawn into the town: what blocks building, its river and bridges, its quay and airfield (absent before the land plan). */
+  plan?: TownLandPlan
+}
+
+/** The engine's land plan in brief (`town/src/landplan.ts`): cells of each kind, and the town's terminals for water and air. */
+export interface TownLandPlan {
+  kind: TownLand['kind']
+  /** Share of the town's land nothing can be built on. */
+  blocked: number
+  cells?: Partial<Record<'land' | 'river' | 'bridge' | 'lake' | 'pool' | 'canal' | 'sea' | 'ridge' | 'dune' | 'reed' | 'beach' | 'airstrip' | 'terrace' | 'wood' | 'field', number>>
+  river?: { width: number; navigable: boolean }
+  coast: boolean
+  bridges: number
+  /** 渡口 a landing, 码头 a wharf, 港区 a port; its vessel's length in cells. */
+  water?: { kind: 'jetty' | 'wharf' | 'port'; on: 'river' | 'sea'; berths: number; quay: number; outer: boolean; narrowest: number; vessel: number }
+  air?: { kind: 'airstrip' | 'airfield'; length: number; outer: boolean }
+  waterWhy?: 'noWater' | 'notNavigable' | 'noRoom'
+  airWhy?: 'tier' | 'land' | 'room'
+}
+
+/** One of the town's shipments by water or air under way or due: the stage plays it, the page lists it. */
+export interface TownJourney {
+  id: string
+  mode: 'barge' | 'ship' | 'air'
+  out: boolean
+  departsAt: string
+  arrivesAt: string
+  bearing: number
+}
+
+/**
  * Households kept, core (城区, the island) and districts (片区, the rings around it), from engine ag-town-18 on:
  * each district's kind, households, height and place in the rings.
  */
@@ -105,6 +152,9 @@ export interface TownProsperity {
 }
 export interface Town {
   prosperity?: TownProsperity
+  land?: TownLand
+  /** Shipments by water and air under way or due (the 水陆空 release on). */
+  journeys?: TownJourney[]
   growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number; commitment?: number; upgradesPending?: boolean; quota?: TownQuota; earnedHouseholds?: number; metro?: TownMetro }
   enabled: boolean
   /** The town has been founded and has a save to show. */
@@ -278,7 +328,7 @@ export interface TownDealings {
   aidDays: [number, number]
   neighbours: TownDealingNeighbour[]
   offers: TownOffer[]
-  inTransit?: Array<{ good: string; amount: number; state: 'arriving' | 'storage' | 'travelling'; arrivesAt?: string }>
+  inTransit?: Array<{ good: string; amount: number; state: 'arriving' | 'storage' | 'travelling'; arrivesAt?: string; mode?: 'cart' | 'barge' | 'ship' | 'air' }>
 }
 
 // Retain an intent's key after an uncertain network response. A retry then receives the durable

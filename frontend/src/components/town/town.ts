@@ -592,7 +592,21 @@ export interface TownViewer {
   policy?(): TownPolicyLine
   /** Picks a building or home by id, or lets go (null). */
   select?(id: number | null): void
+  /** The town's shipments by water and air, played at their real times (viewers before the 水陆空 release lack it). */
+  setJourneys?(journeys: ReadonlyArray<TownViewerJourney>): void
+  /** Plays a shipment's departure or arrival from a few seconds from now; false when the town has no craft for it. */
+  replayJourney?(id: string, part: 'departure' | 'arrival'): boolean
   destroy(): void
+}
+
+/** A shipment as the stage plays it: its way, out or in, its times (ms since the epoch) and the other town's bearing (radians on the grid). */
+export interface TownViewerJourney {
+  id: string
+  mode: 'water' | 'air'
+  out: boolean
+  departsAt: number
+  arrivesAt: number
+  bearing: number
 }
 
 export interface TownViewerOptions {
@@ -610,6 +624,8 @@ export interface TownViewerOptions {
   onCamera?: (camera: TownCamera) => void
   /** A tap read a building or home (null: let go); read again every couple of seconds while the town runs. */
   onInspect?: (inspection: TownInspection | null) => void
+  /** The town's shipments by water and air. */
+  journeys?: ReadonlyArray<TownViewerJourney>
 }
 
 interface ViewerModule {

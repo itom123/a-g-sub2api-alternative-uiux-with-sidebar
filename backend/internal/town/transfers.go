@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
@@ -339,10 +340,11 @@ func systemRequestKey(kind string, from, to int64, now time.Time) string {
 func (s Store) IncomingShipments(ctx context.Context, userID int64, now time.Time) ([]ShipmentView, error) {
 	rows, err := s.read().QueryContext(ctx, `SELECT d.good,SUM(d.amount-d.delivered),
 		CASE WHEN j.arrives_at>$2 THEN 'travelling' WHEN d.next_attempt_at>$2 THEN 'storage' ELSE 'arriving' END,
-		CASE WHEN j.arrives_at>$2 THEN j.arrives_at END
+		CASE WHEN j.arrives_at>$2 THEN j.arrives_at END,
+		COALESCE(j.route->>'mode','')
 		FROM town_transfer_deliveries d LEFT JOIN town_transfer_journeys j ON j.transfer_id=d.transfer_id AND j.user_id=d.user_id
 		WHERE d.user_id=$1 AND d.delivered<d.amount
-		GROUP BY d.good,3,4 ORDER BY d.good,3,4`, userID, now)
+		GROUP BY d.good,3,4,5 ORDER BY d.good,3,4,5`, userID, now)
 	if err != nil {
 		return nil, err
 	}
@@ -351,13 +353,63 @@ func (s Store) IncomingShipments(ctx context.Context, userID int64, now time.Tim
 	for rows.Next() {
 		var x ShipmentView
 		var arrival sql.NullTime
-		if err := rows.Scan(&x.Good, &x.Amount, &x.State, &arrival); err != nil {
+		if err := rows.Scan(&x.Good, &x.Amount, &x.State, &arrival, &x.Mode); err != nil {
 			return nil, err
 		}
 		if arrival.Valid {
 			x.ArrivesAt = &arrival.Time
 		}
 		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+// JourneyView is one of a town's shipments by water or air under way or due, as the viewer plays it: its way,
+// whether it leaves this town or comes to it, its times, and the other town's bearing on the grid (radians).
+type JourneyView struct {
+	ID        string    `json:"id"`
+	Mode      string    `json:"mode"`
+	Out       bool      `json:"out"`
+	DepartsAt time.Time `json:"departsAt"`
+	ArrivesAt time.Time `json:"arrivesAt"`
+	Bearing   float64   `json:"bearing"`
+}
+
+// Journeys are a town's shipments by water or air that left in the last day or are still to arrive: those it
+// sends and those coming to it. Road journeys are left to the walkers; only the way and the bearing leave the
+// server, never the other town's owner or place.
+func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]JourneyView, error) {
+	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,j.route,j.departed_at,j.arrives_at
+		FROM town_transfer_journeys j JOIN town_transfers t ON t.id=j.transfer_id
+		WHERE (j.user_id=$1 OR (j.user_id<>$1 AND (t.from_user=$1 OR t.to_user=$1)))
+		  AND j.arrives_at>$2 - INTERVAL '1 hour' AND j.departed_at>$2 - INTERVAL '1 day'
+		  AND j.route->>'mode' IN ('barge','ship','air')
+		ORDER BY j.departed_at,j.transfer_id,j.user_id LIMIT 24`, userID, now)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	out := []JourneyView{}
+	for rows.Next() {
+		var id string
+		var recipient int64
+		var raw []byte
+		var departed, arrives time.Time
+		if err := rows.Scan(&id, &recipient, &raw, &departed, &arrives); err != nil {
+			return nil, err
+		}
+		var route AtlasRoute
+		if json.Unmarshal(raw, &route) != nil || len(route.Cells) == 0 {
+			continue
+		}
+		start, end := route.Cells[0], route.Cells[len(route.Cells)-1]
+		incoming := recipient == userID
+		// Towards the other town: the sender for a shipment coming in, the recipient for one going out.
+		dx, dy := float64(end[0]-start[0]), float64(end[1]-start[1])
+		if incoming {
+			dx, dy = -dx, -dy
+		}
+		out = append(out, JourneyView{ID: fmt.Sprintf("%s:%d", id, recipient), Mode: route.Mode, Out: !incoming, DepartsAt: departed, ArrivesAt: arrives, Bearing: math.Round(math.Atan2(dy, dx)*1000) / 1000})
 	}
 	return out, rows.Err()
 }

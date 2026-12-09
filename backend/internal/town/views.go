@@ -38,6 +38,11 @@ type TownView struct {
 	// Neighbours are the town's nearest towns on the region map and how it gets on with each.
 	Neighbours []NeighbourView `json:"neighbours"`
 	Growth     *GrowthView     `json:"growth,omitempty"`
+	// Land is the land the town stands on: its kind and what it does to the town (ag-town-19 on).
+	Land *LandView `json:"land,omitempty"`
+	// Journeys are the town's shipments by water and air under way or due (atlas_network.go), for the viewer to
+	// play at their real times: leaving or arriving on the other town's bearing.
+	Journeys   []JourneyView   `json:"journeys,omitempty"`
 	Prosperity *ProsperityView `json:"prosperity,omitempty"`
 }
 
@@ -193,6 +198,10 @@ func (s *Service) townView(ctx context.Context, userID int64, create bool) (Town
 	view.Points = round2(st.up.Points)
 	view.PointsToday = round2(st.up.Today)
 	view.Growth = growthView(s.ladder, st.up.Points, t.Summary, st.activity.Commitment)
+	view.Land = landView(t.Summary)
+	if journeys, err := s.store.Journeys(ctx, userID, s.now()); err == nil {
+		view.Journeys = journeys
+	}
 	view.Prosperity = s.ladder.prosperity(st.activity, st.up, t.Summary, t.CaughtUp && t.EngineVersion == s.ladder.EngineVersion)
 	view.Condition = st.up.Condition
 	if !view.Ready {
@@ -468,4 +477,36 @@ func (s *Service) State(ctx context.Context, userID int64) (StateView, error) {
 		view.Condition = "founding"
 	}
 	return view, nil
+}
+
+// LandView is the land a town stands on, as the engine read it: its kind (riverPlain, farmland, plain,
+// hills, mountain, forest, desert, marsh, coast), five multipliers around 1, how harsh it is (0 to 1),
+// and whether it was drawn from the seed (no place in the world yet).
+type LandView struct {
+	Kind      string  `json:"kind"`
+	Fertility float64 `json:"fertility"`
+	Water     float64 `json:"water"`
+	Timber    float64 `json:"timber"`
+	Stone     float64 `json:"stone"`
+	Fish      float64 `json:"fish"`
+	Harshness float64 `json:"harshness"`
+	River     bool    `json:"river"`
+	Coast     bool    `json:"coast"`
+	Lake      bool    `json:"lake"`
+	Drawn     bool    `json:"drawn"`
+	// Livelihood is how the town lives on this land (absent before ag-town-19).
+	Livelihood *Livelihood `json:"livelihood,omitempty"`
+	// Plan is the land drawn into the town: its river, bridges, terminals and what blocks building (absent before
+	// the land plan).
+	Plan *LandPlanSummary `json:"plan,omitempty"`
+}
+
+func landView(raw json.RawMessage) *LandView {
+	var summary Summary
+	if json.Unmarshal(raw, &summary) != nil || summary.Geography == nil {
+		return nil
+	}
+	g := summary.Geography
+	return &LandView{Kind: g.Kind, Fertility: g.Fertility, Water: g.Water, Timber: g.Timber, Stone: g.Stone, Fish: g.Fish,
+		Harshness: g.Harshness, River: g.Facts.River, Coast: g.Facts.Coast, Lake: g.Facts.Lake, Drawn: g.Drawn, Livelihood: summary.Livelihood, Plan: summary.Land}
 }

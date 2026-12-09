@@ -286,9 +286,11 @@ test("a town hall at its last level is never wished a third raising (cities save
   const { nextUpgrade, kinds } = await import("../inkline/src/game/content/index.ts")
   assert.ok(nextUpgrade(kinds.townhall, 1), "a guildhall can still become a city hall")
   assert.equal(nextUpgrade(kinds.townhall, 2), undefined, "nothing past the city hall")
-  // A city: grown to its tier and saved without an unencodable third raising.
-  let out = advance({ seed: 777001, save: null, points: 17_000, growthMinutes: 0 })
-  for (let i = 0; i < 60 && !out.done; i++) out = advance({ seed: 777001, save: out.save, points: 17_000, growthMinutes: out.growthMinutes })
+  // A city: grown to its tier and saved without an unencodable third raising. On a level plain, so the land
+  // itself (a desert's dunes and fires, `landplan.ts`) does not hold its growth back from finishing.
+  const plain = { version: 1 as const, shares: { plain: 0.6, farmland: 0.3, forest: 0.1 }, river: false, coast: false, lake: false, elevation: 0.3, relief: 0.03 }
+  let out = advance({ seed: 777001, save: null, points: 17_000, growthMinutes: 0, geography: plain })
+  for (let i = 0; i < 60 && !out.done; i++) out = advance({ seed: 777001, save: out.save, points: 17_000, growthMinutes: out.growthMinutes, geography: plain })
   assert.ok(out.done)
   assert.equal(out.tier, 3)
   assert.equal(out.summary.rank, 3)

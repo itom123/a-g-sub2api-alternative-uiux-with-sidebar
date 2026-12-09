@@ -478,6 +478,14 @@ type AtlasRoute struct {
 	Distance float64   `json:"distance"`
 	Weather  string    `json:"weather"`
 	Model    string    `json:"model"`
+	// From ag-network-1 (atlas_network.go): the way (cart, barge, ship or air), its legs, the freight in the
+	// sender's coins, a trip's load and the trips it took, and what the sender's treasury paid.
+	Mode    string     `json:"mode,omitempty"`
+	Legs    []AtlasLeg `json:"legs,omitempty"`
+	Freight int        `json:"freight,omitempty"`
+	Load    int        `json:"load,omitempty"`
+	Trips   int        `json:"trips,omitempty"`
+	Paid    int        `json:"paid,omitempty"`
 }
 
 type atlasQueueItem struct {

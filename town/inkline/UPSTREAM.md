@@ -59,6 +59,18 @@ Changes inside this folder (each marked `AG change:` in the code):
   town's core: 苏式 blocks, 筒子楼, towers, superblocks, megablocks, arcologies, works, civic halls, rail yards
   and bridges, placed from AG's `../src/metro.ts`); `pixel-style.ts` gains a `windows` surface (a storey grid
   of windows, so a tall wall stays one face).
+- `src/render/pixi3d/assets/terrain.ts` (new, AG artwork): the land drawn flat into the town from AG's land plan
+  (`../src/landplan.ts`): ground bands, hachures, contours and relief shading on slopes, ripples, furrows,
+  reeds, surf, revetments, raised bridge spans with clear channels and approach ramps, quays with sheds and
+  cranes, a breakwater and its light, an airstrip or airfield with apron, hangar, tower and windsock.
+- `src/render/pixi3d/assets/craft.ts` (new, AG artwork): a river barge, a sampan ferry, coastal freighters, a
+  light biplane, a twin-engined freighter and a lorry; no markings, flags, stars or text.
+- `src/render/pixi3d/traffic.ts` (new): the craft at the quay and airfield, playing AG's shipments by their
+  planned manoeuvres (`../src/manoeuvre.ts`) at their real times.
+- `src/render/pixi3d/assets/period.ts`: `bridgeHints` (the bridges' spans and deck heights); `draw/ground.ts`
+  draws a bridge's span as water; `views.ts` lifts a walker onto a bridge's deck and approach.
+- `src/render/pixi3d/assets/districts.ts`: a quarter stands on a plot the viewer gives it, and fills its lots
+  as its households come (nearest the town first), lawn on the rest.
 - `src/game/content/kinds/kind.ts`: `upgradeAt` stops at the second upgrade (upstream returned the
   second again for a third level, which a save cannot hold; big towns and cities crashed).
 

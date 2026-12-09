@@ -37,7 +37,7 @@
 
         <div class="ag-town-row">
           <section class="card ag-town-stage-card" data-testid="town-stage">
-            <TownViewer v-if="save" ref="viewer" :save="save" :locale="locale" :weather="town.weather?.today ?? null" :label="t('town.page.viewerLabel', { name: town.name })" @ready="onViewerReady" @error="viewerReady = false" @inspect="inspection = $event" />
+            <TownViewer v-if="save" ref="viewer" :save="save" :locale="locale" :weather="town.weather?.today ?? null" :journeys="town.journeys ?? null" :label="t('town.page.viewerLabel', { name: town.name })" @ready="onViewerReady" @error="viewerReady = false" @inspect="inspection = $event" />
             <!-- What the visitor tapped: a building or home read for people (owner, 7 December). Read only. -->
             <TownInspector v-if="inspection" :inspection="inspection" :seat="t(`town.seats.${Math.max(0, Math.min(3, tierIndex))}`)" :locale="locale" :quota="inspectedQuota" @close="closeInspector" />
             <!-- Only while there is no town to draw yet: a `v-else` here bound to the inspector and kept this placeholder
@@ -99,6 +99,7 @@
               </div>
               <TownProsperity v-if="town.prosperity" :value="town.prosperity" :locale="locale" />
             </section>
+            <TownLand v-if="town.land" :land="town.land" :journeys="town.journeys ?? null" @replay="(id, part) => viewer?.replay(id, part)" />
             <section class="card account-card ag-town-fact" data-testid="town-provisions" :data-tone="granaryTone">
               <p class="account-caption">{{ t('town.provisions.title') }}</p>
               <template v-if="used">
@@ -191,6 +192,7 @@ import Icon from '@/components/icons/Icon.vue'
 import OpsMeter from '@/views/admin/ops/components/OpsMeter.vue'
 import TownSeal from '@/components/town/TownSeal.vue'
 import TownProsperity from '@/components/town/TownProsperity.vue'
+import TownLand from '@/components/town/TownLand.vue'
 import TownViewer from '@/components/town/TownViewer.vue'
 import TownRegionMap from '@/components/town/TownRegionMap.vue'
 import WorldAtlasLive from '@/components/town/atlas/WorldAtlasLive.vue'
