@@ -193,10 +193,14 @@ test("a raid that reached AG just before midnight is taken in after it, once; ev
   const past = settleEvents(open(base.save, fedRules()), noted.ideology, inputs(DAY, "steady", { raids: [{ id: `${DAY}:town-f`, severity: 0.5 }] }), fedRules())
   assert.deepEqual(past.events, [])
   assert.ok(past.ideology.raided!.some((x) => x.id === `${DAY}:town-f`))
-  // Kept that day and the next, the last 32: two days on, the first are let go.
-  const many = settleEvents(open(base.save, fedRules()), noted.ideology, inputs(DAY + 1, "steady", { raids: Array.from({ length: 40 }, (_, i) => ({ id: `${DAY + 1}:t${i}`, severity: 0 })) }), fedRules())
-  assert.equal(many.ideology.raided!.length, 32)
-  assert.equal(many.ideology.raided!.at(-1)!.id, `${DAY + 1}:t39`)
+  // Kept that day and the next: two days of raids from every linked town fit many times over (at most 256, the
+  // newest), and two days on the first are let go.
+  const many = settleEvents(open(base.save, fedRules()), noted.ideology, inputs(DAY + 1, "steady", { raids: Array.from({ length: 300 }, (_, i) => ({ id: `${DAY + 1}:t${i}`, severity: 0 })) }), fedRules())
+  assert.equal(many.ideology.raided!.length, 256)
+  assert.equal(many.ideology.raided!.at(-1)!.id, `${DAY + 1}:t299`)
+  assert.equal(ideologyOf(JSON.parse(JSON.stringify(many.ideology)))!.raided!.length, 256, "and kept so in the save")
+  const forty = settleEvents(open(base.save, fedRules()), noted.ideology, inputs(DAY + 1, "steady", { raids: Array.from({ length: 40 }, (_, i) => ({ id: `${DAY + 1}:t${i}`, severity: 0 })) }), fedRules())
+  assert.equal(forty.ideology.raided!.length, 42, "forty raids in a day, and the two before them, all kept")
   const later = settleEvents(open(base.save, fedRules()), noted.ideology, inputs(DAY + 3, "steady", { raids: [{ id: `${DAY + 3}:town-g`, severity: 0 }] }), fedRules())
   assert.deepEqual(later.ideology.raided, [{ id: `${DAY + 3}:town-g`, day: DAY + 3 }])
   // On the day a town is founded it is quiet: a raid reaching it then is noted, and does nothing.

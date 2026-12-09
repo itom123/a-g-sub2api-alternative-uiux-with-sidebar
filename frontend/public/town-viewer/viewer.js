@@ -44648,7 +44648,7 @@ var A$ = [
 		...Array.isArray(t.raided) ? { raided: t.raided.filter((e) => e && typeof e == "object" && L$(e.id) && F$(e.day)).map((e) => ({
 			id: e.id,
 			day: e.day
-		})).slice(-32) } : {}
+		})).slice(-256) } : {}
 	};
 }, z$ = (e, t, n = gD) => {
 	if (!t) return [...e];

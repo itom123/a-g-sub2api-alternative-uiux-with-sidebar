@@ -194,8 +194,9 @@ export interface Ideology {
   readonly today: ReadonlyArray<DayEvent>
   /**
    * AG: the raids the town has been handed (the region's ids, which carry the raid's day), each with the day it came,
-   * kept that day and the next: a raid sent again, the same day or after midnight, is taken once. The summary lists
-   * them (`raided`), and AG sends a town back to the engine only for a raid not listed (town/ideology.go).
+   * kept that day and the next (`RAIDS_KEPT` at most): a raid sent again, the same day or after midnight, is taken
+   * once. The summary lists them (`raided`), and AG sends a town back to the engine only for a raid not listed
+   * (town/ideology.go).
    */
   readonly raided?: ReadonlyArray<{ readonly id: string; readonly day: number }>
 }
@@ -208,14 +209,20 @@ const count = (v: unknown) => (whole(v) && v > 0 ? v : 0)
 /** AG: a raid's id as the save keeps it (1 to 80 characters); a raid with any other is never taken in. */
 const raidNamed = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length <= 80
 /**
+ * AG: the most raids a save keeps noted. Far more than two days can bring: a town clashes at most once a day with
+ * each town it is linked to, its own three nearest and those it is nearest to, so a few dozen at the very most. A
+ * raid let go while AG could still hand it would be taken again.
+ */
+const RAIDS_KEPT = 256
+/**
  * AG: raids noted as handed to the town on a day, whether or not they did anything (taken in, of no force, or on a
- * day the town is quiet): kept that day and the next, the last 32.
+ * day the town is quiet): kept that day and the next.
  */
 export const noteRaids = (s: Ideology, day: number, ids: ReadonlyArray<unknown>): Ideology => {
   const fresh = [...new Set(ids.filter(raidNamed))]
   if (!fresh.length) return s
   const kept = (s.raided ?? []).filter((x) => x.day >= day - 1 && !fresh.includes(x.id))
-  return { ...s, raided: [...kept, ...fresh.map((id) => ({ id, day }))].slice(-32) }
+  return { ...s, raided: [...kept, ...fresh.map((id) => ({ id, day }))].slice(-RAIDS_KEPT) }
 }
 /** A saved state, checked: anything malformed is dropped (a broken state starts quiet). */
 export const ideologyOf = (raw: unknown): Ideology | null => {
@@ -240,7 +247,7 @@ export const ideologyOf = (raw: unknown): Ideology | null => {
     losses: { deaths: count(r.losses?.deaths), detained: count(r.losses?.detained), injured: count(r.losses?.injured), left: count(r.losses?.left) },
     today: Array.isArray(r.today) ? r.today.filter((e) => e && typeof e === "object" && typeof e.id === "string" && kinds.has(e.kind) && whole(e.day)).slice(-8) : [],
     ...(Array.isArray(r.raided)
-      ? { raided: r.raided.filter((x) => x && typeof x === "object" && raidNamed(x.id) && whole(x.day)).map((x) => ({ id: x.id, day: x.day })).slice(-32) }
+      ? { raided: r.raided.filter((x) => x && typeof x === "object" && raidNamed(x.id) && whole(x.day)).map((x) => ({ id: x.id, day: x.day })).slice(-RAIDS_KEPT) }
       : {})
   }
 }
