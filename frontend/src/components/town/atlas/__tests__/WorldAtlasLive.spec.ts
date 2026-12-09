@@ -53,6 +53,23 @@ describe('persisted live world', () => {
     expect(w.find('[role="alert"]').exists()).toBe(true)
     expect(w.find('.ag-region-board').exists()).toBe(false)
   })
+  it('draws towns of every one of the twelve levels, and refuses a level beyond them', async () => {
+    // ag-town-18: a heavy user's town stands at 大城市 and above (levels 4–11); one such town must not blank the map.
+    const reply = fixture()
+    reply.atlas!.towns[1]!.tier = 7
+    reply.atlas!.towns[2]!.tier = 11
+    api.atlas.mockResolvedValue(reply)
+    const w = render(); await flushPromises()
+    expect(w.find('.ag-region-board').exists()).toBe(true)
+    expect(w.text()).toContain('Faraway')
+    wrapper?.unmount()
+    const beyond = fixture()
+    beyond.atlas!.towns[1]!.tier = 12
+    api.atlas.mockResolvedValue(beyond)
+    const refused = render(); await flushPromises()
+    expect(refused.find('.ag-region-board').exists()).toBe(false)
+    expect(refused.find('[role="alert"]').exists()).toBe(true)
+  })
   it('draws only disclosed resources and asks the server for the selected journey', async () => {
     const w = render(); await flushPromises()
     expect(api.atlas.mock.calls[0]![0]).toBe(false)
