@@ -46,6 +46,18 @@ for(const theme of ['light','dark'] as const)for(const locale of ['zh','en'] as 
   await expect(page.locator('[data-row="waiting"]')).toContainText(locale==='zh'?'油田':'Oil field')
   await expect(page.getByTestId('town-page')).toContainText(locale==='zh'?'裁撤超编设施':'Closed 2 facilities over the quota')
   await expect(page.getByTestId('town-page')).not.toContainText('private-customer@example.test')
+  await expect(page.locator('[data-testid="town-stage"] .ag-town-stage[data-state="founding"]')).toHaveCount(0)
+  await page.evaluate(()=>document.fonts.ready)
+  const ledgerBounds=await page.getByTestId('town-ledger').evaluate(card=>{
+   const bounds=card.getBoundingClientRect()
+   return [...card.querySelectorAll('*')].flatMap(el=>{
+    const rect=el.getBoundingClientRect()
+    return rect.width>0&&rect.right>bounds.right+1?[{tag:el.tagName,class:el.className,overBy:rect.right-bounds.right}]:[]
+   })
+  })
+  // The card clips its own overflow, so a document-width check alone misses cut labels and meters.
+  expect(ledgerBounds).toEqual([])
+  await info.attach('ledger-in-card-bounds',{body:JSON.stringify({viewport:page.viewportSize(),violations:ledgerBounds}),contentType:'application/json'})
   expect(personalReads).toBe(1)
   expect(ownSaveReads).toBe(1)
   await expect(page.locator('a[href="/town"]')).toHaveCount(1)
