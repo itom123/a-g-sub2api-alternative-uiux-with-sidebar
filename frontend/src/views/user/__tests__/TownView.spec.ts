@@ -88,6 +88,8 @@ describe('TownView', () => {
     // The card always gets the whole town, wherever the customer has moved the camera.
     expect(viewer.instance.picture).toHaveBeenCalledWith(1200, 630, 'image/jpeg', 0.8, 'overview')
     expect(wrapper.get('[data-testid="town-export"]').attributes('disabled')).toBeUndefined()
+    // The drawn town stands alone: no "drawing your town" placeholder beside it while nothing is picked.
+    expect(wrapper.find('.ag-town-stage[data-state="founding"]').exists()).toBe(false)
     wrapper.unmount()
     expect(viewer.instance.destroy).toHaveBeenCalled()
   })

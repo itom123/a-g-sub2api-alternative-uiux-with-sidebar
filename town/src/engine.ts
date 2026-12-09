@@ -420,33 +420,61 @@ const quotaInput = (w: World, ratings: Ratings) => {
 
 /**
  * The 编制 kept: of each kind over its cap, building sites go first, then idle works, then the farthest
- * from the town hall, removed as a council removes a building. Chain caps follow what they feed on (a
- * mill for each farm kept), so it settles in a few passes. Returns what was closed, by kind.
+ * from the town hall, removed as a council removes a building. A closure the quota orders costs the town
+ * nothing: the demolition fee is waived while it runs (a broke town must still close what it may not
+ * keep), and part of the materials come back to the store as in any demolition. Chain caps follow what
+ * they feed on (a mill for each farm kept), so it settles in a few passes. Only what actually went is
+ * counted, once. `rules` must be the rules object the town runs under (the engine's mutable `fed`).
  */
-export const enforceQuota = (town: Headless, ratings: Ratings): { readonly closed: Partial<Record<FacilityKind, number>>; readonly total: number } => {
+export const enforceQuota = (town: Headless, ratings: Ratings, rules: Rules): { readonly closed: Partial<Record<FacilityKind, number>>; readonly total: number } => {
   const closed: Partial<Record<FacilityKind, number>> = {}
   let total = 0
-  for (let pass = 0; pass < 4; pass++) {
-    const w = read(town.snapshot())
-    const input = quotaInput(w, ratings)
-    const excess = excessOf(capsFor(input), input.counts)
-    const kindsOver = Object.entries(excess).filter(([, n]) => (n ?? 0) > 0) as Array<[FacilityKind, number]>
-    if (kindsOver.length === 0) break
-    const hall = w.buildings.find((b) => b.kind === "townhall")?.tile
-    const far = (t: Tile) => (hall ? Math.hypot(t.x + t.size / 2 - (hall.x + hall.size / 2), t.y + t.size / 2 - (hall.y + hall.size / 2)) : 0)
-    const rank = (b: World["buildings"][number]) => (b.site ? 0 : IDLE_STATUSES.has(b.status) ? 1 : 2)
-    const edits: Array<Edit> = []
-    for (const [kind, n] of kindsOver) {
-      const doomed = w.buildings.filter((b) => b.kind === kind)
-        .sort((a, b) => rank(a) - rank(b) || far(b.tile) - far(a.tile) || a.tile.y - b.tile.y || a.tile.x - b.tile.x)
-        .slice(0, n)
-      for (const b of doomed) edits.push({ type: "remove", cell: { x: b.tile.x, y: b.tile.y } })
-      closed[kind] = (closed[kind] ?? 0) + doomed.length
-      total += doomed.length
+  const live = rules as { salvage: Rules["salvage"] }
+  const salvage = live.salvage
+  // The engine passes its own mutable copy (`fed`). Frozen rules cannot waive the fee: the town pays as usual,
+  // and a broke town closes what it can afford now and the rest at a later call.
+  let waived = false
+  try {
+    live.salvage = { ...salvage, fee: 0 }
+    waived = true
+  } catch {
+    waived = false
+  }
+  try {
+    for (let pass = 0; pass < 6; pass++) {
+      const w = read(town.snapshot())
+      const input = quotaInput(w, ratings)
+      const excess = excessOf(capsFor(input), input.counts)
+      const kindsOver = Object.entries(excess).filter(([, n]) => (n ?? 0) > 0) as Array<[FacilityKind, number]>
+      if (kindsOver.length === 0) break
+      const hall = w.buildings.find((b) => b.kind === "townhall")?.tile
+      const far = (t: Tile) => (hall ? Math.hypot(t.x + t.size / 2 - (hall.x + hall.size / 2), t.y + t.size / 2 - (hall.y + hall.size / 2)) : 0)
+      const rank = (b: World["buildings"][number]) => (b.site ? 0 : IDLE_STATUSES.has(b.status) ? 1 : 2)
+      const edits: Array<Edit> = []
+      for (const [kind, n] of kindsOver) {
+        const doomed = w.buildings.filter((b) => b.kind === kind)
+          .sort((a, b) => rank(a) - rank(b) || far(b.tile) - far(a.tile) || a.tile.y - b.tile.y || a.tile.x - b.tile.x)
+          .slice(0, n)
+        for (const b of doomed) edits.push({ type: "remove", cell: { x: b.tile.x, y: b.tile.y } })
+      }
+      if (edits.length === 0) break
+      town.edit(...edits)
+      town.run(1)
+      // Count what actually went, by kind: a removal the game refused is not a closure.
+      const after = quotaInput(read(town.snapshot()), ratings).counts
+      let gone = 0
+      for (const [kind] of kindsOver) {
+        const n = Math.max(0, (input.counts[kind] ?? 0) - (after[kind] ?? 0))
+        if (n > 0) {
+          closed[kind] = (closed[kind] ?? 0) + n
+          gone += n
+        }
+      }
+      total += gone
+      if (gone === 0) break
     }
-    if (edits.length === 0) break
-    town.edit(...edits)
-    town.run(1)
+  } finally {
+    if (waived) live.salvage = salvage
   }
   return { closed, total }
 }
@@ -1070,7 +1098,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   }
 
   // The 编制 kept: whatever stands over its cap (built before quotas, or left over a smaller town) closes.
-  const overQuota = enforceQuota(town, development)
+  const overQuota = enforceQuota(town, development, fed)
   if (overQuota.total > 0) events.push({ kind: "overQuota", closed: overQuota.closed, total: overQuota.total })
 
   // An empty granary: the works stand idle until the customer is back.

@@ -31,7 +31,9 @@ The town hall stands outside the quota.
    go without bread, cloth or culture, instead of one more going up.
 3. Each engine call closes whatever stands over its cap: building sites first, then idle works (unstaffed,
    starved, paused, unconnected), then the farthest from the hall, removed as a council removes a building.
-   Chain caps follow what they feed on, so it settles in a few passes. The journal says
+   A closure the quota orders costs the town no demolition fee, so a broke town still closes what it may not
+   keep; part of the materials come back to the store as in any demolition. Chain caps follow what they feed
+   on, so it settles in a few passes. Only facilities that actually went are counted, once. The journal says
    「裁撤超编设施 N 处：…」 (event `overQuota`). A town that shrinks closes what it can no longer staff or feed.
 4. The planned works (规划工程) keep to the ratings as well: an industrial landmark needs a free 工业 level,
    the power station 电力, reservoirs, canals, terraces and fish ponds 水利, and farms and services more
@@ -48,7 +50,12 @@ Save writer 17 keeps a rolled-back v16 engine from writing a v17 save, so it can
   151 citizens and 16 markets; v17 has 908 residents, 184 citizens and 9 (upgraded) markets, with 37
   productive workplaces against 28. A first v17 without the market upgrade lost a fifth of its citizens.
 - `town/test/quota.test.ts`: caps, shared caps, chain caps, the summary, a growing town that never builds
-  past its quota and has no heavy works at 工业 0 级, a shrinking town, and closures that happen once.
+  past its quota and has no heavy works at 工业 0 级, a shrinking town, and closures that happen once, including
+  in a town with no coins.
+- Six synthetic heavy cohort saves built by older engines (59–246 homes), treasury set to zero, 工业 0 级: every
+  quota holds after one call, reported closures equal actual removals (8–24 per town), homes and coins are
+  unchanged, and a second call closes nothing. The first stage-1 build reported 96 closures on one of them while
+  only 14 facilities went: demolition refused the fee and every attempt was counted.
 
 ## The administrator's own town
 

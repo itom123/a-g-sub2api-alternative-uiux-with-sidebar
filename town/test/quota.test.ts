@@ -4,6 +4,7 @@ import { kindOrder } from "../inkline/src/game/content/index.ts"
 import { advance, enforceQuota, open, summarize, type AdvanceInput, type AdvanceOutput } from "../src/engine.ts"
 import { fedRules } from "../src/rules.ts"
 import { allows, capsFor, excessOf, HEAVY, quotaSummary, SECTOR } from "../src/quota.ts"
+import { read } from "../src/mayor.ts"
 
 const none = { waterworks: 0, power: 0, industry: 0 }
 
@@ -97,19 +98,60 @@ test("a town that shrinks keeps within its smaller quota", () => {
   withinQuota(shrunk)
 })
 
-test("what stands over the quota closes: heavy works built at 工业 4 级 close at 工业 0 级, once", () => {
+const none0 = { waterworks: 0, power: 0, industry: 0 }
+const countsOf = (town: ReturnType<typeof open>) => {
+  const counts: Record<string, number> = {}
+  for (const b of read(town.snapshot()).buildings) if (b.kind !== "townhall") counts[b.kind] = (counts[b.kind] ?? 0) + 1
+  return counts
+}
+const coinsOf = (town: ReturnType<typeof open>) => read(town.snapshot()).coins
+const broke = (town: ReturnType<typeof open>) => town.change((s) => { (s.resources["Town/Treasury"] as { coins: number }).coins = 0 })
+
+test("what stands over the quota closes: heavy works built at 工业 4 级 close at 工业 0 级, once, even in a broke town", () => {
   const rated = settle({ seed: 606_060, save: null, points: 2_600, growthMinutes: 0, commitment: 4 })
   assert.equal(rated.summary.development?.industry, 4)
   const heavy = (rated.summary.kinds.mine ?? 0) + (rated.summary.kinds.smithy ?? 0)
   assert.ok(heavy >= 1, "the official built heavy works the ratings allowed")
   withinQuota(rated)
-  const town = open(rated.save, fedRules())
-  const closed = enforceQuota(town, { waterworks: 0, power: 0, industry: 0 })
+  // The engine's own mutable copy, as `advance` passes it.
+  const rules = structuredClone(fedRules())
+  const town = open(rated.save, rules)
+  // No coins for the demolition fee: a closure the quota orders must still happen, and cost nothing.
+  broke(town)
+  const closed = enforceQuota(town, none0, rules)
   assert.equal(closed.total, heavy)
   assert.equal((closed.closed.mine ?? 0) + (closed.closed.smithy ?? 0), heavy)
   const after = summarize(town.snapshot())
   assert.equal((after.kinds.mine ?? 0) + (after.kinds.smithy ?? 0), 0)
   assert.equal(after.buildings, rated.summary.buildings - heavy, "nothing else closes")
   assert.equal(after.homes, rated.summary.homes, "no home is touched")
-  assert.equal(enforceQuota(town, { waterworks: 0, power: 0, industry: 0 }).total, 0, "kept once, nothing more to close")
+  assert.equal(coinsOf(town), 0, "no fee was charged")
+  assert.equal(rules.salvage.fee, fedRules().salvage.fee, "the fee is waived only while the quota closes")
+  assert.equal(enforceQuota(town, none0, rules).total, 0, "kept once, nothing more to close")
+})
+
+test("a broke town that lost homes closes every kind over its smaller quota, and counts only what went", () => {
+  const grown = settle({ seed: 515_151, save: null, points: 2_200, growthMinutes: 0 })
+  // The engine's own mutable copy, as `advance` passes it.
+  const rules = structuredClone(fedRules())
+  const town = open(grown.save, rules)
+  // Lose the farthest homes (a fall the quota did not see), so markets, chapels and the rest stand over smaller caps.
+  town.change((s) => { (s.resources["Town/Treasury"] as { coins: number }).coins = 100_000 })
+  const homes = read(town.snapshot()).homes.filter((h) => !h.site).sort((a, b) => b.tile.y - a.tile.y || b.tile.x - a.tile.x)
+  town.edit(...homes.slice(0, Math.floor(homes.length * 0.7)).map((h) => ({ type: "remove" as const, cell: { x: h.tile.x, y: h.tile.y } })))
+  town.run(1)
+  broke(town)
+  const before = countsOf(town), homesBefore = read(town.snapshot()).homes.length
+  const w0 = read(town.snapshot())
+  const over = excessOf(capsFor({ homes: w0.homes.length, buildings: Object.values(before).reduce((a, b) => a + b, 0), ratings: none0, counts: before }), before)
+  assert.ok(Object.keys(over).length >= 2, `several kinds stand over the smaller quota: ${JSON.stringify(over)}`)
+  const closed = enforceQuota(town, none0, rules)
+  const after = countsOf(town)
+  const w1 = read(town.snapshot())
+  assert.deepEqual(excessOf(capsFor({ homes: w1.homes.length, buildings: Object.values(after).reduce((a, b) => a + b, 0), ratings: none0, counts: after }), after), {}, "the quota holds")
+  const went = Object.values(before).reduce((a, b) => a + b, 0) - Object.values(after).reduce((a, b) => a + b, 0)
+  assert.equal(closed.total, went, "reported closures are actual removals, counted once")
+  for (const [kind, n] of Object.entries(closed.closed)) assert.equal(n, (before[kind] ?? 0) - (after[kind] ?? 0), kind)
+  assert.equal(w1.homes.length, homesBefore, "no home is touched")
+  assert.equal(coinsOf(town), 0, "no fee was charged")
 })
