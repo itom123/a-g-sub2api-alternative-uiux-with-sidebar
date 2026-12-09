@@ -641,7 +641,9 @@ or `airWhy`), and `journeys`: its shipments by water or air under way or due (`i
 starts and ends, the loading and unloading either side), which the viewer plays. The world atlas
 (`GET /api/v1/town/world`) gains `atlas.journeys` for the customer's own shipments of every way (`id`, `mode`,
 `out`, `departsAt`, `arrivesAt`, `cells`, `vessel`, and `legs` as `{mode, hours, moves}`: the craft moves along
-`cells` only in the leg that `moves`), and always sends `rivers`, `roads` and `counties` as lists (empty, never
+`cells` only in the leg that `moves`; in both lists a journey's `id` is `<transfer>:to` or `<transfer>:from`, the leg
+to the transfer's addressee or back to its sender, the same from either town and never a customer's number), and
+always sends `rivers`, `roads` and `counties` as lists (empty, never
 null). A journey's route records `mode`, `vessel`, `legs`, `freight`, `load`, `trips`, `amount` and `paid`
 (model `ag-network-1`). A route inspection (`GET /api/v1/town/atlas/route?to=`) answers in `ag-network-1`: the way
 a shipment of `amount` (10) would take, with `ways`, every way open now (`mode`, `vessel`, `hours`, `freight`,

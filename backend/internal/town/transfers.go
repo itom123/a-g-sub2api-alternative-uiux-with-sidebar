@@ -415,11 +415,22 @@ type JourneyCargo struct {
 	Amount int    `json:"amount"`
 }
 
+// journeyID names one leg of a transfer for the pages and the map: the transfer, and which way the leg goes (":to" its
+// addressee, ":from" back to its sender in a barter). Stable for the leg, the same from either town, and it carries no
+// customer's internal number (the leg used to be named by its recipient's users.id, the other customer's on an outgoing
+// or barter leg).
+func journeyID(transfer string, toAddressee bool) string {
+	if toAddressee {
+		return transfer + ":to"
+	}
+	return transfer + ":from"
+}
+
 // Journeys are a town's shipments by water or air that left in the last day or are still to arrive: those it
 // sends and those coming to it. Road journeys are left to the walkers; only the way and the bearing leave the
 // server, never the other town's owner or place.
 func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]JourneyView, error) {
-	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,j.route,j.departed_at,j.arrives_at,
+	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,t.to_user,j.route,j.departed_at,j.arrives_at,
 		  COALESCE((SELECT json_agg(json_build_object('good',d.good,'amount',d.amount) ORDER BY d.good)
 		    FROM town_transfer_deliveries d WHERE d.transfer_id=j.transfer_id AND d.user_id=j.user_id),'[]'::json)
 		FROM town_transfer_journeys j JOIN town_transfers t ON t.id=j.transfer_id
@@ -434,10 +445,10 @@ func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]Jou
 	out := []JourneyView{}
 	for rows.Next() {
 		var id string
-		var recipient int64
+		var recipient, addressee int64
 		var raw, cargoJSON []byte
 		var departed, arrives time.Time
-		if err := rows.Scan(&id, &recipient, &raw, &departed, &arrives, &cargoJSON); err != nil {
+		if err := rows.Scan(&id, &recipient, &addressee, &raw, &departed, &arrives, &cargoJSON); err != nil {
 			return nil, err
 		}
 		var route AtlasRoute
@@ -457,7 +468,7 @@ func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]Jou
 		}
 		movesAt, movedAt := movingLeg(route, departed, arrives)
 		out = append(out, JourneyView{
-			ID: fmt.Sprintf("%s:%d", id, recipient), Mode: route.Mode, Out: !incoming, DepartsAt: departed, ArrivesAt: arrives,
+			ID: journeyID(id, recipient == addressee), Mode: route.Mode, Out: !incoming, DepartsAt: departed, ArrivesAt: arrives,
 			Bearing: math.Round(math.Atan2(dy, dx)*1000) / 1000, Cargo: cargo, Vessel: route.Vessel, Load: route.Load, Trips: route.Trips,
 			Freight: route.Freight, Paid: route.Paid, MovesAt: movesAt, MovedAt: movedAt,
 		})
@@ -490,7 +501,7 @@ type AtlasJourneyLeg struct {
 
 // AtlasJourneys are a customer's shipments still under way (or arrived within the hour), every way, for the map.
 func (s Store) AtlasJourneys(ctx context.Context, userID int64, now time.Time) ([]AtlasJourneyView, error) {
-	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,j.route,j.departed_at,j.arrives_at
+	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,t.to_user,j.route,j.departed_at,j.arrives_at
 		FROM town_transfer_journeys j JOIN town_transfers t ON t.id=j.transfer_id
 		WHERE (j.user_id=$1 OR (j.user_id<>$1 AND (t.from_user=$1 OR t.to_user=$1)))
 		  AND j.arrives_at>$2::timestamptz - INTERVAL '1 hour' AND j.departed_at>$2::timestamptz - INTERVAL '2 days'
@@ -502,10 +513,10 @@ func (s Store) AtlasJourneys(ctx context.Context, userID int64, now time.Time) (
 	out := []AtlasJourneyView{}
 	for rows.Next() {
 		var id string
-		var recipient int64
+		var recipient, addressee int64
 		var raw []byte
 		var departed, arrives time.Time
-		if err := rows.Scan(&id, &recipient, &raw, &departed, &arrives); err != nil {
+		if err := rows.Scan(&id, &recipient, &addressee, &raw, &departed, &arrives); err != nil {
 			return nil, err
 		}
 		var route AtlasRoute
@@ -523,7 +534,7 @@ func (s Store) AtlasJourneys(ctx context.Context, userID int64, now time.Time) (
 		if len(legs) == 0 {
 			legs = append(legs, AtlasJourneyLeg{Mode: mode, Hours: arrives.Sub(departed).Hours(), Moves: true})
 		}
-		out = append(out, AtlasJourneyView{ID: fmt.Sprintf("%s:%d", id, recipient), Mode: mode, Out: recipient != userID, DepartsAt: departed, ArrivesAt: arrives, Cells: route.Cells, Legs: legs, Vessel: route.Vessel})
+		out = append(out, AtlasJourneyView{ID: journeyID(id, recipient == addressee), Mode: mode, Out: recipient != userID, DepartsAt: departed, ArrivesAt: arrives, Cells: route.Cells, Legs: legs, Vessel: route.Vessel})
 	}
 	return out, rows.Err()
 }
