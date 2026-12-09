@@ -84,6 +84,47 @@ python3 -B -I "$HOME/.local/share/sub2api/auto-deploy/current/retention.py" \
 The same command with `--apply` performs the safe plan; `--force` bypasses only
 the daily throttle. Neither option bypasses reference, lock or path checks.
 
+## Interrupted immutable snapshot preparation
+
+Frontend snapshots preserve all retained cache URLs. Copying thousands of these
+files serially can exhaust the existing prepare deadline. The controller copies
+each tree with four workers and at most sixteen queued copies, then performs the
+same complete inventory/hash checks. Files remain independent copies, never hard
+links; neither the prepare deadline nor any activation/canary gate is relaxed.
+An OS-owned `prepare.lock` and a PID/birth record identify a live snapshot writer.
+
+If an older controller was killed before writing its configuration/manifest,
+`close-untouched` cannot safely load that incomplete attempt. Do not invent the
+missing configuration, delete `active.json`, retry the same failed canary, or
+reset its backoff. Preserve the failed snapshots and inspect the private logs.
+
+`recover_prepare.py` is an explicit administrative closure for that narrow case.
+Use a reviewed, CI-passing, hash-pinned toolset in a separate private maintenance
+directory; do not edit the installed immutable tools. Its default is inspect only:
+
+```sh
+python3 -I /private/reviewed-tools/recover_prepare.py \
+  --app-root "$HOME/.local/share/sub2api" \
+  --attempt /absolute/failed/attempt \
+  --expected-installed <full-old-SHA> --expected-candidate <full-failed-SHA>
+```
+
+It requires the original owner hard link, an unconfigured/unarmed attempt with
+no process/job/decision evidence, no live preparer, exclusive poller/controller/
+prepare locks, the exact failed candidate and frozen controller provenance,
+successful cleaned-up business canaries, a hashed and restored backup proof,
+unchanged installed binary/frontend/protected settings, and the actual loaded
+old listener inode/build/health/auth boundary. Configured or activated attempts
+are refused and must use the ordinary controller recovery path.
+
+After reviewing that exact inspection, `--apply` journals provenance and marks
+only that attempt `aborted_untouched`, then releases only its owner link. It keeps
+all snapshots, failed-canary evidence, installed receipts, configuration, retry
+deadlines and application/database bytes. It cannot activate or retry anything.
+If bookkeeping was interrupted, the same closure can finish only after every
+guard passes again. Ship the snapshot repair through the normal PR/main/package/
+host-pull path; do not manufacture a retry or bypass a release gate.
+
 ## Database migration policy
 
 Automatic deployment currently requires **no new or changed database migrations**.

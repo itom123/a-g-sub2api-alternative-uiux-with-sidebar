@@ -93,7 +93,9 @@ async function openTown(page: Page, theme: 'light' | 'dark', scene: Scene, path 
     calls.town++
     return route.fulfill(ok(scene.town))
   })
-  await page.goto(path, { waitUntil: 'networkidle' })
+  // Polling/dev-server traffic can outlive a ready page. Each case asserts the
+  // relevant view or viewer state rather than requiring every request to stop.
+  await page.goto(path, { waitUntil: 'domcontentloaded' })
   return calls
 }
 
@@ -167,6 +169,7 @@ test('the camera controls sit in the stage, read the zoom, and stop at its limit
   await openTown(page, 'light', thriving)
   const stage = page.getByTestId('town-viewer')
   await expect(stage).toHaveAttribute('data-state', 'ready')
+  await page.evaluate(async () => { await document.fonts.ready })
   const bar = stage.getByTestId('town-camera')
   await expect(bar).toBeVisible()
   const [stageBox, barBox] = await Promise.all([stage.boundingBox(), bar.boundingBox()])
@@ -192,6 +195,34 @@ test('the camera controls sit in the stage, read the zoom, and stop at its limit
   await expect(zoom).toHaveText('0.8×')
 })
 
+test('camera readiness does not wait for unrelated background traffic', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => { release = resolve })
+  let started = false
+  let finished = false
+  await page.route('**/__town_background_hold__', async (route) => {
+    started = true
+    await held
+    await route.fulfill({ status: 204, body: '' })
+    finished = true
+  })
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => {
+      if (location.pathname === '/town') void fetch('/__town_background_hold__')
+    }, { once: true })
+  })
+  try {
+    await openTown(page, 'light', thriving)
+    await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+    await expect.poll(() => started).toBe(true)
+    await page.getByTestId('town-zoom-in').click()
+    await expect(page.getByTestId('town-zoom')).toHaveText('1.3×')
+    expect(finished).toBe(false)
+  } finally {
+    release()
+  }
+})
+
 test('the town can be paused, and starts paused for a visitor who asked for less motion', async ({ page }) => {
   await openTown(page, 'light', thriving)
   await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
@@ -207,7 +238,7 @@ test('the town can be paused, and starts paused for a visitor who asked for less
   expect((await viewerRecord(page))!.mounts[1]!.speed).toBe(0)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.reload({ waitUntil: 'networkidle' })
+  await page.reload({ waitUntil: 'domcontentloaded' })
   await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
   expect((await viewerRecord(page))!.mounts.at(-1)!.speed).toBe(0)
   await expect(page.getByTestId('town-motion')).toHaveAttribute('aria-label', '播放')
@@ -266,7 +297,7 @@ test('with the town switched off there is no entry, no card and no town', async 
   await expect.poll(() => calls.town).toBe(1)
   await expect(page.getByTestId('town-card')).toHaveCount(0)
   await expect(page.locator('aside.sidebar a[href="/town"]')).toHaveCount(0)
-  await page.goto('/town', { waitUntil: 'networkidle' })
+  await page.goto('/town', { waitUntil: 'domcontentloaded' })
   await expect(page.getByTestId('town-disabled')).toBeVisible()
   await expect(page.getByTestId('town-head')).toHaveCount(0)
 })
