@@ -61,6 +61,23 @@ func seaPortTowns(t *testing.T) (s *Service, db *sql.DB, ids map[int64]string, a
 	land := `{"kind":"coast","blocked":0.2,"coast":true,"bridges":0,"water":{"kind":"port","on":"sea","berths":2,"quay":13,"outer":false,"narrowest":3,"vessel":7},"air":{"kind":"airfield","length":48,"outer":true}}`
 	_, err = db.Exec(`UPDATE towns SET summary=jsonb_set(summary,'{land}',$1::jsonb) WHERE user_id IN (1,2)`, land)
 	require.NoError(t, err)
+	// Both shipping regressions need the sea open in both directions. Keep
+	// their outcome independent of the calendar day on the CI runner.
+	origin, calm := at, false
+	for d := 0; d < 120 && !calm; d++ {
+		day := origin.Add(time.Duration(d) * 24 * time.Hour)
+		s.now = func() time.Time { return day }
+		calm = true
+		for i := range towns {
+			if (towns[i].UserID == 1 || towns[i].UserID == 2) && s.atlasWeather(&towns[i]) != "clear" {
+				calm = false
+			}
+		}
+		if calm {
+			at = day
+		}
+	}
+	require.True(t, calm, "a calm day within four months")
 	return s, db, ids, a, b, world, at
 }
 
@@ -161,24 +178,6 @@ func TestAtlasShipsAcrossTheSeaBetweenPortTowns(t *testing.T) {
 func TestJourneyLegsAreNamedByTheirWayNotTheirRecipient(t *testing.T) {
 	s, db, ids, _, _, _, at := seaPortTowns(t)
 	ctx := t.Context()
-	// A calm day at both towns, so the sea is open both ways (the weather is drawn by the day and the place).
-	towns, err := s.store.RegionTowns(ctx)
-	require.NoError(t, err)
-	calm := false
-	for d := 0; d < 120 && !calm; d++ {
-		day := at.Add(time.Duration(d) * 24 * time.Hour)
-		s.now = func() time.Time { return day }
-		calm = true
-		for i := range towns {
-			if (towns[i].UserID == 1 || towns[i].UserID == 2) && s.atlasWeather(&towns[i]) != "clear" {
-				calm = false
-			}
-		}
-		if calm {
-			at = day
-		}
-	}
-	require.True(t, calm, "a calm day within four months")
 	setTestWarehouseStock(t, s.store, 1, map[string]int{"fish": 30})
 	setTestWarehouseStock(t, s.store, 2, map[string]int{"stone": 20})
 	offer, err := s.OfferBarter(ctx, 1, ids[2], GoodAmount{"fish", 10}, GoodAmount{"stone", 3}, "sea-barter-offer-0001")

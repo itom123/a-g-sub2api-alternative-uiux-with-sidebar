@@ -476,9 +476,10 @@ export class GameScene {
     this.pool.flush()
     this.world.setSize(width, height)
     this.camera.orthographicSize = width / 2
-    // AG change: no closer than 0.3 (a picture of a small view stays legible), unless the host let the camera go wider
-    // for a whole town that needs it (a city with its districts); then as wide as the host allows.
-    this.camera.zoom = Math.max(Math.min(0.3, this.minZoom), zoom * fit)
+    // AG change: retain the 0.3 floor for ordinary views. A whole city's wider minimum belongs to the element's
+    // size: scale it into the picture as well, or a smaller landscape card clamps away the host's fitted view.
+    const minimum = this.minZoom < 0.3 ? this.minZoom * fit : 0.3
+    this.camera.zoom = Math.max(minimum, zoom * fit)
     this.placeCamera(height) // AG change: the planes for the picture's own view
     const target = RenderTexture.create({ width, height, resolution: scale, antialias: true })
     const [r, g, b] = channels(this.frost ? FROSTED() : LAND())
