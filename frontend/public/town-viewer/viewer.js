@@ -29034,7 +29034,7 @@ var OH = () => {
 	hold: () => null
 }, jH = (e = .3) => {
 	let t = null, n = [0, 0], r = [], i = !1, a = null, o = (t) => [t[0] + n[0] * e, t[1] + n[1] * e];
-	return (s, c, l) => {
+	return Object.defineProperties((s, c, l) => {
 		let u = r.at(-1);
 		(i || r.length) && (!u || Math.hypot(s - u[0], c - u[1]) > .02) && r.push([s, c]);
 		let d = s, f = c;
@@ -29056,7 +29056,10 @@ var OH = () => {
 			[d, f] = t && i && i[0] === p[0] && i[1] === p[1] ? t : [p[0] - n[0] * e, p[1] - n[1] * e], r.length || r.push([s, c]);
 		}
 		return t = [d, f], a = [s, c], t;
-	};
+	}, {
+		behind: { get: () => i || r.length > 0 },
+		facing: { get: () => n }
+	});
 }, MH = {
 	frost: null,
 	month: 6
@@ -36439,7 +36442,9 @@ var uJ = class {
 			u,
 			d,
 			AH.deck(u, d)
-		])), (n.x || n.y) && (this.group.rotation.y = Math.atan2(-n.y, n.x)), this.body.alpha = this.alpha;
+		]));
+		let [f, p] = this.onRoad.behind ? this.onRoad.facing : [n.x, n.y];
+		(f || p) && (this.group.rotation.y = Math.atan2(-p, f)), this.body.alpha = this.alpha;
 	}
 }, yJ = 10, bJ = 40, xJ = .7, SJ = class {
 	layer;

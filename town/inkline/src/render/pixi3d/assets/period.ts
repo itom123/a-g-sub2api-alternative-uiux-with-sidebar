@@ -134,7 +134,7 @@ export const roadUser = (reach = 0.3) => {
   // Where the town's walker was a frame ago: its own pace.
   let simWas: readonly [number, number] | null = null
   const ahead = (p: readonly [number, number]): readonly [number, number] => [p[0] + dir[0] * reach, p[1] + dir[1] * reach]
-  return (x: number, y: number, hold: (x: number, y: number, from?: readonly [number, number] | null) => readonly [number, number] | null): readonly [number, number] => {
+  const place = (x: number, y: number, hold: (x: number, y: number, from?: readonly [number, number] | null) => readonly [number, number] | null): readonly [number, number] => {
     const last = trail.at(-1)
     if ((waiting || trail.length) && (!last || Math.hypot(x - last[0], y - last[1]) > 0.02)) trail.push([x, y])
     let wx = x, wy = y
@@ -167,6 +167,13 @@ export const roadUser = (reach = 0.3) => {
     simWas = [x, y]
     return shownAt
   }
+  // Live readings (getters on the function itself: Object.assign would copy their values once).
+  return Object.defineProperties(place as typeof place & { readonly behind: boolean; readonly facing: readonly [number, number] }, {
+    /** It is drawn behind the town's walker: waiting at a leaf, or walking on along the kept way. */
+    behind: { get: () => waiting || trail.length > 0 },
+    /** The way it is drawn going (kept while it waits): what it faces while behind. */
+    facing: { get: () => dir }
+  })
 }
 
 /** Whether the town is frosted: by the real day's weather when AG's viewer knows it, else the game's own season. */

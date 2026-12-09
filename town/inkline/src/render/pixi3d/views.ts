@@ -408,7 +408,9 @@ export class WalkerView extends WorldView {
     // the side it came from; when the leaf is down it walks on from there, catching up with the town (never jumping).
     const [wx, wy] = this.onRoad(x, y, bridgeHints.hold)
     this.group.position.set(...vertex3([wx, wy, bridgeHints.deck(wx, wy)]))
-    if (dir.x || dir.y) this.group.rotation.y = Math.atan2(-dir.y, dir.x)
+    // Behind the town (waiting, or walking on after), it faces the way it is drawn going, not where the town has it.
+    const [fx, fy] = this.onRoad.behind ? this.onRoad.facing : [dir.x, dir.y]
+    if (fx || fy) this.group.rotation.y = Math.atan2(-fy, fx)
     this.body.alpha = this.alpha
   }
 }

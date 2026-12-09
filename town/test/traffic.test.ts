@@ -110,6 +110,29 @@ test("a walker, bound as the viewer binds it, stops with its front short of a cl
   }
 })
 
+test("a figure walking on after a wait faces the way it is drawn going, round the corners the town's walker took", () => {
+  // The way is closed from 2 s to 9 s; meanwhile the town's walker goes north to (10.5, 8) and turns east.
+  let closed = false
+  const hold = (x: number, y: number, from?: readonly [number, number] | null) => (closed && onLeaf(x, y) ? (from && !onLeaf(from[0], from[1]) ? from : null) : null)
+  const walker = roadUser(0.3)
+  const sim = (t: number): [number, number] => (t <= 7 ? [10.5, 1 + t] : [10.5 + (t - 7), 8])
+  let prev: readonly [number, number] | null = null, turned = false
+  for (let t = 0; t <= 30; t += 1 / 60) {
+    closed = t >= 2 && t < 9
+    const [x, y] = sim(t), at = walker(x, y, hold)
+    if (walker.behind && prev) {
+      const mx = at[0] - prev[0], my = at[1] - prev[1], m = Math.hypot(mx, my)
+      // It faces the segment it is drawn on, never the corner ahead of it.
+      if (m > 1e-6) assert.ok(Math.abs(walker.facing[0] - mx / m) < 1e-6 && Math.abs(walker.facing[1] - my / m) < 1e-6, `faces the way it goes at ${t.toFixed(2)} s`)
+      if (at[0] < 10.51 && at[1] < 7.99) assert.ok(walker.facing[0] === 0, `still facing north before the corner (${t.toFixed(2)} s)`)
+      if (at[0] > 10.6) turned = true
+    }
+    prev = at
+  }
+  assert.ok(turned, "it turned the corner behind the town's walker")
+  assert.equal(walker.behind, false, "and caught up")
+})
+
 test("each craft moves only in its journey's own leg: loading, the way, unloading", () => {
   const traffic = new Traffic(water as never, air as never)
   const j: Array<TrafficJourney> = [
