@@ -19,5 +19,7 @@ export function worldFixture(): { customer: TownAtlasReply; admin: TownAtlasRepl
   const admin = structuredClone(customer)
   admin.atlas!.towns.forEach(town => { town.mine = false })
   admin.atlas!.deposits = [{ id: 'known-stone', kind: 'stone', knowledge: 'surveyed', at: [56, 55], band: 'large' }, { id: 'trade-iron', kind: 'iron', knowledge: 'surveyed', at: [87, 57], band: 'rich' }]
-  return { customer, admin, route: { from: 'own-town', to: 'near-town', cells: Array.from({ length: 35 }, (_, i) => [54 + i, 54]), hours: 12.5, weather: 'rain', model: 'ag-cart-1', distance: 34 } }
+  return { customer, admin, route: { from: 'own-town', to: 'near-town', cells: Array.from({ length: 35 }, (_, i) => [54 + i, 54]), hours: 12.5, weather: 'rain', model: 'ag-network-1', distance: 34,
+    mode: 'cart', freight: 19, load: 20, trips: 1, amount: 10,
+    ways: [{ mode: 'air', vessel: 'biplane', hours: 2.5, freight: 98, load: 8, trips: 2 }, { mode: 'cart', hours: 12.5, freight: 19, load: 20, trips: 1 }] } }
 }

@@ -35179,7 +35179,7 @@ var WK = class e {
 	}
 	picture(e, t, n = 2) {
 		let r = this.camera.zoom, i = Math.min(e / this.width, t / this.height);
-		this.pool.flush(), this.world.setSize(e, t), this.camera.orthographicSize = e / 2, this.camera.zoom = Math.max(.3, r * i);
+		this.pool.flush(), this.world.setSize(e, t), this.camera.orthographicSize = e / 2, this.camera.zoom = Math.max(Math.min(.3, this.minZoom), r * i);
 		let a = f.create({
 			width: e,
 			height: t,
@@ -44622,7 +44622,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		},
 		destroy: () => n.remove()
 	};
-}, y$ = () => typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, b$ = .35, x$ = 6, S$ = 2, C$ = .08, w$ = (e) => {
+}, y$ = () => typeof window < "u" && typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches, b$ = .35, x$ = 6, S$ = 2, C$ = .012, w$ = (e) => {
 	let t = JSON.parse(e);
 	if (t.format !== "inkline-town/save" || t.version !== 12 || !t.world) throw Error(`Not a town this viewer can show (version ${String(t.version)})`);
 	return t;
@@ -44829,7 +44829,21 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		x: (Math.min(...c) + Math.max(...c)) / 2,
 		y: (Math.min(...l) + Math.max(...l)) / 2
 	};
-}, F$ = (e) => (e.agMetro?.list ?? []).filter((e) => e && typeof e.kind == "string" && Number.isInteger(e.ring) && e.ring >= 1 && e.ring <= 12 && Number.isInteger(e.slot) && e.slot >= 0 && e.slot < 8 * e.ring && Number.isFinite(e.storeys) && e.storeys >= 1 && e.storeys <= 400).slice(0, 400), I$ = 96, L$ = .86, R$ = 560, z$ = 1, B$ = async (e, t) => {
+}, F$ = (e) => (e.agMetro?.list ?? []).filter((e) => e && typeof e.kind == "string" && Number.isInteger(e.ring) && e.ring >= 1 && e.ring <= 12 && Number.isInteger(e.slot) && e.slot >= 0 && e.slot < 8 * e.ring && Number.isFinite(e.storeys) && e.storeys >= 1 && e.storeys <= 400).slice(0, 400), I$ = 96, L$ = 4, R$ = (e) => {
+	let t = /* @__PURE__ */ new Map();
+	for (let n of e.faces) for (let [e, r, i] of n.points) {
+		let n = Math.round(e * L$) * 65536 + Math.round(r * L$), a = t.get(n);
+		(a === void 0 || i > a) && t.set(n, i);
+	}
+	return [...t].map(([e, t]) => {
+		let n = Math.round(e / 65536), r = e - n * 65536;
+		return [
+			n / L$,
+			r / L$,
+			t
+		];
+	});
+}, z$ = .86, B$ = 560, V$ = 1, H$ = async (e, t) => {
 	c$(), h$({
 		...t.theme === "dark" ? u$ : {},
 		...t.palette
@@ -44879,7 +44893,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		saves: dD
 	});
 	if (!T.ok) throw Error(`The town could not start: ${JSON.stringify(T.error)}`);
-	let E = T.value, D = !0, O = _$(a), ee = {}, k = () => {
+	let E = T.value, D = !0, O = _$(a), ee = {}, k = [], A = () => {
 		let e = O.placed.map((e) => ({
 			...e,
 			look: ee[e.kind] ?? null
@@ -44893,18 +44907,20 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			a.agLand?.cells ?? "",
 			a.agLand?.terminals ?? null
 		]), () => {
-			let r = [
-				RX(e),
+			let r = [RX(e), ...t.length ? [cZ(t, n, i.rects, i.layout.hall)] : []];
+			k = R$({ faces: r.flatMap((e) => e.faces) });
+			let a = [
+				r[0],
 				FZ(i.art),
-				...t.length ? [cZ(t, n, i.rects, i.layout.hall)] : []
+				...r.slice(1)
 			];
 			return {
-				...r[0],
-				faces: r.flatMap((e) => e.faces),
-				strokes: r.flatMap((e) => e.strokes)
+				...a[0],
+				faces: a.flatMap((e) => e.faces),
+				strokes: a.flatMap((e) => e.strokes)
 			};
 		});
-	}, A = (e) => {
+	}, te = (e) => {
 		D = !0;
 		for (let e of [
 			v,
@@ -44926,69 +44942,97 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			snow: t.snow,
 			pumping: t.pumping
 		});
-		k(), ne(e);
-	}, te = null, j = t.journeys ?? [];
-	function ne(e) {
-		te?.dispose(), te = null, AH.hold = () => null;
+		A(), re(e);
+	}, j = null, ne = t.journeys ?? [];
+	function re(e) {
+		j?.dispose(), j = null, AH.hold = () => null;
 		let t = A$(e), n = M$(t), r = N$(t);
-		(n || r) && (te = new QQ(n, r, (e, n) => t.bridges.height(e, n)), te.bindHints(AH), te.setJourneys(j), m.world.root.addChild(te.group), te.update(Date.now()));
+		(n || r) && (j = new QQ(n, r, (e, n) => t.bridges.height(e, n)), j.bindHints(AH), j.setJourneys(ne), m.world.root.addChild(j.group), j.update(Date.now()));
 	}
-	let re = null, ie = {
+	let ie = null, ae = {
 		width: 0,
 		height: 0
-	}, ae = !1, oe = (e, t) => Math.abs(e.x - t.x) < 1e-6 && Math.abs(e.y - t.y) < 1e-6 && Math.abs(e.zoom - t.zoom) < 1e-6 && Math.abs(e.heading - t.heading) < 1e-6 && Math.abs(e.elevation - t.elevation) < 1e-6, se = (e) => {
-		let t = Infinity, n = -Infinity, r = Infinity, i = -Infinity;
-		for (let [a, o] of e) for (let e of [m.project(a, o, 0), m.project(a, o, I$)]) t = Math.min(t, e.x), n = Math.max(n, e.x), r = Math.min(r, e.y), i = Math.max(i, e.y);
-		return {
-			left: t,
-			right: n,
-			top: r,
-			bottom: i
+	}, oe = !1, se = (e, t) => Math.abs(e.x - t.x) < 1e-6 && Math.abs(e.y - t.y) < 1e-6 && Math.abs(e.zoom - t.zoom) < 1e-6 && Math.abs(e.heading - t.heading) < 1e-6 && Math.abs(e.elevation - t.elevation) < 1e-6, ce = (e, t = !0) => {
+		let n = m.project(0, 0, 0), r = m.project(1, 0, 0), i = m.project(0, 1, 0), a = m.project(0, 0, 1), o = [
+			r.x - n.x,
+			i.x - n.x,
+			a.x - n.x
+		], s = [
+			r.y - n.y,
+			i.y - n.y,
+			a.y - n.y
+		], c = Infinity, l = -Infinity, u = Infinity, d = -Infinity, f = (e, t, r) => {
+			let i = n.x + o[0] * e + o[1] * t + o[2] * r, a = n.y + s[0] * e + s[1] * t + s[2] * r;
+			i < c && (c = i), i > l && (l = i), a < u && (u = a), a > d && (d = a);
 		};
-	}, ce = (t = !1) => {
-		let n = m.canvas.getBoundingClientRect(), r = n.width < R$ || n.height > n.width * 1.25, i = !t && r ? P$(a) : null, o = i ?? T$(a), s = {
-			x: o.x,
-			y: o.y,
+		for (let [t, n] of e) f(t, n, 0), f(t, n, I$);
+		if (t) for (let [e, t, n] of k) f(e, t, n);
+		return {
+			left: c,
+			right: l,
+			top: u,
+			bottom: d
+		};
+	}, le = (t = !1) => {
+		let n = m.canvas.getBoundingClientRect(), r = n.width < B$ || n.height > n.width * 1.25, i = !t && r ? P$(a) : null, o = T$(a), s = i ?? o, c = {
+			x: s.x,
+			y: s.y,
 			heading: Math.PI / 4,
 			elevation: Math.PI / 6
-		}, c = m.canvas.getBoundingClientRect();
-		if (c.width < 8 || c.height < 8) return !1;
+		}, l = m.canvas.getBoundingClientRect();
+		if (l.width < 8 || l.height < 8) return !1;
 		m.resize(), m.minZoom = C$, m.setView({
-			...s,
+			...c,
 			zoom: 1
 		});
-		let l = se(o.corners), u = Math.max(C$, Math.min(z$, (i ? .98 : L$) * c.width / Math.max(1, l.right - l.left), L$ * c.height / Math.max(1, l.bottom - l.top)));
-		m.minZoom = Math.min(b$, u), m.setView({
-			...s,
-			zoom: u
+		let u = ce(s.corners, !i), d = Math.max(C$, Math.min(V$, (i ? .98 : z$) * l.width / Math.max(1, u.right - u.left), z$ * l.height / Math.max(1, u.bottom - u.top)));
+		m.setView({
+			...c,
+			zoom: d
 		});
-		let d = se(o.corners);
-		return m.pan(c.left + c.width / 2 - (d.left + d.right) / 2, c.top + c.height / 2 - (d.top + d.bottom) / 2), re = m.view(), ie = {
+		let f = ce(s.corners, !i);
+		m.pan(l.left + l.width / 2 - (f.left + f.right) / 2, l.top + l.height / 2 - (f.top + f.bottom) / 2);
+		let p = m.view(), h = d;
+		for (let e of [
+			0,
+			1,
+			2,
+			3
+		]) {
+			m.setView({
+				...p,
+				heading: p.heading + e * Math.PI / 2,
+				zoom: 1
+			});
+			let t = ce(o.corners), n = m.project(p.x, p.y, 0);
+			h = Math.min(h, z$ * l.width / 2 / Math.max(1, n.x - t.left, t.right - n.x), z$ * l.height / 2 / Math.max(1, n.y - t.top, t.bottom - n.y));
+		}
+		return m.minZoom = Math.min(b$, Math.max(C$, h)), m.setView(p), ie = m.view(), ae = {
 			width: e.clientWidth,
 			height: e.clientHeight
-		}, ae = !1, !0;
-	}, le = () => {
-		ae || (re && !oe(m.view(), re) ? ae = !0 : (re === null || e.clientWidth !== ie.width || e.clientHeight !== ie.height) && ce());
+		}, oe = !1, !0;
+	}, ue = () => {
+		oe || (ie && !se(m.view(), ie) ? oe = !0 : (ie === null || e.clientWidth !== ae.width || e.clientHeight !== ae.height) && le());
 	};
-	A(a), ce();
-	let ue = new ResizeObserver(le);
-	ue.observe(e);
-	let M = v$(e, t.theme === "dark");
-	M.set(t.weather ?? null);
-	let de = () => ({
+	te(a), le();
+	let M = new ResizeObserver(ue);
+	M.observe(e);
+	let de = v$(e, t.theme === "dark");
+	de.set(t.weather ?? null);
+	let fe = () => ({
 		...o,
 		...a.agEnvironment ? { environment: a.agEnvironment } : {}
-	}), fe = null, pe = 0, me = () => {
-		let e = d.selected, n = e === null ? null : o$(de(), e);
-		fe = e, pe = _.elapsed, t.onInspect?.(n);
-	}, he = !1, ge = !1, _e = {
+	}), pe = null, me = 0, he = () => {
+		let e = d.selected, n = e === null ? null : o$(fe(), e);
+		pe = e, me = _.elapsed, t.onInspect?.(n);
+	}, ge = !1, _e = !1, ve = {
 		zoom: NaN,
 		minZoom: NaN
-	}, ve = () => ({
+	}, ye = () => ({
 		zoom: m.view().zoom,
 		minZoom: m.minZoom,
 		maxZoom: x$
-	}), ye = Hi({
+	}), be = Hi({
 		source: Bi((e) => m.subscribe(e)),
 		step: gr,
 		maxFrameSeconds: .25,
@@ -45002,19 +45046,19 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			return cn(void 0);
 		},
 		render: ({ elapsedSeconds: e }) => {
-			if (g.frame(e), d.gestures.length > 0 && (D = !0), m.presentationPaused = d.speed === 0, te?.update(Date.now()) && m.invalidate(), d.speed > 0 || D) {
+			if (g.frame(e), d.gestures.length > 0 && (D = !0), m.presentationPaused = d.speed === 0, j?.update(Date.now()) && m.invalidate(), d.speed > 0 || D) {
 				_.deltaSeconds = d.speed > 0 ? e : 0, _.elapsed += _.deltaSeconds, m.animationTime = _.elapsed;
 				let n = E.tick(JY);
 				if (!n.ok) throw Error(`The town view stopped: ${JSON.stringify(n.error)}`);
 				let r = E.tick(MJ);
 				if (!r.ok) throw Error(`The town view stopped: ${JSON.stringify(r.error)}`);
-				D = !1, m.invalidate(), t.onInspect && (d.selected !== fe || fe !== null && _.elapsed - pe >= 2) && me();
+				D = !1, m.invalidate(), t.onInspect && (d.selected !== pe || pe !== null && _.elapsed - me >= 2) && he();
 			}
-			M.pause(d.speed === 0), M.frame(e);
+			de.pause(d.speed === 0), de.frame(e);
 			let n = h.frame(e, d.speed > 0);
-			if (n !== (m.app.stage.filters?.length === 1) && (m.app.stage.filters = n ? [h.filter] : [], m.invalidate()), he ? le() : (he = !0, ae || ce(), t.onReady?.()), t.onCamera) {
-				let e = ve();
-				(e.zoom !== _e.zoom || e.minZoom !== _e.minZoom) && (_e = {
+			if (n !== (m.app.stage.filters?.length === 1) && (m.app.stage.filters = n ? [h.filter] : [], m.invalidate()), ge ? ue() : (ge = !0, oe || le(), t.onReady?.()), t.onCamera) {
+				let e = ye();
+				(e.zoom !== ve.zoom || e.minZoom !== ve.minZoom) && (ve = {
 					zoom: e.zoom,
 					minZoom: e.minZoom
 				}, t.onCamera(e));
@@ -45022,7 +45066,7 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		},
 		onFailure: (e) => t.onError?.(/* @__PURE__ */ Error(`The town stopped (${e.kind})`))
 	});
-	if (!ye.ok) throw Error(`The town could not run (${ye.error.field})`);
+	if (!be.ok) throw Error(`The town could not run (${be.error.field})`);
 	return {
 		stats: () => ({
 			...m.stats(),
@@ -45032,10 +45076,10 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		setSiteLooks: (e) => {
 			Xq.clear();
 			for (let t of e.sites ?? []) Number.isInteger(t.entity) && Xq.set(t.entity, t.look);
-			ee = { ...e.works ?? {} }, k(), D = !0;
+			ee = { ...e.works ?? {} }, A(), D = !0;
 		},
-		ledger: () => s$(de()),
-		inspection: () => d.selected === null ? null : o$(de(), d.selected),
+		ledger: () => s$(fe()),
+		inspection: () => d.selected === null ? null : o$(fe(), d.selected),
 		select: (e) => {
 			d.selected = e, D = !0;
 		},
@@ -45064,32 +45108,32 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			let t = w$(e);
 			o = structuredClone(t.world);
 			let n = m.view();
-			re && !oe(n, re) && (ae = !0), g$(t), a = t, u(), A(t), d.selected !== null && me(), h.reveal(), (ae || !ce()) && m.setView(n);
+			ie && !se(n, ie) && (oe = !0), g$(t), a = t, u(), te(t), d.selected !== null && he(), h.reveal(), (oe || !le()) && m.setView(n);
 		},
 		setSpeed: (e) => {
 			d.speed = Math.max(0, Math.min(4, Math.round(e)));
 		},
 		setWeather: (e) => {
-			s = e, u(), M.set(e), D = !0;
+			s = e, u(), de.set(e), D = !0;
 		},
 		overview: () => {
-			ce(!0);
+			le(!0);
 		},
 		setJourneys: (e) => {
-			j = e, te?.setJourneys(e), D = !0;
+			ne = e, j?.setJourneys(e), D = !0;
 		},
 		replayJourney: (e, t) => {
-			let n = te?.replay(e, t, Date.now()) ?? !1;
+			let n = j?.replay(e, t, Date.now()) ?? !1;
 			return n && m.invalidate(), n;
 		},
-		traffic: () => te?.probe() ?? null,
+		traffic: () => j?.probe() ?? null,
 		look: (e, t, n = 2) => {
 			m.setView({
 				...m.view(),
 				x: e,
 				y: t,
 				zoom: n
-			}), ae = !0;
+			}), oe = !0;
 		},
 		zoomIn: () => m.zoomBy(1.25),
 		zoomOut: () => m.zoomBy(.8),
@@ -45097,20 +45141,31 @@ var OQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 			Number.isFinite(e) && e > 0 && m.zoomBy(e);
 		},
 		turn: (e) => m.rotate(e * Math.PI / 2),
-		camera: ve,
-		picture: (e, t, n = "image/jpeg", r = .86, i = "camera") => new Promise((a, o) => {
-			let s = m.view(), c = {
-				framed: re,
-				framedSize: ie,
-				moved: ae
+		camera: ye,
+		picture: (e, t, n = "image/jpeg", r = .86, i = "camera") => new Promise((o, s) => {
+			let c = m.view(), l = {
+				framed: ie,
+				framedSize: ae,
+				moved: oe
 			};
-			i === "overview" && ce(!0);
-			let l = m.picture(e, t, 1);
-			i === "overview" && (m.setView(s), {framed: re, framedSize: ie, moved: ae} = c), l.toBlob((e) => e ? a(e) : o(/* @__PURE__ */ Error("The picture could not be made")), n, r);
+			if (i === "overview" && le(!0)) {
+				let n = m.view(), r = m.canvas.getBoundingClientRect();
+				m.setView({
+					...n,
+					zoom: 1
+				});
+				let i = ce(T$(a).corners), o = m.project(n.x, n.y, 0), s = Math.min(V$, z$ * e / 2 / Math.max(1, o.x - i.left, i.right - o.x), z$ * t / 2 / Math.max(1, o.y - i.top, i.bottom - o.y));
+				m.setView({
+					...n,
+					zoom: s / Math.min(e / Math.max(1, r.width), t / Math.max(1, r.height))
+				});
+			}
+			let u = m.picture(e, t, 1);
+			i === "overview" && (m.setView(c), {framed: ie, framedSize: ae, moved: oe} = l), u.toBlob((e) => e ? o(e) : s(/* @__PURE__ */ Error("The picture could not be made")), n, r);
 		}),
 		destroy: () => {
-			ge || (ge = !0, Xq.clear(), ue.disconnect(), M.destroy(), ye.value.stop(), g.dispose(), m.app.stage.filters = [], h.destroy(), te?.dispose(), AH.hold = () => null, te = null, m.dispose(), e.replaceChildren());
+			_e || (_e = !0, Xq.clear(), M.disconnect(), de.destroy(), be.value.stop(), g.dispose(), m.app.stage.filters = [], h.destroy(), j?.dispose(), AH.hold = () => null, j = null, m.dispose(), e.replaceChildren());
 		}
 	};
 };
-export { u$ as darkPalette, B$ as mountTown };
+export { u$ as darkPalette, H$ as mountTown };
