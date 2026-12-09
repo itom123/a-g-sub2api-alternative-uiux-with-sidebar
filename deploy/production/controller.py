@@ -130,6 +130,29 @@ def tree_digest(hashes):
     return hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
 
 
+def copy_snapshot_tree(source, destination):
+    """Independent file copies with bounded I/O concurrency, never hard links.
+
+    Cached frontend URLs accumulate across releases. Serial copy2 over two trees
+    can exhaust prepare's existing deadline even when the payload is small.
+    Keep copy2 metadata/independence and all subsequent inventory checks.
+    """
+    pending = set()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        def copy_file(src, dst):
+            if len(pending) >= 16:
+                done, waiting = concurrent.futures.wait(pending, return_when=concurrent.futures.FIRST_COMPLETED)
+                pending.clear()
+                pending.update(waiting)
+                for future in done:
+                    future.result()
+            pending.add(pool.submit(shutil.copy2, src, dst))
+            return dst
+        shutil.copytree(source, destination, copy_function=copy_file)
+        for future in concurrent.futures.as_completed(pending):
+            future.result()
+
+
 @contextlib.contextmanager
 def gate(path, wait=5):
     """OS-owned locks are released even on SIGKILL, unlike stale mkdir locks."""
@@ -649,50 +672,9 @@ def prepare(args):
         shutil.rmtree(path)
         raise Failure("another immutable attempt holds the host lock") from None
     try:
-        for directory in ("processes", "decisions", "probe-results", "jobs"):
-            (path / directory).mkdir(mode=0o700)
-        c = dict(raw, app_root=str(root), fake=fake,
-                 protected_configuration_hashes=protected,
-                 timing=dict(FAKE_TIMING if fake else LIVE_TIMING),
-                 old_binary_sha256=digest(root / "bin/sub2api"),
-                 new_binary_sha256=digest(binary), new_frontend_hashes=new_hashes,
-                 binary_mode=stat.S_IMODE((root / "bin/sub2api").stat().st_mode),
-                 evidence_sha256=digest(args.evidence),
-                 new_frontend_target=str(root / "frontend/releases" / name))
-        if fake:
-            c["timing"].update(raw.get("fake_timing", {}))
-        current = root / "frontend/current"
-        c["old_frontend_pointer"] = current.read_text().strip() if fake else os.readlink(current)
-        old_frontend = Path(c["old_frontend_pointer"])
-        if not old_frontend.is_absolute():
-            old_frontend = root / "frontend" / old_frontend
-        if not old_frontend.resolve().is_relative_to(root / "frontend/releases"):
-            raise Failure("frontend pointer escaped the host release directory")
-        c["old_frontend_hashes"] = tree_hashes(old_frontend)
-        shutil.copy2(root / "bin/sub2api", path / "old-binary")
-        shutil.copy2(binary, path / "new-binary")
-        shutil.copytree(old_frontend, path / "old-frontend")
-        shutil.copytree(frontend, path / "new-frontend")
-        shutil.copyfile(args.evidence, path / "evidence.json")
-        if (digest(path / "old-binary") != c["old_binary_sha256"] or
-                digest(path / "new-binary") != c["new_binary_sha256"] or
-                tree_hashes(path / "old-frontend") != c["old_frontend_hashes"] or
-                tree_hashes(path / "new-frontend") != new_hashes or
-                digest(path / "evidence.json") != c["evidence_sha256"]):
-            raise Failure("input changed while taking immutable snapshots")
-        save(path / "config.json", c)
-        a = Attempt(path)
-        a.state("preparing")
-        identity = a.probe("old", True, clock_deadline(c["timing"]["probe"] + 1), "prepare")
-        save(path / "baseline.json", identity)
-        save(path / "manifest.json", {"config_sha256": digest(path / "config.json"),
-                                      "evidence_sha256": c["evidence_sha256"],
-                                      "baseline_sha256": digest(path / "baseline.json")})
-        if digest(path / "old-binary") == c["new_binary_sha256"]:
-            raise Failure("old and new binaries must differ")
-        verify_manifest(a)
-        a.state("prepared")
-        return {"attempt": str(path), "state": "prepared", "fake": fake}
+        with gate(path / "prepare.lock"):
+            save(path / "prepare-owner.json", {"pid": os.getpid(), "token": process_token(os.getpid())})
+            return prepare_snapshots(path, root, raw, fake, protected, binary, frontend, new_hashes, args.evidence)
     except Exception as exc:
         save(path / "state.json", {"state": "prepare_failed", "error": str(exc)})
         with gate(base / "ownership.lock"):
@@ -700,6 +682,53 @@ def prepare(args):
                 (base / "active.json").unlink()
                 sync_dir(base)
         raise
+
+
+def prepare_snapshots(path, root, raw, fake, protected, binary, frontend, new_hashes, evidence_path):
+    for directory in ("processes", "decisions", "probe-results", "jobs"):
+        (path / directory).mkdir(mode=0o700)
+    c = dict(raw, app_root=str(root), fake=fake,
+             protected_configuration_hashes=protected,
+             timing=dict(FAKE_TIMING if fake else LIVE_TIMING),
+             old_binary_sha256=digest(root / "bin/sub2api"),
+             new_binary_sha256=digest(binary), new_frontend_hashes=new_hashes,
+             binary_mode=stat.S_IMODE((root / "bin/sub2api").stat().st_mode),
+             evidence_sha256=digest(evidence_path),
+             new_frontend_target=str(root / "frontend/releases" / path.name))
+    if fake:
+        c["timing"].update(raw.get("fake_timing", {}))
+    current = root / "frontend/current"
+    c["old_frontend_pointer"] = current.read_text().strip() if fake else os.readlink(current)
+    old_frontend = Path(c["old_frontend_pointer"])
+    if not old_frontend.is_absolute():
+        old_frontend = root / "frontend" / old_frontend
+    if not old_frontend.resolve().is_relative_to(root / "frontend/releases"):
+        raise Failure("frontend pointer escaped the host release directory")
+    c["old_frontend_hashes"] = tree_hashes(old_frontend)
+    shutil.copy2(root / "bin/sub2api", path / "old-binary")
+    shutil.copy2(binary, path / "new-binary")
+    copy_snapshot_tree(old_frontend, path / "old-frontend")
+    copy_snapshot_tree(frontend, path / "new-frontend")
+    shutil.copyfile(evidence_path, path / "evidence.json")
+    if (digest(path / "old-binary") != c["old_binary_sha256"] or
+            digest(path / "new-binary") != c["new_binary_sha256"] or
+            tree_hashes(path / "old-frontend") != c["old_frontend_hashes"] or
+            tree_hashes(path / "new-frontend") != new_hashes or
+            digest(path / "evidence.json") != c["evidence_sha256"]):
+        raise Failure("input changed while taking immutable snapshots")
+    save(path / "config.json", c)
+    a = Attempt(path)
+    a.state("preparing")
+    identity = a.probe("old", True, clock_deadline(c["timing"]["probe"] + 1), "prepare")
+    save(path / "baseline.json", identity)
+    save(path / "manifest.json", {"config_sha256": digest(path / "config.json"),
+                                  "evidence_sha256": c["evidence_sha256"],
+                                  "baseline_sha256": digest(path / "baseline.json")})
+    if digest(path / "old-binary") == c["new_binary_sha256"]:
+        raise Failure("old and new binaries must differ")
+    verify_manifest(a)
+    a.state("prepared")
+    return {"attempt": str(path), "state": "prepared", "fake": fake}
 
 
 def verify_manifest(a):
