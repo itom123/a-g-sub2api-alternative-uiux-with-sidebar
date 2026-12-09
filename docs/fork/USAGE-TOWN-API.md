@@ -675,11 +675,15 @@ Orders gain `respond {event, choice}` (`choice`: `join`, `production`, `protect`
 points), `rehabilitate: true` (12 points a person) and `stance` (`zealous`, `moderate`, `protective`, or `null` for the
 official's). New refusal reasons: `campaign` (a site the campaign stopped), `answered`, `short:fund`. Migration 907
 widens `town_commands.kind` to the three and adds `towns.ideology_inputs` (`{day, influence {alignment, fervour,
-links}, raids [{id, severity}]}`), written by the region tick and handed to the engine as `influence` and `raids`.
+links}, raids [{id, severity, day?}]}`), written by the region tick and handed to the engine as `influence` and `raids`.
+An omitted raid day means its inputs' day. Unhanded raids remain owed for that day and the next, including across
+a region write or an overlapping save commit; they dispatch an idle town without waiting for usage or an hour.
 The summary adds `ideology`: `campaign {theme, intensity}`, `fervour`, `alignment`, `stance?`, `detained`, `held
 [{role, count, until}]`, `losses {deaths, detained, injured, left}`, `seized? {temperament, term}`, `team?` (a day),
-`improved`, `stopped`, `pending [{id, kind, day, until, roles, raid?}]` and `today` (the day's events). The save adds
-`agIdeology`. Journal events add `campaign` (`{event}`) and `relationChanged` gains the reason `ideology`. The region
+`improved`, `stopped`, `pending [{id, kind, day, until, roles, raid?}]`, `today` (the day's events), and `raided` (the
+region raid IDs already handed, used for dispatch deduplication). The save adds `agIdeology`; its raid memory uses
+`raided: [{id, day}]`, with the day handed, so a retry across midnight cannot apply it twice. Journal events add
+`campaign` (`{event}`) and `relationChanged` gains the reason `ideology`. The region
 view's towns add `leaning {fervour, alignment}` (steps of five) and `events` (today's kinds, gravest first, at most
 three) and its relations `severed` and `hostile`; neighbours add the same; dealings refuse a severed pair (`severed`).
 The atlas's towns add `leaning` and `events`, and the atlas adds `conflicts [{a, b, relation, severed?, hostile?}]`

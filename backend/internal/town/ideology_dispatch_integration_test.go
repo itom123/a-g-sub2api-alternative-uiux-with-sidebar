@@ -28,6 +28,7 @@ import (
 //     reason does not take the raid again;
 //   - a raid the region stores while an advance is committing is kept, and the town goes back for it;
 //   - a raid stored just before midnight is taken in after it, once, whatever the region writes on the new day.
+//   - more than the former 32-raid memory limit are acknowledged and survive a forced reload, without redispatch.
 func TestRaidsReachIdleTownsOnce(t *testing.T) {
 	dsn := os.Getenv("TOWN_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -250,4 +251,34 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	for _, raid := range []string{raidA, raidB, raidC} {
 		require.Len(t, taken(raid), 1, "nothing of the day before taken again after midnight: %s", raid)
 	}
+
+	// 5. A hub may owe more than the old 32 notes across the two-day window. No-force raids must also be
+	// acknowledged: evicting one while the service still hands it would keep this idle town spinning.
+	hub := IdeologyInputs{Day: day + 1}
+	for i := 0; i < 40; i++ {
+		hub.Raids = append(hub.Raids, Raid{ID: raidFrom(day+1, 100+i), Severity: 0, Day: day + 1})
+	}
+	require.NoError(t, svc.store.SetIdeologyInputs(ctx, user, hub))
+	require.True(t, candidate(), "all unhanded hub inputs need an acknowledgement")
+	require.True(t, needs())
+	tick()
+	for _, r := range hub.Raids {
+		require.Contains(t, summary().Ideology.Raided, r.ID, "no live note is evicted beyond the former limit")
+		require.Empty(t, taken(r.ID), "zero force must not manufacture a fighting event")
+	}
+	require.False(t, candidate(), "forty acknowledged notes do not cause redispatch")
+	require.False(t, needs())
+	last := version()
+	require.NoError(t, svc.store.SetIdeologyInputs(ctx, user, hub))
+	for i := 0; i < 3; i++ {
+		tick()
+	}
+	require.Equal(t, last, version(), "repeated hub inputs do not spin the engine")
+	require.NoError(t, svc.store.Stale(ctx, user))
+	tick()
+	for _, r := range hub.Raids {
+		require.Contains(t, summary().Ideology.Raided, r.ID, "the compiled save reload retains all forty notes")
+	}
+	require.False(t, candidate())
+	require.False(t, needs())
 }

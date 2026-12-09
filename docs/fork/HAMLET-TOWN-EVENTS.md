@@ -78,10 +78,17 @@ by its ideological day: alike and hot, closer; far apart and hot, further apart.
 - 武斗 between towns: a badly strained pair (below −65), both at 热度 55 or more, alignments 60 apart, may clash on a
   day; both towns take a raid as hard as the other runs hot.
 
-A raid arriving after the town settled that day is taken on the next call, once. Under 亲自 it waits for an answer;
-under 自动 the official answers and pays once. `agIdeology.raided` retains that day's taken raid IDs, including those
-already answered. This does not repeat the day's natural draw, custody, food or casualties. Linked-town influence
-is a daily pull: a changed input after settlement affects the next settlement.
+A raid arriving after the town settled that day makes the idle town a candidate for the next worker tick, without
+waiting for new usage or an hour of ordinary production. Under 亲自 it waits for an answer; under 自动 the official
+answers and pays once. A raid first stored just before midnight remains owed on the following day, even if the next
+region write no longer draws it. Region input writes lock the town row and retain unhanded raids; an advance never
+overwrites those inputs.
+
+`agIdeology.raided` keeps up to 256 (`RAIDS_KEPT`) `{id, day}` records by the region's original raid ID, for the day handed and the
+next. `summary.ideology.raided` lists those IDs for worker dispatch. Repeated inputs, including an after-midnight
+retry, do not repeat a raid or keep the worker spinning. No-op raids are acknowledged too. This does not repeat the
+day's natural draw, custody, food or casualties. Linked-town influence remains a daily pull: a changed input after
+settlement affects the next settlement. The earlier unpublished `{day, ids}` draft format is not a live-save format.
 
 ## On the page
 
