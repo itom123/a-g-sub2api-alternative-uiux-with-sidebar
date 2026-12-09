@@ -537,7 +537,12 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if !s.needsEngine(st) && len(deliveries) == 0 {
+	// The player's orders waiting for the town (commands.go): a town with any goes to the engine now.
+	queued, err := s.store.QueuedCommands(ctx, userID, commandsPerCall)
+	if err != nil {
+		return false, err
+	}
+	if !s.needsEngine(st) && len(deliveries) == 0 && len(queued) == 0 {
 		err := s.store.Looked(ctx, userID, up.Condition, up.Kept, changes(t.Condition, up.Condition, t.Hungry, up.Hungry(), now), t.Version)
 		if errors.Is(err, ErrTownChanged) {
 			return true, nil
@@ -576,6 +581,9 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 	if len(t.PendingGoods) > 0 {
 		in.Goods = t.PendingGoods
 	}
+	if in.Commands, err = engineCommands(queued); err != nil {
+		return false, err
+	}
 	out, err := s.engine.Advance(ctx, in)
 	if err != nil {
 		return false, engineFailure{err}
@@ -612,6 +620,9 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 		events = append(events, s.termBegan(t.Seed, out.Tier, out.Official.Term, now))
 	}
 	applied := Applied{Condition: up.Condition, KeptHomes: up.Kept, Hungry: up.Hungry(), Council: in.Council, Spent: math.Min(out.Spent, up.Purse), Harmed: harmed}
+	for _, c := range queued {
+		applied.Commands = append(applied.Commands, c.ID)
+	}
 	for good, n := range out.GoodsApplied {
 		asked := in.Goods[good]
 		if (asked >= 0 && (n < 0 || n > asked)) || (asked < 0 && (n > 0 || n < asked)) {

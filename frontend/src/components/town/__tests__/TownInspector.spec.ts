@@ -94,4 +94,25 @@ describe('TownInspector', () => {
     expect(en.text()).toContain('Mining and manufacturing · Extended 1×')
     expect(en.text()).toContain('2 wheat → 1 flour')
   })
+  it('gives the player’s orders for what is picked: stop or restart, upgrade, mend, pull down after a second tap, hand back', async () => {
+    const held = { ...mill, status: 'working', cell: { x: 12, y: 9 }, paused: false, held: 'built', upgradable: true, condition: 0.6 } as unknown as TownInspection
+    const w = mount(TownInspector, { props: { inspection: held, seat: '大队部', locale: 'zh', orderable: true }, global: { plugins: [i18n('zh')] } })
+    expect(w.findAll('[data-testid="town-inspector-orders"] button').map((b) => b.attributes('data-order'))).toEqual(['pause', 'upgrade', 'repair', 'remove', 'handback'])
+    expect(w.get('[data-testid="town-inspector-held"]').text()).toContain('亲自修建')
+    await w.get('[data-order="pause"]').trigger('click')
+    await w.get('[data-order="remove"]').trigger('click')
+    expect(w.get('[data-order="remove"]').text()).toBe('确认拆除')
+    await w.get('[data-order="remove"]').trigger('click')
+    await w.get('[data-order="handback"]').trigger('click')
+    expect(w.emitted('order')).toEqual([
+      [{ edit: { type: 'pause', cell: { x: 12, y: 9 }, on: true } }],
+      [{ edit: { type: 'remove', cell: { x: 12, y: 9 } } }],
+      [{ handback: { x: 12, y: 9 } }],
+    ])
+    const paused = mount(TownInspector, { props: { inspection: { ...(held as object), paused: true, held: undefined, upgradable: false, condition: 1 } as unknown as TownInspection, seat: '大队部', locale: 'en', orderable: true }, global: { plugins: [i18n('en')] } })
+    expect(paused.findAll('[data-testid="town-inspector-orders"] button').map((b) => b.attributes('data-order'))).toEqual(['resume', 'remove'])
+    const hall = mount(TownInspector, { props: { inspection: { ...(held as object), hall: true } as unknown as TownInspection, seat: '大队部', locale: 'zh', orderable: true }, global: { plugins: [i18n('zh')] } })
+    expect(hall.find('[data-testid="town-inspector-orders"]').exists()).toBe(false)
+    expect(render(held).find('[data-testid="town-inspector-orders"]').exists()).toBe(false)
+  })
 })

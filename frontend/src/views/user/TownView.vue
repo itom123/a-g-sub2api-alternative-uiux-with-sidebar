@@ -29,6 +29,10 @@
           </span>
           <div class="ag-town-actions">
             <RefreshButton :loading="loading" :countdown="countdown" :interval="interval" :paused="hidden" data-testid="town-refresh" @refresh="refresh()" />
+            <!-- 施工 (stage 4): the player's own building, from a palette under the stage. -->
+            <button v-if="town.ready" type="button" class="btn btn-secondary" :aria-pressed="building" :disabled="!viewerReady" data-testid="town-build-toggle" @click="toggleBuild">
+              <Icon name="plus" size="sm" aria-hidden="true" />{{ building ? t('town.build.close') : t('town.build.open') }}
+            </button>
             <button type="button" class="btn btn-secondary" :disabled="!viewerReady || exporting" data-testid="town-export" @click="exportPicture">
               <Icon name="download" size="sm" aria-hidden="true" />{{ exporting ? t('town.page.exporting') : t('town.page.export') }}
             </button>
@@ -37,9 +41,10 @@
 
         <div class="ag-town-row">
           <section class="card ag-town-stage-card" data-testid="town-stage">
-            <TownViewer v-if="save" ref="viewer" :save="save" :locale="locale" :weather="town.weather?.today ?? null" :journeys="town.journeys ?? null" :label="t('town.page.viewerLabel', { name: town.name })" @ready="onViewerReady" @error="viewerReady = false" @inspect="inspection = $event" />
+            <TownViewer v-if="save" ref="viewer" :save="save" :locale="locale" :weather="town.weather?.today ?? null" :journeys="town.journeys ?? null" :label="t('town.page.viewerLabel', { name: town.name })" @ready="onViewerReady" @error="viewerReady = false" @inspect="inspection = $event" @edit="(edit) => send({ edit })" />
+            <TownBuild v-if="building && viewerReady" ref="buildPanel" :palette="palette" :quota="town.growth?.quota ?? null" :status="orderStatus" @tool="(tool) => viewer?.setTool(tool)" @close="building = false" />
             <!-- What the visitor tapped: a building or home read for people (owner, 7 December). Read only. -->
-            <TownInspector v-if="inspection" :inspection="inspection" :seat="t(`town.seats.${Math.max(0, Math.min(3, tierIndex))}`)" :locale="locale" :quota="inspectedQuota" @close="closeInspector" />
+            <TownInspector v-if="inspection" :inspection="inspection" :seat="t(`town.seats.${Math.max(0, Math.min(3, tierIndex))}`)" :locale="locale" :quota="inspectedQuota" :orderable="viewerReady && town.ready" :busy="ordering" @order="send" @close="closeInspector" />
             <!-- Only while there is no town to draw yet: a `v-else` here bound to the inspector and kept this placeholder
                  beside the live viewer whenever nothing was picked. -->
             <div v-if="!save" class="ag-town-stage" data-state="founding">
@@ -100,6 +105,8 @@
               <TownProsperity v-if="town.prosperity" :value="town.prosperity" :locale="locale" />
             </section>
             <TownLand v-if="town.land" :land="town.land" :journeys="town.journeys ?? null" @replay="(id, part) => viewer?.replay(id, part)" />
+            <!-- 谁来管 (stage 4): who runs each part of the town, the policy line, the trade line, and the orders sent. -->
+            <TownControl v-if="town.ready" :control="control" :official-line="policyLine?.id ?? null" :orders="orders" :trade="tradeLine" :stores="storeGoods" :busy="ordering" @order="send" />
             <section class="card account-card ag-town-fact" data-testid="town-provisions" :data-tone="granaryTone">
               <p class="account-caption">{{ t('town.provisions.title') }}</p>
               <template v-if="used">
@@ -183,7 +190,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -199,8 +206,10 @@ import WorldAtlasLive from '@/components/town/atlas/WorldAtlasLive.vue'
 import TownInspector from '@/components/town/TownInspector.vue'
 import TownLedger from '@/components/town/TownLedger.vue'
 import TownDealings from '@/components/town/TownDealings.vue'
-import { getRegion, getTown, getTownSave, putTownPicture, type Region, type Town } from '@/api/town'
-import { conditionIcon, conditionTone, daysText, journalLine, newsParts, pointsAmount, pointsText, pointsToNext, provisionsTone, sustainTone, temperWords, townEnabled, vitalityTone, wordsIn, type TownInspection, type TownLedger as TownLedgerFigures, type TownPolicyLine } from '@/components/town/town'
+import TownControl from '@/components/town/TownControl.vue'
+import TownBuild from '@/components/town/TownBuild.vue'
+import { getRegion, getTown, getTownSave, putTownPicture, sendTownOrder, type Region, type Town, type TownControl as Control, type TownOrder, type TownOrderEdit, type TownOrderView } from '@/api/town'
+import { conditionIcon, conditionTone, daysText, journalLine, newsParts, pointsAmount, pointsText, pointsToNext, provisionsTone, sustainTone, temperWords, townEnabled, vitalityTone, wordsIn, type TownInspection, type TownLedger as TownLedgerFigures, type TownPaletteKind, type TownPolicyLine, type TownTradeLine } from '@/components/town/town'
 import { formatDateTimeToMinute } from '@/utils/format'
 
 const { t, locale: i18nLocale } = useI18n()
@@ -242,6 +251,69 @@ const inspectedQuota = computed(() => {
 })
 const policyLine = ref<TownPolicyLine | null>(null)
 const dealingsPanel = ref<InstanceType<typeof TownDealings> | null>(null)
+
+// The player's hand (stage 4): orders sent to the town, answered at its next engine call.
+const building = ref(false)
+const buildPanel = ref<InstanceType<typeof TownBuild> | null>(null)
+const ordering = ref(false)
+const orders = ref<TownOrderView[]>([])
+const palette = ref<TownPaletteKind[]>([])
+const tradeLine = ref<TownTradeLine | null>(null)
+const orderStatus = ref('')
+const control = computed(() => (town.value?.summary as { control?: Control } | undefined)?.control ?? null)
+const storeGoods = computed(() => (ledger.value?.stores ?? []).map((g) => g.good))
+watch(() => town.value?.commands, (list) => {
+  if (!list) return
+  const latest = list[0], before = orders.value.find((o) => o.id === latest?.id)
+  orders.value = list
+  // The newest order answered since the page sent it: say how it went.
+  if (latest && before?.state === 'queued' && latest.state !== 'queued') orderStatus.value = latest.state === 'applied' ? t('town.build.applied') : t('town.build.refused', { reason: reasonOf(latest.reason) })
+}, { immediate: true })
+// Orders on their way stand as ghosts on the stage until the town's next save.
+watch(orders, (list) => {
+  viewer.value?.setPending(list.filter((o) => o.state === 'queued' && 'edit' in o.command).map((o) => (o.command as { edit: TownOrderEdit }).edit))
+}, { deep: true })
+const reasonOf = (reason?: string) => {
+  if (!reason) return t('town.orders.reasons.invalid')
+  if (reason.startsWith('short:')) {
+    const good = reason.slice(6)
+    return t('town.orders.reasons.short', { good: good === 'coins' ? t('town.orders.coins') : t(`town.goods.${good}`) })
+  }
+  return t(`town.orders.reasons.${reason}`)
+}
+function toggleBuild() {
+  building.value = !building.value
+  if (building.value) palette.value = [...(viewer.value?.palette() ?? [])]
+  else viewer.value?.setTool(null)
+}
+/** Sends an order; the page then follows the town until it is answered. */
+async function send(order: TownOrder) {
+  ordering.value = true
+  try {
+    const view = await sendTownOrder(order)
+    orders.value = [view, ...orders.value.filter((o) => o.id !== view.id)]
+    orderStatus.value = t('town.build.sent')
+    followOrders()
+  } catch (failure) {
+    const reason = (failure as { reason?: string; response?: { data?: { reason?: string } } })?.reason ?? (failure as { response?: { data?: { reason?: string } } })?.response?.data?.reason
+    orderStatus.value = reason === 'tooManyCommands' ? t('town.build.tooMany') : t('town.build.failed')
+  } finally {
+    ordering.value = false
+  }
+}
+// Every few seconds while an order waits (two minutes at most), the town is fetched again.
+let following: ReturnType<typeof setTimeout> | null = null
+let followTries = 0
+function followOrders() {
+  followTries = 0
+  if (following) return
+  const step = async () => {
+    following = null
+    await refresh()
+    if (orders.value.some((o) => o.state === 'queued') && ++followTries < 40) following = setTimeout(step, 3000)
+  }
+  following = setTimeout(step, 2500)
+}
 /** The viewer reads the last server save; refreshing a figure never treats local animation as stock. */
 const LEDGER_EVERY = 5
 let ledgerAge = 0
@@ -450,6 +522,8 @@ async function refresh() {
 function readLedger() {
   ledger.value = viewer.value?.ledger() ?? null
   policyLine.value = viewer.value?.policy() ?? null
+  tradeLine.value = viewer.value?.trade() ?? null
+  if (building.value) palette.value = [...(viewer.value?.palette() ?? [])]
   ledgerAge = 0
 }
 
@@ -505,6 +579,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   if (ticker) clearInterval(ticker)
+  if (following) clearTimeout(following)
   document.removeEventListener('visibilitychange', onVisibility)
 })
 </script>

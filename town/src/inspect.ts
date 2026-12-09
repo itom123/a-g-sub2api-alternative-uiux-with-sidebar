@@ -9,7 +9,7 @@
  * 服务). Mining is industry, though it starts a chain. "Primary, secondary, tertiary" is the analysts'
  * classification (China's statistics adopted it in 1985), so the page names them in the period's words.
  */
-import { CONDITION_MAX, goodIds, home, kinds, RISK_MAX, type GoodId, type KindId, type Need, type ServiceId, type Tier } from "../inkline/src/game/content/index.ts"
+import { CONDITION_MAX, goodIds, home, kinds, nextUpgrade, RISK_MAX, type GoodId, type KindId, type Need, type ServiceId, type Tier } from "../inkline/src/game/content/index.ts"
 import { statuses, type Status } from "../inkline/src/game/schema.ts"
 import type { EnvironmentState, MineReason } from "./environment.ts"
 
@@ -27,13 +27,19 @@ export interface GoodCount {
   readonly amount: number
 }
 
-/** How a place stands: its upkeep (1 whole) and its three risks (0 none, 1 at the brink). */
+/** How a place stands: its upkeep (1 whole) and its three risks (0 none, 1 at the brink); where it stands and whether it is stopped. */
 export interface Keeping {
   readonly condition: number
   readonly fire: number
   readonly health: number
   readonly order: number
   readonly burning: boolean
+  /** Its cell on the grid (its corner), for the player's orders (`commands.ts`). */
+  readonly cell: { readonly x: number; readonly y: number }
+  /** Stopped: a workplace paused, or a home closed. */
+  readonly paused: boolean
+  /** What the player holds of it (AG's viewer fills this from the save's control): built or paused by them. */
+  readonly held?: "built" | "paused"
 }
 
 /** A place still going up: the share of its materials in, and what it still waits for. */
@@ -66,6 +72,8 @@ export interface BuildingInspection extends Keeping {
   readonly cap: number | null
   readonly carriers: number
   readonly site: SiteRead | null
+  /** It can be upgraded now (a next level, nothing under way); the town's rank and stores decide whether it goes. */
+  readonly upgradable: boolean
 }
 
 export interface HomeInspection extends Keeping {
@@ -85,6 +93,7 @@ export interface RuinInspection {
   readonly type: "ruin"
   readonly id: number
   readonly cause: "burnt" | "collapsed" | "derelict"
+  readonly cell: { readonly x: number; readonly y: number }
 }
 
 export interface ParkInspection {
@@ -92,6 +101,7 @@ export interface ParkInspection {
   readonly id: number
   readonly ground: string
   readonly prop: string
+  readonly cell: { readonly x: number; readonly y: number }
 }
 
 export type Inspection = BuildingInspection | HomeInspection | RuinInspection | ParkInspection
@@ -138,6 +148,10 @@ const goodsOf = (amounts: unknown): Array<GoodCount> => {
   return goodIds.filter((g) => (a[g] ?? 0) > 0).map((g) => ({ good: g, amount: Math.round(a[g] ?? 0) }))
 }
 
+const cellOf = (c: Components) => {
+  const t = c["Town/Tile"] as { x?: number; y?: number } | undefined
+  return { x: t?.x ?? 0, y: t?.y ?? 0 }
+}
 const keeping = (c: Components): Keeping => {
   const risk = (c["Town/Risk"] ?? {}) as { fire?: number; health?: number; order?: number }
   const condition = (c["Town/Condition"] as { value?: number } | undefined)?.value ?? CONDITION_MAX
@@ -146,7 +160,9 @@ const keeping = (c: Components): Keeping => {
     fire: share(risk.fire ?? 0, RISK_MAX),
     health: share(risk.health ?? 0, RISK_MAX),
     order: share(risk.order ?? 0, RISK_MAX),
-    burning: c["Town/Burning"] !== undefined
+    burning: c["Town/Burning"] !== undefined,
+    cell: cellOf(c),
+    paused: c["Town/Paused"] !== undefined
   }
 }
 
@@ -189,6 +205,8 @@ export const inspect = (world: WorldData, id: number): Inspection | null => {
       cap: inventory?.cap ?? null,
       carriers: (c["Town/Carriers"] as { count?: number } | undefined)?.count ?? 0,
       site: siteOf(c),
+      upgradable: c["Town/TownHall"] === undefined && c["Town/Site"] === undefined && c["Town/Rising"] === undefined && c["Town/Works"] === undefined &&
+        nextUpgrade(kinds[kind], (c["Town/Upgraded"] as { level?: number } | undefined)?.level ?? 0) !== null,
       ...(environment ? { environment: { day: world.environment!.throughDay, water: share(environment.water, environment.capacity), rate: environment.rate,
         reason: environment.reason, pumpLevel: environment.pumpLevel, powered: environment.powered, tools: environment.tools, pumping: environment.pumping,
         ...(environment.fuel !== undefined ? { fuel: environment.fuel, fuelUsed: environment.totals.fuelUsed ?? 0, toolsUsed: environment.totals.toolsUsed ?? 0 } : {}) } } : {}),
@@ -211,9 +229,9 @@ export const inspect = (world: WorldData, id: number): Inspection | null => {
     }
   }
   const ruin = c["Town/Ruin"] as { cause: RuinInspection["cause"] } | undefined
-  if (ruin) return { type: "ruin", id, cause: ruin.cause }
+  if (ruin) return { type: "ruin", id, cause: ruin.cause, cell: cellOf(c) }
   const park = c["Town/Park"] as { ground: string; prop: string } | undefined
-  if (park) return { type: "park", id, ground: park.ground, prop: park.prop }
+  if (park) return { type: "park", id, ground: park.ground, prop: park.prop, cell: cellOf(c) }
   return null
 }
 

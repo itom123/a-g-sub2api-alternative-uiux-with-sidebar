@@ -2271,6 +2271,29 @@ html.dark {
 :root body .ag-town-journeys:not(#ag) { display: grid; gap: var(--ag-g-5); margin: 0; padding: 0; list-style: none; }
 :root body .ag-town-journeys > li:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-4) var(--ag-g-7); min-width: 0; }
 :root body .ag-town-journeys > li > span:not(#ag) { min-width: 0; overflow-wrap: anywhere; }
+/* 谁来管 and 施工 (stage 4): each part of the town with its 自动/亲自 switch; the policy and trade lines; the orders sent;
+   the build palette under the stage; the inspector's orders. Rows wrap on a phone; the palette is a grid of fixed cells. */
+:root body .ag-town-control-domains:not(#ag), :root body .ag-town-control-goods:not(#ag), :root body .ag-town-orders:not(#ag) { display: grid; gap: var(--ag-g-7); margin: 0; padding: 0; list-style: none; }
+:root body .ag-town-control-domains > li:not(#ag), :root body .ag-town-control-goods > li:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-4) var(--ag-g-9); min-width: 0; }
+:root body .ag-town-control-domains > li > div:first-child:not(#ag) { display: grid; gap: var(--ag-g-2); min-width: 0; flex: 1 1 12rem; }
+:root body :is(.ag-town-control-domains, .ag-town-orders, .ag-town-build-kinds) small:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-town-control-domains > li[data-mode='manual'] b:not(#ag) { text-decoration: underline; text-underline-offset: 3px; }
+:root body .ag-town-control-trade:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); align-items: end; gap: var(--ag-g-9); }
+:root body .ag-town-control-trade label:not(#ag) { display: grid; gap: var(--ag-g-4); min-width: 0; }
+:root body .ag-town-orders > li:not(#ag) { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--ag-g-2) var(--ag-g-9); min-width: 0; }
+:root body .ag-town-orders small[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-town-build:not(#ag) { display: grid; gap: var(--ag-g-9); padding: var(--ag-box-y) var(--ag-box-x); border-top: 1px solid var(--ag-ink); }
+@media (max-width: 639px) { :root body .ag-town-build:not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); } }
+:root body .ag-town-build-head:not(#ag) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-7); }
+:root body .ag-town-build-tools:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-5); }
+:root body .ag-town-build-tools > button[aria-pressed='true']:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 1px; }
+:root body .ag-town-build-kinds:not(#ag) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--ag-g-5); margin: 0; padding: 0; list-style: none; }
+:root body .ag-town-build-kinds button:not(#ag) { display: grid; gap: var(--ag-g-2); width: 100%; min-width: 0; padding: var(--ag-g-7) var(--ag-g-9); border: 1px solid color-mix(in srgb, var(--ag-ink) 24%, transparent); background: var(--ag-paper); color: var(--ag-ink); text-align: left; }
+:root body .ag-town-build-kinds button:hover:not(:disabled):not(#ag) { border-color: var(--ag-ink); }
+:root body .ag-town-build-kinds button[aria-pressed='true']:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+:root body .ag-town-build-kinds button:disabled:not(#ag) { opacity: .55; cursor: not-allowed; }
+:root body .ag-town-build-kinds small[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-town-inspector-orders:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-5); }
 :root body .ag-town-land [data-tone='warn'].ag-town-line:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .ag-town-ledger-grid > div:not(#ag) { display: grid; gap: var(--ag-g-4); align-content: start; min-width: 0; }
 :root body .ag-town-ledger-grid dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }

@@ -106,15 +106,25 @@
       <div :data-tone="riskTone(keeping.health)"><dt>{{ t('town.inspect.health') }}</dt><dd>{{ pct(keeping.health) }}%</dd></div>
       <div :data-tone="riskTone(keeping.order)"><dt>{{ t('town.inspect.order') }}</dt><dd>{{ pct(keeping.order) }}%</dd></div>
     </dl>
-    <p class="ag-town-note">{{ t('town.inspect.watchOnly') }}</p>
+    <!-- 亲自 (stage 4): the player's orders for what is picked. The official runs the town unless the player takes a part
+         of it on; an order costs the town's own coins and goods and keeps its 编制, and the page shows how it went. -->
+    <div v-if="orders.length" class="ag-town-inspector-orders" role="group" :aria-label="t('town.inspect.orders.label')" data-testid="town-inspector-orders">
+      <button v-for="o in orders" :key="o.key" type="button" :class="['btn', 'btn-sm', o.key === 'remove' && confirming ? 'btn-danger' : 'btn-secondary']"
+        :data-order="o.key" :disabled="busy" @click="press(o)">
+        {{ o.key === 'remove' && confirming ? t('town.inspect.orders.confirmRemove') : t(`town.inspect.orders.${o.key}`) }}
+      </button>
+    </div>
+    <p v-if="keeping?.held" class="ag-town-note" data-testid="town-inspector-held">{{ t(`town.inspect.orders.held.${keeping.held}`) }}</p>
+    <p class="ag-town-note">{{ orders.length ? t('town.inspect.orders.note') : t('town.inspect.watchOnly') }}</p>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import OpsMeter from '@/views/admin/ops/components/OpsMeter.vue'
+import type { TownOrder } from '@/api/town'
 import type { TownBuildingInspection, TownHomeInspection, TownInspection } from './town'
 
 const props = defineProps<{
@@ -124,8 +134,11 @@ const props = defineProps<{
   locale: 'zh' | 'en'
   /** The picked building's kind in the town's 编制: how many stand and the cap the engine keeps. */
   quota?: { used: number; cap: number } | null
+  /** Orders can be given (the player's own town, drawn and founded); an order on its way greys the buttons. */
+  orderable?: boolean
+  busy?: boolean
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; order: [order: TownOrder] }>()
 const { t } = useI18n()
 
 const building = computed(() => (props.inspection.type === 'building' ? (props.inspection as TownBuildingInspection) : null))
@@ -158,6 +171,32 @@ const makesLine = computed(() => {
     ? t('town.inspect.makesFrom', { inputs: m.inputs, input: good(m.input), batch: m.batch, output: good(m.output) })
     : t('town.inspect.makesPlain', { batch: m.batch, output: good(m.output) })
 })
+/** What the player may order for the picked place: pause or reopen, upgrade, mend, pull down, hand back to the official. */
+type OrderKey = 'pause' | 'resume' | 'upgrade' | 'repair' | 'remove' | 'handback'
+const orders = computed((): Array<{ key: OrderKey; order: TownOrder }> => {
+  const i = props.inspection
+  const cell = 'cell' in i ? i.cell : undefined
+  if (!props.orderable || !cell) return []
+  const out: Array<{ key: OrderKey; order: TownOrder }> = []
+  const k = keeping.value
+  if (i.type === 'building' && i.hall) return []
+  if (k && !(i.type === 'building' && i.site) && !(i.type === 'home' && i.site)) {
+    out.push(k.paused ? { key: 'resume', order: { edit: { type: 'pause', cell, on: false } } } : { key: 'pause', order: { edit: { type: 'pause', cell, on: true } } })
+    if (i.type === 'building' && i.upgradable) out.push({ key: 'upgrade', order: { edit: { type: 'upgrade', cell } } })
+    if (k.condition < 0.999 && !k.burning) out.push({ key: 'repair', order: { repair: cell } })
+  }
+  out.push({ key: 'remove', order: { edit: { type: 'remove', cell } } })
+  if (k?.held) out.push({ key: 'handback', order: { handback: cell } })
+  return out
+})
+/** Pulling down asks once more before it goes. */
+const confirming = ref(false)
+watch(() => props.inspection.id, () => { confirming.value = false })
+function press(o: { key: OrderKey; order: TownOrder }) {
+  if (o.key === 'remove' && !confirming.value) { confirming.value = true; return }
+  confirming.value = false
+  emit('order', o.order)
+}
 /** The state in chips: a building's work (signal only when it is held up), a fire, an illness. */
 const chips = computed(() => {
   const out: Array<{ key: string; text: string; tone: 'neutral' | 'warn' | 'crit' }> = []

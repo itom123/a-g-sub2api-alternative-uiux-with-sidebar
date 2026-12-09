@@ -39,8 +39,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
-import type { TownJourney, TownWeatherDay } from '@/api/town'
-import { loadViewer, townLook, zoomFactorText, type TownCamera, type TownInspection, type TownViewer, type TownViewerJourney } from './town'
+import type { TownJourney, TownOrderEdit, TownWeatherDay } from '@/api/town'
+import { loadViewer, townLook, zoomFactorText, type TownCamera, type TownInspection, type TownTool, type TownViewer, type TownViewerJourney } from './town'
 
 const props = defineProps<{
   /** The town's save file (JSON text). A newer one replaces the town in place, keeping the camera. */
@@ -60,7 +60,7 @@ const staged = (): TownViewerJourney[] => (props.journeys ?? []).flatMap((j) => 
   return [{ id: j.id, mode: j.mode === 'air' ? 'air' : 'water', out: j.out, departsAt, arrivesAt, bearing: j.bearing, ...(j.vessel ? { craft: j.vessel } : {}),
     ...(Number.isFinite(movesAt) && Number.isFinite(movedAt) ? { movesAt, movedAt } : {}) }]
 })
-const emit = defineEmits<{ ready: []; error: [error: Error]; inspect: [inspection: TownInspection | null] }>()
+const emit = defineEmits<{ ready: []; error: [error: Error]; inspect: [inspection: TownInspection | null]; edit: [edit: TownOrderEdit] }>()
 const { t } = useI18n()
 const mount = ref<HTMLElement | null>(null)
 const state = ref<'loading' | 'ready' | 'failed'>('loading')
@@ -110,6 +110,10 @@ async function start() {
       },
       onInspect: (reading) => {
         if (run === generation) emit('inspect', reading)
+      },
+      // 施工: what the gestures make with a tool in hand goes to the page as an order.
+      onEdit: (edit) => {
+        if (run === generation) emit('edit', edit)
       },
     })
     if (run !== generation) next.destroy()
@@ -195,5 +199,12 @@ defineExpose({
   select: (id: number | null) => viewer?.select?.(id),
   /** Plays a shipment's departure or arrival now; false when the town has no craft for it. */
   replay,
+  /** 施工: a tool in hand (null: back to looking). */
+  setTool: (tool: TownTool | null) => viewer?.setTool?.(tool),
+  /** Orders sent and not yet answered, drawn as ghosts where they will stand. */
+  setPending: (orders: ReadonlyArray<TownOrderEdit>) => viewer?.setPending?.(orders),
+  /** The kinds a player may build, and the town's trade line now. */
+  palette: () => (state.value === 'ready' ? viewer?.palette?.() ?? [] : []),
+  trade: () => (state.value === 'ready' ? viewer?.trade?.() ?? null : null),
 })
 </script>

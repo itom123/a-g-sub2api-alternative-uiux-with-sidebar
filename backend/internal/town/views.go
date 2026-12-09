@@ -44,6 +44,9 @@ type TownView struct {
 	// play at their real times: leaving or arriving on the other town's bearing.
 	Journeys   []JourneyView   `json:"journeys,omitempty"`
 	Prosperity *ProsperityView `json:"prosperity,omitempty"`
+	// Commands are the customer's recent orders to their own town and what became of them (stage 4,
+	// commands.go); who runs what is the summary's `control`.
+	Commands []CommandView `json:"commands,omitempty"`
 }
 
 // GrowthView distinguishes actual construction from assigned development and explains protection.
@@ -201,6 +204,11 @@ func (s *Service) townView(ctx context.Context, userID int64, create bool) (Town
 	view.Land = landView(t.Summary)
 	if journeys, err := s.store.Journeys(ctx, userID, s.now()); err == nil {
 		view.Journeys = journeys
+	}
+	if create {
+		if commands, err := s.store.RecentCommands(ctx, userID, commandsRecent); err == nil {
+			view.Commands = commands
+		}
 	}
 	view.Prosperity = s.ladder.prosperity(st.activity, st.up, t.Summary, t.CaughtUp && t.EngineVersion == s.ladder.EngineVersion)
 	view.Condition = st.up.Condition

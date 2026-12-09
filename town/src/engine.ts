@@ -3,7 +3,8 @@ import { requireSaveWriter, writerRequirement } from "./save-writer.ts"
 import { capacityAdoption } from "./capacity.ts"
 import { environmentRates, environmentSummary, settleEnvironment, type EnvironmentState } from "./environment.ts"
 import { pumpDebit, withdrawPumpSupply } from "./pump-supply.ts"
-import { capsFor, excessOf, quotaSummary, type FacilityKind, type QuotaSummary, type Ratings } from "./quota.ts"
+import { allows, capsFor, excessOf, quotaSummary, type FacilityKind, type QuotaSummary, type Ratings } from "./quota.ts"
+import { applyCommands, controlOf, controlSummary, officialMay, pruneMarks, REPAIR_PLANKS, type Command, type ControlSummary, type Domain, type Receipt } from "./commands.ts"
 import { constructionPlan, CONSTRUCTION_STEP_MINUTES, operationPlan, OPERATION_REAL_HOUR_MS, type OperationClock } from "./clocks.ts"
 
 /**
@@ -87,7 +88,6 @@ const REBUILD_PER_LOSS = 0.35
 /** Days back a call catches up on disasters it has not yet applied (a town nobody looked at for a while). */
 const CATCH_UP_DAYS = 3
 /** Planks a repair takes. */
-const REPAIR_PLANKS = 2
 /** Statuses the town draws its "!" over (Inkline's `problemOf`). */
 const PROBLEM_STATUSES: ReadonlySet<string> = new Set(["unconnected", "unstaffed", "blocked", "paused", "starved"])
 const PRODUCTIVE_KINDS: ReadonlySet<KindId> = new Set(["farm", "mill", "bakery", "fishery", "smokehouse", "lumberjack", "forester", "sawmill", "quarry", "mine", "sheep", "weaver", "smithy", "carpenter"])
@@ -143,6 +143,11 @@ export interface AdvanceInput {
   readonly budgetMinutes?: number
   /** Written into the save file (milliseconds); the engine itself never reads a clock. */
   readonly savedAt?: number
+  /**
+   * The player's orders since the last call, oldest first (`commands.ts`): applied before the official works, each
+   * answered in `receipts`. At most `ORDERS_PER_CALL` are taken; the rest wait for the next call.
+   */
+  readonly commands?: ReadonlyArray<Command>
 }
 
 export interface Summary {
@@ -157,6 +162,8 @@ export interface Summary {
   readonly metro?: Metro
   /** The town's 编制: used and cap for every kind, sector and rating (`quota.ts`). */
   readonly quota?: QuotaSummary
+  /** Who runs what (`commands.ts`): each domain's switch, the policy line chosen, what the player holds, the official's time held. */
+  readonly control?: ControlSummary
   readonly environment?: ReturnType<typeof environmentSummary>
   readonly operations?: OperationClock
   readonly homes: number
@@ -289,6 +296,8 @@ export interface AdvanceOutput {
   readonly official: { readonly temperament: TemperamentId; readonly term: number } | null
   readonly summary: Summary
   readonly events: ReadonlyArray<TownEvent>
+  /** An answer to each order taken up in this call: applied, or refused and why. */
+  readonly receipts: ReadonlyArray<Receipt>
 }
 
 const residentsOf = (w: World) => (w.census.settlers ?? 0) + (w.census.citizens ?? 0)
@@ -316,13 +325,14 @@ const hallOf = (s: Snapshot) => {
 }
 
 /** The official governs for about `minutes` of game time (building nothing new in council); returns the minutes it did. */
-const govern = (town: Headless, rules: Rules, homesCap: number, minutes: number, build = true, watches = true, beforeDecision?: ((snapshot: Snapshot) => boolean) | undefined, ratings?: Ratings): number => {
+const govern = (town: Headless, rules: Rules, homesCap: number, minutes: number, build = true, watches = true, beforeDecision?: ((snapshot: Snapshot) => boolean) | undefined, ratings?: Ratings, may: (e: Edit) => boolean = () => true): number => {
   const { decide } = createMayor({ rules, homesCap, build, watches, ...(ratings ? { ratings } : {}) })
   const steps = Math.max(1, Math.ceil((minutes * 60) / DECIDE_SECONDS - 1e-9))
   for (let i = 0; i < steps; i++) {
     let snapshot = town.snapshot()
     if (beforeDecision?.(snapshot)) snapshot = town.snapshot()
-    const edits: Array<Edit> = [...decide(read(snapshot))]
+    // The official never acts in a domain the player holds, nor against what the player built or paused.
+    const edits: Array<Edit> = decide(read(snapshot)).filter(may)
     if (snapshot.resources["Town/Fate"].state === "over") edits.push({ type: "nextTerm" })
     town.edit(...edits)
     town.run(DECIDE_SECONDS)
@@ -342,12 +352,13 @@ const halt = (town: Headless) => {
   }
 }
 
-/** Fed again: every workplace reopens (the official decides from there). */
-const reopen = (town: Headless) => {
+/** Fed again: every workplace reopens (the official decides from there), but for what the player paused. */
+const reopen = (town: Headless, held: (x: number, y: number) => boolean = () => false) => {
   const snapshot = town.snapshot()
   // Only reverse an actual pause edit. An environment-derived status must not buy an extra second
   // of every other workplace's production each time the same input is retried.
-  const edits: Array<Edit> = snapshot.entities.filter(e => e.components["Town/Paused"] !== undefined && e.components["Town/Building"] && !e.components["Town/Site"])
+  const edits: Array<Edit> = snapshot.entities.filter(e => e.components["Town/Paused"] !== undefined && e.components["Town/Building"] && !e.components["Town/Site"] &&
+    !held(e.components["Town/Tile"].x, e.components["Town/Tile"].y))
     .map(e => ({ type: "pause", cell: { x: e.components["Town/Tile"].x, y: e.components["Town/Tile"].y }, on: false }))
   if (edits.length > 0) {
     town.edit(...edits)
@@ -461,7 +472,7 @@ const quotaInput = (w: World, ratings: Ratings) => {
  * they feed on (a mill for each farm kept), so it settles in a few passes. Only what actually went is
  * counted, once. `rules` must be the rules object the town runs under (the engine's mutable `fed`).
  */
-export const enforceQuota = (town: Headless, ratings: Ratings, rules: Rules): { readonly closed: Partial<Record<FacilityKind, number>>; readonly total: number } => {
+export const enforceQuota = (town: Headless, ratings: Ratings, rules: Rules, held: (x: number, y: number) => boolean = () => false): { readonly closed: Partial<Record<FacilityKind, number>>; readonly total: number } => {
   const closed: Partial<Record<FacilityKind, number>> = {}
   let total = 0
   const live = rules as { salvage: Rules["salvage"] }
@@ -484,7 +495,8 @@ export const enforceQuota = (town: Headless, ratings: Ratings, rules: Rules): { 
       if (kindsOver.length === 0) break
       const hall = w.buildings.find((b) => b.kind === "townhall")?.tile
       const far = (t: Tile) => (hall ? Math.hypot(t.x + t.size / 2 - (hall.x + hall.size / 2), t.y + t.size / 2 - (hall.y + hall.size / 2)) : 0)
-      const rank = (b: World["buildings"][number]) => (b.site ? 0 : IDLE_STATUSES.has(b.status) ? 1 : 2)
+      // What the player built goes last: the 编制 binds it as any, but the official's own go first.
+      const rank = (b: World["buildings"][number]) => (held(b.tile.x, b.tile.y) ? 3 : 0) + (b.site ? 0 : IDLE_STATUSES.has(b.status) ? 1 : 2)
       const edits: Array<Edit> = []
       for (const [kind, n] of kindsOver) {
         const doomed = w.buildings.filter((b) => b.kind === kind)
@@ -531,7 +543,7 @@ interface Tended {
  * The official's temperament decides what it notices (`noticeChance`: the rest are `missed`) and how
  * often a remedy goes wrong (`slipChance`, see `Slip`).
  */
-const tend = (town: Headless, t: Temperament, next: () => number, rules: Rules): Tended => {
+const tend = (town: Headless, t: Temperament, next: () => number, rules: Rules, may: (e: Edit) => boolean = () => true, holds: (d: Domain) => boolean = () => false): Tended => {
   const snap = town.snapshot()
   const w = read(snap)
   const edits: Array<Edit> = []
@@ -559,6 +571,7 @@ const tend = (town: Headless, t: Temperament, next: () => number, rules: Rules):
     if (!noticed()) continue
     const kind = kinds[b.kind]
     const cell = { x: b.tile.x, y: b.tile.y }
+    const e0 = edits.length, i0 = items.length
     const note = (problem: TendProblem, action: TendAction, good?: GoodId, slip?: Slip) =>
       items.push({ building: b.kind, problem, action, ...(good ? { good } : {}), ...(slip ? { slip } : {}), cell: cellOf(b) })
     /** Instead of closing this one, the official stops another of its kind that was working. */
@@ -620,11 +633,16 @@ const tend = (town: Headless, t: Temperament, next: () => number, rules: Rules):
         }
       } else note("unstaffed", "wait")
     } else note("unconnected", "wait")
+    // A remedy in a domain the player holds, or on what the player built or paused, is theirs: not noted, not done.
+    if (!edits.slice(e0).every(may)) {
+      edits.length = e0
+      items.length = i0
+    }
   }
-  // Repairs: what a storm or a flood wore below the mending line.
+  // Repairs: what a storm or a flood wore below the mending line (unless the player holds repairs).
   let planks = w.stock.planks ?? 0
   const mended = new Set<number>()
-  for (const e of snap.entities) {
+  for (const e of holds("repair") ? [] : snap.entities) {
     const c = e.components
     if (!standing(c) || c["Town/TownHall"] !== undefined) continue
     const house = c["Town/House"] !== undefined
@@ -657,8 +675,9 @@ const tend = (town: Headless, t: Temperament, next: () => number, rules: Rules):
         }
       }
     })
-  if (edits.length > 0) {
-    town.edit(...edits)
+  const allowed = edits.filter(may)
+  if (allowed.length > 0) {
+    town.edit(...allowed)
     town.run(1)
   }
   return { items, missed }
@@ -973,6 +992,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     agOperations?: Partial<OperationClock>
     agEnvironment?: EnvironmentState
     agLand?: LandPlan
+    agControl?: unknown
   }
   // Check before opening, simulating, delivering goods, or replacing any save field.
   requireSaveWriter(previous)
@@ -1042,12 +1062,33 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     const amount = arrived.applied[delivery.good] ?? 0
     if (amount > 0) { deliveries.push({ id: delivery.id, amount }); events.push(...arrived.events) }
   }
+  // The player's hand (`commands.ts`): their orders first, each answered; then the official works around what they
+  // hold. The time the official would have spent building or mending while the player holds those domains is kept
+  // for it, and given back when the player hands them back.
+  const orders = applyCommands(town, input.commands ?? [], controlOf(previous.agControl), {
+    allows: (kind) => {
+      const q = quotaInput(read(town.snapshot()), development)
+      return allows(capsFor(q), q.counts, kind)
+    },
+    homesRoom: () => cap - homesIn(town.snapshot()).length,
+    hungry, tier: tier.index, term
+  })
+  let control = orders.control
+  const holds = (d: Domain) => control.switches[d] === "manual"
+  const may = officialMay(control)
+  const marked = (what: "built" | "paused") => {
+    const cells = new Set(control.marks.filter((m) => m.what === what).map((m) => `${m.x},${m.y}`))
+    return (x: number, y: number) => cells.has(`${x},${y}`)
+  }
+  const held = { build: control.held.build, repair: control.held.repair }
+  if (holds("build")) { held.build += rebuild; rebuild = 0 } else { rebuild += held.build; held.build = 0 }
+  if (holds("repair")) { held.repair += repair; repair = 0 } else { repair += held.repair; held.repair = 0 }
   const start = summarize(town.snapshot())
 
   // Fed again after a fall: the works reopen, relief arrives (once), and the official rebuilds with
   // the minutes the fallen buildings stood for, a minute at a time while it is still adding homes
   // upkeep keeps (once the town is whole again, the rest of them go on its other buildings).
-  if (!hungry) reopen(town)
+  if (!hungry) reopen(town, marked("paused"))
   if (!hungry && input.relief) events.push(...relieve(town, tier.index))
   const homesNow = () => homesIn(town.snapshot()).length
   let stalled = 0
@@ -1055,7 +1096,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   if (rebuilding()) {
     while (rebuilding() && budget > 1e-9) {
       const was = homesNow()
-      const minutes = govern(town, fed, cap, Math.min(REBUILD_STEP_MINUTES, rebuild, budget), true, watches, undefined, development)
+      const minutes = govern(town, fed, cap, Math.min(REBUILD_STEP_MINUTES, rebuild, budget), true, watches, undefined, development, may)
       rebuild = Math.max(0, rebuild - minutes)
       budget -= minutes
       stalled = homesNow() > was ? 0 : stalled + minutes
@@ -1088,8 +1129,10 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
         fund(town, tier.index, { left: Number.POSITIVE_INFINITY, spent: 0 })
         lastFundMinute = minute
         return true
-      }, development)
+      }, development, may)
     budget -= minutes
+    // Held by the player, the earned building time ran without the official building: it is the official's later.
+    if (holds("build")) held.build += minutes
     raising = raising && townHallRaising(town.snapshot())
   }
   growth = construction.growth
@@ -1114,6 +1157,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
       events.push({ kind: "disaster", disaster: hit.disaster, severity, prepared: official.foresight >= 0.5, lost: struck.lost, damaged: struck.damaged, crops: struck.crops, sky: w.sky, typhoon: w.typhoon, day: d })
     }
   }
+  // Repairs the player holds wait for them (or for the official, when they hand repairs back).
+  if (holds("repair")) { held.repair += repair; repair = 0 }
 
   // A huddle (碰头会, a council session): the official tends what the "!" markers show, then governs a minute
   // without building anything new (upgrades, parks, paving), then rebuilds what disasters brought
@@ -1128,14 +1173,14 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     const tiersOf = (w: World) => new Map(w.homes.filter((h) => !h.site).map((h) => [`${h.tile.x},${h.tile.y}`, h.tier]))
     const homeTiers = tiersOf(was)
     const look = draws(PURPOSE.notice, input.seed, day, (town.snapshot().resources["Town/Time"] as { step: number }).step)
-    const { items: remedies, missed } = tend(town, official, look, fed)
-    govern(town, fed, cap, COUNCIL_MINUTES, false, watches, undefined, development)
+    const { items: remedies, missed } = tend(town, official, look, fed, may, holds)
+    govern(town, fed, cap, COUNCIL_MINUTES, false, watches, undefined, development, may)
     let rebuilt = 0
     if (repair > 1e-9 && budget > 1e-9) {
       const minutes = Math.min(repair, rebuildPace(official), budget)
       fund(town, tier.index, session, inHand)
       const standingBefore = struckable(town.snapshot()).length
-      govern(town, fed, cap, minutes, true, watches, undefined, development)
+      govern(town, fed, cap, minutes, true, watches, undefined, development, may)
       rebuilt = Math.max(0, struckable(town.snapshot()).length - standingBefore)
       repair = Math.max(0, repair - minutes)
       budget -= minutes
@@ -1169,7 +1214,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   }
 
   // The 编制 kept: whatever stands over its cap (built before quotas, or left over a smaller town) closes.
-  const overQuota = enforceQuota(town, development, fed)
+  const overQuota = enforceQuota(town, development, fed, marked("built"))
   if (overQuota.total > 0) events.push({ kind: "overQuota", closed: overQuota.closed, total: overQuota.total })
 
   // An empty granary: the works stand idle until the customer is back.
@@ -1215,6 +1260,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   // The households standing (the core's homes as built, the districts as drawn) and what they are entitled to (`metro.ts`).
   const metro = metroOf(input.seed, tier.index, input.keptHomes ?? householdsFor(input.points), homesFor(input.points), after.homes)
   const livelihood = livelihoodOf(read(snapshot))
+  // What the player built or paused and is still standing so; the official's time held for it.
+  control = pruneMarks({ ...control, held: { build: round4(held.build), repair: round4(held.repair) } }, snapshot)
   return {
     goodsApplied: legacy.applied,
     deliveries,
@@ -1229,7 +1276,9 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
       // The land, for the viewer to draw and to run the same rules (`geography.ts`).
       agGeography: geography,
       ...(landPlan ? { agLand: landPlan } : {}),
-      ...(environment ? { agEnvironment: environment } : {})
+      ...(environment ? { agEnvironment: environment } : {}),
+      // Who runs what (`commands.ts`).
+      agControl: control
     }),
     tier: tier.index,
     name,
@@ -1240,7 +1289,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     repairMinutes: round4(repair),
     weatherDay: hasDay ? day : null,
     official: hasDay ? { temperament: official.id, term } : null,
-    summary: { ...after, development, geography, livelihood, ...(landPlan ? { land: landSummary(landPlan) } : {}), quota, metro, operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
-    events
+    summary: { ...after, development, geography, livelihood, ...(landPlan ? { land: landSummary(landPlan) } : {}), quota, metro, control: controlSummary(control), operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
+    events,
+    receipts: orders.receipts
   }
 }
