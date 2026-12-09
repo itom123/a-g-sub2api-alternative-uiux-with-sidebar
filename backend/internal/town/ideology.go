@@ -62,6 +62,9 @@ type IdeologyView struct {
 		Injured  int `json:"injured"`
 		Left     int `json:"left"`
 	} `json:"losses"`
+	// Raided are the raids the town has been handed, that day or the next (their ids): taken in once, or noted where
+	// they could do nothing. A raid of the stored inputs not listed here is owed (raidsOwed).
+	Raided []string `json:"raided,omitempty"`
 }
 
 // Influence is the pull of a town's linked towns: their mean alignment and fervour, and how many there are.
@@ -71,10 +74,12 @@ type Influence struct {
 	Links     int     `json:"links"`
 }
 
-// Raid is 武斗 reaching a town from a hostile one today: its id (the day and the other town) and how hard (0–1).
+// Raid is 武斗 reaching a town from a hostile one: its id (the day and the other town), how hard (0–1), and the day
+// of the clash (inputs written without it hold raids of their own day).
 type Raid struct {
 	ID       string  `json:"id"`
 	Severity float64 `json:"severity"`
+	Day      int64   `json:"day,omitempty"`
 }
 
 // IdeologyInputs is what the region hands a town for its next engine call (towns.ideology_inputs).
@@ -151,8 +156,8 @@ func raidsOn(day int64, a, b RegionTown) (Raid, Raid, bool) {
 	if chance(purposeRaid, day, lo, hi) >= raidOdds*(fa+fb)/200 {
 		return Raid{}, Raid{}, false
 	}
-	return Raid{ID: fmt.Sprintf("%d:%s", day, b.PublicID), Severity: round2(0.3 + 0.5*fb/100)},
-		Raid{ID: fmt.Sprintf("%d:%s", day, a.PublicID), Severity: round2(0.3 + 0.5*fa/100)}, true
+	return Raid{ID: fmt.Sprintf("%d:%s", day, b.PublicID), Severity: round2(0.3 + 0.5*fb/100), Day: day},
+		Raid{ID: fmt.Sprintf("%d:%s", day, a.PublicID), Severity: round2(0.3 + 0.5*fa/100), Day: day}, true
 }
 
 // influenceOf is the pull of a town's linked towns on it (friends count more; strained ones little).
@@ -247,17 +252,97 @@ func (s *Service) ideologyTurn(ctx context.Context, a, b RegionTown, change floa
 	return err
 }
 
-// SetIdeologyInputs stores what the region hands a town for its next call, when it changed.
+// SetIdeologyInputs stores what the region hands a town for its next call, when it changed. A raid of the stored
+// inputs the town has not been handed yet stays in them (carryRaids); the town's row is locked meanwhile, so the
+// summary read is the one the town's last advance committed.
 func (s Store) SetIdeologyInputs(ctx context.Context, userID int64, in IdeologyInputs) error {
-	body, err := json.Marshal(in)
+	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
-	_, err = s.DB.ExecContext(ctx, `UPDATE towns SET ideology_inputs=$2 WHERE user_id=$1 AND ideology_inputs IS DISTINCT FROM $2::jsonb`, userID, string(body))
-	return err
+	defer func() { _ = tx.Rollback() }()
+	var stored, summary []byte
+	err = tx.QueryRowContext(ctx, `SELECT ideology_inputs, summary FROM towns WHERE user_id=$1 FOR UPDATE`, userID).Scan(&stored, &summary)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var sum Summary
+	_ = json.Unmarshal(summary, &sum)
+	body, err := json.Marshal(carryRaids(in, stored, sum))
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE towns SET ideology_inputs=$2 WHERE user_id=$1 AND ideology_inputs IS DISTINCT FROM $2::jsonb`, userID, string(body)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
-// ideologyInputs are a town's stored inputs for its engine call today: the influence always, raids only on their day.
+// raidNamed says whether a raid's id is one the engine keeps (1 to 80 characters; the region's are ASCII): a raid with
+// any other is never taken in, so never waited for either.
+func raidNamed(id string) bool { return len(id) > 0 && len(id) <= 80 }
+
+// raidsLive are the raids of a town's inputs that may still reach it on a day: that day's, and the day before's (a
+// raid written just before midnight reaches the town after it), each with its day.
+func raidsLive(in IdeologyInputs, today int64) []Raid {
+	var out []Raid
+	for _, r := range in.Raids {
+		if r.Day == 0 {
+			r.Day = in.Day
+		}
+		if raidNamed(r.ID) && r.Day >= today-1 && r.Day <= today {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// handedRaids are the raids a town's summary says it has been handed, that day or the next.
+func handedRaids(s Summary) map[string]bool {
+	out := map[string]bool{}
+	if s.Ideology != nil {
+		for _, id := range s.Ideology.Raided {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+// carryRaids are a town's new inputs with the raids of its stored ones it has not been handed yet, of the day or the
+// day before: a raid the region wrote late in a day, or that a later tick no longer draws, still reaches the town,
+// once (the engine keeps each raid's id, town/src/events.ts).
+func carryRaids(in IdeologyInputs, stored json.RawMessage, s Summary) IdeologyInputs {
+	raids := make([]Raid, 0, len(in.Raids))
+	have := map[string]bool{}
+	for _, r := range in.Raids {
+		if r.Day == 0 {
+			r.Day = in.Day
+		}
+		raids = append(raids, r)
+		have[r.ID] = true
+	}
+	var was IdeologyInputs
+	if len(stored) > 0 && json.Unmarshal(stored, &was) == nil {
+		handed := handedRaids(s)
+		for _, r := range raidsLive(was, in.Day) {
+			if !handed[r.ID] && !have[r.ID] {
+				raids = append(raids, r)
+				have[r.ID] = true
+			}
+		}
+	}
+	in.Raids = raids
+	if len(in.Raids) == 0 {
+		in.Raids = nil
+	}
+	return in
+}
+
+// ideologyInputs are a town's stored inputs for its engine call today: the influence always, and the raids of today
+// and yesterday (the engine takes each once).
 func ideologyInputs(raw json.RawMessage, today int64) (*Influence, []Raid) {
 	if len(raw) == 0 {
 		return nil, nil
@@ -266,8 +351,33 @@ func ideologyInputs(raw json.RawMessage, today int64) (*Influence, []Raid) {
 	if json.Unmarshal(raw, &in) != nil {
 		return nil, nil
 	}
-	if in.Day != today {
-		return in.Influence, nil
+	return in.Influence, raidsLive(in, today)
+}
+
+// raidsOwed says whether a town's stored inputs hold a raid of today or yesterday that the town has not been handed
+// (its summary lists those it has): it goes to the engine on the next tick, not after its hour.
+func raidsOwed(raw json.RawMessage, s Summary, today int64) bool {
+	if len(raw) == 0 {
+		return false
 	}
-	return in.Influence, in.Raids
+	var in IdeologyInputs
+	if json.Unmarshal(raw, &in) != nil {
+		return false
+	}
+	handed := handedRaids(s)
+	for _, r := range raidsLive(in, today) {
+		if !handed[r.ID] {
+			return true
+		}
+	}
+	return false
+}
+
+// raidsOwedSQL is raidsOwed for the town t in Store.Candidates, today's day number the parameter named.
+func raidsOwedSQL(today string) string {
+	return `EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(t.ideology_inputs->'raids') = 'array' THEN t.ideology_inputs->'raids' ELSE '[]'::jsonb END) r
+			WHERE jsonb_typeof(r->'id') = 'string' AND length(r->>'id') BETWEEN 1 AND 80
+				AND COALESCE(CASE WHEN jsonb_typeof(r->'day') = 'number' THEN NULLIF((r->>'day')::numeric, 0) END,
+					CASE WHEN jsonb_typeof(t.ideology_inputs->'day') = 'number' THEN (t.ideology_inputs->>'day')::numeric END) BETWEEN ` + today + `::bigint - 1 AND ` + today + `::bigint
+				AND NOT COALESCE(t.summary->'ideology'->'raided', '[]'::jsonb) @> jsonb_build_array(r->'id'))`
 }

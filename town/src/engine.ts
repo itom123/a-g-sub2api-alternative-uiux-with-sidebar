@@ -5,7 +5,7 @@ import { environmentRates, environmentSummary, settleEnvironment, type Environme
 import { pumpDebit, withdrawPumpSupply } from "./pump-supply.ts"
 import { allows, capsFor, excessOf, quotaSummary, type FacilityKind, type QuotaSummary, type Ratings } from "./quota.ts"
 import { applyCommands, controlOf, controlSummary, officialMay, pruneMarks, REPAIR_PLANKS, type Command, type ControlSummary, type Domain, type Receipt } from "./commands.ts"
-import { campaignOn, FRESH, ideologyOf, ideologySummary, settleEvents, withIdeology, type DayEvent, type Ideology, type IdeologySummary } from "./events.ts"
+import { campaignOn, FRESH, ideologyOf, ideologySummary, noteRaids, settleEvents, withIdeology, type DayEvent, type Ideology, type IdeologySummary } from "./events.ts"
 import { constructionPlan, CONSTRUCTION_STEP_MINUTES, operationPlan, OPERATION_REAL_HOUR_MS, type OperationClock } from "./clocks.ts"
 
 /**
@@ -1098,9 +1098,10 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   let control = orders.control
   const holds = (d: Domain) => control.switches[d] === "manual"
   // 事件 (`events.ts`): the days since the last call (the wave, the day's events, the 牛棚) and the player's answers,
-  // 平反 and stance. A town is quiet on the day it is founded. A seizure puts the radicals' official in the hall.
+  // 平反 and stance. A town is quiet on the day it is founded (a raid reaching it then is noted, and does nothing). A
+  // seizure puts the radicals' official in the hall.
   const eventReceipts: Array<Receipt> = []
-  if (hasDay && founding) ideology = { ...FRESH, day }
+  if (hasDay && founding) ideology = noteRaids({ ...FRESH, day }, day, (input.raids ?? []).map((r) => r.id))
   else if (hasDay) {
     const settled = settleEvents(town, ideology, {
       seed: input.seed, day, area: [ax, ay], tier: tier.index, officialOn: appointedOn, manual: holds("events"),

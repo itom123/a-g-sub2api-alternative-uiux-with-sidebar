@@ -123,11 +123,14 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	require.NotNil(t, in23.Influence)
 	require.Equal(t, 2, in23.Influence.Links)
 	require.NotNil(t, in21.Influence)
-	// The engine is handed them on the day, and only the pull after it.
+	require.Equal(t, day, in21.Raids[0].Day)
+	// The engine is handed them on the day, and the next (a raid written just before midnight), then only the pull.
 	influence, raids := ideologyInputs(mustJSON(t, in21), day)
 	require.NotNil(t, influence)
 	require.Len(t, raids, 1)
 	_, raids = ideologyInputs(mustJSON(t, in21), day+1)
+	require.Len(t, raids, 1)
+	_, raids = ideologyInputs(mustJSON(t, in21), day+2)
 	require.Empty(t, raids)
 
 	// The pair's ideological day: pushed further apart, once a day however often the region ticks.
@@ -180,6 +183,18 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	for _, n := range ns {
 		require.Equal(t, n.ID == public[22], n.Severed, n.ID)
 	}
+
+	// No engine here, so no town has been handed its raid: a later tick keeps it, and so does the next day's first
+	// tick (when the pair no longer clashes), until the town has had it.
+	svc.now = func() time.Time { return at.Add(time.Hour) }
+	require.NoError(t, svc.RegionTick(ctx))
+	require.Equal(t, in21.Raids, inputs(21).Raids)
+	require.NoError(t, svc.store.SetRelation(ctx, 21, 22, Relation{Score: 10, UpdatedAt: at.Add(time.Hour)}))
+	svc.now = func() time.Time { return dayStart(day + 1).Add(time.Minute) }
+	require.NoError(t, svc.RegionTick(ctx))
+	next := inputs(21)
+	require.Equal(t, day+1, next.Day)
+	require.Equal(t, in21.Raids, next.Raids, "yesterday's raid not yet handed stays")
 }
 
 func mustJSON(t *testing.T, v any) json.RawMessage {

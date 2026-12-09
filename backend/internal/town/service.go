@@ -312,7 +312,7 @@ func (s *Service) Tick(ctx context.Context) error {
 		return nil
 	}
 	deadline := s.now().Add(s.cfg.TickBudget)
-	candidates, err := s.store.Candidates(ctx, 500, s.ladder.EngineVersion)
+	candidates, err := s.store.Candidates(ctx, 500, s.ladder.EngineVersion, s.today())
 	if err != nil {
 		return err
 	}
@@ -461,8 +461,9 @@ func (s *Service) councilDue(st *state) bool {
 
 // needsEngine says whether a town must go to the engine: never founded, unfinished, goods waiting,
 // a new engine, new usage (including after the construction cap), an hourly ordinary-production
-// update, or upkeep that changes the homes it keeps or stops or restarts its works. The engine
-// persists fractional construction credit; looking at a town never discards that earned work.
+// update, upkeep that changes the homes it keeps or stops or restarts its works, or a raid it has
+// not been handed (ideology.go). The engine persists fractional construction credit; looking at a
+// town never discards that earned work.
 func (s *Service) needsEngine(st *state) bool {
 	t := st.town
 	if t.SaveGz == nil || !t.CaughtUp || len(t.PendingGoods) > 0 || t.EngineVersion != s.ladder.EngineVersion {
@@ -473,6 +474,10 @@ func (s *Service) needsEngine(st *state) bool {
 	}
 	var summary Summary
 	_ = json.Unmarshal(t.Summary, &summary)
+	// 武斗 the region stored for it since its last call (today's, or yesterday's after midnight): now, not after the hour.
+	if raidsOwed(t.IdeologyInputs, summary, s.today()) {
+		return true
+	}
 	lastWork := t.AdvancedAt
 	if summary.Operations != nil && summary.Operations.Version == 1 && summary.Operations.Through > 0 {
 		lastWork = sql.NullTime{Time: time.UnixMilli(summary.Operations.Through), Valid: true}

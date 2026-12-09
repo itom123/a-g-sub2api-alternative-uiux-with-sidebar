@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { advance, open, type AdvanceOutput } from "../src/engine.ts"
-import { campaignOn, FRESH, ideologyOf, QUIET, REHABILITATE_COST, RESPONSE_COST, settleEvents, THEMES, withIdeology, type EventsInput, type Ideology } from "../src/events.ts"
+import { campaignOn, FRESH, ideologyOf, ideologySummary, QUIET, REHABILITATE_COST, RESPONSE_COST, settleEvents, THEMES, withIdeology, type EventsInput, type Ideology } from "../src/events.ts"
 import { fedRules } from "../src/rules.ts"
 import { temperaments, type TemperamentId } from "../src/temperament.ts"
 import { shippedRules } from "../inkline/src/game/rules/config.ts"
@@ -122,7 +122,8 @@ test("held by the player: a raid waits for an answer, the player's answer costs 
 test("a raid that reaches the town after it settled today is taken in once, its day not settled again", () => {
   // The release review: a region's raids can come in after a town's first call of the day, and were lost.
   const base = found()
-  const raid = { id: "town-b", severity: 0.8 }, id = `${DAY}:raid:town-b`
+  // The region's ids: the day of the clash and the town it came from.
+  const raid = { id: `${DAY}:town-b`, severity: 0.8 }, id = `${DAY}:raid:${DAY}:town-b`
   const day = settleEvents(open(base.save, fedRules()), state({ day: DAY - 1, fervour: 40 }), inputs(DAY, "steady", { manual: true }), fedRules())
   assert.equal(day.ideology.day, DAY)
   // Held by the player: it waits for an answer; nothing else of the day happens again.
@@ -133,8 +134,9 @@ test("a raid that reaches the town after it settled today is taken in once, its 
   assert.ok(late.ideology.today.some((e) => e.id === id && e.pending && e.raid), "today's line shows it waiting")
   assert.equal(late.ideology.fervour, day.ideology.fervour, "the day's pull is not drawn again")
   // Sent again the same day: taken once.
-  const again = settleEvents(open(base.save, fedRules()), late.ideology, inputs(DAY, "steady", { manual: true, raids: [raid, { id: "town-c", severity: 0.4 }] }), fedRules())
-  assert.deepEqual(again.events.map((e) => e.id), [`${DAY}:raid:town-c`], "only the new one")
+  const other = { id: `${DAY}:town-c`, severity: 0.4 }
+  const again = settleEvents(open(base.save, fedRules()), late.ideology, inputs(DAY, "steady", { manual: true, raids: [raid, other] }), fedRules())
+  assert.deepEqual(again.events.map((e) => e.id), [`${DAY}:raid:${DAY}:town-c`], "only the new one")
   assert.equal(again.ideology.pending.filter((p) => p.id === id).length, 1)
   // Answered and gone, it is not taken again either.
   const answered = settleEvents(open(base.save, fedRules()), late.ideology, inputs(DAY, "steady", { manual: true, raids: [raid], orders: [{ id: "o1", respond: { event: id, choice: "mediate" } }] }), fedRules())
@@ -153,11 +155,57 @@ test("a raid that reaches the town after it settled today is taken in once, its 
   const repeat = settleEvents(open(base.save, fedRules()), auto.ideology, inputs(DAY, "steady", { raids: [raid], purse: repeatPurse }), fedRules())
   assert.deepEqual(repeat.events, [])
   assert.equal(repeatPurse.spent, 0, "not paid for twice")
-  // The next day the same town's raid is the next day's.
-  const next = settleEvents(open(base.save, fedRules()), late.ideology, inputs(DAY + 1, "steady", { manual: true, raids: [raid] }), fedRules())
-  assert.ok(next.ideology.pending.some((p) => p.id === `${DAY + 1}:raid:town-b`))
-  // The raids taken are kept with the save.
-  assert.deepEqual(ideologyOf(JSON.parse(JSON.stringify(again.ideology)))!.raided, { day: DAY, ids: [id, `${DAY}:raid:town-c`] })
+  // The next day the same town's raid is a new one (its id carries its day); the day's raid sent again after midnight
+  // is not taken again.
+  const tomorrow = { id: `${DAY + 1}:town-b`, severity: 0.8 }
+  const next = settleEvents(open(base.save, fedRules()), late.ideology, inputs(DAY + 1, "steady", { manual: true, raids: [raid, tomorrow] }), fedRules())
+  assert.ok(next.ideology.pending.some((p) => p.id === `${DAY + 1}:raid:${DAY + 1}:town-b`))
+  assert.ok(!next.events.some((e) => e.id === `${DAY + 1}:raid:${DAY}:town-b`), "not taken again after midnight")
+  assert.equal(next.ideology.pending.filter((p) => p.id === id).length, 1, "it still waits, once")
+  // The raids handed are kept with the save, each with its day, and the summary lists them for AG's dispatch.
+  assert.deepEqual(ideologyOf(JSON.parse(JSON.stringify(again.ideology)))!.raided, [{ id: raid.id, day: DAY }, { id: other.id, day: DAY }])
+  assert.deepEqual(ideologySummary(again.ideology, campaignOn(DAY, AREA)).raided, [raid.id, other.id])
+})
+
+test("a raid that reached AG just before midnight is taken in after it, once; every raid handed is noted", () => {
+  const base = found()
+  const settled = settleEvents(open(base.save, fedRules()), state({ day: DAY - 1, fervour: 40 }), inputs(DAY, "steady"), fedRules())
+  // Yesterday's raid, first handed after midnight (AG hands a raid on the day after too): taken in today, answered by
+  // the official and paid for once.
+  const raid = { id: `${DAY}:town-d`, severity: 0.6 }
+  const purse = { left: 100, spent: 0 }
+  const after = settleEvents(open(base.save, fedRules()), settled.ideology, inputs(DAY + 1, "steady", { raids: [raid], purse }), fedRules())
+  const taken = after.events.filter((e) => e.id === `${DAY + 1}:raid:${raid.id}`)
+  assert.equal(taken.length, 1)
+  assert.equal(taken[0]!.by, "official")
+  assert.equal(purse.spent, RESPONSE_COST[taken[0]!.response!])
+  // Handed again by a later call that day: not taken, not paid for.
+  const repeatPurse = { left: 100, spent: 0 }
+  const again = settleEvents(open(base.save, fedRules()), after.ideology, inputs(DAY + 1, "steady", { raids: [raid], purse: repeatPurse }), fedRules())
+  assert.deepEqual(again.events, [])
+  assert.equal(repeatPurse.spent, 0)
+  // A raid that can do nothing is noted all the same, so AG does not send the town back for it: one of no force, and
+  // one reaching a town whose save is already past its day.
+  const weak = { id: `${DAY + 1}:town-e`, severity: 0 }
+  const noted = settleEvents(open(base.save, fedRules()), again.ideology, inputs(DAY + 1, "steady", { raids: [weak] }), fedRules())
+  assert.deepEqual(noted.events, [])
+  assert.deepEqual(ideologySummary(noted.ideology, campaignOn(DAY + 1, AREA)).raided, [raid.id, weak.id])
+  const past = settleEvents(open(base.save, fedRules()), noted.ideology, inputs(DAY, "steady", { raids: [{ id: `${DAY}:town-f`, severity: 0.5 }] }), fedRules())
+  assert.deepEqual(past.events, [])
+  assert.ok(past.ideology.raided!.some((x) => x.id === `${DAY}:town-f`))
+  // Kept that day and the next, the last 32: two days on, the first are let go.
+  const many = settleEvents(open(base.save, fedRules()), noted.ideology, inputs(DAY + 1, "steady", { raids: Array.from({ length: 40 }, (_, i) => ({ id: `${DAY + 1}:t${i}`, severity: 0 })) }), fedRules())
+  assert.equal(many.ideology.raided!.length, 32)
+  assert.equal(many.ideology.raided!.at(-1)!.id, `${DAY + 1}:t39`)
+  const later = settleEvents(open(base.save, fedRules()), noted.ideology, inputs(DAY + 3, "steady", { raids: [{ id: `${DAY + 3}:town-g`, severity: 0 }] }), fedRules())
+  assert.deepEqual(later.ideology.raided, [{ id: `${DAY + 3}:town-g`, day: DAY + 3 }])
+  // On the day a town is founded it is quiet: a raid reaching it then is noted, and does nothing.
+  const quiet = advance({ seed: SEED + 1, save: null, points: 40, growthMinutes: 0, budgetMinutes: 0, savedAt: 0, day: DAY, area: AREA, raids: [{ id: `${DAY}:town-h`, severity: 0.7 }] })
+  assert.deepEqual(quiet.summary.ideology!.raided, [`${DAY}:town-h`])
+  assert.ok(!quiet.events.some((e) => e.kind === "campaign"))
+  // A malformed note is dropped with the rest of what is malformed.
+  assert.deepEqual(ideologyOf({ ...FRESH, day: DAY, raided: [{ id: "a", day: DAY }, { id: "", day: DAY }, { id: "b" }, { day: DAY }, "c", { id: "x".repeat(81), day: DAY }] })!.raided, [{ id: "a", day: DAY }])
+  assert.deepEqual(ideologyOf({ ...FRESH, day: DAY, raided: { day: DAY, ids: ["a"] } })!.raided, undefined)
 })
 
 test("平反 clears the 牛棚 from the public fund, and lets its people home", () => {
@@ -256,6 +304,7 @@ test("the engine keeps the campaign with the town: founded quiet, then settled d
   assert.deepEqual(day1.receipts, [{ id: "st1", applied: true }])
   const ideology = day1.summary.ideology!
   assert.equal(ideology.stance, "protective")
+  assert.deepEqual(ideology.raided, ["town-c"], "the summary lists the raid handed")
   const raid = ideology.pending.find((p) => p.raid)!
   assert.ok(raid, "the raid waits for the player")
   assert.equal(raid.until, DAY + 2)

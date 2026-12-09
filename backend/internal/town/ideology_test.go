@@ -2,6 +2,7 @@ package town
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -46,6 +47,8 @@ func TestRaidsAreTheSameForTheSameDayAndPairAndHitBothSides(t *testing.T) {
 		require.Equal(t, ra, rb2, "a's raid is the same asked from either side")
 		require.Equal(t, rb, ra2)
 		require.Contains(t, ra.ID, "bbbb", "a raid names the town it came from")
+		require.Equal(t, day, ra.Day, "and is of its day")
+		require.Equal(t, day, rb.Day)
 		require.InDelta(t, 0.3+0.5*0.9, ra.Severity, 0.01, "as hard as the other side runs hot")
 		require.InDelta(t, 0.3+0.5*1.0, rb.Severity, 0.01)
 	}
@@ -71,21 +74,74 @@ func TestInfluenceWeighsFriendsMoreAndSkipsTownsWithoutALeaning(t *testing.T) {
 	require.Nil(t, influenceOf(ns[2:], func(RegionTown) Relation { return Relation{} }), "nobody to be pulled by")
 }
 
-func TestIdeologyInputsGiveRaidsOnlyOnTheirDay(t *testing.T) {
-	raw, err := json.Marshal(IdeologyInputs{Day: 100, Influence: &Influence{Alignment: 10, Fervour: 50, Links: 2}, Raids: []Raid{{ID: "100:x", Severity: 0.5}}})
+func TestIdeologyInputsGiveRaidsOnTheirDayAndTheNext(t *testing.T) {
+	raw, err := json.Marshal(IdeologyInputs{Day: 100, Influence: &Influence{Alignment: 10, Fervour: 50, Links: 2}, Raids: []Raid{{ID: "100:x", Severity: 0.5}, {ID: "99:y", Severity: 0.4, Day: 99}}})
 	require.NoError(t, err)
 	in, raids := ideologyInputs(raw, 100)
 	require.Equal(t, 2, in.Links)
-	require.Len(t, raids, 1)
+	require.Equal(t, []Raid{{ID: "100:x", Severity: 0.5, Day: 100}, {ID: "99:y", Severity: 0.4, Day: 99}}, raids, "a raid without its day is of its inputs' day")
 	in, raids = ideologyInputs(raw, 101)
 	require.NotNil(t, in, "the pull lasts until the next tick")
-	require.Empty(t, raids, "yesterday's raids are over")
+	require.Equal(t, []Raid{{ID: "100:x", Severity: 0.5, Day: 100}}, raids, "a raid written before midnight still reaches the town after it")
+	_, raids = ideologyInputs(raw, 102)
+	require.Empty(t, raids, "two days on it is over")
+	long, err := json.Marshal(IdeologyInputs{Day: 100, Raids: []Raid{{ID: strings.Repeat("x", 81), Severity: 0.5}, {ID: "", Severity: 0.5}}})
+	require.NoError(t, err)
+	_, raids = ideologyInputs(long, 100)
+	require.Empty(t, raids, "an id the engine cannot keep is never handed")
 	in, raids = ideologyInputs(nil, 100)
 	require.Nil(t, in)
 	require.Nil(t, raids)
 	in, raids = ideologyInputs(json.RawMessage(`{"day":"x"}`), 100)
 	require.Nil(t, in)
 	require.Nil(t, raids)
+}
+
+// The release review: a raid stored for an idle, settled town waited for the town's next hour or new usage, and one
+// stored just before midnight was then dropped as yesterday's.
+func TestARaidNotYetHandedSendsAnIdleTownToTheEngine(t *testing.T) {
+	s, st := settledUsageState(t, 4000)
+	st.town.Summary = mustOperationsJSON(t, s.now())
+	require.False(t, s.needsEngine(st), "control: a settled idle town")
+	today := s.today()
+	stored := func(in IdeologyInputs) json.RawMessage { return mustJSON(t, in) }
+	st.town.IdeologyInputs = stored(IdeologyInputs{Day: today, Raids: []Raid{{ID: "late-neighbour", Severity: 0.8}}})
+	require.True(t, s.needsEngine(st), "a raid stored today goes to the engine at once")
+	handed := func(ids ...string) json.RawMessage {
+		sum := Summary{Operations: &OperationState{Version: 1, Through: s.now().UnixMilli()}, Ideology: &IdeologyView{Raided: ids}}
+		return mustJSON(t, sum)
+	}
+	st.town.Summary = handed("late-neighbour")
+	require.False(t, s.needsEngine(st), "and not again once the town has been handed it")
+	st.town.IdeologyInputs = stored(IdeologyInputs{Day: today, Raids: []Raid{{ID: "late-neighbour", Severity: 0.8}, {ID: "another", Severity: 0.5}}})
+	require.True(t, s.needsEngine(st), "a second raid the same day is owed in its turn")
+	st.town.Summary = handed()
+	st.town.IdeologyInputs = stored(IdeologyInputs{Day: today - 1, Raids: []Raid{{ID: "before-midnight", Severity: 0.8}}})
+	require.True(t, s.needsEngine(st), "yesterday's raid not yet handed is owed after midnight")
+	st.town.IdeologyInputs = stored(IdeologyInputs{Day: today - 2, Raids: []Raid{{ID: "long-gone", Severity: 0.8}}})
+	require.False(t, s.needsEngine(st), "two days on it is not")
+	st.town.IdeologyInputs = stored(IdeologyInputs{Day: today, Raids: []Raid{{ID: strings.Repeat("x", 81), Severity: 0.8}}})
+	require.False(t, s.needsEngine(st), "nor one the engine could never keep")
+	st.town.IdeologyInputs = json.RawMessage(`{"day":"x"}`)
+	require.False(t, s.needsEngine(st))
+}
+
+func TestCarryRaidsKeepsWhatTheTownHasNotBeenHanded(t *testing.T) {
+	stored := mustJSON(t, IdeologyInputs{Day: 100, Raids: []Raid{{ID: "100:a", Severity: 0.5}, {ID: "100:b", Severity: 0.6, Day: 100}, {ID: "98:old", Severity: 0.7, Day: 98}}})
+	handedA := Summary{Ideology: &IdeologyView{Raided: []string{"100:a"}}}
+	// The next tick that day no longer draws them: the one handed goes, the one not yet handed stays.
+	next := carryRaids(IdeologyInputs{Day: 100}, stored, handedA)
+	require.Equal(t, []Raid{{ID: "100:b", Severity: 0.6, Day: 100}}, next.Raids)
+	// After midnight, beside the new day's: yesterday's not yet handed stays, with its day.
+	next = carryRaids(IdeologyInputs{Day: 101, Raids: []Raid{{ID: "101:c", Severity: 0.4}}}, stored, handedA)
+	require.Equal(t, []Raid{{ID: "101:c", Severity: 0.4, Day: 101}, {ID: "100:b", Severity: 0.6, Day: 100}}, next.Raids)
+	// The same raid drawn again is kept once; two days on nothing is carried.
+	next = carryRaids(IdeologyInputs{Day: 100, Raids: []Raid{{ID: "100:b", Severity: 0.6}}}, stored, Summary{})
+	require.Equal(t, []Raid{{ID: "100:b", Severity: 0.6, Day: 100}, {ID: "100:a", Severity: 0.5, Day: 100}}, next.Raids)
+	require.Nil(t, carryRaids(IdeologyInputs{Day: 102}, stored, Summary{}).Raids)
+	// Nothing stored, or nothing readable: the new inputs as they are.
+	require.Nil(t, carryRaids(IdeologyInputs{Day: 100}, nil, Summary{}).Raids)
+	require.Nil(t, carryRaids(IdeologyInputs{Day: 100}, json.RawMessage(`{"raids":5}`), Summary{}).Raids)
 }
 
 func TestCommandKindTakesTheCampaignOrders(t *testing.T) {
