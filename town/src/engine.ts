@@ -709,7 +709,19 @@ const seat = (town: Headless, tier: TierIndex): boolean => {
   const s = town.snapshot()
   const hall = hallOf(s)
   const level = (hall.components["Town/Upgraded"] as { level: number } | undefined)?.level ?? 0
-  if (hall.components["Town/Works"] !== undefined) return true
+  if (hall.components["Town/Works"] !== undefined) {
+    // The raising is AG's grant. What it still owes that the town's stores cannot give it (the town's own needs took
+    // the grant from the hall's store, or the town makes none of it: a desert town weaves no cloth) is delivered to
+    // it, so a seat never waits forever and its town is not left unfinished.
+    town.change((snap) => {
+      const works = hallOf(snap).components["Town/Works"] as { owed: Record<string, number> } | undefined
+      if (!works) return
+      const stored = (g: string) => snap.entities.reduce((n, e) =>
+        n + (e.components["Town/Storage"] !== undefined ? ((e.components["Town/Inventory"] as { stock: Record<string, number> } | undefined)?.stock[g] ?? 0) : 0), 0)
+      for (const g of Object.keys(works.owed)) if ((works.owed[g] ?? 0) > 0 && stored(g) < works.owed[g]!) works.owed[g] = 0
+    })
+    return true
+  }
   if (level >= want.hall) return false
   const up = level === 0 ? kinds.townhall.upgrade : kinds.townhall.upgrade?.next
   if (!up) return false
