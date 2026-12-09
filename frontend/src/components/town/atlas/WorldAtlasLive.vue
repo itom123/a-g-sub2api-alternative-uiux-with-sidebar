@@ -109,7 +109,22 @@ const mine = computed(() => atlas.value?.towns.find(town => town.mine))
 const target = computed(() => atlas.value?.towns.find(town => town.id === selected.value))
 const destinations = computed(() => atlas.value?.towns.filter(town => !town.mine) ?? [])
 const markSize = (tier: number): 1 | 2 | 3 => tier >= 2 ? 3 : tier >= 1 ? 2 : 1
-const region = computed<Region>(() => ({ enabled: true, size: atlas.value?.size ?? 144, towns: (atlas.value?.towns ?? []).map(town => ({ id: town.id, name: town.name, tier: town.tier, condition: town.condition as TownCondition, mine: town.mine ?? false, x: town.at[0], y: town.at[1], size: markSize(town.tier) })), links: [], relations: [], news: [] }))
+/** A town's leaning and events, when the server sends them (ag-town-21 on): checked like every other fact. */
+const EVENT_KINDS = ['fighting', 'seizure', 'struggle', 'rally', 'parade', 'team', 'posters', 'fourOlds', 'exchange', 'sentDown', 'dazhai']
+const leaningOk = (l: unknown) => l == null || (typeof l === 'object' && Number.isFinite((l as { fervour: number }).fervour) && Number.isFinite((l as { alignment: number }).alignment))
+const eventsOk = (e: unknown) => e == null || (Array.isArray(e) && e.length <= 3 && e.every(k => EVENT_KINDS.includes(k as string)))
+// 运动 (stage 5): each town's leaning and today's events, and the pairs the campaign set against each other, as the
+// county map draws them (pips at the seals, marks for the day's events, dashed or dotted links).
+const region = computed<Region>(() => {
+  const ids = new Set((atlas.value?.towns ?? []).map(town => town.id))
+  const conflicts = (atlas.value?.conflicts ?? []).filter(c => ids.has(c.a) && ids.has(c.b))
+  return { enabled: true, size: atlas.value?.size ?? 144,
+    towns: (atlas.value?.towns ?? []).map(town => ({ id: town.id, name: town.name, tier: town.tier, condition: town.condition as TownCondition, mine: town.mine ?? false, x: town.at[0], y: town.at[1], size: markSize(town.tier),
+      ...(town.leaning ? { leaning: town.leaning } : {}), ...(town.events?.length ? { events: town.events } : {}) })),
+    links: conflicts.map(c => [c.a, c.b] as [string, string]),
+    relations: conflicts.map(c => ({ a: c.a, b: c.b, relation: c.relation, ...(c.severed ? { severed: true } : {}), ...(c.hostile ? { hostile: true } : {}) })),
+    news: [] }
+})
 const markedDeposits = computed(() => (atlas.value?.deposits ?? []).filter(d => !resourceKind.value || d.kind === resourceKind.value))
 const listedDeposits = computed(() => markedDeposits.value.slice(0, rowsShown.value))
 const resources = computed(() => RESOURCES.map(kind => ({ kind, count: atlas.value?.deposits.filter(d => d.kind === kind).length ?? 0 })).filter(row => row.count > 0))
@@ -172,7 +187,8 @@ function valid(reply: TownAtlasReply): boolean {
   const paths = (value: unknown) => Array.isArray(value) && value.every(path => Array.isArray(path) && path.length <= a.size * a.size && path.every(inside))
   return Array.isArray(a.terrain) && a.terrain.length === a.size * a.size && a.terrain.every(kind => TERRAINS.includes(kind))
     && Array.isArray(a.elevation) && a.elevation.length === a.terrain.length && a.elevation.every(v => Number.isFinite(v) && v >= 0 && v <= 1)
-    && Array.isArray(a.towns) && a.towns.length <= 2304 && a.towns.every(town => typeof town.id === 'string' && typeof town.name === 'string' && Number.isInteger(town.tier) && town.tier >= 0 && town.tier <= 11 && inside(town.at) && conditions.includes(town.condition ?? ''))
+    && Array.isArray(a.towns) && a.towns.length <= 2304 && a.towns.every(town => typeof town.id === 'string' && typeof town.name === 'string' && Number.isInteger(town.tier) && town.tier >= 0 && town.tier <= 11 && inside(town.at) && conditions.includes(town.condition ?? '') && leaningOk(town.leaning) && eventsOk(town.events))
+    && (a.conflicts == null || (Array.isArray(a.conflicts) && a.conflicts.length <= 4096 && a.conflicts.every(c => typeof c.a === 'string' && typeof c.b === 'string' && c.relation && Number.isFinite(c.relation.score))))
     && (a.rivers == null || paths(a.rivers)) && (a.roads == null || paths(a.roads))
     && Array.isArray(a.counties) && a.counties.every(county => typeof county.id === 'string' && typeof county.name === 'string' && inside(county.origin) && Number.isInteger(county.size) && county.size > 0 && county.origin.every(v => v + county.size <= a.size))
     && Array.isArray(a.deposits) && a.deposits.length <= 10000 && a.deposits.every(d => typeof d.id === 'string' && RESOURCES.includes(d.kind) && (d.knowledge === 'surveyed'

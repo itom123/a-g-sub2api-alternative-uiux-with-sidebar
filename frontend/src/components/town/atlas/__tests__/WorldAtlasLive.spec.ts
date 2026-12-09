@@ -149,4 +149,21 @@ describe('persisted live world', () => {
     w.unmount(); wrapper = undefined
     expect(signal.aborted).toBe(true)
   })
+  it('draws each town’s leaning and today’s events, and the pairs the campaign set against each other', async () => {
+    const reply = fixture()
+    reply.atlas!.towns[1] = { ...reply.atlas!.towns[1]!, leaning: { fervour: 75, alignment: 60 }, events: ['fighting', 'rally'] }
+    reply.atlas!.towns[2] = { ...reply.atlas!.towns[2]!, leaning: { fervour: 70, alignment: -55 } }
+    reply.atlas!.conflicts = [{ a: 'near', b: 'far', relation: { score: -72, level: 'strained' }, severed: true, hostile: true }]
+    api.atlas.mockResolvedValue(reply)
+    const w = render(); await flushPromises()
+    expect(w.findAll('svg.ag-region-map circle.ag-map-leaning')).toHaveLength(2)
+    expect(w.findAll('[data-testid="town-region-event"]').map((m) => m.attributes('data-kind'))).toEqual(['fighting'])
+    expect(w.findAll('.ag-region-link[data-hostile]')).toHaveLength(1)
+    wrapper?.unmount()
+    const bad = fixture()
+    bad.atlas!.towns[1] = { ...bad.atlas!.towns[1]!, events: ['invented'] }
+    api.atlas.mockResolvedValue(bad)
+    const refused = render(); await flushPromises()
+    expect(refused.find('.ag-region-board').exists()).toBe(false)
+  })
 })

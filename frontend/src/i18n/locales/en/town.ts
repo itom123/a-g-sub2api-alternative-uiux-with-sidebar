@@ -565,6 +565,7 @@ export default {
     keyFamine: 'Without food / ruined',
     keyCityUp: 'City and above',
     keyDealings: 'Latest dealings (food, goods, trades)',
+    keyGathering: 'A rally, parade or struggle session today',
     keyLeaning: 'Faction: rebel · conservative',
     leaning: 'Faction {side} · fervour {fervour}',
     keyAid: 'Food · trade',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellDistance, dealingsOf, distanceText, gridRef, panView, project, settlementSymbol, viewAt } from '../cartography'
+import { SETTLEMENT_SYMBOLS, cellDistance, dealingsOf, distanceText, gridRef, panView, project, settlementMark, settlementSymbol, symbolSize, viewAt } from '../cartography'
 
 describe('county cartography', () => {
   it('names squares across then down, A–H and 1–8', () => {
@@ -36,5 +36,15 @@ describe('county cartography', () => {
 
   it('signs settlements by tier', () => {
     expect([0, 1, 2, 3].map(settlementSymbol)).toEqual(['hamlet', 'village', 'town', 'city'])
+    // Twelve levels, each its own sign; past 城市 a mark inside the city's frame, larger with each level.
+    const all = Array.from({ length: 12 }, (_, i) => settlementSymbol(i))
+    expect(new Set(all).size).toBe(12)
+    expect(all).toEqual([...SETTLEMENT_SYMBOLS])
+    expect(settlementSymbol(99)).toBe('ultimate')
+    for (let tier = 0; tier < 4; tier++) expect(settlementMark(tier, 7, 7, 11)).toBe('')
+    const marks = Array.from({ length: 8 }, (_, i) => settlementMark(i + 4, 7, 7, 11))
+    expect(marks.every((d) => d.startsWith('M'))).toBe(true)
+    expect(new Set(marks).size).toBe(8)
+    for (let tier = 1; tier < 12; tier++) expect(symbolSize(tier)).toBeGreaterThan(symbolSize(tier - 1))
   })
 })

@@ -84,7 +84,10 @@ by its ideological day: alike and hot, closer; far apart and hot, further apart.
 - 谁来管: the 事件 switch is open.
 - The inspector says why a campaign stopped a site and when it reopens, and offers no restart.
 - The journal names each event, its answer and what it cost.
-- 邻里互助 and the county map mark 断交 and 敌对 pairs; the map shows each town's leaning as a pip at its seal.
+- 邻里互助 and the county map mark 断交 and 敌对 pairs; the map shows each town's leaning as a pip at its seal and
+  today's events as a red banner (a gathering) or smoke (fighting); the world atlas shows the same, and its signs
+  tell all twelve levels apart (the four of old, then the city's frame with a mark: a dot, a bar, a cross, corner
+  ticks, a cluster, a tower, a dome, a stepped crown).
 - The town shows the day's events where they happen: crowds before the hall with red banners, small flags and
   armbands, the 批斗会's stage, the 牛棚 with its fenced yard, a 大字报 board, columns marching along the roads, a
   barricade with smoke, members at the terraces. Banners, flags, armbands, placards and posters are shapes only, never

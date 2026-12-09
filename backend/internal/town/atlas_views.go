@@ -3,6 +3,7 @@ package town
 import (
 	"context"
 	"errors"
+	"sort"
 )
 
 type AtlasTownView struct {
@@ -13,6 +14,18 @@ type AtlasTownView struct {
 	County    string    `json:"county"`
 	Mine      bool      `json:"mine,omitempty"`
 	Condition string    `json:"condition"`
+	// Leaning and Events: its place in the campaign and today's events (ag-town-21 on, ideology.go).
+	Leaning *LeaningView `json:"leaning,omitempty"`
+	Events  []string     `json:"events,omitempty"`
+}
+
+// AtlasConflictView is a pair of linked towns the campaign set against each other: broken off (断交), or hostile (武斗).
+type AtlasConflictView struct {
+	A        string       `json:"a"`
+	B        string       `json:"b"`
+	Relation RelationView `json:"relation"`
+	Severed  bool         `json:"severed,omitempty"`
+	Hostile  bool         `json:"hostile,omitempty"`
 }
 type AtlasDepositView struct {
 	ID        string         `json:"id"`
@@ -47,6 +60,8 @@ type AtlasView struct {
 	Deposits   []AtlasDepositView `json:"deposits"`
 	// Journeys are the customer's own shipments on the map, by way (水陆空): absent for an admin's view.
 	Journeys []AtlasJourneyView `json:"journeys,omitempty"`
+	// Conflicts are the linked pairs the campaign set against each other (ag-town-21 on).
+	Conflicts []AtlasConflictView `json:"conflicts,omitempty"`
 }
 type TownAtlasView struct {
 	Enabled bool       `json:"enabled"`
@@ -129,7 +144,7 @@ func (s *Service) WorldAtlas(ctx context.Context, userID int64, admin bool) (Tow
 			continue
 		}
 		mine := !admin && t.UserID == userID
-		a.Towns = append(a.Towns, AtlasTownView{t.PublicID, t.Name, t.Tier, at, "legacy", mine, t.Condition})
+		a.Towns = append(a.Towns, AtlasTownView{ID: t.PublicID, Name: t.Name, Tier: t.Tier, At: at, County: "legacy", Mine: mine, Condition: t.Condition, Leaning: leaningView(t.Summary), Events: eventsOf(t.Summary)})
 		if mine {
 			copy := t
 			me = &copy
@@ -137,6 +152,12 @@ func (s *Service) WorldAtlas(ctx context.Context, userID int64, admin bool) (Tow
 	}
 	if !admin && me == nil {
 		return v, nil
+	}
+	// The pairs the campaign set against each other, among the towns linked on the map.
+	if conflicts, err := s.atlasConflicts(ctx, towns); err != nil {
+		return v, err
+	} else {
+		a.Conflicts = conflicts
 	}
 	v.Weather = s.atlasWeather(me)
 	if !admin {
@@ -237,3 +258,41 @@ func (s *Service) WorldRoute(ctx context.Context, userID int64, to string) (Atla
 
 // routeInspectionAmount is the shipment a route inspection prices: a typical gift of goods.
 const routeInspectionAmount = 10
+
+// atlasConflicts are the linked pairs broken off (断交) or hostile (武斗) over the campaign, by public id.
+func (s *Service) atlasConflicts(ctx context.Context, towns []RegionTown) ([]AtlasConflictView, error) {
+	placed := make([]RegionTown, 0, len(towns))
+	for _, t := range towns {
+		if t.Founded && t.X.Valid && t.Y.Valid {
+			placed = append(placed, t)
+		}
+	}
+	relations, err := s.store.Relations(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	byID := map[int64]RegionTown{}
+	for _, t := range placed {
+		byID[t.UserID] = t
+	}
+	seen := map[[2]int64]bool{}
+	out := []AtlasConflictView{}
+	for id, ns := range neighboursOf(placed) {
+		for _, n := range ns {
+			lo, hi := pairOf(id, n.UserID)
+			if seen[[2]int64{lo, hi}] {
+				continue
+			}
+			seen[[2]int64{lo, hi}] = true
+			a, b := byID[lo], byID[hi]
+			rel := drifted(relations[[2]int64{lo, hi}], now)
+			cut, war := severed(rel.Score, a.Summary, b.Summary), hostile(rel.Score, a.Summary, b.Summary)
+			if cut || war {
+				out = append(out, AtlasConflictView{A: a.PublicID, B: b.PublicID, Relation: relationView(rel), Severed: cut, Hostile: war})
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].A+out[i].B < out[j].A+out[j].B })
+	return out, nil
+}

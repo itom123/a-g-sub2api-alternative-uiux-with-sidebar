@@ -2368,8 +2368,8 @@ html.dark {
    square with an open centre. A ruined or abandoned town's sign fades and breaks into dashes. */
 :root body .ag-map-settlement-frame:not(#ag) { fill: var(--ag-paper); stroke: var(--ag-ink); stroke-width: 0.16; }
 :root body .ag-map-settlement-inner:not(#ag) { fill: var(--ag-ink); stroke: none; }
-:root body [data-symbol='village'] > .ag-map-settlement-frame:not(#ag), :root body [data-symbol='city'] > .ag-map-settlement-frame:not(#ag) { fill: var(--ag-ink); }
-:root body [data-symbol='city'] > .ag-map-settlement-inner:not(#ag) { fill: var(--ag-paper); }
+:root body [data-symbol='village'] > .ag-map-settlement-frame:not(#ag), :root body :is([data-symbol='city'], [data-symbol='large'], [data-symbol='mega'], [data-symbol='super'], [data-symbol='metropolis'], [data-symbol='conurbation'], [data-symbol='megastructure'], [data-symbol='arcology'], [data-symbol='ultimate']) > .ag-map-settlement-frame:not(#ag) { fill: var(--ag-ink); }
+:root body :is([data-symbol='city'], [data-symbol='large'], [data-symbol='mega'], [data-symbol='super'], [data-symbol='metropolis'], [data-symbol='conurbation'], [data-symbol='megastructure'], [data-symbol='arcology'], [data-symbol='ultimate']) > .ag-map-settlement-inner:not(#ag) { fill: var(--ag-paper); }
 :root body .ag-map-key-symbol .ag-map-settlement-frame:not(#ag) { stroke-width: 1; }
 :root body .ag-map-settlement[data-fade]:not(#ag) { opacity: 0.5; }
 :root body .ag-map-settlement[data-fade] > .ag-map-settlement-frame:not(#ag) { stroke-dasharray: 0.3 0.25; }
@@ -2428,7 +2428,7 @@ html.dark {
 :root body .ag-region-link[data-severed]:not(#ag) { stroke: var(--ag-warn); stroke-width: 0.16; stroke-dasharray: 0.5 0.35; }
 :root body .ag-region-link[data-hostile]:not(#ag) { stroke: var(--ag-crit); stroke-width: 0.2; stroke-dasharray: 0.22 0.22; }
 :root body .ag-map-leaning:not(#ag) { stroke: var(--ag-paper); stroke-width: 0.18; }
-:root body svg .ag-map-leaning:not(#ag) { stroke-width: 1; }
+:root body .ag-map-key svg .ag-map-leaning:not(#ag) { stroke-width: 1; }
 :root body .ag-map-leaning[data-side='radical']:not(#ag) { fill: var(--ag-zone-money); }
 :root body .ag-map-leaning[data-side='conservative']:not(#ag) { fill: var(--ag-zone-connect); }
 :root body .ag-map-leaning[data-side='middle']:not(#ag) { fill: color-mix(in srgb, var(--ag-ink) 45%, var(--ag-paper)); }
@@ -2436,6 +2436,13 @@ html.dark {
 :root body .ag-map-leaning[data-heat='warm']:not(#ag) { fill-opacity: .75; }
 :root body .ag-region-key-line[data-severed]:not(#ag) { border-top: 2px dashed var(--ag-warn) !important; }
 :root body .ag-region-key-line[data-hostile]:not(#ag) { border-top: 2px dotted var(--ag-crit) !important; }
+/* The twelve level signs: above 城市, an ink mark inside the city's frame. Today's events: a red banner, or smoke. */
+:root body .ag-map-settlement-mark:not(#ag) { fill: var(--ag-ink); stroke: none; }
+:root body .ag-map-event-pole:not(#ag) { fill: none; stroke: var(--ag-ink); stroke-width: 0.12; }
+:root body .ag-map-key svg .ag-map-event-pole:not(#ag) { stroke-width: 1.2; }
+:root body .ag-map-event-flag:not(#ag) { fill: var(--ag-zone-money); stroke: var(--ag-ink); stroke-width: 0.06; }
+:root body .ag-map-key svg .ag-map-event-flag:not(#ag) { stroke-width: 0.8; }
+:root body .ag-map-event[data-kind='fighting'] circle:not(#ag) { fill: color-mix(in srgb, var(--ag-ink) 55%, var(--ag-paper)); fill-opacity: .8; stroke: none; }
 
 /* The dashboard card: the town's last picture (61.8) beside its seal, name, rank and granary (38.2). */
 :root body .ag-town-card:not(#ag) { display: grid; gap: var(--ag-g-15); }

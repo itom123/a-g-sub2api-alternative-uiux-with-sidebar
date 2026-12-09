@@ -106,3 +106,10 @@ func TestRegionViewsCarryLeaningsRounded(t *testing.T) {
 	require.Nil(t, leaningView(Summary{}))
 	require.Equal(t, &LeaningView{Fervour: 65, Alignment: -40}, leaningView(leaningSummary(63.4, -41.2)))
 }
+
+func TestEventsOfGivesTheDaysKindsGravestFirstAtMostThree(t *testing.T) {
+	var s Summary
+	require.NoError(t, json.Unmarshal([]byte(`{"ideology":{"fervour":60,"alignment":10,"today":[{"kind":"posters"},{"kind":"rally"},{"kind":"fighting","pending":true},{"kind":"rally"},{"kind":"released"},{"kind":"parade"},{"kind":"struggle"}]}}`), &s))
+	require.Equal(t, []string{"fighting", "struggle", "rally"}, eventsOf(s), "gravest first, three at most, the 牛棚's own lines left out")
+	require.Nil(t, eventsOf(Summary{}))
+}

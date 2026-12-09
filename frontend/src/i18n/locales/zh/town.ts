@@ -573,6 +573,7 @@ export default {
     keyFamine: '断粮 / 衰败',
     keyCityUp: '城市及以上',
     keyDealings: '近期往来（援粮、送物、互换）',
+    keyGathering: '今日集会、游行或批斗',
     keyLeaning: '派性：造反 · 保守',
     leaning: '派性 {side} · 热度 {fervour}',
     keyAid: '援粮 · 互换',

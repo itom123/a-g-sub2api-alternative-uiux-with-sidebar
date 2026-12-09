@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"time"
 )
 
@@ -49,8 +50,13 @@ const (
 type IdeologyView struct {
 	Fervour   float64 `json:"fervour"`
 	Alignment float64 `json:"alignment"`
-	Detained  int     `json:"detained"`
-	Losses    struct {
+	// Today are the day's events (their kinds, and whether one waits for the player's answer).
+	Today []struct {
+		Kind    string `json:"kind"`
+		Pending bool   `json:"pending,omitempty"`
+	} `json:"today"`
+	Detained int `json:"detained"`
+	Losses   struct {
 		Deaths   int `json:"deaths"`
 		Detained int `json:"detained"`
 		Injured  int `json:"injured"`
@@ -76,6 +82,30 @@ type IdeologyInputs struct {
 	Day       int64      `json:"day"`
 	Influence *Influence `json:"influence,omitempty"`
 	Raids     []Raid     `json:"raids,omitempty"`
+}
+
+// eventOrder ranks the day's events for a map's mark: the gravest first (a town shows at most three).
+var eventOrder = map[string]int{"fighting": 0, "seizure": 1, "struggle": 2, "rally": 3, "parade": 4, "team": 5, "posters": 6, "fourOlds": 7, "exchange": 8, "sentDown": 9, "dazhai": 10}
+
+// eventsOf are the kinds of a town's events today, gravest first (at most three), for the maps: public news of the
+// county, never who is named or what it cost.
+func eventsOf(s Summary) []string {
+	if s.Ideology == nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, e := range s.Ideology.Today {
+		if _, ok := eventOrder[e.Kind]; ok && !seen[e.Kind] {
+			seen[e.Kind] = true
+			out = append(out, e.Kind)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return eventOrder[out[i]] < eventOrder[out[j]] })
+	if len(out) > 3 {
+		out = out[:3]
+	}
+	return out
 }
 
 // leaning is a town's 热度 and 派性, when its summary has them (engine ag-town-21 on).

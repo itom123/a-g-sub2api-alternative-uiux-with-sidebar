@@ -337,8 +337,9 @@ export interface RegionTown {
   size?: 1 | 2 | 3
   homes?: number
   mine: boolean
-  /** Its place in the campaign (stage 5), in steps of five. */
+  /** Its place in the campaign (stage 5), in steps of five; today's events, gravest first (at most three). */
   leaning?: TownLeaning
+  events?: string[]
 }
 
 export interface RegionNews {

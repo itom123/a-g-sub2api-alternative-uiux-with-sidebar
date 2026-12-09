@@ -301,8 +301,10 @@ type RegionEntry struct {
 	Size      int    `json:"size"`
 	Homes     *int   `json:"homes,omitempty"`
 	Mine      bool   `json:"mine"`
-	// Leaning is the town's 热度 and 派性 in the campaign (ag-town-21 on), in steps of five, for the map's overlay.
+	// Leaning is the town's 热度 and 派性 in the campaign (ag-town-21 on), in steps of five, for the map's overlay;
+	// Events the kinds of its events today, gravest first (at most three).
 	Leaning *LeaningView `json:"leaning,omitempty"`
+	Events  []string     `json:"events,omitempty"`
 }
 
 // LeaningView is a town's place in the campaign, rounded: its 热度 (0–100) and 派性 (−100 保守 … +100 造反).
@@ -431,7 +433,7 @@ func (s *Service) Region(ctx context.Context, userID int64) (RegionView, error) 
 		}
 		placed = append(placed, t)
 		entry := RegionEntry{ID: t.PublicID, Name: t.Name, Tier: t.Tier, Condition: t.Condition,
-			X: int(t.X.Int64), Y: int(t.Y.Int64), Size: sizeOf(t.Summary.Homes), Mine: t.UserID == userID, Leaning: leaningView(t.Summary)}
+			X: int(t.X.Int64), Y: int(t.Y.Int64), Size: sizeOf(t.Summary.Homes), Mine: t.UserID == userID, Leaning: leaningView(t.Summary), Events: eventsOf(t.Summary)}
 		if entry.Mine {
 			homes := t.Summary.Homes
 			entry.Homes = &homes

@@ -680,7 +680,10 @@ The summary adds `ideology`: `campaign {theme, intensity}`, `fervour`, `alignmen
 [{role, count, until}]`, `losses {deaths, detained, injured, left}`, `seized? {temperament, term}`, `team?` (a day),
 `improved`, `stopped`, `pending [{id, kind, day, until, roles, raid?}]` and `today` (the day's events). The save adds
 `agIdeology`. Journal events add `campaign` (`{event}`) and `relationChanged` gains the reason `ideology`. The region
-view's towns add `leaning {fervour, alignment}` (steps of five) and its relations `severed` and `hostile`; neighbours
-add the same; dealings refuse a severed pair (`severed`). The engine's `official` stays the appointed one; a seizure
+view's towns add `leaning {fervour, alignment}` (steps of five) and `events` (today's kinds, gravest first, at most
+three) and its relations `severed` and `hostile`; neighbours add the same; dealings refuse a severed pair (`severed`).
+The atlas's towns add `leaning` and `events`, and the atlas adds `conflicts [{a, b, relation, severed?, hostile?}]`
+(linked pairs the campaign set against each other). The atlas draws towns of all twelve levels (0–11); the review
+prototype is gone. The engine's `official` stays the appointed one; a seizure
 is the campaign's (`ideology.seized`). The viewer adds `gatherings()` (diagnostics) and inspections add `campaign
 {why, until}` for a stopped site. See `HAMLET-TOWN-EVENTS.md`.

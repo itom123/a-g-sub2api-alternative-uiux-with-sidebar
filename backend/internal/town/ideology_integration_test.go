@@ -82,7 +82,7 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 		_, err = db.Exec(`INSERT INTO users (id, email) VALUES ($1, $2)`, town.id, fmt.Sprintf("customer-%d@example.test", town.id))
 		require.NoError(t, err)
 		public[town.id] = fmt.Sprintf("00000000-0000-4000-8000-%012d", town.id)
-		summary := fmt.Sprintf(`{"homes": 20, "stock": {"planks": 80}, "ideology": {"fervour": %g, "alignment": %g, "detained": 0, "losses": {"deaths": 0, "detained": 0, "injured": 0, "left": 0}}}`, town.fervour, town.alignment)
+		summary := fmt.Sprintf(`{"homes": 20, "stock": {"planks": 80}, "ideology": {"fervour": %g, "alignment": %g, "detained": 0, "losses": {"deaths": 0, "detained": 0, "injured": 0, "left": 0}, "today": [{"kind": "rally"}, {"kind": "fighting", "pending": true}]}}`, town.fervour, town.alignment)
 		_, err = db.Exec(`INSERT INTO towns (user_id, public_id, seed, stem, name, tier, condition, kept_homes, summary, save_gz, region_x, region_y, caught_up)
 			VALUES ($1, $2, $3, $4, $5, 1, 'thriving', 20, $6, $9, $7, $8, TRUE)`,
 			town.id, public[town.id], 2000+town.id, fmt.Sprintf("i%d", i), fmt.Sprintf("测试%d村", town.id), summary, town.x, town.y,
@@ -164,6 +164,17 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 		}
 	}
 	require.True(t, found)
+	for _, town := range region.Towns {
+		require.Equal(t, []string{"fighting", "rally"}, town.Events, "today's events on the county map, gravest first")
+	}
+	// The atlas marks the pairs the campaign set against each other.
+	regionTowns, err := svc.store.RegionTowns(ctx)
+	require.NoError(t, err)
+	conflicts, err := svc.atlasConflicts(ctx, regionTowns)
+	require.NoError(t, err)
+	require.Len(t, conflicts, 1)
+	require.True(t, conflicts[0].Severed && conflicts[0].Hostile)
+	require.ElementsMatch(t, []string{public[21], public[22]}, []string{conflicts[0].A, conflicts[0].B})
 	ns, err := svc.neighbours(ctx, 21)
 	require.NoError(t, err)
 	for _, n := range ns {

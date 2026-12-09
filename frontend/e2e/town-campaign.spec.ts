@@ -54,7 +54,7 @@ export async function mountTown(el, options) {
 }`
 
 interface Sent { key: string; command: Record<string, unknown> }
-async function openTown(page: Page, theme: 'light' | 'dark', language: 'zh' | 'en') {
+async function openTown(page: Page, theme: 'light' | 'dark', language: 'zh' | 'en', region: unknown = fixture('region-as-thriving')) {
   await prepare(page, theme, true, 'user', language)
   const scene = town()
   const sent: Sent[] = []
@@ -64,7 +64,7 @@ async function openTown(page: Page, theme: 'light' | 'dark', language: 'zh' | 'e
     const at = new URL(request.url()).pathname.replace(/^\/api\/v1/, '')
     if (at === '/town/state') return route.fulfill(ok(fixture('state-ready')))
     if (at === '/town/save') return route.fulfill({ contentType: 'application/json', body: '{"format":"inkline-town","version":1}' })
-    if (at === '/town/region') return route.fulfill(ok(fixture('region-as-thriving')))
+    if (at === '/town/region') return route.fulfill(ok(region))
     if (at.startsWith('/town/dealings')) return route.fulfill(ok(fixture('dealings')))
     if (at === '/town/picture') return request.method() === 'PUT' ? route.fulfill(ok(null)) : route.fulfill({ status: 404, json: { code: 404, message: 'no picture' } })
     if (at === '/town/commands' && request.method() === 'POST') {
@@ -141,3 +141,28 @@ test('phone: the campaign card reads in one column, its answers wrap and nothing
   await card.screenshot({ path: test.info().outputPath('campaign-card-phone.png') })
   await audit(page, test.info(), 'town-campaign-phone')
 })
+
+/** The county in a hot campaign: towns of the higher levels, today's events, leanings, a pair broken off and hostile. */
+const campaignRegion = () => {
+  const r = fixture('region-as-thriving')
+  const levels = [9, 4, 6, 11]
+  const events = [['fighting', 'rally'], ['parade'], undefined, ['struggle']]
+  r.towns = r.towns.map((town: Record<string, unknown>, i: number) => ({ ...town, tier: levels[i % levels.length], leaning: { fervour: [80, 45, 20, 90][i % 4], alignment: [60, -50, 5, -70][i % 4] }, ...(events[i % 4] ? { events: events[i % 4] } : {}) }))
+  const [a, b] = r.links[0]
+  r.relations = [{ a, b, relation: { score: -72, level: 'strained' }, severed: true, hostile: true }, ...(r.relations ?? []).filter((x: { a: string; b: string }) => !(x.a === a && x.b === b))]
+  return r
+}
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme}: the county map signs every level, marks today’s events and leanings, and the pairs set against each other`, async ({ page }) => {
+    await openTown(page, theme, 'zh', campaignRegion())
+    const map = page.getByTestId('town-region-map')
+    await map.scrollIntoViewIfNeeded()
+    await expect(map.locator('.ag-map-key-symbol')).toHaveCount(12)
+    await expect(map.locator('[data-testid="town-region-event"]').first()).toBeVisible()
+    await expect(map.locator('svg.ag-region-map circle.ag-map-leaning').first()).toBeVisible()
+    await expect(map.locator('.ag-region-link[data-hostile]')).toHaveCount(1)
+    await page.mouse.move(1, 1)
+    await map.screenshot({ path: test.info().outputPath(`county-map-${theme}.png`) })
+    await audit(page, test.info(), `town-county-campaign-${theme}`)
+  })
+}

@@ -33,14 +33,40 @@ export function distanceText(cells: number): string {
   return cells < 10 ? cells.toFixed(1) : String(Math.round(cells))
 }
 
-/** A settlement's symbol by tier (聚落, 村庄, 城镇, 城市): open square, filled square, square in square, double frame. */
-export type SettlementSymbol = 'hamlet' | 'village' | 'town' | 'city'
+/**
+ * A settlement's sign by its level, twelve of them: the four of old (聚落 an open square, 村庄 a filled square, 城镇 a
+ * square in a square, 城市 a double frame), then the city's frame with a mark inside for each level above it (see
+ * `settlementMark`). Shapes only, never a star.
+ */
+export type SettlementSymbol = 'hamlet' | 'village' | 'town' | 'city' | 'large' | 'mega' | 'super' | 'metropolis' | 'conurbation' | 'megastructure' | 'arcology' | 'ultimate'
+export const SETTLEMENT_SYMBOLS: ReadonlyArray<SettlementSymbol> = ['hamlet', 'village', 'town', 'city', 'large', 'mega', 'super', 'metropolis', 'conurbation', 'megastructure', 'arcology', 'ultimate']
+const level = (tier: number) => Math.max(0, Math.min(11, Math.round(Number.isFinite(tier) ? tier : 0)))
 export function settlementSymbol(tier: number): SettlementSymbol {
-  return tier <= 0 ? 'hamlet' : tier === 1 ? 'village' : tier === 2 ? 'town' : 'city'
+  return SETTLEMENT_SYMBOLS[level(tier)]!
 }
-/** The symbol's side in cells: a city reads larger than a hamlet at any zoom. */
+/** The symbol's side in cells: a city reads larger than a hamlet at any zoom, and the top levels larger still. */
 export function symbolSize(tier: number): number {
-  return [1.1, 1.35, 1.6, 1.9][Math.max(0, Math.min(3, tier))]!
+  return [1.1, 1.35, 1.6, 1.9, 2, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7][level(tier)]!
+}
+/**
+ * The mark inside a city's frame for the levels above 城市, as one ink path about the sign's middle (cx, cy) on a side
+ * of s: a dot (大城市), a bar (特大城市), a cross (超大城市), four corner ticks (大都会), a cluster of three (城市群), a tower
+ * (巨构都市), a dome (穹顶城), a stepped crown (终极城景). Empty below 大城市.
+ */
+export function settlementMark(tier: number, cx: number, cy: number, s: number): string {
+  const q = s / 4, u = s / 14
+  const box = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}z`
+  switch (level(tier)) {
+    case 4: return `M${cx - 1.6 * u} ${cy}a${1.6 * u} ${1.6 * u} 0 1 0 ${3.2 * u} 0a${1.6 * u} ${1.6 * u} 0 1 0 ${-3.2 * u} 0z`
+    case 5: return box(cx - 1.7 * u, cy - 0.7 * u, 3.4 * u, 1.4 * u)
+    case 6: return box(cx - 1.8 * u, cy - 0.6 * u, 3.6 * u, 1.2 * u) + box(cx - 0.6 * u, cy - 1.8 * u, 1.2 * u, 3.6 * u)
+    case 7: return [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([dx, dy]) => box(cx + dx! * q * 0.55 - 0.6 * u, cy + dy! * q * 0.55 - 0.6 * u, 1.2 * u, 1.2 * u)).join('')
+    case 8: return box(cx - 0.6 * u, cy - 1.7 * u, 1.2 * u, 1.2 * u) + box(cx - 1.7 * u, cy + 0.3 * u, 1.2 * u, 1.2 * u) + box(cx + 0.5 * u, cy + 0.3 * u, 1.2 * u, 1.2 * u)
+    case 9: return box(cx - 0.7 * u, cy - 2 * u, 1.4 * u, 3.6 * u) + box(cx - 1.6 * u, cy + 1.1 * u, 3.2 * u, 0.6 * u)
+    case 10: return `M${cx - 1.9 * u} ${cy + 1.3 * u}a${1.9 * u} ${1.9 * u} 0 0 1 ${3.8 * u} 0z`
+    case 11: return box(cx - 1.9 * u, cy + 0.8 * u, 3.8 * u, 1 * u) + box(cx - 1.3 * u, cy - 0.3 * u, 2.6 * u, 1.1 * u) + box(cx - 0.6 * u, cy - 1.8 * u, 1.2 * u, 1.5 * u)
+    default: return ''
+  }
 }
 
 /** The part of the county in view: a square window (x, y, side) inside the field, in cells. */
