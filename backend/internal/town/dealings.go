@@ -408,9 +408,17 @@ func (s *Service) Dealings(ctx context.Context, userID int64) (DealingsView, err
 	now := s.now()
 	for _, n := range p.linked {
 		lo, hi := pairOf(userID, n.UserID)
+		rel := drifted(p.relations[[2]int64{lo, hi}], now)
 		entry := DealingNeighbour{
-			NeighbourView: NeighbourView{ID: n.PublicID, Name: n.Name, Tier: n.Tier, Condition: n.Condition, Relation: relationView(drifted(p.relations[[2]int64{lo, hi}], now))},
-			Short:         shortOf(n.Summary.Stock), Spare: spareOf(n.Summary.Stock),
+			NeighbourView: NeighbourView{ID: n.PublicID, Name: n.Name, Tier: n.Tier, Condition: n.Condition, Relation: relationView(rel),
+				Leaning: leaningView(n.Summary), Severed: severed(rel.Score, p.me.Summary, n.Summary), Hostile: hostile(rel.Score, p.me.Summary, n.Summary)},
+			Short: shortOf(n.Summary.Stock), Spare: spareOf(n.Summary.Stock),
+		}
+		// 断交 (ideology.go): nothing passes between them while it lasts.
+		if entry.Severed {
+			entry.Aid.Why, entry.Gift.Why, entry.Offer.Why = "severed", "severed", "severed"
+			view.Neighbours = append(view.Neighbours, entry)
+			continue
 		}
 		// Grain: the neighbour's need, the fund, and what its granary may still take today.
 		upkeep := s.ladder.UpkeepFor(n.KeptHomes)
@@ -499,6 +507,11 @@ func (s *Service) dealingStart(ctx context.Context, userID int64, to string) (*d
 	n, ok := p.neighbour(to)
 	if !ok {
 		return nil, RegionTown{}, refuse("notNeighbour")
+	}
+	// 断交 (ideology.go): towns that have broken off over the campaign do not deal, by their officials or customers.
+	lo, hi := pairOf(p.me.UserID, n.UserID)
+	if severed(drifted(p.relations[[2]int64{lo, hi}], s.now()).Score, p.me.Summary, n.Summary) {
+		return nil, RegionTown{}, refuse("severed")
 	}
 	return p, n, nil
 }

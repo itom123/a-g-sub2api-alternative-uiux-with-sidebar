@@ -65,7 +65,8 @@ export function lump(d: Drawing, u: number, v: number, x: number, y: number, z: 
     }
 }
 
-export type Arms = "swing" | "up" | "forward" | "carry"
+/** AG: `raise` lifts the right hand only (a raised hand in a crowd), the left at the side. */
+export type Arms = "swing" | "up" | "forward" | "carry" | "raise"
 /** Who a figure is: jacket, headwear, skin, a woman (`long`), and trousers. */
 export interface Who {
   readonly coat: number
@@ -126,15 +127,16 @@ export function person(d: Drawing, u: number, v: number, who: Who, phase = 0, ar
   const hands: Vertex[] = []
   for (const s of [1, -1]) {
     const y = s * armAt
-    const swing = arms === "swing" ? -s * stride * 0.9 : 0
-    if (arms === "up") {
+    const pose: Arms = arms === "raise" ? (s > 0 ? "up" : "swing") : arms
+    const swing = pose === "swing" ? -s * stride * 0.9 : 0
+    if (pose === "up") {
       box(d, u, v, 0.02, y * 0.92, arm, arm, shoulder - 0.08, 0.5, plain(coat))
       box(d, u, v, 0.03, y * 0.85, arm * 0.85, arm * 0.85, shoulder + 0.42, 0.2, plain(skin))
       hands.push([u + 0.03 * C, v + y * 0.85 * C, (shoulder + 0.52) * Z])
-    } else if (arms === "forward" || arms === "carry") {
+    } else if (pose === "forward" || pose === "carry") {
       // The upper arm down to the elbow, the forearm forward (or up to the shoulder, holding a load there).
       box(d, u, v, 0, y, arm, arm, elbow, shoulder - elbow, plain(coat), null)
-      if (arms === "forward") {
+      if (pose === "forward") {
         box(d, u, v, 0.13, y, 0.13, arm * 0.9, elbow - 0.04, arm * 2, plain(coat), null)
         box(d, u, v, 0.29, y, 0.04, arm * 0.85, elbow - 0.05, 0.09, plain(skin))
         hands.push([u + 0.3 * C, v + y * C, (elbow - 0.01) * Z])

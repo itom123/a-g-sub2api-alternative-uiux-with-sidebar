@@ -584,6 +584,8 @@ func (s *Service) Advance(ctx context.Context, userID int64) (bool, error) {
 	if in.Commands, err = engineCommands(queued); err != nil {
 		return false, err
 	}
+	// 事件 between towns: the pull of its linked towns and today's raids, as the region tick left them (ideology.go).
+	in.Influence, in.Raids = ideologyInputs(t.IdeologyInputs, today)
 	out, err := s.engine.Advance(ctx, in)
 	if err != nil {
 		return false, engineFailure{err}

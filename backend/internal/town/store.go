@@ -84,6 +84,8 @@ type TownRow struct {
 	PictureAt     sql.NullTime
 	AdvancedAt    sql.NullTime
 	UpdatedAt     time.Time
+	// IdeologyInputs are what the region hands the town for its next call (ideology.go), or empty.
+	IdeologyInputs json.RawMessage
 }
 
 // Event is one line of a town's journal.
@@ -242,16 +244,17 @@ func (s Store) DaysMany(ctx context.Context, ids []int64) (map[int64][]DayUse, e
 }
 
 const townColumns = `user_id, public_id::text, seed, stem, name, tier, condition, points, growth_minutes, rebuild_minutes, kept_homes, hungry, council_at,
-	repair_minutes, weather_day, disaster_at, official, official_term, pending_goods, summary, save_gz, engine_version, version, caught_up, region_x, region_y, picture_at, advanced_at, updated_at`
+	repair_minutes, weather_day, disaster_at, official, official_term, pending_goods, summary, save_gz, engine_version, version, caught_up, region_x, region_y, picture_at, advanced_at, updated_at, ideology_inputs`
 
 func scanTown(row interface{ Scan(...any) error }) (*TownRow, error) {
 	t := &TownRow{}
 	var goods []byte
-	var summary []byte
+	var summary, ideology []byte
 	if err := row.Scan(&t.UserID, &t.PublicID, &t.Seed, &t.Stem, &t.Name, &t.Tier, &t.Condition, &t.Points, &t.GrowthMinutes, &t.RebuildMinutes, &t.KeptHomes, &t.Hungry, &t.CouncilAt,
-		&t.RepairMinutes, &t.WeatherDay, &t.DisasterAt, &t.Official, &t.OfficialTerm, &goods, &summary, &t.SaveGz, &t.EngineVersion, &t.Version, &t.CaughtUp, &t.RegionX, &t.RegionY, &t.PictureAt, &t.AdvancedAt, &t.UpdatedAt); err != nil {
+		&t.RepairMinutes, &t.WeatherDay, &t.DisasterAt, &t.Official, &t.OfficialTerm, &goods, &summary, &t.SaveGz, &t.EngineVersion, &t.Version, &t.CaughtUp, &t.RegionX, &t.RegionY, &t.PictureAt, &t.AdvancedAt, &t.UpdatedAt, &ideology); err != nil {
 		return nil, err
 	}
+	t.IdeologyInputs = json.RawMessage(ideology)
 	t.PendingGoods = map[string]int{}
 	if len(goods) > 0 {
 		_ = json.Unmarshal(goods, &t.PendingGoods)

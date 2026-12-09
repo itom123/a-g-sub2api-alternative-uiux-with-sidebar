@@ -80,6 +80,10 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err)
+	migration, err = os.ReadFile(filepath.Join("..", "..", "migrations", "907_fork_town_ideology.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(migration))
+	require.NoError(t, err)
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err, "the commands migration can run twice")
 
@@ -269,6 +273,24 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 
 	// The region: every town placed, customer 2 helped by a thriving neighbour.
 	require.NoError(t, svc.RegionTick(ctx))
+	// 事件 (ag-town-21): the campaign rides in the summary, and the region hands each town its linked towns' pull.
+	var ideologyRaw, inputsRaw []byte
+	require.NoError(t, db.QueryRow(`SELECT summary->'ideology', ideology_inputs FROM towns WHERE user_id = 1`).Scan(&ideologyRaw, &inputsRaw))
+	var campaign struct {
+		Campaign *struct {
+			Intensity float64 `json:"intensity"`
+		} `json:"campaign"`
+		Fervour   *float64 `json:"fervour"`
+		Alignment *float64 `json:"alignment"`
+	}
+	require.NoError(t, json.Unmarshal(ideologyRaw, &campaign))
+	require.NotNil(t, campaign.Campaign, "the wave over the town")
+	require.NotNil(t, campaign.Fervour)
+	require.NotNil(t, campaign.Alignment)
+	var handed IdeologyInputs
+	require.NoError(t, json.Unmarshal(inputsRaw, &handed))
+	require.Equal(t, dayNumber(time.Now()), handed.Day)
+	require.NotNil(t, handed.Influence, "its neighbours' pull")
 	region, err := svc.Region(ctx, 1)
 	require.NoError(t, err)
 	require.Len(t, region.Towns, 4)

@@ -248,6 +248,10 @@ func (s *Service) RegionTick(ctx context.Context) error {
 		}
 		return err
 	}
+	// 事件 between towns: each town's pull and today's raids for its next call, and the pairs' ideological day.
+	if err := s.ideologyRegion(ctx, towns, neighbours, relationOf, now); err != nil {
+		return err
+	}
 	for _, t := range towns {
 		if !t.Founded {
 			continue
@@ -258,6 +262,10 @@ func (s *Service) RegionTick(ctx context.Context) error {
 				continue
 			}
 			rel := relationOf(t.UserID, n.UserID)
+			// 断交: towns on opposite sides of a hot campaign, badly strained, do not deal at all (ideology.go).
+			if severed(rel.Score, t.Summary, n.Summary) {
+				continue
+			}
 			if starvingCondition(n.Condition) && helpingCondition(t.Condition) {
 				if s.ladder.UpkeepFor(n.KeptHomes) <= 0 {
 					continue

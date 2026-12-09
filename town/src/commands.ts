@@ -19,6 +19,7 @@ import type { Notice } from "../inkline/src/game/said.ts"
 import { CONDITION_MAX, goodIds, groundIds, kinds, propIds, type GoodId, type KindId } from "../inkline/src/game/content/index.ts"
 import { GRID } from "../inkline/src/game/world/iso.ts"
 import { policies, type PolicyId } from "./policy.ts"
+import type { EventOrder, Response, Stance } from "./events.ts"
 
 export const DOMAINS = ["build", "production", "trade", "repair", "policy", "events"] as const
 export type Domain = (typeof DOMAINS)[number]
@@ -86,11 +87,15 @@ export interface Command {
   readonly handback?: { readonly x: number; readonly y: number }
   /** Mend the home or building on this cell with planks from the stores. */
   readonly repair?: { readonly x: number; readonly y: number }
+  /** 事件 (`events.ts`): an answer to an event that waits, 平反 for the 牛棚, the player's stance (null: the official's). */
+  readonly respond?: { readonly event: string; readonly choice: Response }
+  readonly rehabilitate?: true
+  readonly stance?: Stance | null
 }
 
 export type Reason =
   | "invalid" | "hungry" | "overQuota" | "notEarned" | "noRoom" | "locked" | "rankTooLow" | "hallStays" | "parkFirst"
-  | "rockUnworked" | "notHeld" | "notDamaged" | "policyLocked" | "nothingThere" | `short:${GoodId | "coins"}`
+  | "rockUnworked" | "notHeld" | "notDamaged" | "policyLocked" | "nothingThere" | "campaign" | "answered" | `short:${GoodId | "coins" | "fund"}`
 
 export interface Receipt {
   readonly id: string
@@ -111,12 +116,14 @@ export const domainOf = (e: Edit): Domain | null => EDIT_DOMAIN[e.type] ?? null
  * Whether the official may push an edit: never in a domain the player holds, and never pulling down or
  * pausing (or reopening) what the player built or paused. It may still upgrade a building the player put up.
  */
-export const officialMay = (control: Control) => {
+export const officialMay = (control: Control, stopped: (x: number, y: number) => boolean = () => false) => {
   const marked = new Set(control.marks.map((m) => `${m.x},${m.y}`))
   return (e: Edit): boolean => {
     const d = domainOf(e)
     if (d && control.switches[d] === "manual") return false
     if ((e.type === "remove" || e.type === "pause") && marked.has(`${e.cell.x},${e.cell.y}`)) return false
+    // Nor does it reopen (or pull down) what a campaign stopped (`events.ts`).
+    if ((e.type === "remove" || e.type === "pause") && stopped(e.cell.x, e.cell.y)) return false
     return true
   }
 }
@@ -252,6 +259,8 @@ export interface Limits {
   /** The tier and the official's term now (a policy line is chosen once in each). */
   readonly tier: number
   readonly term: number
+  /** Works a campaign stopped (`events.ts`): they reopen with the campaign, a 工宣队 or 平反, not by an order. */
+  readonly stopped?: (x: number, y: number) => boolean
 }
 
 /** Mends the home or building on a cell with planks from the stores, fullest store first. */
@@ -292,6 +301,8 @@ const mend = (town: Headless, at: { x: number; y: number }): Reason | null => {
  */
 export const applyCommands = (town: Headless, commands: ReadonlyArray<Command>, control: Control, limits: Limits) => {
   const receipts: Array<Receipt> = []
+  /** Orders for 事件, settled with the day's events (`events.ts`), which answer them. */
+  const events: Array<EventOrder> = []
   let marks = [...control.marks]
   let switches = { ...control.switches }
   let policy: PolicyId | undefined = control.policy
@@ -299,9 +310,17 @@ export const applyCommands = (town: Headless, commands: ReadonlyArray<Command>, 
   const seen = new Set<string>()
   const refuse = (id: string, reason: Reason) => receipts.push({ id, applied: false, reason })
   for (const c of commands) {
-    if (receipts.length >= ORDERS_PER_CALL) break
+    if (receipts.length + events.length >= ORDERS_PER_CALL) break
     if (!c || typeof c.id !== "string" || !c.id || c.id.length > 80 || seen.has(c.id)) continue
     seen.add(c.id)
+    if (c.respond !== undefined || c.rehabilitate !== undefined || c.stance !== undefined) {
+      const respond = c.respond as { event?: unknown; choice?: unknown } | undefined
+      if (c.respond !== undefined && !(respond && typeof respond.event === "string" && respond.event.length <= 80 && typeof respond.choice === "string")) { refuse(c.id, "invalid"); continue }
+      if (c.rehabilitate !== undefined && c.rehabilitate !== true) { refuse(c.id, "invalid"); continue }
+      if (c.stance !== undefined && c.stance !== null && typeof c.stance !== "string") { refuse(c.id, "invalid"); continue }
+      events.push({ id: c.id, ...(c.respond !== undefined ? { respond: c.respond } : c.rehabilitate !== undefined ? { rehabilitate: true as const } : { stance: c.stance! }) })
+      continue
+    }
     if (c.switch !== undefined) {
       if (!c.switch || !DOMAINS.includes(c.switch.domain) || (c.switch.mode !== "auto" && c.switch.mode !== "manual")) { refuse(c.id, "invalid"); continue }
       const d = c.switch.domain
@@ -348,6 +367,8 @@ export const applyCommands = (town: Headless, commands: ReadonlyArray<Command>, 
     let e = editOf(c.edit)
     if (!e) { refuse(c.id, "invalid"); continue }
     if (limits.hungry && idleRefuses(e)) { refuse(c.id, "hungry"); continue }
+    // A site a campaign stopped (its master held, its crew at a rally) reopens with the campaign, not by an order.
+    if (e.type === "pause" && !e.on && limits.stopped?.(e.cell.x, e.cell.y)) { refuse(c.id, "campaign"); continue }
     // The town's 编制 and the homes upkeep keeps bind a player as they bind the official.
     if (e.type === "building" && !limits.allows(e.kind)) { refuse(c.id, "overQuota"); continue }
     let partial = false
@@ -382,7 +403,7 @@ export const applyCommands = (town: Headless, commands: ReadonlyArray<Command>, 
     }
   }
   const next: Control = { version: 1, switches, marks: marks.slice(-MARKS_KEPT), ...(policy ? { policy } : {}), ...(policyAt ? { policyAt } : {}), held: { ...control.held } }
-  return { receipts, control: next }
+  return { receipts, control: next, events }
 }
 
 /** Marks for what still stands as the player left it: a building at its cell, a pause still on. */
