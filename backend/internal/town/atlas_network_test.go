@@ -161,5 +161,4 @@ func TestFreightIsPaidFromTheSendersTreasuryAsFarAsItGoes(t *testing.T) {
 	_, _, paid, err = debitSavedCoins(save(0), nil, 30)
 	require.NoError(t, err)
 	require.Zero(t, paid)
-	require.False(t, math.IsNaN(float64(paid)))
 }
