@@ -51,6 +51,8 @@ export interface LandArt {
   readonly seed: number
   /** The fields' grain and the dunes' wind, in radians. */
   readonly grain: number
+  /** Where a real street runs with nothing built on it: a bridge's approach ramps only there. */
+  readonly street?: (x: number, y: number) => boolean
   /** Which way the ground rises at a cell, how far up it is and where its crest is (mountain slopes, knolls). */
   readonly rise?: (x: number, y: number) => { readonly up: readonly [number, number]; readonly t: number; readonly crest: number } | null
   readonly water?: {
@@ -181,7 +183,7 @@ export const DECK = 26
  * on a long span, beside its middle) so the channel stays clear, and an approach ramp on the road cell at each
  * end rising to it. `cells` run along `along` ("x" or "y").
  */
-function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: boolean, approaches: ReadonlyArray<ReadonlyArray<Pt>>) {
+function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: boolean, approaches: ReadonlyArray<ReadonlyArray<Pt>>, bank: (x: number, y: number) => boolean) {
   const deck: Mat = city ? mat.concrete() : { color: palette.stone, pattern: PATTERN.paving }
   const side = mat.plain(mixTone(city ? palette.concreteShade : palette.stoneWorn, 0.9))
   const rail = mat.plain(city ? palette.concrete : palette.stoneWorn)
@@ -199,9 +201,15 @@ function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: bool
   const sorted = [...cells].sort((p, q) => (along === "x" ? p.x - q.x : p.y - q.y))
   const ends = [sorted[0]!, sorted.at(-1)!]
   const at = (c: Pt, toward: number) => (along === "x" ? [c.x + 0.5 + toward * 0.5, c.y + 0.5] : [c.x + 0.5, c.y + 0.5 + toward * 0.5]) as [number, number]
-  // Only at its ends: the whole span between them is clear water for the craft under it.
-  const piers: Array<[number, number]> = [at(ends[0]!, -1), at(ends[1]!, 1)]
-  for (const [px, py] of piers) block(d, px, py, along === "x" ? 0.12 : 0.34, along === "x" ? 0.34 : 0.12, -2.4, DECK - 1.2, pier, null)
+  // Only at its ends, and wholly on the bank: a pier stands just past the water's edge, and only where that end
+  // meets land; the whole span between them is clear water for the craft under it.
+  for (const [end, out] of [[ends[0]!, -1], [ends[1]!, 1]] as const) {
+    const beyond = along === "x" ? { x: end.x + out, y: end.y } : { x: end.x, y: end.y + out }
+    if (!bank(beyond.x, beyond.y)) continue
+    const [ex, ey] = at(end, out)
+    const px = along === "x" ? ex + out * 0.15 : ex, py = along === "x" ? ey : ey + out * 0.15
+    block(d, px, py, along === "x" ? 0.12 : 0.34, along === "x" ? 0.34 : 0.12, -2.4, DECK - 1.2, pier, null)
+  }
   // The approaches: a ramp along the road at each end, as long as the straight road there allows (up to four
   // cells, about a 17% grade), rising from the street to the deck, with low walls.
   for (const ramp of approaches) {
@@ -223,8 +231,11 @@ function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: bool
   }
 }
 
-/** The bridges in the land: runs of bridge cells, each with its axis and the road cells at its ends. */
-export const bridgeSpans = (cells: ReadonlyArray<Pt>, at: (x: number, y: number) => string) => {
+/**
+ * The bridges in the land: runs of bridge cells, each with its axis and its approaches. `street` says where a
+ * real street runs with nothing built on it (an approach is laid only there, so a ramp never covers a home).
+ */
+export const bridgeSpans = (cells: ReadonlyArray<Pt>, at: (x: number, y: number) => string, street: (x: number, y: number) => boolean = (x, y) => at(x, y) === "+" || at(x, y) === "q") => {
   const key = (x: number, y: number) => `${x},${y}`
   const left = new Map(cells.map((c) => [key(c.x, c.y), c]))
   const spans: Array<{ cells: Array<Pt>; along: "x" | "y"; approaches: Array<Array<Pt>> }> = []
@@ -242,7 +253,7 @@ export const bridgeSpans = (cells: ReadonlyArray<Pt>, at: (x: number, y: number)
     // Each end's approach: the straight road out from it along the bridge, up to four cells.
     const out = (from: Pt, sx: number, sy: number) => {
       const ramp: Array<Pt> = []
-      for (let i = 1; i <= 4; i++) { const p = { x: from.x + sx * i, y: from.y + sy * i }; if (!road(at(p.x, p.y)) || left.has(key(p.x, p.y))) break; ramp.push(p) }
+      for (let i = 1; i <= 4; i++) { const p = { x: from.x + sx * i, y: from.y + sy * i }; if (!street(p.x, p.y) || left.has(key(p.x, p.y))) break; ramp.push(p) }
       return ramp
     }
     const approaches = [out(first, -dx, -dy), out(last, dx, dy)].filter((r) => r.length > 0)
@@ -521,7 +532,8 @@ export function landArtAsset(a: LandArt): InkAsset {
       }
     }
   }
-  for (const s of bridgeSpans(bridges, a.at)) span(d, s.cells, s.along, a.water?.kind === "port", s.approaches)
+  const bank = (x: number, y: number) => !WATERS.has(a.at(x, y)) && !SEAS.has(a.at(x, y))
+  for (const s of bridgeSpans(bridges, a.at, a.street)) span(d, s.cells, s.along, a.water?.kind === "port", s.approaches, bank)
   waterWorks(d, a)
   airWorks(d, a)
   return d.asset

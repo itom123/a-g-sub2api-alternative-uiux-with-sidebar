@@ -41690,46 +41690,57 @@ function _Z(e, t, n, r, i) {
 		pattern: B.leaves
 	}, 6);
 }
-function vZ(e, t, n, r, i) {
-	let a = r ? G.concrete() : {
+function vZ(e, t, n, r, i, a) {
+	let o = r ? G.concrete() : {
 		color: z.stone,
 		pattern: B.paving
-	}, o = G.plain(Y(r ? z.concreteShade : z.stoneWorn, .9)), s = G.plain(r ? z.concrete : z.stoneWorn), c = G.plain(Y(z.stoneWorn, .8));
+	}, s = G.plain(Y(r ? z.concreteShade : z.stoneWorn, .9)), c = G.plain(r ? z.concrete : z.stoneWorn), l = G.plain(Y(z.stoneWorn, .8));
 	for (let r of t) {
-		let t = r.x + .5, i = r.y + .5, [c, l] = n === "x" ? [.5, .42] : [.42, .5];
-		q(e, t, i, c, l, 24.6, 1.4, o, a);
-		for (let r of [-1, 1]) q(e, n === "x" ? t : t + r * .4, n === "x" ? i + r * .4 : i, n === "x" ? .5 : .03, n === "x" ? .03 : .5, 26, 2.3, s, null);
+		let t = r.x + .5, i = r.y + .5, [a, l] = n === "x" ? [.5, .42] : [.42, .5];
+		q(e, t, i, a, l, 24.6, 1.4, s, o);
+		for (let r of [-1, 1]) q(e, n === "x" ? t : t + r * .4, n === "x" ? i + r * .4 : i, n === "x" ? .5 : .03, n === "x" ? .03 : .5, 26, 2.3, c, null);
 	}
-	let l = [...t].sort((e, t) => n === "x" ? e.x - t.x : e.y - t.y), u = [l[0], l.at(-1)], d = (e, t) => n === "x" ? [e.x + .5 + t * .5, e.y + .5] : [e.x + .5, e.y + .5 + t * .5], f = [d(u[0], -1), d(u[1], 1)];
-	for (let [t, r] of f) q(e, t, r, n === "x" ? .12 : .34, n === "x" ? .34 : .12, -2.4, 24.8, c, null);
+	let u = [...t].sort((e, t) => n === "x" ? e.x - t.x : e.y - t.y), d = [u[0], u.at(-1)], f = (e, t) => n === "x" ? [e.x + .5 + t * .5, e.y + .5] : [e.x + .5, e.y + .5 + t * .5];
+	for (let [t, r] of [[d[0], -1], [d[1], 1]]) {
+		let i = n === "x" ? {
+			x: t.x + r,
+			y: t.y
+		} : {
+			x: t.x,
+			y: t.y + r
+		};
+		if (!a(i.x, i.y)) continue;
+		let [o, s] = f(t, r);
+		q(e, n === "x" ? o + r * .15 : o, n === "x" ? s : s + r * .15, n === "x" ? .12 : .34, n === "x" ? .34 : .12, -2.4, 24.8, l, null);
+	}
 	for (let t of i) {
 		let r = t.length;
 		t.forEach((t, i) => {
-			let s = 26 * (1 - i / r), c = 26 * (1 - (i + 1) / r), u = .42, d = n === "x" ? t.x < l[0].x : t.y < l[0].y;
+			let a = 26 * (1 - i / r), c = 26 * (1 - (i + 1) / r), l = .42, d = n === "x" ? t.x < u[0].x : t.y < u[0].y;
 			if (n === "x") {
 				let n = d ? t.x + 1 : t.x, r = d ? t.x : t.x + 1, i = t.y + .5;
 				K(e, [
 					[
 						r,
-						i - u,
+						i - l,
 						c + .2
 					],
 					[
 						n,
-						i - u,
-						s
+						i - l,
+						a
 					],
 					[
 						n,
-						i + u,
-						s
+						i + l,
+						a
 					],
 					[
 						r,
-						i + u,
+						i + l,
 						c + .2
 					]
-				], a, [
+				], o, [
 					0,
 					0,
 					1
@@ -41737,25 +41748,25 @@ function vZ(e, t, n, r, i) {
 				for (let t of [-1, 1]) K(e, [
 					[
 						r,
-						i + t * u,
+						i + t * l,
 						0
 					],
 					[
 						n,
-						i + t * u,
+						i + t * l,
 						0
 					],
 					[
 						n,
-						i + t * u,
-						s
+						i + t * l,
+						a
 					],
 					[
 						r,
-						i + t * u,
+						i + t * l,
 						c + .2
 					]
-				], o, [
+				], s, [
 					0,
 					t,
 					0
@@ -41764,52 +41775,52 @@ function vZ(e, t, n, r, i) {
 				let n = d ? t.y + 1 : t.y, r = d ? t.y : t.y + 1, i = t.x + .5;
 				K(e, [
 					[
-						i - u,
+						i - l,
 						r,
 						c + .2
 					],
 					[
-						i - u,
+						i - l,
 						n,
-						s
+						a
 					],
 					[
-						i + u,
+						i + l,
 						n,
-						s
+						a
 					],
 					[
-						i + u,
+						i + l,
 						r,
 						c + .2
 					]
-				], a, [
+				], o, [
 					0,
 					0,
 					1
 				]);
 				for (let t of [-1, 1]) K(e, [
 					[
-						i + t * u,
+						i + t * l,
 						r,
 						0
 					],
 					[
-						i + t * u,
+						i + t * l,
 						n,
 						0
 					],
 					[
-						i + t * u,
+						i + t * l,
 						n,
-						s
+						a
 					],
 					[
-						i + t * u,
+						i + t * l,
 						r,
 						c + .2
 					]
-				], o, [
+				], s, [
 					t,
 					0,
 					0
@@ -41818,32 +41829,32 @@ function vZ(e, t, n, r, i) {
 		});
 	}
 }
-var yZ = (e, t) => {
-	let n = (e, t) => `${e},${t}`, r = new Map(e.map((e) => [n(e.x, e.y), e])), i = [], a = (e) => e === "+" || e === "q" || e === "." || e === "b";
-	for (let o of e) {
-		if (!r.has(n(o.x, o.y))) continue;
-		let e = r.has(n(o.x - 1, o.y)) || r.has(n(o.x + 1, o.y)) || !r.has(n(o.x, o.y - 1)) && !r.has(n(o.x, o.y + 1)) && (a(t(o.x - 1, o.y)) || a(t(o.x + 1, o.y))), s = [], [c, l] = e ? [1, 0] : [0, 1], u = o.x, d = o.y;
-		for (; r.has(n(u - c, d - l));) u -= c, d -= l;
-		for (; r.has(n(u, d));) s.push(r.get(n(u, d))), r.delete(n(u, d)), u += c, d += l;
-		let f = s[0], p = s.at(-1), m = (e, i, o) => {
-			let s = [];
-			for (let c = 1; c <= 4; c++) {
-				let l = {
-					x: e.x + i * c,
-					y: e.y + o * c
+var yZ = (e, t, n = (e, n) => t(e, n) === "+" || t(e, n) === "q") => {
+	let r = (e, t) => `${e},${t}`, i = new Map(e.map((e) => [r(e.x, e.y), e])), a = [], o = (e) => e === "+" || e === "q" || e === "." || e === "b";
+	for (let s of e) {
+		if (!i.has(r(s.x, s.y))) continue;
+		let e = i.has(r(s.x - 1, s.y)) || i.has(r(s.x + 1, s.y)) || !i.has(r(s.x, s.y - 1)) && !i.has(r(s.x, s.y + 1)) && (o(t(s.x - 1, s.y)) || o(t(s.x + 1, s.y))), c = [], [l, u] = e ? [1, 0] : [0, 1], d = s.x, f = s.y;
+		for (; i.has(r(d - l, f - u));) d -= l, f -= u;
+		for (; i.has(r(d, f));) c.push(i.get(r(d, f))), i.delete(r(d, f)), d += l, f += u;
+		let p = c[0], m = c.at(-1), h = (e, t, a) => {
+			let o = [];
+			for (let s = 1; s <= 4; s++) {
+				let c = {
+					x: e.x + t * s,
+					y: e.y + a * s
 				};
-				if (!a(t(l.x, l.y)) || r.has(n(l.x, l.y))) break;
-				s.push(l);
+				if (!n(c.x, c.y) || i.has(r(c.x, c.y))) break;
+				o.push(c);
 			}
-			return s;
-		}, h = [m(f, -c, -l), m(p, c, l)].filter((e) => e.length > 0);
-		i.push({
-			cells: s,
+			return o;
+		}, g = [h(p, -l, -u), h(m, l, u)].filter((e) => e.length > 0);
+		a.push({
+			cells: c,
 			along: e ? "x" : "y",
-			approaches: h
+			approaches: g
 		});
 	}
-	return i;
+	return a;
 };
 function bZ(e, t, n, r, i) {
 	let a = {
@@ -42199,7 +42210,8 @@ function EZ(e) {
 			]) (e.at(i + n, p + r) === "~" || e.at(i + n, p + r) === "c") && bZ(t, i, p, n, r);
 		}
 	}
-	for (let n of yZ(f, e.at)) vZ(t, n.cells, n.along, e.water?.kind === "port", n.approaches);
+	let p = (t, n) => !uZ.has(e.at(t, n)) && !dZ.has(e.at(t, n));
+	for (let n of yZ(f, e.at, e.street)) vZ(t, n.cells, n.along, e.water?.kind === "port", n.approaches, p);
 	return wZ(t, e), TZ(t, e), t.asset;
 }
 // src/manoeuvre.ts
@@ -44307,6 +44319,7 @@ var yQ = 6e5, bQ = (e, t) => {
 			seed: r,
 			grain: c.grain,
 			rise: (e, t) => YZ(c, e, t),
+			street: (e, t) => l.road(e, t) && !(e >= 0 && t >= 0 && e < 64 && t < 64 && l.built(e, t) && !l.road(e, t)),
 			water: u ? {
 				kind: u.kind,
 				on: u.on,
@@ -44331,7 +44344,7 @@ var yQ = 6e5, bQ = (e, t) => {
 		y: o
 	});
 	let o = /* @__PURE__ */ new Map();
-	for (let t of yZ(a, e.layout.at)) {
+	for (let t of yZ(a, e.layout.at, e.art.street)) {
 		for (let e of t.cells) o.set(`${e.x},${e.y}`, () => 26);
 		let e = t.cells[0];
 		for (let n of t.approaches) n.forEach((r, i) => {

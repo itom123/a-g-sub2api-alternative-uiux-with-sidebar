@@ -550,6 +550,8 @@ const layoutOf = (file: SaveFile): ViewLayout => {
     art: {
       at: layout.at, core: layout.core, built: layout.built, extent: layout.extent, seed, grain: features.grain,
       rise: (x, y) => riseAt(features, x, y),
+      // A street the town's network reaches, with nothing built on it: where a bridge may ramp.
+      street: (x, y) => layout.road(x, y) && !(x >= 0 && y >= 0 && x < GRID && y < GRID && layout.built(x, y) && !layout.road(x, y)),
       water: water ? { kind: water.kind, on: water.on, quay: water.quay, ...(water.breakwater ? { breakwater: water.breakwater } : {}) } : null,
       air: air ? { kind: air.kind, from: air.from, to: air.to, width: air.width, apron: air.apron, aircraft: air.aircraft } : null
     }
@@ -567,7 +569,7 @@ const setBridges = (view: ViewLayout) => {
   const cells: Array<{ x: number; y: number }> = []
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (view.layout.at(x, y) === "=") cells.push({ x, y })
   const decks = new Map<string, (fx: number, fy: number) => number>()
-  for (const s of bridgeSpans(cells, view.layout.at)) {
+  for (const s of bridgeSpans(cells, view.layout.at, view.art.street)) {
     for (const c of s.cells) decks.set(`${c.x},${c.y}`, () => DECK)
     const first = s.cells[0]!
     for (const ramp of s.approaches) ramp.forEach((p, i) => {
