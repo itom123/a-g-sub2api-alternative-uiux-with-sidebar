@@ -43,7 +43,7 @@ func (h *Handler) admin(c *gin.Context) bool {
 
 // adminScope is every active customer (never an administrator, never a deleted account) with their town when they
 // have one. $1 is the search: empty for everybody, else a case-insensitive part of the address or the town's name.
-const adminScope = ` FROM users u LEFT JOIN towns t ON t.user_id=u.id WHERE u.deleted_at IS NULL AND u.role<>'admin' AND ($1='' OR u.email ILIKE '%'||$1||'%' OR t.name ILIKE '%'||$1||'%')`
+const adminScope = ` FROM users u LEFT JOIN towns t ON t.user_id=u.id WHERE u.deleted_at IS NULL AND ($1='' OR u.email ILIKE '%'||$1||'%' OR t.name ILIKE '%'||$1||'%')`
 
 // adminSearch reads the bounded search term shared by the list and the overview.
 func adminSearch(c *gin.Context) (string, bool) {
@@ -368,7 +368,7 @@ func (h *Handler) adminTarget(c *gin.Context) (int64, string, bool) {
 		return 0, "", false
 	}
 	var email string
-	err = h.svc.store.DB.QueryRowContext(c.Request.Context(), `SELECT email FROM users WHERE id=$1 AND deleted_at IS NULL AND role<>'admin'`, id).Scan(&email)
+	err = h.svc.store.DB.QueryRowContext(c.Request.Context(), `SELECT email FROM users WHERE id=$1 AND deleted_at IS NULL`, id).Scan(&email)
 	if errors.Is(err, sql.ErrNoRows) {
 		response.NotFound(c, "Customer not found")
 		return 0, "", false

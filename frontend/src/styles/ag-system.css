@@ -2245,7 +2245,10 @@ html.dark {
 :root body .ag-town-inspector-keep [data-tone='crit'] dd:not(#ag) { color: var(--ag-crit) !important; }
 /* Goods and counts in a running line: a name, then its figure in bold. */
 :root body .ag-town-goods:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
-:root body .ag-town-goods > span:not(#ag) { display: inline-flex; align-items: baseline; gap: var(--ag-g-4); white-space: nowrap; }
+/* A long English name ("Farming, forestry, herding and fishing") wraps inside its card rather than widening it: on a
+   390 px phone one unbreakable entry widened the ledger's track, and the card's own overflow clipped its header,
+   meters and labels (Town release review, 9 December 2026). */
+:root body .ag-town-goods > span:not(#ag) { display: inline-flex; align-items: baseline; gap: var(--ag-g-4); max-width: 100%; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 :root body .ag-town-goods b:not(#ag) { font-variant-numeric: tabular-nums; }
 :root body .ag-town-goods > [data-tone='warn'] b:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .ag-town-goods i:not(#ag) { display: inline-block; width: 0.6em; height: 0.6em; align-self: center; }
@@ -2255,8 +2258,10 @@ html.dark {
 
 /* 全镇台账: figures in two columns over the sector bar, then the supplies, the stores and the planned works. */
 :root body .ag-town-ledger:not(#ag), :root body .ag-town-dealings:not(#ag) { display: grid; gap: var(--ag-g-12); align-content: start; min-width: 0; }
-:root body .ag-town-ledger-grid:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--ag-g-12) var(--ag-g-24); margin: 0; }
-:root body .ag-town-ledger-grid > div:not(#ag) { display: grid; gap: var(--ag-g-4); align-content: start; }
+/* Nothing inside the ledger may widen its single track past the card. */
+:root body .ag-town-ledger > *:not(#ag), :root body .ag-town-ledger-block > *:not(#ag) { min-width: 0; }
+:root body .ag-town-ledger-grid:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: var(--ag-g-12) var(--ag-g-24); margin: 0; }
+:root body .ag-town-ledger-grid > div:not(#ag) { display: grid; gap: var(--ag-g-4); align-content: start; min-width: 0; }
 :root body .ag-town-ledger-grid dd:not(#ag) { margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); font-variant-numeric: tabular-nums; }
 :root body .ag-town-ledger-block:not(#ag) { display: grid; gap: var(--ag-g-7); }
 :root body .ag-town-ledger-block > p:not(#ag) { margin: 0; }

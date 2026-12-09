@@ -139,7 +139,9 @@ func TestRefusedDealingsSayWhyAndWhen(t *testing.T) {
 	}
 }
 
-func TestDealingsAreForCustomersOnly(t *testing.T) {
+// Administrators play their own towns since 8 December 2026: a town that is off refuses them as it
+// refuses any customer.
+func TestDealingsNeedTheTownOnForEveryone(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	svc := &Service{cfg: Config{Enabled: false}}
 	for _, admin := range []bool{true, false} {
@@ -151,11 +153,7 @@ func TestDealingsAreForCustomersOnly(t *testing.T) {
 			req := httptest.NewRequest("POST", path, strings.NewReader(`{"to":"x","good":"planks","amount":1,"give":{"good":"planks","amount":1},"want":{"good":"fish","amount":1}}`))
 			req.Header.Set("Idempotency-Key", "unit-test-request-0001")
 			r.ServeHTTP(w, req)
-			if admin {
-				require.Equal(t, http.StatusForbidden, w.Code, "administrators oversee towns; they do not deal for them (%s)", path)
-			} else {
-				require.Equal(t, http.StatusConflict, w.Code, "a town that is off deals with nobody (%s)", path)
-			}
+			require.Equal(t, http.StatusConflict, w.Code, "a town that is off deals with nobody, administrator or not (%s, admin %v)", path, admin)
 		}
 	}
 }

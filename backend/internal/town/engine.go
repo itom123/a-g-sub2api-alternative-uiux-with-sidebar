@@ -79,6 +79,49 @@ type Summary struct {
 	Wish     *string `json:"wish"`
 	// Damaged are homes and buildings worn below the mending line, for the official to repair.
 	Damaged int `json:"damaged"`
+	// Quota is the town's 编制 from engine ag-town-17 on: used and cap for every facility kind, each
+	// sector and each rating. The engine keeps every cap; absent in older summaries.
+	Quota *QuotaView `json:"quota,omitempty"`
+}
+
+// QuotaView is the town's 编制 as the engine reports it (`town/src/quota.ts`, version 1).
+type QuotaView struct {
+	Version int             `json:"version"`
+	Kinds   []QuotaKind     `json:"kinds"`
+	Sectors []QuotaSector   `json:"sectors"`
+	Ratings QuotaRatingView `json:"ratings"`
+}
+
+// QuotaKind is one facility kind: its sector (1 农林牧渔, 2 工矿制造, 3 供销与公共服务), how many stand or
+// rise, and its cap.
+type QuotaKind struct {
+	Kind   string `json:"kind"`
+	Sector int    `json:"sector"`
+	Used   int    `json:"used"`
+	Cap    int    `json:"cap"`
+}
+
+// QuotaSector is a sector's total, a shared cap (healer and hospital, mine and smithy) counted once.
+type QuotaSector struct {
+	Sector int `json:"sector"`
+	Used   int `json:"used"`
+	Cap    int `json:"cap"`
+}
+
+// QuotaRatingView is what each rating allows: heavy works (工业), drainage pumps (电力), extra farms (水利).
+type QuotaRatingView struct {
+	Industry struct {
+		Level    int `json:"level"`
+		Heavy    int `json:"heavy"`
+		HeavyCap int `json:"heavyCap"`
+	} `json:"industry"`
+	Power struct {
+		Level int `json:"level"`
+	} `json:"power"`
+	Waterworks struct {
+		Level int `json:"level"`
+		Farms int `json:"farms"`
+	} `json:"waterworks"`
 }
 
 // OperationState is the saved real-time production cursor, separate from earned construction.

@@ -6,6 +6,17 @@
 import { apiClient } from './client'
 
 /** A label in both languages the site speaks, as the town engine names it. */
+/**
+ * The town's 编制 (engine ag-town-17 on): used and cap for every facility kind, each sector (1 农林牧渔, 2 工矿制造,
+ * 3 供销与公共服务, a shared cap counted once) and what each rating allows. The engine keeps every cap.
+ */
+export interface TownQuota {
+  version: number
+  kinds: Array<{ kind: string; sector: 1 | 2 | 3; used: number; cap: number }>
+  sectors: Array<{ sector: 1 | 2 | 3; used: number; cap: number }>
+  ratings: { industry: { level: number; heavy: number; heavyCap: number }; power: { level: number }; waterworks: { level: number; farms: number } }
+}
+
 export interface TownWords { zh: string; en: string }
 
 export interface TownTier {
@@ -78,7 +89,7 @@ export interface TownProsperity {
 }
 export interface Town {
   prosperity?: TownProsperity
-  growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number; commitment?: number; upgradesPending?: boolean }
+  growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number; commitment?: number; upgradesPending?: boolean; quota?: TownQuota }
   enabled: boolean
   /** The town has been founded and has a save to show. */
   ready: boolean

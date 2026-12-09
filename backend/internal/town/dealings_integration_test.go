@@ -290,9 +290,10 @@ CREATE TABLE usage_logs (id BIGSERIAL PRIMARY KEY, user_id BIGINT NOT NULL, crea
 	}
 	require.True(t, kinds["aidSent"] && kinds["tradeSent"] && kinds["barter"], "the region hears of the dealings: %v", kinds)
 
-	// Administrators oversee towns; they never deal for one.
+	// Administrators play too (since 8 December 2026); one without a town yet is refused as any account
+	// without a town is, and nothing moves.
 	code, _, _ = call(15, "POST", "/town/dealings/gift", `{"to": "`+public[13]+`", "good": "planks", "amount": 1}`)
-	require.Equal(t, http.StatusForbidden, code)
+	require.Equal(t, http.StatusConflict, code)
 	// Nothing touched anyone's points or balance.
 	var points float64
 	require.NoError(t, db.QueryRow(`SELECT COALESCE(SUM(points), 0) FROM towns`).Scan(&points))

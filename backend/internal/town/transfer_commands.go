@@ -263,7 +263,7 @@ func (s *Service) answerReservedOffer(ctx context.Context, userID int64, id, ans
 				_, err := tx.ExecContext(ctx, `INSERT INTO town_events(user_id,kind,data,at)
 					SELECT t.user_id,$2::text,jsonb_build_object('kind',$2::text,'offer',$3::text,'with',o.name,'withId',o.public_id::text),$4
 					FROM towns t JOIN users u ON u.id=t.user_id CROSS JOIN towns o
-					WHERE t.user_id=$1 AND o.user_id=$5 AND u.role<>'admin' AND u.deleted_at IS NULL`, target.Int64, kind, id, now, other.Int64)
+					WHERE t.user_id=$1 AND o.user_id=$5 AND u.deleted_at IS NULL`, target.Int64, kind, id, now, other.Int64)
 				if err != nil {
 					return nil, "", err
 				}

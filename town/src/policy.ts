@@ -80,11 +80,67 @@ export function policyOf(seed: number): Policy & { readonly temperament: Tempera
 }
 
 /**
- * How many of its plan a town has built, and how big, for its earned development (the viewer's
- * `townHints.development`, log₂ of points over 1,500) and industry: one work in a hamlet, more and
- * larger as use earns them.
+ * The rating a work stands on, so the plan keeps to the town's 编制 (`quota.ts`): heavy works need
+ * 工业 levels, the power station 电力, reservoirs, canals, terraces and fish ponds 水利, and farms and
+ * services the development the customer's use has earned. One level, one work.
  */
-export function plannedWorks(policy: Policy, development: number, industry: number): ReadonlyArray<{ readonly kind: LandmarkKind; readonly grand: boolean }> {
-  const count = Math.min(policy.plan.length, 1 + Math.max(0, Math.floor(development)) + Math.min(2, Math.floor(industry / 3)))
-  return policy.plan.slice(0, count).map((kind, i) => ({ kind, grand: development >= 3 && i < count - 1 }))
+export type Slot = "industry" | "power" | "waterworks" | "farming" | "services"
+export const SLOT: Readonly<Record<LandmarkKind, Slot>> = {
+  openPitMine: "industry", coalMine: "industry", oilField: "industry", steelWorks: "industry", chemicalWorks: "industry",
+  cementWorks: "industry", textileMill: "industry", furnaces: "industry", tractorStation: "industry",
+  powerStation: "power",
+  reservoir: "waterworks", aqueduct: "waterworks", terraces: "waterworks", fishPonds: "waterworks",
+  orchard: "farming", forestFarm: "farming", teaGarden: "farming",
+  railwayStation: "services", departmentStore: "services", exhibitionHall: "services", stadium: "services", cinema: "services", school: "services", canteen: "services"
+}
+
+/** What a town has earned and built: development (log₂ of points over 1,500) and its three ratings. */
+export interface WorkRatings {
+  readonly development: number
+  readonly waterworks: number
+  readonly power: number
+  readonly industry: number
+}
+
+export interface PlanEntry {
+  readonly kind: LandmarkKind
+  /** Within its ratings and the town's count of works: built. Otherwise waiting for `needs`. */
+  readonly built: boolean
+  readonly grand: boolean
+  /** The rating and level that would let it go up (absent for one waiting only on the count). */
+  readonly needs?: { readonly slot: Slot; readonly level: number }
+}
+
+const level = (n: number) => Math.max(0, Number.isFinite(n) ? Math.floor(n) : 0)
+
+/**
+ * The town's plan against its ratings, in the line's own order: each work goes up when its rating
+ * has a level free and the town's count of works (one in a hamlet, more as use earns them) allows;
+ * the rest wait, saying what they need. A hamlet at 工业 0 级 plans no oil field.
+ */
+export function planOf(policy: Policy, r: WorkRatings): ReadonlyArray<PlanEntry> {
+  const development = level(r.development)
+  const count = Math.min(policy.plan.length, 1 + development + Math.min(2, Math.floor(level(r.industry) / 3)))
+  const room: Record<Slot, number> = {
+    industry: level(r.industry), power: level(r.power), waterworks: level(r.waterworks), farming: 1 + development, services: 1 + development
+  }
+  const used: Record<Slot, number> = { industry: 0, power: 0, waterworks: 0, farming: 0, services: 0 }
+  let built = 0
+  const entries: Array<PlanEntry> = []
+  for (const kind of policy.plan) {
+    const slot = SLOT[kind]
+    if (used[slot] < room[slot] && built < count) {
+      used[slot]++
+      entries.push({ kind, built: true, grand: false })
+      built++
+    } else entries.push({ kind, built: false, grand: false, ...(used[slot] >= room[slot] ? { needs: { slot, level: used[slot] + 1 + (slot === "farming" || slot === "services" ? -1 : 0) } } : {}) })
+  }
+  // Grand: all but the last work built, once the town is well developed.
+  let seen = 0
+  return entries.map((e) => (e.built ? { ...e, grand: development >= 3 && seen++ < built - 1 } : e))
+}
+
+/** The works a town has built, and how big: what the viewer draws (`planOf`'s built entries). */
+export function plannedWorks(policy: Policy, r: WorkRatings): ReadonlyArray<{ readonly kind: LandmarkKind; readonly grand: boolean }> {
+  return planOf(policy, r).filter((e) => e.built).map(({ kind, grand }) => ({ kind, grand }))
 }

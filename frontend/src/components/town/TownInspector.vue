@@ -19,6 +19,10 @@
 
     <template v-if="building">
       <dl class="ag-town-inspector-rows">
+        <div v-if="quota" data-row="quota" :data-tone="quota.used > quota.cap ? 'warn' : undefined">
+          <dt>{{ t('town.inspect.quota') }}</dt>
+          <dd>{{ t('town.inspect.quotaValue', { used: quota.used, cap: quota.cap }) }}</dd>
+        </div>
         <div v-if="building.environment" data-row="mine-water">
           <dt>{{ t('town.inspect.environment.water') }}</dt>
           <dd>
@@ -118,6 +122,8 @@ const props = defineProps<{
   /** The town's seat by its tier (队部, 大队部, 镇委, 市委): what its hall is called. */
   seat: string
   locale: 'zh' | 'en'
+  /** The picked building's kind in the town's 编制: how many stand and the cap the engine keeps. */
+  quota?: { used: number; cap: number } | null
 }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()

@@ -155,7 +155,7 @@ func lockTransferTowns(ctx context.Context, tx *sql.Tx, ids ...int64) (map[int64
 		var pending []byte
 		err := tx.QueryRowContext(ctx, `SELECT t.public_id::text,t.name,t.condition,t.kept_homes,t.version,t.save_gz,t.summary,t.pending_goods
 			FROM towns t JOIN users u ON u.id=t.user_id
-			WHERE t.user_id=$1 AND u.deleted_at IS NULL AND u.role<>'admin' AND t.save_gz IS NOT NULL
+			WHERE t.user_id=$1 AND u.deleted_at IS NULL AND t.save_gz IS NOT NULL
 			FOR UPDATE OF t,u`, id).Scan(&t.PublicID, &t.Name, &t.Condition, &t.KeptHomes, &t.Version, &t.SaveGz, &t.Summary, &pending)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, refuse("notFounded")

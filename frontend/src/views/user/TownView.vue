@@ -39,8 +39,10 @@
           <section class="card ag-town-stage-card" data-testid="town-stage">
             <TownViewer v-if="save" ref="viewer" :save="save" :locale="locale" :weather="town.weather?.today ?? null" :label="t('town.page.viewerLabel', { name: town.name })" @ready="onViewerReady" @error="viewerReady = false" @inspect="inspection = $event" />
             <!-- What the visitor tapped: a building or home read for people (owner, 7 December). Read only. -->
-            <TownInspector v-if="inspection" :inspection="inspection" :seat="t(`town.seats.${Math.max(0, Math.min(3, tierIndex))}`)" :locale="locale" @close="closeInspector" />
-            <div v-else class="ag-town-stage" data-state="founding">
+            <TownInspector v-if="inspection" :inspection="inspection" :seat="t(`town.seats.${Math.max(0, Math.min(3, tierIndex))}`)" :locale="locale" :quota="inspectedQuota" @close="closeInspector" />
+            <!-- Only while there is no town to draw yet: a `v-else` here bound to the inspector and kept this placeholder
+                 beside the live viewer whenever nothing was picked. -->
+            <div v-if="!save" class="ag-town-stage" data-state="founding">
               <EmptyState shape="plot" :title="town.ready ? t('town.page.drawing') : t('town.page.founding')" />
             </div>
             <footer class="ag-town-stage-foot">
@@ -77,7 +79,14 @@
               <div v-if="town.growth" class="ag-town-build-ledger" data-testid="town-build-ledger">
                 <p>{{ t('town.renewal.homes', { built: town.growth.builtHomes, earned: town.growth.earnedHomes }) }}</p>
                 <p v-if="town.growth.pendingHomes > 0">{{ t('town.renewal.pending', { count: town.growth.pendingHomes }) }}</p>
-                <p>{{ t('town.renewal.infrastructure', { water: town.growth.waterworks, power: town.growth.power, industry: town.growth.industry }) }}</p>
+                <template v-if="town.growth.quota">
+                  <!-- 编制 (owner, 8 December): every limit shown is one the engine keeps. -->
+                  <p data-testid="town-quota-industry">{{ t('town.renewal.quotaIndustry', { level: town.growth.quota.ratings.industry.level, heavy: town.growth.quota.ratings.industry.heavy, cap: town.growth.quota.ratings.industry.heavyCap }) }}</p>
+                  <p>{{ t('town.renewal.quotaRatings', { power: town.growth.quota.ratings.power.level, water: town.growth.quota.ratings.waterworks.level, farms: town.growth.quota.ratings.waterworks.farms }) }}</p>
+                  <p data-testid="town-quota-sectors">{{ t('town.renewal.quotaSectors', quotaSectors) }}</p>
+                  <p class="ag-town-note">{{ t('town.renewal.quotaNote') }}</p>
+                </template>
+                <p v-else>{{ t('town.renewal.infrastructure', { water: town.growth.waterworks, power: town.growth.power, industry: town.growth.industry }) }}</p>
                 <p v-if="town.growth.upgradesPending">{{ t('town.prosperity.upgrading') }}</p>
               </div>
               <TownProsperity v-if="town.prosperity" :value="town.prosperity" :locale="locale" />
@@ -208,6 +217,19 @@ const viewerReady = ref(false)
 const exporting = ref(false)
 const inspection = ref<TownInspection | null>(null)
 const ledger = ref<TownLedgerFigures | null>(null)
+/** The 编制's three sectors as "used/cap", for the growth card. */
+const quotaSectors = computed(() => {
+  const s = town.value?.growth?.quota?.sectors ?? []
+  const of = (n: 1 | 2 | 3) => { const x = s.find((v) => v.sector === n); return x ? `${x.used}/${x.cap}` : '–' }
+  return { s1: of(1), s2: of(2), s3: of(3) }
+})
+/** The picked building's kind in the 编制 (not the hall, which stands outside it). */
+const inspectedQuota = computed(() => {
+  const i = inspection.value as { type?: string; kind?: string; hall?: boolean } | null
+  if (!i || i.type !== 'building' || i.hall || !i.kind) return null
+  const k = town.value?.growth?.quota?.kinds.find((v) => v.kind === i.kind)
+  return k ? { used: k.used, cap: k.cap } : null
+})
 const policyLine = ref<TownPolicyLine | null>(null)
 const dealingsPanel = ref<InstanceType<typeof TownDealings> | null>(null)
 /** The viewer reads the last server save; refreshing a figure never treats local animation as stock. */
