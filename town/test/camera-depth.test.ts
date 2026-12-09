@@ -19,3 +19,18 @@ test("the camera keeps all the ground a view shows between its planes at any zoo
     assert.ok(Math.abs(threshold * (far - NEAR) - 0.00012 * (FAR - NEAR)) < 1e-9, "the outline step in world units")
   }
 })
+
+test("the land runs on past anything a view can show, in rings of coarser blocks, every cell drawn once", async () => {
+  const { landArtAsset } = await import("../inkline/src/render/pixi3d/assets/terrain.ts")
+  const art = { at: () => ".", core: () => false, built: () => false, extent: { x0: -48, y0: -48, x1: 112, y1: 112 }, seed: 1, grain: 0 }
+  const ground = landArtAsset(art).faces.filter((f) => f.points.length === 4 && f.points.every((p) => p[2] < -0.15 && p[2] === f.points[0]![2]))
+  const span = (f: (typeof ground)[number], k: 0 | 1) => [Math.min(...f.points.map((p) => p[k])), Math.max(...f.points.map((p) => p[k]))] as const
+  const x0 = Math.min(...ground.map((f) => span(f, 0)[0])), x1 = Math.max(...ground.map((f) => span(f, 0)[1]))
+  const y0 = Math.min(...ground.map((f) => span(f, 1)[0])), y1 = Math.max(...ground.map((f) => span(f, 1)[1]))
+  // A whole 终极城景 on a phone at the host's least zoom (0.012) and the lowest tilt (15°) sees about 3,200 cells ahead.
+  assert.ok(x0 < -4000 && x1 > 4000 && y0 < -4000 && y1 > 4000, `${x0} ${x1} ${y0} ${y1}`)
+  // No gap and no overlap between the detail and the rings: the quads' areas add up to the box they fill.
+  const area = ground.reduce((n, f) => { const [a0, a1] = span(f, 0), [b0, b1] = span(f, 1); return n + (a1 - a0) * (b1 - b0) }, 0)
+  assert.ok(Math.abs(area - (x1 - x0) * (y1 - y0)) < 1e-6 * area, `${area} against ${(x1 - x0) * (y1 - y0)}`)
+  assert.ok(ground.length < 20_000, `${ground.length} ground quads`)
+})

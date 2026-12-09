@@ -423,15 +423,32 @@ export function landArtAsset(a: LandArt): InkAsset {
     }
   }
   // Past the detail, the land runs on in coarse blocks of 16 cells (water, sea or ground by the plan's
-  // features), so no zoom finds an edge where the drawing stops.
-  const B = 16, far = 24
-  for (let by = Math.floor((y0 - far * B) / B) * B; by < y1 + far * B; by += B) {
-    for (let bx = Math.floor((x0 - far * B) / B) * B; bx < x1 + far * B; bx += B) {
-      if (bx + B > x0 && bx < x1 && by + B > y0 && by < y1) continue
-      const c = a.at(bx + B / 2, by + B / 2)
-      const m = SEAS.has(c) ? L.sea : WATERS.has(c) ? L.water : c === "r" ? L.rock : c === "d" ? L.sand : c === "f" ? L.wood : L.land
-      quad(d, bx, by, bx + B, by + B, m, SEAS.has(c) ? -0.3 : WATERS.has(c) ? -0.22 : -0.3)
+  // features), so no zoom finds an edge where the drawing stops. AG change (9 December 2026): the camera's planes now
+  // follow the zoom (`camera-depth.ts`), so a whole city on a phone at the least zoom and the lowest tilt sees far past
+  // those; beyond them the land runs on in rings of 64-cell and then 256-cell blocks (ground, water or sea, no woods),
+  // each ring's box aligned to the next ring's block, out past anything a view can show.
+  const rings: ReadonlyArray<{ readonly size: number; readonly reach: number; readonly woods: boolean }> = [
+    { size: 16, reach: 384, woods: true },
+    { size: 64, reach: 1536, woods: false },
+    { size: 256, reach: 6144, woods: false }
+  ]
+  let inner = { x0, y0, x1, y1 }
+  for (const [i, r] of rings.entries()) {
+    const align = rings[i + 1]?.size ?? r.size
+    const box = {
+      x0: Math.floor((inner.x0 - r.reach) / align) * align, y0: Math.floor((inner.y0 - r.reach) / align) * align,
+      x1: Math.ceil((inner.x1 + r.reach) / align) * align, y1: Math.ceil((inner.y1 + r.reach) / align) * align
     }
+    const B = r.size
+    for (let by = box.y0; by < box.y1; by += B) {
+      for (let bx = box.x0; bx < box.x1; bx += B) {
+        if (bx + B > inner.x0 && bx < inner.x1 && by + B > inner.y0 && by < inner.y1) continue
+        const c = a.at(bx + B / 2, by + B / 2)
+        const m = SEAS.has(c) ? L.sea : WATERS.has(c) ? L.water : c === "r" ? L.rock : c === "d" ? L.sand : c === "f" && r.woods ? L.wood : L.land
+        quad(d, bx, by, bx + B, by + B, m, SEAS.has(c) ? -0.3 : WATERS.has(c) ? -0.22 : -0.3)
+      }
+    }
+    inner = box
   }
   const hachure = mix(L.rock.color, palette.ink, 0.38), ripple = mixTone(L.sand.color, 0.84), furrow = mixTone(L.crop[0]!.color, 0.86)
   const rocky = (c: string) => c === "r"
