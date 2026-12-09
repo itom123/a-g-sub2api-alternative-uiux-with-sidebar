@@ -166,3 +166,57 @@ for (const theme of ['light', 'dark'] as const) {
     await audit(page, test.info(), `town-county-campaign-${theme}`)
   })
 }
+
+/**
+ * Every feature at once, as a heavy customer's town has them (stages 18–21): a 巨构都市 with districts, its quota, its
+ * land and a shipment under way, the player holding events in a hot campaign, and the county map in conflict.
+ */
+const everything = () => {
+  const t = town()
+  t.tier = { index: 9, from: 400000, settlement: { zh: '巨构都市', en: 'Megastructure city' }, official: { zh: '市长', en: 'Mayor' }, seat: { zh: '市委', en: 'City committee' }, suffix: '市', hall: 2, rank: 3, homes: [320, 320], minutes: [407.5, 407.5] }
+  t.next = { index: 10, from: 650000, settlement: { zh: '穹顶城', en: 'Arcology' }, official: { zh: '市长', en: 'Mayor' }, seat: { zh: '市委', en: 'City committee' }, suffix: '市', hall: 2, rank: 3, homes: [320, 320], minutes: [407.5, 407.5] }
+  t.points = 420000
+  t.progress = 0.08
+  t.growth = { rule: 'ag-town-18', builtHomes: 320, earnedHomes: 320, pendingHomes: 0, waterworks: 9, power: 8, industry: 6, protection: 0.7, earnedHouseholds: 15000,
+    metro: { version: 1, households: 14800, core: 320, districts: 14480, kept: 14800, earnedCore: 320, list: Array.from({ length: 24 }, (_, i) => ({ kind: i % 6 === 5 ? 'works' : 'megablock', households: 600, storeys: 90 + i, ring: 1 + Math.floor(i / 8), slot: i % 8 })) },
+    quota: { version: 1, kinds: [{ kind: 'market', sector: 3, used: 6, cap: 6 }], sectors: [{ sector: 1, used: 40, cap: 49 }, { sector: 2, used: 20, cap: 24 }, { sector: 3, used: 30, cap: 33 }],
+      ratings: { industry: { level: 6, heavy: 3, heavyCap: 4 }, power: { level: 8 }, waterworks: { level: 9, farms: 12 } } } }
+  t.land = { kind: 'riverPlain', fertility: 1.6, water: 1.5, timber: 0.9, stone: 0.7, fish: 1.2, harshness: 0.19, river: true, coast: false, lake: true, drawn: false,
+    livelihood: { homes: 300, fed: 0.82, provided: 0.55, sick: 0.06 },
+    plan: { kind: 'riverPlain', blocked: 0.2, cells: { land: 2206, river: 228, lake: 145, field: 743 }, river: { width: 5, navigable: true }, coast: false, bridges: 2, water: { kind: 'wharf', on: 'river', berths: 2, quay: 6, outer: false, narrowest: 3, vessel: 6 }, air: { kind: 'airfield', length: 40, outer: false } } }
+  return t
+}
+for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const theme of ['light', 'dark'] as const) {
+  test(`${width}px ${theme}: the whole town page with every feature at once reads cleanly`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await prepare(page, theme, true, 'user', 'zh')
+    const scene = everything()
+    await page.route('**/town-viewer/viewer.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_VIEWER }))
+    await page.route('**/api/v1/town**', async (route) => {
+      const at = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, '')
+      if (at === '/town/state') return route.fulfill(ok(fixture('state-ready')))
+      if (at === '/town/save') return route.fulfill({ contentType: 'application/json', body: '{"format":"inkline-town","version":1}' })
+      if (at === '/town/region') return route.fulfill(ok(campaignRegion()))
+      if (at.startsWith('/town/dealings')) return route.fulfill(ok(fixture('dealings')))
+      if (at === '/town/picture') return route.fulfill({ status: 404, json: { code: 404, message: 'no picture' } })
+      return route.fulfill(ok(scene))
+    })
+    const errors: string[] = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.goto('/town', { waitUntil: 'networkidle' })
+    await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+    for (const id of ['town-campaign', 'town-control', 'town-households', 'town-land', 'town-region-map']) await expect(page.getByTestId(id)).toBeVisible()
+    // No placeholder or broken figure anywhere on the page.
+    expect(await page.getByTestId('town-page').innerText()).not.toMatch(/NaN|undefined|null|\{\w+\}/)
+    expect(errors).toEqual([])
+    // The town keeps its own height beside a long side column: on a wide screen it fits the window, its camera bar in view.
+    if (width >= 1024) {
+      const stage = (await page.getByTestId('town-viewer').boundingBox())!
+      expect(stage.height).toBeLessThanOrEqual(height * 0.85)
+      await expect(page.getByTestId('town-camera')).toBeInViewport()
+    }
+    await page.mouse.move(1, 1)
+    await page.screenshot({ path: test.info().outputPath(`whole-page-${width}-${theme}.png`), fullPage: true })
+    await audit(page, test.info(), `town-everything-${width}-${theme}`)
+  })
+}

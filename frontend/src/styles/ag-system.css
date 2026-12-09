@@ -2160,6 +2160,14 @@ html.dark {
    viewer framed the town for a canvas twice the width the visitor sees). */
 :root body .ag-town-stage-card:not(#ag) { grid-template-columns: minmax(0, 1fr); }
 :root body .ag-town-stage-card > .ag-town-stage:not(#ag) { align-self: stretch; width: 100%; min-width: 0; }
+/* Beside a side column much taller than the town (运动, 谁来管, the land and the rest), the stage keeps its own 16:10 and
+   stays in view while the column scrolls, rather than stretching into a canvas taller than the screen. */
+@media (min-width: 1024px) {
+  :root body .ag-town-row > .ag-town-stage-card:not(#ag) { align-self: start; }
+}
+@media (min-width: 1024px) and (min-height: 760px) {
+  :root body .ag-town-row > .ag-town-stage-card:not(#ag) { position: sticky; top: calc(var(--ag-g-64) + var(--ag-g-24)); }
+}
 .ag-town-canvas { position: absolute; inset: 0; }
 :root body .ag-town-overlay:not(#ag) { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ag-g-12); margin: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); text-align: center; pointer-events: none; }
 :root body .ag-town-overlay .btn:not(#ag) { pointer-events: auto; }
