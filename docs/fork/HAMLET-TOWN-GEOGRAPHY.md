@@ -60,8 +60,11 @@ so the decks meet at one level; ramps leave it only down the streets beyond. Hei
 ground, at most one ramp step (6.5 height units, a quarter of the deck) from one cell to the next: where the
 streets are short the deck goes on rising over its first spans past the bank (an approach span; over a stream
 with short streets at both ends, a humpback bridge). A span over the vessel's way still lower than the craft
-needs is an opening span: a bascule leaf hinged at its lower end, lifted while the vessel passes; walkers and
-lorries wait off its ends while it is up. Lorries ride the decks and ramps.
+needs is an opening span: a bascule leaf hinged at its lower end, lifted only for a hull that passes over its cells
+(never for one lying beside it or passing by), starting while the vessel is still loading when it must pass at once.
+The way over it closes first, for as long as a lorry takes to cross it and a second more, so whoever is on it gets
+off; anyone coming to it stops where they are, short of the leaf on their own side, and walks (or drives) on from
+there when it is down. Lorries ride the decks and ramps.
 
 ### Aprons (`town/inkline/src/render/pixi3d/assets/apron.ts`)
 
@@ -83,8 +86,10 @@ keeps clear of the hangar and the hut at every pose (`test/landplan.test.ts`).
   The town's shipments by water and air are played at their real times (loading, leaving on the other town's
   bearing, arriving, unloading, lorries to and from the quay or apron); a craft away on a journey is not at
   its terminal. Each journey is made by its own craft, the same at both towns (a landing's sampan arrives at a
-  port as a sampan; an airstrip's biplane lands at an airfield as a biplane). The page can replay a departure
-  or an arrival.
+  port as a sampan; an airstrip's biplane lands at an airfield as a biplane). The craft keeps the journey's own
+  legs: it is loaded at the quay or apron from the dispatch until its way starts, casts off (or rolls) then, berths
+  (or lands) when its way ends, and is unloaded until the goods are received. The page can replay a departure or an
+  arrival.
 - A narrow frame (under 560 px wide, or tall) opens on the hall, its bridges and its quay; Overview frames the
   whole town.
 

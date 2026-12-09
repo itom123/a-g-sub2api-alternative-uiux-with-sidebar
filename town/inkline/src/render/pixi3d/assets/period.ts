@@ -111,9 +111,43 @@ export const townHints: { city: boolean; development: number; waterworks: number
 export const bridgeHints: {
   cells: ReadonlySet<number>
   deck: (x: number, y: number) => number
-  /** Where a road user at (x, y) waits instead, while an opening span there is lifted; null to go on. */
-  hold: (x: number, y: number) => readonly [number, number] | null
+  /**
+   * Where a road user at (x, y) waits instead, while an opening span there is lifted (at its end on the side of
+   * `from`, where the user was last drawn); null to go on.
+   */
+  hold: (x: number, y: number, from?: readonly [number, number] | null) => readonly [number, number] | null
 } = { cells: new Set(), deck: () => 0, hold: () => null }
+
+/**
+ * AG change: where a road user is drawn, given where the town has it. At a lifted leaf it waits at the leaf's end on
+ * the side it came from; when the leaf is down it walks on from there, a little quicker than walking, until it has
+ * caught up with the town (it never jumps). One for each walker.
+ */
+export const roadUser = () => {
+  let shownAt: readonly [number, number] | null = null
+  let waited = false
+  return (x: number, y: number, hold: (x: number, y: number, from?: readonly [number, number] | null) => readonly [number, number] | null): readonly [number, number] => {
+    let wx = x, wy = y
+    // Catching up after a wait: a quick walk from where it stood towards where the town has it.
+    if (waited && shownAt) {
+      const dx = x - shownAt[0], dy = y - shownAt[1], d = Math.hypot(dx, dy)
+      if (d <= 0.05) waited = false
+      else {
+        const step = Math.min(d, 0.12 + 0.04 * d)
+        wx = shownAt[0] + (dx / d) * step
+        wy = shownAt[1] + (dy / d) * step
+      }
+    }
+    // Wherever that would put it, a closed way over a leaf holds it short.
+    const held = hold(wx, wy, shownAt ?? [wx, wy])
+    if (held) {
+      ;[wx, wy] = held
+      waited = true
+    }
+    shownAt = [wx, wy]
+    return shownAt
+  }
+}
 
 /** Whether the town is frosted: by the real day's weather when AG's viewer knows it, else the game's own season. */
 export const seasonHint: { frost: boolean | null; month: number } = { frost: null, month: 6 }

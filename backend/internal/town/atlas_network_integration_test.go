@@ -111,6 +111,12 @@ func TestAtlasShipsAcrossTheSeaBetweenPortTowns(t *testing.T) {
 	require.Equal(t, 1, in[0].Trips)
 	require.Equal(t, shipped.Freight, in[0].Freight)
 	require.Equal(t, shipped.Paid, in[0].Paid)
+	// The ship's own leg inside the journey: after the lorry and loading, before the unloading.
+	require.NotNil(t, in[0].MovesAt)
+	require.NotNil(t, in[0].MovedAt)
+	require.True(t, in[0].MovesAt.After(in[0].DepartsAt) && in[0].MovedAt.After(*in[0].MovesAt) && in[0].ArrivesAt.After(*in[0].MovedAt))
+	lead := shipped.Legs[0].Hours / (shipped.Legs[0].Hours + shipped.Legs[1].Hours + shipped.Legs[2].Hours)
+	require.InDelta(t, lead, in[0].MovesAt.Sub(in[0].DepartsAt).Seconds()/in[0].ArrivesAt.Sub(in[0].DepartsAt).Seconds(), 1e-6)
 	require.InDelta(t, math.Atan2(float64(b[1]-a[1]), float64(b[0]-a[0])), in[0].Bearing, 0.35, "towards the sender, across the sea")
 	out, err := s.store.Journeys(ctx, 2, at)
 	require.NoError(t, err)

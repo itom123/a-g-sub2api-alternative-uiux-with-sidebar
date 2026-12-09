@@ -59,7 +59,7 @@ describe('TownLand', () => {
     const air = mount(TownLand, { props: { land, journeys: [{ id: 't3:1', mode: 'air' as const, out: false, departsAt: '2026-12-09T01:00:00Z', arrivesAt: '2026-12-09T04:35:00Z', bearing: 1,
       vessel: 'biplane' as const, cargo: [{ good: 'stone', amount: 8 }], load: 8, trips: 1, freight: 121, paid: 121 }] }, global: { plugins: [i18n('en')] } })
     expect(air.get('[data-testid="town-journeys"] li').text()).toContain('Biplane · From a neighbour')
-    expect(air.get('[data-testid="town-journey-load"]').text()).toBe('8 a trip · 1 trips · freight 121 coins (121 paid)')
+    expect(air.get('[data-testid="town-journey-load"]').text()).toBe('8 a trip · 1 trip · freight 121 coins (121 paid)')
     const none = mount(TownLand, { props: { land: { ...desert, plan: { kind: 'desert', blocked: 0.46, coast: false, bridges: 0, waterWhy: 'noWater', airWhy: 'room' } } }, global: { plugins: [i18n('en')] } })
     expect(none.get('[data-testid="town-land-water"]').text()).toBe('No navigable water nearby: goods go by road.')
     expect(none.get('[data-testid="town-land-air"]').text()).toBe('No free stretch of level ground for a runway.')

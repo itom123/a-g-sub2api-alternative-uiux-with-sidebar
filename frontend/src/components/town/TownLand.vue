@@ -40,7 +40,7 @@
           <span>
             <b>{{ craft(j) }}</b> · {{ j.out ? t('town.land.journeys.out') : t('town.land.journeys.in') }} · {{ t('town.land.journeys.eta', { time: clock(j.arrivesAt) }) }}
             <small v-if="cargoOf(j)" data-testid="town-journey-cargo">{{ cargoOf(j) }}</small>
-            <small v-if="j.load && j.trips" data-testid="town-journey-load">{{ t('town.land.journeys.load', { load: j.load, trips: j.trips }) }} · {{ t('town.land.journeys.freight', { freight: j.freight ?? 0, paid: j.paid ?? 0 }) }}</small>
+            <small v-if="j.load && j.trips" data-testid="town-journey-load">{{ t('town.land.journeys.load', { load: j.load, count: j.trips }) }} · {{ t('town.land.journeys.freight', { freight: j.freight ?? 0, paid: j.paid ?? 0 }) }}</small>
           </span>
           <button type="button" class="btn btn-secondary btn-sm" :data-testid="`town-journey-watch-${j.id}`" @click="emit('replay', j.id, j.out ? 'departure' : 'arrival')">
             {{ j.out ? t('town.land.journeys.watchDeparture') : t('town.land.journeys.watchArrival') }}

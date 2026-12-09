@@ -65,7 +65,17 @@ export interface TrafficJourney {
   readonly bearing: number
   /** The craft that makes it (the same at both towns); the town's own when absent. */
   readonly craft?: Craft
+  /**
+   * When its moving leg starts (the vessel casts off, the aircraft starts its roll) and ends (it berths, the wheels
+   * touch), milliseconds since the epoch: between `departsAt` and these, the goods go to and from the quay or apron.
+   * The journey's own departure and arrival when absent.
+   */
+  readonly movesAt?: number
+  readonly movedAt?: number
 }
+
+const movesOf = (j: TrafficJourney) => (j.movesAt !== undefined && j.movesAt >= j.departsAt && j.movesAt <= j.arrivesAt ? j.movesAt : j.departsAt)
+const movedOf = (j: TrafficJourney) => (j.movedAt !== undefined && j.movedAt >= movesOf(j) && j.movedAt <= j.arrivesAt ? j.movedAt : j.arrivesAt)
 
 /** How long a vessel loads before it leaves, and unloads after it berths; the same for an aircraft. */
 const WORK_MS = 10 * 60_000
@@ -73,6 +83,10 @@ const WORK_MS = 10 * 60_000
 const LEAF_OPEN = (72 * Math.PI) / 180
 const LEAF_RISE = 4
 const LEAF_LEAD = 2
+/** Seconds the way is closed before a leaf rises, so whoever is on it has crossed: a lorry's time over it (half a cell a second), and a second more. */
+const clearOf = (leaf: TrafficLeaf) => new Set(leaf.cells.map((c) => (leaf.axis === "x" ? c.y : c.x))).size / 0.5 + 1
+/** The longest of them, for the timelines' windows. */
+const LEAF_CLEAR_MOST = 13
 
 interface Pose { x: number; y: number; z: number; heading: number }
 const at = (path: ReadonlyArray<XY>, s: number): Pose => {
@@ -124,9 +138,12 @@ class Piece {
     this.built.group.visible = false
     parent.addChild(this.built.group)
   }
+  /** Where it was last placed (null: hidden), for diagnostics. */
+  shown: Pose | null = null
   place(p: Pose | null) {
     const g = this.built.group
     g.visible = p !== null
+    this.shown = p
     if (!p) return
     g.position.set(...vertex3([p.x, p.y, p.z]))
     g.rotation.y = -p.heading
@@ -141,13 +158,20 @@ class LeafPiece {
   private angle = -1
   constructor(leaf: TrafficLeaf, parent: Container3D) {
     this.leaf = leaf
+    this.clear = Math.min(LEAF_CLEAR_MOST, clearOf(leaf))
     this.built = buildAsset(leaf.asset, { batchFaces: true })
     this.built.group.position.set(...vertex3([leaf.hinge.x, leaf.hinge.y, leaf.hinge.z]))
     parent.addChild(this.built.group)
     this.open(0)
   }
+  /** The way over it is closed: no one goes on (from a few seconds before it rises until it is down again). */
+  closed = false
+  /** Seconds the way is closed before it rises (`clearOf`). */
+  readonly clear: number
   /** Whether it is up (or going up or down) now. */
   get up() { return this.angle > 0.01 }
+  /** Its angle now (radians). */
+  get lift() { return Math.max(0, this.angle) }
   /** Lifts the leaf to `a` radians; whether it moved. */
   open(a: number) {
     if (Math.abs(a - this.angle) < 1e-4) return false
@@ -161,15 +185,23 @@ class LeafPiece {
   dispose() { this.built.dispose() }
 }
 
-/** When a hull is near a leaf along a timeline (seconds): the spans of time it lies within reach of the leaf's cells. */
-const nearTimes = (poses: ReadonlyArray<CraftPose>, cells: ReadonlyArray<{ readonly x: number; readonly y: number }>, reach: number) => {
+/**
+ * When a hull is under a leaf along a timeline (seconds): the spans of time any part of it (its length and beam,
+ * sampled every quarter cell) lies over the leaf's cells. A vessel lying beside the leaf, or a way that passes beside
+ * it, never opens it.
+ */
+const nearTimes = (poses: ReadonlyArray<CraftPose>, cells: ReadonlyArray<{ readonly x: number; readonly y: number }>, hull: { readonly length: number; readonly beam: number }) => {
   const spans: Array<[number, number]> = []
   if (!poses.length) return spans
   const end = poses.at(-1)!.t
+  const under = (px: number, py: number) => cells.some((c) => px > c.x && px < c.x + 1 && py > c.y && py < c.y + 1)
   let open: number | null = null
   for (let t = 0; t <= end + 0.25; t += 0.25) {
     const p = poseAt(poses, Math.min(t, end))
-    const near = cells.some((c) => Math.hypot(p.x - (c.x + 0.5), p.y - (c.y + 0.5)) < reach)
+    const ax = Math.cos(p.heading), ay = Math.sin(p.heading)
+    let near = false
+    for (let s = -hull.length / 2; s <= hull.length / 2 + 1e-9 && !near; s += 0.25)
+      for (const o of [-hull.beam / 2, 0, hull.beam / 2]) if (under(p.x + ax * s - ay * o, p.y + ay * s + ax * o)) { near = true; break }
     if (near && open === null) open = t
     if (!near && open !== null) { spans.push([open, t]); open = null }
   }
@@ -178,6 +210,9 @@ const nearTimes = (poses: ReadonlyArray<CraftPose>, cells: ReadonlyArray<{ reado
 }
 
 /** A leaf's angle at time `t` of a timeline: open from a little before the hull comes near until a little after it has gone. */
+/** Whether the way over a leaf is closed at time `t`: from a little before it rises until it is down. */
+const closedAt = (spans: ReadonlyArray<[number, number]>, t: number, clear: number) =>
+  spans.some(([from, to]) => t >= from - LEAF_LEAD - LEAF_RISE - clear && t <= to + LEAF_LEAD + LEAF_RISE)
 const liftAt = (spans: ReadonlyArray<[number, number]>, t: number) => {
   let a = 0
   for (const [from, to] of spans) {
@@ -197,6 +232,9 @@ export class Traffic {
   private readonly shadows = new Map<Craft, Piece>()
   private readonly second: Piece | null
   private readonly lorries: Array<Piece> = []
+  /** Each lorry's paused time (ms) and where it was last drawn. */
+  private readonly lorryState: Array<{ delay: number; at: Pose | null }> = []
+  private lastNow: number | null = null
   private readonly leaves: Array<LeafPiece> = []
   /** Each manoeuvre's times near each leaf, worked out once. */
   private readonly leafTimes = new Map<CraftManoeuvre, { departure: Array<Array<[number, number]>>; arrival: Array<Array<[number, number]>> }>()
@@ -226,14 +264,17 @@ export class Traffic {
     if (!this.leaves.length) return false
     let times = m ? this.leafTimes.get(m) : undefined
     if (m && !times && this.water) {
-      const reach = this.water.vessel.length / 2 + 1.5
+      const hull = this.water.vessel
       times = {
-        departure: this.leaves.map((l) => nearTimes(m.departure, l.leaf.cells, reach)),
-        arrival: this.leaves.map((l) => nearTimes(m.arrival, l.leaf.cells, reach))
+        departure: this.leaves.map((l) => nearTimes(m.departure, l.leaf.cells, hull)),
+        arrival: this.leaves.map((l) => nearTimes(m.arrival, l.leaf.cells, hull))
       }
       this.leafTimes.set(m, times)
     }
-    this.leaves.forEach((l, i) => { moved = l.open(times ? liftAt(times[part][i]!, t) : 0) || moved })
+    this.leaves.forEach((l, i) => {
+      l.closed = times ? closedAt(times[part][i]!, t, l.clear) : false
+      moved = l.open(times ? liftAt(times[part][i]!, t) : 0) || moved
+    })
     return moved
   }
 
@@ -260,21 +301,26 @@ export class Traffic {
   replay(id: string, part: "departure" | "arrival", now: number) {
     const j = this.journeys.find((q) => q.id === id)
     if (!j) return false
-    // A departure starts its roll or its casting off a little after now (an aircraft taxis first); an arrival's
-    // approach starts now, the craft coming in from the other town's way.
+    // A departure casts off (or starts its roll) a little after now (an aircraft taxis first); an arrival's approach
+    // starts now, the craft coming in from the other town's way, to berth (or touch down) at its moving leg's end.
     const lead = part === "departure" ? (j.mode === "air" ? 70_000 : 4_000) : j.mode === "air" ? 60_000 : 240_000
-    this.shift.set(id, now + lead - (part === "departure" ? j.departsAt : j.arrivesAt))
+    this.shift.set(id, now + lead - (part === "departure" ? movesOf(j) : movedOf(j)))
     return true
   }
 
   /** Places everything for `now` (ms); true when anything is moving, so the frame is drawn. */
   update(now: number): boolean {
-    let moving = false
+    let moving = false, shuttling = false
+    const dt = this.lastNow === null ? 0 : Math.max(0, Math.min(1000, now - this.lastNow))
+    this.lastNow = now
+    // Each journey on its own clock: loaded at the quay (or apron) from its departure until its moving leg starts,
+    // under way through that leg, and unloaded at the other end from the leg's end until the goods are received.
     const timed = this.journeys.map((j) => {
       const s = this.shift.get(j.id) ?? 0
-      return { ...j, departsAt: j.departsAt + s, arrivesAt: j.arrivesAt + s }
+      return { ...j, departsAt: j.departsAt + s, arrivesAt: j.arrivesAt + s, moves: movesOf(j) + s, moved: movedOf(j) + s }
     })
-    // Water: the journey nearest its departure or arrival has the vessel; it follows its planned manoeuvre.
+    const nearest = (list: typeof timed) => [...list].sort((a, b) => Math.min(Math.abs(now - a.moves), Math.abs(now - a.moved)) - Math.min(Math.abs(now - b.moves), Math.abs(now - b.moved)))
+    // Water: the journey nearest its casting off or berthing has the vessel; it follows its planned manoeuvre.
     if (this.water && this.home.water) {
       const w = this.water
       const wayFor = (bearing: number) => [...w.manoeuvres].sort((a, b) => turn(a.bearing, bearing) - turn(b.bearing, bearing))[0]
@@ -283,25 +329,24 @@ export class Traffic {
       let leafAt: { m: CraftManoeuvre; part: "departure" | "arrival"; t: number } | null = null
       // The craft at the quay: the journey's own while it is loading, under way or unloading, else the town's.
       let craft: Craft = this.home.water
-      const near = timed.filter((q) => q.mode === "water").sort((a, b) => Math.min(Math.abs(now - a.departsAt), Math.abs(now - a.arrivesAt)) - Math.min(Math.abs(now - b.departsAt), Math.abs(now - b.arrivesAt)))
-      for (const j of near) {
+      for (const j of nearest(timed.filter((q) => q.mode === "water"))) {
         const m = wayFor(j.bearing)
         if (!m) break
         const own: Craft = j.craft && isWater(j.craft) ? j.craft : this.home.water
         if (j.out) {
-          if (now >= j.departsAt - WORK_MS && now < j.departsAt) { working = true; craft = own; break }
-          const t = (now - j.departsAt) / 1000
-          // The leaves start lifting a little before it casts off when it must pass under one at once.
-          if (t >= -(LEAF_LEAD + LEAF_RISE) && t <= m.departure.at(-1)!.t + LEAF_LEAD + LEAF_RISE) leafAt = { m, part: "departure", t }
-          if (t >= 0 && t <= m.departure.at(-1)!.t) { pose = poseAt(m.departure, t); moving = true; craft = own; break }
+          const t = (now - j.moves) / 1000, span = m.departure.at(-1)!.t
+          // The leaves rise ahead of a hull that must pass under one, even while it is still loading.
+          if (t >= -(LEAF_LEAD + LEAF_RISE + LEAF_CLEAR_MOST) && t <= span + LEAF_LEAD + LEAF_RISE) leafAt = { m, part: "departure", t }
+          if (now >= j.departsAt && now < j.moves) { working = now >= j.moves - WORK_MS; craft = own; break }
+          if (t >= 0 && t <= span) { pose = poseAt(m.departure, t); moving = true; craft = own; break }
           // Gone: away on its journey until it is due at the other end.
           if (t >= 0 && now < j.arrivesAt) { pose = null; break }
         } else {
-          const span = m.arrival.at(-1)!.t, start = j.arrivesAt - span * 1000
+          const span = m.arrival.at(-1)!.t, start = j.moved - span * 1000
           const t = (now - start) / 1000
-          if (t >= -(LEAF_LEAD + LEAF_RISE) && t <= span + LEAF_LEAD + LEAF_RISE) leafAt = { m, part: "arrival", t }
-          if (now >= start && now < j.arrivesAt) { pose = poseAt(m.arrival, t); moving = true; craft = own; break }
-          if (now >= j.arrivesAt && now < j.arrivesAt + WORK_MS) { working = true; craft = own; break }
+          if (t >= -(LEAF_LEAD + LEAF_RISE + LEAF_CLEAR_MOST) && t <= span + LEAF_LEAD + LEAF_RISE) leafAt = { m, part: "arrival", t }
+          if (now >= start && now < j.moved) { pose = poseAt(m.arrival, t); moving = true; craft = own; break }
+          if (now >= j.moved && now < j.arrivesAt) { working = now < j.moved + WORK_MS; craft = own; break }
           // Not here yet: on its way from the other town.
           if (now >= j.departsAt && now < start) { pose = null; break }
         }
@@ -309,7 +354,7 @@ export class Traffic {
       this.show("water", craft, pose)
       moving = this.lift(leafAt?.m ?? null, leafAt?.part ?? "departure", leafAt?.t ?? 0) || moving
       if (this.second && w.second) this.second.place({ x: w.second.x, y: w.second.y, z: 0, heading: w.second.heading })
-      if (working) moving = this.shuttle(now, w.road) || moving
+      if (working) { moving = this.shuttle(now, dt, w.road) || moving; shuttling = true }
     }
     if (this.air && this.home.air) {
       const a = this.air
@@ -317,23 +362,22 @@ export class Traffic {
       let working = false
       // The aircraft: the journey's own airframe (the biplane whenever either end is an airstrip), else the town's.
       let craft: Craft = this.home.air
-      const near = timed.filter((q) => q.mode === "air").sort((p, q) => Math.min(Math.abs(now - p.departsAt), Math.abs(now - p.arrivesAt)) - Math.min(Math.abs(now - q.departsAt), Math.abs(now - q.arrivesAt)))
-      for (const j of near) {
+      for (const j of nearest(timed.filter((q) => q.mode === "air"))) {
         const f = a.flight(j.bearing)
         const own: Craft = j.craft && !isWater(j.craft) ? j.craft : this.home.air
         if (j.out) {
-          // The roll starts at the departure time; the taxi before it.
-          const start = j.departsAt - f.rollAt * 1000
-          if (now >= j.departsAt - WORK_MS && now < start) { working = true; craft = own; break }
+          // The roll starts when the flight leg does; the taxi before it.
+          const start = j.moves - f.rollAt * 1000
+          if (now >= j.departsAt && now < start) { working = now >= start - WORK_MS; craft = own; break }
           const t = (now - start) / 1000
           if (t >= 0 && t <= f.departure.at(-1)!.t) { pose = poseAt(f.departure, t); moving = true; craft = own; break }
           // Gone: away on its journey until it is due at the other end.
           if (t >= 0 && now < j.arrivesAt) { pose = null; break }
         } else {
-          // The wheels touch at the arrival time; the approach before it, the rollout and taxi in after.
-          const start = j.arrivesAt - f.touchAt * 1000, t = (now - start) / 1000
-          if (t >= 0 && t <= f.arrival.at(-1)!.t) { pose = poseAt(f.arrival, t); moving = true; craft = own; break }
-          if (t > f.arrival.at(-1)!.t && now < j.arrivesAt + WORK_MS) { working = true; craft = own; break }
+          // The wheels touch when the flight leg ends; the approach before it, the rollout and taxi in after.
+          const start = j.moved - f.touchAt * 1000, t = (now - start) / 1000, span = f.arrival.at(-1)!.t
+          if (t >= 0 && t <= span) { pose = poseAt(f.arrival, t); moving = true; craft = own; break }
+          if (t > span && now < j.arrivesAt) { working = now < start + span * 1000 + WORK_MS; craft = own; break }
           // Not here yet: on its way from the other town.
           if (now >= j.departsAt && t < 0) { pose = null; break }
         }
@@ -342,36 +386,71 @@ export class Traffic {
       // In the air, its shadow keeps to the ground beneath it, a little off towards the light's far side.
       for (const [c, p] of this.shadows) if (c !== craft) p.place(null)
       this.shadowOf(craft).place(pose && pose.z > 1 ? { x: pose.x + pose.z * 0.0035, y: pose.y + pose.z * 0.0035, z: -0.12, heading: pose.heading } : null)
-      if (working) moving = this.shuttle(now, a.road) || moving
+      if (working) { moving = this.shuttle(now, dt, a.road) || moving; shuttling = true }
     }
-    if (!moving) for (const l of this.lorries) if (l.built.group.visible && this.last !== "") l.place(null)
+    // The lorries are out only while a craft is loaded or unloaded.
+    if (!shuttling) for (const [i, l] of this.lorries.entries()) if (l.built.group.visible || l.shown) { l.place(null); this.lorryState[i] = { delay: 0, at: null } }
     this.last = moving ? "moving" : "still"
     return moving
   }
 
+  /** Diagnostics for rendered acceptance tests: each leaf's angle, each lorry's and craft's pose (null: hidden). */
+  probe() {
+    return {
+      leaves: this.leaves.map((l) => l.lift),
+      lorries: this.lorries.map((l) => l.shown),
+      crafts: Object.fromEntries([...this.crafts].map(([c, p]) => [c, p.shown]))
+    }
+  }
+
   /**
-   * Where a road user at (x, y) waits while an opening span there is lifted (just off its nearer end), or null
-   * to go on: the walkers (through `bridgeHints.hold`) and the lorries keep off a raised leaf.
+   * Where a road user at (x, y) waits while the way over an opening span is closed, or null to go on. Coming to the
+   * leaf, it stays where it was last drawn (`from`, short of the leaf, on its own side); one already on it crosses
+   * while the way is clearing, and only one still caught on it as it starts to rise steps off at the end it came
+   * from. The walkers ask through `bridgeHints.hold`.
    */
-  hold(x: number, y: number): readonly [number, number] | null {
-    const cx = Math.floor(x), cy = Math.floor(y)
+  hold(x: number, y: number, from: readonly [number, number] | null = null): readonly [number, number] | null {
+    const on = (l: LeafPiece, px: number, py: number) => l.leaf.cells.some((c) => c.x === Math.floor(px) && c.y === Math.floor(py))
     for (const l of this.leaves) {
-      if (!l.up || !l.leaf.cells.some((c) => c.x === cx && c.y === cy) || !l.leaf.gates.length) continue
-      return [...l.leaf.gates].sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0]!
+      if (!(l.closed || l.up) || !on(l, x, y)) continue
+      if (from && !on(l, from[0], from[1])) return from
+      if (!l.up) return null
+      const [fx, fy] = from ?? [x, y]
+      if (!l.leaf.gates.length) return null
+      return [...l.leaf.gates].sort((a, b) => Math.hypot(a[0] - fx, a[1] - fy) - Math.hypot(b[0] - fx, b[1] - fy))[0]!
     }
     return null
   }
 
-  /** Lorries back and forth along a road while a craft works: one going, one coming, on the bridges' decks. */
-  private shuttle(now: number, road: ReadonlyArray<XY>) {
+  /**
+   * Lorries back and forth along a road while a craft works: one going, one coming, on the bridges' decks. A lorry
+   * that comes to a lifted leaf stops where it is and goes on from there when the leaf is down (its run paused, not
+   * skipped).
+   */
+  private shuttle(now: number, dt: number, road: ReadonlyArray<XY>) {
     if (road.length < 2) return false
     const len = lengthOf(road), period = (2 * len) / 0.5
+    const onClosed = (x: number, y: number) => this.leaves.some((l) => (l.closed || l.up) && l.leaf.cells.some((c) => c.x === Math.floor(x) && c.y === Math.floor(y)))
     for (const [i, lorry] of this.lorries.entries()) {
-      const t = ((now / 1000 + i * period * 0.5) % period)
-      const s = t < period / 2 ? t * 0.5 : len - (t - period / 2) * 0.5
-      const p = at(road, s)
-      const [x, y] = this.hold(p.x, p.y) ?? [p.x, p.y]
-      lorry.place({ x, y, z: this.deck(x, y), heading: t < period / 2 ? p.heading : p.heading + Math.PI })
+      const state = this.lorryState[i] ?? (this.lorryState[i] = { delay: 0, at: null })
+      const where = () => {
+        const t = (((now - state.delay) / 1000 + i * period * 0.5) % period + period) % period
+        const p = at(road, t < period / 2 ? t * 0.5 : len - (t - period / 2) * 0.5)
+        return { p, heading: t < period / 2 ? p.heading : p.heading + Math.PI }
+      }
+      let { p, heading } = where()
+      // Coming out onto a closed way over a leaf, it starts short of it, on its way to it.
+      if (!state.at) for (let k = 0; k < 300 && onClosed(p.x, p.y); k++) { state.delay += 100; ({ p, heading } = where()) }
+      const wait = this.hold(p.x, p.y, state.at ? [state.at.x, state.at.y] : null)
+      if (wait) {
+        // Waiting at the leaf, short of it: the run's clock stands still.
+        state.delay += dt
+        if (!state.at || state.at.x !== wait[0] || state.at.y !== wait[1]) state.at = { x: wait[0], y: wait[1], z: this.deck(wait[0], wait[1]), heading }
+        lorry.place(state.at)
+        continue
+      }
+      state.at = { x: p.x, y: p.y, z: this.deck(p.x, p.y), heading }
+      lorry.place(state.at)
     }
     return true
   }

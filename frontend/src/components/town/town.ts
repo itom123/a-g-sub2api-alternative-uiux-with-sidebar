@@ -609,6 +609,9 @@ export interface TownViewerJourney {
   bearing: number
   /** The craft that makes it, the same at both towns: a sampan, barge, coaster or freighter; the biplane or the twin. */
   craft?: 'sampan' | 'barge' | 'coaster' | 'freighter' | 'biplane' | 'twin'
+  /** When its way itself starts and ends (ms since the epoch): the craft casts off (or rolls) and berths (or lands) then. */
+  movesAt?: number
+  movedAt?: number
 }
 
 export interface TownViewerOptions {

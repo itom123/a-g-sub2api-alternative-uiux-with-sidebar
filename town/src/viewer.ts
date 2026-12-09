@@ -453,6 +453,8 @@ export interface TownViewer {
   camera(): TownCamera
   /** Diagnostic, for rendered acceptance tests: centres the view on a cell at a zoom (the camera counts as moved). */
   look?(x: number, y: number, zoom?: number): void
+  /** Diagnostic, for rendered acceptance tests: the traffic now (each bascule leaf's angle, the lorries and the craft). */
+  traffic?(): ReturnType<Traffic["probe"]> | null
   /**
    * A picture of the town (for a private download, or the dashboard card). `frame`: "camera" (default)
    * as the visitor sees it now; "overview" as the whole-town framing, whatever the camera, which
@@ -648,12 +650,12 @@ const focusOf = (file: SaveFile) => {
   const [hx, hy] = view.layout.hall
   const corners: Array<readonly [number, number]> = [[hx - 7, hy - 7], [hx + 7, hy - 7], [hx - 7, hy + 7], [hx + 7, hy + 7]]
   let extra = 0
-  for (const q of plan.terminals.water?.quay ?? []) if (Math.hypot(q.x - hx, q.y - hy) < 30) { corners.push([q.x, q.y], [q.x + 1, q.y + 1]); extra++ }
-  // The vessel moored there, its whole hull.
+  // The town's quay, however far out it lies (an outer berth too), and the vessel moored there: its whole hull and a
+  // little water round it, all four corners, so it stays in frame whichever way it lies.
   const w = plan.terminals.water
-  for (const b of w?.berths ?? []) if (Math.hypot(b.x - hx, b.y - hy) < 30) {
-    const reach = w!.vessel.length / 2 + 0.9
-    // All four corners round the hull, so the whole vessel stays in frame whichever way it lies.
+  for (const q of w?.quay ?? []) { corners.push([q.x, q.y], [q.x + 1, q.y + 1]); extra++ }
+  for (const b of w?.berths ?? []) {
+    const reach = w!.vessel.length / 2 + 1.2
     corners.push([b.x - reach, b.y - reach], [b.x + reach, b.y - reach], [b.x - reach, b.y + reach], [b.x + reach, b.y + reach])
   }
   for (let k = 0; k < GRID * GRID; k++) if (plan.cells[k] === "=" && plan.base[k] === "1") {
@@ -1094,6 +1096,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       if (ok) stage.invalidate()
       return ok
     },
+    traffic: () => traffic?.probe() ?? null,
     look: (x, y, zoom = 2) => {
       stage.setView({ ...stage.view(), x, y, zoom })
       moved = true

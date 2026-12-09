@@ -54,7 +54,7 @@ export default {
       modes: { cart: '陆运', barge: '内河', ship: '海运', air: '空运' },
       vessels: { sampan: '舢板', barge: '驳船', coaster: '近海货轮', freighter: '远洋货轮', biplane: '双翼机', twin: '双发运输机' },
       eta: '{time} 到',
-      load: '每趟 {load} · 共 {trips} 趟',
+      load: '每趟 {load} · 共 {count} 趟',
       freight: '运费 {freight} 币（已付 {paid}）',
       watchDeparture: '看出发',
       watchArrival: '看到达',

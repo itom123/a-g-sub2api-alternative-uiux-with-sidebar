@@ -381,6 +381,32 @@ type JourneyView struct {
 	Trips   int            `json:"trips,omitempty"`
 	Freight int            `json:"freight"`
 	Paid    int            `json:"paid"`
+	// When its way itself starts (the vessel casts off, the aircraft rolls) and ends (it berths, the wheels touch):
+	// before and after, the goods go to and from the quay or apron by lorry and are loaded and unloaded.
+	MovesAt *time.Time `json:"movesAt,omitempty"`
+	MovedAt *time.Time `json:"movedAt,omitempty"`
+}
+
+// movingLeg is when a journey's way itself runs, its legs laid over the real departure and arrival.
+func movingLeg(route AtlasRoute, departed, arrives time.Time) (*time.Time, *time.Time) {
+	total, before, moving := 0.0, 0.0, -1.0
+	for _, l := range route.Legs {
+		if l.Hours < 0 || math.IsNaN(l.Hours) || math.IsInf(l.Hours, 0) {
+			return nil, nil
+		}
+		if moving < 0 && len(l.Cells) > 0 {
+			moving = l.Hours
+			before = total
+		}
+		total += l.Hours
+	}
+	if moving < 0 || total <= 0 || !arrives.After(departed) {
+		return nil, nil
+	}
+	span := float64(arrives.Sub(departed))
+	from := departed.Add(time.Duration(span * before / total))
+	to := departed.Add(time.Duration(span * (before + moving) / total))
+	return &from, &to
 }
 
 // JourneyCargo is one good a shipment carries.
@@ -429,10 +455,11 @@ func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]Jou
 		if incoming {
 			dx, dy = -dx, -dy
 		}
+		movesAt, movedAt := movingLeg(route, departed, arrives)
 		out = append(out, JourneyView{
 			ID: fmt.Sprintf("%s:%d", id, recipient), Mode: route.Mode, Out: !incoming, DepartsAt: departed, ArrivesAt: arrives,
 			Bearing: math.Round(math.Atan2(dy, dx)*1000) / 1000, Cargo: cargo, Vessel: route.Vessel, Load: route.Load, Trips: route.Trips,
-			Freight: route.Freight, Paid: route.Paid,
+			Freight: route.Freight, Paid: route.Paid, MovesAt: movesAt, MovedAt: movedAt,
 		})
 	}
 	return out, rows.Err()

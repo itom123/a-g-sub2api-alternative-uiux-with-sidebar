@@ -58,6 +58,9 @@ export interface TownJourney {
   trips?: number
   freight?: number
   paid?: number
+  /** When its way itself starts (casting off, the roll) and ends (berthing, touchdown); the loading and unloading are either side. */
+  movesAt?: string
+  movedAt?: string
 }
 
 /**

@@ -56,7 +56,9 @@ const props = defineProps<{
 const staged = (): TownViewerJourney[] => (props.journeys ?? []).flatMap((j) => {
   const departsAt = Date.parse(j.departsAt), arrivesAt = Date.parse(j.arrivesAt)
   if (!Number.isFinite(departsAt) || !Number.isFinite(arrivesAt) || !Number.isFinite(j.bearing)) return []
-  return [{ id: j.id, mode: j.mode === 'air' ? 'air' : 'water', out: j.out, departsAt, arrivesAt, bearing: j.bearing, ...(j.vessel ? { craft: j.vessel } : {}) }]
+  const movesAt = j.movesAt ? Date.parse(j.movesAt) : NaN, movedAt = j.movedAt ? Date.parse(j.movedAt) : NaN
+  return [{ id: j.id, mode: j.mode === 'air' ? 'air' : 'water', out: j.out, departsAt, arrivesAt, bearing: j.bearing, ...(j.vessel ? { craft: j.vessel } : {}),
+    ...(Number.isFinite(movesAt) && Number.isFinite(movedAt) ? { movesAt, movedAt } : {}) }]
 })
 const emit = defineEmits<{ ready: []; error: [error: Error]; inspect: [inspection: TownInspection | null] }>()
 const { t } = useI18n()
@@ -145,7 +147,7 @@ watch(() => (props.weather ? `${props.weather.day}:${props.weather.sky}:${props.
 })
 
 // New shipments reach the stage without a remount.
-watch(() => (props.journeys ?? []).map((j) => `${j.id}:${j.departsAt}:${j.arrivesAt}`).join(','), () => {
+watch(() => (props.journeys ?? []).map((j) => `${j.id}:${j.departsAt}:${j.arrivesAt}:${j.movesAt ?? ''}:${j.movedAt ?? ''}:${j.vessel ?? ''}`).join(','), () => {
   viewer?.setJourneys?.(staged())
 })
 

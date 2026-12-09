@@ -637,7 +637,8 @@ into the town (`kind`, `blocked` share, `cells` counted by kind, `river {width, 
 or `airWhy`), and `journeys`: its shipments by water or air under way or due (`id`, `mode`, `out`, `departsAt`,
 `arrivesAt`, `bearing` in radians on the town's grid, towards the other town; `cargo` as `{good, amount}` rows,
 `vessel` the craft that makes it at both towns: `sampan`, `barge`, `coaster`, `freighter`, `biplane` or `twin`;
-`load` a trip, `trips`, `freight` and what the sender `paid` of it), which the viewer plays. The world atlas
+`load` a trip, `trips`, `freight` and what the sender `paid` of it; `movesAt` and `movedAt`, when its way itself
+starts and ends, the loading and unloading either side), which the viewer plays. The world atlas
 (`GET /api/v1/town/world`) gains `atlas.journeys` for the customer's own shipments of every way (`id`, `mode`,
 `out`, `departsAt`, `arrivesAt`, `cells`, `vessel`, and `legs` as `{mode, hours, moves}`: the craft moves along
 `cells` only in the leg that `moves`), and always sends `rivers`, `roads` and `counties` as lists (empty, never

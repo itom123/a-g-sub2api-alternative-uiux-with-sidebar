@@ -53,7 +53,7 @@ export default {
       modes: { cart: 'Road', barge: 'River', ship: 'Sea', air: 'Air' },
       vessels: { sampan: 'Sampan', barge: 'Barge', coaster: 'Coaster', freighter: 'Freighter', biplane: 'Biplane', twin: 'Twin-engined freighter' },
       eta: 'due {time}',
-      load: '{load} a trip · {trips} trips',
+      load: '{load} a trip · {count} trips | {load} a trip · {count} trip | {load} a trip · {count} trips',
       freight: 'freight {freight} coins ({paid} paid)',
       watchDeparture: 'Watch it leave',
       watchArrival: 'Watch it arrive',

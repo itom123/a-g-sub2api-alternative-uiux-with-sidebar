@@ -56,7 +56,7 @@
               <ul v-if="route.ways?.length" class="ag-live-ways" data-testid="live-atlas-ways">
                 <li v-for="w in route.ways" :key="w.mode" :data-mode="w.mode" :aria-current="w.mode === route.mode ? 'true' : undefined">
                   <b>{{ w.vessel ? t(`town.land.journeys.vessels.${w.vessel}`) : t(`town.land.journeys.modes.${w.mode}`) }}</b>
-                  <span>{{ duration(w.hours) }} · {{ t('town.atlas.wayFreight', { freight: w.freight, amount: route.amount ?? 10 }) }} · {{ t('town.land.journeys.load', { load: w.load, trips: w.trips }) }}</span>
+                  <span>{{ duration(w.hours) }} · {{ t('town.atlas.wayFreight', { freight: w.freight, amount: route.amount ?? 10 }) }} · {{ t('town.land.journeys.load', { load: w.load, count: w.trips }) }}</span>
                   <small v-if="w.mode === route.mode">{{ t('town.atlas.wayChosen') }}</small>
                 </li>
               </ul>
