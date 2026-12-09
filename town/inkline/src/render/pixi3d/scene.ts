@@ -474,30 +474,35 @@ export class GameScene {
     const zoom = this.camera.zoom,
       fit = Math.min(width / this.width, height / this.height)
     this.pool.flush()
-    this.world.setSize(width, height)
-    this.camera.orthographicSize = width / 2
-    // AG change: retain the 0.3 floor for ordinary views. A whole city's wider minimum belongs to the element's
-    // size: scale it into the picture as well, or a smaller landscape card clamps away the host's fitted view.
-    const minimum = this.minZoom < 0.3 ? this.minZoom * fit : 0.3
-    this.camera.zoom = Math.max(minimum, zoom * fit)
-    this.placeCamera(height) // AG change: the planes for the picture's own view
-    const target = RenderTexture.create({ width, height, resolution: scale, antialias: true })
-    const [r, g, b] = channels(this.frost ? FROSTED() : LAND())
-    // Export the same post-processed world the customer sees, including AG's glyph treatment.
     const filterArea = this.app.stage.filterArea ?? this.app.screen
-    this.app.stage.filterArea = new Rectangle(0, 0, width, height)
-    sizeFaces(this.app.renderer, this.world, target)
-    this.app.renderer.render({ container: this.app.stage, target, clearColor: [r, g, b, 1] })
-    this.app.stage.filterArea = filterArea
-    const out = document.createElement("canvas")
-    out.width = width * scale
-    out.height = height * scale
-    out.getContext("2d")!.drawImage(this.app.renderer.extract.canvas(target) as HTMLCanvasElement, 0, 0, out.width, out.height)
-    target.destroy(true)
-    this.camera.zoom = zoom
-    this.resize()
-    this.placeCamera()
-    return out
+    let target: RenderTexture | null = null
+    try {
+      this.world.setSize(width, height)
+      this.camera.orthographicSize = width / 2
+      // AG change: retain the 0.3 floor for ordinary views. A whole city's wider minimum belongs to the element's
+      // size: scale it into the picture as well, or a smaller landscape card clamps away the host's fitted view.
+      const minimum = this.minZoom < 0.3 ? this.minZoom * fit : 0.3
+      this.camera.zoom = Math.max(minimum, zoom * fit)
+      this.placeCamera(height) // AG change: the planes for the picture's own view
+      target = RenderTexture.create({ width, height, resolution: scale, antialias: true })
+      const [r, g, b] = channels(this.frost ? FROSTED() : LAND())
+      // Export the same post-processed world the customer sees, including AG's glyph treatment.
+      this.app.stage.filterArea = new Rectangle(0, 0, width, height)
+      sizeFaces(this.app.renderer, this.world, target)
+      this.app.renderer.render({ container: this.app.stage, target, clearColor: [r, g, b, 1] })
+      const out = document.createElement("canvas")
+      out.width = width * scale
+      out.height = height * scale
+      out.getContext("2d")!.drawImage(this.app.renderer.extract.canvas(target) as HTMLCanvasElement, 0, 0, out.width, out.height)
+      return out
+    } finally {
+      // AG change: a failed export must not leave an offscreen viewport, filter or texture behind.
+      this.app.stage.filterArea = filterArea
+      target?.destroy(true)
+      this.camera.zoom = zoom
+      this.resize()
+      this.placeCamera()
+    }
   }
   dispose() {
     cancelAnimationFrame(this.frame)

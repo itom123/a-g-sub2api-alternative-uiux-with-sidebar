@@ -35204,27 +35204,33 @@ var JK = class e {
 	}
 	picture(e, t, n = 2) {
 		let r = this.camera.zoom, i = Math.min(e / this.width, t / this.height);
-		this.pool.flush(), this.world.setSize(e, t), this.camera.orthographicSize = e / 2;
-		let a = this.minZoom < .3 ? this.minZoom * i : .3;
-		this.camera.zoom = Math.max(a, r * i), this.placeCamera(t);
-		let o = f.create({
-			width: e,
-			height: t,
-			resolution: n,
-			antialias: !0
-		}), [s, c, l] = iz(this.frost ? KK() : GK()), u = this.app.stage.filterArea ?? this.app.screen;
-		this.app.stage.filterArea = new E(0, 0, e, t), Tz(this.app.renderer, this.world, o), this.app.renderer.render({
-			container: this.app.stage,
-			target: o,
-			clearColor: [
-				s,
-				c,
-				l,
-				1
-			]
-		}), this.app.stage.filterArea = u;
-		let d = document.createElement("canvas");
-		return d.width = e * n, d.height = t * n, d.getContext("2d").drawImage(this.app.renderer.extract.canvas(o), 0, 0, d.width, d.height), o.destroy(!0), this.camera.zoom = r, this.resize(), this.placeCamera(), d;
+		this.pool.flush();
+		let a = this.app.stage.filterArea ?? this.app.screen, o = null;
+		try {
+			this.world.setSize(e, t), this.camera.orthographicSize = e / 2;
+			let a = this.minZoom < .3 ? this.minZoom * i : .3;
+			this.camera.zoom = Math.max(a, r * i), this.placeCamera(t), o = f.create({
+				width: e,
+				height: t,
+				resolution: n,
+				antialias: !0
+			});
+			let [s, c, l] = iz(this.frost ? KK() : GK());
+			this.app.stage.filterArea = new E(0, 0, e, t), Tz(this.app.renderer, this.world, o), this.app.renderer.render({
+				container: this.app.stage,
+				target: o,
+				clearColor: [
+					s,
+					c,
+					l,
+					1
+				]
+			});
+			let u = document.createElement("canvas");
+			return u.width = e * n, u.height = t * n, u.getContext("2d").drawImage(this.app.renderer.extract.canvas(o), 0, 0, u.width, u.height), u;
+		} finally {
+			this.app.stage.filterArea = a, o?.destroy(!0), this.camera.zoom = r, this.resize(), this.placeCamera();
+		}
 	}
 	dispose() {
 		cancelAnimationFrame(this.frame), this.observer.disconnect(), this.resetPresentation();
@@ -45299,24 +45305,34 @@ var NQ = (e) => e.movesAt !== void 0 && e.movesAt >= e.departsAt && e.movesAt <=
 		camera: ve,
 		picture: (e, t, n = "image/jpeg", r = .86, i = "camera") => new Promise((o, s) => {
 			let c = m.view(), l = {
+				minZoom: m.minZoom,
+				viewBounds: m.viewBounds
+			}, u = {
 				framed: re,
 				framedSize: ie,
 				moved: ae
 			};
-			if (i === "overview" && ce(!0)) {
-				let n = m.view(), r = m.canvas.getBoundingClientRect();
-				m.setView({
-					...n,
-					zoom: 1
-				});
-				let i = se(A$(a).corners), o = m.project(n.x, n.y, 0), s = Math.min(q$, G$ * e / 2 / Math.max(1, o.x - i.left, i.right - o.x), G$ * t / 2 / Math.max(1, o.y - i.top, i.bottom - o.y));
-				m.setView({
-					...n,
-					zoom: s / Math.min(e / Math.max(1, r.width), t / Math.max(1, r.height))
-				});
+			try {
+				if (i === "overview" && ce(!0)) {
+					let n = m.view(), r = m.canvas.getBoundingClientRect();
+					m.setView({
+						...n,
+						zoom: 1
+					});
+					let i = se(A$(a).corners), o = m.project(n.x, n.y, 0), s = Math.min(q$, G$ * e / 2 / Math.max(1, o.x - i.left, i.right - o.x), G$ * t / 2 / Math.max(1, o.y - i.top, i.bottom - o.y));
+					m.setView({
+						...n,
+						zoom: s / Math.min(e / Math.max(1, r.width), t / Math.max(1, r.height))
+					});
+				}
+				m.picture(e, t, 1).toBlob((e) => e ? o(e) : s(/* @__PURE__ */ Error("The picture could not be made")), n, r);
+			} finally {
+				if (i === "overview") {
+					m.minZoom = l.minZoom, m.viewBounds = l.viewBounds, m.setView(c);
+					let e = m.view();
+					m.panGrid(c.x - e.x, c.y - e.y), {framed: re, framedSize: ie, moved: ae} = u;
+				}
 			}
-			let u = m.picture(e, t, 1);
-			i === "overview" && (m.setView(c), {framed: re, framedSize: ie, moved: ae} = l), u.toBlob((e) => e ? o(e) : s(/* @__PURE__ */ Error("The picture could not be made")), n, r);
 		}),
 		destroy: () => {
 			ge || (ge = !0, eJ.clear(), N.disconnect(), ue.destroy(), ye.value.stop(), g.dispose(), m.app.stage.filters = [], h.destroy(), j?.dispose(), kH.hold = () => null, j = null, m.dispose(), e.replaceChildren());

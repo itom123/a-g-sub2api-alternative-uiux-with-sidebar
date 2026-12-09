@@ -1129,23 +1129,32 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     picture: (width, height, type = "image/jpeg", quality = 0.86, frame = "camera") =>
       new Promise<Blob>((resolve, reject) => {
         const kept = stage.view()
+        const limits = { minZoom: stage.minZoom, viewBounds: stage.viewBounds }
         const following = { framed, framedSize, moved }
-        if (frame === "overview" && overview(true)) {
-          // The card's own shape, not the element's (a phone's portrait view into a landscape card), about the framed
-          // middle: the picture's zoom is the scene's times its fit (`GameScene.picture`), so the camera is set to
-          // the picture's fit over that.
-          const middle = stage.view(), rect = stage.canvas.getBoundingClientRect()
-          stage.setView({ ...middle, zoom: 1 })
-          const box = outlineBox(outlineOf(file).corners), pivot = stage.project(middle.x, middle.y, 0)
-          const want = Math.min(FIT_MAX_ZOOM, (FILL * width) / 2 / Math.max(1, pivot.x - box.left, box.right - pivot.x), (FILL * height) / 2 / Math.max(1, pivot.y - box.top, box.bottom - pivot.y))
-          stage.setView({ ...middle, zoom: want / Math.min(width / Math.max(1, rect.width), height / Math.max(1, rect.height)) })
+        try {
+          if (frame === "overview" && overview(true)) {
+            // The card's own shape, not the element's (a phone's portrait view into a landscape card), about the framed
+            // middle: the picture's zoom is the scene's times its fit (`GameScene.picture`), so the camera is set to
+            // the picture's fit over that.
+            const middle = stage.view(), rect = stage.canvas.getBoundingClientRect()
+            stage.setView({ ...middle, zoom: 1 })
+            const box = outlineBox(outlineOf(file).corners), pivot = stage.project(middle.x, middle.y, 0)
+            const want = Math.min(FIT_MAX_ZOOM, (FILL * width) / 2 / Math.max(1, pivot.x - box.left, box.right - pivot.x), (FILL * height) / 2 / Math.max(1, pivot.y - box.top, box.bottom - pivot.y))
+            stage.setView({ ...middle, zoom: want / Math.min(width / Math.max(1, rect.width), height / Math.max(1, rect.height)) })
+          }
+          const canvas = stage.picture(width, height, 1)
+          canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The picture could not be made"))), type, quality)
+        } finally {
+          if (frame === "overview") {
+            stage.minZoom = limits.minZoom
+            stage.viewBounds = limits.viewBounds
+            stage.setView(kept)
+            // Panning may legitimately leave the town's bounds; restoring an export must keep that view too.
+            const restored = stage.view()
+            stage.panGrid(kept.x - restored.x, kept.y - restored.y)
+            ;({ framed, framedSize, moved } = following)
+          }
         }
-        const canvas = stage.picture(width, height, 1)
-        if (frame === "overview") {
-          stage.setView(kept)
-          ;({ framed, framedSize, moved } = following)
-        }
-        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The picture could not be made"))), type, quality)
       }),
     destroy: () => {
       if (stopped) return

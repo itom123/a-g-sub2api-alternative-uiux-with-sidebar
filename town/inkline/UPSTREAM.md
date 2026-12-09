@@ -90,6 +90,7 @@ Changes inside this folder (each marked `AG change:` in the code):
   detail (trees, furrows, ripples, reeds, the surf), which `scene.ts` `setCloseDetail` draws only from `CLOSE_ZOOM` in.
   The whole-city minimum zoom scales into an exported picture with its fit, preserving a landscape card's framing
   even when the onscreen element has a different size; ordinary views retain their original 0.3 picture floor.
+  Picture viewport, filters and offscreen texture are restored or disposed in `finally`, including when rendering fails.
 
 AG's own code lives in `../src` and builds on these files:
 `../src/mayor.ts` is derived from upstream `scripts/balance.ts` (the "sensible" bot) and says so in
