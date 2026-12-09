@@ -103,6 +103,46 @@ const viewerRecord = (page: Page) => page.evaluate(() => (window as unknown as {
 /** Sum of a 0xRRGGBB colour's channels: under 384 reads as dark paper, over as light. */
 const lightness = (colour: number) => ((colour >> 16) & 255) + ((colour >> 8) & 255) + (colour & 255)
 
+for (const language of ['zh', 'en'] as const) for (const theme of ['light', 'dark'] as const) {
+  test(`the highest city level and household ledger fit ${language} ${theme}`, async ({ page }) => {
+    const scene = structuredClone(thriving)
+    scene.town.tier = { ...scene.town.tier, index: 11, from: 1_000_000,
+      settlement: { zh: '终极城景', en: 'Ultimate cityscape' },
+      official: { zh: '市长', en: 'Mayor' }, seat: { zh: '市委', en: 'City committee' }, rank: 3 }
+    scene.town.next = null
+    scene.town.points = 2_000_000
+    // Synthetic API data for the page's largest numbers; actual district meshes
+    // and engine saves have a separate real-viewer acceptance probe.
+    scene.town.growth = { rule: 'ag-town-18', builtHomes: 320, earnedHomes: 320, pendingHomes: 0,
+      waterworks: 8, power: 5, industry: 2, protection: .7, commitment: 0, upgradesPending: false,
+      earnedHouseholds: 100_000, metro: { version: 1, households: 100_000, core: 320, districts: 99_680,
+        list: [{ kind: 'arcology', households: 99_680, storeys: 300, ring: 1, slot: 0 }] } }
+    await openTown(page, theme, scene, '/town', language)
+    await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+    await expect(page.getByTestId('town-head')).toContainText(language === 'zh' ? '终极城景' : 'Ultimate cityscape')
+    await expect(page.getByTestId('town-households')).toContainText(/100,?000/)
+    const ledger = page.getByTestId('town-build-ledger')
+    await ledger.scrollIntoViewIfNeeded()
+    await page.evaluate(async () => { await document.fonts.ready })
+    const outsideText = await ledger.evaluate((node) => {
+      const card = node.getBoundingClientRect(), walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+      const outside: Array<{ text: string; left: number; right: number }> = []
+      while (walker.nextNode()) {
+        if (!walker.currentNode.textContent?.trim()) continue
+        const range = document.createRange(); range.selectNodeContents(walker.currentNode)
+        for (const rect of range.getClientRects()) if (rect.width > 0 && (rect.left < card.left - 1 || rect.right > card.right + 1)) {
+          outside.push({ text: walker.currentNode.textContent, left: rect.left - card.left, right: rect.right - card.right })
+        }
+      }
+      return outside
+    })
+    expect(outsideText).toEqual([])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+    await page.screenshot({ path: test.info().outputPath('highest-level-households.png'), fullPage: true })
+    await audit(page, test.info(), `highest-level-households-${language}-${theme}`)
+  })
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} your town is marked as yours, and every other town is only a generated name`, async ({ page }) => {
     const calls = await openTown(page, theme, thriving)
