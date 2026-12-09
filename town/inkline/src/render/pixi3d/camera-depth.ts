@@ -1,0 +1,21 @@
+/**
+ * AG change (not upstream): where the orthographic camera stands and where its far plane lies. The scene used fixed
+ * planes (the camera 6,000 units back, the far plane at 14,000), which held a town but not a whole city seen from far
+ * out: the near plane cut the front of a great city and the ground before it in a straight edge across the bottom of
+ * the view, and the far plane sliced the land past the detail into a band of marks along the top. An orthographic
+ * view looks the same from any distance, so the camera stands back as far as the view shows the ground, and the pixel
+ * pass's least outlined depth step (in raw depth) is scaled so it stays the same in world units.
+ */
+export const DISTANCE = 6000, NEAR = 0.1, FAR = 14000
+/** Room past the ground the view shows, for the tallest towers and the land beyond the view's edge. */
+const MARGIN = 3000
+/** The pixel pass's least outlined depth step at the fixed planes, in world units. */
+const OUTLINE = 0.00012 * (FAR - NEAR)
+
+/** The camera's distance back from its target, its far plane and the outline step, for a view `height` pixels high. */
+export function depthFor(height: number, zoom: number, elevation: number): { distance: number; far: number; threshold: number } {
+  const reach = height / 2 / Math.max(1e-6, zoom) / Math.tan(elevation) + MARGIN
+  const distance = Math.max(DISTANCE, reach)
+  const far = Math.max(FAR, distance + reach)
+  return { distance, far, threshold: OUTLINE / (far - NEAR) }
+}

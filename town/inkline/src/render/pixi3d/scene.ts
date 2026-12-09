@@ -17,6 +17,7 @@ import { backend, channels } from "./gpu.ts"
 import { draw, sizeFaces } from "./materials.ts"
 import type { ParkCell } from "../../game/world/appeal.ts"
 import { PixelArtEffect } from "./pixel-art.ts" // AG change: the town as pixel art
+import { depthFor, FAR, NEAR } from "./camera-depth.ts" // AG change: the clipping planes follow the zoom
 
 /** Where the camera stands: the grid cell it looks at, its zoom, and its angles. */
 export interface CameraView {
@@ -34,7 +35,6 @@ export interface SceneNode {
 }
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
-const DISTANCE = 6000, NEAR = 0.1, FAR = 14000
 // AG change: the water comes from the shared palette (see assets/primitives.ts), read when used.
 const LAND = () => palette.sea, FROSTED = () => palette.seaFrost
 
@@ -184,11 +184,15 @@ export class GameScene {
     this.world.setSize(this.width, this.height)
     this.camera.orthographicSize = this.width / 2
   }
-  private placeCamera() {
+  private placeCamera(height = this.height) {
+    // AG change: the clipping planes follow the zoom (`camera-depth.ts`), so a whole city seen from far out is not cut.
+    const { distance, far, threshold } = depthFor(height, this.camera.zoom, this.elevation)
+    this.camera.far = far
+    this.pixelArt.threshold = threshold
     this.camera.position.set(
-      this.target.x + Math.sin(this.heading) * Math.cos(this.elevation) * DISTANCE,
-      this.target.y + Math.sin(this.elevation) * DISTANCE,
-      this.target.z + Math.cos(this.heading) * Math.cos(this.elevation) * DISTANCE
+      this.target.x + Math.sin(this.heading) * Math.cos(this.elevation) * distance,
+      this.target.y + Math.sin(this.elevation) * distance,
+      this.target.z + Math.cos(this.heading) * Math.cos(this.elevation) * distance
     )
     this.camera.lookAt(this.target)
   }
@@ -452,6 +456,7 @@ export class GameScene {
     // AG change: no closer than 0.3 (a picture of a small view stays legible), unless the host let the camera go wider
     // for a whole town that needs it (a city with its districts); then as wide as the host allows.
     this.camera.zoom = Math.max(Math.min(0.3, this.minZoom), zoom * fit)
+    this.placeCamera(height) // AG change: the planes for the picture's own view
     const target = RenderTexture.create({ width, height, resolution: scale, antialias: true })
     const [r, g, b] = channels(this.frost ? FROSTED() : LAND())
     // Export the same post-processed world the customer sees, including AG's glyph treatment.
@@ -467,6 +472,7 @@ export class GameScene {
     target.destroy(true)
     this.camera.zoom = zoom
     this.resize()
+    this.placeCamera()
     return out
   }
   dispose() {
