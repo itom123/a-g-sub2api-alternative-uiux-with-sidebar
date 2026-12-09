@@ -84,3 +84,6 @@ homes, so the law is unchanged for every town below a large city.
   preservation, and the overview export's own aspect ratio. Reaching the old minimum zoom is insufficient
   if roofs or sides are still outside the canvas. Measure both WebGPU and WebGL, retaining the 40 ms mean
   budget and distinguishing emulated phone viewports from physical-device measurements.
+- Exercise the persisted world map with levels 7 and 11 on both customer and admin pages: every integer
+  level 0–11 is legitimate. Reject an invented level 12, keep the last verified map after a bad refresh and
+  recover on a valid response. Fixtures containing only the old four levels do not cover this release.
