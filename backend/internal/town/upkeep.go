@@ -61,6 +61,22 @@ func (l Ladder) HomesFor(points float64) float64 {
 	return homes
 }
 
+// HouseholdsFor is the households lifetime points have earned, core and districts (the engine's
+// householdsFor): the core's homes until the city is full, the districts' beyond.
+func (l Ladder) HouseholdsFor(points float64) float64 {
+	v := clean(points)
+	t := l.TierOf(v)
+	p := l.Progress(v)
+	if t.Index != len(l.Tiers)-1 {
+		p = math.Min(1, p)
+	}
+	households := math.Round(t.Households[0] + (t.Households[1]-t.Households[0])*p)
+	if l.MaxHouseholds > 0 {
+		households = math.Min(l.MaxHouseholds, households)
+	}
+	return households
+}
+
 // UpkeepFor is the points a day it costs to keep `homes` homes.
 func (l Ladder) UpkeepFor(homes float64) float64 {
 	return l.Upkeep.PerHome * math.Pow(math.Max(0, homes), l.Upkeep.Power)
@@ -242,7 +258,7 @@ func (l Ladder) maintainDaysFrom(rows map[int64]ledgerRow, today, capacityFrom i
 		}
 	}
 	if !started {
-		earned := l.HomesFor(0)
+		earned := l.HouseholdsFor(0)
 		return upkeptDays{Upkept: Upkept{Fed: true, Earned: earned, Kept: earned, Vitality: 1,
 			GranaryCap: u.GranaryDays * l.UpkeepFor(earned), Upkeep: l.UpkeepFor(earned), Aid: aidTotal, Condition: "thriving"}}
 	}
@@ -254,7 +270,8 @@ func (l Ladder) maintainDaysFrom(rows map[int64]ledgerRow, today, capacityFrom i
 	for day := first; day <= today; day++ {
 		r := rows[day]
 		sum += clean(r.points)
-		earned = l.HomesFor(sum)
+		// Households, core and districts: the higher the level, the more it takes to keep (owner, 9 December).
+		earned = l.HouseholdsFor(sum)
 		if day < capacityFrom {
 			earned = math.Min(240, earned)
 		}

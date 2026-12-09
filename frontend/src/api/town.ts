@@ -7,6 +7,18 @@ import { apiClient } from './client'
 
 /** A label in both languages the site speaks, as the town engine names it. */
 /**
+ * Households kept, core (城区, the island) and districts (片区, the rings around it), from engine ag-town-18 on:
+ * each district's kind, households, height and place in the rings.
+ */
+export interface TownMetro {
+  version: number
+  households: number
+  core: number
+  districts: number
+  list: Array<{ kind: string; households: number; storeys: number; ring: number; slot: number }>
+}
+
+/**
  * The town's 编制 (engine ag-town-17 on): used and cap for every facility kind, each sector (1 农林牧渔, 2 工矿制造,
  * 3 供销与公共服务, a shared cap counted once) and what each rating allows. The engine keeps every cap.
  */
@@ -89,7 +101,7 @@ export interface TownProsperity {
 }
 export interface Town {
   prosperity?: TownProsperity
-  growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number; commitment?: number; upgradesPending?: boolean; quota?: TownQuota }
+  growth?: { rule: string; builtHomes: number; earnedHomes: number; pendingHomes: number; waterworks: number; power: number; industry: number; protection: number; commitment?: number; upgradesPending?: boolean; quota?: TownQuota; earnedHouseholds?: number; metro?: TownMetro }
   enabled: boolean
   /** The town has been founded and has a save to show. */
   ready: boolean

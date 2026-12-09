@@ -127,7 +127,7 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'tended': return tendedLine(d, t)
     case 'overQuota': return overQuotaLine(d, t)
     case 'disaster': return disasterLine(d, t)
-    case 'termBegan': return t('town.journal.termBegan', { official: t(`town.tiers.${Math.max(0, Math.min(3, count(d.tier)))}.official`), phrase: temperWords(d.temperament, t, text(d.zh)).phrase })
+    case 'termBegan': return t('town.journal.termBegan', { official: t(`town.tiers.${Math.max(0, Math.min(11, count(d.tier)))}.official`), phrase: temperWords(d.temperament, t, text(d.zh)).phrase })
     case 'barter': {
       const gave = (d.gave ?? {}) as Record<string, unknown>, got = (d.got ?? {}) as Record<string, unknown>
       return t(d.pending === true ? 'town.journal.barterDispatched' : d.chosen === true ? 'town.journal.barterChosen' : 'town.journal.barter', { with: text(d.with), gave: good(gave.good), gaveAmount: count(gave.amount), got: good(got.good), gotAmount: count(got.amount) })

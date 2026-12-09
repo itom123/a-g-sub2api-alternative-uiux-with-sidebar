@@ -104,7 +104,8 @@ func TestAdminOverviewStatesItsScope(t *testing.T) {
 	view := body.Data
 	require.True(t, view.Enabled)
 	require.Equal(t, "青", view.Search)
-	require.Equal(t, []float64{0, 150, 1500, 15000}, view.TierFrom)
+	// Twelve levels since ag-town-18 (owner, 8 December 2026).
+	require.Equal(t, []float64{0, 150, 1500, 15000, 30000, 60000, 100000, 160000, 250000, 400000, 650000, 1e6}, view.TierFrom)
 	county := view.County
 	require.NotNil(t, county)
 	require.True(t, county.Complete)
@@ -113,7 +114,7 @@ func TestAdminOverviewStatesItsScope(t *testing.T) {
 	require.Equal(t, 1, county.Unfounded)
 	require.Equal(t, 1, county.CatchingUp)
 	require.Equal(t, map[string]int{"thriving": 1, "hungry": 1, "famine": 1}, county.Conditions)
-	require.Equal(t, []int{1, 1, 0, 1}, county.Tiers)
+	require.Equal(t, []int{1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0}, county.Tiers, "one bin for each of the twelve levels")
 	require.Equal(t, 3, county.StagesCounted)
 	stages := 0
 	for _, n := range county.Stages {

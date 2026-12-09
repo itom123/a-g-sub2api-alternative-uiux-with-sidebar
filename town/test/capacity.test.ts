@@ -6,7 +6,7 @@ import { read } from "../src/mayor.ts"
 import { headless } from "../inkline/src/game/headless.ts"
 import { CHARTER } from "../src/engine.ts"
 import { GridBuilder, DIRS, key, useAt } from "../inkline/src/game/world/grid.ts"
-import { homesFor, minutesFor } from "../src/tiers.ts"
+import { homesFor, householdsFor, minutesFor } from "../src/tiers.ts"
 import { maintain, upkeepFor } from "../src/upkeep.ts"
 
 test("capacity follows usage beyond the released limit with enough construction for service lanes", () => {
@@ -26,10 +26,11 @@ test("expansion never retrospectively charges old years at a larger size", () =>
   const adoption = maintain(ledger, 150, 150)
   assert.equal(adoption.points, legacy.points)
   assert.ok(adoption.kept >= legacy.kept)
-  assert.equal(adoption.earned - legacy.earned, 80)
+  // Households (ag-town-18): the large city's districts on top of the core's 320 homes.
+  assert.equal(adoption.earned - legacy.earned, householdsFor(45000) - 240)
   assert.ok(Math.abs(adoption.granary - legacy.granary) < 1e-8, "the empty historical granary is not charged a fictional expansion")
   const fed = maintain(ledger, 0, 0)
-  assert.equal(fed.upkeep, upkeepFor(320))
+  assert.equal(fed.upkeep, upkeepFor(householdsFor(45000)))
   assert.deepEqual(maintain(ledger, 150, 150), adoption, "replay is idempotent")
   assert.notDeepEqual(maintain(ledger, 150), adoption, "the control catches retroactive expanded upkeep")
   const abandoned = maintain(ledger, 10000, 10000)

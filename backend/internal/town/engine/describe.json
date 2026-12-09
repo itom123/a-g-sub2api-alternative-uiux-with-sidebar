@@ -1,6 +1,6 @@
 {
-  "engineVersion": "ag-town-17",
-  "saveWriterVersion": 17,
+  "engineVersion": "ag-town-18",
+  "saveWriterVersion": 18,
   "engagement": {
     "weekPoints": 560,
     "recentWeeks": 12,
@@ -496,6 +496,7 @@
   },
   "budgetMinutes": 15,
   "maxHomes": 320,
+  "maxHouseholds": 100000,
   "maxMinutes": 300,
   "coinsPerPoint": 50,
   "tiers": [
@@ -524,6 +525,10 @@
       "minutes": [
         4,
         18
+      ],
+      "households": [
+        8,
+        36
       ]
     },
     {
@@ -551,6 +556,10 @@
       "minutes": [
         18,
         45
+      ],
+      "households": [
+        36,
+        84
       ]
     },
     {
@@ -578,6 +587,10 @@
       "minutes": [
         45,
         85
+      ],
+      "households": [
+        84,
+        160
       ]
     },
     {
@@ -605,6 +618,258 @@
       "minutes": [
         85,
         192.5
+      ],
+      "households": [
+        160,
+        240
+      ]
+    },
+    {
+      "index": 4,
+      "from": 30000,
+      "settlement": {
+        "zh": "大城市",
+        "en": "Large city"
+      },
+      "official": {
+        "zh": "市长",
+        "en": "Mayor"
+      },
+      "seat": {
+        "zh": "市委",
+        "en": "City committee"
+      },
+      "suffix": "市",
+      "hall": 2,
+      "rank": 3,
+      "homes": [
+        240,
+        400
+      ],
+      "minutes": [
+        192.5,
+        407.5
+      ],
+      "households": [
+        240,
+        900
+      ]
+    },
+    {
+      "index": 5,
+      "from": 60000,
+      "settlement": {
+        "zh": "特大城市",
+        "en": "Megacity"
+      },
+      "official": {
+        "zh": "市长",
+        "en": "Mayor"
+      },
+      "seat": {
+        "zh": "市委",
+        "en": "City committee"
+      },
+      "suffix": "市",
+      "hall": 2,
+      "rank": 3,
+      "homes": [
+        320,
+        320
+      ],
+      "minutes": [
+        300,
+        300
+      ],
+      "households": [
+        900,
+        1800
+      ]
+    },
+    {
+      "index": 6,
+      "from": 100000,
+      "settlement": {
+        "zh": "超大城市",
+        "en": "Super-metropolis"
+      },
+      "official": {
+        "zh": "市长",
+        "en": "Mayor"
+      },
+      "seat": {
+        "zh": "市委",
+        "en": "City committee"
+      },
+      "suffix": "市",
+      "hall": 2,
+      "rank": 3,
+      "homes": [
+        320,
+        320
+      ],
+      "minutes": [
+        300,
+        300
+      ],
+      "households": [
+        1800,
+        3500
+      ]
+    },
+    {
+      "index": 7,
+      "from": 160000,
+      "settlement": {
+        "zh": "大都会",
+        "en": "Metropolis"
+      },
+      "official": {
+        "zh": "市长",
+        "en": "Mayor"
+      },
+      "seat": {
+        "zh": "市委",
+        "en": "City committee"
+      },
+      "suffix": "市",
+      "hall": 2,
+      "rank": 3,
+      "homes": [
+        320,
+        320
+      ],
+      "minutes": [
+        300,
+        300
+      ],
+      "households": [
+        3500,
+        7000
+      ]
+    },
+    {
+      "index": 8,
+      "from": 250000,
+      "settlement": {
+        "zh": "城市群",
+        "en": "Conurbation"
+      },
+      "official": {
+        "zh": "市长",
+        "en": "Mayor"
+      },
+      "seat": {
+        "zh": "市委",
+        "en": "City committee"
+      },
+      "suffix": "市",
+      "hall": 2,
+      "rank": 3,
+      "homes": [
+        320,
+        320
+      ],
+      "minutes": [
+        300,
+        300
+      ],
+      "households": [
+        7000,
+        14000
+      ]
+    },
+    {
+      "index": 9,
+      "from": 400000,
+      "settlement": {
+        "zh": "巨构都市",
+        "en": "Megastructure city"
+      },
+      "official": {
+        "zh": "市长",
+        "en": "Mayor"
+      },
+      "seat": {
+        "zh": "市委",
+        "en": "City committee"
+      },
+      "suffix": "市",
+      "hall": 2,
+      "rank": 3,
+      "homes": [
+        320,
+        320
+      ],
+      "minutes": [
+        300,
+        300
+      ],
+      "households": [
+        14000,
+        28000
+      ]
+    },
+    {
+      "index": 10,
+      "from": 650000,
+      "settlement": {
+        "zh": "穹顶城",
+        "en": "Arcology"
+      },
+      "official": {
+        "zh": "市长",
+        "en": "Mayor"
+      },
+      "seat": {
+        "zh": "市委",
+        "en": "City committee"
+      },
+      "suffix": "市",
+      "hall": 2,
+      "rank": 3,
+      "homes": [
+        320,
+        320
+      ],
+      "minutes": [
+        300,
+        300
+      ],
+      "households": [
+        28000,
+        56000
+      ]
+    },
+    {
+      "index": 11,
+      "from": 1000000,
+      "settlement": {
+        "zh": "终极城景",
+        "en": "Ultimate cityscape"
+      },
+      "official": {
+        "zh": "市长",
+        "en": "Mayor"
+      },
+      "seat": {
+        "zh": "市委",
+        "en": "City committee"
+      },
+      "suffix": "市",
+      "hall": 2,
+      "rank": 3,
+      "homes": [
+        320,
+        320
+      ],
+      "minutes": [
+        300,
+        300
+      ],
+      "households": [
+        56000,
+        100000
       ]
     }
   ],
@@ -647,112 +912,176 @@
       "tier": 0,
       "progress": 0,
       "minutes": 4,
-      "homes": 8
+      "homes": 8,
+      "households": 8
     },
     {
       "points": 1,
       "tier": 0,
       "progress": 0.006666666666666667,
       "minutes": 4.093333333333334,
-      "homes": 8
+      "homes": 8,
+      "households": 8
     },
     {
       "points": 15,
       "tier": 0,
       "progress": 0.1,
       "minutes": 5.4,
-      "homes": 11
+      "homes": 11,
+      "households": 11
     },
     {
       "points": 150,
       "tier": 1,
       "progress": 0,
       "minutes": 18,
-      "homes": 36
+      "homes": 36,
+      "households": 36
     },
     {
       "points": 999.5,
       "tier": 1,
       "progress": 0.6292592592592593,
       "minutes": 34.99,
-      "homes": 66
+      "homes": 66,
+      "households": 66
     },
     {
       "points": 1499.99,
       "tier": 1,
       "progress": 0.9999925925925925,
       "minutes": 44.9998,
-      "homes": 84
+      "homes": 84,
+      "households": 84
     },
     {
       "points": 1500,
       "tier": 2,
       "progress": 0,
       "minutes": 45,
-      "homes": 84
+      "homes": 84,
+      "households": 84
     },
     {
       "points": 4000,
       "tier": 2,
       "progress": 0.18518518518518517,
       "minutes": 52.407407407407405,
-      "homes": 98
+      "homes": 98,
+      "households": 98
     },
     {
       "points": 15000,
       "tier": 3,
       "progress": 0,
       "minutes": 85,
-      "homes": 160
+      "homes": 160,
+      "households": 160
+    },
+    {
+      "points": 29999,
+      "tier": 3,
+      "progress": 0.9999333333333333,
+      "minutes": 192.49283333333335,
+      "homes": 240,
+      "households": 240
     },
     {
       "points": 30000,
-      "tier": 3,
-      "progress": 1,
+      "tier": 4,
+      "progress": 0,
       "minutes": 192.5,
-      "homes": 240
+      "homes": 240,
+      "households": 240
     },
     {
       "points": 31135.547,
-      "tier": 3,
-      "progress": 1.0757031333333333,
+      "tier": 4,
+      "progress": 0.03785156666666662,
       "minutes": 200.63808683333332,
-      "homes": 246
+      "homes": 246,
+      "households": 265
     },
     {
       "points": 35000,
-      "tier": 3,
-      "progress": 1.3333333333333333,
+      "tier": 4,
+      "progress": 0.16666666666666666,
       "minutes": 228.33333333333331,
-      "homes": 267
+      "homes": 267,
+      "households": 350
     },
     {
       "points": 45000,
-      "tier": 3,
-      "progress": 2,
+      "tier": 4,
+      "progress": 0.5,
       "minutes": 300,
-      "homes": 320
+      "homes": 320,
+      "households": 570
+    },
+    {
+      "points": 60000,
+      "tier": 5,
+      "progress": 0,
+      "minutes": 300,
+      "homes": 320,
+      "households": 900
     },
     {
       "points": 99999,
-      "tier": 3,
-      "progress": 5.6666,
+      "tier": 5,
+      "progress": 0.999975,
       "minutes": 300,
-      "homes": 320
+      "homes": 320,
+      "households": 1800
     },
     {
       "points": 150000,
-      "tier": 3,
-      "progress": 9,
+      "tier": 6,
+      "progress": 0.8333333333333334,
       "minutes": 300,
-      "homes": 320
+      "homes": 320,
+      "households": 3217
+    },
+    {
+      "points": 250000,
+      "tier": 8,
+      "progress": 0,
+      "minutes": 300,
+      "homes": 320,
+      "households": 7000
+    },
+    {
+      "points": 650000,
+      "tier": 10,
+      "progress": 0,
+      "minutes": 300,
+      "homes": 320,
+      "households": 28000
+    },
+    {
+      "points": 1000000,
+      "tier": 11,
+      "progress": 0,
+      "minutes": 300,
+      "homes": 320,
+      "households": 56000
     },
     {
       "points": 2000000,
-      "tier": 3,
-      "progress": 132.33333333333334,
+      "tier": 11,
+      "progress": 1,
       "minutes": 300,
-      "homes": 320
+      "homes": 320,
+      "households": 100000
+    },
+    {
+      "points": 3000000,
+      "tier": 11,
+      "progress": 2,
+      "minutes": 300,
+      "homes": 320,
+      "households": 100000
     }
   ],
   "pointSamples": [
@@ -1078,12 +1407,12 @@
           "rising": false,
           "points": 45000,
           "today": 0,
-          "earned": 320,
-          "kept": 49.83350318341917,
-          "vitality": 0.1557296974481849,
+          "earned": 570,
+          "kept": 88.76592754546539,
+          "vitality": 0.15572969744818488,
           "granary": 0,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 0.24704765930480052,
+          "granaryCap": 1146.8117810451536,
+          "upkeep": 0.5873108978577188,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
@@ -1098,12 +1427,12 @@
           "rising": false,
           "points": 45000,
           "today": 0,
-          "earned": 320,
-          "kept": 47.54380135831627,
-          "vitality": 0.14857437924473835,
+          "earned": 570,
+          "kept": 83.32257771364806,
+          "vitality": 0.14617996090113694,
           "granary": 0,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 0.2302181026250457,
+          "granaryCap": 1146.8117810451536,
+          "upkeep": 0.5341246998561265,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
@@ -1118,12 +1447,12 @@
           "rising": false,
           "points": 45000,
           "today": 0,
-          "earned": 320,
-          "kept": 10.52688274241956,
-          "vitality": 0.03289650857006112,
+          "earned": 570,
+          "kept": 13.36438514153474,
+          "vitality": 0.02344628972199077,
           "granary": 0,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 0.02398547338759609,
+          "granaryCap": 1146.8117810451536,
+          "upkeep": 0.03431010842426146,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
@@ -1138,12 +1467,12 @@
           "rising": false,
           "points": 45000,
           "today": 0,
-          "earned": 320,
-          "kept": 0.5994895743684765,
-          "vitality": 0.0018734049199014891,
+          "earned": 570,
+          "kept": 0.6325594353036195,
+          "vitality": 0.0011097533952695079,
           "granary": 0,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 0.000325965073150811,
+          "granaryCap": 1146.8117810451536,
+          "upkeep": 0.00035330568308810474,
           "ranOut": 121,
           "sustainable": 0,
           "aid": 0,
@@ -1194,16 +1523,16 @@
           "rising": true,
           "points": 45806,
           "today": 806,
-          "earned": 320,
-          "kept": 184.91675159170958,
-          "vitality": 0.5778648487240925,
-          "granary": 482.3972570640273,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 1.7658873669304311,
+          "earned": 588,
+          "kept": 339.7845310497663,
+          "vitality": 0.5778648487240924,
+          "granary": 805.3846506232231,
+          "granaryCap": 1201.5610766301274,
+          "upkeep": 4.398494176211384,
           "ranOut": null,
           "sustainable": 1135.3857711316707,
           "aid": 0,
-          "purse": 45007.4184340308,
+          "purse": 44684.06273875413,
           "spent30": 0,
           "condition": "recovering",
           "day": 150
@@ -1214,16 +1543,16 @@
           "rising": true,
           "points": 45806,
           "today": 0,
-          "earned": 320,
-          "kept": 252.4583757958548,
-          "vitality": 0.7889324243620462,
-          "granary": 480.6313696970969,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 2.8169769406952323,
+          "earned": 588,
+          "kept": 463.89226552488316,
+          "vitality": 0.7889324243620461,
+          "granary": 800.9861564470118,
+          "granaryCap": 1201.5610766301274,
+          "upkeep": 7.016561135327423,
           "ranOut": null,
           "sustainable": 1135.3857711316707,
           "aid": 0,
-          "purse": 45007.4184340308,
+          "purse": 44684.06273875413,
           "spent30": 0,
           "condition": "recovering",
           "day": 151
@@ -1234,16 +1563,16 @@
           "rising": false,
           "points": 45806,
           "today": 0,
-          "earned": 320,
-          "kept": 319.9999999999999,
+          "earned": 588,
+          "kept": 587.9999999999998,
           "vitality": 0.9999999999999997,
-          "granary": 286.1054835266395,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 4.019977142200225,
+          "granary": 316.4586642262563,
+          "granaryCap": 1201.5610766301274,
+          "upkeep": 10.013008971917724,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 45007.4184340308,
+          "purse": 44684.06273875413,
           "spent30": 0,
           "condition": "thriving",
           "day": 200
@@ -1254,16 +1583,16 @@
           "rising": false,
           "points": 45806,
           "today": 0,
-          "earned": 320,
-          "kept": 1.5221377715035374,
-          "vitality": 0.004756680535948554,
+          "earned": 588,
+          "kept": 1.1642034492782614,
+          "vitality": 0.0019799378389086077,
           "granary": 0,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 0.001318801889509129,
-          "ranOut": 272,
+          "granaryCap": 1201.5610766301274,
+          "upkeep": 0.0008821489848697642,
+          "ranOut": 232,
           "sustainable": 0,
           "aid": 0,
-          "purse": 45007.4184340308,
+          "purse": 44684.06273875413,
           "spent30": 0,
           "condition": "ruined",
           "day": 500
@@ -2290,16 +2619,16 @@
           "rising": false,
           "points": 218200,
           "today": 2182,
-          "earned": 320,
-          "kept": 320,
+          "earned": 5763,
+          "kept": 5763,
           "vitality": 1,
-          "granary": 482.3972570640273,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 4.0199771422002275,
+          "granary": 36868.27274043561,
+          "granaryCap": 36868.27274043561,
+          "upkeep": 307.23560617029676,
           "ranOut": null,
           "sustainable": 21293.02774776611,
           "aid": 0,
-          "purse": 217354.08707566987,
+          "purse": 171756.49916332404,
           "spent30": 0,
           "condition": "thriving",
           "day": 99
@@ -2310,16 +2639,16 @@
           "rising": false,
           "points": 218200,
           "today": 0,
-          "earned": 320,
-          "kept": 320,
+          "earned": 5763,
+          "kept": 5763,
           "vitality": 1,
-          "granary": 277.37842281181616,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 4.0199771422002275,
+          "granary": 21199.256825750526,
+          "granaryCap": 36868.27274043561,
+          "upkeep": 307.23560617029676,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 217354.08707566987,
+          "purse": 171756.49916332404,
           "spent30": 0,
           "condition": "thriving",
           "day": 150
@@ -2330,16 +2659,16 @@
           "rising": false,
           "points": 218200,
           "today": 0,
-          "earned": 320,
-          "kept": 320,
+          "earned": 5763,
+          "kept": 5763,
           "vitality": 1,
-          "granary": 36.17979427980277,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 4.0199771422002275,
+          "granary": 2765.120455532713,
+          "granaryCap": 36868.27274043561,
+          "upkeep": 307.23560617029676,
           "ranOut": null,
           "sustainable": 0,
           "aid": 0,
-          "purse": 217354.08707566987,
+          "purse": 171756.49916332404,
           "spent30": 0,
           "condition": "thriving",
           "day": 210
@@ -2350,16 +2679,16 @@
           "rising": false,
           "points": 218200,
           "today": 0,
-          "earned": 320,
-          "kept": 320,
+          "earned": 5763,
+          "kept": 5763,
           "vitality": 1,
-          "granary": 7.318590178329032e-13,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 4.0199771422002275,
+          "granary": 4.263256414560601e-11,
+          "granaryCap": 36868.27274043561,
+          "upkeep": 307.23560617029676,
           "ranOut": 220,
           "sustainable": 0,
           "aid": 0,
-          "purse": 217354.08707566987,
+          "purse": 171756.49916332404,
           "spent30": 0,
           "condition": "hungry",
           "day": 220
@@ -2370,16 +2699,16 @@
           "rising": false,
           "points": 218200,
           "today": 0,
-          "earned": 320,
-          "kept": 121.02750699302777,
-          "vitality": 0.3782109593532118,
+          "earned": 5763,
+          "kept": 349.61487843895975,
+          "vitality": 0.060665430928155434,
           "granary": 0,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 0.9350282823270556,
+          "granaryCap": 36868.27274043561,
+          "upkeep": 4.5907482348412065,
           "ranOut": 220,
           "sustainable": 0,
           "aid": 0,
-          "purse": 217354.08707566987,
+          "purse": 171756.49916332404,
           "spent30": 0,
           "condition": "ruined",
           "day": 230
@@ -2390,16 +2719,16 @@
           "rising": false,
           "points": 218200,
           "today": 0,
-          "earned": 320,
-          "kept": 27.05593313875511,
-          "vitality": 0.08454979105860971,
+          "earned": 5763,
+          "kept": 40.83157971590117,
+          "vitality": 0.007085125753236365,
           "granary": 0,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 0.09883081840500123,
+          "granaryCap": 36868.27274043561,
+          "upkeep": 0.18322844247585104,
           "ranOut": 220,
           "sustainable": 0,
           "aid": 0,
-          "purse": 217354.08707566987,
+          "purse": 171756.49916332404,
           "spent30": 0,
           "condition": "ruined",
           "day": 260
@@ -2410,16 +2739,16 @@
           "rising": false,
           "points": 218200,
           "today": 0,
-          "earned": 320,
-          "kept": 2.3388721623200013,
-          "vitality": 0.007308975507250004,
+          "earned": 5763,
+          "kept": 2.6109610627745496,
+          "vitality": 0.00045305588456959043,
           "granary": 0,
-          "granaryCap": 482.3972570640273,
-          "upkeep": 0.0025119346892940107,
+          "granaryCap": 36868.27274043561,
+          "upkeep": 0.0029627786678956785,
           "ranOut": 220,
           "sustainable": 0,
           "aid": 0,
-          "purse": 217354.08707566987,
+          "purse": 171756.49916332404,
           "spent30": 0,
           "condition": "ruined",
           "day": 400
@@ -13061,6 +13390,262 @@
       "temperament": "careless"
     },
     {
+      "seed": 11,
+      "tier": 4,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20373,
+      "temperament": "careless"
+    },
+    {
+      "seed": 11,
+      "tier": 4,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20464,
+      "temperament": "careless"
+    },
+    {
+      "seed": 11,
+      "tier": 4,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20646,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 11,
+      "tier": 4,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20828,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 11,
+      "tier": 5,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20373,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 11,
+      "tier": 5,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20464,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 11,
+      "tier": 5,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20646,
+      "temperament": "steady"
+    },
+    {
+      "seed": 11,
+      "tier": 5,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20828,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 11,
+      "tier": 6,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20373,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 11,
+      "tier": 6,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20464,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 11,
+      "tier": 6,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20646,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 11,
+      "tier": 6,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20828,
+      "temperament": "steady"
+    },
+    {
+      "seed": 11,
+      "tier": 7,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20373,
+      "temperament": "careless"
+    },
+    {
+      "seed": 11,
+      "tier": 7,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20464,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 11,
+      "tier": 7,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20646,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 11,
+      "tier": 7,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20828,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 11,
+      "tier": 8,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20373,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 11,
+      "tier": 8,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20464,
+      "temperament": "showy"
+    },
+    {
+      "seed": 11,
+      "tier": 8,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20646,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 11,
+      "tier": 8,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20828,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 11,
+      "tier": 9,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20373,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 11,
+      "tier": 9,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20464,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 11,
+      "tier": 9,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20646,
+      "temperament": "steady"
+    },
+    {
+      "seed": 11,
+      "tier": 9,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20828,
+      "temperament": "steady"
+    },
+    {
+      "seed": 11,
+      "tier": 10,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20373,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 11,
+      "tier": 10,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20464,
+      "temperament": "showy"
+    },
+    {
+      "seed": 11,
+      "tier": 10,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20646,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 11,
+      "tier": 10,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20828,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 11,
+      "tier": 11,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20373,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 11,
+      "tier": 11,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20464,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 11,
+      "tier": 11,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20646,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 11,
+      "tier": 11,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20828,
+      "temperament": "hasty"
+    },
+    {
       "seed": 4242,
       "tier": 0,
       "day": 20454,
@@ -13187,6 +13772,262 @@
       "term": 229,
       "termStart": 20783,
       "temperament": "tightFisted"
+    },
+    {
+      "seed": 4242,
+      "tier": 4,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20419,
+      "temperament": "careless"
+    },
+    {
+      "seed": 4242,
+      "tier": 4,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20510,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 4242,
+      "tier": 4,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20601,
+      "temperament": "steady"
+    },
+    {
+      "seed": 4242,
+      "tier": 4,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20783,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 4242,
+      "tier": 5,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20419,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 4242,
+      "tier": 5,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20510,
+      "temperament": "steady"
+    },
+    {
+      "seed": 4242,
+      "tier": 5,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20601,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 4242,
+      "tier": 5,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20783,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 4242,
+      "tier": 6,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20419,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 4242,
+      "tier": 6,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20510,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 4242,
+      "tier": 6,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20601,
+      "temperament": "careless"
+    },
+    {
+      "seed": 4242,
+      "tier": 6,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20783,
+      "temperament": "showy"
+    },
+    {
+      "seed": 4242,
+      "tier": 7,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20419,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 4242,
+      "tier": 7,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20510,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 4242,
+      "tier": 7,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20601,
+      "temperament": "showy"
+    },
+    {
+      "seed": 4242,
+      "tier": 7,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20783,
+      "temperament": "careless"
+    },
+    {
+      "seed": 4242,
+      "tier": 8,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20419,
+      "temperament": "showy"
+    },
+    {
+      "seed": 4242,
+      "tier": 8,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20510,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 4242,
+      "tier": 8,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20601,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 4242,
+      "tier": 8,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20783,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 4242,
+      "tier": 9,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20419,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 4242,
+      "tier": 9,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20510,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 4242,
+      "tier": 9,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20601,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 4242,
+      "tier": 9,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20783,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 4242,
+      "tier": 10,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20419,
+      "temperament": "steady"
+    },
+    {
+      "seed": 4242,
+      "tier": 10,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20510,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 4242,
+      "tier": 10,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20601,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 4242,
+      "tier": 10,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20783,
+      "temperament": "careless"
+    },
+    {
+      "seed": 4242,
+      "tier": 11,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20419,
+      "temperament": "steady"
+    },
+    {
+      "seed": 4242,
+      "tier": 11,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20510,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 4242,
+      "tier": 11,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20601,
+      "temperament": "showy"
+    },
+    {
+      "seed": 4242,
+      "tier": 11,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20783,
+      "temperament": "handsOn"
     },
     {
       "seed": 90001,
@@ -13317,6 +14158,262 @@
       "temperament": "handsOn"
     },
     {
+      "seed": 90001,
+      "tier": 4,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20382,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 4,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20473,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 4,
+      "day": 20654,
+      "term": 226,
+      "termStart": 20564,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 4,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20837,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 5,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20382,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 90001,
+      "tier": 5,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20473,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 90001,
+      "tier": 5,
+      "day": 20654,
+      "term": 226,
+      "termStart": 20564,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 90001,
+      "tier": 5,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20837,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 90001,
+      "tier": 6,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20382,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 90001,
+      "tier": 6,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20473,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 6,
+      "day": 20654,
+      "term": 226,
+      "termStart": 20564,
+      "temperament": "careless"
+    },
+    {
+      "seed": 90001,
+      "tier": 6,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20837,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 7,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20382,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 7,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20473,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 7,
+      "day": 20654,
+      "term": 226,
+      "termStart": 20564,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 90001,
+      "tier": 7,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20837,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 90001,
+      "tier": 8,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20382,
+      "temperament": "steady"
+    },
+    {
+      "seed": 90001,
+      "tier": 8,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20473,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 90001,
+      "tier": 8,
+      "day": 20654,
+      "term": 226,
+      "termStart": 20564,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 90001,
+      "tier": 8,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20837,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 9,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20382,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 90001,
+      "tier": 9,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20473,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 90001,
+      "tier": 9,
+      "day": 20654,
+      "term": 226,
+      "termStart": 20564,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 90001,
+      "tier": 9,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20837,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 90001,
+      "tier": 10,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20382,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 90001,
+      "tier": 10,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20473,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 90001,
+      "tier": 10,
+      "day": 20654,
+      "term": 226,
+      "termStart": 20564,
+      "temperament": "careless"
+    },
+    {
+      "seed": 90001,
+      "tier": 10,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20837,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 90001,
+      "tier": 11,
+      "day": 20454,
+      "term": 224,
+      "termStart": 20382,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 90001,
+      "tier": 11,
+      "day": 20554,
+      "term": 225,
+      "termStart": 20473,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 90001,
+      "tier": 11,
+      "day": 20654,
+      "term": 226,
+      "termStart": 20564,
+      "temperament": "steady"
+    },
+    {
+      "seed": 90001,
+      "tier": 11,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20837,
+      "temperament": "shrewd"
+    },
+    {
       "seed": 1234567,
       "tier": 0,
       "day": 20454,
@@ -13445,6 +14542,262 @@
       "temperament": "softHearted"
     },
     {
+      "seed": 1234567,
+      "tier": 4,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20414,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 4,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20505,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 4,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20596,
+      "temperament": "careless"
+    },
+    {
+      "seed": 1234567,
+      "tier": 4,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20778,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 1234567,
+      "tier": 5,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20414,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 5,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20505,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 5,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20596,
+      "temperament": "careless"
+    },
+    {
+      "seed": 1234567,
+      "tier": 5,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20778,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 6,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20414,
+      "temperament": "showy"
+    },
+    {
+      "seed": 1234567,
+      "tier": 6,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20505,
+      "temperament": "showy"
+    },
+    {
+      "seed": 1234567,
+      "tier": 6,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20596,
+      "temperament": "careless"
+    },
+    {
+      "seed": 1234567,
+      "tier": 6,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20778,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 7,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20414,
+      "temperament": "careless"
+    },
+    {
+      "seed": 1234567,
+      "tier": 7,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20505,
+      "temperament": "careless"
+    },
+    {
+      "seed": 1234567,
+      "tier": 7,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20596,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 7,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20778,
+      "temperament": "careless"
+    },
+    {
+      "seed": 1234567,
+      "tier": 8,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20414,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 8,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20505,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 8,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20596,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 8,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20778,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 9,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20414,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 9,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20505,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 1234567,
+      "tier": 9,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20596,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 9,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20778,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 10,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20414,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 10,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20505,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 10,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20596,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 10,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20778,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 1234567,
+      "tier": 11,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20414,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 1234567,
+      "tier": 11,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20505,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 1234567,
+      "tier": 11,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20596,
+      "temperament": "steady"
+    },
+    {
+      "seed": 1234567,
+      "tier": 11,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20778,
+      "temperament": "showy"
+    },
+    {
       "seed": 2147483725,
       "tier": 0,
       "day": 20454,
@@ -13571,6 +14924,262 @@
       "term": 229,
       "termStart": 20816,
       "temperament": "hasty"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 4,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20452,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 4,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20543,
+      "temperament": "careless"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 4,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20634,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 4,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20816,
+      "temperament": "steady"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 5,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20452,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 5,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20543,
+      "temperament": "tightFisted"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 5,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20634,
+      "temperament": "steady"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 5,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20816,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 6,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20452,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 6,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20543,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 6,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20634,
+      "temperament": "shrewd"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 6,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20816,
+      "temperament": "showy"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 7,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20452,
+      "temperament": "showy"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 7,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20543,
+      "temperament": "careless"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 7,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20634,
+      "temperament": "careless"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 7,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20816,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 8,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20452,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 8,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20543,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 8,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20634,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 8,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20816,
+      "temperament": "careless"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 9,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20452,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 9,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20543,
+      "temperament": "careless"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 9,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20634,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 9,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20816,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 10,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20452,
+      "temperament": "showy"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 10,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20543,
+      "temperament": "steady"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 10,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20634,
+      "temperament": "handsOn"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 10,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20816,
+      "temperament": "careless"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 11,
+      "day": 20454,
+      "term": 225,
+      "termStart": 20452,
+      "temperament": "softHearted"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 11,
+      "day": 20554,
+      "term": 226,
+      "termStart": 20543,
+      "temperament": "showy"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 11,
+      "day": 20654,
+      "term": 227,
+      "termStart": 20634,
+      "temperament": "hasty"
+    },
+    {
+      "seed": 2147483725,
+      "tier": 11,
+      "day": 20854,
+      "term": 229,
+      "termStart": 20816,
+      "temperament": "steady"
     }
   ],
   "stems": [

@@ -16,13 +16,14 @@ func TestLadderMatchesEngine(t *testing.T) {
 	require.NoError(t, err)
 	require.NotEmpty(t, l.EngineVersion)
 	require.Equal(t, saveWriterVersion, l.SaveWriterVersion, "Go and the embedded simulator must enforce the same writer protocol")
-	require.Len(t, l.Tiers, 4)
+	require.Len(t, l.Tiers, 12, "twelve levels from 聚落 to 终极城景 (owner, 8 December 2026)")
 	require.NotEmpty(t, l.Samples)
 	for _, s := range l.Samples {
 		require.Equal(t, s.Tier, l.TierOf(s.Points).Index, "tier at %v points", s.Points)
 		require.InDelta(t, s.Progress, l.Progress(s.Points), 1e-9, "progress at %v points", s.Points)
 		require.InDelta(t, s.Minutes, l.MinutesFor(s.Points), 1e-9, "minutes at %v points", s.Points)
 		require.Equal(t, s.Homes, l.HomesFor(s.Points), "homes at %v points", s.Points)
+		require.Equal(t, s.Households, l.HouseholdsFor(s.Points), "households at %v points", s.Points)
 	}
 	require.NotEmpty(t, l.PointSamples)
 	for _, s := range l.PointSamples {

@@ -23,6 +23,7 @@ export default {
   },
   renewal: {
     effects: { clear: 'Crews work normally; fields and woodland grow at their usual pace.', cloudy: 'Overcast skies bring no construction penalty.', rain: 'Rain helps crops and young trees ripen sooner.', downpour: 'Heavy rain calls for drainage; waterworks reduce the damage.', gale: 'Crews prepare for wind damage; developed infrastructure limits losses.', snow: 'Snow slows crops and woodland; infrastructure softens the delay.', frost: 'Frost slows crops; water-control works help the town withstand it.', heat: 'Heat slows crops and woodland; infrastructure reduces the delay.', drought: 'Dry fields grow slowly; waterworks make the town more resilient.', flood: 'Waterlogged fields grow slowly; drainage and repairs keep the town working.' },
+    households: '{total} households · {core} in the core · {districts} in the districts', householdsEarned: '{earned} assigned; use keeps only what it can feed, and the higher the level, the more it takes.', districtsLine: '{count} districts, up to {storeys} storeys',
     quotaIndustry: 'Industry level {level} · heavy works {heavy}/{cap} (mines, smithies)', quotaRatings: 'Power level {power} · Waterworks level {water} (+{farms} farms)',
     quotaSectors: 'Facility quota · Farming {s1} · Mining and manufacturing {s2} · Supply and services {s3}', quotaNote: 'Every kind of facility has a cap; the official closes whatever stands over it. The quota grows with use.',
     title: 'Build against the elements', homes: '{built} homes built · {earned} assigned', pending: '{count} homes await construction.', infrastructure: 'Waterworks {water} · Power {power} · Industry {industry}', weather: 'Simulated regional weather affects crops and building conditions.', protection: 'Infrastructure reduces severe-weather damage by {percent}%.', era: 'Country life of the 1960s and 70s · pixel art'
@@ -405,6 +406,7 @@ export default {
     keyNeighbours: 'Neighbours (named)',
     keySettlements: 'Hamlet · village · town · city',
     keyFamine: 'Without food / ruined',
+    keyCityUp: 'City and above',
     keyDealings: 'Latest dealings (food, goods, trades)',
     keyAid: 'Food · trade',
     keyGoods: 'Goods',
@@ -415,6 +417,14 @@ export default {
     1: { settlement: 'Village', official: 'Village secretary' },
     2: { settlement: 'Town', official: 'Town head' },
     3: { settlement: 'City', official: 'Mayor' },
+    4: { settlement: 'Large city', official: 'Mayor' },
+    5: { settlement: 'Megacity', official: 'Mayor' },
+    6: { settlement: 'Super-metropolis', official: 'Mayor' },
+    7: { settlement: 'Metropolis', official: 'Mayor' },
+    8: { settlement: 'Conurbation', official: 'Mayor' },
+    9: { settlement: 'Megastructure city', official: 'Mayor' },
+    10: { settlement: 'Arcology', official: 'Mayor' },
+    11: { settlement: 'Ultimate cityscape', official: 'Mayor' },
   },
   seats: {
     0: 'Team office',

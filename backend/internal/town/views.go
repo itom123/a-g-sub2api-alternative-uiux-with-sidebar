@@ -55,6 +55,10 @@ type GrowthView struct {
 	UpgradesPending bool    `json:"upgradesPending"`
 	// Quota is the town's 编制 (engine ag-town-17 on); absent until the town is advanced by it.
 	Quota *QuotaView `json:"quota,omitempty"`
+	// EarnedHouseholds are the households the points have earned, core and districts (ag-town-18 on).
+	EarnedHouseholds int `json:"earnedHouseholds"`
+	// Metro is the households kept, core and districts, and the districts' quarters; absent before ag-town-18.
+	Metro *MetroView `json:"metro,omitempty"`
 }
 
 func growthView(l Ladder, points float64, raw json.RawMessage, commitment ...int) *GrowthView {
@@ -71,7 +75,8 @@ func growthView(l Ladder, points float64, raw json.RawMessage, commitment ...int
 	}
 	earned := int(l.HomesFor(points))
 	return &GrowthView{Rule: l.EngineVersion, BuiltHomes: summary.Homes, EarnedHomes: earned, PendingHomes: int(math.Max(0, float64(earned-summary.Homes))), Waterworks: actual.Waterworks, Power: actual.Power, Industry: actual.Industry, Protection: round4(actual.Protection), Commitment: actual.Commitment,
-		UpgradesPending: want.Waterworks > actual.Waterworks || want.Power > actual.Power || want.Industry > actual.Industry, Quota: summary.Quota}
+		UpgradesPending: want.Waterworks > actual.Waterworks || want.Power > actual.Power || want.Industry > actual.Industry, Quota: summary.Quota,
+		EarnedHouseholds: int(l.HouseholdsFor(points)), Metro: summary.Metro}
 }
 
 // ProvisionsView is the town's upkeep, in points: its granary, what keeping it costs, and how much

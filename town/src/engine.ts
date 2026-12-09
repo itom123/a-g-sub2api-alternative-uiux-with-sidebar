@@ -49,7 +49,8 @@ import { nameOf } from "./names.ts"
 import { draws, PURPOSE } from "./chance.ts"
 import { collapseRules, fedRules } from "./rules.ts"
 import { IDEAL, keepsWatches, noticeChance, preparedFactor, rebuildPace, reserveShare, slipChance, temperamentOf, termOf, type Temperament, type TemperamentId } from "./temperament.ts"
-import { homesFor, minutesFor, tierOf, tiers, type TierIndex } from "./tiers.ts"
+import { homesFor, householdsFor, minutesFor, tierOf, tiers, type TierIndex } from "./tiers.ts"
+import { metroOf, type Metro } from "./metro.ts"
 import { keptCap, THRIVING_VITALITY } from "./upkeep.ts"
 import { disasterOn, weatherOn, weatherPatches, type Disaster, type Sky, type Strike, type Weather } from "./weather.ts"
 
@@ -142,6 +143,8 @@ export interface AdvanceInput {
 
 export interface Summary {
   readonly development?: ReturnType<typeof developmentOf>
+  /** Households kept, core and districts (片区), and the districts' quarters (`metro.ts`). */
+  readonly metro?: Metro
   /** The town's 编制: used and cap for every kind, sector and rating (`quota.ts`). */
   readonly quota?: QuotaSummary
   readonly environment?: ReturnType<typeof environmentSummary>
@@ -351,7 +354,8 @@ const reopen = (town: Headless) => {
  */
 const relieve = (town: Headless, tier: TierIndex): Array<TownEvent> => {
   const start = lands[CHARTER.land]
-  const scale = 1 + tier
+  // The core stops growing at the city: its floors do too (a 大城市's core is a city's).
+  const scale = 1 + Math.min(3, tier)
   let coins = 0
   town.change((s) => {
     const treasury = s.resources["Town/Treasury"] as { coins: number }
@@ -382,7 +386,7 @@ interface Purse {
  */
 const fund = (town: Headless, tier: TierIndex, purse: Purse, scale = 1): number => {
   const start = lands[CHARTER.land]
-  const level = 1 + tier
+  const level = 1 + Math.min(3, tier)
   let drawn = 0
   town.change((s) => {
     const treasury = s.resources["Town/Treasury"] as { coins: number }
@@ -921,7 +925,7 @@ const round4 = (v: number) => Math.round(v * 10_000) / 10_000
 export const advance = (input: AdvanceInput): AdvanceOutput => {
   const previous = (input.save ? JSON.parse(input.save) : {}) as Record<string, unknown> & {
     savedAt?: number
-    agDevelopment?: { commitment?: number }
+    agDevelopment?: { commitment?: number; points?: number }
     agConstruction?: { version?: number; pendingMinutes?: number; lastFundMinute?: number }
     agOperations?: Partial<OperationClock>
     agEnvironment?: EnvironmentState
@@ -1000,7 +1004,11 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   // Growth the points have earned and the town has not built yet. A town founded after its customer
   // stopped is built to what they earned first, then falls to what upkeep keeps: it shows what they
   // built, then its decline.
-  if (tier.rank > start.rank) events.push({ kind: "tierUp", tier: tier.index, name })
+  // A new level: from the points the last call saw (every city level is the game's own city rank, so the
+  // rank alone cannot tell a 大城市 from a 城市); older saves without them fall back to the rank.
+  const priorPoints = previous.agDevelopment?.points
+  const priorTier = typeof priorPoints === "number" && Number.isFinite(priorPoints) ? tierOf(priorPoints).index : null
+  if (priorTier !== null ? tier.index > priorTier : tier.rank > start.rank) events.push({ kind: "tierUp", tier: tier.index, name })
   let raising = seat(town, tier.index)
   const construction = constructionPlan(growth, target, previous.agConstruction?.pendingMinutes, budget, raising ? RAISING_MINUTES : 0)
   let lastFundMinute = previous.agConstruction?.lastFundMinute
@@ -1141,6 +1149,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
   const done = growth >= minutesFor(input.points) - 1e-9 && !operations.pending && !townHallRaising(snapshot) && after.hall >= tier.hall && !rebuilding()
   const wish = createMayor({ rules: fed, homesCap: cap, build: false, watches, ratings: development }).upgradeWish(read(snapshot))
   const quota = quotaSummary(quotaInput(read(snapshot), development), kindOrder)
+  const metro = metroOf(input.seed, tier.index, input.keptHomes ?? householdsFor(input.points), homesFor(input.points))
   return {
     goodsApplied: legacy.applied,
     deliveries,
@@ -1150,6 +1159,8 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
       ...(capacity ? { agCapacity: capacity } : {}),
       agConstruction: { ...previous.agConstruction, version: 1, pendingMinutes: construction.pending, lastFundMinute },
       agOperations: { ...previous.agOperations, ...operations.clock },
+      // The districts past the core, for the viewer to draw (`metro.ts`).
+      agMetro: metro,
       ...(environment ? { agEnvironment: environment } : {})
     }),
     tier: tier.index,
@@ -1161,7 +1172,7 @@ export const advance = (input: AdvanceInput): AdvanceOutput => {
     repairMinutes: round4(repair),
     weatherDay: hasDay ? day : null,
     official: hasDay ? { temperament: official.id, term } : null,
-    summary: { ...after, development, quota, operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
+    summary: { ...after, development, quota, metro, operations: operations.clock, ...(environment ? { environment: environmentSummary(environment) } : {}), wish: wish ? (read(snapshot).buildings.find((b) => b.tile.x === wish.tile.x && b.tile.y === wish.tile.y)?.kind ?? null) : null },
     events
   }
 }

@@ -35,7 +35,7 @@
  */
 // Preserve the original feeding cost while rewarding heavier use more generously.
 export const FEED_ANCHOR_POINTS = 6 + 20 * Math.LN2
-import { homesFor, LEGACY_MAX_HOMES, tiers, type Condition } from "./tiers.ts"
+import { householdsFor, LEGACY_MAX_HOMES, tiers, type Condition } from "./tiers.ts"
 
 export const UPKEEP_POWER = 1.5
 /** The feeding anchor: a typical day of use feeds a town of this many homes … */
@@ -165,7 +165,7 @@ export const maintain = (ledger: ReadonlyArray<LedgerDay>, today: number, capaci
   }
   const first = [...rows.entries()].filter(([day, r]) => r.points > 0 && day <= today).reduce<number | null>((a, [day]) => (a === null || day < a ? day : a), null)
   if (first === null) {
-    const earned = homesFor(0)
+    const earned = householdsFor(0)
     return {
       started: false, fed: true, rising: false, points: 0, today: 0, earned, kept: earned, vitality: 1, granary: 0,
       granaryCap: GRANARY_DAYS * upkeepFor(earned), upkeep: upkeepFor(earned), ranOut: null, sustainable: 0, aid: aidTotal,
@@ -187,7 +187,8 @@ export const maintain = (ledger: ReadonlyArray<LedgerDay>, today: number, capaci
     sum += row?.points ?? 0
     // An existing customer's history was maintained at the released 240-home limit. Only
     // adoption and later days incur the new entitlement, including when replayed next year.
-    earned = day < capacityFrom ? Math.min(LEGACY_MAX_HOMES, homesFor(sum)) : homesFor(sum)
+    // Households, core and districts: the higher the level, the more it takes to keep (owner, 9 December).
+    earned = day < capacityFrom ? Math.min(LEGACY_MAX_HOMES, householdsFor(sum)) : householdsFor(sum)
     // Re-denominate existing losses once at adoption. Otherwise a fully abandoned old
     // 240-home city would spontaneously regain 80 unfunded homes when its ceiling rises.
     if (day === capacityFrom && earned > LEGACY_MAX_HOMES) lost *= earned / LEGACY_MAX_HOMES

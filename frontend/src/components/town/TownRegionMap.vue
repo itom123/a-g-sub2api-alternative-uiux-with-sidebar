@@ -140,7 +140,7 @@
         <span v-for="tier in [0, 1, 2, 3]" :key="tier">
           <svg class="ag-map-key-symbol" :data-symbol="settlementSymbol(tier)" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
             <rect class="ag-map-settlement-frame" x="1.5" y="1.5" width="11" height="11" /><rect v-if="tier >= 2" class="ag-map-settlement-inner" x="4.5" y="4.5" width="5" height="5" />
-          </svg>{{ tierWord(tier) }}
+          </svg>{{ tier === 3 ? t('town.region.keyCityUp') : tierWord(tier) }}
         </span>
       </span>
       <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" class="ag-map-signal" data-tone="warn"><path d="M7 2 13 12H1z" /></svg>{{ t('town.status.hungry') }}</span>
@@ -439,7 +439,7 @@ const weatherText = computed(() => {
 })
 
 function tierWord(tier: number): string {
-  return t(`town.tiers.${Math.max(0, Math.min(3, tier))}.settlement`)
+  return t(`town.tiers.${Math.max(0, Math.min(11, tier))}.settlement`)
 }
 
 function describe(town: PlacedTown): string {

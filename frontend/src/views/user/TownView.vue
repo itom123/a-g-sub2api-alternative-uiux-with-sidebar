@@ -77,7 +77,13 @@
               <p class="ag-town-line">{{ town.next ? t('town.ladder.next', { amount: pointsText(toNext, locale), unit, tier: wordsIn(town.next.settlement, locale) }) : t('town.ladder.top') }}</p>
               <p class="ag-town-note">{{ t('town.growth.explain', { unit }) }}</p>
               <div v-if="town.growth" class="ag-town-build-ledger" data-testid="town-build-ledger">
-                <p>{{ t('town.renewal.homes', { built: town.growth.builtHomes, earned: town.growth.earnedHomes }) }}</p>
+                <!-- Households, core and districts (ag-town-18): past the city the districts hold what the island cannot. -->
+                <template v-if="town.growth.metro && town.growth.metro.districts > 0">
+                  <p data-testid="town-households">{{ t('town.renewal.households', { total: town.growth.metro.households, core: town.growth.metro.core, districts: town.growth.metro.districts }) }}</p>
+                  <p>{{ t('town.renewal.districtsLine', { count: town.growth.metro.list.length, storeys: Math.max(...town.growth.metro.list.map((d) => d.storeys)) }) }}</p>
+                  <p class="ag-town-note">{{ t('town.renewal.householdsEarned', { earned: town.growth.earnedHouseholds ?? town.growth.metro.households }) }}</p>
+                </template>
+                <p v-else>{{ t('town.renewal.homes', { built: town.growth.builtHomes, earned: town.growth.earnedHomes }) }}</p>
                 <p v-if="town.growth.pendingHomes > 0">{{ t('town.renewal.pending', { count: town.growth.pendingHomes }) }}</p>
                 <template v-if="town.growth.quota">
                   <!-- 编制 (owner, 8 December): every limit shown is one the engine keeps. -->

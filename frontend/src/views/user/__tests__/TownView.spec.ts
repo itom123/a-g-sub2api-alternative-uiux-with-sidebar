@@ -188,6 +188,23 @@ describe('TownView', () => {
     old.unmount()
   })
 
+  it('past the city, counts households in the core and the districts, and says what keeping them takes', async () => {
+    const metro = { version: 1, households: 1460, core: 320, districts: 1140, list: [
+      { kind: 'dormitory', households: 100, storeys: 6, ring: 1, slot: 0 }, { kind: 'works', households: 25, storeys: 3, ring: 1, slot: 1 },
+      { kind: 'dormitory', households: 100, storeys: 7, ring: 1, slot: 2 },
+    ] }
+    api.getTown.mockResolvedValue({ ...thriving, growth: { rule: 'ag-town-18', builtHomes: 320, earnedHomes: 320, pendingHomes: 0, waterworks: 9, power: 7, industry: 5, protection: 0.7, earnedHouseholds: 1500, metro } })
+    api.getRegion.mockResolvedValue(regionThriving)
+    const wrapper = render()
+    await flushPromises()
+    const ledger = wrapper.get('[data-testid="town-build-ledger"]')
+    expect(ledger.get('[data-testid="town-households"]').text()).toBe('共 1460 户 · 城区 320 户 · 片区 1140 户')
+    expect(ledger.text()).toContain('片区 3 处，最高 7 层')
+    expect(ledger.text()).toContain('规划 1500 户')
+    expect(ledger.text()).toContain('级别越高，维持所需越多')
+    wrapper.unmount()
+  })
+
   it('before the first day of use, shows how the granary fills and no 保有 yet', async () => {
     api.getTown.mockResolvedValue({ ...thriving, provisions: { daysLeft: 0, famineDays: 0, granary: 0, granaryCap: 0, upkeepPerDay: 0, aid: 0, vitality: 1, sustainableShare: 0 } })
     api.getRegion.mockResolvedValue(regionThriving)

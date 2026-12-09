@@ -82,6 +82,27 @@ type Summary struct {
 	// Quota is the town's 编制 from engine ag-town-17 on: used and cap for every facility kind, each
 	// sector and each rating. The engine keeps every cap; absent in older summaries.
 	Quota *QuotaView `json:"quota,omitempty"`
+	// Metro is the households the town keeps, core and districts (片区), from engine ag-town-18 on.
+	Metro *MetroView `json:"metro,omitempty"`
+}
+
+// MetroView is the town's households, core and districts, as the engine reports them (`town/src/metro.ts`).
+type MetroView struct {
+	Version    int            `json:"version"`
+	Households int            `json:"households"`
+	Core       int            `json:"core"`
+	Districts  int            `json:"districts"`
+	List       []DistrictView `json:"list"`
+}
+
+// DistrictView is one quarter past the core: its kind, households, height and place in the rings around
+// the island.
+type DistrictView struct {
+	Kind       string `json:"kind"`
+	Households int    `json:"households"`
+	Storeys    int    `json:"storeys"`
+	Ring       int    `json:"ring"`
+	Slot       int    `json:"slot"`
 }
 
 // QuotaView is the town's 编制 as the engine reports it (`town/src/quota.ts`, version 1).

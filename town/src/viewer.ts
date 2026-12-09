@@ -31,6 +31,7 @@ import { load as loadWords, type Locale, type Words as WordsValue } from "../ink
 import { fedRules } from "./rules.ts"
 import { landmarks as works, planOf, policyOf, type LandmarkKind, type PolicyId, type Slot } from "./policy.ts"
 import { landmarksAsset, type Landmark } from "../inkline/src/render/pixi3d/assets/landmarks.ts"
+import { districtsAsset, slotRect, type DistrictPlace } from "../inkline/src/render/pixi3d/assets/districts.ts"
 import { lookKey, siteLooks, type SiteLook } from "../inkline/src/render/pixi3d/assets/site-look.ts"
 
 export type { SiteLook, SiteState } from "../inkline/src/render/pixi3d/assets/site-look.ts"
@@ -442,6 +443,8 @@ export interface TownViewer {
 interface SaveFile {
   readonly agEnvironment?: import("./environment.ts").EnvironmentState
   readonly agDevelopment?: { readonly points: number; readonly waterworks: number; readonly power: number; readonly industry: number; readonly protection: number; readonly commitment?: number }
+  /** The districts (片区) past the core, from AG's engine (`metro.ts`, ag-town-18 on). */
+  readonly agMetro?: { readonly list?: ReadonlyArray<DistrictPlace> }
   readonly format: string
   readonly version: number
   readonly world: { readonly entities: ReadonlyArray<{ readonly components: Record<string, unknown> }> }
@@ -473,8 +476,22 @@ const outlineOf = (file: SaveFile) => {
     maxY = Math.max(maxY, tile.y + size)
   }
   if (!Number.isFinite(minX)) return { corners: [[28, 28], [36, 28], [28, 36], [36, 36]] as ReadonlyArray<readonly [number, number]>, x: 32, y: 32 }
+  // AG: the districts are part of the town: the whole-town view frames them too.
+  for (const q of districtsOf(file)) {
+    const r = slotRect(q.ring, q.slot)
+    for (const [x, y] of [[r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1], [r.x1, r.y1]] as const) corners.set(`${x},${y}`, [x, y])
+    minX = Math.min(minX, r.x0)
+    minY = Math.min(minY, r.y0)
+    maxX = Math.max(maxX, r.x1)
+    maxY = Math.max(maxY, r.y1)
+  }
   return { corners: [...corners.values()], x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
 }
+
+/** The districts a save carries, checked: only well-formed quarters are drawn. */
+const districtsOf = (file: SaveFile): ReadonlyArray<DistrictPlace> =>
+  (file.agMetro?.list ?? []).filter((q) => q && typeof q.kind === "string" && Number.isInteger(q.ring) && q.ring >= 1 && q.ring <= 12 &&
+    Number.isInteger(q.slot) && q.slot >= 0 && q.slot < 8 * q.ring && Number.isFinite(q.storeys) && q.storeys >= 1 && q.storeys <= 400).slice(0, 400)
 
 /** How tall the town's tallest models stand, in the scene's height units, so the fit leaves their roofs in view. */
 const ROOF_HEIGHT = 96
@@ -558,7 +575,15 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   let workLooks: Partial<Record<LandmarkKind, SiteLook>> = {}
   const drawWorks = () => {
     const placed = plan.placed.map((p) => ({ ...p, look: workLooks[p.kind as LandmarkKind] ?? null }))
-    stage.setLandmarks(JSON.stringify([plan.placed, townHints.development, placed.map((p) => lookKey(p.look))]), () => landmarksAsset(placed))
+    // AG: the districts past the core are drawn with the planned works, as one model.
+    const quarters = districtsOf(file)
+    const seed = ((file.world as { resources?: Record<string, unknown> }).resources?.["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0
+    stage.setLandmarks(JSON.stringify([plan.placed, townHints.development, placed.map((p) => lookKey(p.look)), quarters]), () => {
+      const works = landmarksAsset(placed)
+      if (quarters.length === 0) return works
+      const rings = districtsAsset(quarters, seed)
+      return { ...works, faces: [...works.faces, ...rings.faces], strokes: [...works.strokes, ...rings.strokes] }
+    })
   }
   const show = (next: SaveFile) => {
     presentationDirty = true

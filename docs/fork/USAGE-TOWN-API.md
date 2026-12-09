@@ -597,6 +597,11 @@ Customers retain their own private Town API and generated-name-only regional map
 until the town has been advanced by `ag-town-17`. Every cap is kept by the engine; see
 [HAMLET-TOWN-QUOTAS](HAMLET-TOWN-QUOTAS.md).
 
+`ag-town-18` adds twelve levels and households: `growth.earnedHouseholds` (core and districts) and
+`growth.metro` (`households`, `core`, `districts`, `list` of quarters with `kind`, `households`, `storeys`,
+`ring`, `slot`). Upkeep counts households. The save carries the districts as `agMetro` for the viewer. See
+[HAMLET-TOWN-LEVELS](HAMLET-TOWN-LEVELS.md).
+
 See [Hamlet Town renewal](HAMLET-TOWN-RENEWAL.md) for original artwork, historical references,
 compatibility and acceptance requirements. Older dated performance results below describe their
 original engine and must not be taken as v8 calibration.
