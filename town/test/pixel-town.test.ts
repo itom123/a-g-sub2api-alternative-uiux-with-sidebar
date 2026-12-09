@@ -114,18 +114,23 @@ test("the night palette names every tone the day palette has", () => {
 })
 
 test("each town draws a lasting policy line from its founding official, and every line plans all three sectors", async () => {
-  const { policyOf, plannedWorks, policies, landmarks } = await import("../src/policy.ts")
+  const { policyOf, plannedWorks, planOf, policies, landmarks, SLOT } = await import("../src/policy.ts")
   const { landmarkAsset, landmarksAsset } = await import("../inkline/src/render/pixi3d/assets/landmarks.ts")
   assert.deepEqual(policyOf(4242), policyOf(4242), "the same seed keeps its line")
   const seen = new Set(Array.from({ length: 400 }, (_, s) => policyOf(s + 1).id))
   assert.equal(seen.size, Object.keys(policies).length, "every line is drawn for some towns")
+  const hamlet = { development: 0, waterworks: 0, power: 0, industry: 0 }
+  const market = { development: 2, waterworks: 5, power: 2, industry: 0 }
+  const city = { development: 4, waterworks: 10, power: 7, industry: 4 }
   for (const policy of Object.values(policies)) {
-    const third = plannedWorks(policy, 2, 0)
-    assert.equal(third.length, 3)
-    assert.deepEqual(new Set(third.map((w) => landmarks[w.kind].sector)), new Set([1, 2, 3]), `${policy.id} has all three sectors by its third work`)
-    assert.equal(plannedWorks(policy, 0, 0).length, 1, "a hamlet plans one work")
-    assert.ok(plannedWorks(policy, 4, 6).length > plannedWorks(policy, 2, 0).length, "more use plans more works")
-    assert.ok(plannedWorks(policy, 4, 0).some((w) => w.grand), "a heavily used town builds some works grand")
+    assert.equal(plannedWorks(policy, hamlet).length, 1, "a hamlet plans one work")
+    // The plan keeps to the ratings (the 编制): nothing heavy at 工业 0 级, no power station at 电力 0 级, no water works at 水利 0 级.
+    assert.ok(plannedWorks(policy, market).every((w) => SLOT[w.kind] !== "industry"), `${policy.id}: no heavy works at 工业 0 级`)
+    assert.ok(plannedWorks(policy, hamlet).every((w) => SLOT[w.kind] === "farming" || SLOT[w.kind] === "services"), `${policy.id}: a hamlet without ratings builds only farms and services`)
+    assert.deepEqual(new Set(plannedWorks(policy, city).map((w) => landmarks[w.kind].sector)), new Set([1, 2, 3]), `${policy.id} has all three sectors in a city`)
+    assert.ok(plannedWorks(policy, city).length > plannedWorks(policy, market).length, "more use plans more works")
+    assert.ok(plannedWorks(policy, city).some((w) => w.grand), "a heavily used town builds some works grand")
+    for (const e of planOf(policy, hamlet)) if (!e.built && e.needs && SLOT[e.kind] === "industry") assert.deepEqual(e.needs, { slot: "industry", level: 1 })
   }
   for (const [kind, info] of Object.entries(landmarks))
     for (const grand of [false, true]) finite(landmarkAsset(kind, info.size[0], info.size[1], grand, 0.4))

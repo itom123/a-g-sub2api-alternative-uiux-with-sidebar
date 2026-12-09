@@ -65,7 +65,8 @@ A dealing the rules refuse answers `409` with `reason` (`notFounded`, `notNeighb
 All dealing POSTs require `Idempotency-Key` (16–64 ASCII letters, digits, `_` or `-`). Retry an uncertain
 response with the same key and payload. Receipts are durable and scoped to the authenticated customer;
 reusing a key with a different payload is refused. The response panel is a fresh read after settlement.
-Administrators get `403`: they oversee towns, never deal for one.
+Since engine `ag-town-17` (8 December 2026) administrators play their own towns as customers do: the
+same personal routes, the same dealings and the same refusals. Oversight stays under `/api/v1/admin/town`.
 
 Polling: `GET /api/v1/town` every 60 s, every 10 s while `catchingUp` or not `ready`. When
 `version` changes, fetch the save and call the viewer's `setSave`. Usage reaches the ledger about
@@ -281,6 +282,7 @@ They never touch points, the granary or the fund. What falls is rebuilt in huddl
 | `built` | `building` (kind id), `count` | New buildings |
 | `homes` | `delta`, `total` | Homes the spend's growth added |
 | `residents` | `delta`, `total` | People moved in or left (only changes of 5 or more) |
+| `overQuota` | `closed`, `total` | Facilities that stood over the town's 编制 were closed (engine `ag-town-17` on). `closed` maps each kind to the count closed; `total` is their sum. See [HAMLET-TOWN-QUOTAS](HAMLET-TOWN-QUOTAS.md) |
 | `shrank` | `homes`, `buildings`, `total`, `vitality` | Upkeep went unpaid: `homes` homes (≥1) and `buildings` other buildings (≥0) fell into ruin, the farthest from the town hall first; `total` homes still stand; `vitality` after |
 | `regrew` | `homes`, `total`, `vitality` | Fed again: `homes` homes rebuilt; `total` standing |
 | `cleared` | `count` | Ruins cleared |
@@ -581,12 +583,19 @@ The save keeps its original format and adds optional `agDevelopment` metadata, u
 new viewers and safely ignored by older viewers. Weather is deterministic simulated climate;
 waterworks and power reduce harmful growth delays and disaster severity, capped at 70% protection.
 
-Administrators use `GET /api/v1/admin/town?page=1&search=...` (50 customers/page),
+Administrators use `GET /api/v1/admin/town?page=1&search=...` (50 accounts/page),
 `GET /api/v1/admin/town/:id` and `GET /api/v1/admin/town/:id/save`. These require trusted
-server-side admin authorization, exclude admin/deleted targets, use private caching and do not
-create or mutate customer towns. Private customer identifiers and emails appear only here.
-Admin personal Town APIs reject access except the read-only feature-state check used by navigation.
+server-side admin authorization, exclude deleted targets, use private caching and do not
+create or mutate towns. Private identifiers and emails appear only here. Since `ag-town-17`
+administrators are listed among the accounts and play their own towns through the personal Town
+API, like any customer; oversight alone still founds no town.
 Customers retain their own private Town API and generated-name-only regional map.
+
+`ag-town-17` adds `growth.quota`, the town's 编制: `kinds` (`kind`, `sector` 1 农林牧渔 / 2 工矿制造 /
+3 供销与公共服务, `used`, `cap`), `sectors` (a shared cap counted once) and `ratings` (`industry.level`,
+`industry.heavy`, `industry.heavyCap`; `power.level`; `waterworks.level`, `waterworks.farms`). Absent
+until the town has been advanced by `ag-town-17`. Every cap is kept by the engine; see
+[HAMLET-TOWN-QUOTAS](HAMLET-TOWN-QUOTAS.md).
 
 See [Hamlet Town renewal](HAMLET-TOWN-RENEWAL.md) for original artwork, historical references,
 compatibility and acceptance requirements. Older dated performance results below describe their
@@ -601,7 +610,8 @@ geometry, rivers/basic access, public named-town cells, and only that customer's
 Surveyed deposits have a cell and estimated band. Completed dealings can reveal a privately
 jittered area and overlapping coarse bands. No exact reserves, world seed, counterpart inventory
 or private account identifiers are exposed. The administrator reads `/api/v1/admin/town/atlas`
-with server admin authorization, all registered deposit bands, and no personal town/origin.
+with server admin authorization, all registered deposit bands, and no personal town/origin. Since
+`ag-town-17` an administrator's own town reads its atlas and routes through `/api/v1/town/atlas` like any account's.
 
 `GET /api/v1/town/atlas/route?to=<public-town-UUID>` computes from the authenticated customer's
 own town using actual simulated origin weather. The client cannot select an origin or weather.

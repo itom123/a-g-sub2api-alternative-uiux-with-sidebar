@@ -3,8 +3,9 @@
  * (upstream `scripts/balance.ts` at e2b02f4, Apache-2.0, Copyright 2026 Sandro Maglione), turned
  * into a module. AG changes, all marked `AG:`: one official per town (its memory of roads and
  * waits is its own), no command line, no other kinds of mayor, a cap on homes per tier, so a town
- * grows finer rather than wider until the customer's use raises its tier, and a council mode in
- * which the official tends and improves the town but builds nothing new.
+ * grows finer rather than wider until the customer's use raises its tier, a council mode in which
+ * the official tends and improves the town but builds nothing new, and the town's 编制 (`quota.ts`):
+ * no kind past its cap.
  *
  * The official only does what a player could: it reads the world, then pushes the same edits the
  * page does.
@@ -22,6 +23,7 @@ import type { Rules } from "../inkline/src/game/rules/config.ts"
 import { capacity, mealsOf, moreAdmin, taxOf } from "../inkline/src/game/rules/households.ts"
 import { infillPlots, infillRoad } from "./infill.ts"
 import { LEGACY_MAX_HOMES } from "./tiers.ts"
+import { allows, capsFor, type Ratings } from "./quota.ts"
 
 // ── Reading the world ─────────────────────────────────────────────────────
 
@@ -143,10 +145,15 @@ export interface MayorOptions {
    * watches, healers or watch houses are added. Default true.
    */
   readonly watches?: boolean
+  /**
+   * AG: the ratings the town has built (`development.ts`). Its 编制 (`quota.ts`) caps every kind the
+   * official may add: none past its cap, and no mine or smithy at 工业 0 级. Zero ratings when absent.
+   */
+  readonly ratings?: Ratings
 }
 
 /** AG: one official for one town: `decide` reads the world and answers with the edits to make. */
-export const createMayor = ({ rules, homesCap, build = true, watches = true }: MayorOptions) => {
+export const createMayor = ({ rules, homesCap, build = true, watches = true, ratings = { waterworks: 0, power: 0, industry: 0 } }: MayorOptions) => {
   // AG: always the sensible mayor; the other kinds stay in the code as upstream wrote it.
   const bot = "sensible" as Bot
   /** Mayors who look after the neighbourhood: parks, paving, homes away from industry. */
@@ -164,6 +171,23 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
   const residents = (w: World) => w.census.settlers! + w.census.citizens!
   const unlocked = (w: World, kind: Kind) => residents(w) >= kind.unlock.residents && w.census.citizens! >= kind.unlock.citizens
   const count = (w: World, kind: KindId) => w.buildings.filter((b) => b.kind === kind).length
+  /** AG: one more of a kind keeps the town within its 编制 (sites count: the official will finish them). */
+  const within = (w: World, kind: KindId) => {
+    const counts: Partial<Record<KindId, number>> = {}
+    for (const b of w.buildings) counts[b.kind] = (counts[b.kind] ?? 0) + 1
+    const caps = capsFor({ homes: w.homes.length, buildings: w.buildings.filter((b) => b.kind !== "townhall").length, ratings, counts })
+    return allows(caps, counts, kind)
+  }
+  /**
+   * AG: at its cap, a gatherer that has worked out everything in reach (a quarry or a mine with no rock
+   * left, a woodcutter with no trees and no forester replanting) is closed so one can go up where the
+   * land still has some. Fish and replanted woods come back by themselves, so those wait.
+   */
+  const workedOut = (w: World, kind: KindId) => {
+    if (kind !== "quarry" && kind !== "mine" && kind !== "lumberjack") return null
+    return w.buildings.find((b) => b.kind === kind && !b.site && b.status === "starved" && score(w, kinds[kind], b.tile) === 0 &&
+      (kind !== "lumberjack" || !w.buildings.some((f) => f.kind === "forester" && !f.site && Math.abs(f.tile.x - b.tile.x) <= 5 && Math.abs(f.tile.y - b.tile.y) <= 5))) ?? null
+  }
   const citizenHomeTarget = (w: World) => Math.ceil(Math.max(content.sizes[w.charter.size].goal.residents, residents(w)) * content.fate.citizens / content.home.tiers[2].residents * 4 / 3)
   const sites = (w: World) => w.buildings.filter((b) => b.site).length + w.homes.length - w.homes.filter((h) => h.residents > 0 || h.tier > 1).length
 
@@ -530,7 +554,9 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
         && !w.buildings.some((b) => b.kind === k && (b.site || b.status === "unstaffed"))
         // Not past what feeds it: a mill for every farm and one more, a bakery for every mill and one more, a weaver for every sheep farm and one more.
         && (k !== "mill" || count(w, "mill") <= count(w, "farm")) && (k !== "bakery" || count(w, "bakery") <= count(w, "mill"))
-        && (k !== "weaver" || count(w, "weaver") <= count(w, "sheep")))
+        && (k !== "weaver" || count(w, "weaver") <= count(w, "sheep"))
+        // AG: never past the town's 编制.
+        && within(w, k))
       const spot = backlog ? spotFor(w, kinds[backlog]) : null
       if (backlog && spot) return [...edits, { type: "building", kind: backlog, cell: spot, open: false }]
     }
@@ -579,6 +605,12 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
       if (!want.when) continue
       const kind = kinds[want.kind]
       if (!unlocked(w, kind)) continue
+      // AG: never past the town's 编制; a worked-out gatherer at its cap makes way for one on fresh land.
+      if (!within(w, want.kind)) {
+        const spent = workedOut(w, want.kind)
+        if (spent) return [...edits, { type: "remove", cell: { x: spent.tile.x, y: spent.tile.y } }]
+        continue
+      }
       // The first of each of the citizens' chain is saved up for, rather than spending on what comes after it.
       if (!affordable(w, kind.cost)) {
         if (saving.includes(want.kind) && count(w, want.kind) < 1) break
@@ -644,6 +676,8 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
   const spare = (w: World) => w.coins - (savingFor(w)?.cost.coins ?? 0)
   /** Homes ready to rise a tier but for its rebuilding (their needs met, their street fine enough). */
   const readyToRise = (w: World) => w.homes.filter((h) => !h.site && h.provided && h.tier < 3 && (w.appeal[key(h.tile.x, h.tile.y)] ?? 0) >= home.tiers[(h.tier + 1) as 2 | 3].appeal).length
+  /** AG: standing homes still short of bread, cloth or culture. */
+  const unprovided = (w: World) => w.homes.filter((h) => !h.site && h.residents > 0 && !h.provided).length
   /** Homes ready to rise to a tier. */
   const readyFor = (w: World, tier: 2 | 3) => w.homes.filter((h) => !h.site && h.provided && h.tier === tier - 1 && (w.appeal[key(h.tile.x, h.tile.y)] ?? 0) >= home.tiers[tier].appeal).length
   /** Of a good, what the building saved for, the upgrade wished for, and a few homes' rebuilding need from the store. */
@@ -668,7 +702,11 @@ export const createMayor = ({ rules, homesCap, build = true, watches = true }: M
       ["townhall", () => residents(w) >= 120],
       ["bakery", (b) => b.status === "working" && w.census.bread! < finer * 0.9],
       ["farm", (b) => b.status === "working" && w.stock.wheat + w.stock.flour < 10 && w.census.bread! < finer * 0.9],
-      ["quarry", (b) => b.status !== "working" && w.stock.stone < 20]
+      ["quarry", (b) => b.status !== "working" && w.stock.stone < 20],
+      // AG: at its 编制 cap, a market or a hall of culture serves faster and farther instead of one more
+      // going up, while homes still go without their bread, cloth or culture.
+      ["market", (b) => b.status === "working" && !within(w, "market") && unprovided(w) >= 3],
+      ["chapel", (b) => b.status === "working" && !within(w, "chapel") && unprovided(w) >= 3]
     ]
     for (const [kind, ok] of wishes)
       for (const b of w.buildings) {

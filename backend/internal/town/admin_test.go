@@ -14,10 +14,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Both the list and the overview must keep to active customers; the search stays a bound value.
-const adminScopePattern = `u\.deleted_at IS NULL AND u\.role<>'admin'`
+// Both the list and the overview keep to active accounts, administrators among them since 8 December
+// 2026 (they play their own towns too); the search stays a bound value.
+const adminScopePattern = `u\.deleted_at IS NULL AND \(\$1=''`
 
-var adminTargetQuery = regexp.QuoteMeta(`SELECT email FROM users WHERE id=$1 AND deleted_at IS NULL AND role<>'admin'`)
+var adminTargetQuery = regexp.QuoteMeta(`SELECT email FROM users WHERE id=$1 AND deleted_at IS NULL`)
 
 func adminFixture(t *testing.T) (*gin.Engine, sqlmock.Sqlmock, func()) {
 	t.Helper()
@@ -177,9 +178,12 @@ func TestTownRoleBoundaries(t *testing.T) {
 		{"anonymous cannot read the county overview", "/admin/town/overview", true, false, 401},
 		{"customer cannot inspect another save", "/admin/town/2/save", false, true, 403},
 		{"anonymous cannot inspect", "/admin/town", true, false, 401},
-		{"admin has no personal town view", "/town", true, true, 403},
-		{"admin has no personal picture write", "/town/picture", true, true, 403},
-		{"admin state does not create a town", "/town/state", true, true, 200},
+		// Administrators play their own towns since 8 December 2026: the same answers as a customer's.
+		{"admin opens their own town as a customer does", "/town", true, true, 200},
+		{"customer opens their own town", "/town", false, true, 200},
+		{"admin's own picture write is a customer's", "/town/picture", true, true, 404},
+		{"customer's picture write", "/town/picture", false, true, 404},
+		{"admin state", "/town/state", true, true, 200},
 		{"bounded admin pagination", "/admin/town?page=99999999", true, true, 400},
 		{"invalid target", "/admin/town/-1/save", true, true, 400},
 	} {

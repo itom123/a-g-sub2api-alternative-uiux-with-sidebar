@@ -78,6 +78,13 @@
           <span v-for="w in policy.works" :key="w.kind" :data-sector="w.sector"><i aria-hidden="true" />{{ locale === 'zh' ? w.zh : w.en }}</span>
         </p>
       </div>
+      <!-- The line's works still to come keep to the town's 编制: each says the rating and level it waits for. -->
+      <div v-if="policy && policy.waiting && policy.waiting.length" class="ag-town-ledger-block" data-row="waiting">
+        <p class="account-caption">{{ t('town.ledger.works_waiting') }}</p>
+        <p class="ag-town-goods">
+          <span v-for="w in policy.waiting" :key="w.kind" :data-sector="w.sector" data-waiting="true"><i aria-hidden="true" />{{ locale === 'zh' ? w.zh : w.en }} <small>{{ needsText(w.needs) }}</small></span>
+        </p>
+      </div>
       <p class="ag-town-note">
         {{ t('town.ledger.land', { fields: ledger.fields, parks: ledger.parks, ruins: ledger.ruins }) }}<template v-if="ledger.sick || ledger.burning"> · {{ t('town.ledger.trouble', { sick: ledger.sick, burning: ledger.burning }) }}</template>
       </p>
@@ -98,6 +105,13 @@ const props = defineProps<{
   locale: 'zh' | 'en'
   settledAt?: string
 }>()
+
+/** What a waiting work needs: a rating's level (工业, 电力, 水利), more use (farms and services), or a free place. */
+const needsText = (needs?: { slot: string; level: number }) => {
+  if (!needs) return t('town.ledger.waitNeeds.count')
+  if (needs.slot === 'farming' || needs.slot === 'services') return t('town.ledger.waitNeeds.use')
+  return t(`town.ledger.waitNeeds.${needs.slot}`, { level: needs.level })
+}
 const { t } = useI18n()
 const settlementTime = computed(() => {
   if (!props.settledAt || !Number.isFinite(Date.parse(props.settledAt))) return null

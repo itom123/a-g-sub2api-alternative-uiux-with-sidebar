@@ -29,7 +29,7 @@ import { project } from "../inkline/src/view/schedule.ts"
 import { Clock, Interaction, Outbox, Shown, Words } from "../inkline/src/view/services.ts"
 import { load as loadWords, type Locale, type Words as WordsValue } from "../inkline/src/i18n/index.ts"
 import { fedRules } from "./rules.ts"
-import { landmarks as works, plannedWorks, policyOf, type LandmarkKind, type PolicyId } from "./policy.ts"
+import { landmarks as works, planOf, policyOf, type LandmarkKind, type PolicyId, type Slot } from "./policy.ts"
 import { landmarksAsset, type Landmark } from "../inkline/src/render/pixi3d/assets/landmarks.ts"
 import { lookKey, siteLooks, type SiteLook } from "../inkline/src/render/pixi3d/assets/site-look.ts"
 
@@ -169,7 +169,9 @@ const planLand = (file: SaveFile) => {
   const seed = ((resources["Town/Charter"] as { seed?: number } | undefined)?.seed ?? 0) >>> 0
   const mask = (resources["Town/Land"] as { mask?: string } | undefined)?.mask ?? ""
   const policy = policyOf(seed)
-  const planned = plannedWorks(policy, townHints.development, townHints.industry)
+  // The plan keeps to the town's ratings (its 编制): no oil field at 工业 0 级; the rest wait, saying what they need.
+  const entries = planOf(policy, { development: townHints.development, waterworks: townHints.waterworks, power: townHints.power, industry: townHints.industry })
+  const planned = entries.filter((e) => e.built).map(({ kind, grand }) => ({ kind, grand }))
   // Hard: buildings, homes, roads, fields, parks, ruins and water. Soft: trees and stones, which a work clears.
   const taken = new Uint8Array(GRID * GRID), soft = new Uint8Array(GRID * GRID), solid = new Uint8Array(GRID * GRID)
   for (const e of file.world.entities) {
@@ -221,7 +223,8 @@ const planLand = (file: SaveFile) => {
     }
   }
   treeHints.cleared = (x, y) => cleared.has(y * GRID + x)
-  return { policy, placed }
+  const waiting = entries.filter((e) => !e.built).map(({ kind, needs }) => ({ kind, ...(needs ? { needs } : {}) }))
+  return { policy, placed, waiting }
 }
 
 /** The day's weather where the town lies, as AG's API gives it (`weather.today`). */
@@ -381,6 +384,12 @@ export interface TownPolicy {
   readonly zh: string
   readonly en: string
   readonly works: ReadonlyArray<{ readonly kind: LandmarkKind; readonly zh: string; readonly en: string; readonly sector: 1 | 2 | 3 }>
+  /**
+   * The line's works still to come, in its order, each with the rating and level it waits for
+   * (`industry`, `power`, `waterworks`), or for more development (`farming`, `services`), or only for
+   * the town's count of works (no `needs`).
+   */
+  readonly waiting?: ReadonlyArray<{ readonly kind: LandmarkKind; readonly zh: string; readonly en: string; readonly sector: 1 | 2 | 3; readonly needs?: { readonly slot: Slot; readonly level: number } }>
 }
 
 export interface TownViewer {
@@ -729,7 +738,11 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       interaction.selected = id
       presentationDirty = true
     },
-    policy: () => ({ id: plan.policy.id, zh: plan.policy.zh, en: plan.policy.en, works: plan.placed.map((p) => ({ kind: p.kind as LandmarkKind, ...works[p.kind as LandmarkKind] })).map(({ kind, zh, en, sector }) => ({ kind, zh, en, sector })) }),
+    policy: () => ({
+      id: plan.policy.id, zh: plan.policy.zh, en: plan.policy.en,
+      works: plan.placed.map((p) => ({ kind: p.kind as LandmarkKind, ...works[p.kind as LandmarkKind] })).map(({ kind, zh, en, sector }) => ({ kind, zh, en, sector })),
+      waiting: plan.waiting.map(({ kind, needs }) => ({ kind, zh: works[kind].zh, en: works[kind].en, sector: works[kind].sector, ...(needs ? { needs } : {}) }))
+    }),
     setSave: (text) => {
       const next = readSave(text)
       settledWorld = structuredClone(next.world) as unknown as WorldData

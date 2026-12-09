@@ -371,7 +371,8 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     ...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/monitor', label: t('nav.channelStatus'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor, section: 'usage' },
-    ...(!authStore.isAdmin ? [{ path: '/town', label: t('town.navTitle'), icon: TownIcon, hideInSimpleMode: true, featureFlag: flagTown, section: 'usage' as const }] : []),
+    // Administrators play their own towns too (owner, 8 December 2026); oversight stays under /admin/town.
+    { path: '/town', label: t('town.navTitle'), icon: TownIcon, hideInSimpleMode: true, featureFlag: flagTown, section: 'usage' as const },
     { path: '/purchase', label: purchaseNavLabel.value, icon: TopUpIcon, activePaths: ['/purchase', '/subscription'], hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: PlanIcon, hideInSimpleMode: true, featureFlag: flagSubscription, section: 'wallet' },
     { path: '/orders', label: t('nav.myOrders'), icon: OrdersIcon, hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },

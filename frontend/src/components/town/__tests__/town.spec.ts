@@ -116,6 +116,12 @@ describe('upkeep', () => {
     expect(line('aidReceived', { from: '碧川屯', points: 0.0022, days: 0.25 })).toBe('碧川屯送来 0.25 天口粮。')
   })
 
+  it('words the facilities closed for standing over the town’s 编制, kind by kind', () => {
+    const line = (data: Record<string, unknown>) => journalLine({ at: '', kind: 'overQuota', data: { kind: 'overQuota', ...data } }, t)
+    expect(line({ closed: { mill: 4, bakery: 5 }, total: 9 })).toBe(`裁撤超编设施 9 处：${t('town.kinds.mill')} 4 处、${t('town.kinds.bakery')} 5 处。`)
+    expect(line({ closed: { mill: 0 }, total: 0 })).toBe('裁撤超编设施 0 处：。')
+  })
+
   it('reads 保有 from the condition, and warns when recent spending cannot keep the whole town', () => {
     expect(vitalityTone({ condition: 'thriving' })).toBe('good')
     expect(vitalityTone({ condition: 'recovering' })).toBe('neutral')

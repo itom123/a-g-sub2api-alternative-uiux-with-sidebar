@@ -52,10 +52,6 @@ func (h *Handler) user(c *gin.Context) (int64, bool) {
 		response.Unauthorized(c, "User not authenticated")
 		return 0, false
 	}
-	if h.isAdmin != nil && h.isAdmin(c) {
-		response.Forbidden(c, "Administrators use Town oversight")
-		return 0, false
-	}
 	return id, true
 }
 
@@ -75,16 +71,6 @@ func (h *Handler) Get(c *gin.Context) {
 
 // State is the light check for the sidebar: GET /api/v1/town/state
 func (h *Handler) State(c *gin.Context) {
-	if h.isAdmin != nil && h.isAdmin(c) {
-		id, ok := h.userID(c)
-		if !ok || id <= 0 {
-			response.Unauthorized(c, "User not authenticated")
-			return
-		}
-		c.Header("Cache-Control", "private, no-store")
-		response.Success(c, StateView{Enabled: h.svc.Enabled()})
-		return
-	}
 	id, ok := h.user(c)
 	if !ok {
 		return

@@ -538,13 +538,12 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.Equal(t, http.StatusForbidden, get("/api/v1/admin/town", nil).Code)
 	require.Equal(t, http.StatusForbidden, get("/api/v1/admin/town/1/save", nil).Code)
 	who = 5
-	require.Equal(t, http.StatusForbidden, get("/api/v1/town", nil).Code)
-	require.Equal(t, http.StatusForbidden, get("/api/v1/town/save", nil).Code)
-	require.Equal(t, http.StatusForbidden, put([]byte{0xff, 0xd8, 0xff, 0xe0}))
 	adminList := get("/api/v1/admin/town", nil)
 	require.Equal(t, http.StatusOK, adminList.Code, adminList.Body.String())
-	require.NotContains(t, adminList.Body.String(), `"userId":5`)
-	require.Contains(t, adminList.Body.String(), `"total":4`)
+	// Since 8 December 2026 administrators play too: the oversight lists every active account, the
+	// administrator's own among them.
+	require.Contains(t, adminList.Body.String(), `"userId":5`)
+	require.Contains(t, adminList.Body.String(), `"total":5`)
 	var beforeVersion, afterVersion int64
 	require.NoError(t, db.QueryRow(`SELECT version FROM towns WHERE user_id=1`).Scan(&beforeVersion))
 	require.Equal(t, http.StatusOK, get("/api/v1/admin/town/1", nil).Code)
@@ -556,5 +555,10 @@ INSERT INTO settings VALUES ('SUBSCRIPTION_USD_TO_CNY_RATE', '7');`)
 	require.Equal(t, http.StatusNotFound, get("/api/v1/admin/town/5/save", nil).Code)
 	var adminTowns int
 	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM towns WHERE user_id=5`).Scan(&adminTowns))
-	require.Zero(t, adminTowns, "administrator navigation and oversight create no personal town")
+	require.Zero(t, adminTowns, "oversight alone founds no personal town")
+	// The administrator's own town page founds and serves their town, as any customer's does.
+	require.Equal(t, http.StatusOK, get("/api/v1/town", nil).Code)
+	require.Equal(t, http.StatusOK, get("/api/v1/town/state", nil).Code)
+	require.NoError(t, db.QueryRow(`SELECT COUNT(*) FROM towns WHERE user_id=5`).Scan(&adminTowns))
+	require.Equal(t, 1, adminTowns, "the administrator's own visit founds their town")
 }

@@ -5,6 +5,7 @@ import { advance } from "../src/engine.ts"
 import { settleEnvironment } from "../src/environment.ts"
 import { developmentOf } from "../src/development.ts"
 import { pumpStock } from "../src/pump-supply.ts"
+import { SAVE_WRITER_VERSION } from "../src/save-writer.ts"
 
 const make = (fuel: number) => {
   const file = JSON.parse(readFileSync(new URL("./fixtures/legacy-v8-town.json", import.meta.url), "utf8"))
@@ -27,7 +28,9 @@ test("actual engine commits water cursor and exact physical debits together; the
   const file = make(1), before = pumpStock(file.world)
   const out = advance({ ...input, save: JSON.stringify(file) })
   const next = JSON.parse(out.save), after = pumpStock(next.world)
-  assert.equal(next.agCompatibility.minimumWriter, 16)
+  // Pump debits need writer 16 or later; the save carries the current writer, which stamps its own.
+  assert.equal(next.agCompatibility.minimumWriter, SAVE_WRITER_VERSION)
+  assert.ok(next.agCompatibility.minimumWriter >= 16)
   assert.ok(next.agEnvironment.supply.fuelUsed > 0)
   assert.equal(before.wood - after.wood, next.agEnvironment.supply.fuelIssued)
   assert.equal(before.tools - after.tools, next.agEnvironment.supply.toolsIssued)

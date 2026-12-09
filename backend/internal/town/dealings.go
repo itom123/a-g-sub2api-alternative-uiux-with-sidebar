@@ -284,8 +284,8 @@ func (s Store) Offers(ctx context.Context, userID int64, since time.Time) ([]Eve
 	rows, err := s.read().QueryContext(ctx, `SELECT x.id,x.from_user,x.give_good,x.give_amount,x.want_good,x.want_amount,x.created_at,x.expires_at,
   f.name,f.public_id::text,t.name,t.public_id::text FROM town_transfers x
   JOIN towns f ON f.user_id=x.from_user JOIN towns t ON t.user_id=x.to_user
-  JOIN users fu ON fu.id=x.from_user AND fu.deleted_at IS NULL AND fu.role<>'admin'
-  JOIN users tu ON tu.id=x.to_user AND tu.deleted_at IS NULL AND tu.role<>'admin'
+  JOIN users fu ON fu.id=x.from_user AND fu.deleted_at IS NULL
+  JOIN users tu ON tu.id=x.to_user AND tu.deleted_at IS NULL
   WHERE (x.from_user=$1 OR x.to_user=$1) AND x.state='reserved' AND x.created_at>$2 AND x.expires_at>$3
   ORDER BY x.created_at DESC,x.id LIMIT 40`, userID, since, since.Add(offerLife))
 	if err != nil {

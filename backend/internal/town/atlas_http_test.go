@@ -48,12 +48,14 @@ func TestAtlasHTTPReadOnlyScopeAndRouteOrigin(t *testing.T) {
 	require.Equal(t, 400, get("/town/atlas/route?to=2").Code)
 	actor, role = 9, "admin"
 	require.Equal(t, 200, get("/admin/town/atlas").Code)
-	require.Equal(t, 403, get("/town/atlas").Code)
-	require.Equal(t, 403, get("/town/atlas/route?to="+ids[1]).Code)
+	// Administrators play their own towns since 8 December 2026: one without a town yet reads the atlas
+	// as any such account does (nothing of its own), and has no route to plan.
+	require.Equal(t, 200, get("/town/atlas").Code)
+	require.Equal(t, 409, get("/town/atlas/route?to="+ids[1]).Code)
 	actor, role = 0, ""
 	require.Equal(t, 401, get("/town/atlas").Code)
 	require.Equal(t, 401, get("/admin/town/atlas").Code)
 	var n int
 	require.NoError(t, tx.QueryRow(`SELECT count(*) FROM towns`).Scan(&n))
-	require.Equal(t, 4, n, "read-only admin oversight must never found a personal town")
+	require.Equal(t, 4, n, "reading the atlas, as overseer or as an account, never founds a town")
 }

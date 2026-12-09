@@ -161,6 +161,31 @@ describe('TownView', () => {
     wrapper.unmount()
   })
 
+  it('reads the town’s 编制 from the engine: heavy works against 工业, each sector used against its cap', async () => {
+    const quota = {
+      version: 1,
+      kinds: [{ kind: 'mill', sector: 2, used: 2, cap: 2 }, { kind: 'market', sector: 3, used: 3, cap: 4 }],
+      sectors: [{ sector: 1, used: 9, cap: 14 }, { sector: 2, used: 7, cap: 9 }, { sector: 3, used: 6, cap: 11 }],
+      ratings: { industry: { level: 0, heavy: 0, heavyCap: 0 }, power: { level: 2 }, waterworks: { level: 4, farms: 4 } },
+    }
+    api.getTown.mockResolvedValue({ ...thriving, growth: { rule: 'ag-town-17', builtHomes: 88, earnedHomes: 88, pendingHomes: 0, waterworks: 4, power: 2, industry: 0, protection: 0.36, quota } })
+    api.getRegion.mockResolvedValue(regionThriving)
+    const wrapper = render()
+    await flushPromises()
+    const ledger = wrapper.get('[data-testid="town-build-ledger"]')
+    expect(ledger.get('[data-testid="town-quota-industry"]').text()).toBe('工业 0 级 · 重工业 0/0 处（矿井、铁匠铺）')
+    expect(ledger.get('[data-testid="town-quota-sectors"]').text()).toBe('编制 · 农林牧渔 9/14 · 工矿制造 7/9 · 供销与公共服务 6/11')
+    expect(ledger.text()).toContain('电力 2 级 · 水利 4 级（农田另加 4 块）')
+    // An older summary without a quota keeps the old ratings line.
+    wrapper.unmount()
+    api.getTown.mockResolvedValue({ ...thriving, growth: { rule: 'ag-town-16', builtHomes: 88, earnedHomes: 88, pendingHomes: 0, waterworks: 4, power: 2, industry: 0, protection: 0.36 } })
+    const old = render()
+    await flushPromises()
+    expect(old.find('[data-testid="town-quota-industry"]').exists()).toBe(false)
+    expect(old.get('[data-testid="town-build-ledger"]').text()).toContain('水利 4 级 · 电力 2 级 · 工业 0 级')
+    old.unmount()
+  })
+
   it('before the first day of use, shows how the granary fills and no 保有 yet', async () => {
     api.getTown.mockResolvedValue({ ...thriving, provisions: { daysLeft: 0, famineDays: 0, granary: 0, granaryCap: 0, upkeepPerDay: 0, aid: 0, vitality: 1, sustainableShare: 0 } })
     api.getRegion.mockResolvedValue(regionThriving)

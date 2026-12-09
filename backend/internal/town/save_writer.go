@@ -12,7 +12,7 @@ import (
 
 // Increment with town/src/save-writer.ts when a new writer understands new simulation semantics.
 // Shipping this bridge before expansion makes it a safe, read-only rollback target for newer saves.
-const saveWriterVersion = 16
+const saveWriterVersion = 17
 
 var ErrTownSaveReadOnly = errors.New("town save requires a newer writer")
 

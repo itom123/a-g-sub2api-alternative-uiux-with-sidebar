@@ -53,6 +53,8 @@ type GrowthView struct {
 	Protection      float64 `json:"protection"`
 	Commitment      int     `json:"commitment"`
 	UpgradesPending bool    `json:"upgradesPending"`
+	// Quota is the town's 编制 (engine ag-town-17 on); absent until the town is advanced by it.
+	Quota *QuotaView `json:"quota,omitempty"`
 }
 
 func growthView(l Ladder, points float64, raw json.RawMessage, commitment ...int) *GrowthView {
@@ -69,7 +71,7 @@ func growthView(l Ladder, points float64, raw json.RawMessage, commitment ...int
 	}
 	earned := int(l.HomesFor(points))
 	return &GrowthView{Rule: l.EngineVersion, BuiltHomes: summary.Homes, EarnedHomes: earned, PendingHomes: int(math.Max(0, float64(earned-summary.Homes))), Waterworks: actual.Waterworks, Power: actual.Power, Industry: actual.Industry, Protection: round4(actual.Protection), Commitment: actual.Commitment,
-		UpgradesPending: want.Waterworks > actual.Waterworks || want.Power > actual.Power || want.Industry > actual.Industry}
+		UpgradesPending: want.Waterworks > actual.Waterworks || want.Power > actual.Power || want.Industry > actual.Industry, Quota: summary.Quota}
 }
 
 // ProvisionsView is the town's upkeep, in points: its granary, what keeping it costs, and how much

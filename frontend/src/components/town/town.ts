@@ -125,6 +125,7 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'relief': return t('town.journal.relief')
     case 'abandoned': return t('town.journal.abandoned')
     case 'tended': return tendedLine(d, t)
+    case 'overQuota': return overQuotaLine(d, t)
     case 'disaster': return disasterLine(d, t)
     case 'termBegan': return t('town.journal.termBegan', { official: t(`town.tiers.${Math.max(0, Math.min(3, count(d.tier)))}.official`), phrase: temperWords(d.temperament, t, text(d.zh)).phrase })
     case 'barter': {
@@ -158,6 +159,13 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'tradeReceived': return t(d.pending === true ? 'town.journal.goodsDispatched' : 'town.journal.tradeReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
     default: return null
   }
+}
+
+/** Facilities closed for standing over the town's 编制, by kind: 「裁撤超编设施 17 处：磨坊 4、面包房 5…」. */
+function overQuotaLine(d: Record<string, unknown>, t: Translate): string {
+  const closed = Object.entries((d.closed ?? {}) as Record<string, unknown>).filter(([, n]) => count(n) > 0)
+  const list = closed.map(([kind, n]) => t('town.journal.overQuotaKind', { building: t(`town.kinds.${kind}`), count: count(n) })).join(t('town.journal.listJoin'))
+  return t('town.journal.overQuota', { total: count(d.total), list })
 }
 
 /** A huddle item (碰头会), as the engine reports it: one per building it looked at. */
@@ -542,6 +550,8 @@ export interface TownPolicyLine {
   zh: string
   en: string
   works: Array<{ kind: string; zh: string; en: string; sector: TownSector }>
+  /** The line's works still to come, each with the rating and level it waits for (ag-town-17 viewers on). */
+  waiting?: Array<{ kind: string; zh: string; en: string; sector: TownSector; needs?: { slot: 'industry' | 'power' | 'waterworks' | 'farming' | 'services'; level: number } }>
 }
 
 /** The town's spirit (干劲, -100 to 100) in a word. */

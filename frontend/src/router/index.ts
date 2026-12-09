@@ -1002,11 +1002,7 @@ router.beforeEach(async (to, _from, next) => {
     return
   }
 
-  // Check admin requirement
-  if (to.path === '/town' && authStore.isAdmin) {
-    next('/admin/town')
-    return
-  }
+  // Check admin requirement. Administrators play their own towns since 8 December 2026: /town is theirs too.
   if (requiresAdmin && !authStore.isAdmin) {
     // User is authenticated but not admin, redirect to user dashboard
     next('/dashboard')

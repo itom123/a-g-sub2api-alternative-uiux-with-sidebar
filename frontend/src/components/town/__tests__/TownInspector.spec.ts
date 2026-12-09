@@ -18,6 +18,15 @@ const mill = {
 } as const
 
 describe('TownInspector', () => {
+  it('reads a workplace’s kind against the town’s 编制, and nothing for a home', () => {
+    const quota = mount(TownInspector, { props: { inspection: mill as unknown as TownInspection, seat: '大队部', locale: 'zh', quota: { used: 3, cap: 4 } }, global: { plugins: [i18n('zh')] } })
+    expect(quota.get('[data-row="quota"]').text()).toContain('编制')
+    expect(quota.get('[data-row="quota"]').text()).toContain('同类 3/4 处')
+    expect(quota.get('[data-row="quota"]').attributes('data-tone')).toBeUndefined()
+    const english = mount(TownInspector, { props: { inspection: mill as unknown as TownInspection, seat: 'Brigade office', locale: 'en', quota: { used: 3, cap: 4 } }, global: { plugins: [i18n('en')] } })
+    expect(english.get('[data-row="quota"]').text()).toContain('3 of 4 of this kind')
+    expect(render(mill as unknown as TownInspection).find('[data-row="quota"]').exists()).toBe(false)
+  })
   it('shows actual pump supplies and per-site consumption without inventing fuel in legacy saves', () => {
     const mine = { ...mill, kind: 'mine', environment: { day: 20795, water: .1, rate: 1, reason: 'noFuel', pumpLevel: 2, powered: true, tools: false, fuel: false, fuelUsed: 1.25, toolsUsed: .125, pumping: false } } as unknown as TownInspection
     const chinese = render(mine)

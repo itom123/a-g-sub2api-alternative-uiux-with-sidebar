@@ -23,6 +23,8 @@ export default {
   },
   renewal: {
     effects: { clear: '各队照常施工，田地与林木按平常节奏生长。', cloudy: '阴天不影响施工，田间生产照常进行。', rain: '雨水滋养田地，庄稼与幼树成熟得更快。', downpour: '暴雨时组织排水，水利设施减轻灾损。', gale: '各队做好防风准备，完善的基础设施减少损失。', snow: '积雪使庄稼与林木生长放缓，基础设施缓解影响。', frost: '霜冻使庄稼生长放缓，水利建设增强抵御能力。', heat: '高温使庄稼与林木生长放缓，基础设施缓解影响。', drought: '旱情使田地生长放缓，水利建设增强抗旱能力。', flood: '内涝使庄稼生长放缓，排水与修缮保障生产。' },
+    quotaIndustry: '工业 {level} 级 · 重工业 {heavy}/{cap} 处（矿井、铁匠铺）', quotaRatings: '电力 {power} 级 · 水利 {water} 级（农田另加 {farms} 块）',
+    quotaSectors: '编制 · 农林牧渔 {s1} · 工矿制造 {s2} · 供销与公共服务 {s3}', quotaNote: '每类设施都有编制上限，超出的由官员裁撤；用量增长，编制随之扩大。',
     title: '人定胜天', homes: '已建 {built} 户 · 规划 {earned} 户', pending: '另有 {count} 户正在安排施工。', infrastructure: '水利 {water} 级 · 电力 {power} 级 · 工业 {industry} 级', weather: '县域气候模拟：天气影响作物生长与建筑状况。', protection: '基础设施抵御 {percent}% 的恶劣天气损害。', era: '六七十年代的田园 · 像素画'
   },
 
@@ -211,6 +213,8 @@ export default {
     stock: '库存',
     stockEmpty: '库房空着',
     cap: '每样最多 {cap}',
+    quota: '编制',
+    quotaValue: '同类 {used}/{cap} 处',
     carriers: '运输员 {count} 人',
     keeping: '维护',
     condition: '完好',
@@ -263,7 +267,9 @@ export default {
     spirit: '干劲',
     spirits: { high: '高涨', steady: '平稳', low: '低落', slack: '涣散' },
     policy: '大方针',
-    works_planned: '规划项目',
+    works_planned: '规划工程 · 已建',
+    works_waiting: '规划工程 · 待建',
+    waitNeeds: { industry: '需工业 {level} 级', power: '需电力 {level} 级', waterworks: '需水利 {level} 级', use: '随用量增长', count: '待工程名额' },
     trouble: '病号 {sick} 户 · 火情 {burning} 处',
     land: '农田 {fields} 块 · 绿地 {parks} 处 · 废墟 {ruins} 处',
     unavailable: '小镇画好后显示台账。',
@@ -339,6 +345,9 @@ export default {
     tierUp: '升为{tier}：{name}，{official}上任。',
     seatRaised: '{seat}落成。',
     built: '新建{building}{count}座。',
+    overQuota: '裁撤超编设施 {total} 处：{list}。',
+    overQuotaKind: '{building} {count} 处',
+    listJoin: '、',
     homesUp: '新添民居 {delta} 处，共 {total} 处。',
     homesDown: '民居减少 {delta} 处，余 {total} 处。',
     residentsUp: '迁入 {delta} 人，现有 {total} 人。',

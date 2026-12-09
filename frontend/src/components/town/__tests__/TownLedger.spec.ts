@@ -14,8 +14,27 @@ const figures: Figures = {
   sites: 2, sick: 1, burning: 0, fields: 55, parks: 12, ruins: 0,
 }
 const policy = { id: 'grain', zh: '以粮为纲', en: 'Grain first', works: [{ kind: 'orchard', zh: '果园', en: 'Orchard', sector: 1 as const }, { kind: 'tractorStation', zh: '拖拉机站', en: 'Tractor station', sector: 2 as const }] }
+const waiting = [
+  { kind: 'oilField', zh: '油田', en: 'Oil field', sector: 2 as const, needs: { slot: 'industry' as const, level: 1 } },
+  { kind: 'reservoir', zh: '水库', en: 'Reservoir', sector: 2 as const, needs: { slot: 'waterworks' as const, level: 2 } },
+  { kind: 'school', zh: '学校', en: 'School', sector: 3 as const, needs: { slot: 'services' as const, level: 1 } },
+  { kind: 'cinema', zh: '电影院', en: 'Cinema', sector: 3 as const },
+]
 
 describe('TownLedger', () => {
+  it('lists the line’s works still to come, each with the rating it waits for (the 编制 keeps the plan honest)', () => {
+    const zhWrapper = mount(TownLedger, { props: { ledger: figures, policy: { ...policy, waiting }, locale: 'zh' }, global: { plugins: [i18n] } })
+    const row = zhWrapper.get('[data-row="waiting"]').text()
+    expect(row).toContain('规划工程 · 待建')
+    expect(row).toContain('油田 需工业 1 级')
+    expect(row).toContain('水库 需水利 2 级')
+    expect(row).toContain('学校 随用量增长')
+    expect(row).toContain('电影院 待工程名额')
+    expect(zhWrapper.get('[data-row="planned"]').text()).toContain('规划工程 · 已建')
+    // An older viewer reports no waiting works: no empty block.
+    const old = mount(TownLedger, { props: { ledger: figures, policy, locale: 'zh' }, global: { plugins: [i18n] } })
+    expect(old.find('[data-row="waiting"]').exists()).toBe(false)
+  })
   it('identifies the authoritative settlement and does not invent a timestamp for old responses', () => {
     const props = { ledger: figures, locale: 'zh' }
     const wrapper = mount(TownLedger, { props: { ...props, settledAt: '2026-12-07T20:00:00Z' }, global: { plugins: [i18n] } })

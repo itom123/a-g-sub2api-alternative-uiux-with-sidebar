@@ -23,6 +23,8 @@ export default {
   },
   renewal: {
     effects: { clear: 'Crews work normally; fields and woodland grow at their usual pace.', cloudy: 'Overcast skies bring no construction penalty.', rain: 'Rain helps crops and young trees ripen sooner.', downpour: 'Heavy rain calls for drainage; waterworks reduce the damage.', gale: 'Crews prepare for wind damage; developed infrastructure limits losses.', snow: 'Snow slows crops and woodland; infrastructure softens the delay.', frost: 'Frost slows crops; water-control works help the town withstand it.', heat: 'Heat slows crops and woodland; infrastructure reduces the delay.', drought: 'Dry fields grow slowly; waterworks make the town more resilient.', flood: 'Waterlogged fields grow slowly; drainage and repairs keep the town working.' },
+    quotaIndustry: 'Industry level {level} · heavy works {heavy}/{cap} (mines, smithies)', quotaRatings: 'Power level {power} · Waterworks level {water} (+{farms} farms)',
+    quotaSectors: 'Facility quota · Farming {s1} · Mining and manufacturing {s2} · Supply and services {s3}', quotaNote: 'Every kind of facility has a cap; the official closes whatever stands over it. The quota grows with use.',
     title: 'Build against the elements', homes: '{built} homes built · {earned} assigned', pending: '{count} homes await construction.', infrastructure: 'Waterworks {water} · Power {power} · Industry {industry}', weather: 'Simulated regional weather affects crops and building conditions.', protection: 'Infrastructure reduces severe-weather damage by {percent}%.', era: 'Country life of the 1960s and 70s · pixel art'
   },
 
@@ -206,6 +208,8 @@ export default {
     stock: 'In store',
     stockEmpty: 'Empty',
     cap: 'up to {cap} each',
+    quota: 'Quota',
+    quotaValue: '{used} of {cap} of this kind',
     carriers: '{count} haulers',
     keeping: 'Upkeep',
     condition: 'Condition',
@@ -258,7 +262,9 @@ export default {
     spirit: 'Spirit',
     spirits: { high: 'high', steady: 'steady', low: 'low', slack: 'slack' },
     policy: 'Policy line',
-    works_planned: 'Planned works',
+    works_planned: 'Planned works · built',
+    works_waiting: 'Planned works · to come',
+    waitNeeds: { industry: 'needs industry level {level}', power: 'needs power level {level}', waterworks: 'needs waterworks level {level}', use: 'comes with more use', count: 'awaits a place' },
     trouble: '{sick} homes with illness · {burning} fires',
     land: '{fields} fields · {parks} greens · {ruins} ruins',
     unavailable: 'The ledger shows once the town is drawn.',
@@ -332,6 +338,9 @@ export default {
     tierUp: 'Became a {tier}: {name}, with a {official} in charge.',
     seatRaised: 'The {seat} was completed.',
     built: 'Built {count} × {building}.',
+    overQuota: 'Closed {total} facilities over the quota: {list}.',
+    overQuotaKind: '{count} × {building}',
+    listJoin: ', ',
     homesUp: '{delta} new homes, {total} in all.',
     homesDown: '{delta} homes fewer, {total} left.',
     residentsUp: '{delta} people moved in, {total} now.',
