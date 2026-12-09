@@ -115,6 +115,8 @@
       </button>
     </div>
     <p v-if="keeping?.held" class="ag-town-note" data-testid="town-inspector-held">{{ t(`town.inspect.orders.held.${keeping.held}`) }}</p>
+    <!-- 运动 (stage 5): a site a campaign stopped reopens with the campaign, a team or 平反, never by an order. -->
+    <p v-if="campaignStop" class="ag-town-line" data-tone="warn" data-testid="town-inspector-campaign">{{ campaignStop }}</p>
     <p class="ag-town-note">{{ orders.length ? t('town.inspect.orders.note') : t('town.inspect.watchOnly') }}</p>
   </section>
 </template>
@@ -125,7 +127,7 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import OpsMeter from '@/views/admin/ops/components/OpsMeter.vue'
 import type { TownOrder } from '@/api/town'
-import type { TownBuildingInspection, TownHomeInspection, TownInspection } from './town'
+import { dayText, type TownBuildingInspection, type TownHomeInspection, type TownInspection } from './town'
 
 const props = defineProps<{
   inspection: TownInspection
@@ -181,13 +183,20 @@ const orders = computed((): Array<{ key: OrderKey; order: TownOrder }> => {
   const k = keeping.value
   if (i.type === 'building' && i.hall) return []
   if (k && !(i.type === 'building' && i.site) && !(i.type === 'home' && i.site)) {
-    out.push(k.paused ? { key: 'resume', order: { edit: { type: 'pause', cell, on: false } } } : { key: 'pause', order: { edit: { type: 'pause', cell, on: true } } })
+    const stopped = i.type === 'building' && i.campaign
+    if (!stopped) out.push(k.paused ? { key: 'resume', order: { edit: { type: 'pause', cell, on: false } } } : { key: 'pause', order: { edit: { type: 'pause', cell, on: true } } })
     if (i.type === 'building' && i.upgradable) out.push({ key: 'upgrade', order: { edit: { type: 'upgrade', cell } } })
     if (k.condition < 0.999 && !k.burning) out.push({ key: 'repair', order: { repair: cell } })
   }
   out.push({ key: 'remove', order: { edit: { type: 'remove', cell } } })
   if (k?.held) out.push({ key: 'handback', order: { handback: cell } })
   return out
+})
+/** Why a campaign stopped the picked site, and the day it reopens. */
+const campaignStop = computed(() => {
+  const i = props.inspection
+  if (i.type !== 'building' || !i.campaign) return ''
+  return t('town.inspect.campaign', { why: t(`town.campaign.kinds.${i.campaign.why}`), date: dayText(i.campaign.until, t) })
 })
 /** Pulling down asks once more before it goes. */
 const confirming = ref(false)

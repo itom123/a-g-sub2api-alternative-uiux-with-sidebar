@@ -142,4 +142,22 @@ describe('TownRegionMap', () => {
     expect(wrapper.find('ul.sr-only').findAll('li')).toHaveLength((regionThriving as unknown as Region).towns.length)
     wrapper.unmount()
   })
+  it('marks each town’s leaning in the campaign, and pairs that broke off or turned hostile', async () => {
+    const base = regionThriving as unknown as Region
+    const [a, b] = base.links[0]!
+    const region: Region = {
+      ...base,
+      towns: base.towns.map((town, i) => ({ ...town, leaning: { fervour: i % 2 ? 75 : 20, alignment: i % 2 ? 60 : -45 } })),
+      relations: [{ a, b, relation: { score: -70, level: 'strained' }, severed: true, hostile: true }, ...(base.relations ?? []).filter((r) => !(r.a === a && r.b === b))],
+    }
+    const wrapper = render(region)
+    const pips = wrapper.findAll('svg.ag-region-map circle.ag-map-leaning')
+    expect(pips.length).toBe(base.towns.length)
+    expect(new Set(pips.map((p) => p.attributes('data-side')))).toEqual(new Set(['radical', 'conservative']))
+    expect(wrapper.findAll('.ag-region-link[data-severed]').length).toBe(1)
+    expect(wrapper.findAll('.ag-region-link[data-hostile]').length).toBe(1)
+    expect(wrapper.text()).toContain('断交')
+    expect(wrapper.text()).toContain('敌对')
+    wrapper.unmount()
+  })
 })

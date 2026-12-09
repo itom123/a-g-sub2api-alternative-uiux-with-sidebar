@@ -107,6 +107,9 @@
             <TownLand v-if="town.land" :land="town.land" :journeys="town.journeys ?? null" @replay="(id, part) => viewer?.replay(id, part)" />
             <!-- 谁来管 (stage 4): who runs each part of the town, the policy line, the trade line, and the orders sent. -->
             <TownControl v-if="town.ready" :control="control" :official-line="policyLine?.id ?? null" :orders="orders" :trade="tradeLine" :stores="storeGoods" :busy="ordering" @order="send" />
+            <!-- 运动 (stage 5): the campaign over the town, what waits for an answer, the 牛棚 and the town's losses. -->
+            <TownCampaign v-if="town.ready && ideology" :ideology="ideology" :manual="control?.switches?.events === 'manual'" :official="officialLabel"
+              :fund="town.provisions.treasury ?? 0" :orders="orders" :busy="ordering" @order="send" />
             <section class="card account-card ag-town-fact" data-testid="town-provisions" :data-tone="granaryTone">
               <p class="account-caption">{{ t('town.provisions.title') }}</p>
               <template v-if="used">
@@ -207,6 +210,7 @@ import TownInspector from '@/components/town/TownInspector.vue'
 import TownLedger from '@/components/town/TownLedger.vue'
 import TownDealings from '@/components/town/TownDealings.vue'
 import TownControl from '@/components/town/TownControl.vue'
+import TownCampaign from '@/components/town/TownCampaign.vue'
 import TownBuild from '@/components/town/TownBuild.vue'
 import { getRegion, getTown, getTownSave, putTownPicture, sendTownOrder, type Region, type Town, type TownControl as Control, type TownOrder, type TownOrderEdit, type TownOrderView } from '@/api/town'
 import { conditionIcon, conditionTone, daysText, journalLine, newsParts, pointsAmount, pointsText, pointsToNext, provisionsTone, sustainTone, temperWords, townEnabled, vitalityTone, wordsIn, type TownInspection, type TownLedger as TownLedgerFigures, type TownPaletteKind, type TownPolicyLine, type TownTradeLine } from '@/components/town/town'
@@ -261,6 +265,8 @@ const palette = ref<TownPaletteKind[]>([])
 const tradeLine = ref<TownTradeLine | null>(null)
 const orderStatus = ref('')
 const control = computed(() => (town.value?.summary as { control?: Control } | undefined)?.control ?? null)
+/** The campaign over the town (engine ag-town-21 on). */
+const ideology = computed(() => town.value?.summary?.ideology ?? null)
 const storeGoods = computed(() => (ledger.value?.stores ?? []).map((g) => g.good))
 watch(() => town.value?.commands, (list) => {
   if (!list) return

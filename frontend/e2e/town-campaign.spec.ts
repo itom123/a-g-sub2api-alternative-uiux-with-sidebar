@@ -1,0 +1,143 @@
+// The campaign on Usage Town (stage 5, engine ag-town-21) in a real browser: 运动 over the town, what waits for the
+// player's answer, the 牛棚 and 平反, the player's stance, the casualties, and today's events in plain words; the
+// inspector's line for a site the campaign stopped. The viewer is a stand-in module; the server is mocked with the
+// real wire shapes (POST /town/commands answers queued; the next GET /town answers it applied).
+import { readFileSync } from 'node:fs'
+import { test, expect, type Page } from '@playwright/test'
+import { audit } from './audit'
+import { prepare } from './fixtures'
+
+const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../src/components/town/__tests__/fixtures/${name}.json`, import.meta.url), 'utf8'))
+const ok = (data: unknown) => ({ json: { code: 0, data } })
+const DAY = 20430
+const ideology = {
+  campaign: { theme: 'ranks', intensity: 0.82 }, fervour: 78, alignment: 46, stance: 'moderate', detained: 3,
+  held: [{ role: 'teacher', count: 2, until: DAY + 20 }, { role: 'technician', count: 1, until: DAY + 26 }],
+  losses: { deaths: 2, detained: 5, injured: 6, left: 0 }, improved: 1, stopped: 3,
+  seized: { temperament: 'hasty', term: 7 }, team: DAY + 4,
+  pending: [{ id: `${DAY}:struggle`, kind: 'struggle', day: DAY, until: DAY + 1, roles: ['technician', 'doctor'] }, { id: `${DAY}:raid:aa`, kind: 'fighting', day: DAY, until: DAY + 1, roles: [], raid: true }],
+  today: [
+    { id: `${DAY}:rally`, kind: 'rally', day: DAY, theme: 'ranks', stopped: 4 },
+    { id: `${DAY - 1}:struggle`, kind: 'struggle', day: DAY - 1, theme: 'ranks', response: 'join', by: 'official', roles: ['teacher', 'household'], outcomes: [{ role: 'teacher', outcome: 'detained' }, { role: 'household', outcome: 'killed' }], deaths: 1, detained: 1, injured: 0 },
+    { id: `${DAY}:posters`, kind: 'posters', day: DAY, theme: 'ranks' },
+  ],
+}
+const control = { switches: { build: 'auto', production: 'auto', trade: 'auto', repair: 'auto', policy: 'auto', events: 'manual' }, marks: [], held: { build: 0, repair: 0 } }
+const town = () => {
+  const t = fixture('town-thriving')
+  t.summary = { ...t.summary, control, ideology }
+  t.provisions = { ...t.provisions, treasury: 80 }
+  t.commands = []
+  return t
+}
+
+const FAKE_VIEWER = `
+const record = (window.__town ??= {})
+export async function mountTown(el, options) {
+  const canvas = document.createElement('canvas')
+  const box = el.getBoundingClientRect()
+  canvas.width = Math.max(2, Math.round(box.width)); canvas.height = Math.max(2, Math.round(box.height))
+  canvas.style.cssText = 'display:block;width:100%;height:100%'
+  const g = canvas.getContext('2d'); g.fillStyle = options.theme === 'dark' ? '#1f1f1f' : '#f0f2ec'; g.fillRect(0, 0, canvas.width, canvas.height)
+  el.append(canvas)
+  setTimeout(() => options.onReady && options.onReady(), 20)
+  record.inspect = (reading) => options.onInspect && options.onInspect(reading)
+  return {
+    ledger() { return null },
+    policy() { return { id: 'grain', zh: '以粮为纲', en: 'Grain first', plan: [] } },
+    palette() { return [] }, trade() { return null }, setTool() {}, setPending() {},
+    select() {}, setSave() {}, setSpeed() {}, setWeather() {}, setJourneys() {}, overview() {}, zoomIn() {}, zoomOut() {}, zoomBy() {}, turn() {},
+    camera() { return { zoom: 1, minZoom: 0.35, maxZoom: 4 } },
+    picture(width, height, type = 'image/jpeg') { const out = document.createElement('canvas'); out.width = width; out.height = height; return new Promise((r) => out.toBlob((b) => r(b), type)) },
+    destroy() { el.replaceChildren() },
+  }
+}`
+
+interface Sent { key: string; command: Record<string, unknown> }
+async function openTown(page: Page, theme: 'light' | 'dark', language: 'zh' | 'en') {
+  await prepare(page, theme, true, 'user', language)
+  const scene = town()
+  const sent: Sent[] = []
+  await page.route('**/town-viewer/viewer.js*', (route) => route.fulfill({ contentType: 'text/javascript', body: FAKE_VIEWER }))
+  await page.route('**/api/v1/town**', async (route) => {
+    const request = route.request()
+    const at = new URL(request.url()).pathname.replace(/^\/api\/v1/, '')
+    if (at === '/town/state') return route.fulfill(ok(fixture('state-ready')))
+    if (at === '/town/save') return route.fulfill({ contentType: 'application/json', body: '{"format":"inkline-town","version":1}' })
+    if (at === '/town/region') return route.fulfill(ok(fixture('region-as-thriving')))
+    if (at.startsWith('/town/dealings')) return route.fulfill(ok(fixture('dealings')))
+    if (at === '/town/picture') return request.method() === 'PUT' ? route.fulfill(ok(null)) : route.fulfill({ status: 404, json: { code: 404, message: 'no picture' } })
+    if (at === '/town/commands' && request.method() === 'POST') {
+      const body = request.postDataJSON() as Sent
+      sent.push(body)
+      const view = { id: String(100 + sent.length), key: body.key, kind: Object.keys(body.command)[0], command: body.command, state: 'queued', createdAt: '2026-12-09T05:00:00Z' }
+      scene.commands = [view, ...scene.commands]
+      return route.fulfill(ok(view))
+    }
+    return route.fulfill(ok(scene))
+  })
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/town', { waitUntil: 'networkidle' })
+  await expect(page.getByTestId('town-viewer')).toHaveAttribute('data-state', 'ready')
+  expect(errors, 'no page errors').toEqual([])
+  return sent
+}
+
+for (const theme of ['light', 'dark'] as const) for (const language of ['zh', 'en'] as const) {
+  test(`${theme} ${language}: the campaign, what waits for an answer, and the cowshed`, async ({ page }) => {
+    const sent = await openTown(page, theme, language)
+    const card = page.getByTestId('town-campaign')
+    await expect(card).toBeVisible()
+    await expect(page.getByTestId('town-campaign-wave')).toHaveText(language === 'zh' ? '清理阶级队伍 · 高潮' : 'Cleansing the class ranks · at its height')
+    await expect(page.getByTestId('town-campaign-pending')).toHaveCount(2)
+    await expect(page.getByTestId('town-campaign-today').locator('li')).toHaveCount(3)
+    await expect(page.getByTestId('town-campaign-losses')).toContainText(language === 'zh' ? '身亡 2' : 'Died 2')
+    await expect(page.getByTestId('town-control').locator('[data-domain="events"]')).toHaveAttribute('data-mode', 'manual')
+    // The player answers the struggle session: 保护技术骨干.
+    await page.getByTestId('town-campaign-pending').first().locator('[data-choice="protect"]').click()
+    await expect.poll(() => sent.length).toBe(1)
+    expect(sent[0]!.command).toEqual({ respond: { event: `${DAY}:struggle`, choice: 'protect' } })
+    await expect(page.getByTestId('town-campaign-pending').first().getByTestId('town-campaign-answered')).toBeVisible()
+    // 平反 for the three held: 36 points from a fund of 80.
+    await page.getByTestId('town-campaign-rehabilitate').click()
+    await expect.poll(() => sent.length).toBe(2)
+    expect(sent[1]!.command).toEqual({ rehabilitate: true })
+    await page.getByTestId('town-campaign-stance').locator('[data-stance="protective"]').click()
+    await expect.poll(() => sent.length).toBe(3)
+    expect(sent[2]!.command).toEqual({ stance: 'protective' })
+    await page.mouse.move(1, 1)
+    await card.screenshot({ path: test.info().outputPath(`campaign-card-${theme}-${language}.png`) })
+    await audit(page, test.info(), `town-campaign-${theme}-${language}`)
+  })
+}
+
+test('a site the campaign stopped says why, and offers no restart', async ({ page }) => {
+  await openTown(page, 'light', 'zh')
+  await page.evaluate(() => (window as unknown as { __town: { inspect: (r: unknown) => void } }).__town.inspect({
+    type: 'building', id: 9, kind: 'smithy', sector: 2, level: 0, hall: false, status: 'paused', staff: { needed: 2, assigned: 0 }, makes: null, serves: null,
+    stock: [], cap: null, carriers: 0, site: null, condition: 1, fire: 0.1, health: 0.1, order: 0.2, burning: false, cell: { x: 14, y: 11 }, paused: true, upgradable: false,
+    campaign: { why: 'struggle', until: 20446 },
+  }))
+  await expect(page.getByTestId('town-inspector-campaign')).toHaveText('因批斗会停工，12月24日复工。')
+  await expect(page.getByTestId('town-inspector-orders').locator('[data-order="resume"]')).toHaveCount(0)
+  await page.mouse.move(1, 1)
+  await page.getByTestId('town-inspector').screenshot({ path: test.info().outputPath('inspector-campaign.png') })
+  await audit(page, test.info(), 'town-inspector-campaign')
+})
+
+test('phone: the campaign card reads in one column, its answers wrap and nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openTown(page, 'light', 'zh')
+  const card = page.getByTestId('town-campaign')
+  await card.scrollIntoViewIfNeeded()
+  await expect(card).toBeVisible()
+  const width = await card.evaluate((el) => el.getBoundingClientRect().width)
+  for (const button of await card.locator('.ag-town-answers button').all()) {
+    const box = await button.boundingBox()
+    expect(box!.width).toBeLessThanOrEqual(width)
+  }
+  await page.mouse.move(1, 1)
+  await card.screenshot({ path: test.info().outputPath('campaign-card-phone.png') })
+  await audit(page, test.info(), 'town-campaign-phone')
+})

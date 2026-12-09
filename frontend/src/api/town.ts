@@ -123,7 +123,67 @@ export interface TownSummary {
   kinds?: Record<string, number>
   /** Who runs what (engine ag-town-20 on): each domain's switch, the policy line chosen, what the player holds. */
   control?: TownControl
+  /** The campaign over the town (engine ag-town-21 on, town/src/events.ts). */
+  ideology?: TownIdeology
 }
+
+/** 运动 (stage 5): a wave's theme: 破四旧, 清理阶级队伍, 斗批改, 上山下乡, 农业学大寨, 抓革命促生产. */
+export type TownTheme = 'fourOlds' | 'ranks' | 'struggle' | 'sentDown' | 'dazhai' | 'production'
+export type TownEventKind = 'parade' | 'rally' | 'struggle' | 'posters' | 'fourOlds' | 'exchange' | 'seizure' | 'fighting' | 'sentDown' | 'team' | 'dazhai' | 'released' | 'custody'
+/** 积极参加, 抓革命促生产, 保护技术骨干, 调停, 请求工宣队. */
+export type TownResponse = 'join' | 'production' | 'protect' | 'mediate' | 'team'
+/** The player's stance while they hold 事件: 积极, 稳妥, 保护. */
+export type TownStance = 'zealous' | 'moderate' | 'protective'
+/** The roles a 批斗会 names (never a name). */
+export type TownRole = 'technician' | 'teacher' | 'doctor' | 'cadre' | 'household'
+export type TownOutcome = 'released' | 'injured' | 'detained' | 'killed'
+/** One of the campaign's events, as the journal and the town's scenes have it. */
+export interface TownDayEvent {
+  id: string
+  kind: TownEventKind
+  /** The day it was called (days since 1970-01-01, Asia/Shanghai). */
+  day: number
+  theme: TownTheme | null
+  pending?: boolean
+  response?: TownResponse
+  by?: 'player' | 'official'
+  roles?: TownRole[]
+  outcomes?: Array<{ role: TownRole; outcome: TownOutcome }>
+  deaths?: number
+  injured?: number
+  detained?: number
+  damaged?: number
+  stopped?: number
+  reopened?: number
+  removed?: number
+  left?: number
+  arrived?: number
+  raid?: boolean
+  averted?: boolean
+  seizedBy?: string
+  cost?: number
+}
+/** The campaign over a town: the wave today, its 热度 and 派性, the 牛棚, its losses, what waits for the player's answer. */
+export interface TownIdeology {
+  campaign: { theme: TownTheme | null; intensity: number }
+  /** 0 → 100. */
+  fervour: number
+  /** −100 保守 … +100 造反. */
+  alignment: number
+  stance?: TownStance
+  detained: number
+  held: Array<{ role: TownRole; count: number; until: number }>
+  losses: { deaths: number; detained: number; injured: number; left: number }
+  seized?: { temperament: string; term: number }
+  /** A 工宣队 stationed until this day. */
+  team?: number
+  improved: number
+  stopped: number
+  pending: Array<{ id: string; kind: TownEventKind; day: number; until: number; roles: TownRole[]; raid?: boolean }>
+  today: TownDayEvent[]
+}
+/** A town's place in the campaign as the map shows it, in steps of five. */
+export interface TownLeaning { fervour: number; alignment: number }
 
 /**
  * The player's hand (owner, 8 December 2026: autopilot by default, the player may take over anything). Each domain is
@@ -159,14 +219,18 @@ export type TownOrder =
   | { policy: string | null }
   | { handback: TownPoint }
   | { repair: TownPoint }
-/** Why the town refused an order: its own reasons (a good short is `short:<good>`). */
+  /** 事件 (stage 5): an answer to an event that waits, 平反 for the 牛棚, the player's stance (null: the official's). */
+  | { respond: { event: string; choice: TownResponse } }
+  | { rehabilitate: true }
+  | { stance: TownStance | null }
+/** Why the town refused an order: its own reasons (a good short is `short:<good>`; the public fund short, `short:fund`). */
 export type TownOrderReason =
   | 'invalid' | 'hungry' | 'overQuota' | 'notEarned' | 'noRoom' | 'locked' | 'rankTooLow' | 'hallStays' | 'parkFirst'
-  | 'rockUnworked' | 'notHeld' | 'notDamaged' | 'policyLocked' | 'nothingThere' | `short:${string}`
+  | 'rockUnworked' | 'notHeld' | 'notDamaged' | 'policyLocked' | 'nothingThere' | 'campaign' | 'answered' | `short:${string}`
 export interface TownOrderView {
   id: string
   key: string
-  kind: 'edit' | 'switch' | 'policy' | 'handback' | 'repair'
+  kind: 'edit' | 'switch' | 'policy' | 'handback' | 'repair' | 'respond' | 'rehabilitate' | 'stance'
   command: TownOrder
   /** Queued until the town's next engine call; then applied, or refused with the town's reason. */
   state: 'queued' | 'applied' | 'refused'
@@ -250,8 +314,11 @@ export interface Town {
   weather?: { today: TownWeatherDay; tomorrow: TownWeatherDay }
   /** The official now in office: a temperament for the term (a new one each season and at each tier). */
   official?: { temperament: string; zh: string; en: string; term: number; since: string; until: string }
-  /** The customer's neighbours (up to 3), with how the two officials get on. */
-  neighbours?: Array<{ id: string; name: string; tier: number; condition: TownCondition; relation: TownRelation }>
+  /**
+   * The customer's neighbours (up to 3), with how the two officials get on; from stage 5 their place in the campaign,
+   * and whether the two have broken off (断交) or may clash (武斗).
+   */
+  neighbours?: Array<{ id: string; name: string; tier: number; condition: TownCondition; relation: TownRelation; leaning?: TownLeaning; severed?: boolean; hostile?: boolean }>
 }
 
 export type TownSky = 'clear' | 'cloudy' | 'rain' | 'downpour' | 'gale' | 'snow' | 'frost' | 'heat'
@@ -270,6 +337,8 @@ export interface RegionTown {
   size?: 1 | 2 | 3
   homes?: number
   mine: boolean
+  /** Its place in the campaign (stage 5), in steps of five. */
+  leaning?: TownLeaning
 }
 
 export interface RegionNews {
@@ -296,7 +365,7 @@ export interface Region {
   towns: RegionTown[]
   links: [string, string][]
   /** One per link, in the same order: how the two towns' officials get on. */
-  relations?: Array<{ a: string; b: string; relation: TownRelation }>
+  relations?: Array<{ a: string; b: string; relation: TownRelation; severed?: boolean; hostile?: boolean }>
   news: RegionNews[]
 }
 
@@ -365,13 +434,17 @@ export interface TownGoodAmount { good: string; amount: number }
 export interface TownDealingAction { can: boolean; why?: TownDealingReason; next?: string }
 export type TownDealingReason =
   | 'notFounded' | 'notNeighbour' | 'notNeeded' | 'noFund' | 'full' | 'waiting' | 'noGoods' | 'theyLack'
-  | 'badGood' | 'badAmount' | 'sameGood' | 'noOffer' | 'expired' | 'settled' | 'requestKey' | 'requestMismatch'
+  | 'badGood' | 'badAmount' | 'sameGood' | 'noOffer' | 'expired' | 'settled' | 'requestKey' | 'requestMismatch' | 'severed'
 export interface TownDealingNeighbour {
   id: string
   name: string
   tier: number
   condition: TownCondition
   relation: TownRelation
+  /** Stage 5: its place in the campaign; broken off (断交: no dealings) or hostile (they may clash). */
+  leaning?: TownLeaning
+  severed?: boolean
+  hostile?: boolean
   /** Goods it is short of, and has plenty of: names only. */
   short: string[]
   spare: string[]

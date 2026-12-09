@@ -24,7 +24,10 @@ describe('TownControl', () => {
     expect(w.emitted('order')).toBeUndefined()
     await w.get('[data-testid="town-control-build-manual"]').trigger('click')
     expect(w.emitted('order')).toEqual([[{ switch: { domain: 'build', mode: 'manual' } }]])
-    expect(w.get('[data-testid="town-control-events-manual"]').attributes('disabled')).toBeDefined()
+    // 事件 opens with stage 5: the player may take the campaign's answers on.
+    expect(w.get('[data-testid="town-control-events-manual"]').attributes('disabled')).toBeUndefined()
+    await w.get('[data-testid="town-control-events-manual"]').trigger('click')
+    expect(w.emitted('order')?.[1]).toEqual([{ switch: { domain: 'events', mode: 'manual' } }])
   })
   it('chooses a policy line, or hands it back, and says whose line stands', async () => {
     const w = render({ officialLine: 'grain' })
@@ -56,5 +59,19 @@ describe('TownControl', () => {
     expect(rows[1]!.text()).toContain('贸易：亲自')
     expect(rows[2]!.text()).toContain('部分执行')
     expect(w.get('[data-testid="town-control-held"]').text()).toContain('42 分钟')
+  })
+  it('describes the campaign’s orders and a fund too short for them', () => {
+    const w = render({ orders: [
+      order('6', { command: { respond: { event: '20430:struggle', choice: 'mediate' } }, kind: 'respond', state: 'refused', reason: 'short:fund' }),
+      order('5', { command: { rehabilitate: true }, kind: 'rehabilitate', state: 'applied' }),
+      order('4', { command: { stance: 'protective' }, kind: 'stance', state: 'applied' }),
+      order('3', { command: { edit: { type: 'pause', cell: { x: 4, y: 4 }, on: false } }, state: 'refused', reason: 'campaign' }),
+    ] })
+    const rows = w.findAll('[data-testid="town-orders"] li')
+    expect(rows[0]!.text()).toContain('表态：调停')
+    expect(rows[0]!.text()).toContain('被拒：缺公积金')
+    expect(rows[1]!.text()).toContain('平反')
+    expect(rows[2]!.text()).toContain('立场：保护')
+    expect(rows[3]!.text()).toContain('运动停的工')
   })
 })

@@ -40,6 +40,8 @@
               :data-mine="link.mine ? 'true' : undefined"
               :data-relation="link.relation"
               :data-selected="link.selected || undefined"
+              :data-severed="link.severed || undefined"
+              :data-hostile="link.hostile || undefined"
               :x1="link.a.cx" :y1="link.a.cy" :x2="link.b.cx" :y2="link.b.cy"
             />
           </template>
@@ -83,6 +85,10 @@
               <rect class="ag-map-settlement-frame" :x="town.cx - town.symbol / 2" :y="town.cy - town.symbol / 2" :width="town.symbol" :height="town.symbol" />
               <rect v-if="town.tier >= 2" class="ag-map-settlement-inner" :x="town.cx - town.symbol / 4" :y="town.cy - town.symbol / 4" :width="town.symbol / 2" :height="town.symbol / 2" />
             </g>
+            <!-- 运动 (stage 5): the town's leaning, a pip at the seal's corner: red for 造反, blue for 保守, grey in the
+                 middle; fuller the hotter its campaign runs. -->
+            <circle v-if="town.leaning" class="ag-map-leaning" :data-side="sideOf(town.leaning.alignment)" :data-heat="heatOf(town.leaning.fervour)"
+              :cx="town.cx + town.seal / 2" :cy="town.cy - town.seal / 2" r="0.62" />
             <!-- A troubled town's signal: a triangle for hunger, a crossed square for famine or ruin. -->
             <path v-if="signals.get(town.id)?.tone === 'warn'" class="ag-map-signal" data-tone="warn" :d="triangleAt(signals.get(town.id)!)" />
             <g v-else-if="signals.get(town.id)?.tone === 'crit'" class="ag-map-signal" data-tone="crit">
@@ -129,7 +135,8 @@
         <Icon :name="conditionIcon(shown.condition)!" size="xs" aria-hidden="true" />{{ t(`town.status.${shown.condition}`) }}
       </span>
       <span v-else>{{ t(`town.status.${shown.condition}`) }}</span>
-      <em v-if="!shown.mine && shown.neighbour">{{ t('town.region.neighbour') }}<template v-if="relationWith(shown.id)"> · {{ t(`town.relation.levels.${relationWith(shown.id)}`) }}</template></em>
+      <em v-if="!shown.mine && shown.neighbour">{{ t('town.region.neighbour') }}<template v-if="relationWith(shown.id)"> · {{ t(`town.relation.levels.${relationWith(shown.id)}`) }}</template><template v-if="pairWith(shown.id)?.severed"> · {{ t('town.relation.severed') }}</template><template v-if="pairWith(shown.id)?.hostile"> · {{ t('town.relation.hostile') }}</template></em>
+      <span v-if="shown.leaning" data-testid="town-region-leaning">{{ t('town.region.leaning', { side: sideText(shown.leaning.alignment), fervour: shown.leaning.fervour }) }}</span>
       <span v-if="!shown.mine && mine" data-testid="town-region-distance">{{ t(geographic ? 'town.atlas.liveStraightDistance' : 'town.region.distance', { cells: distanceText(cellDistance(shown, mine)) }) }}</span>
       <span class="ag-map-ref">{{ gridRef(shown.x, shown.y, size) }}</span>
     </p>
@@ -149,6 +156,9 @@
         <span><i class="ag-region-key-line" aria-hidden="true" />{{ t('town.region.keyLinks') }}</span>
         <span><i class="ag-region-key-line" data-relation="strained" aria-hidden="true" />{{ t('town.relation.levels.strained') }}</span>
         <span><i class="ag-region-key-line" data-relation="twinned" aria-hidden="true" />{{ t('town.relation.levels.twinned') }}</span>
+        <span v-if="hasLeanings"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle class="ag-map-leaning" data-side="radical" data-heat="hot" cx="4" cy="7" r="3" /><circle class="ag-map-leaning" data-side="conservative" data-heat="hot" cx="10" cy="7" r="3" /></svg>{{ t('town.region.keyLeaning') }}</span>
+        <span v-if="hasBreaks"><i class="ag-region-key-line" data-severed="true" aria-hidden="true" />{{ t('town.relation.severed') }}</span>
+        <span v-if="hasBreaks"><i class="ag-region-key-line" data-hostile="true" aria-hidden="true" />{{ t('town.relation.hostile') }}</span>
         <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path class="ag-map-dealing" d="M3 3l8 4-8 4z" /></svg>{{ t('town.region.keyAid') }}</span>
         <span><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path class="ag-map-dealing" data-kind="goods" d="M3.5 3.5l7 3.5-7 3.5z" /></svg>{{ t('town.region.keyGoods') }}</span>
         <span class="ag-map-key-note">{{ t('town.region.scaleNote') }}</span>
@@ -311,8 +321,26 @@ const links = computed(() =>
   props.region.links
     .map(([a, b]) => ({ a: byId.value.get(a), b: byId.value.get(b) }))
     .filter((link): link is { a: PlacedTown; b: PlacedTown } => Boolean(link.a && link.b))
-    .map((link) => ({ ...link, key: `${link.a.id}-${link.b.id}`, mine: link.a.mine || link.b.mine, selected: selected.value !== null && (link.a.id === selected.value || link.b.id === selected.value), relation: link.a.mine || link.b.mine ? relationOf(link.a.id, link.b.id) : undefined })),
+    .map((link) => {
+      const pair = pairOf(link.a.id, link.b.id)
+      return { ...link, key: `${link.a.id}-${link.b.id}`, mine: link.a.mine || link.b.mine, selected: selected.value !== null && (link.a.id === selected.value || link.b.id === selected.value),
+        relation: link.a.mine || link.b.mine ? pair?.relation.level : undefined, severed: pair?.severed === true, hostile: pair?.hostile === true }
+    }),
 )
+/** A pair's relation entry (the region's relations, one per link). */
+function pairOf(a: string, b: string) {
+  return props.region.relations?.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a))
+}
+/** The customer's town and another: broken off or hostile over the campaign (stage 5). */
+function pairWith(id: string) {
+  return mine.value ? pairOf(mine.value.id, id) : undefined
+}
+const hasLeanings = computed(() => props.region.towns.some((town) => town.leaning))
+const hasBreaks = computed(() => (props.region.relations ?? []).some((r) => r.severed || r.hostile))
+/** A town's leaning in the campaign, as the map draws and says it. */
+const sideOf = (alignment: number) => (alignment <= -15 ? 'conservative' : alignment >= 15 ? 'radical' : 'middle')
+const heatOf = (fervour: number) => (fervour >= 70 ? 'hot' : fervour >= 40 ? 'warm' : 'cool')
+const sideText = (alignment: number) => t(`town.campaign.sides.${sideOf(alignment)}`, { value: Math.abs(alignment) })
 /** How two towns' officials get on (the region's relations, one per link). */
 function relationOf(a: string, b: string): string | undefined {
   return props.region.relations?.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a))?.relation.level

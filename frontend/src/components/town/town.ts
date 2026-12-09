@@ -5,7 +5,7 @@
  * customer; only the customer's own town is marked, by the `mine` flag the server sets.
  */
 import { ref } from 'vue'
-import type { Region, RegionNews, RegionTown, Town, TownCondition, TownEvent, TownOrderEdit, TownWeatherDay, TownWords } from '@/api/town'
+import type { Region, RegionNews, RegionTown, Town, TownCondition, TownDayEvent, TownEvent, TownOrderEdit, TownRole, TownWeatherDay, TownWords } from '@/api/town'
 
 /**
  * Whether the town is switched on, as the card or the page last read it (null until one has). The
@@ -157,8 +157,64 @@ export function journalLine(event: TownEvent, t: Translate): string | null {
     case 'aidReceived': return t('town.journal.aidReceived', { from: text(d.from), days: daysText(count(d.days)) })
     case 'tradeSent': return t(d.chosen === true ? 'town.journal.tradeSentChosen' : 'town.journal.tradeSent', { to: text(d.to), good: good(d.good), amount: count(d.amount) })
     case 'tradeReceived': return t(d.pending === true ? 'town.journal.goodsDispatched' : 'town.journal.tradeReceived', { from: text(d.from), good: good(d.good), amount: count(d.amount) })
+    // 运动 (stage 5): one of the campaign's events, in neutral words.
+    case 'campaign': return d.event && typeof d.event === 'object' ? campaignLine(d.event as TownDayEvent, t) : null
     default: return null
   }
+}
+
+/** A calendar day (days since 1970-01-01, Asia/Shanghai) as a month and day: 「12月20日」, "20 Dec". */
+export function dayText(day: number, t: Translate): string {
+  const d = new Date(Math.trunc(count(day)) * 86_400_000)
+  return t('town.campaign.date', { month: d.getUTCMonth() + 1, day: d.getUTCDate(), monthName: t(`town.campaign.months.${d.getUTCMonth()}`) })
+}
+
+/** The people a 批斗会 named, by role, counted: 「技术员 2、医生」, "2 technicians, a doctor". */
+export function rolesText(roles: ReadonlyArray<TownRole>, t: Translate): string {
+  const counts = new Map<TownRole, number>()
+  for (const r of roles) counts.set(r, (counts.get(r) ?? 0) + 1)
+  return [...counts].map(([r, n]) => (n === 1 ? t(`town.campaign.roles.${r}`) : t(`town.campaign.rolesMany.${r}`, { count: n }))).join(t('town.journal.listJoin'))
+}
+
+/**
+ * One of the campaign's events in neutral words (town/src/events.ts): what happened, who answered and how, and what it
+ * cost the town in people, works and buildings. Never a slogan; casualties are stated plainly.
+ */
+export function campaignLine(e: TownDayEvent, t: Translate): string {
+  const n = (v: unknown) => Math.max(0, Math.round(count(v)))
+  const answer = e.response ? t(e.by === 'player' ? 'town.campaign.lines.byPlayer' : 'town.campaign.lines.byOfficial', { response: t(`town.campaign.responses.${e.response}`) }) : ''
+  const harm = () => {
+    const parts: string[] = []
+    if (n(e.deaths)) parts.push(t('town.campaign.lines.deaths', { count: n(e.deaths) }))
+    if (n(e.detained)) parts.push(t('town.campaign.lines.detained', { count: n(e.detained) }))
+    if (n(e.injured)) parts.push(t('town.campaign.lines.injured', { count: n(e.injured) }))
+    if (n(e.damaged)) parts.push(t('town.campaign.lines.damaged', { count: n(e.damaged) }))
+    if (n(e.stopped)) parts.push(t('town.campaign.lines.stopped', { count: n(e.stopped) }))
+    return parts.length ? parts.join(t('town.journal.listJoin')) : t('town.campaign.lines.noHarm')
+  }
+  switch (e.kind) {
+    case 'parade': return t('town.campaign.lines.parade', { count: n(e.stopped) })
+    case 'rally': return t('town.campaign.lines.rally', { count: n(e.stopped) })
+    case 'posters': return t('town.campaign.lines.posters')
+    case 'fourOlds': return n(e.removed) ? t('town.campaign.lines.fourOlds', { count: n(e.removed) }) : t('town.campaign.lines.fourOldsNone')
+    case 'exchange': return t('town.campaign.lines.exchange', { count: n(e.arrived) })
+    case 'sentDown': return n(e.left) ? t('town.campaign.lines.sentDownLeft', { count: n(e.left) }) : t('town.campaign.lines.sentDownArrived', { count: n(e.arrived) })
+    case 'team': return t('town.campaign.lines.team', { count: n(e.reopened) })
+    case 'dazhai': return t('town.campaign.lines.dazhai')
+    case 'released': return e.by === 'player' ? t('town.campaign.lines.rehabilitated', { count: n(e.arrived), points: n(e.cost) }) : t('town.campaign.lines.released', { count: n(e.arrived) })
+    case 'custody': return t('town.campaign.lines.custody', { count: n(e.deaths) })
+    case 'struggle':
+      if (e.pending) return t('town.campaign.lines.struggleCalled', { roles: rolesText(e.roles ?? [], t) })
+      return t('town.campaign.lines.struggle', { roles: rolesText(e.roles ?? [], t), answer, harm: harm() }) +
+        (e.seizedBy ? t('town.campaign.lines.hallFell', { phrase: temperWords(e.seizedBy, t).phrase }) : '')
+    case 'fighting':
+      if (e.pending) return t(e.raid ? 'town.campaign.lines.raidCalled' : 'town.campaign.lines.fightingCalled')
+      return t(e.raid ? 'town.campaign.lines.raid' : 'town.campaign.lines.fighting', { answer, harm: harm() })
+    case 'seizure':
+      if (e.pending) return t('town.campaign.lines.seizureCalled')
+      return e.averted ? t('town.campaign.lines.seizureAverted', { answer }) : t('town.campaign.lines.seized', { answer, phrase: temperWords(e.seizedBy, t).phrase })
+  }
+  return ''
 }
 
 /** Facilities closed for standing over the town's 编制, by kind: 「裁撤超编设施 17 处：磨坊 4、面包房 5…」. */
@@ -509,6 +565,8 @@ export interface TownBuildingInspection extends TownKeeping {
   status: string
   /** It can be upgraded now (engine ag-town-20 on). */
   upgradable?: boolean
+  /** Stopped by the campaign (engine ag-town-21 on): which event stopped it and the day it reopens. */
+  campaign?: { why: string; until: number }
   staff: { needed: number; assigned: number } | null
   makes: { input: string | null; inputs: number; output: string; batch: number; seconds: number; progress: number; made: number } | null
   serves: string | null

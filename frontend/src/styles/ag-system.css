@@ -2293,6 +2293,18 @@ html.dark {
 :root body .ag-town-build-kinds button[aria-pressed='true']:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
 :root body .ag-town-build-kinds button:disabled:not(#ag) { opacity: .55; cursor: not-allowed; }
 :root body .ag-town-build-kinds small[data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+/* 运动 (stage 5): the campaign card: 派性 on a track from 保守 (teal) to 造反 (red), answer cards with their stated costs. */
+:root body .ag-town-leaning:not(#ag) { display: grid; gap: var(--ag-g-4); }
+:root body .ag-town-leaning-track:not(#ag) { position: relative; display: block; height: 6px; background: linear-gradient(90deg, var(--ag-zone-connect), color-mix(in srgb, var(--ag-ink) 16%, var(--ag-paper)) 50%, var(--ag-zone-money)); }
+:root body .ag-town-leaning-track > i:not(#ag) { position: absolute; top: -4px; width: 3px; height: 14px; margin-left: -1.5px; background: var(--ag-ink); }
+:root body .ag-town-leaning-ends:not(#ag) { display: flex; justify-content: space-between; gap: var(--ag-g-4); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-town-answer:not(#ag) { display: grid; gap: var(--ag-g-5); padding-top: var(--ag-g-7); border-top: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); }
+:root body .ag-town-answer-head:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--ag-g-2) var(--ag-g-7); margin: 0; }
+:root body :is(.ag-town-answer-head, .ag-town-answers) small:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
+:root body .ag-town-answers:not(#ag) { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--ag-g-5); }
+:root body .ag-town-answers > button:not(#ag) { display: grid; align-content: start; justify-content: stretch !important; justify-items: start; gap: var(--ag-g-2); height: auto !important; min-height: 2.75rem; padding: var(--ag-g-5) var(--ag-g-7); text-align: left !important; white-space: normal; }
+:root body .ag-town-campaign [data-tone='warn']:not(#ag) { color: var(--ag-warn-ink) !important; }
+:root body .ag-town-losses > span:not(#ag) { white-space: nowrap; }
 :root body .ag-town-inspector-orders:not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-5); }
 :root body .ag-town-land [data-tone='warn'].ag-town-line:not(#ag) { color: var(--ag-warn-ink) !important; }
 :root body .ag-town-ledger-grid > div:not(#ag) { display: grid; gap: var(--ag-g-4); align-content: start; min-width: 0; }
@@ -2411,6 +2423,19 @@ html.dark {
 :root body .ag-region-key-line:not(#ag) { display: inline-block; flex: none; width: var(--ag-g-15); height: 0; border-top: 2px solid var(--ag-ink) !important; }
 :root body .ag-region-key-line[data-relation='strained']:not(#ag) { border-top-style: dashed !important; }
 :root body .ag-region-key-line[data-relation='twinned']:not(#ag) { height: 4px; border-top-width: 1px !important; border-bottom: 1px solid var(--ag-ink) !important; }
+/* 运动 (stage 5): towns' leanings as pips at the seal (红 造反, teal 保守, grey in the middle; fainter when calm), and
+   pairs broken off (断交: dashed amber) or hostile (dotted red). */
+:root body .ag-region-link[data-severed]:not(#ag) { stroke: var(--ag-warn); stroke-width: 0.16; stroke-dasharray: 0.5 0.35; }
+:root body .ag-region-link[data-hostile]:not(#ag) { stroke: var(--ag-crit); stroke-width: 0.2; stroke-dasharray: 0.22 0.22; }
+:root body .ag-map-leaning:not(#ag) { stroke: var(--ag-paper); stroke-width: 0.18; }
+:root body svg .ag-map-leaning:not(#ag) { stroke-width: 1; }
+:root body .ag-map-leaning[data-side='radical']:not(#ag) { fill: var(--ag-zone-money); }
+:root body .ag-map-leaning[data-side='conservative']:not(#ag) { fill: var(--ag-zone-connect); }
+:root body .ag-map-leaning[data-side='middle']:not(#ag) { fill: color-mix(in srgb, var(--ag-ink) 45%, var(--ag-paper)); }
+:root body .ag-map-leaning[data-heat='cool']:not(#ag) { fill-opacity: .45; }
+:root body .ag-map-leaning[data-heat='warm']:not(#ag) { fill-opacity: .75; }
+:root body .ag-region-key-line[data-severed]:not(#ag) { border-top: 2px dashed var(--ag-warn) !important; }
+:root body .ag-region-key-line[data-hostile]:not(#ag) { border-top: 2px dotted var(--ag-crit) !important; }
 
 /* The dashboard card: the town's last picture (61.8) beside its seal, name, rank and granary (38.2). */
 :root body .ag-town-card:not(#ag) { display: grid; gap: var(--ag-g-15); }
