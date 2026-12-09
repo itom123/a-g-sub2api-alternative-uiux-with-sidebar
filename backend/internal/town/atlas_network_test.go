@@ -85,6 +85,47 @@ func TestNetworkOffersEachWayTheLandAllows(t *testing.T) {
 	}
 }
 
+// The craft is the smaller quay's: a landing's sampan carries a landing's loads whatever the port at the other end.
+func TestNetworkLoadsFollowTheQuaysCraft(t *testing.T) {
+	p := networkWorld(t)
+	jetty := &LandWaterTerminal{Kind: "jetty", On: "sea", Berths: 1, Quay: 5, Vessel: 1.6}
+	wharf := &LandWaterTerminal{Kind: "wharf", On: "sea", Berths: 1, Quay: 8, Vessel: 5.2}
+	port := &LandWaterTerminal{Kind: "port", On: "sea", Berths: 2, Quay: 13, Vessel: 7}
+	ship := func(a, b *LandWaterTerminal) AtlasRoute {
+		opts, err := p.journeyOptions(AtlasCell{88, 10}, AtlasCell{88, 120}, TownTerminals{Water: a}, TownTerminals{Water: b}, 30, "clear")
+		require.NoError(t, err)
+		for _, o := range opts {
+			if o.Mode == "ship" {
+				require.Equal(t, 30, o.Amount)
+				return o
+			}
+		}
+		t.Fatal("no way by sea")
+		return AtlasRoute{}
+	}
+	small := ship(jetty, port)
+	require.Equal(t, "sampan", small.Vessel)
+	require.Equal(t, 12, small.Load)
+	require.Equal(t, 3, small.Trips, "thirty units are three sampan loads")
+	mid := ship(wharf, port)
+	require.Equal(t, "coaster", mid.Vessel)
+	require.Equal(t, 250, mid.Load)
+	big := ship(port, port)
+	require.Equal(t, "freighter", big.Vessel)
+	require.Equal(t, 400, big.Load)
+	require.Equal(t, 1, big.Trips)
+	require.Less(t, big.Freight, small.Freight, "a freighter's loads go cheaper than a sampan's")
+	river := &LandWaterTerminal{Kind: "wharf", On: "river", Vessel: 3.8}
+	opts, err := p.journeyOptions(AtlasCell{30, 52}, AtlasCell{70, 52}, TownTerminals{Water: river}, TownTerminals{Water: river}, 30, "clear")
+	require.NoError(t, err)
+	for _, o := range opts {
+		if o.Mode == "barge" {
+			require.Equal(t, "barge", o.Vessel)
+			require.Equal(t, 150, o.Load)
+		}
+	}
+}
+
 func TestNetworkWeatherClosesWays(t *testing.T) {
 	p := networkWorld(t)
 	port := &LandWaterTerminal{Kind: "port", On: "sea", Berths: 2, Quay: 13, Vessel: 7}

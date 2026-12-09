@@ -108,7 +108,12 @@ export const townHints: { city: boolean; development: number; waterworks: number
  * water under its raised deck (the engine keeps them road), and the deck's height under a walker anywhere (on a
  * span, its full height; on an approach, rising to it; elsewhere nothing), in height units.
  */
-export const bridgeHints: { cells: ReadonlySet<number>; deck: (x: number, y: number) => number } = { cells: new Set(), deck: () => 0 }
+export const bridgeHints: {
+  cells: ReadonlySet<number>
+  deck: (x: number, y: number) => number
+  /** Where a road user at (x, y) waits instead, while an opening span there is lifted; null to go on. */
+  hold: (x: number, y: number) => readonly [number, number] | null
+} = { cells: new Set(), deck: () => 0, hold: () => null }
 
 /** Whether the town is frosted: by the real day's weather when AG's viewer knows it, else the game's own season. */
 export const seasonHint: { frost: boolean | null; month: number } = { frost: null, month: 6 }

@@ -373,13 +373,29 @@ type JourneyView struct {
 	DepartsAt time.Time `json:"departsAt"`
 	ArrivesAt time.Time `json:"arrivesAt"`
 	Bearing   float64   `json:"bearing"`
+	// What it carries (good and amount), the craft, a trip's load and the trips, and the freight (what the sender's
+	// treasury paid of it).
+	Cargo   []JourneyCargo `json:"cargo"`
+	Vessel  string         `json:"vessel,omitempty"`
+	Load    int            `json:"load,omitempty"`
+	Trips   int            `json:"trips,omitempty"`
+	Freight int            `json:"freight"`
+	Paid    int            `json:"paid"`
+}
+
+// JourneyCargo is one good a shipment carries.
+type JourneyCargo struct {
+	Good   string `json:"good"`
+	Amount int    `json:"amount"`
 }
 
 // Journeys are a town's shipments by water or air that left in the last day or are still to arrive: those it
 // sends and those coming to it. Road journeys are left to the walkers; only the way and the bearing leave the
 // server, never the other town's owner or place.
 func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]JourneyView, error) {
-	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,j.route,j.departed_at,j.arrives_at
+	rows, err := s.read().QueryContext(ctx, `SELECT j.transfer_id,j.user_id,j.route,j.departed_at,j.arrives_at,
+		  COALESCE((SELECT json_agg(json_build_object('good',d.good,'amount',d.amount) ORDER BY d.good)
+		    FROM town_transfer_deliveries d WHERE d.transfer_id=j.transfer_id AND d.user_id=j.user_id),'[]'::json)
 		FROM town_transfer_journeys j JOIN town_transfers t ON t.id=j.transfer_id
 		WHERE (j.user_id=$1 OR (j.user_id<>$1 AND (t.from_user=$1 OR t.to_user=$1)))
 		  AND j.arrives_at>$2::timestamptz - INTERVAL '1 hour' AND j.departed_at>$2::timestamptz - INTERVAL '1 day'
@@ -393,14 +409,18 @@ func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]Jou
 	for rows.Next() {
 		var id string
 		var recipient int64
-		var raw []byte
+		var raw, cargoJSON []byte
 		var departed, arrives time.Time
-		if err := rows.Scan(&id, &recipient, &raw, &departed, &arrives); err != nil {
+		if err := rows.Scan(&id, &recipient, &raw, &departed, &arrives, &cargoJSON); err != nil {
 			return nil, err
 		}
 		var route AtlasRoute
 		if json.Unmarshal(raw, &route) != nil || len(route.Cells) == 0 {
 			continue
+		}
+		cargo := []JourneyCargo{}
+		if err := json.Unmarshal(cargoJSON, &cargo); err != nil {
+			return nil, err
 		}
 		start, end := route.Cells[0], route.Cells[len(route.Cells)-1]
 		incoming := recipient == userID
@@ -409,7 +429,11 @@ func (s Store) Journeys(ctx context.Context, userID int64, now time.Time) ([]Jou
 		if incoming {
 			dx, dy = -dx, -dy
 		}
-		out = append(out, JourneyView{ID: fmt.Sprintf("%s:%d", id, recipient), Mode: route.Mode, Out: !incoming, DepartsAt: departed, ArrivesAt: arrives, Bearing: math.Round(math.Atan2(dy, dx)*1000) / 1000})
+		out = append(out, JourneyView{
+			ID: fmt.Sprintf("%s:%d", id, recipient), Mode: route.Mode, Out: !incoming, DepartsAt: departed, ArrivesAt: arrives,
+			Bearing: math.Round(math.Atan2(dy, dx)*1000) / 1000, Cargo: cargo, Vessel: route.Vessel, Load: route.Load, Trips: route.Trips,
+			Freight: route.Freight, Paid: route.Paid,
+		})
 	}
 	return out, rows.Err()
 }
@@ -423,6 +447,18 @@ type AtlasJourneyView struct {
 	DepartsAt time.Time `json:"departsAt"`
 	ArrivesAt time.Time `json:"arrivesAt"`
 	Cells     AtlasPath `json:"cells"`
+	// Its stretches in order, each way and its hours (the hand by lorry to the quay or apron, the way itself, the
+	// hand from it), so the map moves the craft along the cells only while that stretch is under way.
+	Legs   []AtlasJourneyLeg `json:"legs"`
+	Vessel string            `json:"vessel,omitempty"`
+}
+
+// AtlasJourneyLeg is a stretch of a journey on the map: its way, and its hours.
+type AtlasJourneyLeg struct {
+	Mode  string  `json:"mode"`
+	Hours float64 `json:"hours"`
+	// Whether the craft moves along the journey's cells in it (the way itself, not a hand to or from it).
+	Moves bool `json:"moves"`
 }
 
 // AtlasJourneys are a customer's shipments still under way (or arrived within the hour), every way, for the map.
@@ -453,7 +489,14 @@ func (s Store) AtlasJourneys(ctx context.Context, userID int64, now time.Time) (
 		if mode == "" {
 			mode = "cart"
 		}
-		out = append(out, AtlasJourneyView{ID: fmt.Sprintf("%s:%d", id, recipient), Mode: mode, Out: recipient != userID, DepartsAt: departed, ArrivesAt: arrives, Cells: route.Cells})
+		legs := []AtlasJourneyLeg{}
+		for _, l := range route.Legs {
+			legs = append(legs, AtlasJourneyLeg{Mode: l.Mode, Hours: l.Hours, Moves: len(l.Cells) > 0})
+		}
+		if len(legs) == 0 {
+			legs = append(legs, AtlasJourneyLeg{Mode: mode, Hours: arrives.Sub(departed).Hours(), Moves: true})
+		}
+		out = append(out, AtlasJourneyView{ID: fmt.Sprintf("%s:%d", id, recipient), Mode: mode, Out: recipient != userID, DepartsAt: departed, ArrivesAt: arrives, Cells: route.Cells, Legs: legs, Vessel: route.Vessel})
 	}
 	return out, rows.Err()
 }

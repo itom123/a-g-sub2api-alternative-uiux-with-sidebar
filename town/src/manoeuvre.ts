@@ -12,6 +12,8 @@
  *
  * Pure: poses in cells (and height units up for aircraft), headings in radians on the grid, times in seconds.
  */
+import { apronLayout, type ApronInput } from "../inkline/src/render/pixi3d/assets/apron.ts"
+
 export type XY = readonly [number, number]
 
 export interface Pose {
@@ -189,18 +191,17 @@ export const poseAt = (poses: ReadonlyArray<Pose>, t: number): Pose | null => {
   return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, z: a.z + (b.z - a.z) * u, heading: a.heading + turnBetween(a.heading, b.heading) * u, t }
 }
 
-export interface Runway {
-  readonly from: XY
-  readonly to: XY
-  readonly apron: { readonly x: number; readonly y: number; readonly w: number; readonly h: number }
-}
+/** The runway with its apron and aircraft (the land plan's air terminal): the apron is laid out by `apronLayout`. */
+export type Runway = ApronInput
 
 /**
- * An aircraft's departure towards `bearing`, from its stand on the apron: a turn on the stand, the taxi to the
- * runway's end, a roll accelerating to lift-off at 60% of the runway, a climb straight on, a turn onto the
- * bearing, and the cruise away until well past the town; and its arrival, that flight run backwards facing the
- * way it moves, ending on the stand turned back as it stood. Speeds in cells a second: taxi 0.3, lift-off 4,
- * climb 5, cruise 7.
+ * An aircraft's departure towards `bearing`, from its stand in front of the hangar (`apronLayout`): nose first
+ * straight onto the runway's centre line, a turn there and the taxi to the runway's end, a turn to line up, a roll
+ * accelerating to lift-off at 60% of the runway, a climb straight on, a turn onto the bearing, and the cruise away
+ * until well past the town. Its arrival is that flight run backwards facing the way it moves, back along the
+ * runway to the line abeam the stand; there it turns its tail to the apron and is pushed back onto the stand, so it
+ * never swings near the hangar or the hut. Speeds in cells a second: taxi 0.3, push-back 0.15, lift-off 4, climb 5,
+ * cruise 7.
  */
 export const airManoeuvre = (runway: Runway, bearing: number) => {
   const along = Math.atan2(runway.to[1] - runway.from[1], runway.to[0] - runway.from[0])
@@ -208,37 +209,42 @@ export const airManoeuvre = (runway: Runway, bearing: number) => {
   const forward = Math.cos(turnBetween(along, bearing)) >= 0
   const start = forward ? runway.from : runway.to, end = forward ? runway.to : runway.from
   const dir = Math.atan2(end[1] - start[1], end[0] - start[0]), len = Math.hypot(end[0] - start[0], end[1] - start[1])
-  const stand: XY = [runway.apron.x + runway.apron.w / 2, runway.apron.y + runway.apron.h / 2]
-  const standHeading = along + Math.PI / 2
-  const poses: Array<Pose> = []
+  const layout = apronLayout(runway)
+  const stand: XY = [layout.stand.x, layout.stand.y], standHeading = layout.stand.heading, onLine = layout.onLine
+  let poses: Array<Pose> = []
   let t = 0
   const push = (x: number, y: number, z: number, heading: number) => poses.push({ x, y, z, heading, t })
-  // The taxi: from the stand square onto the runway's line, then along it to its end; turning on the spot first.
-  const onLine: XY = Math.abs(Math.cos(along)) > 0.5 ? [stand[0], start[1]] : [start[0], stand[1]]
-  const taxi: Array<XY> = [stand, onLine, start]
-  let h = standHeading
-  push(stand[0], stand[1], 0, h)
-  for (let leg = 1; leg < taxi.length; leg++) {
-    const a = taxi[leg - 1]!, b = taxi[leg]!, l = Math.hypot(b[0] - a[0], b[1] - a[1])
-    if (l < 1e-6) continue
-    const want = Math.atan2(b[1] - a[1], b[0] - a[0]), swing = turnBetween(h, want), steps = Math.max(1, Math.ceil(Math.abs(swing) / 0.1))
-    for (let k = 1; k <= steps; k++) { t += 0.35; push(a[0], a[1], 0, h + (swing * k) / steps) }
-    h = want
-    for (let s = 0.2; s <= l + 1e-9; s += 0.2) { t += 0.2 / 0.3; push(a[0] + Math.cos(want) * s, a[1] + Math.sin(want) * s, 0, want) }
+  /** Straight on at the taxi speed from a to b, facing `heading`. */
+  const roll = (a: XY, b: XY, heading: number, speed = 0.3) => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), want = Math.atan2(b[1] - a[1], b[0] - a[0])
+    for (let s = 0.2; s <= l + 1e-9; s += 0.2) { t += 0.2 / speed; push(a[0] + Math.cos(want) * s, a[1] + Math.sin(want) * s, 0, heading) }
+    if (l % 0.2 > 1e-6) { t += (l % 0.2) / speed; push(b[0], b[1], 0, heading) }
   }
+  /** A turn on the spot from one heading to another, a tenth of a radian at a time. */
+  const swing = (at: XY, from: number, to: number) => {
+    const d = turnBetween(from, to), steps = Math.max(1, Math.ceil(Math.abs(d) / 0.1))
+    for (let k = 1; k <= steps; k++) { t += 0.35; push(at[0], at[1], 0, from + (d * k) / steps) }
+    return from + d
+  }
+  push(stand[0], stand[1], 0, standHeading)
+  // Out of the stand nose first onto the centre line, then a turn towards the start of the roll.
+  roll(stand, onLine, standHeading)
+  const toStart = Math.atan2(start[1] - onLine[1], start[0] - onLine[0])
+  let h = Math.hypot(start[0] - onLine[0], start[1] - onLine[1]) > 1e-6 ? swing(onLine, standHeading, toStart) : standHeading
+  const turned = poses.length - 1
+  roll(onLine, start, h)
   // Line up.
-  const lineUp = turnBetween(h, dir), steps = Math.max(1, Math.ceil(Math.abs(lineUp) / 0.1))
-  for (let k = 1; k <= steps; k++) { t += 0.35; push(start[0], start[1], 0, h + (lineUp * k) / steps) }
+  h = swing(start, h, dir)
   // The roll: each pose at its own time.
   const rollAt = t
-  const roll = len * 0.6, vr = 4, accel = (vr * vr) / (2 * roll), tr = vr / accel
+  const run = len * 0.6, vr = 4, accel = (vr * vr) / (2 * run), tr = vr / accel
   const ticks = Math.max(1, Math.ceil(tr / 0.05))
   for (let k = 1; k <= ticks; k++) {
     const s = (tr * k) / ticks, d = 0.5 * accel * s * s
     poses.push({ x: start[0] + Math.cos(dir) * d, y: start[1] + Math.sin(dir) * d, z: 0, heading: dir, t: rollAt + s })
   }
   t = rollAt + tr
-  let x = start[0] + Math.cos(dir) * roll, y = start[1] + Math.sin(dir) * roll, z = 0
+  let x = start[0] + Math.cos(dir) * run, y = start[1] + Math.sin(dir) * run, z = 0
   // The climb, the turn onto the bearing, and the cruise: stepped a tenth of a second at a time.
   let heading = dir
   for (let s = 0; s < 70; s += 0.1) {
@@ -250,13 +256,18 @@ export const airManoeuvre = (runway: Runway, bearing: number) => {
   }
   const departure = poses
   const total = t
-  const arrival = departure.map((p) => ({ ...p, heading: p.heading + Math.PI, t: total - p.t })).reverse()
-  // Turned back on the stand as it stood.
-  const last = arrival.at(-1)!, back = turnBetween(last.heading, standHeading), backSteps = Math.max(1, Math.ceil(Math.abs(back) / 0.1))
-  const tail: Array<Pose> = []
-  for (let k = 1; k <= backSteps; k++) tail.push({ ...last, heading: last.heading + (back * k) / backSteps, t: last.t + 0.35 * k })
+  // In: the flight from the turn on the centre line onward, run backwards, facing the way it moves.
+  const back = departure.slice(turned).map((p) => ({ ...p, heading: p.heading + Math.PI, t: total - p.t })).reverse()
+  const t0 = back[0]!.t
+  for (const p of back) (p as { t: number }).t = p.t - t0
+  t = back.at(-1)!.t
+  poses = []
+  // Abeam the stand on the centre line: tail to the apron, then pushed back onto the stand.
+  h = swing(onLine, back.at(-1)!.heading, standHeading)
+  roll(onLine, stand, standHeading, 0.15)
+  const arrival = [...back, ...poses]
   // When the roll starts (departure) and when the wheels touch (arrival), on their own timelines.
-  return { departure, arrival: [...arrival, ...tail], stand: { x: stand[0], y: stand[1], heading: standHeading }, rollAt, touchAt: total - (rollAt + tr), total }
+  return { departure, arrival, stand: { x: stand[0], y: stand[1], heading: standHeading }, rollAt, touchAt: total - (rollAt + tr) - t0, total, layout }
 }
 
 /** The ways a vessel leaves its berth by: both ways along a river's centre line; out along a harbour's course at sea. */

@@ -486,6 +486,22 @@ type AtlasRoute struct {
 	Load    int        `json:"load,omitempty"`
 	Trips   int        `json:"trips,omitempty"`
 	Paid    int        `json:"paid,omitempty"`
+	// The craft: by water a sampan at a landing, a barge, a coaster or a freighter (the smaller of the two quays'
+	// own); by air the biplane (an airstrip at either end) or the twin; the amount the freight was worked out for.
+	Vessel string `json:"vessel,omitempty"`
+	Amount int    `json:"amount,omitempty"`
+	// Every way open now (a route inspection): its time, freight and loads, quickest first.
+	Ways []AtlasWay `json:"ways,omitempty"`
+}
+
+// AtlasWay is one way a shipment could go now, in brief.
+type AtlasWay struct {
+	Mode    string  `json:"mode"`
+	Vessel  string  `json:"vessel,omitempty"`
+	Hours   float64 `json:"hours"`
+	Freight int     `json:"freight"`
+	Load    int     `json:"load"`
+	Trips   int     `json:"trips"`
 }
 
 type atlasQueueItem struct {

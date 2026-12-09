@@ -275,7 +275,7 @@ export function travelTimes(atlas: WorldAtlas, from: [number, number], weather: 
   const hours = new Float64Array(size * size).fill(Infinity)
   const back = new Int32Array(size * size).fill(-1)
   const river = new Set<number>()
-  atlas.rivers.forEach((path) => path.forEach(([x, y]) => river.add(y * size + x)))
+  ;(atlas.rivers ?? []).forEach((path) => path.forEach(([x, y]) => river.add(y * size + x)))
   const cost = (i: number) => {
     const t = atlas.terrain[i]!
     let h = CELL_HOURS[t] * WEATHER_FACTOR[weather]

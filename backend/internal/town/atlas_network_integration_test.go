@@ -77,6 +77,8 @@ func TestAtlasShipsAcrossTheSeaBetweenPortTowns(t *testing.T) {
 	require.Positive(t, shipped.Freight)
 	require.Equal(t, 400, shipped.Load)
 	require.Equal(t, 1, shipped.Trips)
+	require.Equal(t, "freighter", shipped.Vessel, "two ports: the freighter")
+	require.Equal(t, 8, shipped.Amount)
 	require.True(t, arrives.After(departed))
 	require.InDelta(t, *shipped.Hours, arrives.Sub(departed).Hours(), 1.0/60+1e-9)
 
@@ -86,6 +88,14 @@ func TestAtlasShipsAcrossTheSeaBetweenPortTowns(t *testing.T) {
 	require.Len(t, view.Atlas.Journeys, 1)
 	require.Equal(t, "ship", view.Atlas.Journeys[0].Mode)
 	require.False(t, view.Atlas.Journeys[0].Out)
+	require.Equal(t, "freighter", view.Atlas.Journeys[0].Vessel)
+	require.Len(t, view.Atlas.Journeys[0].Legs, 3)
+	require.Equal(t, []bool{false, true, false}, []bool{view.Atlas.Journeys[0].Legs[0].Moves, view.Atlas.Journeys[0].Legs[1].Moves, view.Atlas.Journeys[0].Legs[2].Moves}, "the craft moves only at sea")
+	// An island world without rivers or roads still sends its layers, empty.
+	layers, err := json.Marshal(view.Atlas)
+	require.NoError(t, err)
+	require.Contains(t, string(layers), `"rivers":[]`)
+	require.Contains(t, string(layers), `"roads":[]`)
 	senderView, err := s.WorldAtlas(ctx, 2, false)
 	require.NoError(t, err)
 	require.Len(t, senderView.Atlas.Journeys, 1)
@@ -95,11 +105,30 @@ func TestAtlasShipsAcrossTheSeaBetweenPortTowns(t *testing.T) {
 	require.Len(t, in, 1)
 	require.Equal(t, "ship", in[0].Mode)
 	require.False(t, in[0].Out)
+	require.Equal(t, []JourneyCargo{{Good: "stone", Amount: 8}}, in[0].Cargo, "what it carries")
+	require.Equal(t, "freighter", in[0].Vessel)
+	require.Equal(t, 400, in[0].Load)
+	require.Equal(t, 1, in[0].Trips)
+	require.Equal(t, shipped.Freight, in[0].Freight)
+	require.Equal(t, shipped.Paid, in[0].Paid)
 	require.InDelta(t, math.Atan2(float64(b[1]-a[1]), float64(b[0]-a[0])), in[0].Bearing, 0.35, "towards the sender, across the sea")
 	out, err := s.store.Journeys(ctx, 2, at)
 	require.NoError(t, err)
 	require.Len(t, out, 1)
 	require.True(t, out[0].Out)
+	// The route inspection answers in the network's model: by sea, the way a shipment takes, with every way open.
+	s.cfg.WorldEnabled = true
+	inspect, err := s.WorldRoute(ctx, 2, ids[1])
+	require.NoError(t, err)
+	require.Equal(t, atlasNetworkModel, inspect.Model)
+	require.NotNil(t, inspect.Hours)
+	require.Contains(t, []string{"ship", "air"}, inspect.Mode)
+	modes := map[string]bool{}
+	for _, w := range inspect.Ways {
+		modes[w.Mode] = true
+	}
+	require.True(t, modes["ship"])
+	require.False(t, modes["cart"], "no road across the sea")
 	shipments, err := s.store.IncomingShipments(ctx, 1, at)
 	require.NoError(t, err)
 	require.NotEmpty(t, shipments)

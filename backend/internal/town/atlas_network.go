@@ -44,7 +44,14 @@ type TownTerminals struct {
 
 func terminalsOf(summary json.RawMessage) TownTerminals {
 	var s Summary
-	if len(summary) == 0 || json.Unmarshal(summary, &s) != nil || s.Land == nil {
+	if len(summary) == 0 || json.Unmarshal(summary, &s) != nil {
+		return TownTerminals{}
+	}
+	return terminalsFrom(s)
+}
+
+func terminalsFrom(s Summary) TownTerminals {
+	if s.Land == nil {
 		return TownTerminals{}
 	}
 	return TownTerminals{Water: s.Land.Water, Air: s.Land.Air}
@@ -62,6 +69,38 @@ var transportModes = map[string]transportMode{
 	"barge": {load: 150, perTrip: 10, perUnit: 0.012},
 	"ship":  {load: 400, perTrip: 24, perUnit: 0.008},
 	"air":   {load: 40, perTrip: 30, perUnit: 0.2},
+}
+
+// vesselOf is the craft a quay takes, by the length its berth was planned for (town/src/landplan.ts): a sampan
+// at a landing (1.6 cells), a barge at a river wharf (3.8), a coaster (5.2) or a freighter (7) at the sea's.
+func vesselOf(length float64) (string, transportMode) {
+	switch {
+	case length <= 0:
+		return "", transportMode{}
+	case length <= 2.5:
+		return "sampan", transportMode{load: 12, perTrip: 3, perUnit: 0.03}
+	case length <= 4.5:
+		return "barge", transportModes["barge"]
+	case length <= 6:
+		return "coaster", transportMode{load: 250, perTrip: 16, perUnit: 0.01}
+	}
+	return "freighter", transportModes["ship"]
+}
+
+// craftBetween is the craft a way by water takes between two quays: the smaller quay's, so a landing's sampan
+// carries a landing's loads whatever the port at the other end.
+func craftBetween(a, b *LandWaterTerminal, mode string) (string, transportMode) {
+	length := math.Min(a.Vessel, b.Vessel)
+	if length <= 0 {
+		length = math.Max(a.Vessel, b.Vessel)
+	}
+	if name, m := vesselOf(length); name != "" {
+		return name, m
+	}
+	if mode == "ship" {
+		return "freighter", transportModes["ship"]
+	}
+	return "barge", transportModes["barge"]
 }
 
 // handling is the hours to load (or unload) at a terminal: quicker at a port than at a hand-worked landing.
@@ -84,15 +123,18 @@ func handling(kind string) float64 {
 // freightOf is what a shipment costs by a way, how much a trip carries, and how many trips it takes.
 func freightOf(mode string, amount int, distance float64, airLoad int) (int, int, int) {
 	m := transportModes[mode]
-	load := m.load
 	if mode == "air" && airLoad > 0 {
-		load = airLoad
+		m.load = airLoad
 	}
+	return freightBy(m, amount, distance)
+}
+
+func freightBy(m transportMode, amount int, distance float64) (int, int, int) {
 	if amount < 1 {
 		amount = 1
 	}
-	trips := (amount + load - 1) / load
-	return int(math.Ceil(float64(trips)*m.perTrip + float64(amount)*distance*m.perUnit)), load, trips
+	trips := (amount + m.load - 1) / m.load
+	return int(math.Ceil(float64(trips)*m.perTrip + float64(amount)*distance*m.perUnit)), m.load, trips
 }
 
 // waterAt says whether a cell is water a vessel uses: the sea for a ship; a river or lake for a barge (a barge
@@ -257,10 +299,11 @@ func (p AtlasProfile) journeyOptions(from, to AtlasCell, a, b TownTerminals, amo
 			ends := handling(a.Water.Kind) + handling(b.Water.Kind) + hand(a.Water) + hand(b.Water)
 			total := math.Ceil((hours+ends)*60) / 60
 			distance := pathLength(path)
-			freight, load, trips := freightOf(mode, amount, distance, 0)
+			vessel, craft := craftBetween(a.Water, b.Water, mode)
+			freight, load, trips := freightBy(craft, amount, distance)
 			options = append(options, AtlasRoute{
 				Cells: path, Hours: &total, Distance: distance, Weather: weather, Model: atlasNetworkModel, Mode: mode,
-				Freight: freight, Load: load, Trips: trips,
+				Freight: freight, Load: load, Trips: trips, Vessel: vessel,
 				Legs: []AtlasLeg{{Mode: "cart", Hours: hand(a.Water) + handling(a.Water.Kind)}, {Mode: mode, Cells: path, Hours: math.Round(hours*100) / 100}, {Mode: "cart", Hours: hand(b.Water) + handling(b.Water.Kind)}},
 			})
 		}
@@ -273,17 +316,21 @@ func (p AtlasProfile) journeyOptions(from, to AtlasCell, a, b TownTerminals, amo
 		}
 		ends := handling(a.Air.Kind) + handling(b.Air.Kind) + 0.4
 		total := math.Ceil((flight+ends)*60) / 60
-		// A light aircraft at an airstrip carries a tenth of a freighter's load.
-		airLoad := transportModes["air"].load
+		// A light aircraft at an airstrip carries a tenth of a freighter's load: the same biplane flies the whole
+		// way, to an airfield as from one; two airfields send the twin-engined freighter.
+		airLoad, airframe := transportModes["air"].load, "twin"
 		if a.Air.Kind == "airstrip" || b.Air.Kind == "airstrip" {
-			airLoad = 8
+			airLoad, airframe = 8, "biplane"
 		}
 		freight, load, trips := freightOf("air", amount, distance, airLoad)
 		options = append(options, AtlasRoute{
 			Cells: AtlasPath{from, to}, Hours: &total, Distance: distance, Weather: weather, Model: atlasNetworkModel, Mode: "air",
-			Freight: freight, Load: load, Trips: trips,
+			Freight: freight, Load: load, Trips: trips, Vessel: airframe,
 			Legs: []AtlasLeg{{Mode: "cart", Hours: 0.2 + handling(a.Air.Kind)}, {Mode: "air", Cells: AtlasPath{from, to}, Hours: math.Round(flight*100) / 100}, {Mode: "cart", Hours: 0.2 + handling(b.Air.Kind)}},
 		})
+	}
+	for i := range options {
+		options[i].Amount = amount
 	}
 	sort.SliceStable(options, func(i, j int) bool { return *options[i].Hours < *options[j].Hours })
 	return options, nil

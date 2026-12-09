@@ -48,8 +48,28 @@ land changes, its terminals growing with the tier.
 A home is 1–2 cells, a street 1, a block 4–6; a river 5, its banks 1; a valley floor about 22–26 cells
 between ridges 20 cells from foot to crest; a quay 5, 8 or 13; a barge 3.8 × 0.8, a coaster 5.2 × 1.0, a
 freighter 7 × 1.2; an airstrip 28 × 2, an airfield 48 × 3; a hangar door the aircraft's span and half a cell.
-A bridge's deck stands 6.5 m over the water (a barge's mast is 5.5 m), on piers only at its ends, with
-approaches up to four cells long.
+A bridge's deck stands 6.5 m over the water (a barge's mast is 5.5 m), on piers only where a span meets the
+bank, with approaches up to four cells long (about 17%).
+
+### Bridges as one raised network (`town/inkline/src/render/pixi3d/assets/bridges.ts`)
+
+The plan's bridge cells are spans. Where a span ends at a street, the street climbs to it straight out, never
+over a building, a span or another ramp. A street cell two spans end at (a spit of land between them), or the
+street between two approaches that meet before either has room to come down, is a landing raised into the deck,
+so the decks meet at one level; ramps leave it only down the streets beyond. Heights follow the walk from the
+ground, at most one ramp step (6.5 height units, a quarter of the deck) from one cell to the next: where the
+streets are short the deck goes on rising over its first spans past the bank (an approach span; over a stream
+with short streets at both ends, a humpback bridge). A span over the vessel's way still lower than the craft
+needs is an opening span: a bascule leaf hinged at its lower end, lifted while the vessel passes; walkers and
+lorries wait off its ends while it is up. Lorries ride the decks and ramps.
+
+### Aprons (`town/inkline/src/render/pixi3d/assets/apron.ts`)
+
+The hangar stands along the apron's back edge at its far end, its door the aircraft's span and half a cell; the
+hut (a small tower at an airfield) in the back corner at the near end; the stand in front of the hangar's door,
+nose to the runway, 0.3 cells clear all round. An aircraft taxis nose first from the stand onto the centre
+line, and on arrival turns there, tail to the apron, and is pushed back onto the stand; its whole silhouette
+keeps clear of the hangar and the hut at every pose (`test/landplan.test.ts`).
 
 ## In the viewer
 
@@ -62,7 +82,11 @@ approaches up to four cells long.
 - `craft.ts` and `traffic.ts`: a barge, a sampan, coasters, a biplane, a twin-engined freighter and lorries.
   The town's shipments by water and air are played at their real times (loading, leaving on the other town's
   bearing, arriving, unloading, lorries to and from the quay or apron); a craft away on a journey is not at
-  its terminal. The page can replay a departure or an arrival.
+  its terminal. Each journey is made by its own craft, the same at both towns (a landing's sampan arrives at a
+  port as a sampan; an airstrip's biplane lands at an airfield as a biplane). The page can replay a departure
+  or an arrival.
+- A narrow frame (under 560 px wide, or tall) opens on the hall, its bridges and its quay; Overview frames the
+  whole town.
 
 ## 水陆空 as one network (`backend/internal/town/atlas_network.go`)
 
@@ -71,9 +95,13 @@ A shipment between two towns goes by the best way their land allows:
 | Way | Needs | Time | Load a trip | Freight |
 |---|---|---|---|---|
 | Road (陆运) | a road route on the atlas | the atlas's own cart model | 20 | 2 a trip + 0.05 a unit a cell |
-| Barge (内河) | both towns' quays, joined by river, lake or coast | 0.35 h a river cell, 0.28 lake, 0.22 coast, plus handling | 150 | 10 a trip + 0.012 a unit a cell |
-| Ship (海运) | both towns' sea quays, joined by sea | 0.18 h a cell, plus handling | 400 | 24 a trip + 0.008 a unit a cell |
-| Air (空运) | both towns' airstrips or airfields | 0.035 h a cell, plus handling | 40 (8 at an airstrip) | 30 a trip + 0.2 a unit a cell |
+| Barge (内河) | both towns' quays, joined by river, lake or coast | 0.35 h a river cell, 0.28 lake, 0.22 coast, plus handling | the craft's (below) | the craft's |
+| Ship (海运) | both towns' sea quays, joined by sea | 0.18 h a cell, plus handling | the craft's (below) | the craft's |
+| Air (空运) | both towns' airstrips or airfields | 0.035 h a cell, plus handling | 40 by the twin; 8 by the biplane (an airstrip at either end) | 30 a trip + 0.2 a unit a cell |
+
+A way by water takes the smaller of the two quays' craft: a sampan at a landing (12 a trip; 3 a trip + 0.03 a
+unit a cell), a barge (150; 10 + 0.012), a coaster (250; 16 + 0.01), a freighter (400; 24 + 0.008). The route,
+its craft and the journey's legs are saved with the shipment.
 
 Handling at each end: a port 1 h, a wharf 1.5, a landing 2, an airfield 0.5, an airstrip 0.7, with the lorry
 to and from the quay or apron. Weather closes ways: a gale or typhoon the sea, a downpour or typhoon the
@@ -81,3 +109,8 @@ rivers, a downpour, snow, gale or typhoon the air. The cheapest way that arrives
 quickest if none does). The sender pays the freight from its treasury in the town's own coins, as far as it
 goes; nothing paid in money is touched. Example (the integration test): 8 stone between two island towns
 goes 43 cells by ship in 12.8 h, freight 28 coins.
+
+A route inspection (`GET /api/v1/town/atlas/route?to=`) answers in the network's model (`ag-network-1`): the way a
+shipment of 10 would take, and `ways`, every way open now with its craft, hours, freight and loads. On the map a
+journey's craft stands at its start while the goods go to the quay or apron, moves along its cells only in the
+way itself (`legs`), and stands at the end while they are handed on.

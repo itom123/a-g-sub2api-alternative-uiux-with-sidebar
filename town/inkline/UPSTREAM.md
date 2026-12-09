@@ -61,14 +61,21 @@ Changes inside this folder (each marked `AG change:` in the code):
   of windows, so a tall wall stays one face).
 - `src/render/pixi3d/assets/terrain.ts` (new, AG artwork): the land drawn flat into the town from AG's land plan
   (`../src/landplan.ts`): ground bands, hachures, contours and relief shading on slopes, ripples, furrows,
-  reeds, surf, revetments, raised bridge spans with clear channels and approach ramps, quays with sheds and
+  reeds, surf, revetments, the bridges (one raised network, piers only on the banks), quays with sheds and
   cranes, a breakwater and its light, an airstrip or airfield with apron, hangar, tower and windsock.
+- `src/render/pixi3d/assets/bridges.ts` (new, pure geometry): the bridges as one raised network: spans,
+  landings where decks meet, ramps only on free streets, heights at most a ramp step apart, and bascule leaves
+  where a low span crosses the vessel's way.
+- `src/render/pixi3d/assets/apron.ts` (new, pure geometry): an apron's hangar, hut, stand and taxi line, shared
+  with AG's flight plans so the aircraft keeps clear of what stands there.
 - `src/render/pixi3d/assets/craft.ts` (new, AG artwork): a river barge, a sampan ferry, coastal freighters, a
   light biplane, a twin-engined freighter and a lorry; no markings, flags, stars or text.
 - `src/render/pixi3d/traffic.ts` (new): the craft at the quay and airfield, playing AG's shipments by their
-  planned manoeuvres (`../src/manoeuvre.ts`) at their real times.
-- `src/render/pixi3d/assets/period.ts`: `bridgeHints` (the bridges' spans and deck heights); `draw/ground.ts`
-  draws a bridge's span as water; `views.ts` lifts a walker onto a bridge's deck and approach.
+  planned manoeuvres (`../src/manoeuvre.ts`) at their real times, each by its own craft; it lifts the bascule
+  leaves as a vessel passes and holds road users off them.
+- `src/render/pixi3d/assets/period.ts`: `bridgeHints` (the bridges' spans, deck heights and where road users
+  wait at a lifted leaf); `draw/ground.ts` draws a bridge's span as water; `views.ts` lifts a walker onto a
+  bridge's deck and approach, and holds it off a lifted leaf.
 - `src/render/pixi3d/assets/districts.ts`: a quarter stands on a plot the viewer gives it, and fills its lots
   as its households come (nearest the town first), lawn on the rest.
 - `src/game/content/kinds/kind.ts`: `upgradeAt` stops at the second upgrade (upstream returned the

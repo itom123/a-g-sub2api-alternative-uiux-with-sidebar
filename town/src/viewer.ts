@@ -33,7 +33,8 @@ import { landmarks as works, planOf, policyOf, type LandmarkKind, type PolicyId,
 import { geographyOf, geographyPatches, type Geography } from "./geography.ts"
 import { landmarksAsset, type Landmark } from "../inkline/src/render/pixi3d/assets/landmarks.ts"
 import { districtsAsset, slotRect, type DistrictPlace, type Rect } from "../inkline/src/render/pixi3d/assets/districts.ts"
-import { bridgeSpans, DECK, KIND_TINT, landArtAsset, type LandArt, type TerrainLook } from "../inkline/src/render/pixi3d/assets/terrain.ts"
+import { KIND_TINT, landArtAsset, leafAsset, type LandArt, type TerrainLook } from "../inkline/src/render/pixi3d/assets/terrain.ts"
+import { bridgeNetwork, type BridgeNetwork } from "../inkline/src/render/pixi3d/assets/bridges.ts"
 import { featuresFor, riseAt, type LandPlan } from "./landplan.ts"
 import { layoutLand, watersideOf, type LandLayout as Layout } from "./landlayout.ts"
 import { airManoeuvre } from "./manoeuvre.ts"
@@ -450,6 +451,8 @@ export interface TownViewer {
   turn(direction: 1 | -1): void
   /** The camera now: zoom and its limits. */
   camera(): TownCamera
+  /** Diagnostic, for rendered acceptance tests: centres the view on a cell at a zoom (the camera counts as moved). */
+  look?(x: number, y: number, zoom?: number): void
   /**
    * A picture of the town (for a private download, or the dashboard card). `frame`: "camera" (default)
    * as the visitor sees it now; "overview" as the whole-town framing, whatever the camera, which
@@ -525,6 +528,24 @@ interface ViewLayout {
   readonly rects: ReadonlyArray<Rect | null>
   readonly layout: Layout
   readonly plan: LandPlan | null
+  /** The vessel's berth and its planned ways (`landlayout.ts`), when the town has a water terminal. */
+  readonly side: ReturnType<typeof watersideOf>
+  /** The bridges as one raised network, its opening spans where a low deck crosses the vessel's way (`bridges.ts`). */
+  readonly bridges: BridgeNetwork
+}
+
+/** How high a craft stands above the water (height units, a margin added): what a bridge must clear or open for. */
+const AIR_DRAFT = { jetty: 7.6, wharf: 23.8, port: 47 } as const
+
+/** Every cell a hull covers on any of its planned poses. */
+const wayOf = (side: NonNullable<ReturnType<typeof watersideOf>>) => {
+  const way = new Set<number>()
+  for (const m of side.manoeuvres) for (const p of [...m.departure, ...m.arrival]) {
+    const ax = Math.cos(p.heading), ay = Math.sin(p.heading)
+    for (let s = -side.hull.length / 2; s <= side.hull.length / 2 + 1e-9; s += 0.25)
+      for (const o of [-side.hull.beam / 2, 0, side.hull.beam / 2]) way.add(Math.floor(p.y + ay * s + ax * o) * 4096 + Math.floor(p.x + ax * s - ay * o))
+  }
+  return (x: number, y: number) => way.has(y * 4096 + x)
 }
 const layouts = new WeakMap<SaveFile, ViewLayout>()
 
@@ -545,13 +566,18 @@ const layoutOf = (file: SaveFile): ViewLayout => {
   const features = plan?.features ?? featuresFor(file.agGeography ?? geographyOf(null, seed), seed, hall)
   const layout = layoutLand({ plan, mask, features, entities: file.world.entities, quarters: districtsOf(file) })
   const water = plan?.terminals.water, air = plan?.terminals.air
+  // A street the town's network reaches, with nothing built on it: where a bridge may ramp or land.
+  const street = (x: number, y: number) => layout.road(x, y) && !(x >= 0 && y >= 0 && x < GRID && y < GRID && layout.built(x, y) && !layout.road(x, y))
+  const side = watersideOf(plan, layout)
+  const spans: Array<{ x: number; y: number }> = []
+  for (let y = layout.extent.y0; y < layout.extent.y1; y++) for (let x = layout.extent.x0; x < layout.extent.x1; x++) if (layout.at(x, y) === "=") spans.push({ x, y })
+  const bridges = bridgeNetwork(spans, street, side && side.manoeuvres.length ? wayOf(side) : () => false, water ? AIR_DRAFT[water.kind] : AIR_DRAFT.wharf)
   const view: ViewLayout = {
-    rects: layout.rects, layout, plan,
+    rects: layout.rects, layout, plan, side, bridges,
     art: {
       at: layout.at, core: layout.core, built: layout.built, extent: layout.extent, seed, grain: features.grain,
       rise: (x, y) => riseAt(features, x, y),
-      // A street the town's network reaches, with nothing built on it: where a bridge may ramp.
-      street: (x, y) => layout.road(x, y) && !(x >= 0 && y >= 0 && x < GRID && y < GRID && layout.built(x, y) && !layout.road(x, y)),
+      street, bridges,
       water: water ? { kind: water.kind, on: water.on, quay: water.quay, ...(water.breakwater ? { breakwater: water.breakwater } : {}) } : null,
       air: air ? { kind: air.kind, from: air.from, to: air.to, width: air.width, apron: air.apron, aircraft: air.aircraft } : null
     }
@@ -565,38 +591,25 @@ const layoutOf = (file: SaveFile): ViewLayout => {
  * walkers (who climb the approach and cross on the deck): set before the town is drawn.
  */
 const setBridges = (view: ViewLayout) => {
-  const { x0, y0, x1, y1 } = view.layout.extent
-  const cells: Array<{ x: number; y: number }> = []
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (view.layout.at(x, y) === "=") cells.push({ x, y })
-  const decks = new Map<string, (fx: number, fy: number) => number>()
-  for (const s of bridgeSpans(cells, view.layout.at, view.art.street)) {
-    for (const c of s.cells) decks.set(`${c.x},${c.y}`, () => DECK)
-    const first = s.cells[0]!
-    for (const ramp of s.approaches) ramp.forEach((p, i) => {
-      // Rising along the ramp towards the span: from the street at its far end to the deck at the span.
-      const n = ramp.length, before = s.along === "x" ? p.x < first.x : p.y < first.y
-      decks.set(`${p.x},${p.y}`, (fx, fy) => {
-        const u = s.along === "x" ? fx - p.x : fy - p.y
-        const into = before ? u : 1 - u
-        return DECK * Math.max(0, Math.min(1, (n - i - 1 + into) / n))
-      })
-    })
-  }
-  bridgeHints.cells = new Set(cells.filter((c) => view.layout.core(c.x, c.y)).map((c) => c.y * GRID + c.x))
-  bridgeHints.deck = (x, y) => decks.get(`${Math.floor(x)},${Math.floor(y)}`)?.(x, y) ?? 0
+  const net = view.bridges
+  bridgeHints.cells = new Set(net.cells.filter((c) => c.kind === "span" && view.layout.core(c.x, c.y)).map((c) => c.y * GRID + c.x))
+  bridgeHints.deck = (x, y) => net.height(x, y)
 }
 
 /** The traffic's water: the vessel bow-out at its berth, its planned manoeuvres (every pose afloat), and the lorries' road. */
 const trafficWaterOf = (view: ViewLayout): TrafficWater | null => {
   const w = view.plan?.terminals.water
-  const side = watersideOf(view.plan, view.layout)
+  const side = view.side
   if (!w || !side || !side.manoeuvres.length) return null
   const q = w.quay[Math.floor(w.quay.length / 2)]!
   const route = view.layout.routeToHall(q.x, q.y) ?? []
   const second = w.berths[1]
+  // The opening spans over its way, lifted as it passes.
+  const leaves = view.bridges.leaves.map((l) => ({ asset: leafAsset(view.bridges, l, w.kind === "port"), hinge: l.hinge, axis: l.axis, toward: l.toward, cells: l.cells, gates: l.gates }))
   return {
     kind: w.kind, on: w.on, berth: side.berth, vessel: side.hull, manoeuvres: side.manoeuvres, road: route.slice(0, 28),
-    ...(second ? { second: { x: second.x, y: second.y, heading: side.berth.heading } } : {})
+    ...(second ? { second: { x: second.x, y: second.y, heading: side.berth.heading } } : {}),
+    ...(leaves.length ? { leaves } : {})
   }
 }
 
@@ -613,7 +626,7 @@ const trafficAirOf = (view: ViewLayout): TrafficAir | null => {
     const r = view.layout.routeToHall(x, y)
     if (r) { road = r.slice(0, 28); break }
   }
-  const runway = { from: a.from, to: a.to, apron: a.apron }
+  const runway = { kind: a.kind, from: a.from, to: a.to, width: a.width, apron: a.apron, aircraft: a.aircraft }
   const flights = new Map<number, ReturnType<typeof airManoeuvre>>()
   const flight = (bearing: number) => {
     const k = Math.round(bearing * 100) / 100
@@ -625,7 +638,7 @@ const trafficAirOf = (view: ViewLayout): TrafficAir | null => {
 }
 
 /**
- * What a tall (phone) frame shows first: the hall and the land's works by it, its bridges and its quay,
+ * What a narrow (phone) frame shows first: the hall and the land's works by it, its bridges and its quay,
  * so the waterfront is legible; the whole town is still one tap away (`overview`).
  */
 const focusOf = (file: SaveFile) => {
@@ -703,6 +716,8 @@ const skylineOf = (asset: { readonly faces: ReadonlyArray<{ readonly points: Rea
 }
 /** The share of the element the framed town may fill. */
 const FILL = 0.86
+/** A frame narrower than this (CSS px: a phone's column) opens on the waterfront rather than the whole town. */
+const NARROW_WIDTH = 560
 /** The closest a fit comes: a small town is shown with its island around it, not blown up. */
 const FIT_MAX_ZOOM = 1
 
@@ -838,10 +853,14 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
   function makeTraffic(next: SaveFile) {
     traffic?.dispose()
     traffic = null
+    bridgeHints.hold = () => null
     const view = layoutOf(next)
     const water = trafficWaterOf(view), air = trafficAirOf(view)
     if (!water && !air) return
-    traffic = new Traffic(water, air)
+    traffic = new Traffic(water, air, (x, y) => view.bridges.height(x, y))
+    // Road users keep off an opening span while it is lifted.
+    const lifted = traffic
+    bridgeHints.hold = (x, y) => lifted.hold(x, y)
     traffic.setJourneys(journeys)
     stage.world.root.addChild(traffic.group)
     traffic.update(Date.now())
@@ -885,8 +904,8 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     const rect0 = stage.canvas.getBoundingClientRect()
     // A narrow (phone) or tall frame shows the hall and its waterfront first, so the bridges and the vessel read; the
     // whole town stays one tap away (`overview(true)`, the page's Overview).
-    const tall = rect0.height > rect0.width * 1.25
-    const focus = !whole && tall ? focusOf(file) : null
+    const narrow = rect0.width < NARROW_WIDTH || rect0.height > rect0.width * 1.25
+    const focus = !whole && narrow ? focusOf(file) : null
     const town = outlineOf(file)
     const outline = focus ?? town
     const view = { x: outline.x, y: outline.y, heading: Math.PI / 4, elevation: Math.PI / 6 }
@@ -1075,6 +1094,10 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       if (ok) stage.invalidate()
       return ok
     },
+    look: (x, y, zoom = 2) => {
+      stage.setView({ ...stage.view(), x, y, zoom })
+      moved = true
+    },
     zoomIn: () => stage.zoomBy(1.25),
     zoomOut: () => stage.zoomBy(0.8),
     zoomBy: (factor) => {
@@ -1086,7 +1109,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       new Promise<Blob>((resolve, reject) => {
         const kept = stage.view()
         const following = { framed, framedSize, moved }
-        if (frame === "overview" && overview()) {
+        if (frame === "overview" && overview(true)) {
           // The card's own shape, not the element's (a phone's portrait view into a landscape card), about the framed
           // middle: the picture's zoom is the scene's times its fit (`GameScene.picture`), so the camera is set to
           // the picture's fit over that.
@@ -1114,6 +1137,7 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
       stage.app.stage.filters = []
       glitch.destroy()
       traffic?.dispose()
+      bridgeHints.hold = () => null
       traffic = null
       stage.dispose()
       mount.replaceChildren()

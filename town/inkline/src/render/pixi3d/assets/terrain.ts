@@ -13,8 +13,10 @@
  * Units: cells across (about 9.8 m each), height units up (4 a metre, as `figures.ts`). Original AG artwork;
  * no real place, no readable text.
  */
-import { Drawing, mix, palette, type InkAsset } from "./primitives.ts"
+import { Drawing, mix, palette, type InkAsset, type Vertex } from "./primitives.ts"
 import { block, drum, face, mat, mixTone, roof, type Mat } from "./commune-kit.ts"
+import { bridgeNetwork, DECK, DECK_DEPTH, type BridgeCell, type BridgeNetwork, type Leaf } from "./bridges.ts"
+import { apronLayout } from "./apron.ts"
 import { PATTERN } from "../pixel-style.ts"
 
 export type LandKind = "riverPlain" | "farmland" | "plain" | "hills" | "mountain" | "forest" | "desert" | "marsh" | "coast"
@@ -53,6 +55,8 @@ export interface LandArt {
   readonly grain: number
   /** Where a real street runs with nothing built on it: a bridge's approach ramps only there. */
   readonly street?: (x: number, y: number) => boolean
+  /** The bridges as one raised network (`bridges.ts`), when the viewer has worked it out (with its opening spans). */
+  readonly bridges?: BridgeNetwork
   /** Which way the ground rises at a cell, how far up it is and where its crest is (mountain slopes, knolls). */
   readonly rise?: (x: number, y: number) => { readonly up: readonly [number, number]; readonly t: number; readonly crest: number } | null
   readonly water?: {
@@ -175,91 +179,85 @@ function tree(d: Drawing, u: number, v: number, s: number, color: number) {
   drum(d, u, v, 0.28 * s, 8 * s, 26 * s, { color, pattern: PATTERN.leaves }, { color: mixTone(color, 1.08), pattern: PATTERN.leaves }, 6)
 }
 
-/** A bridge's deck height over the water: 6.5 m, clear of a barge's wheelhouse and mast. */
-export const DECK = 26
+/** A bridge's deck height over the water: 6.5 m, clear of a barge's wheelhouse and mast (`bridges.ts`). */
+export { DECK }
+
+const BRIDGE_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 
 /**
- * A bridge over a span of water: its deck raised `DECK` high with parapets, piers only at the span's ends (and,
- * on a long span, beside its middle) so the channel stays clear, and an approach ramp on the road cell at each
- * end rising to it. `cells` run along `along` ("x" or "y").
+ * One raised cell of the bridges (`bridges.ts`): its surface from the network's corner heights (a plane where it
+ * slopes one way), and, on each side that is not open to the next raised cell, a wall (a span's fascia, or a ramp's
+ * or a landing's retaining wall down to the street) under a parapet; nothing at a ramp's foot, where it meets the
+ * street. `o` shifts it to a leaf's own origin (its hinge).
  */
-function span(d: Drawing, cells: ReadonlyArray<Pt>, along: "x" | "y", city: boolean, approaches: ReadonlyArray<ReadonlyArray<Pt>>, bank: (x: number, y: number) => boolean) {
+function deckCell(d: Drawing, net: BridgeNetwork, c: BridgeCell, city: boolean, o: readonly [number, number, number] = [0, 0, 0]) {
   const deck: Mat = city ? mat.concrete() : { color: palette.stone, pattern: PATTERN.paving }
   const side = mat.plain(mixTone(city ? palette.concreteShade : palette.stoneWorn, 0.9))
   const rail = mat.plain(city ? palette.concrete : palette.stoneWorn)
-  const pier = mat.plain(mixTone(palette.stoneWorn, 0.8))
-  for (const c of cells) {
-    const cx = c.x + 0.5, cy = c.y + 0.5
-    const [a, b] = along === "x" ? [0.5, 0.42] : [0.42, 0.5]
-    block(d, cx, cy, a, b, DECK - 1.4, 1.4, side, deck)
-    for (const s of [-1, 1]) {
-      const px = along === "x" ? cx : cx + s * 0.4, py = along === "x" ? cy + s * 0.4 : cy
-      block(d, px, py, along === "x" ? 0.5 : 0.03, along === "x" ? 0.03 : 0.5, DECK, 2.3, rail, null)
-    }
+  const P = (u: number, v: number, z: number): Vertex => [u - o[0], v - o[1], z - o[2]]
+  const { x, y } = c
+  const z = (sx: number, sy: number) => net.corner(x, y, sx, sy)
+  // Corners: (sx, sy) = (-1, -1) at (x, y), and so on round the cell.
+  const at = (sx: number, sy: number): Vertex => P(x + (sx > 0 ? 1 : 0), y + (sy > 0 ? 1 : 0), z(sx, sy))
+  const nw = at(-1, -1), ne = at(1, -1), se = at(1, 1), sw = at(-1, 1)
+  if (Math.abs(nw[2] + se[2] - ne[2] - sw[2]) < 1e-6) face(d, [nw, ne, se, sw], deck, [0, 0, 1])
+  else {
+    face(d, [nw, ne, se], deck, [0, 0, 1])
+    face(d, [nw, se, sw], deck, [0, 0, 1])
   }
-  // Piers at the span's two ends, on the banks' line, and beside the middle of a long span: the channel kept clear.
-  const sorted = [...cells].sort((p, q) => (along === "x" ? p.x - q.x : p.y - q.y))
-  const ends = [sorted[0]!, sorted.at(-1)!]
-  const at = (c: Pt, toward: number) => (along === "x" ? [c.x + 0.5 + toward * 0.5, c.y + 0.5] : [c.x + 0.5, c.y + 0.5 + toward * 0.5]) as [number, number]
-  // Only at its ends, and wholly on the bank: a pier stands just past the water's edge, and only where that end
-  // meets land; the whole span between them is clear water for the craft under it.
-  for (const [end, out] of [[ends[0]!, -1], [ends[1]!, 1]] as const) {
-    const beyond = along === "x" ? { x: end.x + out, y: end.y } : { x: end.x, y: end.y + out }
-    if (!bank(beyond.x, beyond.y)) continue
-    const [ex, ey] = at(end, out)
-    const px = along === "x" ? ex + out * 0.15 : ex, py = along === "x" ? ey : ey + out * 0.15
-    block(d, px, py, along === "x" ? 0.12 : 0.34, along === "x" ? 0.34 : 0.12, -2.4, DECK - 1.2, pier, null)
-  }
-  // The approaches: a ramp along the road at each end, as long as the straight road there allows (up to four
-  // cells, about a 17% grade), rising from the street to the deck, with low walls.
-  for (const ramp of approaches) {
-    const n = ramp.length
-    ramp.forEach((p, i) => {
-      // `i` counts out from the span: the deck's height falls from `DECK` at the span to the street at the far end.
-      const hi = DECK * (1 - i / n), lo = DECK * (1 - (i + 1) / n), w = 0.42
-      const before = along === "x" ? p.x < sorted[0]!.x : p.y < sorted[0]!.y
-      if (along === "x") {
-        const near = before ? p.x + 1 : p.x, far = before ? p.x : p.x + 1, cy = p.y + 0.5
-        face(d, [[far, cy - w, lo + 0.2], [near, cy - w, hi], [near, cy + w, hi], [far, cy + w, lo + 0.2]], deck, [0, 0, 1])
-        for (const s2 of [-1, 1]) face(d, [[far, cy + s2 * w, 0], [near, cy + s2 * w, 0], [near, cy + s2 * w, hi], [far, cy + s2 * w, lo + 0.2]], side, [0, s2, 0])
-      } else {
-        const near = before ? p.y + 1 : p.y, far = before ? p.y : p.y + 1, cx = p.x + 0.5
-        face(d, [[cx - w, far, lo + 0.2], [cx - w, near, hi], [cx + w, near, hi], [cx + w, far, lo + 0.2]], deck, [0, 0, 1])
-        for (const s2 of [-1, 1]) face(d, [[cx + s2 * w, far, 0], [cx + s2 * w, near, 0], [cx + s2 * w, near, hi], [cx + s2 * w, far, lo + 0.2]], side, [s2, 0, 0])
-      }
-    })
+  const foot = net.down(x, y)
+  for (const [dx, dy] of BRIDGE_DIRS) {
+    if (net.linked(x, y, dx, dy) || (foot && foot[0] === dx && foot[1] === dy)) continue
+    // The side's two corners, in order along it.
+    const [a, b] = dx !== 0 ? [at(dx, -1), at(dx, 1)] : [at(-1, dy), at(1, dy)]
+    const base = (p: Vertex): Vertex => [p[0], p[1], c.kind === "span" ? p[2] - DECK_DEPTH : -0.2 - o[2]]
+    face(d, [base(a), base(b), b, a], side, [dx, dy, 0])
+    // The parapet: a low wall along the edge, its inner face a little in.
+    const inset = 0.06
+    const ia: Vertex = [a[0] - dx * inset, a[1] - dy * inset, a[2]], ib: Vertex = [b[0] - dx * inset, b[1] - dy * inset, b[2]]
+    const up = (p: Vertex): Vertex => [p[0], p[1], p[2] + 2.3]
+    face(d, [a, b, up(b), up(a)], rail, [dx, dy, 0])
+    face(d, [ia, ib, up(ib), up(ia)], rail, [-dx, -dy, 0])
+    face(d, [up(a), up(b), up(ib), up(ia)], rail, [0, 0, 1])
   }
 }
 
 /**
- * The bridges in the land: runs of bridge cells, each with its axis and its approaches. `street` says where a
- * real street runs with nothing built on it (an approach is laid only there, so a ramp never covers a home).
+ * The town's bridges, but for their opening leaves (the traffic draws and lifts those): every raised cell, and a
+ * pier under each span's end that meets the bank without a ramp, wholly on the bank, so the water under the
+ * spans stays clear for the craft.
  */
-export const bridgeSpans = (cells: ReadonlyArray<Pt>, at: (x: number, y: number) => string, street: (x: number, y: number) => boolean = (x, y) => at(x, y) === "+" || at(x, y) === "q") => {
-  const key = (x: number, y: number) => `${x},${y}`
-  const left = new Map(cells.map((c) => [key(c.x, c.y), c]))
-  const spans: Array<{ cells: Array<Pt>; along: "x" | "y"; approaches: Array<Array<Pt>> }> = []
-  const road = (c: string) => c === "+" || c === "q" || c === "." || c === "b"
-  for (const c of cells) {
-    if (!left.has(key(c.x, c.y))) continue
-    // Along x when it continues left or right (or a road meets it there), else along y.
-    const alongX = left.has(key(c.x - 1, c.y)) || left.has(key(c.x + 1, c.y)) || (!left.has(key(c.x, c.y - 1)) && !left.has(key(c.x, c.y + 1)) && (road(at(c.x - 1, c.y)) || road(at(c.x + 1, c.y))))
-    const run: Array<Pt> = []
-    const [dx, dy] = alongX ? [1, 0] : [0, 1]
-    let x = c.x, y = c.y
-    while (left.has(key(x - dx, y - dy))) { x -= dx; y -= dy }
-    while (left.has(key(x, y))) { run.push(left.get(key(x, y))!); left.delete(key(x, y)); x += dx; y += dy }
-    const first = run[0]!, last = run.at(-1)!
-    // Each end's approach: the straight road out from it along the bridge, up to four cells.
-    const out = (from: Pt, sx: number, sy: number) => {
-      const ramp: Array<Pt> = []
-      for (let i = 1; i <= 4; i++) { const p = { x: from.x + sx * i, y: from.y + sy * i }; if (!street(p.x, p.y) || left.has(key(p.x, p.y))) break; ramp.push(p) }
-      return ramp
+function bridgeworks(d: Drawing, net: BridgeNetwork, city: boolean, wet: (x: number, y: number) => boolean) {
+  const pier = mat.plain(mixTone(palette.stoneWorn, 0.8))
+  for (const c of net.cells) {
+    if (net.opens(c.x, c.y)) continue
+    deckCell(d, net, c, city)
+    if (c.kind !== "span") continue
+    for (const [dx, dy] of BRIDGE_DIRS) {
+      const bx = c.x + dx, by = c.y + dy
+      if (wet(bx, by) || net.raised(bx, by)) continue
+      const ex = dx === 1 ? c.x + 1 : dx === -1 ? c.x : c.x + 0.5, ey = dy === 1 ? c.y + 1 : dy === -1 ? c.y : c.y + 0.5
+      const top = net.edge(c.x, c.y, dx, dy) - DECK_DEPTH + 0.2
+      block(d, ex + dx * 0.15, ey + dy * 0.15, dx ? 0.12 : 0.34, dy ? 0.12 : 0.34, -2.4, top + 2.4, pier, null)
     }
-    const approaches = [out(first, -dx, -dy), out(last, dx, dy)].filter((r) => r.length > 0)
-    spans.push({ cells: run, along: alongX ? "x" : "y", approaches })
   }
-  return spans
+}
+
+/** An opening span's leaf, drawn about its hinge (the origin) so the traffic can lift it whole. */
+export function leafAsset(net: BridgeNetwork, leaf: Leaf, city: boolean): InkAsset {
+  const d = new Drawing("bridge-leaf", "Bascule leaf", "")
+  const o: readonly [number, number, number] = [leaf.hinge.x, leaf.hinge.y, leaf.hinge.z]
+  for (const p of leaf.cells) {
+    const c = net.cells.find((q) => q.x === p.x && q.y === p.y)
+    if (c) deckCell(d, net, c, city, o)
+  }
+  // Its counterweight's arm, a short dark beam behind the hinge.
+  const steel = mat.plain(palette.workBlue)
+  const along = leaf.axis === "x"
+  const span = (along ? Math.max(...leaf.cells.map((c) => c.x)) - Math.min(...leaf.cells.map((c) => c.x)) + 1 : Math.max(...leaf.cells.map((c) => c.y)) - Math.min(...leaf.cells.map((c) => c.y)) + 1) / 2
+  const back = -leaf.toward * 0.18
+  block(d, along ? 0 : back, along ? back : 0, along ? span * 0.9 : 0.16, along ? 0.16 : span * 0.9, -DECK_DEPTH - 1.6, 1.6, steel, steel)
+  return d.asset
 }
 
 /** A stone revetment along a bank: a low wall at the water's edge of a cell, on its side (dx, dy). */
@@ -384,26 +382,22 @@ function airWorks(d: Drawing, a: LandArt) {
   // Edge markers along both sides.
   for (let t = -len / 2 + 0.5; t <= len / 2; t += 3) for (const s of [-1, 1])
     block(d, cx + along[0] * t + across[0] * s * (half + 0.1), cy + along[1] * t + across[1] * s * (half + 0.1), 0.06, 0.06, 0, 1.2, mat.plain(air.kind === "airfield" ? palette.orange : palette.cream), null)
-  // The apron and its taxiway to the runway.
+  // The apron, and the hangar, the hut and the taxiway where the flights expect them (`apron.ts`: the stand is in
+  // front of the hangar's door, clear of it and of the hut).
   const ap = air.apron
   quad(d, ap.x, ap.y, ap.x + ap.w, ap.y + ap.h, L.apron, -0.18)
-  const amx = ap.x + ap.w / 2, amy = ap.y + ap.h / 2
-  const rx = along[0] ? amx : cx, ry = along[1] ? amy : cy
+  const lay = apronLayout(air)
   const tw = air.kind === "airfield" ? 0.6 : 0.4
-  quad(d, Math.min(amx, rx) - (along[1] ? tw : 0), Math.min(amy, ry) - (along[0] ? tw : 0), Math.max(amx, rx) + (along[1] ? tw : 0), Math.max(amy, ry) + (along[0] ? tw : 0), L.apron, -0.19)
-  // The hangar, its door wide enough for the aircraft's span, at the apron's end.
-  const span = air.aircraft.span + 0.5
-  const side = along[0] ? Math.sign(amy - cy) || 1 : Math.sign(amx - cx) || 1
-  const hx = along[0] ? ap.x + ap.w - span / 2 - 0.1 : amx + side * Math.max(0, ap.w / 2 - 0.9)
-  const hy = along[1] ? ap.y + ap.h - span / 2 - 0.1 : amy + side * Math.max(0, ap.h / 2 - 0.9)
-  const [ha, hb] = along[0] ? [span / 2, 0.8] : [0.8, span / 2]
-  block(d, hx, hy, ha, hb, 0, 12, mat.plain(palette.concreteShade), null)
-  roof(d, hx, hy, ha, hb, 12, 8, along[0] ? "u" : "v", mat.plain(mixTone(palette.concrete, 1.05)), 0.04, mat.plain(palette.concreteShade))
+  const [sx, sy] = [lay.stand.x, lay.stand.y], [ox, oy] = lay.onLine
+  if (along[0]) quad(d, sx - tw, Math.min(sy, oy), sx + tw, Math.max(sy, oy), L.apron, -0.19)
+  else quad(d, Math.min(sx, ox), sy - tw, Math.max(sx, ox), sy + tw, L.apron, -0.19)
+  const h = lay.hangar
+  block(d, h.x, h.y, h.a, h.b, 0, 12, mat.plain(palette.concreteShade), null)
+  roof(d, h.x, h.y, h.a, h.b, 12, 8, h.a >= h.b ? "u" : "v", mat.plain(mixTone(palette.concrete, 1.05)), 0.04, mat.plain(palette.concreteShade))
   // A control hut (a small tower on an airfield) and a windsock by the runway.
-  const tx = along[0] ? ap.x + 0.6 : amx - side * Math.max(0, ap.w / 2 - 0.6), ty = along[1] ? ap.y + 0.6 : amy - side * Math.max(0, ap.h / 2 - 0.6)
-  const th = air.kind === "airfield" ? 26 : 10
-  block(d, tx, ty, 0.45, 0.45, 0, th, mat.plain(palette.cream), null)
-  block(d, tx, ty, 0.55, 0.55, th, 5, mat.plain(palette.glass), mat.cement())
+  const th = air.kind === "airfield" ? 26 : 10, hut = lay.hut
+  block(d, hut.x, hut.y, hut.a * 0.82, hut.b * 0.82, 0, th, mat.plain(palette.cream), null)
+  block(d, hut.x, hut.y, hut.a, hut.b, th, 5, mat.plain(palette.glass), mat.cement())
   const wx = cx + along[0] * (len / 2 - 3) + across[0] * (half + 1.2), wy = cy + along[1] * (len / 2 - 3) + across[1] * (half + 1.2)
   block(d, wx, wy, 0.03, 0.03, 0, 18, mat.plain(palette.ink), null)
   d.line([[wx, wy, 18], [wx + 0.5, wy + 0.2, 16.5]], 3, palette.orange)
@@ -532,8 +526,9 @@ export function landArtAsset(a: LandArt): InkAsset {
       }
     }
   }
-  const bank = (x: number, y: number) => !WATERS.has(a.at(x, y)) && !SEAS.has(a.at(x, y))
-  for (const s of bridgeSpans(bridges, a.at, a.street)) span(d, s.cells, s.along, a.water?.kind === "port", s.approaches, bank)
+  const wet = (x: number, y: number) => WATERS.has(a.at(x, y)) || SEAS.has(a.at(x, y))
+  const net = a.bridges ?? bridgeNetwork(bridges, a.street ?? ((x, y) => a.at(x, y) === "+" || a.at(x, y) === "q"))
+  bridgeworks(d, net, a.water?.kind === "port", wet)
   waterWorks(d, a)
   airWorks(d, a)
   return d.asset

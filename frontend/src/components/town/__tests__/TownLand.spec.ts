@@ -47,6 +47,19 @@ describe('TownLand', () => {
     expect(w.get('[data-testid="town-journeys"]').text()).toContain('驳船 · 邻镇运来')
     await w.get('[data-testid="town-journey-watch-t1:1"]').trigger('click')
     expect(w.emitted('replay')).toEqual([['t1:1', 'arrival']])
+    // A landing's sampan by sea: named as the craft it is, with what it carries, its loads and the freight paid.
+    const sea = mount(TownLand, { props: { land, journeys: [{ id: 't2:1', mode: 'ship' as const, out: true, departsAt: '2026-12-09T01:00:00Z', arrivesAt: '2026-12-09T13:48:00Z', bearing: 1,
+      vessel: 'sampan' as const, cargo: [{ good: 'stone', amount: 8 }], load: 12, trips: 1, freight: 28, paid: 28 }] }, global: { plugins: [i18n('zh')] } })
+    const row = sea.get('[data-testid="town-journeys"] li')
+    expect(row.attributes('data-vessel')).toBe('sampan')
+    expect(row.text()).toContain('舢板 · 发往邻镇')
+    expect(row.text()).not.toContain('货轮')
+    expect(row.get('[data-testid="town-journey-cargo"]').text()).toBe('石料 ×8')
+    expect(row.get('[data-testid="town-journey-load"]').text()).toBe('每趟 12 · 共 1 趟 · 运费 28 币（已付 28）')
+    const air = mount(TownLand, { props: { land, journeys: [{ id: 't3:1', mode: 'air' as const, out: false, departsAt: '2026-12-09T01:00:00Z', arrivesAt: '2026-12-09T04:35:00Z', bearing: 1,
+      vessel: 'biplane' as const, cargo: [{ good: 'stone', amount: 8 }], load: 8, trips: 1, freight: 121, paid: 121 }] }, global: { plugins: [i18n('en')] } })
+    expect(air.get('[data-testid="town-journeys"] li').text()).toContain('Biplane · From a neighbour')
+    expect(air.get('[data-testid="town-journey-load"]').text()).toBe('8 a trip · 1 trips · freight 121 coins (121 paid)')
     const none = mount(TownLand, { props: { land: { ...desert, plan: { kind: 'desert', blocked: 0.46, coast: false, bridges: 0, waterWhy: 'noWater', airWhy: 'room' } } }, global: { plugins: [i18n('en')] } })
     expect(none.get('[data-testid="town-land-water"]').text()).toBe('No navigable water nearby: goods go by road.')
     expect(none.get('[data-testid="town-land-air"]').text()).toBe('No free stretch of level ground for a runway.')

@@ -51,6 +51,13 @@ export interface TownJourney {
   departsAt: string
   arrivesAt: string
   bearing: number
+  /** What it carries, the craft (by water), a trip's load and the trips, the freight and what the sender paid of it. */
+  cargo?: Array<{ good: string; amount: number }>
+  vessel?: 'sampan' | 'barge' | 'coaster' | 'freighter' | 'biplane' | 'twin'
+  load?: number
+  trips?: number
+  freight?: number
+  paid?: number
 }
 
 /**

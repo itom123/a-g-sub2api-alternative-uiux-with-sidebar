@@ -56,7 +56,7 @@ const props = defineProps<{
 const staged = (): TownViewerJourney[] => (props.journeys ?? []).flatMap((j) => {
   const departsAt = Date.parse(j.departsAt), arrivesAt = Date.parse(j.arrivesAt)
   if (!Number.isFinite(departsAt) || !Number.isFinite(arrivesAt) || !Number.isFinite(j.bearing)) return []
-  return [{ id: j.id, mode: j.mode === 'air' ? 'air' : 'water', out: j.out, departsAt, arrivesAt, bearing: j.bearing }]
+  return [{ id: j.id, mode: j.mode === 'air' ? 'air' : 'water', out: j.out, departsAt, arrivesAt, bearing: j.bearing, ...(j.vessel ? { craft: j.vessel } : {}) }]
 })
 const emit = defineEmits<{ ready: []; error: [error: Error]; inspect: [inspection: TownInspection | null] }>()
 const { t } = useI18n()

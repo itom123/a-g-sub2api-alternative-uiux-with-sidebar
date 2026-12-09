@@ -607,6 +607,8 @@ export interface TownViewerJourney {
   departsAt: number
   arrivesAt: number
   bearing: number
+  /** The craft that makes it, the same at both towns: a sampan, barge, coaster or freighter; the biplane or the twin. */
+  craft?: 'sampan' | 'barge' | 'coaster' | 'freighter' | 'biplane' | 'twin'
 }
 
 export interface TownViewerOptions {

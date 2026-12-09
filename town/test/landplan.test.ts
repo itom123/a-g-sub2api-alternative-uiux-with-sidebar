@@ -215,10 +215,17 @@ test("craft move only where they float and never jump: vessels crab off, turn wi
       assert.ok(Math.hypot(m.arrival.at(-1)!.x - side!.berth.x, m.arrival.at(-1)!.y - side!.berth.y) < 1e-9)
     }
   }
-  const plain = landPlanOf(geographyOf(factsOf("plain"), 7), 7, fresh(), 2, null)
-  const air = plain.terminals.air!
-  for (const bearing of [0, 1, 2, 3, -1, -2]) {
-    const f = airManoeuvre({ from: air.from, to: air.to, apron: air.apron }, bearing)
+  // Aircraft: an airstrip's biplane and an airfield's twin, on every way out, never touching the hangar or the hut
+  // (the whole silhouette, span and length, on the ground), never jumping, from and back to the stand.
+  const { clearOf } = await import("../inkline/src/render/pixi3d/assets/apron.ts")
+  const airs = [landPlanOf(geographyOf(factsOf("plain"), 7), 7, fresh(), 2, null).terminals.air!, landPlanOf(geographyOf(factsOf("riverPlain"), 7), 7, fresh(), 2, null).terminals.air!]
+  const field = landPlanOf(geographyOf(factsOf("plain"), 7), 7, fresh(), 5, null).terminals.air
+  if (field) airs.push(field)
+  assert.ok(airs.some((a) => a.kind === "airstrip"))
+  for (const air of airs) for (const bearing of [0, 1, 2, 3, -1, -2]) {
+    const f = airManoeuvre(air, bearing)
+    for (const poses of [f.departure, f.arrival]) for (const p of poses) if (p.z === 0)
+      for (const box of [f.layout.hangar, f.layout.hut]) assert.ok(clearOf(p, air.aircraft, box, 0.1), `${air.kind}: the aircraft at ${p.x.toFixed(2)},${p.y.toFixed(2)} keeps clear of the hangar and the hut`)
     for (const poses of [f.departure, f.arrival]) for (let i = 1; i < poses.length; i++)
       assert.ok(Math.hypot(poses[i]!.x - poses[i - 1]!.x, poses[i]!.y - poses[i - 1]!.y) <= 0.8, "no jump between poses")
     assert.ok(Math.hypot(f.departure[0]!.x - f.stand.x, f.departure[0]!.y - f.stand.y) < 1e-9, "departs from its stand")

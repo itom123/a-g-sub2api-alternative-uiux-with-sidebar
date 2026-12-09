@@ -402,8 +402,9 @@ export class WalkerView extends WorldView {
     const key = JSON.stringify([canonicalDress, canonicalCart, phase, visualLoad])
     // AG change: the walker (and its cart, tractor or truck) draws its own pixel-art shadow; the key follows the town's development, which changes its vehicle.
     this.body.use("walker/" + key + "/" + townHints.development + "/" + townHints.city, () => makePerson("walker", "Walker", canonicalDress, visualLoad, canonicalCart, phase))
-    // AG change: over a bridge a walker climbs its approach and crosses on its raised deck.
-    this.group.position.set(...vertex3([x, y, bridgeHints.deck(x, y)]))
+    // AG change: over a bridge a walker climbs its approach and crosses on its raised deck; at a lifted leaf it waits.
+    const [wx, wy] = bridgeHints.hold(x, y) ?? [x, y]
+    this.group.position.set(...vertex3([wx, wy, bridgeHints.deck(wx, wy)]))
     if (dir.x || dir.y) this.group.rotation.y = Math.atan2(-dir.y, dir.x)
     this.body.alpha = this.alpha
   }

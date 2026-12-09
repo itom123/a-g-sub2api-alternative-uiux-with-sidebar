@@ -73,6 +73,27 @@ export interface AtlasRoute {
   /** The rules that produced the time (so a cached ETA can be told from a stale one). */
   model: string
   distance?: number
+  /** ag-network-1 (水陆空): the way a shipment would take, its craft, its freight for `amount` units and the loads. */
+  mode?: AtlasWayMode
+  vessel?: AtlasCraft
+  freight?: number
+  load?: number
+  trips?: number
+  amount?: number
+  /** Every way open now, quickest first. */
+  ways?: AtlasWay[]
+}
+
+export type AtlasWayMode = 'cart' | 'barge' | 'ship' | 'air'
+export type AtlasCraft = 'sampan' | 'barge' | 'coaster' | 'freighter' | 'biplane' | 'twin'
+/** One way a shipment could go now: its craft, time, freight and loads. */
+export interface AtlasWay {
+  mode: AtlasWayMode
+  vessel?: AtlasCraft
+  hours: number
+  freight: number
+  load: number
+  trips: number
 }
 
 /** One of the customer's own shipments on the map (水陆空): its way, out or in, its times, and the cells it crosses. */
@@ -83,6 +104,9 @@ export interface AtlasJourney {
   departsAt: string
   arrivesAt: string
   cells: Array<[number, number]>
+  /** Its stretches in order (the hand to the quay or apron, the way itself, the hand from it): the craft moves along the cells only in the one that `moves`. */
+  legs?: Array<{ mode: string; hours: number; moves: boolean }>
+  vessel?: AtlasCraft
 }
 
 export type AtlasWeather = 'clear' | 'rain' | 'downpour' | 'snow' | 'frost' | 'gale' | 'typhoon'
@@ -98,8 +122,8 @@ export interface WorldAtlas {
   terrain: Terrain[]
   /** Elevation 0–1 per cell (hachures and hill shading). */
   elevation: number[]
-  rivers: Array<Array<[number, number]>>
-  roads?: Array<Array<[number, number]>>
+  rivers: Array<Array<[number, number]>> | null
+  roads?: Array<Array<[number, number]>> | null
   counties: AtlasCounty[]
   towns: AtlasTown[]
   deposits: AtlasDeposit[]

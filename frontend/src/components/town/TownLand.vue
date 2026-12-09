@@ -36,8 +36,12 @@
     <template v-if="journeys?.length">
       <p class="account-caption ag-town-land-sub">{{ t('town.land.journeys.title') }}</p>
       <ul class="ag-town-journeys" data-testid="town-journeys">
-        <li v-for="j in journeys" :key="j.id" :data-mode="j.mode">
-          <span>{{ t(`town.land.journeys.modes.${j.mode}`) }} · {{ j.out ? t('town.land.journeys.out') : t('town.land.journeys.in') }} · {{ t('town.land.journeys.eta', { time: clock(j.arrivesAt) }) }}</span>
+        <li v-for="j in journeys" :key="j.id" :data-mode="j.mode" :data-vessel="j.vessel">
+          <span>
+            <b>{{ craft(j) }}</b> · {{ j.out ? t('town.land.journeys.out') : t('town.land.journeys.in') }} · {{ t('town.land.journeys.eta', { time: clock(j.arrivesAt) }) }}
+            <small v-if="cargoOf(j)" data-testid="town-journey-cargo">{{ cargoOf(j) }}</small>
+            <small v-if="j.load && j.trips" data-testid="town-journey-load">{{ t('town.land.journeys.load', { load: j.load, trips: j.trips }) }} · {{ t('town.land.journeys.freight', { freight: j.freight ?? 0, paid: j.paid ?? 0 }) }}</small>
+          </span>
           <button type="button" class="btn btn-secondary btn-sm" :data-testid="`town-journey-watch-${j.id}`" @click="emit('replay', j.id, j.out ? 'departure' : 'arrival')">
             {{ j.out ? t('town.land.journeys.watchDeparture') : t('town.land.journeys.watchArrival') }}
           </button>
@@ -59,6 +63,13 @@ const props = defineProps<{ land: TownLand; journeys?: TownJourney[] | null }>()
 const emit = defineEmits<{ replay: [id: string, part: 'departure' | 'arrival'] }>()
 const { t } = useI18n()
 
+/** The craft a shipment goes in: the vessel by water (a sampan at a landing, a barge, a coaster or a freighter), else its way. */
+const craft = (j: TownJourney) => {
+  const vessel = j.vessel ?? (j.mode === 'barge' ? 'barge' : null)
+  return vessel ? t(`town.land.journeys.vessels.${vessel}`) : t(`town.land.journeys.modes.${j.mode}`)
+}
+/** What it carries, good by good. */
+const cargoOf = (j: TownJourney) => (j.cargo ?? []).filter((c) => c && c.amount > 0).map((c) => `${t(`town.goods.${c.good}`)} ×${c.amount}`).join(' · ')
 /** Cells to metres (a cell is about 9.8 m), to the nearest five. */
 const metres = (cells: number) => Math.max(5, Math.round((cells * 9.8) / 5) * 5)
 /** A time of day, on the visitor's clock. */
