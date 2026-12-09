@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { advance, type AdvanceInput, type AdvanceOutput } from "../src/engine.ts"
 import { ORDERS_PER_CALL, type Command } from "../src/commands.ts"
 import { GRID } from "../inkline/src/game/world/iso.ts"
-import { CONDITION_MAX } from "../inkline/src/game/content/index.ts"
+import { CONDITION_MAX, kinds } from "../inkline/src/game/content/index.ts"
 
 type Entity = { id: number; components: Record<string, any> }
 type World = { entities: Array<Entity>; resources: Record<string, any> }
@@ -48,16 +48,27 @@ const at = (save: string, x: number, y: number) => worldOf(save).entities.find((
   return t && t.x === x && t.y === y && (e.components["Town/Building"] || e.components["Town/House"])
 })
 const placed = (save: string) => worldOf(save).entities.filter((e) => e.components["Town/Building"] || e.components["Town/House"]).length
+/** A 2×2 civic kind the town may still build (unlocked, its 编制 not full), whatever the official built first. */
+const roomFor = (out: AdvanceOutput) => {
+  const kind = (["firewatch", "watchhouse", "market", "chapel"] as const).find((k) => {
+    const q = out.summary.quota?.kinds.find((x) => x.kind === k)
+    const { residents, citizens } = kinds[k].unlock
+    return q !== undefined && q.used < q.cap && out.summary.residents >= residents && out.summary.citizens >= citizens
+  })
+  assert.ok(kind, "a civic kind the town's 编制 still has room for")
+  return kind
+}
 
 test("a player's order is built at the town's own cost, marked theirs, and answered", () => {
   const base = found()
   const spot = freeSpot(base.save, 2)
   const coins = worldOf(base.save).resources["Town/Treasury"].coins as number
-  const commands: Array<Command> = [{ id: "c1", edit: { type: "building", kind: "firewatch", cell: spot, open: true } }]
+  const kind = roomFor(base)
+  const commands: Array<Command> = [{ id: "c1", edit: { type: "building", kind, cell: spot, open: true } }]
   const out = next(base, { budgetMinutes: 0, commands })
   assert.deepEqual(out.receipts, [{ id: "c1", applied: true }])
-  assert.equal(at(out.save, spot.x, spot.y)?.components["Town/Building"]?.kind, "firewatch")
-  assert.ok((worldOf(out.save).resources["Town/Treasury"].coins as number) <= coins - 70, "it cost the town its own coins")
+  assert.equal(at(out.save, spot.x, spot.y)?.components["Town/Building"]?.kind, kind)
+  assert.ok((worldOf(out.save).resources["Town/Treasury"].coins as number) <= coins - kinds[kind].cost.coins, "it cost the town its own coins")
   assert.deepEqual(out.summary.control?.marks, [{ x: spot.x, y: spot.y, what: "built" }])
   assert.equal(JSON.parse(out.save).agControl.marks.length, 1, "saved with the town")
   // The same orders on the same town give the same town.
@@ -77,7 +88,7 @@ test("the 编制 and the homes upkeep keeps bind a player as they bind the offic
   // Short of coins: the town's own reason.
   const broke = JSON.parse(base.save)
   broke.world.resources["Town/Treasury"].coins = 5
-  const poor = advance({ seed: SEED, save: JSON.stringify(broke), points: POINTS, growthMinutes: base.growthMinutes, budgetMinutes: 0, savedAt: 0, commands: [{ id: "b1", edit: { type: "building", kind: "firewatch", cell: spot, open: false } }] })
+  const poor = advance({ seed: SEED, save: JSON.stringify(broke), points: POINTS, growthMinutes: base.growthMinutes, budgetMinutes: 0, savedAt: 0, commands: [{ id: "b1", edit: { type: "building", kind: roomFor(base), cell: spot, open: false } }] })
   assert.deepEqual(poor.receipts, [{ id: "b1", applied: false, reason: "short:coins" }])
 })
 
