@@ -418,11 +418,13 @@ function airWorks(d: Drawing, a: LandArt) {
  */
 function farCover(d: Drawing, a: LandArt, L: Looks, bx: number, by: number, B: number) {
   let wood = 0, field = 0, wx = 0, wy = 0
+  const rows = new Set<number>(), cols = new Set<number>()
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
     const x = bx + 2 + 4 * i, y = by + 2 + 4 * j, c = a.at(x, y)
-    if (c === "f") { wood++; wx += x + 0.5; wy += y + 0.5 } else if (c === "g") field++
+    if (c === "f") { wood++; wx += x + 0.5; wy += y + 0.5; rows.add(j); cols.add(i) } else if (c === "g") field++
   }
-  if (wood >= 4) {
+  // A wood fills an area: a shelterbelt along the samples' grid would fill one row or column of them, and is a hedge.
+  if (wood >= 5 && rows.size >= 2 && cols.size >= 2) {
     const cx = wx / wood, cy = wy / wood, r = Math.sqrt(((wood / 16) * B * B) / Math.PI), n = 9
     const points: Array<Vertex> = Array.from({ length: n }, (_, k) => {
       const t = (k / n) * Math.PI * 2, s = r * (0.72 + 0.5 * hash(bx + k, by - k, a.seed))
