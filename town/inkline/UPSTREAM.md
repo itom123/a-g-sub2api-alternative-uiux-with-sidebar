@@ -85,6 +85,9 @@ Changes inside this folder (each marked `AG change:` in the code):
   pixel pass's outline step left in raw depth (it grows with the range, as the pixels do), so a whole city seen from far out is not cut off in front and its
   far land is not sliced into marks; `picture()` sets them for its own view. `assets/terrain.ts`: past its 16-cell
   blocks the land runs on in rings of 64- and 256-cell blocks (no woods), so even the least zoom finds no edge.
+  The far 16-cell blocks carry woods as muted canopies of their sampled share and shelterbelts as broken hedges
+  (`farCover`); a shelterbelt's own ground is a hedge broken where no tree stands; `landArtAssets` splits the close
+  detail (trees, furrows, ripples, reeds, the surf), which `scene.ts` `setCloseDetail` draws only from `CLOSE_ZOOM` in.
 
 AG's own code lives in `../src` and builds on these files:
 `../src/mayor.ts` is derived from upstream `scripts/balance.ts` (the "sensible" bot) and says so in

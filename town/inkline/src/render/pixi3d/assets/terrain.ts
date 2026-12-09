@@ -94,6 +94,9 @@ const looks = () => {
     land: { color: land, pattern: PATTERN.grass },
     crop: crop.map((color) => ({ color, pattern: PATTERN.furrow })),
     wood: { color: mix(land, palette.pine, 0.42), pattern: PATTERN.leaves },
+    // AG change: far woods and hedges muted towards the land, and a shelterbelt's gap where no tree stands.
+    hedge: { color: mix(land, palette.pine, 0.3), pattern: PATTERN.leaves },
+    gap: { color: mix(land, palette.pine, 0.12), pattern: PATTERN.grass },
     rock: { color: mix(land, mixTone(palette.stone, 0.82), 0.62), pattern: PATTERN.earth },
     sand: { color: mix(land, mix(palette.cream, palette.wheat, 0.35), 0.62), pattern: PATTERN.earth },
     beach: { color: mix(land, palette.cream, 0.66), pattern: PATTERN.earth },
@@ -144,7 +147,12 @@ const groundOf = (a: LandArt, L: Looks, code: string, x: number, y: number, core
   switch (code) {
     case "g": return { look: crop(), z: over }
     case "t": return { look: shade(crop()), z: over }
-    case "f": return { look: shade(L.wood), z: over }
+    case "f": {
+      // AG change: a shelterbelt (a wood a cell wide) is a hedge broken where no tree stands (the trees' own draw), so from
+      // far out, where the trees are not drawn, it still reads as a hedge along the fields; a wood's interior stays whole.
+      const belt = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => a.at(x + dx!, y + dy!) === "f").length <= 2
+      return { look: shade(belt && hash(x, y, a.seed) >= 0.55 ? L.gap : L.wood), z: over }
+    }
     case "r": return { look: shade(height(L.rock)), z: over }
     case "d": return { look: L.sand, z: over }
     case "e": return { look: L.reed, z: over }
@@ -404,12 +412,60 @@ function airWorks(d: Drawing, a: LandArt) {
 }
 
 /**
+ * AG change: what a coarse block of far land carries, from a 4 × 4 sample of the plan: a wood as a muted canopy of its
+ * share of the block in an uneven outline (not the whole block from one sample at its centre), and the shelterbelts
+ * across fields (every 18 cells across the grain, `landplan.ts`) as hedges in two-cell dashes, broken here and there.
+ */
+function farCover(d: Drawing, a: LandArt, L: Looks, bx: number, by: number, B: number) {
+  let wood = 0, field = 0, wx = 0, wy = 0
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+    const x = bx + 2 + 4 * i, y = by + 2 + 4 * j, c = a.at(x, y)
+    if (c === "f") { wood++; wx += x + 0.5; wy += y + 0.5 } else if (c === "g") field++
+  }
+  if (wood >= 4) {
+    const cx = wx / wood, cy = wy / wood, r = Math.sqrt(((wood / 16) * B * B) / Math.PI), n = 9
+    const points: Array<Vertex> = Array.from({ length: n }, (_, k) => {
+      const t = (k / n) * Math.PI * 2, s = r * (0.72 + 0.5 * hash(bx + k, by - k, a.seed))
+      return [Math.max(bx, Math.min(bx + B, cx + Math.cos(t) * s)), Math.max(by, Math.min(by + B, cy + Math.sin(t) * s)), -0.28]
+    })
+    d.asset.faces.push({ points, color: L.hedge.color, pattern: L.hedge.pattern })
+  }
+  if (field < 3) return
+  const ux = Math.cos(a.grain), uy = Math.sin(a.grain), vx = -uy, vy = ux
+  const corners = [[bx, by], [bx + B, by], [bx, by + B], [bx + B, by + B]] as const
+  const us = corners.map(([x, y]) => x * ux + y * uy), ts = corners.map(([x, y]) => x * vx + y * vy)
+  for (let k = Math.ceil((Math.min(...us) - 1) / 18); k * 18 <= Math.max(...us); k++) {
+    const u0 = 18 * k + 0.5 + 0.5 * (ux + uy)
+    for (let t = Math.min(...ts); t <= Math.max(...ts); t += 2) {
+      const px = u0 * ux + t * vx, py = u0 * uy + t * vy
+      if (px < bx || px >= bx + B || py < by || py >= by + B) continue
+      const cx = Math.floor(px), cy = Math.floor(py)
+      if (a.at(cx, cy) !== "f" || hash(cx, cy, a.seed + 7) < 0.3) continue
+      const ax = vx, ay = vy, wx2 = ux * 0.45, wy2 = uy * 0.45
+      d.asset.faces.push({ points: [[px - ax - wx2, py - ay - wy2, -0.27], [px + ax - wx2, py + ay - wy2, -0.27], [px + ax + wx2, py + ay + wy2, -0.27], [px - ax + wx2, py - ay + wy2, -0.27]], color: L.hedge.color, pattern: L.hedge.pattern })
+    }
+  }
+}
+
+/**
  * The land layer: ground bands past the core and over its open plots, linework (hachures on scree, terrace
  * contours on knolls, ripples on dunes, furrows, reed tufts, the surf), revetments, bridges, trees past the
  * core, and the terminals' works. One model.
  */
 export function landArtAsset(a: LandArt): InkAsset {
+  const { ground, near } = landArtAssets(a)
+  return { ...ground, faces: [...ground.faces, ...near.faces], strokes: [...ground.strokes, ...near.strokes] }
+}
+
+/**
+ * AG change: the land layer in two: the ground (with the relief's hachures and the works), and the close detail (the
+ * trees past the core, furrows, ripples, reeds, terraces' lines and the surf), which the scene draws only while the
+ * camera is near enough for it to read (`GameScene.setCloseDetail`); from further out the hedges and canopies stand
+ * for the trees, and no fine linework speckles the fields.
+ */
+export function landArtAssets(a: LandArt): { ground: InkAsset; near: InkAsset } {
   const d = new Drawing("land-art", "Land", "")
+  const near = new Drawing("land-near", "Land close up", "")
   const L = looks()
   const { x0, y0, x1, y1 } = a.extent
   // Ground, in runs of one look along each row.
@@ -444,8 +500,9 @@ export function landArtAsset(a: LandArt): InkAsset {
       for (let bx = box.x0; bx < box.x1; bx += B) {
         if (bx + B > inner.x0 && bx < inner.x1 && by + B > inner.y0 && by < inner.y1) continue
         const c = a.at(bx + B / 2, by + B / 2)
-        const m = SEAS.has(c) ? L.sea : WATERS.has(c) ? L.water : c === "r" ? L.rock : c === "d" ? L.sand : c === "f" && r.woods ? L.wood : L.land
+        const m = SEAS.has(c) ? L.sea : WATERS.has(c) ? L.water : c === "r" ? L.rock : c === "d" ? L.sand : L.land
         quad(d, bx, by, bx + B, by + B, m, SEAS.has(c) ? -0.3 : WATERS.has(c) ? -0.22 : -0.3)
+        if (r.woods && !SEAS.has(c) && !WATERS.has(c)) farCover(d, a, L, bx, by, B)
       }
     }
     inner = box
@@ -495,7 +552,7 @@ export function landArtAsset(a: LandArt): InkAsset {
           const r = a.rise?.(x, y)
           const [gx, gy] = r ? r.up : fall(a, x, y, knolly), g = Math.hypot(gx, gy) || 1
           const ax = -gy / g, ay = gx / g
-          d.line([[u - ax * 0.5, v - ay * 0.5, -0.2], [u + ax * 0.5, v + ay * 0.5, -0.2]], 1, mixTone(L.crop[1]!.color, 0.78))
+          near.line([[u - ax * 0.5, v - ay * 0.5, -0.2], [u + ax * 0.5, v + ay * 0.5, -0.2]], 1, mixTone(L.crop[1]!.color, 0.78))
           break
         }
         case "d": {
@@ -503,26 +560,26 @@ export function landArtAsset(a: LandArt): InkAsset {
           const ax = -Math.sin(a.grain), ay = Math.cos(a.grain), wx = Math.cos(a.grain) * 0.08, wy = Math.sin(a.grain) * 0.08
           for (const o of [-0.25, 0.2]) {
             const bx = u + Math.cos(a.grain) * o, by = v + Math.sin(a.grain) * o
-            d.line([[bx - ax * 0.38, by - ay * 0.38, -0.2], [bx + wx, by + wy, -0.2], [bx + ax * 0.38, by + ay * 0.38, -0.2]], 1, ripple)
+            near.line([[bx - ax * 0.38, by - ay * 0.38, -0.2], [bx + wx, by + wy, -0.2], [bx + ax * 0.38, by + ay * 0.38, -0.2]], 1, ripple)
           }
           break
         }
         case "g": {
           if (n < 0.5) break
           const ax = Math.cos(a.grain), ay = Math.sin(a.grain)
-          d.line([[u - ax * 0.45, v - ay * 0.45, -0.2], [u + ax * 0.45, v + ay * 0.45, -0.2]], 1, furrow)
+          near.line([[u - ax * 0.45, v - ay * 0.45, -0.2], [u + ax * 0.45, v + ay * 0.45, -0.2]], 1, furrow)
           break
         }
         case "e": {
           for (let k = 0; k < 3; k++) {
             const px = x + 0.2 + hash(x, y, k + 1) * 0.6, py = y + 0.2 + hash(y, x, k + 4) * 0.6
-            d.line([[px, py, -0.2], [px + 0.03, py, 5 + 3 * hash(x, y, k + 9)]], 1, mixTone(palette.willow, 0.72))
+            near.line([[px, py, -0.2], [px + 0.03, py, 5 + 3 * hash(x, y, k + 9)]], 1, mixTone(palette.willow, 0.72))
           }
           break
         }
         case "f": {
           if (core) break
-          if (n < 0.55) tree(d, x + 0.25 + hash(x, y, 1) * 0.5, y + 0.25 + hash(x, y, 2) * 0.5, 0.8 + hash(x, y, 3) * 0.6, n < 0.3 ? palette.pine : palette.poplar)
+          if (n < 0.55) tree(near, x + 0.25 + hash(x, y, 1) * 0.5, y + 0.25 + hash(x, y, 2) * 0.5, 0.8 + hash(x, y, 3) * 0.6, n < 0.3 ? palette.pine : palette.poplar)
           break
         }
         case "s": case "h": {
@@ -531,7 +588,7 @@ export function landArtAsset(a: LandArt): InkAsset {
             const o = a.at(x + dx, y + dy)
             if (SEAS.has(o) || WATERS.has(o)) continue
             const ex = dx === 1 ? x + 0.85 : dx === -1 ? x + 0.15 : x, ey = dy === 1 ? y + 0.85 : dy === -1 ? y + 0.15 : y
-            d.line(dx ? [[ex, ey, -0.18], [ex, ey + 1, -0.18]] : [[ex, ey, -0.18], [ex + 1, ey, -0.18]], 1, mix(palette.sea, palette.cream, 0.55))
+            near.line(dx ? [[ex, ey, -0.18], [ex, ey + 1, -0.18]] : [[ex, ey, -0.18], [ex + 1, ey, -0.18]], 1, mix(palette.sea, palette.cream, 0.55))
           }
           break
         }
@@ -548,5 +605,5 @@ export function landArtAsset(a: LandArt): InkAsset {
   bridgeworks(d, net, a.water?.kind === "port", wet)
   waterWorks(d, a)
   airWorks(d, a)
-  return d.asset
+  return { ground: d.asset, near: near.asset }
 }

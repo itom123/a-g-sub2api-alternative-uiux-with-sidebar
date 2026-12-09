@@ -33,7 +33,7 @@ import { landmarks as works, planOf, policyOf, type LandmarkKind, type PolicyId,
 import { geographyOf, geographyPatches, type Geography } from "./geography.ts"
 import { landmarksAsset, type Landmark } from "../inkline/src/render/pixi3d/assets/landmarks.ts"
 import { districtsAsset, slotRect, type DistrictPlace, type Rect } from "../inkline/src/render/pixi3d/assets/districts.ts"
-import { KIND_TINT, landArtAsset, leafAsset, type LandArt, type TerrainLook } from "../inkline/src/render/pixi3d/assets/terrain.ts"
+import { KIND_TINT, landArtAssets, leafAsset, type LandArt, type TerrainLook } from "../inkline/src/render/pixi3d/assets/terrain.ts"
 import { bridgeNetwork, type BridgeNetwork } from "../inkline/src/render/pixi3d/assets/bridges.ts"
 import { featuresFor, riseAt, type LandPlan } from "./landplan.ts"
 import { layoutLand, watersideOf, type LandLayout as Layout } from "./landlayout.ts"
@@ -824,13 +824,18 @@ export const mountTown = async (mount: HTMLElement, options: TownViewerOptions):
     const look = landLook(file)
     const layout = layoutOf(file)
     setBridges(layout)
-    stage.setLandmarks(JSON.stringify([plan.placed, townHints.development, placed.map((p) => lookKey(p.look)), quarters, look, file.agLand?.cells ?? "", file.agLand?.terminals ?? null]), () => {
+    const key = JSON.stringify([plan.placed, townHints.development, placed.map((p) => lookKey(p.look)), quarters, look, file.agLand?.cells ?? "", file.agLand?.terminals ?? null])
+    let near: ReturnType<typeof landArtAssets>["near"] | null = null
+    stage.setLandmarks(key, () => {
+      const art = landArtAssets(layout.art)
+      near = art.near
       const built = [landmarksAsset(placed), ...(quarters.length ? [districtsAsset(quarters, seed, layout.rects, layout.layout.hall)] : [])]
-      // The original designer's merged9bb/19 solution868047d36: land art is not the town's skyline.
       skyline = skylineOf({ faces: built.flatMap((a) => a.faces) })
-      const parts = [built[0]!, landArtAsset(layout.art), ...built.slice(1)]
+      const parts = [built[0]!, art.ground, ...built.slice(1)]
       return { ...parts[0]!, faces: parts.flatMap((a) => a.faces), strokes: parts.flatMap((a) => a.strokes) }
     })
+    // AG: the land's close detail (trees, furrows, reeds), drawn only while near enough to read (`scene.ts`).
+    stage.setCloseDetail(key, () => near ?? landArtAssets(layout.art).near)
   }
   const show = (next: SaveFile) => {
     presentationDirty = true

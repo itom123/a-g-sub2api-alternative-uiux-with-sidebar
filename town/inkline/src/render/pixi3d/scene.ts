@@ -17,7 +17,7 @@ import { backend, channels } from "./gpu.ts"
 import { draw, sizeFaces } from "./materials.ts"
 import type { ParkCell } from "../../game/world/appeal.ts"
 import { PixelArtEffect } from "./pixel-art.ts" // AG change: the town as pixel art
-import { depthFor, FAR, NEAR } from "./camera-depth.ts" // AG change: the clipping planes follow the zoom
+import { CLOSE_ZOOM, depthFor, FAR, NEAR } from "./camera-depth.ts" // AG change: the clipping planes follow the zoom
 
 /** Where the camera stands: the grid cell it looks at, its zoom, and its angles. */
 export interface CameraView {
@@ -195,6 +195,7 @@ export class GameScene {
       this.target.z + Math.cos(this.heading) * Math.cos(this.elevation) * distance
     )
     this.camera.lookAt(this.target)
+    this.showCloseDetail()
   }
   /** A point on the page (client pixels) as a point on the view (its own pixels). */
   private local(sx: number, sy: number) {
@@ -312,6 +313,20 @@ export class GameScene {
     this.fish.set(cells)
   }
   /** AG change: the planned works, as one model, redrawn when the plan (`key`) changes. */
+  // AG change: the land's close detail (`terrain.ts` landArtAssets: trees, furrows, reeds, the surf), drawn only while the
+  // camera is near enough for it to read, so from far out its crowns and linework do not speckle the ground.
+  private closeDetail: BuiltAsset | null = null
+  private closeDetailKey = ""
+  setCloseDetail(key: string, make: () => InkAsset) {
+    if (key === this.closeDetailKey) return
+    this.closeDetailKey = key
+    this.closeDetail = this.replace(this.closeDetail, make())
+    this.showCloseDetail()
+    this.frameDirty = true
+  }
+  private showCloseDetail() {
+    if (this.closeDetail) this.closeDetail.group.visible = this.camera.zoom >= CLOSE_ZOOM
+  }
   setLandmarks(key: string, make: () => InkAsset) {
     if (key === this.landmarksKey) return
     this.landmarksKey = key
@@ -358,6 +373,7 @@ export class GameScene {
     this.groundDirty = true
     this.parksKey = ""
     this.landmarksKey = ""
+    this.closeDetailKey = ""
     this.previewKey = ""
     this.fish.set([])
     for (const node of [...this.nodes]) node.destroy()
@@ -479,7 +495,7 @@ export class GameScene {
     cancelAnimationFrame(this.frame)
     this.observer.disconnect()
     this.resetPresentation()
-    for (const model of [this.land, this.ground, this.parks, this.landmarks]) model?.dispose()
+    for (const model of [this.land, this.ground, this.parks, this.landmarks, this.closeDetail]) model?.dispose()
     this.fish.dispose()
     this.pool.dispose()
     this.app.destroy(true, { children: true })
