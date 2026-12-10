@@ -1,33 +1,36 @@
 <template>
   <div class="pricing-workspace" data-testid="pricing-workspace">
     <header class="pricing-page-heading">
-      <div><h1>{{ t('modelPlaza.title') }}</h1><p>按分组选择模型，直接查看本人适用的价格。</p></div>
+      <div><h1>{{ t('modelPlaza.title') }}</h1><p v-if="response">{{ filteredGroups.length }} 个分组 · {{ visibleModelCount }} 个模型 · 价格已计入适用倍率</p><p v-else>按分组选择模型，比较本人适用的价格。</p></div>
       <div class="pricing-page-actions"><RouterLink to="/available-channels" class="btn btn-secondary">模型与分组</RouterLink><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新价格' }}</button></div>
     </header>
-    <PricingVisibilityPanel v-if="authStore.isAdmin" @changed="live.refresh(true)" />
-    <nav v-if="platforms.length" class="pricing-provider-nav" aria-label="按供应商浏览"><button type="button" :aria-pressed="selectedPlatform === 'all'" @click="selectedPlatform = 'all'">全部供应商</button><button v-for="provider in platforms" :key="provider" type="button" :aria-pressed="selectedPlatform === provider" @click="selectedPlatform = provider">{{ platformLabel(provider) }}</button></nav>
-    <div v-if="response" class="pricing-overview" aria-label="当前价目概览">
-      <div><span>当前分组</span><strong>{{ filteredGroups.length }}</strong></div>
-      <div><span>目录模型</span><strong>{{ visibleModelCount }}</strong></div>
-      <div class="pricing-overview-basis"><strong>实付价格</strong><span>已计入适用倍率，无需再次相乘</span><PricingCurrencyNote /></div>
+    <div v-if="response" class="pricing-context" aria-label="价格口径与汇率">
+      <PricingCurrencyNote />
+      <details v-if="descriptionHtml" class="pricing-site-note"><summary>计费说明</summary><div class="plaza-description" v-html="descriptionHtml"></div></details>
     </div>
+    <PricingVisibilityPanel v-if="authStore.isAdmin" class="pricing-admin-disclosure" @changed="live.refresh(true)" />
     <p v-if="error && response" role="alert" class="pricing-message">目录更新失败，正在显示上次成功的数据。请刷新重试。</p>
-    <details v-if="descriptionHtml" class="pricing-site-note"><summary>站点计费说明</summary><div class="plaza-description" v-html="descriptionHtml"></div></details>
     <p v-if="!isAuthenticated" class="pricing-anonymous">{{ t('modelPlaza.anonymousHint') }}</p>
     <div v-if="loading" class="pricing-empty" role="status">正在获取模型与价格…</div>
     <div v-else-if="error && !response" class="pricing-empty" role="alert">{{ t('modelPlaza.loadFailed') }}<button class="btn btn-secondary" @click="live.refresh(true)">重新加载</button></div>
     <template v-else>
-      <details v-if="groupOptions.length" class="pricing-filter-disclosure" :open="filtersExpanded" @toggle="filtersExpanded = ($event.target as HTMLDetailsElement).open"><summary>筛选模型与分组</summary>
-    <PlazaFilterBar :platforms="platforms" :groups="groupOptions" :rates="rates" :platform="selectedPlatform" :group-id="selectedGroupId" :rate="selectedRate" :search="searchQuery" @update:platform="selectedPlatform = $event" @update:group-id="selectedGroupId = $event" @update:rate="selectedRate = $event" @update:search="searchQuery = $event" />
-    </details>
-      <div v-if="filteredGroups.length" class="pricing-group-list">
+      <PlazaFilterBar v-if="groupOptions.length" :platforms="platforms" :groups="groupOptions" :rates="rates" :platform="selectedPlatform" :group-id="selectedGroupId" :rate="selectedRate" :search="searchQuery" @update:platform="selectedPlatform = $event" @update:group-id="selectedGroupId = $event" @update:rate="selectedRate = $event" @update:search="searchQuery = $event" />
+      <div v-if="filteredGroups.length" class="pricing-view-toolbar">
+        <div class="pricing-view-switch" role="group" aria-label="价格展示方式">
+          <button type="button" data-testid="pricing-view-compare" :aria-pressed="displayMode === 'compare'" @click="displayMode = 'compare'">可视化对比</button>
+          <button type="button" data-testid="pricing-view-table" :aria-pressed="displayMode === 'table'" @click="displayMode = 'table'">完整价目表</button>
+        </div>
+        <span>{{ displayMode === 'compare' ? '选择模型，比较输入、输出与缓存读取价格' : '包含缓存、长上下文及分时计价的完整明细' }}</span>
+      </div>
+      <PriceComparisonExplorer v-if="filteredGroups.length" v-show="displayMode === 'compare'" :groups="filteredGroups" />
+      <div v-if="filteredGroups.length && displayMode === 'table'" class="pricing-group-list" data-testid="pricing-detail-tables">
         <nav v-if="filteredGroups.length > 1" aria-label="跳转到分组" class="pricing-group-nav"><a v-for="group in filteredGroups" :key="group.id" :href="`#plaza-group-${group.id}`">{{ groupDisplayName(group.name, group.platform) }}</a></nav>
         <section v-for="collection in groupCollections" :key="collection.key" class="pricing-collection">
           <h2 v-if="groupCollections.length > 1" class="pricing-collection-title">{{ collection.title }}</h2>
           <PlazaGroupSection v-for="group in collection.groups" :id="`plaza-group-${group.id}`" :key="group.id" :group="group" />
         </section>
       </div>
-      <div v-else class="pricing-empty">
+      <div v-if="!filteredGroups.length" class="pricing-empty">
         <template v-if="authStore.isAdmin && !searchActive">{{ t('modelPlaza.adminEmpty') }}<div class="pricing-page-actions"><RouterLink to="/admin/channels/pricing" class="btn btn-secondary">{{ t('modelPlaza.manageTeamPricing') }}</RouterLink><RouterLink to="/available-channels" class="btn btn-secondary">模型与分组</RouterLink></div></template>
         <template v-else>{{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}</template>
       </div>
@@ -39,7 +42,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { groupDisplayName } from '@/utils/groupDisplayName'
-import { platformLabel } from '@/utils/platformColors'
 import { useRoute } from 'vue-router'
 import { usePricingCatalogStore } from '@/stores/pricingCatalog'
 import { useI18n } from 'vue-i18n'
@@ -47,6 +49,7 @@ import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import PricingCurrencyNote from './PricingCurrencyNote.vue'
 import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
+import PriceComparisonExplorer from '@/features/pricing-comparison/PriceComparisonExplorer.vue'
 import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
@@ -65,7 +68,7 @@ const live = usePricingCatalogStore()
 const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
-const filtersExpanded = ref(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches)
+const displayMode = ref<'compare' | 'table'>('compare')
 const selectedPlatform = ref<string>('all')
 const route = useRoute()
 const selectedGroupId = ref<number | 'all'>(Number(route.query.group) || 'all')
@@ -94,6 +97,7 @@ const groupOptions = computed(() =>
     id: g.id,
     name: groupDisplayName(g.name, g.platform),
     platform: g.platform,
+    platforms: [...new Set(g.models.map(model => model.platform || g.platform))],
     rate: effectiveRate(g)
   }))
 )
@@ -150,44 +154,38 @@ const visibleModelCount = computed(() => new Set(filteredGroups.value.flatMap(gr
 
 
 <style scoped>
-.pricing-filter-disclosure > summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 12px 0; width: fit-content; }
-.pricing-filter-disclosure[open] > summary { margin-bottom: 7px; }
-.pricing-workspace { display: grid; gap: 24px; }
-.pricing-provider-nav { display: flex; flex-wrap: wrap; gap: 7px; }
-.pricing-provider-nav button { padding: 7px 12px; border: 1px solid var(--ag-rule); font-size: 12px; line-height: 19px; }
-.pricing-provider-nav button[aria-pressed=true] { background: var(--ag-ink); color: var(--ag-paper); }
-.pricing-page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 19px; }
-.pricing-page-heading h1 { font-size: var(--ag-type-figure, 31px); line-height: 1.25; font-weight: 700; letter-spacing: -.025em; }
-.pricing-page-heading p { margin-top: 9px; max-width: 65ch; line-height: 1.6; opacity: .72; }
+.pricing-workspace { display: grid; gap: 12px; min-width: 0; }
+.pricing-page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 9px 19px; }
+.pricing-page-heading h1 { font-size: 24px; line-height: 31px; font-weight: 700; letter-spacing: -.025em; }
+.pricing-page-heading p { margin-top: 4px; max-width: 65ch; font-size: 12px; line-height: 19px; opacity: .72; }
 .pricing-page-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
-.pricing-overview { display: grid; grid-template-columns: minmax(100px, .6fr) minmax(100px, .6fr) minmax(0, 2fr); border: 1px solid var(--ag-rule); }
-.pricing-overview > div { display: grid; align-content: start; gap: 7px; padding: 19px 24px; }
-.pricing-overview > div + div { border-left: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); }
-.pricing-overview > div > span { font-size: 12px; line-height: 19px; opacity: .72; }
-.pricing-overview > div > strong { font-size: 31px; line-height: 39px; font-variant-numeric: tabular-nums; }
-.pricing-overview .pricing-overview-basis > strong { font-size: 19px; line-height: 24px; }
-.pricing-site-note { border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); padding-bottom: 15px; }
+.pricing-page-actions :is(a, button) { min-height: 31px; font-size: 12px; padding: 5px 12px; }
+.pricing-context { display: flex; flex-wrap: wrap; align-items: start; gap: 5px 19px; padding-bottom: 9px; border-bottom: 1px solid var(--ag-rule-soft); }
+.pricing-site-note { min-width: 0; font-size: 12px; line-height: 19px; }
 .pricing-site-note summary { cursor: pointer; font-size: 12px; width: fit-content; }
-.plaza-description { max-width: 85ch; margin-top: 15px; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
+.plaza-description { max-width: 85ch; margin-top: 9px; font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .plaza-description :deep(p) { margin-bottom: 9px; }
 .plaza-description :deep(a) { text-decoration: underline; text-underline-offset: 3px; }
 .pricing-anonymous, .pricing-message { font-size: 13px; line-height: 1.6; }
-.pricing-group-list, .pricing-collection { display: grid; gap: 24px; }
-.pricing-group-nav { display: flex; flex-wrap: wrap; gap: 9px 24px; padding: 0 0 15px; border-bottom: 1px solid var(--ag-rule); font-size: 13px; }
+.pricing-group-list, .pricing-collection { display: grid; gap: 12px; }
+.pricing-group-nav { display: flex; flex-wrap: wrap; gap: 7px 19px; padding: 0 0 9px; border-bottom: 1px solid var(--ag-rule); font-size: 12px; }
 .pricing-group-nav a { text-decoration: underline; text-underline-offset: 5px; }
-.pricing-collection-title { font-size: 19px; font-weight: 700; }
+.pricing-collection-title { font-size: 15px; font-weight: 700; }
+.pricing-view-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 15px; }
+.pricing-view-toolbar > span { font-size: 12px; line-height: 19px; opacity: .72; }
+.pricing-view-switch { display: inline-flex; }
+.pricing-view-switch button { border: 1px solid var(--ag-rule); padding: 5px 12px; min-height: 31px; font-size: 12px; }
+.pricing-view-switch button + button { border-left: 0; }
+.pricing-view-switch button[aria-pressed=true] { color: var(--ag-paper); background: var(--ag-ink); }
+.pricing-admin-disclosure :deep(summary) { padding: 7px 12px; font-size: 12px; line-height: 19px; }
 .pricing-empty { display: grid; justify-items: center; gap: 19px; padding: 48px 24px; text-align: center; border: 1px solid var(--ag-rule); line-height: 1.7; }
 .pricing-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 19px; padding-top: 15px; border-top: 1px solid var(--ag-rule); }
 .pricing-footer a { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 640px) {
- .pricing-workspace { gap: 15px; }
- .pricing-overview { display: block; }
- .pricing-overview > div:not(.pricing-overview-basis) { display: none; }
- .pricing-overview .pricing-overview-basis { border: 0; padding: 12px 15px; gap: 5px; }
- .pricing-overview .pricing-overview-basis > strong { font-size: 15px; line-height: 19px; }
- .pricing-page-actions { width: 100%; }
- .pricing-page-heading h1 { font-size: 24px; }
- .pricing-page-heading p { display: none; }
- .pricing-page-heading { gap: 12px; }
+ .pricing-page-actions { gap: 7px; }
+ .pricing-page-actions :is(a, button), .pricing-view-switch button { min-height: 39px; }
+ .pricing-page-heading h1 { font-size: 19px; line-height: 24px; }
+ .pricing-page-heading { gap: 9px; }
+ .pricing-view-toolbar > span { display: none; }
 }
 </style>

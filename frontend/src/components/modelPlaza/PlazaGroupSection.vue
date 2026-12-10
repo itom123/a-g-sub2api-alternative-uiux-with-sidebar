@@ -131,9 +131,10 @@ const longContextNote = computed(() => {
 
 <style scoped>
 .pricing-group { overflow: hidden; border: 1px solid var(--ag-rule); scroll-margin-top: 24px; }
-.pricing-group-header { padding: 19px 24px; border-bottom: 1px solid var(--ag-rule); }
+.pricing-group-header { padding: 12px 15px; border-bottom: 1px solid var(--ag-rule); }
 .pricing-group-header p { overflow-wrap: anywhere; }
-.pricing-group-header h2 { font-size: 24px; line-height: 31px; letter-spacing: -.02em; }
+.pricing-group-header h2 { font-size: 19px; line-height: 24px; letter-spacing: -.02em; }
+.pricing-group-header p { font-size: 12px; line-height: 19px; margin-top: 5px; }
 .pricing-group-model-count { font-size: 12px; opacity: .72; font-variant-numeric: tabular-nums; }
-@media (max-width: 640px) { .pricing-group-header { padding: 15px 19px; } .pricing-group-header h2 { font-size: 19px; line-height: 24px; } }
+@media (max-width: 900px) { .pricing-group-header { padding: 12px; } }
 </style>

@@ -68,6 +68,20 @@ function mountTable(
 }
 
 describe('PlazaModelPricingTable', () => {
+  it('resolves a zero basic-tier cache multiplier in collapsed paid and reference summaries', () => {
+    const model = tokenModel()
+    const basic = { min_tokens: 0, max_tokens: 272000, input_price: null, output_price: null, cache_write_price: null, cache_read_price: null, cache_read_multiplier: 0, per_request_price: null }
+    model.pricing!.intervals = [basic]
+    model.official_pricing!.intervals = [basic]
+    const wrapper = mountTable([model], .25)
+    expect(wrapper.get('[data-label="实付 · 缓存"] .pricing-cache-summary').text()).toContain('¥0.00')
+    expect(wrapper.get('[data-label="官方参考 · 缓存"] .pricing-cache-summary').text()).toContain('¥0.00')
+    model.pricing!.intervals = [{ ...basic, min_tokens: 272000, max_tokens: null }]
+    const higherOnly = mountTable([model], 1)
+    expect(higherOnly.get('[data-label="实付 · 缓存"] .pricing-cache-summary').text()).toContain('¥0.30')
+    wrapper.unmount()
+    higherOnly.unmount()
+  })
   it('keeps reference prices collapsed without changing the payable price', async () => {
     const wrapper = mount(PlazaModelPricingTable, {
       props: { models: [tokenModel()], rateMultiplier: 1.2 },
@@ -329,8 +343,11 @@ describe('PlazaModelPricingTable', () => {
     expect(names[2]).toContain('gpt-image-2')
   })
 
-  it('两级表头:实付区与官方区各拆输入/输出/缓存列', () => {
+  it('紧凑表头在展开参考价后以两级表头区分实付与参考列', async () => {
     const wrapper = mountTable([tokenModel()], 1)
+    expect(wrapper.findAll('thead tr')).toHaveLength(1)
+    await wrapper.get('button[aria-expanded]').trigger('click')
+    expect(wrapper.findAll('thead tr')).toHaveLength(2)
     const text = wrapper.text()
     expect(text).toContain('modelPlaza.table.paidPrice')
     expect(text).toContain('modelPlaza.table.officialPrice')
