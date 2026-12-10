@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { prepare } from './fixtures'
 
-// 积极度与充值预测 (owner, 10 December 2026): the Usage Town retired as a failed internal beta; its engagement
-// mathematics feeds per-customer forecasts. Synthetic customers only. The page states its model and backtest, ranks
-// customers by their chance of topping up within a week, gives the reasons, and opens one customer's whole reading.
+// Engagement dashboard: synthetic customers only; forecasts, filters, model details and customer insights.
 
 const cdf = (rate: number) => Array.from({ length: 30 }, (_, k) => Number((1 - (1 - rate) ** (k + 1)).toFixed(4)))
 const interval = (mean: number) => ({ mean, p10: mean * 0.6, p50: mean * 0.95, p90: mean * 1.5 })
@@ -77,37 +75,101 @@ async function openPage(page: Page, theme: 'light' | 'dark', locale: 'en' | 'zh'
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`engagement forecasts read and open a customer (${theme})`, async ({ page }, info) => {
-    await openPage(page, theme, theme === 'light' ? 'zh' : 'en')
-    await expect(page.getByTestId('header-breadcrumb')).toContainText(theme === 'light' ? '积极度与充值预测' : 'Engagement and top-up forecasts')
+ for (const locale of ['zh', 'en'] as const) {
+  test(`engagement forecasts read and open a customer (${theme}, ${locale})`, async ({ page }, info) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await openPage(page, theme, locale)
+    await expect(page.getByTestId('header-breadcrumb')).toContainText(locale === 'zh' ? '积极度' : 'Engagement')
+    await expect(page).toHaveTitle(locale === 'zh' ? /积极度/ : /Engagement/)
     await expect(page.getByTestId('engagement-model')).toContainText('engagement-propensity-2')
     await expect(page.getByTestId('engagement-p7-11')).toHaveText('79%')
+    await expect(page.getByTestId('engagement-distribution')).toBeVisible()
+    await expect(page.locator('body')).not.toContainText(/Usage Town|\u5c0f\u9547|internal beta|\u5185\u6d4b/)
+    const curve = page.getByTestId('engagement-forecast-chart')
+    await expect(curve.locator('canvas')).toHaveCount(1)
+    await page.getByTestId('engagement-horizon-7').click()
+    await expect(page.getByTestId('engagement-horizon-7')).toHaveAttribute('aria-pressed', 'true')
+    await page.getByTestId('engagement-horizon-30').click()
+    // Reliability is optional; fitting remains an explicit action, never triggered by browsing.
+    await expect(page.getByTestId('engagement-model').locator('details')).not.toHaveAttribute('open', '')
+    await page.getByTestId('engagement-model').locator('summary').click()
+    await expect(page.getByTestId('engagement-refit')).toBeVisible()
+    await page.getByTestId('engagement-model').locator('summary').click()
     // The page never scrolls sideways, at any width.
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
-    await page.screenshot({ path: info.outputPath(`engagement-${theme}.png`), fullPage: true })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.screenshot({ path: info.outputPath(`engagement-${theme}-${locale}.png`), fullPage: true })
 
     await page.getByTestId('engagement-filter-risk').click()
     await expect(page.getByText('quiet.since.november@example.test')).toBeVisible()
     await expect(page.getByText('runway.short@example.test')).toHaveCount(0)
     await page.getByTestId('engagement-filter-all').click()
 
-    await page.getByText('runway.short@example.test').first().click()
+    await page.getByRole('button', { name: /runway.short@example.test/ }).focus()
+    await page.keyboard.press('Enter')
     const dialog = page.getByTestId('engagement-detail')
     await expect(dialog).toBeVisible()
     await expect(page.getByTestId('engagement-detail-p7')).toHaveText('79%')
     await expect(dialog.locator('canvas')).toHaveCount(2)
+    await expect(dialog).not.toContainText(/Usage Town|\u5c0f\u9547/)
+    const dialogBounds = await dialog.boundingBox()
+    expect(dialogBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+    await expect(dialog.locator('.ag-engagement-detail-stats > div')).toHaveCount(4)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
     // The dialog fades in; the picture is of the settled dialog.
     await page.waitForTimeout(400)
-    await page.screenshot({ path: info.outputPath(`engagement-detail-${theme}.png`), fullPage: true })
+    await page.screenshot({ path: info.outputPath(`engagement-detail-${theme}-${locale}.png`) })
+    expect(errors).toEqual([])
   })
+ }
 }
 
-test('the Usage Town addresses lead to their successors', async ({ page }) => {
+test('legacy addresses lead to their successors', async ({ page }) => {
   await prepare(page, 'light', true, 'admin', 'en')
   await page.route('**/api/v1/admin/engagement/**', (route) => route.fulfill({ json: { code: 0, data: overview } }))
   await page.goto('/admin/town', { waitUntil: 'networkidle' })
   await expect(page).toHaveURL(/\/admin\/engagement$/)
   await page.goto('/town', { waitUntil: 'networkidle' })
   await expect(page).toHaveURL(/\/dashboard$/)
+})
+
+test('narrow layout, failed refresh, empty population and a customer without history', async ({ page }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.setViewportSize({ width: 320, height: 800 })
+  await openPage(page, 'light', 'en')
+  expect(await page.getByTestId('engagement-distribution').evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+  await page.route('**/api/v1/admin/engagement/customers/11**', (route) => route.fulfill({ json: { code: 0, data: {
+    ...detail(11), history: [], models: null, topup_history: null, peak_hours: null, weekdays: null, drivers: null,
+  } } }))
+  await page.getByRole('button', { name: /runway.short@example.test/ }).click()
+  await expect(page.getByTestId('engagement-detail')).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1')
+  await expect(page.getByTestId('engagement-detail').locator('canvas')).toHaveCount(2)
+  const body = page.locator('.modal-body')
+  expect(await body.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  // All lower sections can be reached with the dialog's own scroll, including the indicators.
+  await page.getByText('Engagement indicators', { exact: true }).scrollIntoViewIfNeeded()
+  await expect(page.getByText('Engagement indicators', { exact: true })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('engagement-narrow-detail-bottom.png') })
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('engagement-detail')).toHaveCount(0)
+
+  // Refresh failures preserve the last reading, while a successful empty reading replaces it.
+  await page.route('**/api/v1/admin/engagement/refresh**', (route) => route.fulfill({ status: 503, json: { message: 'disabled' } }))
+  await page.getByTestId('engagement-model').locator('summary').click()
+  await page.getByTestId('engagement-refit').click()
+  await expect(page.getByRole('alert')).toContainText('Forecasting is switched off')
+  await expect(page.getByTestId('engagement-p7-11')).toBeVisible()
+  await page.route('**/api/v1/admin/engagement/overview**', (route) => route.fulfill({ json: { code: 0, data: {
+    ...overview, customers: [], summary: Object.fromEntries(Object.entries(overview.summary).map(([key]) => [key, 0])),
+  } } }))
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(page.getByTestId('engagement-forecast-chart').locator('canvas')).toHaveCount(0)
+  await expect(page.getByTestId('engagement-forecast-chart')).toContainText('Forecasts appear once')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+  expect(errors).toEqual([])
 })
