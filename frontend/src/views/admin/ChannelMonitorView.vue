@@ -2,19 +2,17 @@
   <AppLayout>
     <div class="w-full min-w-0 space-y-6 pb-8">
       <header
-        class="page-header mb-0 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700 sm:p-6"
+        class="page-header mb-0 flex flex-wrap items-center justify-between gap-4"
       >
-        <h1 class="page-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-          {{ t('admin.channelMonitor.title') }}
-        </h1>
-        <p class="page-description mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-          {{
-            isV1Mode
-              ? t('channelMonitorV2.admin.descriptionV1')
-              : t('channelMonitorV2.admin.descriptionV2')
-          }}
-        </p>
-        <div class="mt-4 border-t border-gray-100 pt-4 dark:border-dark-700">
+        <div class="min-w-0">
+          <h1 class="page-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
+            {{ t('admin.channelMonitor.title') }}
+          </h1>
+          <p class="page-description mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+            {{ localT('description') }}
+          </p>
+        </div>
+        <div>
           <div
             class="tabs inline-flex w-full max-w-xl flex-wrap sm:w-auto"
             role="tablist"
@@ -28,7 +26,7 @@
               :aria-selected="adminMonitorTab === 'v2'"
               @click="adminMonitorTab = 'v2'"
             >
-              {{ t('channelMonitorV2.admin.tabV2') }}
+              {{ localT('overviewTab') }}
             </button>
             <button
               type="button"
@@ -36,15 +34,16 @@
               class="tab flex-1 sm:flex-none"
               :class="adminMonitorTab === 'legacy' ? 'tab-active' : ''"
               :aria-selected="adminMonitorTab === 'legacy'"
+              :title="isV1Mode ? t('channelMonitorV2.admin.tabV1Active') : t('channelMonitorV2.admin.tabV1History')"
               @click="adminMonitorTab = 'legacy'"
             >
-              {{ isV1Mode ? t('channelMonitorV2.admin.tabV1Active') : t('channelMonitorV2.admin.tabV1History') }}
+              {{ localT(isV1Mode ? 'legacyActive' : 'legacy') }}
             </button>
           </div>
         </div>
       </header>
 
-      <MonitorSettingsPanel v-if="adminMonitorTab === 'v2'" />
+      <AdminChannelOverview v-if="adminMonitorTab === 'v2'" />
 
       <TablePageLayout v-else>
       <template #filters>
@@ -196,10 +195,12 @@ import MonitorPrimaryModelCell from '@/components/admin/monitor/MonitorPrimaryMo
 import MonitorActionsCell from '@/components/admin/monitor/MonitorActionsCell.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
-import MonitorSettingsPanel from '@/features/channel-monitor-v2/MonitorSettingsPanel.vue'
+import AdminChannelOverview from '@/features/admin-analytics/AdminChannelOverview.vue'
+import { monitorMessages } from '@/features/admin-analytics/messages'
 import { isChannelMonitorV1Mode } from '@/utils/featureFlags'
 
-const { t } = useI18n()
+const { t } = useI18n({ useScope: 'global' })
+const { t: localT } = useI18n({ useScope: 'local', messages: monitorMessages })
 const appStore = useAppStore()
 const isV1Mode = computed(() => isChannelMonitorV1Mode())
 const adminMonitorTab = ref<'v2' | 'legacy'>(isChannelMonitorV1Mode() ? 'legacy' : 'v2')
