@@ -12,7 +12,7 @@ CADDY_SHA256 = "727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b
 CADDY_SHA512 = "a7a433a1b133efc3c8d10eb0b99d52a24b5ef5c322dc77f5282182b1c0402139ab83f3a99f0c52409df77d20123fb0b523edad8a66d8f5e49136197bf61ef0e7"
 
 
-def configs(region, cert, key):
+def configs(region, cert, key, error_log_dir=None):
     active = {"uri": "/health", "interval": 10_000_000_000,
               "timeout": (10 if region == "sg" else 3) * 1_000_000_000,
               "fails": 3 if region == "sg" else 2, "passes": 1 if region == "sg" else 2}
@@ -45,11 +45,17 @@ def configs(region, cert, key):
                "frontend-header-probe": front(16384, [":8443"], True),
                "frontend-32k-header-probe": front(32768, [":8444"], True)}
 
-    def wrap(http_servers):
-        return {"admin": {"disabled": True},
+    def wrap(http_servers, hop):
+        result = {"admin": {"disabled": True},
                 "apps": {"http": {"servers": {name: {**value, "automatic_https": {"disable": True}} for name, value in http_servers.items()}},
                          "tls": {"certificates": {"load_files": [{"certificate": str(cert), "key": str(key)}]}}}}
-    return {"edge": wrap({"edge": edge}), "frontend": wrap(servers)}
+        if error_log_dir is not None:
+            result["logging"] = {"logs": {"default": {"level": "ERROR",
+                "writer": {"output": "file", "filename": str(Path(error_log_dir) / (hop + "-errors.jsonl")), "roll": False},
+                "encoder": {"format": "filter", "wrap": {"format": "json"},
+                            "fields": {"request": {"filter": "delete"}, "resp_headers": {"filter": "delete"}}}}}}
+        return result
+    return {"edge": wrap({"edge": edge}, "edge"), "frontend": wrap(servers, "frontend")}
 
 
 def relay(port, control_path, target=("198.51.100.2", 8081)):
@@ -100,6 +106,8 @@ def relay(port, control_path, target=("198.51.100.2", 8081)):
                             stop.wait(control["pause_s"])
                             metrics = {"case": control.get("case"), "forwarded_body_bytes": sent,
                                        "requested_pause_s": control["pause_s"],
+                                       "pause_started_monotonic_s": paused_at,
+                                       "pause_ended_monotonic_s": time.monotonic(),
                                        "effective_pause_s": round(time.monotonic() - paused_at, 3),
                                        "ended_by_upstream": stop.is_set()}
                             path = Path(str(control_path) + f".{port}.json")

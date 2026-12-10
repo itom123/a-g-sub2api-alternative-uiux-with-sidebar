@@ -81,6 +81,34 @@ is unavailable, it fails the evidence check instead of passing a surrogate.
 These local fixture ACKs distinguish complete record progress from encrypted byte
 progress; they establish nothing about a customer's historical network path.
 
+H02 splits padding into fields smaller than the lowest server limit. One huge
+field would test HPACK's single-string or libnghttp2's per-value limit instead of
+the server's aggregate header limit. Every expected header rejection must return
+**431** (and negotiate h2 for the h2 cases); generic send/receive failures do not
+pass. Per-hop observations record the actual h1 status line, curl's client display
+line for h2 (HTTP/2 has no wire status line), and a normalized response-body class
+such as `go-431-literal`, `html-431` or `json-error`. The direct probe target and its
+configured ceiling establish the fixture's rejecting hop; this is not attribution
+of a historical customer screenshot.
+
+H05 keeps the client's receive side active during an upload pause. It reports
+whether response headers were received, status/body class, and client-observed
+termination relative to the pause. Edge/frontend Caddy error logs delete the
+entire request and response-header objects **before encoding**. Only normalized
+error classes, status and timing anchors enter verdicts; raw error logs stay in
+the owned temporary tree and are removed. These events can distinguish a local
+client-body read deadline from a downstream failure or an upstream HTTP error
+passed through without invoking the edge error handler. A candidate P3 matcher
+still needs its own direct test; a generic 504 never proves safe 408 wording.
+
+Stock Caddy does not expose a pending body Read's entry timestamp. That value and
+termination relative to it are explicitly **null**, with a reason. Handler start
+(error timestamp minus handler duration), client complete-record send time and
+last TCP ACK advance are separate observable anchors, never renamed Read start.
+H15 records error-owner/type evidence and time since the complete-record/ACK
+anchors. `read_idle_timeout` is a configured timer candidate inferred from the
+controlled config and socket error, not a directly observed internal timer hook.
+
 Every case includes `expected_current`, `known_defect`, observations, independent
 oracle deltas and named assertions. Known defects (unexplained parser/idle errors
 and absent correlated recovery) remain visible while their **current behavior**
@@ -114,7 +142,8 @@ On the owner's Windows workstation, run that command through the project's
 VM, desktop or workload is installed on the workstation by this harness.
 
 Only allowlisted synthetic verdict JSON is uploaded, retained **7 days**. Raw
-app/Caddy logs are discarded; runtime request files, certificates, credentials
+app logs are discarded; filtered temporary Caddy errors are normalized then removed.
+Runtime request files, certificates, credentials
 and response files are removed with the owned temporary tree. Header values,
 payloads, customer identifiers and production inventory never enter artifacts.
 Missing lanes, failed cases or changed config/case coverage fail comparison.

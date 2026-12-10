@@ -2,6 +2,9 @@ import copy
 import http.client
 import json
 import socket
+import ssl
+import subprocess
+import shutil
 import tempfile
 import threading
 import time
@@ -10,10 +13,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from compare import compare
-from client import valid_response, validate_target
+from client import BIOConnection, body_class, padding_fields, valid_response, validate_target
 from fixtures import body, provider
 from harness import verdict
 from topology import configs, relay
+from observations import error_class, error_events
 
 
 class ProviderTests(unittest.TestCase):
@@ -106,6 +110,16 @@ class OracleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_target({"host": "127.0.0.1", "server_name": "example.com"})
 
+    def test_header_list_probe_does_not_cross_single_field_caps(self):
+        fields = padding_fields(73728)
+        self.assertEqual(sum(fields), 73728)
+        self.assertLess(max(fields), 16384)
+
+    def test_client_body_fingerprints_never_copy_error_payloads(self):
+        self.assertEqual(body_class(b"431 Request Header Fields Too Large", 431), "go-431-literal")
+        self.assertEqual(body_class(b"<html>fixture</html>", 431), "html-431")
+        self.assertEqual(body_class(b'{"error":{"message":"do not copy me"}}', 400), "json-error")
+
     def test_h15_requires_acknowledged_ciphertext_progress(self):
         observed = {**self.reject, "cipher_record_complete": False, "cipher_bytes_sent": 384,
                     "cipher_record_bytes": 16406, "elapsed_s": 60,
@@ -126,6 +140,74 @@ class OracleTests(unittest.TestCase):
             frontend = config["frontend"]["apps"]["http"]["servers"]
             self.assertEqual(frontend["frontend"]["max_header_bytes"], 16384)
             self.assertEqual(frontend["frontend-32k-header-probe"]["max_header_bytes"], 32768)
+
+
+class ObservationTests(unittest.TestCase):
+    def test_deadline_owner_and_timing_do_not_invent_a_read_start(self):
+        self.assertEqual(error_class("read tcp 192.0.2.1:8443->192.0.2.2:12345: i/o timeout"),
+                         ("client-body-read-timeout", "client-body-reader", "read-deadline"))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "errors.jsonl"
+            event = {"logger": "http.log.error", "msg": "read tcp 192.0.2.1:8443->192.0.2.2:12345: i/o timeout",
+                     "ts": 1060, "duration": 60, "status": 504,
+                     "request": {"headers": {"Authorization": ["never-copy-fixture-secret"]}}}
+            path.write_text(json.dumps(event) + "\n")
+            rows = error_events(path, 0, "edge", {"client_started_unix_s": 1000, "elapsed_s": 60.1,
+                                                 "last_complete_record_sent_s": 0.1, "last_ack_advance_s": 50})
+            self.assertEqual(len(rows), 1)
+            self.assertIsNone(rows[0]["pending_read_start_s"])
+            self.assertEqual(rows[0]["event_from_last_ack_advance_s"], 10)
+            self.assertNotIn("never-copy-fixture-secret", json.dumps(rows))
+        config = configs("sg", Path("fixture.crt"), Path("fixture.key"), Path("logs"))
+        fields = config["edge"]["logging"]["logs"]["default"]["encoder"]["fields"]
+        self.assertEqual(fields["request"], {"filter": "delete"})
+        self.assertEqual(fields["resp_headers"], {"filter": "delete"})
+
+
+class TLSWaitTests(unittest.TestCase):
+    def test_upload_pause_observes_reply_and_ignores_tls_control_records(self):
+        executable = shutil.which("openssl")
+        if executable is None and shutil.which("git"):
+            candidate = Path(shutil.which("git")).resolve().parent.parent / "usr" / "bin" / "openssl.exe"
+            executable = str(candidate) if candidate.exists() else None
+        self.assertIsNotNone(executable, "fixture TLS test needs the runner prerequisite openssl")
+        with tempfile.TemporaryDirectory() as directory:
+            cert, key = Path(directory) / "fixture.crt", Path(directory) / "fixture.key"
+            subprocess.run([executable, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+                            "-out", str(cert), "-keyout", str(key), "-subj", "/CN=edge.test",
+                            "-addext", "subjectAltName=DNS:edge.test"], check=True,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(cert, key)
+            listener = socket.socket()
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            release = threading.Event()
+
+            def respond():
+                raw, _ = listener.accept()
+                with context.wrap_socket(raw, server_side=True) as connection:
+                    release.wait(3)
+                    connection.sendall(b"HTTP/1.1 504 Gateway Timeout\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+
+            thread = threading.Thread(target=respond, daemon=True)
+            thread.start()
+            raw = socket.create_connection(listener.getsockname(), timeout=3)
+            connection = BIOConnection(raw, ssl.create_default_context(cafile=str(cert)), "edge.test")
+            try:
+                self.assertFalse(connection.wait_response(0.05))
+                release.set()
+                self.assertTrue(connection.wait_response(2))
+                response = http.client.HTTPResponse(connection)
+                response.begin()
+                self.assertEqual(response.status, 504)
+                response.read()
+            finally:
+                release.set()
+                connection.close()
+                listener.close()
+                thread.join(timeout=3)
 
 
 class RelayTests(unittest.TestCase):

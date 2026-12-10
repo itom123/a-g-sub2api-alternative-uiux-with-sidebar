@@ -20,6 +20,7 @@ from pathlib import Path
 
 from fixtures import MODELS, provider
 from topology import CADDY_SHA256, CADDY_VERSION, configs, relay
+from observations import error_events
 
 HERE = Path(__file__).resolve().parent
 
@@ -223,7 +224,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                  "-out", cert, "-subj", "/CN=edge.test", "-addext", "subjectAltName=DNS:edge.test,DNS:frontend.test"])
         key.chmod(0o600)
         self.ca = str(cert)
-        for name, config in configs(self.args.region, cert, key).items():
+        for name, config in configs(self.args.region, cert, key, self.work).items():
             path = self.private_json(name + ".json", config)
             # Normalize ephemeral cert paths before hashing; real hashes also retained.
             normalized = json.dumps(config, sort_keys=True).replace(str(self.work), "$FIXTURE_DIR")
@@ -260,24 +261,40 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                 "tls": tls, "server_name": "edge.test" if hop == "edge" else "frontend.test", "ca": self.ca,
                 "key": self.keys[platform], "size": 808100, **options}
         before = self.settle()
+        error_offsets = {name: (self.work / (name + "-errors.jsonl")).stat().st_size
+                         if (self.work / (name + "-errors.jsonl")).exists() else 0 for name in ("edge", "frontend")}
         spec_file = self.private_json("client-spec.json", spec)
         try:
             observed = json.loads(self.run(namespace, [sys.executable, HERE / "client.py", spec_file], timeout=205))
         except (StageError, ValueError, subprocess.TimeoutExpired) as exc:
             observed = {"status": 0, "transport_error": type(exc).__name__}
         after = self.settle(before, 1 if expected == "success" else None)
+        observed["handler_errors"] = [event for name in ("edge", "frontend")
+            for event in error_events(self.work / (name + "-errors.jsonl"), error_offsets[name], name, observed)]
+        observed["rejection_target_hop"] = hop if expected == "reject" else None
+        observed["rejection_target_basis"] = "direct fixture target with configured boundary" if case_id.startswith("H02-") and expected == "reject" else None
         delta = {k: after[k] - before[k] for k in ("executions", "usage_events", "completed", "cancelled", "usage_rows", "input_tokens", "output_tokens")}
         delta["billed_usd"] = round(before["balance"] - after["balance"], 10)
         checks = verdict(expected, observed, delta, http2=options.get("http2", False), ciphertext=options.get("ciphertext", False))
         if case_id.startswith("H02-") and expected == "reject":
-            checks["header_limit_rejection"] = observed["status"] == 431 or (
-                options.get("http2", False) and observed.get("transport_error") in ("curl_16", "curl_92")
-                and observed.get("tcp_established", False) and (not tls or observed.get("tls_established", False)))
+            checks["header_limit_rejection"] = observed["status"] == 431
+            if options.get("http2", False):
+                checks["h2_header_rejection_protocol"] = observed.get("http_version") == "2"
         if relay_pause is not None:
             events = [json.loads(path.read_text()) for path in self.work.glob("relay-control.json.*.json")]
             events = [event for event in events if event.get("case") == case_id]
             observed["longhaul_pauses"] = events
+            if events and observed.get("client_started_monotonic_s") is not None:
+                elapsed_to_pause = events[0]["pause_started_monotonic_s"] - observed["client_started_monotonic_s"]
+                observed["pause_started_s"] = round(elapsed_to_pause, 6)
+                observed["termination_from_pause_s"] = round(observed.get("elapsed_s", 0) - elapsed_to_pause, 6)
             checks["pause_applied_at_body_offset"] = bool(events) and all(event["forwarded_body_bytes"] == 16384 and event["requested_pause_s"] == relay_pause for event in events)
+        if case_id.startswith(("H05-", "H15-")):
+            observed["client_termination_from_edge_read_start_s"] = None
+            observed["edge_read_start_unavailable_reason"] = "stock Caddy exposes handler duration, not pending body Read entry"
+            edge_errors = [event["error_message_class"] for event in observed["handler_errors"] if event["hop"] == "edge"]
+            observed["edge_error_message_classes"] = edge_errors
+            observed["edge_handle_error_observed"] = bool(edge_errors)
         row = {"case": case_id, "hop": hop, "expected_current": expected,
                "known_defect": known_defect, "observed": observed, "oracle_delta": delta,
                "checks": checks, "verdict": "pass" if all(checks.values()) else "fail"}
