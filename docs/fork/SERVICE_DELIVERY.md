@@ -32,6 +32,30 @@ Codex manifest and offer Codex automatic import; this does not infer a generic p
 Other composite clients and unknown group protocols use manual setup. Model discovery confirms catalog access, not live capacity,
 tool-calling compatibility of every administrator alias or a successful inference.
 
+### Claude Code compaction window (10 December 2026)
+
+Claude Code imports include a Base64 JSON `config` with
+`env.CLAUDE_CODE_AUTO_COMPACT_WINDOW = "1000000"`. Current native 1M models can
+otherwise auto-compact near 400K even when the selected model has a 1M window.
+The model ID (including an explicit `[1m]` selector), optional roles, endpoint,
+key and usage query retain their existing values and policy checks. CC Switch
+preserves embedded environment variables and overlays the standard URL fields.
+
+This selects when to compact; Claude Code clamps it to the model's recognized
+context window. It does not set `CLAUDE_CODE_MAX_CONTEXT_TOKENS`, invent capacity
+for custom aliases or bypass upstream context limits. A smaller model or role
+keeps its smaller window. Desktop, Codex, Gemini and Grok imports are unaffected.
+
+Existing provider configurations need reimporting and activation in CC Switch,
+then a fresh Claude Code process. Check `/autocompact` in a current Claude Code
+version; an existing session can instead use `/autocompact 1M`. A live customer
+session beyond 400K is a separate acceptance check, not implied by the export.
+
+Sources: [Claude Code context and compaction](https://code.claude.com/docs/en/model-config#compaction-near-400k-on-a-1m-model),
+[CC Switch embedded environment contract](https://github.com/farion1231/cc-switch/blob/main/docs/guides/deeplink-site-integration-guide-en.md#claude-code-embedded-environment-variables).
+Regression coverage decodes exported configurations, preserves `[1m]`/roles,
+checks the real dialog handoff, and excludes other client destinations.
+
 ### Claude Desktop is a separate destination
 
 `app=claude` is Claude Code. `app=claude-desktop` is an independent Desktop third-party

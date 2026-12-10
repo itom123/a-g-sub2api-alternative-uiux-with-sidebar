@@ -159,6 +159,13 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
   ]
   if (config.apiFormat) entries.push(['apiFormat', config.apiFormat])
   if (config.apiFormat === 'anthropic') for (const [role, model] of roles) entries.push([`${role}Model`, model!])
+  if (config.app === 'claude') {
+    // A 1M model can still default to auto-compaction near 400K. CC Switch keeps
+    // embedded env fields; model/endpoint/key continue to come from the URL.
+    // This is a compaction preference, clamped by Claude Code to each model's
+    // actual window. Do not inflate capacity with MAX_CONTEXT_TOKENS.
+    entries.push(['config', base64Utf8(JSON.stringify({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '1000000' } }))])
+  }
   if (config.app === 'codex') {
     const codexConfig = `model_provider = "sub2api"
 model = ${JSON.stringify(config.model)}
