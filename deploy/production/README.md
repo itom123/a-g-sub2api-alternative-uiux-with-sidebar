@@ -42,12 +42,15 @@ New activations start only during **05:30 inclusive to 06:30 exclusive
 Asia/Shanghai**, fixed UTC+08:00 (21:30–22:30 UTC on the preceding day). The
 host's timezone and London's daylight-saving changes have no effect.
 
-The poller first preserves its existing PAUSED, unchanged-SHA, ancestry, baseline
-and green-check gates. Outside the window it writes `state: deferred`, reason
+The poller first preserves its existing PAUSED, unchanged-SHA and candidate
+backoff semantics. Outside the window it writes `state: deferred`, reason
 `outside-activation-window`, a structured `activation_gate` and the next opening
 timestamp; it returns exit 0 without staging/preparing a new attempt. This is a
-normal waiting state, not a deployment failure. At the next scheduled poll in
-the window, it rechecks the candidate and every existing gate.
+normal waiting state, not a deployment failure. A waiting candidate needs only
+the main-SHA lookup; green checks, ancestry and binary/frontend hashing are
+deferred until the window or a valid override. At the next eligible scheduled
+poll, it rechecks the newest candidate and every existing gate. No deferred
+status claims that unchecked CI or baseline passed.
 
 It checks the clock again after preparation and the final GitHub gate, immediately
 before durable activation intent. If preparation crosses the end, the frozen

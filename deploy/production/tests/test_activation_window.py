@@ -127,14 +127,61 @@ class ActivationBoundaryTests(unittest.TestCase):
             'expires_at': expires if expires is not None else self.now+300})
 
     def test_outside_window_defers_before_staging_without_backoff_or_alert_error(self):
-        with mock.patch.object(poller, 'verify_baseline', return_value={}), \
+        with mock.patch.object(poller, 'verify_baseline') as baseline, \
                 mock.patch.object(self.worker, 'stage') as stage:
             result = self.worker.once()
         stage.assert_not_called()
+        baseline.assert_not_called()
+        self.assertEqual(self.api.calls, ['main'])
         self.assertEqual(result['state'], 'deferred')
         self.assertNotIn('error', result)
         self.assertEqual(poller.read_json(self.worker.operation_path)['retry_after'], 0)
         self.assertEqual(poller.read_json(self.state/'status.json')['state'], 'deferred')
+
+    def test_deferred_then_next_window_runs_all_gates_and_reaches_stage(self):
+        self.assertEqual(self.worker.once()['state'], 'deferred')
+        self.now = stamp('2026-12-11T05:30:00+08:00')
+        self.api.calls.clear()
+        with mock.patch.object(poller, 'verify_baseline', return_value={}) as baseline, \
+                mock.patch.object(self.api, 'is_descendant', return_value=True) as descendant, \
+                mock.patch.object(self.worker, 'stage', side_effect=poller.Failure('TEST-stop-at-stage')) as stage:
+            with self.assertRaisesRegex(poller.Failure, '^TEST-stop-at-stage$'):
+                self.worker.once()
+        stage.assert_called_once_with(NEW)
+        baseline.assert_called_once()
+        descendant.assert_called_once_with(OLD, NEW)
+        self.assertIn(('gate', NEW), self.api.calls)
+
+    def test_pausing_a_deferred_candidate_avoids_all_network_requests(self):
+        self.assertEqual(self.worker.once()['state'], 'deferred')
+        (self.state/'PAUSED').touch(); self.api.calls.clear()
+        self.assertEqual(self.worker.once()['state'], 'paused')
+        self.assertEqual(self.api.calls, [])
+
+    def test_main_advancing_while_deferred_gates_only_latest_descendant(self):
+        self.assertEqual(self.worker.once()['state'], 'deferred')
+        latest = '3'*40; self.api.main = latest
+        result = self.worker.once()
+        self.assertEqual(result['commit'], latest)
+        self.now = stamp('2026-12-11T05:30:00+08:00'); self.api.calls.clear()
+        with mock.patch.object(poller, 'verify_baseline', return_value={}), \
+                mock.patch.object(self.api, 'is_descendant', return_value=True) as descendant, \
+                mock.patch.object(self.worker, 'stage', side_effect=poller.Failure('TEST-stop-at-stage')) as stage:
+            with self.assertRaisesRegex(poller.Failure, '^TEST-stop-at-stage$'):
+                self.worker.once()
+        descendant.assert_called_once_with(OLD, latest)
+        stage.assert_called_once_with(latest)
+        self.assertIn(('gate', latest), self.api.calls)
+        self.assertNotIn(('gate', NEW), self.api.calls)
+
+    def test_override_for_previous_main_does_not_authorize_advanced_main(self):
+        self.override(); self.api.main = '3'*40
+        with mock.patch.object(self.worker, 'stage') as stage:
+            result = self.worker.once()
+        stage.assert_not_called()
+        self.assertEqual(result['state'], 'deferred')
+        self.assertEqual(result['activation_gate']['override']['state'], 'different-candidate')
+        self.assertEqual(self.api.calls, ['main'])
 
     def test_main_returns_zero_for_deferred_state(self):
         config = self.app/'config.json'; poller.save(config, {})

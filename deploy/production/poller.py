@@ -590,6 +590,12 @@ class Poller:
                 return self.settled_status('up-to-date', commit=sha)
             if operation.get('sha') == sha and operation.get('retry_after', 0) > self.clock():
                 return self.status('candidate-blocked', commit=sha, reason=operation.get('reason', operation.get('phase')))
+            # Waiting candidates need only the normal main-SHA lookup. Hashing
+            # the installed binary/frontend on every deferred poll is wasteful;
+            # the full safety gate still runs before any preparation/activation.
+            decision = self.activation_permission(sha)
+            if not decision['allowed']:
+                return self.defer_activation(sha, decision)
             self.operation(sha=sha, phase='checking', started_at=self.clock(), activation_gate=None)
             try:
                 self.gate_current(sha)
