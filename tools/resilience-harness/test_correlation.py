@@ -8,8 +8,8 @@ from unittest.mock import MagicMock, patch
 from harness import correlation_checks, persistence_checks, origin_identity_checks
 from observations import origin_completion, OriginCompletions, edge_access_events
 from topology import configs
-from client import raw_request
-from edge_error_case import tcp_header, delivery, characterize, TCPHeaders
+from client import raw_request, BIOConnection
+from edge_error_case import tcp_header, delivery, characterize, TCPHeaders, reconcile_flows
 
 
 class CorrelationTests(unittest.TestCase):
@@ -130,6 +130,28 @@ class CorrelationTests(unittest.TestCase):
         for change in ({"status": 0}, {"native_error_valid": False}, {"edge_response_header_count": 2}, {"transport_error": "ConnectionResetError"}):
             self.assertFalse(delivery({**value, **change}, log))
         self.assertFalse(delivery(value, []))
+        self.assertFalse(delivery({**value, "http_version": "2", "h2_stream_ended": False}, log))
+
+    def test_capture_is_reconciled_after_late_decoded_packets_arrive(self):
+        capture = TCPHeaders()
+        attempt = {"client_port": 60382, "client_started_unix_s": 100.0, "client_completed_unix_s": 100.1}
+        self.assertEqual(capture.for_flow(60382, 100), [])
+        capture.stdout(io.BytesIO(
+            b"100.010000 IP 192.0.2.2.60382 > 192.0.2.1.9443: Flags [S], seq 1, win 100, length 0\n"
+            b"100.200000 IP 192.0.2.1.9443 > 192.0.2.2.60382: Flags [R.], seq 10, ack 2, win 0, length 0\n"))
+        reconcile_flows(capture, [attempt])
+        self.assertEqual(capture.decoded_lines, 2)
+        self.assertEqual(capture.unparsed_lines, 0)
+        self.assertEqual(len(attempt["tcp_headers"]), 2)
+        self.assertEqual(attempt["first_rst_sender"], "edge")
+        self.assertTrue(attempt["client_syn_observed"])
+
+    def test_diagnostic_reader_does_not_close_socket_before_peer_close_observation(self):
+        connection = MagicMock()
+        connection.keep_socket_after_reader_close = True
+        view = BIOConnection.makefile(connection)
+        view.close()
+        connection.close.assert_not_called()
 
     def test_empty_control_and_error_phase_do_not_change_original_post(self):
         spec = {"host": "127.0.0.1", "port": 9443, "tls": False, "key": "synthetic",

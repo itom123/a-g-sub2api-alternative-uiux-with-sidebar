@@ -21,7 +21,7 @@ class HeaderProbeTests(unittest.TestCase):
             self.assertLess(max(len(value) for _, value in fields), 16384)
             self.assertLess(len(Encoder().encode(fields)), 16384)
 
-    def serve(self, goaway=False):
+    def serve(self, goaway=False, early_error=False, reset_error=False):
         listener = socket.socket()
         listener.bind(("127.0.0.1", 0))
         listener.listen()
@@ -66,6 +66,17 @@ class HeaderProbeTests(unittest.TestCase):
                         for event in events:
                             if isinstance(event, RequestReceived):
                                 total = sum(len(name) + len(value) + 32 for name, value in event.headers)
+                                if early_error:
+                                    self.assertEqual(dict(event.headers)[":path"], "/_fixture/edge-error")
+                                    payload = b'{"type":"error","error":{"type":"api_error","message":"synthetic"}}'
+                                    session.send_headers(event.stream_id, [(":status", "502"), ("content-length", str(len(payload))),
+                                        ("x-ag-edge-id", "330e8400-e29b-11d4-a716-446655440000")])
+                                    if reset_error:
+                                        session.reset_stream(event.stream_id, error_code=2)
+                                    else:
+                                        session.send_data(event.stream_id, payload, end_stream=True)
+                                    finished = True
+                                    break
                             elif isinstance(event, DataReceived):
                                 session.acknowledge_received_data(event.flow_controlled_length, event.stream_id)
                             elif isinstance(event, StreamEnded):
@@ -81,6 +92,11 @@ class HeaderProbeTests(unittest.TestCase):
                         if pending:
                             sock.sendall(pending)
                         if finished:
+                            if early_error:
+                                # Keep the connection readable until the client
+                                # has consumed END_STREAM, then drain its close.
+                                while sock.recv(65536):
+                                    pass
                             break
             except Exception as exc:
                 errors.append(type(exc).__name__)
@@ -118,6 +134,34 @@ class HeaderProbeTests(unittest.TestCase):
         self.assertEqual(result["status"], 0)
         self.assertEqual(result["h2_rejection_frame"], "GOAWAY")
         self.assertEqual(result["h2_error_code"], 1)
+
+    def test_h2_early_error_delivers_native_body_across_upload_sizes(self):
+        for size in (0, 4096, 65536, 524288):
+            address, thread, errors = self.serve(early_error=True)
+            result = h2_request({"host": address[0], "port": address[1], "tls": False,
+                "server_name": "edge.test", "key": "synthetic", "protocol": "messages",
+                "size": size, "empty_body": size == 0, "early_error_probe": True,
+                "path": "/_fixture/edge-error"})
+            thread.join(timeout=4)
+            self.assertEqual(errors, [])
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(result["status"], 502, result)
+            self.assertEqual(result["http_version"], "2")
+            self.assertIsNone(result["transport_error"], result)
+            self.assertTrue(result["native_error_valid"])
+            self.assertTrue(result["h2_stream_ended"])
+            self.assertEqual(result["edge_response_header_count"], 1)
+            self.assertLessEqual(result["sent_body_bytes"], size)
+
+    def test_h2_reset_before_end_stream_cannot_claim_delivery(self):
+        address, thread, errors = self.serve(early_error=True, reset_error=True)
+        result = h2_request({"host": address[0], "port": address[1], "tls": False,
+            "server_name": "edge.test", "key": "synthetic", "protocol": "messages", "size": 4096,
+            "early_error_probe": True, "path": "/_fixture/edge-error"})
+        thread.join(timeout=4)
+        self.assertEqual(errors, [])
+        self.assertEqual(result["transport_error"], "StreamReset")
+        self.assertFalse(result["h2_stream_ended"])
 
 
 if __name__ == "__main__":

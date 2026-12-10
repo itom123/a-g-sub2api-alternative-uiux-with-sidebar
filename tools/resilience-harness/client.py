@@ -81,6 +81,18 @@ def valid_response(payload, protocol, stream):
         return False
 
 
+class _BIOReaderView(io.RawIOBase):
+    """A file view can finish without closing the diagnostic socket itself."""
+    def __init__(self, connection):
+        self.connection = connection
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        return self.connection.readinto(buffer)
+
+
 class BIOConnection(io.RawIOBase):
     def __init__(self, sock, context, hostname):
         self.sock = sock
@@ -162,6 +174,8 @@ class BIOConnection(io.RawIOBase):
         return True
 
     def makefile(self, *_):
+        if getattr(self, "keep_socket_after_reader_close", False):
+            return io.BufferedReader(_BIOReaderView(self))
         return io.BufferedReader(self)
 
     def close(self):
@@ -287,10 +301,15 @@ def raw_request(spec):
                     result["client_closed"] = True
                     return result
         phase = "response-headers-read"
+        if spec.get("early_error_probe") and isinstance(conn, BIOConnection):
+            conn.keep_socket_after_reader_close = True
         response = http.client.HTTPResponse(conn)
         response.begin()
         result["status"] = response.status
         result["response_headers_received"] = True
+        if spec.get("early_error_probe"):
+            result["response_connection"] = response.getheader("Connection")
+            result["response_will_close"] = response.will_close
         if spec.get("correlation_probe"):
             result["correlation_headers"] = {"request_id": response.getheader("X-Request-ID"), "client_request_id": response.getheader("X-Client-Request-ID"), "ag_edge_id": response.getheader("X-AG-Edge-Id")}
         result["status_line"] = f"HTTP/{response.version // 10}.{response.version % 10} {response.status} {response.reason}"
@@ -317,6 +336,18 @@ def raw_request(spec):
         else:
             received = response.read(2 * 1024 * 1024)
         result["response_bytes"] = len(received)
+        if spec.get("early_error_probe"):
+            result["response_body_complete"] = True
+            if spec.get("keep_alive"):
+                # An idle read observes the server's own connection decision;
+                # it does not ask the client to close or send a second request.
+                sock.settimeout(1)
+                try:
+                    result["post_response_peer_closed"] = not bool(conn.read(1))
+                except socket.timeout:
+                    result["post_response_peer_closed"] = False
+                except OSError as exc:
+                    result["post_response_error"] = type(exc).__name__
         result["response_sha256"] = hashlib.sha256(received).hexdigest()
         result["body_class"] = body_class(received, response.status, spec.get("stream", False))
         if spec.get("correlation_probe"):
