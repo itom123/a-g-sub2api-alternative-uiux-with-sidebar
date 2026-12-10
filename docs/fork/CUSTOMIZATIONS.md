@@ -911,6 +911,21 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   `utils/__tests__/iconOnlyButtons.spec.ts`, `components/admin/dashboard/__tests__/{userTrend,quickActions}.spec.ts`,
   `views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts` (health bar, gauges, ladders, system rows).
 
+## 27. Bounded upload measurement sink
+
+- Fork-owned `tools/upload-sink/` is a standalone stdlib service, separate from
+  inference and inactive until explicitly deployed. `deploy/upload-sink/` contains
+  placeholder-only examples, with no production hosts, origins or credentials.
+- Tokens bind an audience, target edge and opaque subject; probe keys bind one
+  independently revocable vantage. Browser CORS uses exact configured origins.
+  Secrets stay in private runtime credential files.
+- Two reserved upload pools, rolling-hour subject/token quotas, size and pacing
+  limits, idle and absolute deadlines, bounded connection/state counts. Body
+  bytes are discarded in a fixed buffer and never logged or written to disk.
+- Guard tests: `tools/upload-sink/sink_test.go` and `config_test.go`; CI in
+  `.github/workflows/upload-sink.yml` runs race tests, vet and cross-builds.
+  `tools/fork-guard.sh` preserves the source, privacy boundary and CI hook.
+
 ## Production is built from `main` only
 
 Deployment storage retention is fork-owned in `deploy/production/retention.py`.

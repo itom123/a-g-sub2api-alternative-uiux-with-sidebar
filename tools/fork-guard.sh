@@ -39,6 +39,15 @@ PY
 
 echo "== Static invariants"
 
+# 27. Bounded upload measurement sink; separate from inference and opt-in only.
+require_text tools/upload-sink/sink.go 'StateCapacity' 'upload sink retains bounded admission state'
+require_text tools/upload-sink/sink.go 'idleEnd' 'upload sink retains progress-based idle deadlines'
+require_text tools/upload-sink/token.go 'transport-probe/v1' 'upload sink tokens retain domain separation'
+require_text tools/upload-sink/sink_test.go 'TestPayloadNotReturnedLoggedOrStored' 'upload sink retains its payload privacy regression'
+require_text tools/upload-sink/sink_test.go 'TestAdmissionCapsAndReservedPools' 'upload sink retains separate browser/probe admission caps'
+require_text .github/workflows/upload-sink.yml 'go test -race' 'upload sink race tests remain in CI'
+require_text deploy/upload-sink/upload-sink.service.example 'MemoryMax=64M' 'upload sink retains its example resource cap'
+
 declare -A MIGRATIONS=(
 	["262_group_subscription_sharing.sql"]="efd61ba212d548803dfbffd0d7b5b64afc438e02ef3857da4bbe1e862db03617"
 	["263_balance_overflow_user_and_any_source.sql"]="f39edab9326cad0f92b9f96e615fe236f6e5d4caaa04cd07ca138402a206bbd5"
