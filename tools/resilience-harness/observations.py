@@ -1,6 +1,78 @@
 """Allowlisted observations from privacy-filtered synthetic Caddy error events."""
 import json
 import re
+import threading
+import uuid
+from collections import deque
+
+
+def canonical_uuid(value):
+    if not isinstance(value, str) or len(value) != 36:
+        return None
+    try:
+        return value if str(uuid.UUID(value)) == value else None
+    except ValueError:
+        return None
+
+
+def origin_completion(line):
+    """Discard every raw field except three validated synthetic correlation IDs."""
+    try:
+        event = json.loads(line)
+    except (ValueError, UnicodeError):
+        return None
+    if not isinstance(event, dict) or event.get("component") != "http.access" or event.get("msg") != "http request completed":
+        return None
+    request_id, client_id = (canonical_uuid(event.get(key)) for key in ("request_id", "client_request_id"))
+    edge_value = event.get("edge_id", "")
+    edge_id = canonical_uuid(edge_value) if edge_value != "" else ""
+    if not request_id or not client_id or edge_id is None:
+        return None
+    return {"request_id": request_id, "client_request_id": client_id, "edge_id": edge_id}
+
+
+class OriginCompletions:
+    """Bounded in-memory metadata only; raw app stdout is never written to disk."""
+    def __init__(self):
+        self.rows = deque(maxlen=4096)
+        self.lock = threading.Lock()
+
+    def drain(self, stream):
+        with stream:
+            while line := stream.readline(65537):
+                if len(line) > 65536:
+                    while line and not line.endswith(b"\n"):
+                        line = stream.readline(65537)
+                    continue
+                row = origin_completion(line)
+                if row is not None:
+                    with self.lock:
+                        self.rows.append(row)
+
+    def for_request(self, request_id):
+        with self.lock:
+            return [dict(row) for row in self.rows if row["request_id"] == request_id]
+
+
+def edge_access_events(path, offset=0):
+    """Read the fixture's privacy-filtered access log without exporting raw events."""
+    if not path.exists():
+        return []
+    rows = []
+    with path.open("rb") as stream:
+        stream.seek(offset)
+        for line in stream:
+            try:
+                event = json.loads(line)
+            except (ValueError, UnicodeError):
+                continue
+            if not isinstance(event, dict) or event.get("logger") != "http.log.access.correlation":
+                continue
+            edge_id = canonical_uuid(event.get("edge_id"))
+            status = event.get("status")
+            if edge_id and isinstance(status, int):
+                rows.append({"edge_id": edge_id, "status": status})
+    return rows
 
 
 def error_class(message):

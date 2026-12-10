@@ -1,12 +1,18 @@
 import unittest
+import io
+import json
+import tempfile
+from pathlib import Path
 
-from harness import correlation_checks, persistence_checks
+from harness import correlation_checks, persistence_checks, origin_identity_checks
+from observations import origin_completion, OriginCompletions, edge_access_events
 from topology import configs
 
 
 class CorrelationTests(unittest.TestCase):
     def observation(self, edge):
-        return {"native_error_valid": True, "correlation_headers": {"request_id": "origin-fixture", "ag_edge_id": edge}}
+        return {"native_error_valid": True, "edge_response_header_count": int(bool(edge)),
+                "correlation_headers": {"request_id": "origin-fixture", "ag_edge_id": edge}}
 
     def test_public_overwrite_is_independent_of_origin_body_echo(self):
         forged = "110e8400-e29b-11d4-a716-446655440000"
@@ -14,6 +20,9 @@ class CorrelationTests(unittest.TestCase):
         self.assertTrue(all(correlation_checks(self.observation(minted), "minted", True).values()))
         self.assertFalse(all(correlation_checks(self.observation(forged), "minted", True).values()))
         self.assertFalse(all(correlation_checks(self.observation("client-text"), "minted", True).values()))
+        self.assertFalse(all(correlation_checks(self.observation(minted + ", " + minted), "minted", True).values()))
+        duplicate = {**self.observation(minted), "edge_response_header_count": 2}
+        self.assertFalse(all(correlation_checks(duplicate, "minted", True).values()))
 
     def test_untrusted_peer_may_not_echo_a_forged_id(self):
         self.assertTrue(all(correlation_checks(self.observation(""), "", True).values()))
@@ -33,7 +42,62 @@ class CorrelationTests(unittest.TestCase):
         probe = servers["edge-id-fixture"]["routes"][0]["handle"]
         self.assertNotEqual(original[0]["handler"], "headers")
         self.assertEqual(probe[0]["request"]["set"]["X-AG-Edge-Id"], ["{http.request.uuid}"])
-        self.assertEqual(probe[1:], original)
+        self.assertTrue(probe[0]["response"]["deferred"])
+        self.assertEqual(probe[0]["response"]["set"]["X-AG-Edge-Id"], ["{http.request.uuid}"])
+        self.assertEqual(probe[2:], original)
+        self.assertEqual(probe[1]["routes"][1]["match"], [{"path": ["/_fixture/edge-error"]}])
+        self.assertNotIn("errors", servers["edge"])
+        error_handlers = servers["edge-id-fixture"]["errors"]["routes"][0]["handle"]
+        self.assertEqual(error_handlers[0]["response"]["set"]["X-AG-Edge-Id"], ["{http.request.uuid}"])
+        self.assertEqual(error_handlers[1]["status_code"], "{http.error.status_code}")
+        logged = configs("sg", "/fixture.crt", "/fixture.key", "/fixture-logs")["edge"]
+        encoder = logged["logging"]["logs"]["correlation-access"]["encoder"]
+        for field in ("request", "resp_headers", "headers", "user_id"):
+            self.assertEqual(encoder["fields"][field], {"filter": "delete"})
+
+    def test_edge_error_uses_edge_header_without_inventing_origin_ids(self):
+        minted = "a3abca47-3e05-4ec5-8bbf-21b563b6f2af"
+        observed = {**self.observation(minted), "status": 502,
+                    "correlation_headers": {"ag_edge_id": minted}}
+        self.assertTrue(all(correlation_checks(observed, "minted", True, edge_generated=True).values()))
+        self.assertFalse(all(correlation_checks({**observed, "status": 200}, "minted", True, edge_generated=True).values()))
+        invented = {**observed, "correlation_headers": {"ag_edge_id": minted, "request_id": "invented"}}
+        self.assertFalse(all(correlation_checks(invented, "minted", True, edge_generated=True).values()))
+
+    def test_origin_log_reader_retains_only_valid_correlation_metadata(self):
+        row = {"request_id": "110e8400-e29b-11d4-a716-446655440000",
+               "client_request_id": "220e8400-e29b-11d4-a716-446655440000",
+               "edge_id": "330e8400-e29b-11d4-a716-446655440000"}
+        raw = {**row, "component": "http.access", "msg": "http request completed",
+               "headers": {"Authorization": "never-retained"}, "body": "never-retained", "path": "/private"}
+        self.assertEqual(origin_completion(json.dumps(raw)), row)
+        self.assertEqual(origin_completion(json.dumps({key: value for key, value in raw.items() if key != "edge_id"})), {**row, "edge_id": ""})
+        for changed in ({"component": "other"}, {"msg": "other"}, {"edge_id": "secret-not-a-uuid"}, {"request_id": None}):
+            self.assertIsNone(origin_completion(json.dumps({**raw, **changed})))
+        self.assertIsNone(origin_completion(b"not-json"))
+        collector = OriginCompletions()
+        collector.drain(io.BytesIO(b"x" * 70000 + b"\n" + json.dumps(raw).encode() + b"\n"))
+        self.assertEqual(collector.for_request(row["request_id"]), [row])
+        self.assertNotIn("never-retained", json.dumps(list(collector.rows)))
+
+    def test_origin_identity_requires_one_matching_origin_client_and_edge(self):
+        headers = {"request_id": "origin", "client_request_id": "client"}
+        row = {**headers, "edge_id": "edge"}
+        self.assertTrue(all(origin_identity_checks(headers, [row], "edge").values()))
+        for rows in ([], [row, row], [{**row, "edge_id": "other"}], [{**row, "request_id": "other"}], [{**row, "client_request_id": "other"}]):
+            self.assertFalse(all(origin_identity_checks(headers, rows, "edge").values()))
+
+    def test_edge_log_observation_exports_only_uuid_and_status(self):
+        edge = "330e8400-e29b-11d4-a716-446655440000"
+        raw = {"logger": "http.log.access.correlation", "edge_id": edge, "status": 502,
+               "request": {"headers": {"Authorization": "never-retained"}}}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "edge.jsonl"
+            path.write_text(json.dumps(raw) + "\n", encoding="utf-8")
+            self.assertEqual(edge_access_events(path), [{"edge_id": edge, "status": 502}])
+            self.assertEqual(edge_access_events(path, path.stat().st_size), [])
+            path.write_text(json.dumps({**raw, "edge_id": "secret-not-a-uuid"}) + "\n", encoding="utf-8")
+            self.assertEqual(edge_access_events(path), [])
 
     def test_persistence_requires_matching_edge_origin_ids_and_actual_error_row(self):
         headers = {"request_id": "origin-fixture", "client_request_id": "client-fixture"}

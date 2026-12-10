@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import urllib.error
 import urllib.request
 import uuid
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from fixtures import MODELS, provider
 from topology import CADDY_SHA256, CADDY_VERSION, configs, relay, relay_cancel_file, relay_pause_records
-from observations import error_events
+from observations import error_events, edge_access_events, OriginCompletions
 
 HERE = Path(__file__).resolve().parent
 
@@ -79,11 +80,16 @@ def verdict(expected, observed, delta, *, http2=False, ciphertext=False):
     return checks
 
 
-def correlation_checks(observed, expected_edge, implemented, success=False):
+def correlation_checks(observed, expected_edge, implemented, success=False, edge_generated=False):
     headers = observed.get("correlation_headers", {})
     header_edge = headers.get("ag_edge_id") or ""
     checks = {"native_success_preserved" if success else "native_error_grammar_preserved": observed.get("protocol_valid", False) if success else observed.get("native_error_valid", False),
-              "origin_request_header_present": bool(headers.get("request_id"))}
+              "single_edge_response_header": observed.get("edge_response_header_count") == (1 if expected_edge == "minted" or implemented and expected_edge else 0)}
+    if edge_generated:
+        checks["edge_generated_error_status"] = observed.get("status") == 502
+        checks["no_invented_origin_ids"] = not headers.get("request_id") and not headers.get("client_request_id")
+    else:
+        checks["origin_request_header_present"] = bool(headers.get("request_id"))
     if expected_edge == "minted":
         try:
             checks["public_edge_overwrites_forged_id"] = str(uuid.UUID(header_edge)) == header_edge and header_edge != "110e8400-e29b-11d4-a716-446655440000"
@@ -102,6 +108,13 @@ def persistence_checks(state, headers, expected_edge):
                 row.get("edge_id") == expected_edge and row.get("request_id") == headers.get("request_id")
                 and row.get("client_request_id") == headers.get("client_request_id") and row.get("has_error_row")
                 for row in rows) if expected_edge else not rows}
+
+
+def origin_identity_checks(headers, rows, expected_edge):
+    return {"origin_request_metadata_join": len(rows) == 1 and all(
+        row.get("request_id") == headers.get("request_id")
+        and row.get("client_request_id") == headers.get("client_request_id")
+        and row.get("edge_id") == expected_edge for row in rows)}
 
 
 class Harness:
@@ -123,6 +136,8 @@ class Harness:
         self.keys = {p: "sk-" + secrets.token_hex(24) for p in ("openai", "anthropic")}
         self.relay_control = self.private_json("relay-control.json", {})
         self.normal_caddy_processes = []
+        self.origin_completions = OriginCompletions()
+        self.origin_log_readers = []
 
     def private_json(self, name, value):
         path = self.work / name
@@ -188,7 +203,11 @@ class Harness:
         (self.work / "app").mkdir(exist_ok=True)
         if binary is not None:
             env["AG_RESTART_FIXTURE_LEDGER"] = str(self.work / "restart-get-ledger.jsonl")
-        process = self.spawn("origin", [binary or self.args.app], env=env, cwd=Path(self.args.source) / "backend")
+        process = self.spawn("origin", [binary or self.args.app], env=env, cwd=Path(self.args.source) / "backend",
+                             stdout=subprocess.PIPE)
+        reader = threading.Thread(target=self.origin_completions.drain, args=(process.stdout,), daemon=True)
+        reader.start()
+        self.origin_log_readers.append(reader)
         self.app_process = process
         for _ in range(120):
             if process.poll() is not None:
@@ -240,7 +259,9 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                   "jwt": {"secret": self.jwt_secret}, "server": {"host": "0.0.0.0", "port": 8080, "mode": "release",
                     "max_header_bytes": 65536, "h2c": {"enabled": True}, "trusted_proxies": ["203.0.113.1/32"]},
                   "pricing": {"remote_url": "http://127.0.0.1:9090/pricing", "hash_url": "http://127.0.0.1:9090/hash",
-                              "data_dir": str(pricing), "fallback_file": str(price_file)}, "ops": {"enabled": True}}
+                              "data_dir": str(pricing), "fallback_file": str(price_file)}, "ops": {"enabled": True},
+                  "log": {"level": "info", "format": "json", "output": {"to_stdout": True, "to_file": False},
+                          "sampling": {"enabled": False}}}
         config_path = self.work / "app" / "config.yaml"
         config_path.write_text(json.dumps(config))
         config_path.chmod(0o600)
@@ -318,6 +339,8 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         before = self.settle()
         error_offsets = {name: (self.work / (name + "-errors.jsonl")).stat().st_size
                          if (self.work / (name + "-errors.jsonl")).exists() else 0 for name in ("edge", "frontend")}
+        edge_access_path = self.work / "edge-correlation.jsonl"
+        edge_access_offset = edge_access_path.stat().st_size if edge_access_path.exists() else 0
         spec_file = self.private_json("client-spec.json", spec)
         try:
             observed = json.loads(self.run(namespace, [sys.executable, HERE / "client.py", spec_file], timeout=205) if namespace else command([sys.executable, HERE / "client.py", spec_file], timeout=205))
@@ -342,7 +365,29 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         checks = verdict(expected, observed, delta, http2=options.get("http2", False), ciphertext=options.get("ciphertext", False))
         if options.get("correlation_probe"):
             implemented = self.args.lane == "candidate" or (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists()
-            checks.update(correlation_checks(observed, options["correlation_edge"], implemented, expected == "success"))
+            checks.update(correlation_checks(observed, options["correlation_edge"], implemented,
+                                             expected == "success", options.get("edge_generated_error", False)))
+            headers = observed.get("correlation_headers", {})
+            if not options.get("edge_generated_error"):
+                rows = []
+                for _ in range(20):
+                    rows = self.origin_completions.for_request(headers.get("request_id"))
+                    if rows:
+                        break
+                    time.sleep(0.05)
+                observed["origin_completion_metadata"] = rows
+                expected_edge = headers.get("ag_edge_id", "") if options["correlation_edge"] == "minted" else options["correlation_edge"]
+                checks.update(origin_identity_checks(headers, rows, expected_edge if implemented else ""))
+            if hop == "edge-id":
+                rows = []
+                for _ in range(20):
+                    rows = edge_access_events(edge_access_path, edge_access_offset)
+                    if rows:
+                        break
+                    time.sleep(0.05)
+                observed["edge_access_metadata"] = rows
+                checks["edge_logged_identity_matches_response"] = len(rows) == 1 and all(
+                    row["edge_id"] == headers.get("ag_edge_id") and row["status"] == observed.get("status") for row in rows)
             if options.get("verify_persistence"):
                 headers = observed.get("correlation_headers", {})
                 edge = headers.get("ag_edge_id", "") if options["correlation_edge"] == "minted" else options["correlation_edge"]
@@ -425,6 +470,9 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                       protocol="messages", stream=stream, correlation_probe=True, correlation_edge="minted",
                       edge_id_values=[fixture_id], baseline_case="H01-messages-" + ("sse" if stream else "json"),
                       audit_forbidden_ids=[fixture_id, untrusted_id] if stream else None)
+        self.case("H14-edge-generated-error", "reject", hop="edge-id", size=4096,
+                  protocol="messages", path="/_fixture/edge-error", correlation_probe=True,
+                  correlation_edge="minted", edge_id_values=[fixture_id, fixture_id], edge_generated_error=True)
         if any(row["verdict"] == "fail" for row in self.results):
             raise StageError("correlation_assertion_failed")
         # Padding sizes straddle each nominal ceiling and Go h1's read allowance.
@@ -486,6 +534,8 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait(timeout=3)
+        for reader in self.origin_log_readers:
+            reader.join(timeout=1)
         for name in reversed(self.namespaces):
             subprocess.run(["ip", "netns", "delete", self.ns(name)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for link in self.host_links:

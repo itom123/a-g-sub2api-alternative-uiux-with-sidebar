@@ -119,8 +119,32 @@ def configs(region, cert, key, error_log_dir=None):
     correlation_edge["listen"] = [":9443"]
     correlation_edge["routes"][0]["handle"].insert(0, {"handler": "headers",
         "request": {"set": {"X-AG-Edge-Id": ["{http.request.uuid}"]}},
-        "response": {"set": {"X-AG-Edge-Id": ["{http.request.uuid}"]}}})
-    return {"edge": wrap({"edge": edge, "edge-id-fixture": correlation_edge}, "edge"), "frontend": wrap(servers, "frontend")}
+        # The origin echoes this field too. Apply Set after upstream headers
+        # are copied; an eager Set would be appended to by reverse_proxy.
+        "response": {"deferred": True, "set": {"X-AG-Edge-Id": ["{http.request.uuid}"]}}})
+    correlation_edge["routes"][0]["handle"].insert(1, {"handler": "subroute", "routes": [
+        {"handle": [{"handler": "log_append", "key": "edge_id", "value": "{http.request.uuid}"}]},
+        {"match": [{"path": ["/_fixture/edge-error"]}], "handle": [
+            {"handler": "error", "status_code": 502, "error": "synthetic edge-generated error"}]}]})
+    # Deferred headers from the failed chain do not run in handle_errors.
+    # The edge owns the single response value on this separate path as well.
+    correlation_edge["errors"] = {"routes": [{"handle": [
+        {"handler": "headers", "response": {"set": {"X-AG-Edge-Id": ["{http.request.uuid}"]}}},
+        {"handler": "static_response", "status_code": "{http.error.status_code}",
+         "headers": {"Content-Type": ["application/json"]},
+         "body": json.dumps({"type": "error", "error": {
+             "type": "api_error", "message": "synthetic edge-generated error"}})}]}]}
+    if error_log_dir is not None:
+        correlation_edge["logs"] = {"default_logger_name": "correlation"}
+    edge_config = wrap({"edge": edge, "edge-id-fixture": correlation_edge}, "edge")
+    if error_log_dir is not None:
+        edge_config["logging"]["logs"]["correlation-access"] = {
+            "level": "INFO", "include": ["http.log.access.correlation"],
+            "writer": {"output": "file", "filename": str(Path(error_log_dir) / "edge-correlation.jsonl"), "roll": False},
+            "encoder": {"format": "filter", "wrap": {"format": "json"},
+                        "fields": {"request": {"filter": "delete"}, "resp_headers": {"filter": "delete"},
+                                   "headers": {"filter": "delete"}, "user_id": {"filter": "delete"}}}}
+    return {"edge": edge_config, "frontend": wrap(servers, "frontend")}
 
 
 def relay(port, control_path, target=("198.51.100.2", 8081)):

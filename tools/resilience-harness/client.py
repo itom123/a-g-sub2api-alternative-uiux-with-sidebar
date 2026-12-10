@@ -312,6 +312,8 @@ def raw_request(spec):
         result["response_sha256"] = hashlib.sha256(received).hexdigest()
         result["body_class"] = body_class(received, response.status, spec.get("stream", False))
         if spec.get("correlation_probe"):
+            result["edge_response_header_count"] = sum(
+                name.lower() == "x-ag-edge-id" for name, _ in response.getheaders())
             try:
                 decoded = json.loads(received)
                 error = decoded.get("error", {})

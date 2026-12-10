@@ -73,7 +73,7 @@ writing; the long-haul receiver stops forwarding body bytes. A configured
 long-haul pause can end early when the frontend terminates the request; the
 effective duration and that termination are reported. There is no blackhole,
 loss/reordering, reconnect, crash or ledger/replay coverage claim in this first
-Phase 1 subset. Other profiles and H04/H06/H08–H14 are outside this subset.
+Phase 1 subset. Other profiles and H04/H06/H08–H13 are outside this subset.
 Ledger/replay work is on hold; the helper/resumable-upload track is cancelled.
 
 Long-haul pauses publish a start record before waiting and an end record per
@@ -192,7 +192,7 @@ passes. An expected-current label never disables execution/billing assertions.
 Later PRs must revise a specific expectation with lead review. Exact-60-second
 race results may differ between lanes; both must still reconcile with the oracle.
 
-H14 adds nine error cases and two success cases (86 total). A separate named edge listener
+H14 adds ten error cases and two success cases (87 total). A separate named edge listener
 overwrites forged/multiple IDs with Caddy's per-request UUID, leaving the baseline
 edge listener unchanged. Native chat, Responses, Messages and Gemini errors are
 triggered after real authentication, before provider execution. The Messages and
@@ -213,6 +213,23 @@ async persistence barrier before the forbidden-value audit. JSON and SSE success
 compare received byte length/SHA256 with H01 Messages fixtures, including SSE
 event/data framing, while checking the minted response header. Payloads stay out
 of the report. The fixture explicitly enables ops monitoring for this test.
+The edge owns the final response header: a deferred Set replaces any origin echo
+after reverse_proxy copies upstream headers. Caddy's separate error route sets
+the value again because deferred operations from a failed chain do not run there.
+An explicit synthetic edge-error route exercises that handle_errors path without
+origin/provider execution or invented origin IDs. All four response paths (JSON,
+SSE, upstream error status and edge-generated error) require exactly one canonical
+UUID value; duplicate fields and comma-joined values fail. This error route exists
+only on the named fixture listener and is not a production P3 wording template.
+The one value must match the edge's independently logged per-request UUID and,
+on upstream paths, the trusted origin's request-completion metadata. The harness
+drains app stdout directly through a bounded UUID-only filter in memory; it never
+writes raw app logs. Only `edge_id`, `request_id` and `client_request_id` survive.
+The disposable app config selects JSON INFO output without log sampling. No
+production log field is added. Successful requests have no ops error row; native
+errors additionally join the existing correlation event to the real ops error row.
+The named edge access logger deletes the entire request and response-header
+objects before writing its temporary log. Only its UUID and status enter verdicts.
 
 The fake provider implements controllable rejection status, pre-response delay,
 per-event delay and mid-SSE disconnect via a namespace-loopback control endpoint.
