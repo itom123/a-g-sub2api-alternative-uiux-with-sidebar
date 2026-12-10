@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { prepare } from './fixtures'
+import { audit } from './audit'
 const quote={billing_mode:'token',input_price:.000002,output_price:.000008,cache_write_price:.0000025,cache_write_1h_price:null,cache_write_12h_price:.000005,cache_read_price:.0000001,intervals:[]}
 const group={id:9,name:'通用',platform:'openai',description:'模型报价',subscription_type:'standard',rate_multiplier:.5,is_exclusive:false,status:'active',peak_rate_enabled:false,peak_start:'',peak_end:'',peak_rate_multiplier:1,image_rate_independent:false,image_rate_multiplier:1,video_rate_independent:false,video_rate_multiplier:1,long_context_pricing_enabled:true}
 const baseModels=[{name:'gpt-working',platform:'openai',pricing:quote,official_pricing:quote},{name:'claude-working',platform:'anthropic',pricing:quote,official_pricing:quote}]
@@ -101,6 +102,7 @@ for(const theme of ['light','dark'] as const)for(const locale of ['zh','en'] as 
   expect(await board.locator('.availability-filter').getAttribute('open')).toBeNull()
   const first=await board.locator('.availability-row').first().boundingBox();expect(first!.y).toBeLessThan(520)
   await noOverflow(page);await page.screenshot({path:info.outputPath(`status-${theme}-${locale}-${width}.png`),fullPage:true})
+  await audit(page, info, `status-audit-${theme}-${locale}-${width}`)
   await board.locator('input[type=search]').fill('gpt-working');await expect(board.locator('.availability-row')).toHaveCount(1);await board.locator('input[type=search]').fill('')
   await board.locator('.availability-filter summary').click();await board.locator('select').selectOption('9');await expect.poll(()=>mock.monitorCalls.some(u=>u.searchParams.get('group_id')==='9')).toBe(true)
   await expect(board.locator('[data-state=available]')).toHaveCount(1)
@@ -112,6 +114,8 @@ for(const theme of ['light','dark'] as const)for(const width of [390,1440]){
  test(`pricing control and maintenance ${theme} ${width}`,async({page},info)=>{
   await page.setViewportSize({width,height:1000});await prepare(page,theme,true,'admin','zh');const mock=await fixtures(page)
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
+  await page.goto('/admin/channels/pricing');await expect(page.getByTestId('standard-pricing-catalog')).toBeVisible()
+  await audit(page,info,`standard-pricing-audit-${theme}-${width}`)
   await page.goto('/model-plaza?embedded=1');await expect(page.locator('.plaza-pricing-table')).toBeVisible();await noOverflow(page)
   await page.screenshot({path:info.outputPath(`pricing-${theme}-${width}.png`),fullPage:true})
   const providerNav=page.getByRole('navigation',{name:'按供应商浏览'});await providerNav.getByRole('button',{name:'Anthropic',exact:true}).click();await expect(page.locator('.plaza-pricing-table')).toContainText('claude-working');await expect(page.locator('.plaza-pricing-table')).not.toContainText('gpt-working');await providerNav.getByRole('button',{name:'全部供应商'}).click()

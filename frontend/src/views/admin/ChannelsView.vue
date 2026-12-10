@@ -10,7 +10,7 @@
         <button type="button" :aria-pressed="pricingView === 'custom'" data-testid="catalog-mode-custom" @click="pricingView = 'custom'">{{ t('admin.channels.catalog.customMode') }}</button>
       </div>
     </div>
-    <PricingVisibilityPanel />
+    <PricingVisibilityPanel class="channel-pricing-visibility" />
     <StandardPricingCatalog v-if="pricingView === 'standard'" />
     <p v-if="pricingView === 'custom'" class="channel-pricing-custom-hint">{{ t('admin.channels.catalog.customHint') }}</p>
     <TablePageLayout v-show="pricingView === 'custom'" class="channel-pricing-custom">
@@ -1840,6 +1840,7 @@ onUnmounted(() => {
 .channel-pricing-modes button[aria-pressed='true']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
 .channel-pricing-modes button:focus-visible { outline: 2px solid var(--ag-zone-connect); outline-offset: 2px; }
 .channel-pricing-custom { min-width: 0; }
+.channel-pricing-visibility { margin-bottom: 19px; }
 .channel-pricing-custom-hint { font-size: 13px; line-height: 1.7; margin: 0 0 16px; }
 @media (max-width: 640px) { .channel-pricing-modes { width: 100%; } .channel-pricing-modes button { flex: 1; } }
 .channel-dialog-body {

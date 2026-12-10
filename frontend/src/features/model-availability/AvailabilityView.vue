@@ -84,7 +84,7 @@ function formatTime(value: string) {
 .availability-page { display: grid; gap: 19px; padding-bottom: 31px; }
 .availability-heading { display: flex; align-items: start; justify-content: space-between; gap: 15px; }
 .availability-heading h1 { font-size: 24px; line-height: 31px; font-weight: 700; margin: 0; }
-.availability-heading p { font-size: 12px; line-height: 19px; margin-top: 7px; opacity: .72; }
+.availability-heading p { font-size: 12px; line-height: 19px; margin-top: 7px; }
 .availability-heading button { flex-shrink: 0; }
 .availability-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border: 1px solid var(--ag-rule); }
 .availability-summary button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; padding: 15px 19px; text-align: left; min-width: 0; }

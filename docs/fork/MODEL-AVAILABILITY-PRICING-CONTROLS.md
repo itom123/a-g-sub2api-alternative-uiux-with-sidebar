@@ -94,6 +94,10 @@ permission boundaries, no-write browsing, explicit draft apply/save, zero/null a
 units, freshness/unknown health, auth reset/cancellation, visible phone model rows,
 provider filters and overflow in both themes.
 Feature tests supplement existing fork-guard checks.
+The focused status/pricing browser cases also run the unchanged shared text,
+glyph-contrast and single-rule audits. The status subtitle inherits the shell's
+secondary text colour without an extra opacity layer, and the provider settings
+frame is separated from the standard catalog by 19px to avoid doubled rules.
 Browser cases: e2e/model-availability-pricing.spec.ts; isolated local runner:
 playwright.availability.config.ts (port 4192, synthetic data).
 
