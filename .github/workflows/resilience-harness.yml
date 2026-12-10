@@ -86,7 +86,7 @@ jobs:
       - name: Runner prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq iproute2 openssl curl postgresql-client zstd
+          sudo apt-get install -y -qq iproute2 openssl curl postgresql-client zstd tcpdump
           python3 -m pip install --disable-pip-version-check --require-hashes \
             --target "$RUNNER_TEMP/resilience-python" -r harness/tools/resilience-harness/requirements.txt
           PYTHONPATH="$RUNNER_TEMP/resilience-python" python3 -m unittest discover -s harness/tools/resilience-harness -p 'test_*.py' -v

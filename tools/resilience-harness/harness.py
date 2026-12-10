@@ -138,6 +138,7 @@ class Harness:
         self.normal_caddy_processes = []
         self.origin_completions = OriginCompletions()
         self.origin_log_readers = []
+        self.edge_error_characterization = None
 
     def private_json(self, name, value):
         path = self.work / name
@@ -363,6 +364,9 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         delta = {k: after[k] - before[k] for k in ("executions", "usage_events", "completed", "cancelled", "usage_rows", "input_tokens", "output_tokens")}
         delta["billed_usd"] = round(before["balance"] - after["balance"], 10)
         checks = verdict(expected, observed, delta, http2=options.get("http2", False), ciphertext=options.get("ciphertext", False))
+        if case_id == "H14-edge-generated-error" and self.edge_error_characterization is not None:
+            observed["early_response_characterization"] = self.edge_error_characterization
+            checks.update({"diagnostic_" + key: value for key, value in self.edge_error_characterization["checks"].items()})
         if options.get("correlation_probe"):
             implemented = self.args.lane == "candidate" or (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists()
             checks.update(correlation_checks(observed, options["correlation_edge"], implemented,
@@ -470,6 +474,11 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                       protocol="messages", stream=stream, correlation_probe=True, correlation_edge="minted",
                       edge_id_values=[fixture_id], baseline_case="H01-messages-" + ("sse" if stream else "json"),
                       audit_forbidden_ids=[fixture_id, untrusted_id] if stream else None)
+        self.case("H14-edge-generated-error-empty", "reject", hop="edge-id", size=0, empty_body=True,
+                  protocol="messages", path="/_fixture/edge-error", correlation_probe=True,
+                  correlation_edge="minted", edge_id_values=[fixture_id, fixture_id], edge_generated_error=True)
+        from edge_error_case import characterize
+        self.edge_error_characterization = characterize(self)
         self.case("H14-edge-generated-error", "reject", hop="edge-id", size=4096,
                   protocol="messages", path="/_fixture/edge-error", correlation_probe=True,
                   correlation_edge="minted", edge_id_values=[fixture_id, fixture_id], edge_generated_error=True)

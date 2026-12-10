@@ -3,10 +3,13 @@ import io
 import json
 import tempfile
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 from harness import correlation_checks, persistence_checks, origin_identity_checks
 from observations import origin_completion, OriginCompletions, edge_access_events
 from topology import configs
+from client import raw_request
+from edge_error_case import tcp_header, delivery, characterize, TCPHeaders
 
 
 class CorrelationTests(unittest.TestCase):
@@ -98,6 +101,53 @@ class CorrelationTests(unittest.TestCase):
             self.assertEqual(edge_access_events(path, path.stat().st_size), [])
             path.write_text(json.dumps({**raw, "edge_id": "secret-not-a-uuid"}) + "\n", encoding="utf-8")
             self.assertEqual(edge_access_events(path), [])
+
+    def test_tcp_observation_attributes_endpoint_without_exporting_raw_text(self):
+        line = "1796922626.970001 IP 192.0.2.1.9443 > 192.0.2.2.60382: Flags [R.], seq 120:130, ack 900, win 0, length 10"
+        row = tcp_header(line)
+        self.assertEqual(row["sender"], "edge")
+        self.assertEqual(row["flags"], "R.")
+        self.assertEqual(row["seq_end"], 130)
+        self.assertEqual(row["ack"], 900)
+        self.assertEqual(row["tcp_payload_bytes"], 10)
+        self.assertIsNone(tcp_header(line.replace("192.0.2.1", "8.8.8.8")))
+        self.assertIsNone(tcp_header("Authorization: never-retained"))
+        capture = TCPHeaders()
+        capture.stderr(io.BytesIO(b"tcpdump: listening on fixture\n25 packets captured\n0 packets dropped by kernel\n"))
+        self.assertTrue(capture.ready.is_set())
+        self.assertEqual(capture.kernel_drops, 0)
+        self.assertEqual(capture.packets_captured, 25)
+        with patch("edge_error_case.sys.platform", "win32"):
+            with self.assertRaisesRegex(ValueError, "ephemeral_hosted_runner"):
+                characterize(None)
+
+    def test_diagnostic_delivery_requires_body_single_value_and_matching_log(self):
+        edge = "330e8400-e29b-11d4-a716-446655440000"
+        value = {"status": 502, "native_error_valid": True, "edge_response_header_count": 1,
+                 "correlation_headers": {"ag_edge_id": edge}}
+        log = [{"edge_id": edge, "status": 502}]
+        self.assertTrue(delivery(value, log))
+        for change in ({"status": 0}, {"native_error_valid": False}, {"edge_response_header_count": 2}, {"transport_error": "ConnectionResetError"}):
+            self.assertFalse(delivery({**value, **change}, log))
+        self.assertFalse(delivery(value, []))
+
+    def test_empty_control_and_error_phase_do_not_change_original_post(self):
+        spec = {"host": "127.0.0.1", "port": 9443, "tls": False, "key": "synthetic",
+                "protocol": "messages", "size": 0, "empty_body": True, "path": "/_fixture/edge-error"}
+        fake = MagicMock()
+        with patch("client.socket.create_connection", return_value=fake), patch("client.http.client.HTTPResponse", side_effect=ConnectionResetError):
+            observed = raw_request(spec)
+        header = fake.sendall.call_args_list[0].args[0]
+        self.assertTrue(header.startswith(b"POST /_fixture/edge-error HTTP/1.1\r\n"))
+        self.assertIn(b"Content-Length: 0\r\n", header)
+        self.assertIn(b"Connection: close\r\n", header)
+        self.assertEqual(observed["encoded_bytes"], 0)
+        self.assertEqual(observed["transport_error_phase"], "response-headers-read")
+        fake = MagicMock()
+        with patch("client.socket.create_connection", return_value=fake), patch("client.http.client.HTTPResponse", side_effect=ConnectionResetError):
+            original = raw_request({**spec, "size": 4096, "empty_body": False})
+        self.assertIn(b"Content-Length: 4096\r\n", fake.sendall.call_args_list[0].args[0])
+        self.assertEqual(original["sent_body_bytes"], 4096)
 
     def test_persistence_requires_matching_edge_origin_ids_and_actual_error_row(self):
         headers = {"request_id": "origin-fixture", "client_request_id": "client-fixture"}

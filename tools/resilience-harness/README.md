@@ -192,7 +192,7 @@ passes. An expected-current label never disables execution/billing assertions.
 Later PRs must revise a specific expectation with lead review. Exact-60-second
 race results may differ between lanes; both must still reconcile with the oracle.
 
-H14 adds ten error cases and two success cases (87 total). A separate named edge listener
+H14 adds eleven error cases and two success cases (88 total). A separate named edge listener
 overwrites forged/multiple IDs with Caddy's per-request UUID, leaving the baseline
 edge listener unchanged. Native chat, Responses, Messages and Gemini errors are
 triggered after real authentication, before provider execution. The Messages and
@@ -230,6 +230,20 @@ production log field is added. Successful requests have no ops error row; native
 errors additionally join the existing correlation event to the real ops error row.
 The named edge access logger deletes the entire request and response-header
 objects before writing its temporary log. Only its UUID and status enter verdicts.
+The original 4 KiB edge-error POST remains a strict delivery gate. Main/JP in
+run 48601033703 logged a 502 but the client saw a reset without headers; that is
+a real delivery finding, not an acceptable header-only result. A separate empty
+POST is an additional control. Before the original case, hosted-only diagnostics
+make 40 independent POST attempts: 0/4 KiB/64 KiB/512 KiB, five each, with the
+original Connection: close and a keep-alive control. Every outcome is retained.
+Lost 502 bodies or IDs fail the gate; no best-of retry or exception is allowed.
+Namespace-only tcpdump prints decoded TCP headers without -A/-X/-w. A bounded
+reader retains only documentation-endpoint direction, ports, flags, sequence/ACK
+numbers, lengths and times. No packet file, ciphertext, header value or payload
+is exported. Capture completeness, kernel drops, runtime Caddy Go version,
+client error phase and zero execution/usage/charge checks remain explicit.
+Attribution and any edge remedy require review; this diagnostic change does not
+alter the Caddy configuration or establish a reset's cause on its own.
 
 The fake provider implements controllable rejection status, pre-response delay,
 per-event delay and mid-SSE disconnect via a namespace-loopback control endpoint.

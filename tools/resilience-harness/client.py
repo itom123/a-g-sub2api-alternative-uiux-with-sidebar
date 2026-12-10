@@ -191,6 +191,8 @@ def raw_request(spec):
         value = json.loads(payload)
         value.pop("model")
         payload = json.dumps(value, separators=(",", ":")).encode()
+    if spec.get("empty_body"):
+        payload = b""
     encoding = spec.get("encoding")
     if encoding == "gzip":
         payload = gzip.compress(payload, mtime=0)
@@ -201,13 +203,15 @@ def raw_request(spec):
     result["client_local_port"] = sock.getsockname()[1]
     sock.settimeout(spec.get("socket_timeout_s", 190))
     conn = sock
+    phase = "tls-handshake" if spec.get("tls", True) else "request-headers-send"
     try:
         if spec.get("tls", True):
             ctx = ssl.create_default_context(cafile=spec["ca"])
             ctx.set_alpn_protocols(["http/1.1"])
             conn = BIOConnection(sock, ctx, spec.get("server_name", "edge.test"))
         headers = {"Host": spec.get("server_name", "edge.test"), "Content-Type": "application/json",
-                   "Authorization": "Bearer " + spec["key"], "Anthropic-Version": "2023-06-01", "Connection": "close"}
+                   "Authorization": "Bearer " + spec["key"], "Anthropic-Version": "2023-06-01",
+                   "Connection": "keep-alive" if spec.get("keep_alive") else "close"}
         if spec.get("header_size"):
             for index, size in enumerate(padding_fields(spec["header_size"])):
                 headers[f"X-Fixture-Pad-{index}"] = "a" * size
@@ -225,7 +229,9 @@ def raw_request(spec):
             correlation_headers += b"X-Forwarded-For: 127.0.0.1\r\nX-Real-IP: 127.0.0.1\r\n"
         wire_header = f"POST {path} HTTP/1.1\r\n".encode() + b"".join(f"{k}: {v}\r\n".encode() for k, v in headers.items()) + correlation_headers + b"\r\n"
         result["request_header_bytes"] = len(wire_header)
+        phase = "request-headers-send"
         conn.sendall(wire_header)
+        phase = "request-body-send"
         if spec.get("ciphertext"):
             if not isinstance(conn, BIOConnection):
                 raise ValueError("ciphertext case requires TLS")
@@ -280,6 +286,7 @@ def raw_request(spec):
                 if "close_at" in spec:
                     result["client_closed"] = True
                     return result
+        phase = "response-headers-read"
         response = http.client.HTTPResponse(conn)
         response.begin()
         result["status"] = response.status
@@ -288,6 +295,7 @@ def raw_request(spec):
             result["correlation_headers"] = {"request_id": response.getheader("X-Request-ID"), "client_request_id": response.getheader("X-Client-Request-ID"), "ag_edge_id": response.getheader("X-AG-Edge-Id")}
         result["status_line"] = f"HTTP/{response.version // 10}.{response.version % 10} {response.status} {response.reason}"
         result["ttfb_s"] = round(time.monotonic() - started, 3)
+        phase = "response-body-read"
         if spec.get("stream") and spec.get("progress_file"):
             chunks, count = [], 0
             reported = False
@@ -337,6 +345,7 @@ def raw_request(spec):
     except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
         # Exception text can contain response data: publish only the class.
         result["transport_error"] = type(exc).__name__
+        result["transport_error_phase"] = phase
     finally:
         conn.close()
         result["elapsed_s"] = round(time.monotonic() - started, 3)
