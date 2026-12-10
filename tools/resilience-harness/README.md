@@ -213,6 +213,25 @@ async persistence barrier before the forbidden-value audit. JSON and SSE success
 compare received byte length/SHA256 with H01 Messages fixtures, including SSE
 event/data framing, while checking the minted response header. Payloads stay out
 of the report. The fixture explicitly enables ops monitoring for this test.
+Three alternate-host cases extend the whole-run count to 91. A separate terminal
+`*.alternate.test` public route strips X-AG-Edge-Id at its gateway reverse_proxy;
+it neither mints nor sets a response ID. Native error uses one canonical forged
+UUID, JSON success sends separate mixed-case lines plus a comma-list at once,
+and SSE sends a lowercase comma-list. Every case requires no response ID, one
+joined origin completion with empty edge_id, a forbidden-ID persistence audit,
+and the same candidate lane's successful trusted-peer positive control. Native
+error additionally requires its actual error row; JSON/SSE bytes and framing
+match H01. Main without T2 is explicitly marked as lacking that origin control.
+
+A CI-only frontend tripwire on this alternate host returns a fixed synthetic 418
+if any nonempty edge header arrives. Within each of the three cases, a bodyless
+direct-frontend request using the same header encoding must hit that tripwire
+before the actual public-route request runs. Thus broken partial deletion cannot
+pass merely because the origin rejects multiple values and reports an empty ID.
+Missing or ambiguous origin completion fails; a missing best-effort system-log
+event is never the absence oracle. The fixture adds no production log field and
+exports no header values or payload. No new whole-case or P3 waiver is added.
+
 The edge owns the final response header: a deferred Set replaces any origin echo
 after reverse_proxy copies upstream headers. Caddy's separate error route sets
 the value again because deferred operations from a failed chain do not run there.

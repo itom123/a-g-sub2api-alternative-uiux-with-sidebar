@@ -95,7 +95,14 @@ def configs(region, cert, key, error_log_dir=None):
         obj = {"listen": listeners, "max_header_bytes": limit,
                "read_idle_timeout": 60_000_000_000, "write_idle_timeout": 60_000_000_000,
                "protocols": ["h1", "h2", "h2c"],
-               "routes": [{"handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "203.0.113.2:8080"}]}]}]}
+               "routes": [
+                   # CI-only negative oracle: any residual nonempty header on
+                   # the alternate host is rejected before the real app. This
+                   # prevents origin multi-value rejection hiding a bad strip.
+                   {"match": [{"host": ["*.alternate.test"], "header": {"X-AG-Edge-Id": ["*"]}}],
+                    "terminal": True, "handle": [{"handler": "static_response", "status_code": 418,
+                        "body": "synthetic strip tripwire"}]},
+                   {"handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "203.0.113.2:8080"}]}]}]}
         if tls:
             obj["tls_connection_policies"] = [{}]
         return obj
@@ -134,6 +141,11 @@ def configs(region, cert, key, error_log_dir=None):
          "headers": {"Content-Type": ["application/json"]},
          "body": json.dumps({"type": "error", "error": {
              "type": "api_error", "message": "synthetic edge-generated error"}})}]}]}
+    alternate = copy.deepcopy(proxy)
+    alternate["upstreams"] = [{"dial": "127.0.0.1:18080"}]
+    alternate["headers"] = {"request": {"delete": ["X-AG-Edge-Id"]}}
+    correlation_edge["routes"].insert(0, {"match": [{"host": ["*.alternate.test"]}],
+        "terminal": True, "handle": [alternate]})
     if error_log_dir is not None:
         correlation_edge["logs"] = {"default_logger_name": "correlation"}
     edge_config = wrap({"edge": edge, "edge-id-fixture": correlation_edge}, "edge")

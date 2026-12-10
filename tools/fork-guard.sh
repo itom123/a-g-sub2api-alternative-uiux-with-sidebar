@@ -400,6 +400,7 @@ require_text backend/internal/service/ops_error_correlation.go 'ops.error.correl
 require_text tools/resilience-harness/acceptance.py 'P3_OWNER = "P3-DELIVERY"' "the pre-existing edge delivery defect keeps its named owner"
 require_text tools/resilience-harness/test_correlation.py 'test_known_defect_never_waives_capture_origin_provider_or_unknown_failures' "known edge defects cannot waive origin, capture or billing safety"
 require_text .github/workflows/resilience-harness.yml 'default: p3' "manual resilience acceptance defaults to strict P3 delivery"
+require_text tools/resilience-harness/test_correlation.py 'test_strip_cannot_pass_without_tripwire_and_live_origin_positive_control' "alternate ingress cannot hide partial stripping behind origin rejection"
 
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo

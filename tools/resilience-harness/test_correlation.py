@@ -3,13 +3,14 @@ import io
 import json
 import tempfile
 import copy
+import hashlib
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from harness import correlation_checks, persistence_checks, origin_identity_checks
+from harness import correlation_checks, persistence_checks, origin_identity_checks, alternate_strip_checks
 from observations import origin_completion, OriginCompletions, edge_access_events
 from topology import configs
-from client import raw_request, BIOConnection
+from client import raw_request, BIOConnection, correlation_request_headers
 from edge_error_case import tcp_header, delivery, characterize, TCPHeaders, reconcile_flows
 from acceptance import P3_CASE, P3_OWNER, classify, case_acceptable, known_defect_eligible
 from compare import compare, summary_markdown
@@ -45,7 +46,7 @@ class CorrelationTests(unittest.TestCase):
     def test_minting_is_confined_to_named_fixture_listener(self):
         servers = configs("sg", "/fixture.crt", "/fixture.key")["edge"]["apps"]["http"]["servers"]
         original = servers["edge"]["routes"][0]["handle"]
-        probe = servers["edge-id-fixture"]["routes"][0]["handle"]
+        probe = servers["edge-id-fixture"]["routes"][1]["handle"]
         self.assertNotEqual(original[0]["handler"], "headers")
         self.assertEqual(probe[0]["request"]["set"]["X-AG-Edge-Id"], ["{http.request.uuid}"])
         self.assertTrue(probe[0]["response"]["deferred"])
@@ -60,6 +61,50 @@ class CorrelationTests(unittest.TestCase):
         encoder = logged["logging"]["logs"]["correlation-access"]["encoder"]
         for field in ("request", "resp_headers", "headers", "user_id"):
             self.assertEqual(encoder["fields"][field], {"filter": "delete"})
+
+    def test_alternate_route_strips_before_minting_and_has_no_response_or_log_id(self):
+        for region in ("sg", "jp"):
+            config = configs(region, "/fixture.crt", "/fixture.key")
+            server = config["edge"]["apps"]["http"]["servers"]["edge-id-fixture"]
+            route = server["routes"][0]
+            self.assertEqual(route["match"], [{"host": ["*.alternate.test"]}])
+            self.assertTrue(route["terminal"])
+            self.assertEqual(len(route["handle"]), 1)
+            proxy = route["handle"][0]
+            self.assertEqual(proxy["handler"], "reverse_proxy")
+            self.assertEqual(proxy["headers"], {"request": {"delete": ["X-AG-Edge-Id"]}})
+            self.assertEqual(proxy["upstreams"], [{"dial": "127.0.0.1:18080"}])
+            for frontend in config["frontend"]["apps"]["http"]["servers"].values():
+                tripwire = frontend["routes"][0]
+                self.assertEqual(tripwire["match"], [{"host": ["*.alternate.test"], "header": {"X-AG-Edge-Id": ["*"]}}])
+                self.assertTrue(tripwire["terminal"])
+                self.assertEqual(tripwire["handle"][0]["status_code"], 418)
+
+    def test_header_wire_preserves_separate_lowercase_and_comma_values(self):
+        lines = [("X-AG-Edge-Id", "first"), ("x-ag-edge-id", "second"), ("X-AG-Edge-Id", "third, fourth")]
+        self.assertEqual(correlation_request_headers({"edge_id_lines": lines}),
+            b"X-AG-Edge-Id: first\r\nx-ag-edge-id: second\r\nX-AG-Edge-Id: third, fourth\r\n")
+        self.assertEqual(correlation_request_headers({"edge_id_values": ["first", "second"]}),
+            b"X-AG-Edge-Id: first\r\nX-AG-Edge-Id: second\r\n")
+        for bad in ([("Authorization", "secret")], [("X-AG-Edge-Id", "first\r\nInjected: value")]):
+            with self.assertRaises(ValueError):
+                correlation_request_headers({"edge_id_lines": bad})
+
+    def test_strip_cannot_pass_without_tripwire_and_live_origin_positive_control(self):
+        trusted_id = "220e8400-e29b-11d4-a716-446655440000"
+        control = {"status": 418, "response_headers_received": True,
+                   "response_sha256": hashlib.sha256(b"synthetic strip tripwire").hexdigest()}
+        positive = {"verdict": "pass", "observed": {"correlation_headers": {"ag_edge_id": trusted_id}},
+                    "checks": {"origin_request_metadata_join": True}}
+        self.assertTrue(all(alternate_strip_checks(control, positive, True, trusted_id).values()))
+        for bad in ({}, {**control, "status": 400}, {**control, "transport_error": "ConnectionResetError"},
+                    {**control, "response_sha256": "other"}, {**control, "response_headers_received": False}):
+            self.assertFalse(all(alternate_strip_checks(bad, positive, True, trusted_id).values()))
+        for bad in ({}, {**positive, "verdict": "fail"}, {**positive, "checks": {}},
+                    {**positive, "observed": {"correlation_headers": {"ag_edge_id": ""}}}):
+            self.assertFalse(all(alternate_strip_checks(control, bad, True, trusted_id).values()))
+        self.assertTrue(all(alternate_strip_checks(control, {}, False, trusted_id).values()))
+        self.assertFalse(all(origin_identity_checks({"request_id": "origin", "client_request_id": "client"}, [], "").values()))
 
     def test_edge_error_uses_edge_header_without_inventing_origin_ids(self):
         minted = "a3abca47-3e05-4ec5-8bbf-21b563b6f2af"

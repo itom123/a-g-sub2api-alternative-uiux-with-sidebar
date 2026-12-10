@@ -17,6 +17,13 @@ from pathlib import Path
 from fixtures import body
 
 
+def correlation_request_headers(spec):
+    lines = spec.get("edge_id_lines", [("X-AG-Edge-Id", value) for value in spec.get("edge_id_values", [])])
+    if any(name.lower() != "x-ag-edge-id" or "\r" in value or "\n" in value for name, value in lines):
+        raise ValueError("synthetic edge-ID headers only")
+    return b"".join(f"{name}: {value}\r\n".encode() for name, value in lines)
+
+
 def padding_fields(total):
     # A large *list* must not accidentally test the HPACK decoder's single-string
     # cap or libnghttp2's 64 KiB single-value cap instead of the server list limit.
@@ -238,7 +245,7 @@ def raw_request(spec):
             headers["Content-Length"] = str(len(payload) + spec.get("length_delta", 0))
         path = {"chat": "/v1/chat/completions", "messages": "/v1/messages", "responses": "/v1/responses"}[spec.get("protocol", "chat")]
         path = spec.get("path", path)
-        correlation_headers = b"".join(f"X-AG-Edge-Id: {value}\r\n".encode() for value in spec.get("edge_id_values", []))
+        correlation_headers = correlation_request_headers(spec)
         if spec.get("forged_forwarded_peer"):
             correlation_headers += b"X-Forwarded-For: 127.0.0.1\r\nX-Real-IP: 127.0.0.1\r\n"
         wire_header = f"POST {path} HTTP/1.1\r\n".encode() + b"".join(f"{k}: {v}\r\n".encode() for k, v in headers.items()) + correlation_headers + b"\r\n"
