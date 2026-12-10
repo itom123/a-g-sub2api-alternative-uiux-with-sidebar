@@ -1,9 +1,9 @@
-# Engagement and top-up forecasts (积极度与充值预测)
+# Engagement (积极度)
 
 Owner, 10 December 2026: the Usage Town game was retired as a failed internal beta
 ([USAGE-TOWN-SUNSET.md](USAGE-TOWN-SUNSET.md)); its mathematical engagement algorithm is kept, and the engagement
 computation is turned into an automatic, statistical estimate of every customer's real-time spending habits and the
-chance of their next top-up. Administrators only: `/admin/engagement` (sidebar: 客户 › 积极度与充值预测).
+chance of their next top-up. Administrators only: `/admin/engagement` (sidebar: 客户 › 积极度).
 
 Code: `backend/internal/engagement` (the handler is mounted at `/api/v1/admin/engagement`), page
 `frontend/src/views/admin/EngagementView.vue` with `components/admin/engagement/*`, client
@@ -114,3 +114,28 @@ Nothing is stored except the ledger; forecasts live in memory and are recomputed
 - Vitality only varies once a customer has run through the momentum law's reserve (up to 120 days of their own
   points), so its coefficient is zero until the data shows it.
 - `ModelVersion` (`engagement-propensity-2`) names the model's form: change it with the inputs or the law.
+
+## Dashboard interface (10 December 2026)
+
+The page, navigation and document title are **积极度 / Engagement**. Customer-facing interface copy describes activity
+and forecasts without the retired feature's origin story. Historical implementation and migration records remain intact.
+
+The surface follows the existing admin dashboard: a compact refresh toolbar, four overview figures, a cumulative
+first-top-up outlook with 7/30-day controls, the six engagement states, and searchable/sortable customer insights.
+The outlook sums the customer CDFs, so it represents expected distinct customers, not repeated payments or revenue.
+Population figures and distributions stay independent of table filters. Model method, coefficients, backtest and the
+manual refit control sit in a disclosure below the customer table. Forecasts keep their automatic update schedule.
+
+Customer details open by pointer or keyboard and group probability, spending, balances, preferences and engagement
+indicators into dashboard panels. The spend chart retains its actual line, forecast median and P10–P90 band. Both
+themes use the shared chart system; the band re-reads ink when an open dialog changes theme. A customer without
+history starts its forecast at zero. Failed reads preserve the last overview and offer a retry.
+
+Reference patterns were selected through **awesome-design-md** from the pinned
+[VoltAgent collection](https://github.com/VoltAgent/awesome-design-md/tree/dd50aa80080529ed23ef8e5a908e3fbd298ce625):
+[Linear](https://github.com/VoltAgent/awesome-design-md/blob/dd50aa80080529ed23ef8e5a908e3fbd298ce625/design-md/linear.app/DESIGN.md)
+for restrained hierarchy and progressive disclosure, and
+[Mixpanel](https://github.com/VoltAgent/awesome-design-md/blob/dd50aa80080529ed23ef8e5a908e3fbd298ce625/design-md/mixpanel/DESIGN.md)
+for large tabular figures, fine rules and analytics grouping. These are third-party analyses by getdesign.md, not
+affiliated with those brands. AG's own `DESIGN.md` determines typography, square corners, black/white surfaces,
+zone accents and semantic signals; no reference fonts, brand assets or marketing compositions are copied.

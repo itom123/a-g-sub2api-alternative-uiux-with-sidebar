@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import type { EngagementCustomer, EngagementOverview } from '@/api/admin/engagement'
 import { currencyRate } from '@/utils/currency'
 import EngagementView from '../EngagementView.vue'
 import {
-  driverText, hoursRange, matchesFilter, nextTopupText, percent, runwayText,
+  conditionBreakdown, cumulativeTopups, driverText, hoursRange, matchesFilter, nextTopupText, percent, runwayText,
 } from '@/components/admin/engagement/engagement'
 
 const { getOverview, refresh, getCustomer } = vi.hoisted(() => ({
@@ -18,6 +18,8 @@ vi.mock('@/api/admin/engagement', () => ({
   engagementAPI: { getOverview, refresh, getCustomer },
   default: { getOverview, refresh, getCustomer },
 }))
+
+enableAutoUnmount(afterEach)
 
 const t = (key: string, values?: Record<string, unknown>) => (values ? `${key}${JSON.stringify(values)}` : key)
 
@@ -91,6 +93,7 @@ async function mountPage() {
         TablePageLayout: { template: '<div><slot name="actions" /><slot name="filters" /><slot name="table" /></div>' },
         DataTable: DataTableStub,
         RefreshButton: true,
+        EngagementOverviewCharts: true,
         EngagementCustomerDialog: { props: ['userId'], template: '<div data-test="dialog" :data-user="userId" />' },
       },
     },
@@ -142,6 +145,7 @@ describe('EngagementView', () => {
     const wrapper = await mountPage()
     await wrapper.findAll('[data-test="row"]')[1]!.trigger('click')
     expect(wrapper.get('[data-test="dialog"]').attributes('data-user')).toBe('2')
+    await wrapper.get('summary').trigger('click')
     await wrapper.get('[data-testid="engagement-refit"]').trigger('click')
     await flushPromises()
     expect(refresh).toHaveBeenCalledWith(true)
@@ -151,11 +155,36 @@ describe('EngagementView', () => {
   it('says when forecasting is switched off', async () => {
     getOverview.mockRejectedValueOnce({ status: 503 })
     const wrapper = await mountPage()
-    expect(wrapper.get('[role="alert"]').text()).toBe('engagement.disabled')
+    expect(wrapper.get('[role="alert"]').text()).toContain('engagement.disabled')
+  })
+
+  it('retains the last figures after a refresh fails, and recovers on retry', async () => {
+    const wrapper = await mountPage()
+    getOverview.mockRejectedValueOnce(new Error('offline'))
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('engagement.loadFailed')
+    expect(wrapper.findAll('[data-test="row"]')).toHaveLength(3)
+    await wrapper.get('[role="alert"] button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 })
 
 describe('engagement formatting', () => {
+  it('sums per-customer first-top-up probabilities, independent of summary revenue or repeat payments', () => {
+    const first = customer({ forecast: { ...customer().forecast, topup_cdf: Array.from({ length: 30 }, (_, day) => (day + 1) / 30) } })
+    const second = customer({ forecast: { ...customer().forecast, topup_cdf: Array(30).fill(0.5) } })
+    expect(cumulativeTopups([first, second], 7)).toHaveLength(7)
+    expect(cumulativeTopups([first, second], 7)[6]).toBeCloseTo(7 / 30 + 0.5)
+    expect(cumulativeTopups([first, second], 30)[29]).toBe(1.5)
+    expect(cumulativeTopups([], 7)).toEqual(Array(7).fill(0))
+    const states = conditionBreakdown([first, second, lapsed])
+    expect(states.reduce((sum, state) => sum + state.count, 0)).toBe(3)
+    expect(states.reduce((sum, state) => sum + state.share, 0)).toBeCloseTo(1)
+    expect(states.find((state) => state.condition === 'thriving')?.count).toBe(2)
+    expect(conditionBreakdown([]).every((state) => state.share === 0)).toBe(true)
+  })
   it('reads chances, days and reasons', () => {
     expect(percent(0.004)).toBe('<1%')
     expect(percent(0.999)).toBe('>99%')

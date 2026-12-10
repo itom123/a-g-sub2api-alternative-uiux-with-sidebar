@@ -1,8 +1,8 @@
 /**
- * 积极度与充值预测 (engagement and top-up forecasts): backend `internal/engagement`, administrators only.
+ * 积极度 (engagement analytics): backend `internal/engagement`, administrators only.
  *
- * The Usage Town game was retired on 10 December 2026 (internal beta failed). Its engagement mathematics (工分, the
- * ladder, the momentum law and continuity) is kept and feeds a statistical model: BG/BB activity, gamma-gamma spend
+ * Engagement mathematics (activity points, levels, the momentum law and continuity) feeds a statistical model:
+ * BG/BB activity, gamma-gamma spend
  * and a discrete-time top-up hazard, simulated 30 days ahead. Every amount is in balance units (format with
  * formatCurrency, which shows yuan); every probability is 0–1.
  */
