@@ -531,6 +531,9 @@ html.dark {
 }
 
 /* ===================================================================== 5. Hub tabs (page-level navigation) */
+/* Scroll targets clear the sticky header's measured height, including its mobile breadcrumb row. */
+.ag-workspace :is(.card, h2, h3, [id]) { scroll-margin-top: calc(var(--ag-header-height, 64px) + var(--ag-g-15)); }
+
 .ag-hub-tabs {
   display: flex;
   gap: var(--ag-space-6);
@@ -1761,6 +1764,9 @@ html.dark {
 :root body .ag-nodata[data-compact] .ag-nodata-body > h3.ag-nodata-title:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .ag-nodata .ag-nodata-body > p.ag-nodata-note:not(#ag) { max-width: 30em; margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 :root body .ag-nodata .ag-nodata-action:not(#ag) { margin-top: var(--ag-g-5); }
+/* Chart cards can be narrow on phones or in desktop grids. Keep the golden-width message while leaving room for
+   its short title inside the 15rem minimum body. */
+:root body .ag-nodata[data-shape='plot'] > .ag-nodata-body:not(#ag) { padding-inline: var(--ag-g-12); }
 /* Older empty panels (.ag-empty, e.g. the Connections page) take the same look without new markup: no dashed frame
    (dashed means "unknown" here), ruled rows at the sides and a paper band in the middle 61.8% that holds the content. */
 :root body .ag-empty:not(#ag) {
