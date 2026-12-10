@@ -1,5 +1,6 @@
 """Production-shaped, sanitized Caddy configs and namespace-only TCP relays."""
 import json
+import copy
 import hashlib
 import os
 import socket
@@ -114,7 +115,12 @@ def configs(region, cert, key, error_log_dir=None):
                             "fields": {"request": {"filter": "delete"}, "resp_headers": {"filter": "delete"},
                                        "headers": {"filter": "delete"}}}}}}
         return result
-    return {"edge": wrap({"edge": edge}, "edge"), "frontend": wrap(servers, "frontend")}
+    correlation_edge = copy.deepcopy(edge)
+    correlation_edge["listen"] = [":9443"]
+    correlation_edge["routes"][0]["handle"].insert(0, {"handler": "headers",
+        "request": {"set": {"X-AG-Edge-Id": ["{http.request.uuid}"]}},
+        "response": {"set": {"X-AG-Edge-Id": ["{http.request.uuid}"]}}})
+    return {"edge": wrap({"edge": edge, "edge-id-fixture": correlation_edge}, "edge"), "frontend": wrap(servers, "frontend")}
 
 
 def relay(port, control_path, target=("198.51.100.2", 8081)):

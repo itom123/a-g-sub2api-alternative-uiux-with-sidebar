@@ -13,7 +13,9 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 )
 
 var ErrOpsDisabled = infraerrors.NotFound("OPS_DISABLED", "Ops monitoring is disabled")
@@ -420,11 +422,13 @@ func (s *OpsService) RecordError(ctx context.Context, entry *OpsInsertErrorLogIn
 		return nil
 	}
 
-	if _, err := s.opsRepo.InsertErrorLog(ctx, prepared); err != nil {
+	id, err := s.opsRepo.InsertErrorLog(ctx, prepared)
+	if err != nil {
 		// Never bubble up to gateway; best-effort logging.
 		log.Printf("[Ops] RecordError failed: %v", err)
 		return err
 	}
+	logOpsErrorCorrelation(ctx, prepared, id)
 	return nil
 }
 
@@ -447,16 +451,24 @@ func (s *OpsService) RecordErrorBatch(ctx context.Context, entries []*OpsInsertE
 		return nil
 	}
 	if len(prepared) == 1 {
-		_, err := s.opsRepo.InsertErrorLog(ctx, prepared[0])
+		id, err := s.opsRepo.InsertErrorLog(ctx, prepared[0])
 		if err != nil {
 			log.Printf("[Ops] RecordErrorBatch single insert failed: %v", err)
+		} else {
+			logOpsErrorCorrelation(ctx, prepared[0], id)
 		}
 		return err
 	}
 
-	if _, err := s.opsRepo.BatchInsertErrorLogs(ctx, prepared); err != nil {
+	count, err := s.opsRepo.BatchInsertErrorLogs(ctx, prepared)
+	if err != nil {
 		log.Printf("[Ops] RecordErrorBatch failed: %v", err)
 		return err
+	}
+	if count == int64(len(prepared)) {
+		for _, entry := range prepared {
+			logOpsErrorCorrelation(ctx, entry, 0)
+		}
 	}
 	return nil
 }
@@ -471,6 +483,10 @@ func (s *OpsService) prepareErrorLogInput(ctx context.Context, entry *OpsInsertE
 	if s.opsRepo == nil {
 		return nil, false, nil
 	}
+	if id, _ := ctx.Value(ctxkey.EdgeID).(string); id != "" {
+		entry.EdgeID = id
+	}
+	entry.EdgeID = requestcorrelation.CanonicalEdgeID(entry.EdgeID)
 
 	// Ensure timestamps are always populated.
 	if entry.CreatedAt.IsZero() {

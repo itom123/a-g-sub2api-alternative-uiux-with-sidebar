@@ -23,6 +23,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/typesafe"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/xai"
@@ -2181,7 +2182,7 @@ func (h *GatewayHandler) errorResponseWithCode(c *gin.Context, status int, errTy
 	if code != "" {
 		errorObject["code"] = code
 	}
-	c.JSON(status, gin.H{
+	requestcorrelation.JSON(c, status, gin.H{
 		"type":  "error",
 		"error": errorObject,
 	})

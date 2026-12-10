@@ -1,0 +1,58 @@
+# Origin edge-attempt correlation
+
+`X-AG-Edge-Id` identifies one incoming HTTP attempt. It is separate from the
+origin `request_id`, the server-minted `client_request_id`, and any task or
+idempotency key. No authentication, routing, billing or retry decision uses it.
+
+The origin accepts a single canonical UUID from the immediate socket peer only:
+loopback, or an explicitly configured `server.trusted_proxies` IP/CIDR. It never
+uses X-Forwarded-For, X-Real-IP or the legacy forwarded-IP compatibility setting
+for this decision. Invalid/multiple/untrusted values are removed before handlers
+run. A malformed trust list fails closed for non-loopback peers. UUID versions
+are unrestricted. Accepted IDs are normalized and echoed in the response header.
+
+**Activation gate:** every public SG, JP and direct entry must first overwrite
+client-supplied IDs, minting one UUID per incoming attempt and preserving it
+through private proxies. Trusted loopback alone cannot prove edge provenance
+while a legacy public proxy still forwards client input. Require that deployment
+receipt before merging or activating this feature.
+
+Request-scoped logs carry `edge_id`, including access and body-read diagnostics.
+Complete JSON object errors at the existing native JSON/Data writers add
+`request_id` and `ag_edge_id`, retaining their native error fields and HTTP codes.
+An absent accepted edge ID is an empty string, not a minted origin substitute.
+Success responses, binary/non-JSON errors and SSE frames are not rewritten or
+buffered. Non-JSON errors still have the accepted correlation header. Parser/TLS
+rejections before the application handler cannot acquire these fields.
+
+## Ops persistence without a migration
+
+The async ops entry carries the trusted ID. Only after successful error-log
+recording, a metadata-only `ops.error.correlation` warning records `edge_id`,
+origin request/client IDs, the error's creation timestamp and status. A single
+insert can also include its returned ops error row ID. Batch events join on the
+existing origin IDs and creation timestamp. No body, prompt, credential, header
+collection or client address is copied into this event.
+
+The existing `OpsSystemLogSink` stores this metadata in **ops_system_logs.extra**.
+There is no `edge_id` column on ops_error_logs. Its error_body and upstream_errors
+storage and consumers retain their existing semantics; neither ID column is
+repurposed, and no migration is added.
+
+Availability follows the existing logger/sink configuration and bounded
+best-effort queue: filtering, queue drops, storage errors or shutdown can lose an
+event. Retention is the configured system-log retention, which can differ from
+ops error retention; expiration can remove the correlation before its error row.
+Do not interpret a missing event as proof that no request ran. Search system logs
+by the edge ID in extra, then join using the stored origin IDs/timestamp. A
+dedicated indexed ops-error column would require a separate migration-path release.
+
+## Verification
+
+Unit tests cover peer trust, spoofed forwarding headers, UUID/multiple-value
+rejection, native JSON grammars, unchanged success/SSE bytes and actual system-log
+sink serialization of the metadata. H14 uses the real app and a named Caddy
+mint/overwrite listener, plus direct trusted/untrusted peers and conflicting-field
+rejections before provider execution. Older main's absent origin fields are an
+explicit current defect; candidate assertions are always strict. No paid provider
+call is needed.

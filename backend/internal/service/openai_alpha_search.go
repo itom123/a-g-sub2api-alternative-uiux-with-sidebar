@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
+
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 )
@@ -155,7 +157,7 @@ func (s *OpenAIGatewayService) WriteAlphaSearchResponse(c *gin.Context, status i
 	if contentType == "" {
 		contentType = "application/json"
 	}
-	c.Data(status, contentType, body)
+	requestcorrelation.Data(c, status, contentType, body)
 }
 
 func (s *OpenAIGatewayService) forwardAlphaSearchViaResponsesWebSearch(
@@ -220,7 +222,7 @@ func (s *OpenAIGatewayService) forwardAlphaSearchViaResponsesWebSearch(
 		if contentType == "" {
 			contentType = "application/json"
 		}
-		c.Data(resp.StatusCode, contentType, respBody)
+		requestcorrelation.Data(c, resp.StatusCode, contentType, respBody)
 		return nil, nil
 	}
 

@@ -20,6 +20,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -400,7 +401,7 @@ func estimateOpsErrorLogJobBytes(entry *service.OpsInsertErrorLogInput) int64 {
 		return 1
 	}
 	const fixedOverhead = 512
-	size := fixedOverhead + len(entry.RequestID) + len(entry.ClientRequestID) +
+	size := fixedOverhead + len(entry.RequestID) + len(entry.ClientRequestID) + len(entry.EdgeID) +
 		len(entry.Platform) + len(entry.Model) + len(entry.RequestPath) +
 		len(entry.InboundEndpoint) + len(entry.UpstreamEndpoint) +
 		len(entry.RequestedModel) + len(entry.UpstreamModel) + len(entry.UserAgent) +
@@ -1208,6 +1209,7 @@ func OpsErrorLoggerMiddleware(ops *service.OpsService) gin.HandlerFunc {
 		entry := &service.OpsInsertErrorLogInput{
 			RequestID:       requestID,
 			ClientRequestID: clientRequestID,
+			EdgeID:          requestcorrelation.CanonicalEdgeID(edgeIDFromContext(c)),
 
 			AccountID: accountID,
 			Platform:  platform,
@@ -1373,6 +1375,7 @@ func logOpsRecoveredUpstream(c *gin.Context, ops *service.OpsService, finalStatu
 		if c.Request.Context() != nil {
 			entry.ClientRequestID, _ = c.Request.Context().Value(ctxkey.ClientRequestID).(string)
 			entry.RequestID, _ = c.Request.Context().Value(ctxkey.RequestID).(string)
+			entry.EdgeID = requestcorrelation.CanonicalEdgeID(edgeIDFromContext(c))
 		}
 	}
 	entry.RequestID = strings.TrimSpace(entry.RequestID)

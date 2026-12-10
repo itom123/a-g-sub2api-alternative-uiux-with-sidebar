@@ -184,6 +184,8 @@ def raw_request(spec):
               "response_headers_received": False, "body_class": "unobserved", "status_line": None,
               "client_started_unix_s": time.time(), "client_started_monotonic_s": started}
     payload = body(spec.get("protocol", "chat"), spec.get("stream", False), spec.get("size", 808100), spec.get("fixture_tag"))
+    if spec.get("duplicate_model"):
+        payload = payload.replace(b'"model":', b'"model":"fixture-other","model":', 1)
     encoding = spec.get("encoding")
     if encoding == "gzip":
         payload = gzip.compress(payload, mtime=0)
@@ -212,7 +214,11 @@ def raw_request(spec):
         else:
             headers["Content-Length"] = str(len(payload) + spec.get("length_delta", 0))
         path = {"chat": "/v1/chat/completions", "messages": "/v1/messages", "responses": "/v1/responses"}[spec.get("protocol", "chat")]
-        wire_header = f"POST {path} HTTP/1.1\r\n".encode() + b"".join(f"{k}: {v}\r\n".encode() for k, v in headers.items()) + b"\r\n"
+        path = spec.get("path", path)
+        correlation_headers = b"".join(f"X-AG-Edge-Id: {value}\r\n".encode() for value in spec.get("edge_id_values", []))
+        if spec.get("forged_forwarded_peer"):
+            correlation_headers += b"X-Forwarded-For: 127.0.0.1\r\nX-Real-IP: 127.0.0.1\r\n"
+        wire_header = f"POST {path} HTTP/1.1\r\n".encode() + b"".join(f"{k}: {v}\r\n".encode() for k, v in headers.items()) + correlation_headers + b"\r\n"
         result["request_header_bytes"] = len(wire_header)
         conn.sendall(wire_header)
         if spec.get("ciphertext"):
@@ -273,6 +279,8 @@ def raw_request(spec):
         response.begin()
         result["status"] = response.status
         result["response_headers_received"] = True
+        if spec.get("correlation_probe"):
+            result["correlation_headers"] = {"request_id": response.getheader("X-Request-ID"), "ag_edge_id": response.getheader("X-AG-Edge-Id")}
         result["status_line"] = f"HTTP/{response.version // 10}.{response.version % 10} {response.status} {response.reason}"
         result["ttfb_s"] = round(time.monotonic() - started, 3)
         if spec.get("stream") and spec.get("progress_file"):
@@ -297,6 +305,23 @@ def raw_request(spec):
             received = response.read(2 * 1024 * 1024)
         result["response_bytes"] = len(received)
         result["body_class"] = body_class(received, response.status, spec.get("stream", False))
+        if spec.get("correlation_probe"):
+            try:
+                decoded = json.loads(received)
+                error = decoded.get("error", {})
+                grammar = spec.get("error_grammar", spec.get("protocol", "chat"))
+                native = isinstance(error, dict) and isinstance(error.get("message"), str)
+                if grammar == "gemini":
+                    native = native and isinstance(error.get("code"), int) and isinstance(error.get("status"), str)
+                else:
+                    native = native and isinstance(error.get("type", error.get("code")), str)
+                    if grammar == "messages":
+                        native = native and decoded.get("type") == "error"
+                result["native_error_valid"] = bool(native)
+                result["correlation_body"] = {key: decoded[key] for key in ("request_id", "ag_edge_id") if key in decoded}
+            except (ValueError, TypeError, AttributeError):
+                result["native_error_valid"] = False
+                result["correlation_body"] = {}
         result["protocol_valid"] = valid_response(received, spec.get("protocol", "chat"), spec.get("stream", False))
         if spec.get("stream") and response.status == 200:
             result["incomplete_native_stream"] = not result["protocol_valid"]

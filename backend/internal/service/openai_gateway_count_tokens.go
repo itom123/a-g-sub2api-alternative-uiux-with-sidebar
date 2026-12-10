@@ -12,6 +12,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 	"github.com/tiktoken-go/tokenizer"
@@ -203,7 +204,7 @@ func writeOpenAIResponsesInputTokensFallback(c *gin.Context, account *Account, p
 }
 
 func writeOpenAIResponsesInputTokensError(c *gin.Context, status int, errType, message string) {
-	c.JSON(status, gin.H{
+	requestcorrelation.JSON(c, status, gin.H{
 		"error": gin.H{
 			"type":    errType,
 			"message": message,
@@ -482,7 +483,7 @@ func (s *OpenAIGatewayService) buildInputTokensUpstreamRequest(
 }
 
 func writeAnthropicCountTokensError(c *gin.Context, status int, errType, message string) {
-	c.JSON(status, gin.H{
+	requestcorrelation.JSON(c, status, gin.H{
 		"type": "error",
 		"error": gin.H{
 			"type":    errType,

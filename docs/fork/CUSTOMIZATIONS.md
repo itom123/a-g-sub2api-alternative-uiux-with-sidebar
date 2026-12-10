@@ -943,6 +943,18 @@ truncated-stream evidence and fail-closed fixture-build controls.
 The full Linux topology is checked by its dedicated workflow; merges still require
 lead review and separate owner approval.
 
+## 29. Trusted origin edge-attempt correlation
+
+The origin validates one UUID from a trusted immediate proxy, echoes it and adds
+correlation to native JSON errors without buffering streams or changing status
+codes. Request logs include edge_id. Async ops errors emit a metadata-only event
+into the existing system-log extra, with its existing retention and best-effort
+availability. No database migration or stored-error-body wrapper is introduced.
+See [EDGE_CORRELATION.md](EDGE_CORRELATION.md) for the all-public-entry overwrite
+deployment gate, persistence limits and H14/Go tests. Fork-owned code is
+`pkg/requestcorrelation`, `middleware/edge_id`, the request logger/router wiring,
+the native JSON error writer call sites, and the ops correlation input/event.
+
 ## Production is built from `main` only
 
 Deployment storage retention is fork-owned in `deploy/production/retention.py`.

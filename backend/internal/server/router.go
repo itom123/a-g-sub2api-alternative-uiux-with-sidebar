@@ -38,6 +38,12 @@ func SetupRouter(
 	redisClient *redis.Client,
 ) *gin.Engine {
 	middleware2.SetIngressRejectRecorder(opsService)
+	var edgeIDTrustedProxies []string
+	if cfg.Server.TrustedProxiesConfigured {
+		edgeIDTrustedProxies = cfg.Server.TrustedProxies
+	}
+	r.Use(middleware2.EdgeID(edgeIDTrustedProxies))
+	r.Use(middleware2.RequestLogger())
 	// Dedicated tenant hosts must not enter panel APIs, logs or SPA fallback.
 	r.Use(handlers.OpenClaw.GatewayIngress)
 	// 缓存 iframe 页面的 origin 列表，用于动态注入 CSP frame-src
@@ -58,7 +64,6 @@ func SetupRouter(
 	refreshFrameOrigins() // 启动时初始化
 
 	// 应用中间件
-	r.Use(middleware2.RequestLogger())
 	// 将客户端 IP + UA 注入 request context，供 token 签发/会话绑定/审计日志统一读取。
 	// 解析模式按请求快照：兼容开关开启时信任原始转发头，关闭时使用 server.trusted_proxies。
 	r.Use(middleware2.SessionBindingContext(cfg))

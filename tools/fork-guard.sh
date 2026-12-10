@@ -366,6 +366,11 @@ require_text tools/resilience-harness/test_harness.py 'test_http_error_cannot_hi
 require_text tools/resilience-harness/build_restart_fixture.py 'unmodified_binary_has_no_fixture_route' "HR2 fixture cannot enter the ordinary app binary"
 require_text tools/resilience-harness/test_restart.py 'test_each_short_request_must_reconcile_not_just_aggregate' "restart oracle detects duplicate and missing requests individually"
 
+# 29. Correlation remains independent of client-supplied forwarding headers.
+require_text backend/internal/server/middleware/edge_id.go 'c.Request.RemoteAddr' "edge correlation validates the immediate socket peer"
+require_text backend/internal/server/middleware/edge_id_test.go 'TestEdgeIDTrustsOnlyImmediatePeerAndSingleCanonicalUUID' "edge correlation retains spoof and duplicate-ID negative controls"
+require_text backend/internal/service/ops_error_correlation.go 'ops.error.correlation' "ops edge metadata uses the existing system-log path"
+
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
 else
@@ -378,6 +383,9 @@ else
 	echo "== Go guard tests"
 	# Every Test function in these files must exist and pass. Deleting a file or a test fails the guard.
 	GO_GUARD_FILES=(
+		backend/internal/server/middleware/edge_id_test.go
+		backend/internal/pkg/requestcorrelation/error_test.go
+		backend/internal/service/ops_error_correlation_test.go
 		# Browser model discovery keeps API-key authorization across regional routes.
 		backend/internal/server/middleware/cors_model_catalog_test.go
 		# 1. Subscription billing

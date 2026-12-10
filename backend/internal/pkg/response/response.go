@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/util/logredact"
 	"github.com/gin-gonic/gin"
 )
@@ -59,7 +60,7 @@ func Accepted(c *gin.Context, data any) {
 
 // Error 返回错误响应
 func Error(c *gin.Context, statusCode int, message string) {
-	c.JSON(statusCode, Response{
+	requestcorrelation.JSON(c, statusCode, Response{
 		Code:     statusCode,
 		Message:  message,
 		Reason:   "",
@@ -70,7 +71,7 @@ func Error(c *gin.Context, statusCode int, message string) {
 // ErrorWithDetails returns an error response compatible with the existing envelope while
 // optionally providing structured error fields (reason/metadata).
 func ErrorWithDetails(c *gin.Context, statusCode int, message, reason string, metadata map[string]string) {
-	c.JSON(statusCode, Response{
+	requestcorrelation.JSON(c, statusCode, Response{
 		Code:     statusCode,
 		Message:  message,
 		Reason:   reason,

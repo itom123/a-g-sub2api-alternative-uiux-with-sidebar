@@ -64,6 +64,9 @@ type OpsRepository interface {
 type OpsInsertErrorLogInput struct {
 	RequestID       string
 	ClientRequestID string
+	// EdgeID survives asynchronous recording. It is persisted in the separate
+	// system-log correlation event's extra, never an ops_error_logs column.
+	EdgeID string
 
 	UserID    *int64
 	APIKeyID  *int64

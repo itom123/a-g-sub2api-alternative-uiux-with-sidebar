@@ -192,6 +192,16 @@ passes. An expected-current label never disables execution/billing assertions.
 Later PRs must revise a specific expectation with lead review. Exact-60-second
 race results may differ between lanes; both must still reconcile with the oracle.
 
+H14 adds nine origin-correlation cases (84 total). A separate named edge listener
+overwrites forged/multiple IDs with Caddy's per-request UUID, leaving the baseline
+edge listener unchanged. Native chat, Responses, Messages and Gemini errors are
+triggered by conflicting model fields after real authentication, before provider
+execution. Direct peers test loopback/configured trust, untrusted forwarding-header
+spoofs, and invalid/multiple values. Only correlation metadata and grammar verdicts
+are retained. The candidate always requires correct origin IDs; an older frozen
+main without the feature explicitly documents its missing fields. Once the
+feature exists in main, that lane also uses strict assertions.
+
 The fake provider implements controllable rejection status, pre-response delay,
 per-event delay and mid-SSE disconnect via a namespace-loopback control endpoint.
 It records complete-receive execution, final usage emission, completion and

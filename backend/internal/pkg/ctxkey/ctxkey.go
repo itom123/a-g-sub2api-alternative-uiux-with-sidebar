@@ -23,6 +23,10 @@ const (
 	// RequestID 为服务端生成/透传的请求 ID。
 	RequestID Key = "ctx_request_id"
 
+	// EdgeID is accepted only from a trusted immediate proxy. It identifies an
+	// HTTP edge attempt, never a task or an idempotency contract.
+	EdgeID Key = "ctx_edge_id"
+
 	// ClientRequestID 客户端请求的唯一标识，用于追踪请求全生命周期（用于 Ops 监控与排障）。
 	ClientRequestID Key = "ctx_client_request_id"
 

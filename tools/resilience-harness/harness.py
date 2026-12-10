@@ -16,6 +16,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 from fixtures import MODELS, provider
@@ -75,6 +76,27 @@ def verdict(expected, observed, delta, *, http2=False, ciphertext=False):
                       encrypted_tcp_progress=len(set(counts)) >= 3,
                       record_incomplete=observed.get("cipher_bytes_sent", 0) < observed.get("cipher_record_bytes", 0),
                       bounded_observed_failure=50 <= observed.get("elapsed_s", 0) <= 80)
+    return checks
+
+
+def correlation_checks(observed, expected_edge, implemented):
+    headers = observed.get("correlation_headers", {})
+    body = observed.get("correlation_body", {})
+    header_edge = headers.get("ag_edge_id") or ""
+    checks = {"native_error_grammar_preserved": observed.get("native_error_valid", False),
+              "origin_request_header_present": bool(headers.get("request_id"))}
+    if expected_edge == "minted":
+        try:
+            checks["public_edge_overwrites_forged_id"] = str(uuid.UUID(header_edge)) == header_edge and header_edge != "110e8400-e29b-11d4-a716-446655440000"
+        except ValueError:
+            checks["public_edge_overwrites_forged_id"] = False
+        expected_edge = header_edge
+    else:
+        checks["immediate_peer_trust_enforced"] = header_edge == (expected_edge if implemented else "")
+    if implemented:
+        checks["origin_ids_in_native_error"] = body.get("request_id") == headers.get("request_id") and "ag_edge_id" in body and body["ag_edge_id"] == expected_edge
+    else:
+        checks["expected_current_missing_origin_error_ids"] = body == {}
     return checks
 
 
@@ -212,7 +234,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                                "password": self.db_password, "dbname": self.database, "sslmode": "disable"},
                   "redis": {"host": "192.0.2.6", "port": self.args.redis_port},
                   "jwt": {"secret": self.jwt_secret}, "server": {"host": "0.0.0.0", "port": 8080, "mode": "release",
-                    "max_header_bytes": 65536, "h2c": {"enabled": True}},
+                    "max_header_bytes": 65536, "h2c": {"enabled": True}, "trusted_proxies": ["203.0.113.1/32"]},
                   "pricing": {"remote_url": "http://127.0.0.1:9090/pricing", "hash_url": "http://127.0.0.1:9090/hash",
                               "data_dir": str(pricing), "fallback_file": str(price_file)}}
         config_path = self.work / "app" / "config.yaml"
@@ -263,9 +285,9 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
 
     def case(self, case_id, expected="success", *, hop="edge", known_defect=None, relay_pause=None, **options):
         platform = "anthropic" if options.get("protocol") == "messages" else "openai"
-        namespace = {"edge": "client", "frontend": "frontend", "frontend32": "frontend", "origin": "origin"}[hop]
-        tls = hop != "origin"
-        spec = {"host": "192.0.2.1" if hop == "edge" else "127.0.0.1", "port": 8080 if hop == "origin" else 8444 if hop == "frontend32" else 8443,
+        namespace = {"edge": "client", "edge-id": "client", "frontend": "frontend", "frontend32": "frontend", "origin": "origin", "origin-trusted": "frontend", "origin-untrusted": None}[hop]
+        tls = not hop.startswith("origin")
+        spec = {"host": "192.0.2.1" if hop.startswith("edge") else "203.0.113.2" if hop == "origin-trusted" else "192.0.2.5" if hop == "origin-untrusted" else "127.0.0.1", "port": 8080 if hop.startswith("origin") else 9443 if hop == "edge-id" else 8444 if hop == "frontend32" else 8443,
                 "tls": tls, "server_name": "edge.test" if hop == "edge" else "frontend.test", "ca": self.ca,
                 "key": self.keys[platform], "size": 808100, **options}
         before = self.settle()
@@ -273,7 +295,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                          if (self.work / (name + "-errors.jsonl")).exists() else 0 for name in ("edge", "frontend")}
         spec_file = self.private_json("client-spec.json", spec)
         try:
-            observed = json.loads(self.run(namespace, [sys.executable, HERE / "client.py", spec_file], timeout=205))
+            observed = json.loads(self.run(namespace, [sys.executable, HERE / "client.py", spec_file], timeout=205) if namespace else command([sys.executable, HERE / "client.py", spec_file], timeout=205))
         except (StageError, ValueError, subprocess.TimeoutExpired) as exc:
             observed = {"status": 0, "transport_error": type(exc).__name__}
         if relay_pause is not None:
@@ -293,6 +315,9 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         delta = {k: after[k] - before[k] for k in ("executions", "usage_events", "completed", "cancelled", "usage_rows", "input_tokens", "output_tokens")}
         delta["billed_usd"] = round(before["balance"] - after["balance"], 10)
         checks = verdict(expected, observed, delta, http2=options.get("http2", False), ciphertext=options.get("ciphertext", False))
+        if options.get("correlation_probe"):
+            implemented = self.args.lane == "candidate" or (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists()
+            checks.update(correlation_checks(observed, options["correlation_edge"], implemented))
         if case_id.startswith("H02-") and options.get("http2", False):
             checks["exact_decoded_header_list_budget"] = observed.get("request_header_list_bytes") == options["header_size"]
             checks["single_header_block_frame"] = observed.get("request_header_frame_count") == 1
@@ -329,6 +354,29 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                 self.case(f"H01-{protocol}-{'sse' if stream else 'json'}", protocol=protocol, stream=stream, size=4096)
         if any(row["verdict"] == "fail" for row in self.results):
             raise StageError("baseline_admission_failed")
+        fixture_id = "110e8400-e29b-11d4-a716-446655440000"
+        # All rejects occur in the existing conflicting-field middleware, after
+        # real authentication but before provider admission or billing.
+        for grammar in ("chat", "responses", "messages", "gemini"):
+            options = {"protocol": grammar if grammar != "gemini" else "chat", "error_grammar": grammar}
+            if grammar == "gemini":
+                options["path"] = "/v1beta/models/fixture:generateContent"
+            self.case("H14-public-forged-" + grammar, "reject", hop="edge-id", size=4096,
+                      duplicate_model=True, correlation_probe=True, correlation_edge="minted",
+                      edge_id_values=[fixture_id, fixture_id], **options,
+                      known_defect="old main lacks origin JSON correlation" if self.args.lane == "main" and not (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists() else None)
+        for label, hop, values, expected_edge in (
+            ("direct-untrusted", "origin-untrusted", [fixture_id], ""),
+            ("trusted-proxy-valid", "origin-trusted", [fixture_id], fixture_id),
+            ("loopback-valid", "origin", [fixture_id], fixture_id),
+            ("trusted-proxy-multiple", "origin-trusted", [fixture_id, fixture_id], ""),
+            ("trusted-proxy-invalid", "origin-trusted", ["client-forged"], "")):
+            self.case("H14-" + label, "reject", hop=hop, size=4096, duplicate_model=True,
+                      correlation_probe=True, correlation_edge=expected_edge, edge_id_values=values,
+                      forged_forwarded_peer=True,
+                      known_defect="old main lacks origin JSON correlation" if self.args.lane == "main" and not (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists() else None)
+        if any(row["verdict"] == "fail" for row in self.results):
+            raise StageError("correlation_assertion_failed")
         # Padding sizes straddle each nominal ceiling and Go h1's read allowance.
         for hop, limit in (("edge", 16384), ("frontend", 16384), ("frontend32", 32768), ("origin", 65536)):
             for http2 in (False, True):
