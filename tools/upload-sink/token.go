@@ -56,7 +56,7 @@ func Sign(c Claims, secret []byte) (string, error) {
 	return p + "." + base64.RawURLEncoding.EncodeToString(m.Sum(nil)), nil
 }
 
-func verify(token, edge string, keys map[string]Key, now time.Time, maxBytes int64) (Claims, error) {
+func verify(token, edge string, keys map[string]Key, now time.Time, maxBytes int64, maxRequests int) (Claims, error) {
 	var c Claims
 	if len(token) > 2048 {
 		return c, errToken
@@ -95,7 +95,7 @@ func verify(token, edge string, keys map[string]Key, now time.Time, maxBytes int
 		(c.Audience == "probe" && (k.Subject == "" || c.Subject != k.Subject)) ||
 		c.IssuedAt > now.Unix()+5 || c.ExpiresAt <= now.Unix() ||
 		c.ExpiresAt <= c.IssuedAt || c.ExpiresAt-c.IssuedAt > ttl ||
-		c.MaxBytes < 1 || c.MaxBytes > maxBytes || c.MaxRequests < 1 || c.MaxRequests > 6 {
+		c.MaxBytes < 1 || c.MaxBytes > maxBytes || c.MaxRequests < 1 || c.MaxRequests > maxRequests {
 		return c, errToken
 	}
 	return c, nil

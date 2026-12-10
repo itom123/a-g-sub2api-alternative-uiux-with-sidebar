@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -17,16 +18,23 @@ import (
 const MiB = int64(1024 * 1024)
 
 type Config struct {
-	Edge            string
-	Path            string
-	MaxBytes        int64
-	IdleTimeout     time.Duration
-	AbsoluteTimeout time.Duration
-	BytesPerSecond  int64 // Aggregate; split equally into two reserved pools.
-	StateCapacity   int
-	AllowedOrigins  []string
-	Keys            map[string]Key
-	Observe         func(Result) // Metadata only, called synchronously.
+	Edge              string
+	Path              string
+	MaxBytes          int64
+	IdleTimeout       time.Duration
+	AbsoluteTimeout   time.Duration
+	BytesPerSecond    int64 // Aggregate ceiling; pool rates sum to at most this.
+	BrowserSlots      int
+	ProbeSlots        int
+	BrowserRate       int64
+	ProbeRate         int64
+	RequestsPerHour   int
+	ActivePerIdentity int
+	BusyRetrySeconds  int
+	StateCapacity     int
+	AllowedOrigins    []string
+	Keys              map[string]Key
+	Observe           func(Result) // Metadata only, called synchronously.
 }
 
 // Histogram records elapsed time spent inside Body.Read, not intentional pacing.
@@ -51,18 +59,20 @@ func (h *Histogram) add(d time.Duration) {
 }
 
 type Result struct {
-	Version   int       `json:"v"`
-	Edge      string    `json:"edge"`
-	Code      string    `json:"code"`
-	Complete  bool      `json:"complete"`
-	Bytes     int64     `json:"bytes"`
-	ElapsedMS int64     `json:"elapsed_ms"`
-	PacingMS  int64     `json:"pacing_ms"`
-	ReadWait  Histogram `json:"read_wait_histogram"`
+	Version            int       `json:"v"`
+	Edge               string    `json:"edge"`
+	Code               string    `json:"code"`
+	Complete           bool      `json:"complete"`
+	Bytes              int64     `json:"bytes"`
+	ElapsedMS          int64     `json:"elapsed_ms"`
+	PacingMS           int64     `json:"pacing_ms"`
+	Capped             bool      `json:"capped"`
+	PoolBytesPerSecond int64     `json:"pool_bytes_per_second"`
+	ReadWait           Histogram `json:"read_wait_histogram"`
 }
 
 type quota struct {
-	starts [6]time.Time
+	starts []time.Time
 	count  int
 	active int
 }
@@ -76,11 +86,13 @@ func (q *quota) prune(now time.Time) {
 	q.count -= i
 }
 
-// Each pool has one slot: probes cannot consume the browser slot and vice versa.
+// Pools reserve distinct slots: probes cannot consume browser slots or vice versa.
 // A persistent virtual clock also prevents fresh tokens/connections bypassing
-// pacing. Two pools at aggregate/2 cannot exceed the configured aggregate rate.
+// pacing. The two configured pool rates cannot exceed the aggregate ceiling.
 type pool struct {
-	active bool
+	active int
+	slots  int
+	rate   int64
 	next   time.Time
 }
 
@@ -100,6 +112,12 @@ func New(c Config) (*Sink, error) {
 		c.BytesPerSecond < 2 || c.BytesPerSecond > 2*MiB || c.StateCapacity < 4 || c.StateCapacity > 8192 || len(c.Keys) == 0 {
 		return nil, errors.New("invalid sink limits")
 	}
+	if c.BrowserSlots < 1 || c.BrowserSlots > 16 || c.ProbeSlots < 1 || c.ProbeSlots > 16 || c.BrowserSlots+c.ProbeSlots > 16 ||
+		c.BrowserRate < 1 || c.BrowserRate > c.BytesPerSecond || c.ProbeRate < 1 || c.ProbeRate > c.BytesPerSecond || c.BrowserRate+c.ProbeRate > c.BytesPerSecond ||
+		c.RequestsPerHour < 1 || c.RequestsPerHour > 120 || c.ActivePerIdentity < 1 ||
+		c.ActivePerIdentity > 16 || c.BusyRetrySeconds < 1 || c.BusyRetrySeconds > 60 {
+		return nil, errors.New("invalid pool limits")
+	}
 	for id, k := range c.Keys {
 		if !identifier.MatchString(id) || len(k.Secret) < 32 ||
 			(k.Audience != "browser" && k.Audience != "probe") ||
@@ -108,7 +126,10 @@ func New(c Config) (*Sink, error) {
 			return nil, errors.New("invalid signing key metadata")
 		}
 	}
-	s := &Sink{c: c, quotas: make(map[string]*quota), pools: map[string]*pool{"browser": {}, "probe": {}}, origins: make(map[string]bool)}
+	s := &Sink{c: c, quotas: make(map[string]*quota), pools: map[string]*pool{
+		"browser": {slots: c.BrowserSlots, rate: c.BrowserRate},
+		"probe":   {slots: c.ProbeSlots, rate: c.ProbeRate},
+	}, origins: make(map[string]bool)}
 	for _, o := range c.AllowedOrigins {
 		if !validOrigin(o) {
 			return nil, errors.New("invalid browser origin")
@@ -148,22 +169,22 @@ func (s *Sink) admit(c Claims, token string, now time.Time) (func(), string) {
 			continue
 		}
 		// Subject quota prevents unlimited token renewal bypassing the hourly cap.
-		if q.count >= c.MaxRequests || q.count >= 6 {
+		if q.count >= c.MaxRequests || q.count >= s.c.RequestsPerHour {
 			return nil, "hourly_limit"
 		}
-		if q.active != 0 {
+		if q.active >= s.c.ActivePerIdentity {
 			return nil, "token_busy"
 		}
 	}
 	p := s.pools[c.Audience]
-	if p.active {
+	if p.active >= p.slots {
 		return nil, "pool_busy"
 	}
-	p.active = true
+	p.active++
 	for _, id := range ids {
 		q := s.quotas[id]
 		if q == nil {
-			q = &quota{}
+			q = &quota{starts: make([]time.Time, s.c.RequestsPerHour)}
 			s.quotas[id] = q
 		}
 		q.starts[q.count] = now
@@ -173,7 +194,7 @@ func (s *Sink) admit(c Claims, token string, now time.Time) (func(), string) {
 	return func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		p.active = false
+		p.active--
 		for _, id := range ids {
 			s.quotas[id].active--
 		}
@@ -187,7 +208,7 @@ func (s *Sink) pace(ctx context.Context, audience string, n int) (time.Duration,
 	if p.next.Before(start) {
 		p.next = start
 	}
-	p.next = p.next.Add(time.Duration(int64(n) * int64(time.Second) / (s.c.BytesPerSecond / 2)))
+	p.next = p.next.Add(time.Duration(int64(n) * int64(time.Second) / p.rate))
 	due := p.next
 	s.mu.Unlock()
 	t := time.NewTimer(time.Until(due))
@@ -261,7 +282,7 @@ func (s *Sink) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := strings.TrimPrefix(auth[0], "Bearer ")
-	c, err := verify(token, s.c.Edge, s.c.Keys, time.Now(), s.c.MaxBytes)
+	c, err := verify(token, s.c.Edge, s.c.Keys, time.Now(), s.c.MaxBytes, s.c.RequestsPerHour)
 	if err != nil {
 		s.reply(w, r, 401, "token_denied")
 		return
@@ -288,11 +309,15 @@ func (s *Sink) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	release, code := s.admit(c, token, time.Now())
 	if release == nil {
-		w.Header().Set("Retry-After", "60")
+		retry := s.c.BusyRetrySeconds
 		status := 429
 		if code == "state_capacity" {
 			status = 503
+			retry = 30
+		} else if code == "hourly_limit" {
+			retry = 3600
 		}
+		w.Header().Set("Retry-After", strconv.Itoa(retry))
 		s.reply(w, r, status, code)
 		return
 	}
@@ -306,7 +331,8 @@ func (s *Sink) consume(w http.ResponseWriter, r *http.Request, c Claims) {
 	ctx, cancel := context.WithDeadline(r.Context(), end)
 	defer cancel()
 	rc := http.NewResponseController(w)
-	result := Result{Version: 1, Edge: s.c.Edge, ReadWait: newHistogram()}
+	result := Result{Version: 1, Edge: s.c.Edge, ReadWait: newHistogram(),
+		Capped: true, PoolBytesPerSecond: s.pools[c.Audience].rate}
 	status := 200
 	code := "complete"
 	buf := make([]byte, 32*1024)

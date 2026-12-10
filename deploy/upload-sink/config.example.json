@@ -6,6 +6,13 @@
   "idle_seconds": 120,
   "absolute_seconds": 600,
   "bytes_per_second": 2097152,
+  "browser_slots": 1,
+  "probe_slots": 1,
+  "browser_bytes_per_second": 1048576,
+  "probe_bytes_per_second": 1048576,
+  "requests_per_hour": 6,
+  "max_active_per_identity": 1,
+  "busy_retry_seconds": 2,
   "state_capacity": 2048,
   "allowed_origins": ["https://REPLACE_DASHBOARD_HOST"],
   "keys": [

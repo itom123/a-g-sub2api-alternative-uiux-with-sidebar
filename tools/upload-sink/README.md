@@ -51,13 +51,20 @@ authenticated channel, never an issuer/signing key or fleet credentials.
   in total. Limits can be lowered in configuration. Successful body bytes reset
   receive-idle; the absolute deadline never resets.
 - Two upload slots: one reserved for browser tests, one for probes. Each subject
-  and token gets at most one active upload and six admissions per rolling hour.
+  and token gets at most one active upload and six admissions per rolling hour
+  in the reviewed example configuration.
   Renewing a token cannot bypass its subject quota. Busy requests are rejected,
   not queued. Quotas count admitted attempts, including failed uploads.
-- Aggregate read ceiling 2 MiB/s, split equally between reserved pools. A single
+- Aggregate read ceiling 2 MiB/s, split equally in the example configuration. A single
   pool cannot borrow the other's bandwidth. A persistent per-pool pacing clock
   prevents a fresh connection from resetting the rate budget. The limiter
   backpressures socket reads; it does not rate-limit ingress at the NIC.
+- Slot counts, per-pool rates, per-identity concurrency and hourly quotas are
+  explicit configuration fields. Rates must sum to at most the aggregate
+  ceiling. The source allows up to 16 slots and 120 hourly admissions per
+  identity; increasing the reviewed defaults requires fresh resource sizing
+  and approval. Busy pools return 429 with the configured Retry-After delay
+  (two seconds in the example); state saturation returns 503 and Retry-After.
 - One 32 KiB body buffer per upload, bounded quota state (2048 entries in the
   example), no payload files. State saturation fails closed with 503. State is
   in memory and resets on sink restart; issuer-side quotas are still required.
@@ -68,7 +75,10 @@ authenticated channel, never an issuer/signing key or fleet credentials.
 
 Successful and interrupted admitted attempts produce only a fixed metadata
 `Result`: completion/code, bytes, elapsed milliseconds, intentional pacing time,
-and a read-wait histogram. Its bucket bounds in milliseconds are
+and a read-wait histogram. Every measurement includes `capped: true` and
+`pool_bytes_per_second`, including incomplete results. The flag means a rate
+ceiling was configured, not that the network reached it; do not present this as
+uncapped line speed. Its bucket bounds in milliseconds are
 `[1,10,100,1000,10000,60000,120000]`, plus an overflow bucket. These measure time
 inside `Body.Read`, excluding intentional pacing. They observe the sink's side
 of all intervening buffers and proxies; they do not locate the cause of a stall.

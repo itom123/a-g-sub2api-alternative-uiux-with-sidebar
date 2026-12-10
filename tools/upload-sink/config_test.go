@@ -18,6 +18,8 @@ func TestPrivateConfigurationAndLoopbackOnly(t *testing.T) {
 	f := FileConfig{Listen: "127.0.0.1:18090", Edge: "test-edge", Path: "/upload",
 		MaxBytes: 8 * MiB, IdleSeconds: 120, AbsoluteSeconds: 600,
 		BytesPerSecond: 2 * MiB, StateCapacity: 2048,
+		BrowserSlots: 1, ProbeSlots: 1, BrowserRate: MiB, ProbeRate: MiB,
+		RequestsPerHour: 6, ActivePerIdentity: 1, BusyRetrySeconds: 2,
 		AllowedOrigins: []string{"https://dashboard.invalid"},
 		Keys:           []FileKey{{"test-kid", "probe", "test-vantage", keyPath}}}
 	configPath := filepath.Join(dir, "config.json")

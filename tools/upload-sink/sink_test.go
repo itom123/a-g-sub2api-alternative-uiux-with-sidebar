@@ -20,6 +20,8 @@ func testConfig() Config {
 	return Config{Edge: "edge-test", Path: "/upload", MaxBytes: 8 * MiB,
 		IdleTimeout: 120 * time.Second, AbsoluteTimeout: 600 * time.Second,
 		BytesPerSecond: 2 * MiB, StateCapacity: 32,
+		BrowserSlots: 1, ProbeSlots: 1, BrowserRate: MiB, ProbeRate: MiB,
+		RequestsPerHour: 6, ActivePerIdentity: 1, BusyRetrySeconds: 2,
 		AllowedOrigins: []string{"https://dashboard.invalid"},
 		Keys: map[string]Key{
 			"browser-v1": {bytes.Repeat([]byte{0x62}, 32), "browser", ""},
@@ -83,7 +85,7 @@ func request(t *testing.T, ts *httptest.Server, token, origin string, body io.Re
 func TestTokenBindingAndExpiry(t *testing.T) {
 	c := testConfig()
 	valid := claims("probe", "nonce-1")
-	if _, err := verify(makeToken(t, c, valid), c.Edge, c.Keys, time.Now(), c.MaxBytes); err != nil {
+	if _, err := verify(makeToken(t, c, valid), c.Edge, c.Keys, time.Now(), c.MaxBytes, c.RequestsPerHour); err != nil {
 		t.Fatal("valid token rejected")
 	}
 	cases := map[string]func(*Claims){
@@ -101,7 +103,7 @@ func TestTokenBindingAndExpiry(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			q := valid
 			mutate(&q)
-			if _, err := verify(makeToken(t, c, q), c.Edge, c.Keys, time.Now(), c.MaxBytes); err == nil {
+			if _, err := verify(makeToken(t, c, q), c.Edge, c.Keys, time.Now(), c.MaxBytes, c.RequestsPerHour); err == nil {
 				t.Fatal("invalid token accepted")
 			}
 		})
@@ -109,11 +111,11 @@ func TestTokenBindingAndExpiry(t *testing.T) {
 	token := makeToken(t, c, valid)
 	parts := strings.Split(token, ".")
 	parts[1] = strings.Repeat("A", len(parts[1]))
-	if _, err := verify(strings.Join(parts, "."), c.Edge, c.Keys, time.Now(), c.MaxBytes); err == nil {
+	if _, err := verify(strings.Join(parts, "."), c.Edge, c.Keys, time.Now(), c.MaxBytes, c.RequestsPerHour); err == nil {
 		t.Fatal("forged signature accepted")
 	}
 	delete(c.Keys, valid.KeyID)
-	if _, err := verify(token, c.Edge, c.Keys, time.Now(), c.MaxBytes); err == nil {
+	if _, err := verify(token, c.Edge, c.Keys, time.Now(), c.MaxBytes, c.RequestsPerHour); err == nil {
 		t.Fatal("revoked key accepted")
 	}
 }
@@ -143,7 +145,7 @@ func TestAdmissionCapsAndReservedPools(t *testing.T) {
 	if releaseB == nil {
 		t.Fatal("probe starved browser reservation:", code)
 	}
-	if !s.pools["probe"].active || !s.pools["browser"].active {
+	if s.pools["probe"].active != 1 || s.pools["browser"].active != 1 {
 		t.Fatal("two reserved pools not active")
 	}
 	releaseP()
@@ -184,6 +186,56 @@ func TestStateCapacityFailsClosed(t *testing.T) {
 	q := claims("browser", "new-nonce")
 	if f, code := s.admit(q, "new-token", time.Now()); f != nil || code != "state_capacity" {
 		t.Fatal("state capacity did not fail closed", code)
+	}
+	ts := httptest.NewServer(s)
+	defer ts.Close()
+	r, b := request(t, ts, makeToken(t, c, q), "https://dashboard.invalid", strings.NewReader("test"))
+	if r.StatusCode != 503 || r.Header.Get("Retry-After") != "30" || !bytes.Contains(b, []byte("state_capacity")) {
+		t.Fatal("state pressure did not return explicit retryable 503")
+	}
+}
+
+func TestConfiguredPoolsQuotasAndBusyResponse(t *testing.T) {
+	c := testConfig()
+	c.BrowserSlots = 2
+	c.BrowserRate, c.ProbeRate = MiB/2, 3*MiB/2
+	c.RequestsPerHour = 3
+	s, ts := serve(t, c)
+	q := claims("browser", "configured")
+	q.MaxRequests = 3
+	now := time.Now()
+	f1, code := s.admit(q, "token-1", now)
+	if f1 == nil {
+		t.Fatal(code)
+	}
+	defer f1()
+	other := q
+	other.Subject = "other-user"
+	f2, code := s.admit(other, "token-2", now)
+	if f2 == nil {
+		t.Fatal("configured second browser slot unavailable", code)
+	}
+	defer f2()
+	third := q
+	third.Subject = "third-user"
+	r, b := request(t, ts, makeToken(t, c, third), "https://dashboard.invalid", strings.NewReader("test"))
+	if r.StatusCode != 429 || r.Header.Get("Retry-After") != "2" || !bytes.Contains(b, []byte("pool_busy")) {
+		t.Fatal("busy pool did not return explicit queue hint")
+	}
+	if s.pools["browser"].rate != MiB/2 || s.pools["probe"].rate != 3*MiB/2 {
+		t.Fatal("configured rates lost")
+	}
+	probe := claims("probe", "quota-config")
+	probe.MaxRequests = 3
+	for i := 0; i < 3; i++ {
+		f, code := s.admit(probe, "same-probe-token", now)
+		if f == nil {
+			t.Fatal(code)
+		}
+		f()
+	}
+	if f, code := s.admit(probe, "same-probe-token", now); f != nil || code != "hourly_limit" {
+		t.Fatal("configured lower quota ignored", code)
 	}
 }
 
@@ -350,7 +402,7 @@ func TestRealSocketIdleAndAbsoluteDeadlines(t *testing.T) {
 			if absolute {
 				expect = "absolute_timeout"
 			}
-			if status != 408 || result.Code != expect || result.Complete {
+			if status != 408 || result.Code != expect || result.Complete || !result.Capped || result.PoolBytesPerSecond != c.ProbeRate {
 				t.Fatalf("status=%d code=%s", status, result.Code)
 			}
 			if absolute && result.Bytes < 3 {
@@ -392,7 +444,8 @@ func TestPayloadNotReturnedLoggedOrStored(t *testing.T) {
 		t.Fatal("sink created a file")
 	}
 	var result Result
-	if json.Unmarshal(b, &result) != nil || !result.Complete || result.Bytes != int64(len(payload)) {
+	if json.Unmarshal(b, &result) != nil || !result.Complete || result.Bytes != int64(len(payload)) ||
+		!result.Capped || result.PoolBytesPerSecond != c.ProbeRate {
 		t.Fatal("discard result mismatch")
 	}
 }
