@@ -124,6 +124,7 @@ def run(harness):
     captured = []
     process = harness.spawn("frontend", [harness.args.caddy, "run", "--config", "Caddyfile", "--adapter", "caddyfile"],
                             cwd=directory, stderr=subprocess.PIPE)
+    harness.reload_process = process
 
     def collect_stderr():
         try:

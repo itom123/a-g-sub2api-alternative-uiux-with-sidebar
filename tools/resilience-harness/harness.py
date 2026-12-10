@@ -96,6 +96,7 @@ class Harness:
         self.jwt_secret = secrets.token_hex(32)
         self.keys = {p: "sk-" + secrets.token_hex(24) for p in ("openai", "anthropic")}
         self.relay_control = self.private_json("relay-control.json", {})
+        self.normal_caddy_processes = []
 
     def private_json(self, name, value):
         path = self.work / name
@@ -150,7 +151,7 @@ class Harness:
                 "-U", self.database if database else "postgres", "-d", self.database if database else "postgres"]
         return command(args, data=text.encode(), env=env).decode().strip()
 
-    def start_app(self):
+    def start_app(self, binary=None):
         env = {"PATH": os.environ["PATH"], "HOME": str(self.work), "TZ": "UTC", "DATA_DIR": str(self.work / "app"),
                "AUTO_SETUP": "true", "ADMIN_EMAIL": self.admin_email, "ADMIN_PASSWORD": self.admin_password,
                "JWT_SECRET": self.jwt_secret, "DATABASE_HOST": "192.0.2.6", "DATABASE_PORT": str(self.args.postgres_port),
@@ -159,7 +160,10 @@ class Harness:
                "SERVER_HOST": "0.0.0.0", "SERVER_PORT": "8080", "SERVER_MODE": "release",
                "PRICING_REMOTE_URL": "http://127.0.0.1:9090/pricing", "PRICING_HASH_URL": "http://127.0.0.1:9090/hash"}
         (self.work / "app").mkdir(exist_ok=True)
-        process = self.spawn("origin", [self.args.app], env=env, cwd=Path(self.args.source) / "backend")
+        if binary is not None:
+            env["AG_RESTART_FIXTURE_LEDGER"] = str(self.work / "restart-get-ledger.jsonl")
+        process = self.spawn("origin", [binary or self.args.app], env=env, cwd=Path(self.args.source) / "backend")
+        self.app_process = process
         for _ in range(120):
             if process.poll() is not None:
                 raise StageError("app_exited_before_health")
@@ -231,11 +235,13 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             self.config_hashes[name] = {"semantic_sha256": hashlib.sha256(normalized.encode()).hexdigest(),
                                         "runtime_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
             self.run(name, [self.args.caddy, "validate", "--config", path])
-            self.spawn(name, [self.args.caddy, "run", "--config", path])
+            self.normal_caddy_processes.append(self.spawn(name, [self.args.caddy, "run", "--config", path]))
         for port in (18080, 18081, 18082):
             self.spawn("edge", [sys.executable, HERE / "harness.py", "worker", "relay", "--port", str(port), "--control", self.relay_control])
         from reload_case import prepare
         self.reload_directory = prepare(self)
+        from restart_case import prepare as prepare_restart
+        self.restart_directory = prepare_restart(self)
         time.sleep(2)
 
     def snapshot(self):
@@ -367,6 +373,10 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         reload_result = run(self)
         self.results.append(reload_result)
         print(json.dumps(reload_result), flush=True)
+        from restart_case import run as restart
+        for row in restart(self):
+            self.results.append(row)
+            print(json.dumps(row), flush=True)
 
     def cleanup(self):
         for process in reversed(self.processes):
@@ -388,6 +398,8 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--app", required=True)
+    parser.add_argument("--restart-app", required=True)
+    parser.add_argument("--restart-receipt", required=True)
     parser.add_argument("--source", required=True)
     parser.add_argument("--source-sha", required=True)
     parser.add_argument("--lane", choices=("main", "candidate"), required=True)
@@ -407,6 +419,14 @@ def main():
               "config_hashes": harness.config_hashes, "cases": harness.results, "fatal_stage": None,
               "transport_model": "three TCP receivers; SSH framing/multiplexing and SSH recovery are not modeled"}
     try:
+        from build_restart_fixture import binary_controls
+        report["restart_fixture_build"] = json.loads(Path(args.restart_receipt).read_text())
+        report["restart_fixture_binary_controls"] = binary_controls(args.app, args.restart_app)
+        if not all(report["restart_fixture_build"]["controls"].values()):
+            raise StageError("restart_fixture_build_controls_failed")
+        if (report["restart_fixture_build"]["instrumented_binary_sha256"] != hashlib.sha256(Path(args.restart_app).read_bytes()).hexdigest()
+                or report["restart_fixture_build"]["source_sha"] != args.source_sha):
+            raise StageError("restart_fixture_build_receipt_mismatch")
         version = command([args.caddy, "version"]).decode().split()[0]
         if version != "v" + CADDY_VERSION:
             raise StageError("caddy_version_mismatch")
@@ -435,6 +455,10 @@ if __name__ == "__main__":
         elif mode == "reload_probe":
             from reload_case import probe
             print(json.dumps(probe(**json.load(sys.stdin))))
+        elif mode in ("restart_request", "restart_load"):
+            from restart_case import request, load
+            plan = json.loads(Path(sys.argv[3]).read_text())
+            print(json.dumps(request(plan) if mode == "restart_request" else load(plan)))
         elif mode == "relay":
             worker_parser = argparse.ArgumentParser()
             worker_parser.add_argument("--port", type=int, required=True)

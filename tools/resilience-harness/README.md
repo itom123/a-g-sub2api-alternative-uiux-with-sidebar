@@ -143,6 +143,48 @@ The signal anchor is captured immediately before the signal syscall, after the
 candidate file write. Per-client completion times are also reported relative to
 that anchor; reload-success time is distinct from request and socket drain.
 
+HR2 runs three frontend variants after HR1: current (no retries), a positive
+control with only `lb_try_duration 20s` / `lb_try_interval 250ms`, and F1 with
+those fields plus `lb_retry_match { expression false }`. The native adapted
+load-balancing objects must exactly match the reviewed values; their hashes
+are included. No response-status retry is enabled. Dial errors can retry all
+methods; the explicit false matcher excludes every post-connection retry.
+
+New POST JSON, POST SSE and counted GET requests arrive every 400 ms, spanning
+the closed-listener interval. Every client makes exactly one attempt. Current
+must expose a 502 gap for all three kinds, with no execution/billing for those
+failures. F1 and the positive control must deliver every new request intact,
+with exactly one execution. Each POST has a runtime-generated synthetic API
+key and a content tag that survives chat conversion; execution, provider usage,
+app usage, tokens and debit reconcile **per request**, then against the balance.
+The GET counter has no model usage row because it performs no inference.
+
+An already admitted POST is held before response headers; all three variants
+must return its error with exactly one execution. An admitted GET is held
+before headers on its first execution. Current and F1 must return its error
+with one execution; the duration/interval-only positive control must retry it
+and return success with two executions. This is a deliberate synthetic side
+effect, showing why the false matcher matters. A separate Anthropic SSE stream
+has a planned natural duration of 30 s and must have delivered a data event
+before SIGTERM. Its cut, partial bytes, usage and cut time relative to SIGTERM
+are reported as a known defect; they cannot be counted as completed delivery.
+
+HR2 starts the same real app build with a CI-only counted GET handler. The
+instrumented binary is built separately from a **runner-temp copy** of backend;
+the workspace tree must hash identically before/after. The ordinary binary must
+not contain `/_fixture/`, while the HR2 binary must contain it. Original-tree,
+main-file, handler and binary hashes and positive/negative controls are retained.
+The regular cases use the untouched binary. Before starting the HR2 binary,
+ordinary edge/frontend/HR1 proxies are stopped; only the explicit HR2 frontend
+allowlist reaches the fixture in the default-route-free namespace. Neither this
+build nor route is used by production-package workflows.
+
+The real app receives SIGTERM after the wrapper's modeled 2 s post-swap delay,
+runs its unchanged 5 s HTTP Shutdown and deferred cleanup, exits, then a new
+process starts. Actual exit/start/healthy times and PID changes are retained.
+This is a warm same-build restart, with a synthetic swap marker; cold migrations,
+binary replacement and the production supervisor are outside its evidence.
+
 Every case includes `expected_current`, `known_defect`, observations, independent
 oracle deltas and named assertions. Known defects (unexplained parser/idle errors
 and absent correlated recovery) remain visible while their **current behavior**

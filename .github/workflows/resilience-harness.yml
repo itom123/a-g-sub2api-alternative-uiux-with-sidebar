@@ -106,6 +106,14 @@ jobs:
           APP_SHA: ${{ matrix.lane == 'main' && needs.refs.outputs.main || needs.refs.outputs.candidate }}
         run: |
           CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.Commit=$APP_SHA" -o "$RUNNER_TEMP/sub2api" ./cmd/server
+      - name: Build separate HR2 fixture in runner-temp source copy
+        env:
+          APP_SHA: ${{ matrix.lane == 'main' && needs.refs.outputs.main || needs.refs.outputs.candidate }}
+        run: |
+          python3 harness/tools/resilience-harness/build_restart_fixture.py \
+            --source "$GITHUB_WORKSPACE/source" --normal-app "$RUNNER_TEMP/sub2api" \
+            --output "$RUNNER_TEMP/sub2api-restart-fixture" --receipt "$RUNNER_TEMP/restart-build.json" \
+            --source-sha "$APP_SHA"
       - name: Exercise isolated synthetic request path
         env:
           APP_SHA: ${{ matrix.lane == 'main' && needs.refs.outputs.main || needs.refs.outputs.candidate }}
@@ -118,6 +126,7 @@ jobs:
           sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" PYTHONPATH="$RUNNER_TEMP/resilience-python" \
             python3 harness/tools/resilience-harness/harness.py \
             --app "$RUNNER_TEMP/sub2api" --source "$GITHUB_WORKSPACE/source" \
+            --restart-app "$RUNNER_TEMP/sub2api-restart-fixture" --restart-receipt "$RUNNER_TEMP/restart-build.json" \
             --source-sha "$APP_SHA" --lane "$LANE" --region "$REGION" \
             --caddy "$RUNNER_TEMP/caddy/caddy" --output "$GITHUB_WORKSPACE/verdicts/$REGION-$LANE.json"
       - name: Save synthetic verdicts only

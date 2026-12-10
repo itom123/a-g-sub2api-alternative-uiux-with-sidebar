@@ -183,7 +183,7 @@ def raw_request(spec):
               "response_bytes": 0, "terminal": False, "fixture_text": False,
               "response_headers_received": False, "body_class": "unobserved", "status_line": None,
               "client_started_unix_s": time.time(), "client_started_monotonic_s": started}
-    payload = body(spec.get("protocol", "chat"), spec.get("stream", False), spec.get("size", 808100))
+    payload = body(spec.get("protocol", "chat"), spec.get("stream", False), spec.get("size", 808100), spec.get("fixture_tag"))
     encoding = spec.get("encoding")
     if encoding == "gzip":
         payload = gzip.compress(payload, mtime=0)
@@ -192,7 +192,7 @@ def raw_request(spec):
     result["encoded_bytes"] = len(payload)
     sock = socket.create_connection((spec["host"], spec["port"]), timeout=10)
     result["client_local_port"] = sock.getsockname()[1]
-    sock.settimeout(190)
+    sock.settimeout(spec.get("socket_timeout_s", 190))
     conn = sock
     try:
         if spec.get("tls", True):
@@ -277,20 +277,29 @@ def raw_request(spec):
         result["ttfb_s"] = round(time.monotonic() - started, 3)
         if spec.get("stream") and spec.get("progress_file"):
             chunks, count = [], 0
+            reported = False
             while count < 2 * 1024 * 1024:
-                line = response.readline(65536)
+                try:
+                    line = response.readline(65536)
+                except (OSError, http.client.HTTPException) as exc:
+                    result["transport_error"] = type(exc).__name__
+                    break
                 if not line:
                     break
                 chunks.append(line)
-                if not count:
-                    progress(spec, "sse-bytes-received", response_bytes=len(line))
                 count += len(line)
+                result["last_response_byte_s"] = round(time.monotonic() - started, 6)
+                if not reported and (not spec.get("progress_on_data") or line.startswith(b"data: ")):
+                    progress(spec, "sse-data-received" if spec.get("progress_on_data") else "sse-bytes-received", response_bytes=count)
+                    reported = True
             received = b"".join(chunks)
         else:
             received = response.read(2 * 1024 * 1024)
         result["response_bytes"] = len(received)
         result["body_class"] = body_class(received, response.status, spec.get("stream", False))
         result["protocol_valid"] = valid_response(received, spec.get("protocol", "chat"), spec.get("stream", False))
+        if spec.get("stream") and response.status == 200:
+            result["incomplete_native_stream"] = not result["protocol_valid"]
         result["fixture_text"] = b"fixture-ok" in received
         terminal = {"chat": b"[DONE]", "messages": b"message_stop", "responses": b"response.completed"}[spec.get("protocol", "chat")]
         result["terminal"] = terminal in received if spec.get("stream") else result["fixture_text"]

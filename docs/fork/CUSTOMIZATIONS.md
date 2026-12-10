@@ -919,6 +919,10 @@ checksum-pinned Caddy 2.11.7 hops, with independently impaired network namespace
 The same harness compares frozen current-main and PR app commits. It checks
 upload framing, header boundaries, idle stalls, pre-admission closes and partial
 TLS records against provider execution, real app usage and synthetic billing.
+HR1 checks graceful frontend reload during SSE/upload. HR2 checks actual backend
+restart with per-request execution/usage and current/default-retry/F1 frontends.
+Its separate counted-GET binary is built only from a disposable runner-temp copy;
+binary positive/negative controls exclude the fixture from the ordinary build.
 
 **Fork-owned files:** `tools/resilience-harness/` and the workflow. No production
 hook or runtime default is changed. Destructive tests stay on ephemeral
@@ -934,6 +938,8 @@ and SSE protocols, truncated receives/streams, execution/billing negative contro
 HTTP/2 downgrade detection, ciphertext evidence, receiver reuse and config drift.
 The dedicated workflow also runs `test_h2_client.py` with hash-pinned Python
 protocol dependencies; the ordinary fork guard keeps its standard-library subset.
+`test_restart.py` adds per-request duplicate/missing-execution negative controls,
+truncated-stream evidence and fail-closed fixture-build controls.
 The full Linux topology is checked by its dedicated workflow; merges still require
 lead review and separate owner approval.
 

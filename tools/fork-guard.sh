@@ -363,6 +363,8 @@ require_text .github/workflows/resilience-harness.yml '727b91701a392de6ebc502750
 require_text .github/workflows/resilience-harness.yml 'retention-days: 7' "resilience artifacts have bounded retention"
 require_text tools/resilience-harness/harness.py 'RUNNER_ENVIRONMENT' "destructive harness is restricted to an ephemeral hosted runner"
 require_text tools/resilience-harness/test_harness.py 'test_http_error_cannot_hide_execution_or_billing' "resilience oracle has execution and billing negative controls"
+require_text tools/resilience-harness/build_restart_fixture.py 'unmodified_binary_has_no_fixture_route' "HR2 fixture cannot enter the ordinary app binary"
+require_text tools/resilience-harness/test_restart.py 'test_each_short_request_must_reconcile_not_just_aggregate' "restart oracle detects duplicate and missing requests individually"
 
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
