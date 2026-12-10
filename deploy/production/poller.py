@@ -7,13 +7,16 @@ replayed. Credentials are read only by the canary from the host's existing env.
 """
 import argparse
 import contextlib
+from datetime import datetime, timedelta, timezone
 import hashlib
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -30,6 +33,13 @@ DIGEST = re.compile(r'[0-9a-f]{64}')
 TERMINAL = {'committed', 'rolled_back', 'rollback_failed', 'prepare_failed', 'aborted_untouched'}
 MAX_ARCHIVE = 512 * 1024 * 1024
 MAX_EXTRACTED = 1024 * 1024 * 1024
+# Modern Asia/Shanghai is fixed UTC+08:00. Explicit fixed-zone arithmetic avoids
+# both host/London DST and a dependency on a separately installed tzdata package.
+ACTIVATION_ZONE = timezone(timedelta(hours=8), name='Asia/Shanghai')
+ACTIVATION_START = (5, 30)
+ACTIVATION_END = (6, 30)
+OVERRIDE_NAME = 'ACTIVATION-OVERRIDE.json'
+MAX_OVERRIDE_SECONDS = 3600
 
 
 class Failure(RuntimeError):
@@ -39,6 +49,58 @@ class Failure(RuntimeError):
 def require(condition, reason):
     if not condition:
         raise Failure(reason)
+
+
+def activation_window(now):
+    """Half-open daily start window, expressed in China time, never host time."""
+    local = datetime.fromtimestamp(now, ACTIVATION_ZONE)
+    start = local.replace(hour=ACTIVATION_START[0], minute=ACTIVATION_START[1], second=0, microsecond=0)
+    end = local.replace(hour=ACTIVATION_END[0], minute=ACTIVATION_END[1], second=0, microsecond=0)
+    allowed = start <= local < end
+    next_start = start if local < start else start + timedelta(days=1)
+    return {'allowed': allowed, 'basis': 'daily-window' if allowed else 'outside-window',
+            'timezone': 'Asia/Shanghai', 'start': '05:30', 'end_exclusive': '06:30',
+            'checked_at': now, 'next_activation_at': None if allowed else next_start.timestamp()}
+
+
+def activation_override(path, sha, now):
+    """A private operator assertion of owner approval, not a new trust boundary.
+
+    Pin it to one candidate and at most one hour. Never create/renew it here.
+    Invalid, stale or absent files cannot turn routine deferral into an error.
+    No free-form approval text or file contents are copied into logs.
+    """
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return {'state': 'absent'}
+    except OSError:
+        return {'state': 'invalid'}
+    try:
+        require(stat.S_ISREG(info.st_mode) and info.st_size <= 4096, 'unsafe-override-file')
+        if os.name != 'nt':
+            require(info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) == 0o600, 'unsafe-override-permissions')
+        fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+        with os.fdopen(fd, 'rb') as source:
+            opened = os.fstat(source.fileno())
+            require((opened.st_dev, opened.st_ino) == (info.st_dev, info.st_ino), 'override-replaced')
+            value = json.loads(source.read(4097))
+        require(isinstance(value, dict) and set(value) == {
+            'schema', 'source_commit', 'approved_by', 'approval_id', 'issued_at', 'expires_at'}, 'invalid-override-schema')
+        require(type(value['schema']) is int and value['schema'] == 1 and value['approved_by'] == 'owner', 'owner-approval-required')
+        require(isinstance(value['approval_id'], str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,95}', value['approval_id']), 'invalid-approval-id')
+        require(type(value['issued_at']) in (int, float) and type(value['expires_at']) in (int, float)
+                and math.isfinite(value['issued_at']) and math.isfinite(value['expires_at']), 'invalid-override-times')
+        issued, expires = value['issued_at'], value['expires_at']
+        require(0 < expires-issued <= MAX_OVERRIDE_SECONDS and issued <= now, 'invalid-override-lifetime')
+        if expires <= now:
+            return {'state': 'expired'}
+        if value['source_commit'] != sha:
+            return {'state': 'different-candidate'}
+        return {'state': 'valid', 'approval_id': value['approval_id'],
+                'source_commit': sha, 'issued_at': issued, 'expires_at': expires}
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, Failure):
+        return {'state': 'invalid'}
 
 
 def module(name, path):
@@ -324,6 +386,21 @@ class Poller:
         require(gates.get('ready') is True, 'checks-not-green')
         return gates
 
+    def activation_permission(self, sha):
+        now = self.clock()
+        decision = activation_window(now)
+        override = activation_override(self.state / OVERRIDE_NAME, sha, now)
+        decision['override'] = override
+        if not decision['allowed'] and override['state'] == 'valid':
+            decision.update(allowed=True, basis='owner-override', next_activation_at=None)
+        return decision
+
+    def defer_activation(self, sha, decision):
+        self.operation(phase='deferred', reason='outside-activation-window', retry_after=0,
+                       activation_gate=decision)
+        return self.status('deferred', commit=sha, reason='outside-activation-window',
+                           activation_gate=decision)
+
     def stage(self, sha):
         release = self.api.release(sha)
         require(release is not None and not release.get('draft') and release.get('tag_name') == 'production-' + sha,
@@ -366,6 +443,30 @@ class Poller:
         require(receipt.get('state') == 'prepared', 'uncertain-prepare-receipt')
         return cli(root / 'controller.py', ['status', '--attempt', receipt['attempt']])
 
+    def restart_observation(self, operation, state):
+        # The controller already journals backend_swapped immediately after the
+        # actual os.replace. Do not substitute activation-intent or build time,
+        # and do not pretend this observes the wrapper's later SIGTERM.
+        result = {'backend_swap_at': None, 'wrapper_sigterm_at': None,
+                  'source': 'controller/events.jsonl', 'state': 'unobserved'}
+        try:
+            path = Path(state['attempt']) / 'events.jsonl'
+            require(path.is_file() and not path.is_symlink(), 'events-unavailable')
+            with path.open('rb') as source:
+                source.seek(max(0, path.stat().st_size - 256 * 1024))
+                for line in source.read(256 * 1024).splitlines():
+                    try:
+                        row = json.loads(line)
+                        stamp = row.get('time')
+                        if row.get('event') == 'backend_swapped' and type(stamp) in (int, float) \
+                                and math.isfinite(stamp) and operation['activation_started_at'] <= stamp <= self.clock() + 5:
+                            result.update(backend_swap_at=stamp, state='observed')
+                    except (ValueError, AttributeError, TypeError):
+                        continue
+        except (OSError, KeyError, TypeError, Failure):
+            pass
+        return result
+
     def finish(self, operation):
         root = Path(operation['canary_root'])
         state = self.controller_status(operation)
@@ -391,6 +492,8 @@ class Poller:
                 pass
             state = self.controller_status(operation)
             terminal = state.get('state', {}).get('state')
+        observation = self.restart_observation(operation, state)
+        self.operation(restart_observation=observation)
         if terminal in TERMINAL and terminal != 'rollback_failed' and state.get('host_lock_held') is not False:
             # Never publish installed/tooling receipts on missing cleanup proof.
             # rollback_failed intentionally remains a terminal failure with lock.
@@ -426,7 +529,8 @@ class Poller:
         os.symlink(tools, temporary, target_is_directory=True)
         os.replace(temporary, self.state / 'current')
         self.operation(phase='committed', committed_at=self.clock())
-        return self.settled_status('committed', commit=operation['sha'], attempt=Path(state['attempt']).name)
+        return self.settled_status('committed', commit=operation['sha'], attempt=Path(state['attempt']).name,
+                                   restart_observation=observation, activation_gate=operation.get('activation_gate'))
 
     def resume(self, operation):
         phase = operation.get('phase')
@@ -453,9 +557,15 @@ class Poller:
                 cli(root / 'controller.py', ['close-untouched', '--attempt', receipt['attempt']], timeout=90)
                 self.operation(phase='aborted_untouched', retry_after=self.clock() + 900)
                 raise
+            decision = self.activation_permission(operation['sha'])
+            if not decision['allowed']:
+                # A canary may finish after 06:30. Release its prepared lock;
+                # never keep a controller armed until tomorrow's window.
+                cli(root / 'controller.py', ['close-untouched', '--attempt', receipt['attempt']], timeout=90)
+                return self.defer_activation(operation['sha'], decision)
             # Durable activation intent precedes invocation. An exception or
             # crash after this point is reconciled exclusively through status.
-            self.operation(phase='activation_started', activation_started_at=self.clock())
+            self.operation(phase='activation_started', activation_started_at=self.clock(), activation_gate=decision)
             package = Path(operation['package_root'])
             try:
                 cli(package / 'tools/activate_prepared.py', ['--canary-root', str(root)], timeout=520,
@@ -480,11 +590,20 @@ class Poller:
                 return self.settled_status('up-to-date', commit=sha)
             if operation.get('sha') == sha and operation.get('retry_after', 0) > self.clock():
                 return self.status('candidate-blocked', commit=sha, reason=operation.get('reason', operation.get('phase')))
-            self.operation(sha=sha, phase='checking', started_at=self.clock())
+            # Waiting candidates need only the normal main-SHA lookup. Hashing
+            # the installed binary/frontend on every deferred poll is wasteful;
+            # the full safety gate still runs before any preparation/activation.
+            decision = self.activation_permission(sha)
+            if not decision['allowed']:
+                return self.defer_activation(sha, decision)
+            self.operation(sha=sha, phase='checking', started_at=self.clock(), activation_gate=None)
             try:
                 self.gate_current(sha)
                 require(self.api.is_descendant(installed['source_commit'], sha), 'candidate-not-descendant-of-installed')
                 current = verify_baseline(self.app, installed)
+                decision = self.activation_permission(sha)
+                if not decision['allowed']:
+                    return self.defer_activation(sha, decision)
                 stage, package, manifest, deployment = self.stage(sha)
                 self.gate_current(sha)
                 baseline_path = stage / 'host-baseline.json'

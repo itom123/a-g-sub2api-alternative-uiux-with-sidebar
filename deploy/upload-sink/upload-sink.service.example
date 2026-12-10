@@ -1,0 +1,41 @@
+[Unit]
+Description=Bounded upload measurement sink
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+ExecStart=/REPLACE_BINARY_PATH/upload-sink --config /REPLACE_CONFIG_PATH/config.json
+LoadCredential=browser-key:/REPLACE_PRIVATE_PATH/browser-key
+LoadCredential=probe-a-key:/REPLACE_PRIVATE_PATH/probe-a-key
+LoadCredential=probe-b-key:/REPLACE_PRIVATE_PATH/probe-b-key
+Environment=GOMEMLIMIT=48MiB
+Environment=GOMAXPROCS=1
+CPUQuota=10%
+MemoryMax=64M
+TasksMax=32
+LimitNOFILE=128
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+LockPersonality=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+ReadOnlyPaths=/REPLACE_CONFIG_PATH
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=12s
+
+[Install]
+WantedBy=multi-user.target

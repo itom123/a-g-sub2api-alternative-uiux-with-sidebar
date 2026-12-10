@@ -991,9 +991,38 @@ Every production deploy must be built from a commit on `main`, with this guard g
 tree: anything that exists only outside `main` is lost the next time someone deploys from `main`. If an urgent fix
 must ship from a local tree, open the PR for it before (or right after) the deploy.
 
+## 28. China-time production activation window
+
+`deploy/production/poller.py` starts new deployment activations only during
+05:30–06:30 Asia/Shanghai (half-open, fixed UTC+08). Outside it, a new candidate
+is deferred with exit0, without weakening PAUSED, checks, ancestry, baseline or
+same-SHA semantics. The window is rechecked after preparation; a prepared attempt
+that missed it is closed untouched. Recovery of an already-started controller
+continues at all hours. A private, explicit, owner-approved override is bound to
+one candidate, expires within60minutes and bypasses only the clock. The controller's
+actual backend-swap event is retained for restart correlation; unobserved wrapper
+SIGTERM is never invented. Tests: `deploy/production/tests/test_activation_window.py`
+and the existing poller/crash-recovery suite. Upgrade/self-installation and first
+release constraints are documented in `deploy/production/README.md`.
+
 ## Adding a new fork customization
 
 1. Put the logic in fork-owned files and keep hooks in upstream files as small as possible.
 2. Name new migrations `9NN_fork_<name>.sql` (see UPSTREAM_SYNC.md); never renumber a migration already applied in
    production.
 3. Add an entry here, add its invariants and guard test files to `tools/fork-guard.sh`, and make sure CI is green.
+
+## 27. Bounded upload measurement sink
+
+- Fork-owned `tools/upload-sink/` is a standalone stdlib service, separate from
+  inference and inactive until explicitly deployed. `deploy/upload-sink/` contains
+  placeholder-only examples, with no production hosts, origins or credentials.
+- Tokens bind an audience, target edge and opaque subject; probe keys bind one
+  independently revocable vantage. Browser CORS uses exact configured origins.
+  Secrets stay in private runtime credential files.
+- Two reserved upload pools, rolling-hour subject/token quotas, size and pacing
+  limits, idle and absolute deadlines, bounded connection/state counts. Body
+  bytes are discarded in a fixed buffer and never logged or written to disk.
+- Guard tests: `tools/upload-sink/sink_test.go` and `config_test.go`; CI in
+  `.github/workflows/upload-sink.yml` runs race tests, vet and cross-builds.
+  `tools/fork-guard.sh` preserves the source, privacy boundary and CI hook.
