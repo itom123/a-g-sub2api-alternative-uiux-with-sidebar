@@ -15,7 +15,7 @@
           var theme = localStorage.getItem('theme')
           if (theme === 'dark' || (!theme && window.matchMedia('(prefers-color-scheme: dark)').matches)) root.classList.add('dark')
           var signedIn = !!localStorage.getItem('auth_token')
-          var appPage = /^\/(dashboard|keys|usage|admin|town|connections|glaud|subscriptions?|purchase|orders|redeem|affiliate|profile|available-channels|monitor|settings|batch-image|telegram)(\/|$)/.test(location.pathname)
+          var appPage = /^\/(dashboard|keys|usage|admin|connections|glaud|subscriptions?|purchase|orders|redeem|affiliate|profile|available-channels|monitor|settings|batch-image|telegram)(\/|$)/.test(location.pathname)
           if (signedIn && appPage) root.classList.add('ag-boot-shell')
         } catch (e) { /* storage blocked: plain paper */ }
       })()

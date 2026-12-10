@@ -279,23 +279,15 @@ const routes: RouteRecordRaw[] = [
       descriptionKey: 'usage.description'
     }
   },
+  // The Usage Town game was retired on 10 December 2026 (internal beta failed); its old addresses land on the
+  // account page and, for administrators, on the engagement forecasts that inherited its mathematics.
+  { path: '/town', redirect: '/dashboard' },
+  { path: '/admin/town', redirect: '/admin/engagement' },
   {
-    path: '/town',
-    name: 'UsageTown',
-    component: () => import('@/views/user/TownView.vue'),
-    meta: {
-      requiresAuth: true,
-      requiresAdmin: false,
-      title: 'Usage Town',
-      titleKey: 'town.title',
-      descriptionKey: 'town.description'
-    }
-  },
-  {
-    path: '/admin/town',
-    name: 'TownOversight',
-    component: () => import('@/views/admin/TownOversightView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'town.oversight.title', descriptionKey: 'town.oversight.description' }
+    path: '/admin/engagement',
+    name: 'AdminEngagement',
+    component: () => import('@/views/admin/EngagementView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'engagement.title', descriptionKey: 'engagement.description' }
   },
   {
     path: '/telegram',
@@ -1002,7 +994,7 @@ router.beforeEach(async (to, _from, next) => {
     return
   }
 
-  // Check admin requirement. Administrators play their own towns since 8 December 2026: /town is theirs too.
+  // Check admin requirement.
   if (requiresAdmin && !authStore.isAdmin) {
     // User is authenticated but not admin, redirect to user dashboard
     next('/dashboard')

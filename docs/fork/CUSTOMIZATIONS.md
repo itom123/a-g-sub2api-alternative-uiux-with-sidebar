@@ -347,27 +347,26 @@ their zh/en locale modules and specs. Hooks: `KeysView.vue`, `UserDashboardStats
 `fork-guard` checks these hooks and runs the import/service notice behavioral specs. No migration or billing
 algorithm changes are needed.
 
-## 14. Usage Town (用量小镇)
+## 14. Engagement and top-up forecasts (积极度与充值预测); the Usage Town retired
 
-Every customer's Inkline Town island grows with lifetime points, the town's own unit earned by using AG (a small active-day grant plus linear weighted-token and spend rewards; never shown as money), and is run by an official (组长/村书记/镇长/市长). It is anonymous to others and watch-only: a tap reads a building or home (`town/src/inspect.ts`), and the page shows the whole town's ledger. Its customer's one hand in the region is neighbourly dealings: grain from the public fund for a hungry neighbour, gifts of goods, and two-way trades the other customer accepts. These are anonymous and in-game only (`dealings.go`). A bigger town costs more upkeep; an unfed town shrinks from its edges and rebuilds when its customer returns. Off unless TOWN_ENABLED=true.
+The Usage Town (用量小镇) internal beta was closed as failed and taken offline on 10 December 2026 (owner). Its record
+is [USAGE-TOWN-SUNSET.md](USAGE-TOWN-SUNSET.md): what was removed, what was kept, and the tables migrations 903–907 leave
+in the database (the migrations stay byte for byte; fork-guard checks their checksums and that the game stays gone).
 
-- Engine: `town/`, vendored Inkline at e2b02f4 under Apache-2.0 with NOTICE, with marked `AG change:` edits to rendering: the town drawn as 2:1 isometric pixel art (`pixel-art.ts`: scene at 2 CSS px a texel, crisp texels, edges from depth; `pixel-style.ts`: material surfaces), original architecture families after real PRC buildings of 1949–1978 (`assets/commune*.ts`, references in `HAMLET-TOWN-ARCHITECTURE-REFERENCES.md`), villagers, vehicles and crews, the Showa day and night palettes, and the works a town's policy line plans on open land (`assets/landmarks.ts`, from `town/src/policy.ts`). AG's own code is in `town/src`: the engine, the official (`mayor.ts`), the ladder (`tiers.ts`), points (`points.ts`), upkeep (`upkeep.ts`) and the viewer. It is built into `backend/internal/town/engine/` (`engine.mjs`, embedded and run with Node, and `describe.json`, from which the Go side reads the ladder, points and upkeep constants and checks itself against the engine's samples) and into `frontend/public/town-viewer/` (the viewer, with LICENSE and NOTICE).
-- Backend: `backend/internal/town` and migration `903_fork_usage_town.sql`. Its eight additive tables preserve the usage ledger (kept beyond usage_logs retention), the ledger's state, the towns, their journal, neighbour links, aid, public-fund spending and relations. API: /api/v1/town, /state, /save, /region, /picture, /dealings (aid, gift, offers). Migration 904 adds atomic reservations, durable delivery receipts and request idempotency. Runtime: `TOWN_ENABLED`, `TOWN_NODE`, `TOWN_CACHE_DIR`. One Node process runs at a time with its heap capped at 384 MB, and the engine rests after a failure.
-- World and transport: migration 905 adds a persisted server-generated atlas, per-customer resource knowledge and timed goods journeys. `/town/atlas` and `/town/atlas/route` use the authenticated customer's scope; `/admin/town/atlas` is separately authorized oversight. The normal region worker creates the world once, preserving existing locations and saves. `TOWN_WORLD_ENABLED=false` disables new world/route activity; already dispatched goods still respect their existing outbox arrival time. See [world scope and acceptance](HAMLET-WORLD-LIVE.md); extraction/depletion, new production chains and optional policies remain separate work.
-- Contract: docs/fork/USAGE-TOWN-API.md. Plan: docs/fork/USAGE-TOWN.md.
-- Renewal v8: linear construction within thresholds 150/1,500/15,000, a usage-earned construction allocation independent of the discretionary public fund, planner housing-goal fixes, infrastructure/weather resilience and compatible save metadata. Admins have no personal Town UI/API; `/api/v1/admin/town` provides independently role-checked customer oversight and read-only view/save inspection. See `HAMLET-TOWN-RENEWAL.md`, including downgrade precautions.
-- When upgrading Inkline: replace `town/inkline`, re-apply the `AG change:` edits (grep the old copy for them) and, if Pixi changes, `town/patches/pixi.js@8.23.0.patch`, then run `pnpm test` and `pnpm build` in `town/`.
-- Pages (design session): `frontend/src/views/user/TownView.vue`, `frontend/src/components/town/*`, `frontend/src/api/town.ts`
-  and the `town` zh/en locale modules, styled in `ag-system.css` §21. Hooks: the `/town` route, the 用量 sidebar entry (shown
-  only while `GET /api/v1/town/state` says the town is on), the dashboard card in `DashboardView.vue` and the `navTown`,
-  `turnLeft`, `turnRight` and `pause` icons. The page leads with one message (持续使用 AG，你的小镇就会成长) and counts in
-  points (工分), never yuan; the unit's name is the `town.unit` locale key. Halls, huddles (碰头会) and the fund (公积金)
-  use the Cultural Revolution period's administrative names (owner's choice), never its campaign vocabulary. Dark pages
-  draw the town at the viewer's dusk. The viewer is loaded only on the town page, from `/town-viewer/viewer.js`; never put a
-  `town` folder in `frontend/public`, which would be served instead of the page. Identity: the customer's own town is the
-  solid seal and "你的…"; every other town is a generated name, seal, tier and condition, with no account data and with
-  strangers' news dated by day only. Guard tests: `components/town/__tests__/*`, `views/user/__tests__/TownView.spec.ts`,
-  `e2e/town.spec.ts`.
+Its engagement mathematics (points, the ladder, the momentum law, continuity) and its permanent daily ledger
+(`town_usage_daily`) live on in `backend/internal/engagement`, checked against the engine's frozen answers
+(`testdata/kept_math_golden.json`). They feed a statistical model, recomputed every minute and refitted every 15
+minutes: BG/BB activity and lapsing, gamma-gamma spend, a ridge-penalised discrete-time top-up hazard (runway, the
+customer's own top-up rhythm, frequency, idleness, vitality) and a 30-day Monte Carlo per customer, backtested at every
+refit. Specification: [ENGAGEMENT-PROPENSITY.md](ENGAGEMENT-PROPENSITY.md).
+
+- Backend: `backend/internal/engagement` (service, ledger, model, handler), `internal/handler/engagement.go`, the
+  `/admin/engagement` group in `routes/admin.go`, wire providers. `ENGAGEMENT_DISABLED=true` stops it. CI runs its ledger
+  tests on PostgreSQL (`ENGAGEMENT_TEST_DATABASE_URL`).
+- Page: `frontend/src/views/admin/EngagementView.vue`, `components/admin/engagement/*`, `api/admin/engagement.ts`, the
+  `engagement` zh/en locale modules, `ag-system.css` §28; the 客户 sidebar entry (trending-up glyph). `/town` redirects
+  to the account page and `/admin/town` to the forecasts. Tests: `views/admin/__tests__/EngagementView.spec.ts`,
+  `e2e/engagement-forecasts.spec.ts`.
 
 ## 25. Peer row actions to the Groups standard; Revenue tables; ClawHub tenant layout
 
@@ -442,15 +441,15 @@ sizing. Check across build especially for phone views", and the outstanding phon
 
 ---
 
-## 23. County oversight, check marks, chart keys, the county map and the world prototype
+## 23. Check marks and chart keys
+
+The county oversight, the county map and the world prototype of the original section retired with the Usage Town
+(10 December 2026, [USAGE-TOWN-SUNSET.md](USAGE-TOWN-SUNSET.md)).
 
 Owner, 7 December 2026 (design-max redesign). Fork-owned files:
 
-- County oversight: `backend/internal/town/admin.go` (`GET /admin/town/overview`: county and search aggregates, read-only, no migration; the detail names the customer's current address), `frontend/src/api/townOversight.ts`, `frontend/src/views/admin/TownOversightView.vue`, `frontend/src/components/town/oversight/*`, `ag-system.css` §24.
 - Check marks: `ag-system.css` §25 draws every native checkbox, `.ag-check`, `menuitemcheckbox` and `span.checkbox` as one 15px square; no view edits.
 - Chart keys: `frontend/src/components/charts/ChartKey.vue`, `chartKey.ts`, `utils/chartGutters.ts` (measured axis gutters for time groups and paired charts); every chart's canvas legend is off (`utils/chartTheme.ts`). Keys on the admin and customer token charts, the customer pair, ops throughput and errors, payments revenue, the channel monitor and both account-stats dialogs; account switching carries its figure in its heading. A cell key measures itself and takes fewer cells to a row (in even rows) where a name would be cut; names wrap to two lines, never mid-word. `ag-system.css` §26.
-- County map: `frontend/src/components/town/TownRegionMap.vue`, `cartography.ts`, `placeLabels` in `town.ts` (names avoid seals, signals and names, slide along the frame, and the customer's own takes the least-covering side); `ag-system.css` §21 (region rules replaced).
-- World prototype (administrators only): `frontend/src/components/town/atlas/*`, `ag-system.css` §27; contract `docs/fork/HAMLET-WORLD-ATLAS.md`.
 
 ## 22. Phone cards for accounts and keys; usage summary; endpoint list
 
@@ -798,9 +797,7 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   share `.ag-status-chip`: one 24px height, one minimum width, name at the start and countdown at the end
   (`AccountStatusIndicator.vue`, `ag-system.css`). `HelpTooltip.vue` opens 9px off its trigger and 16px inside the
   window, with 12/19px padding. In the header, the currency button, the notices bell and the language menu hover with
-  the same inset outline as search and docs, with no grey wash or grow. The county map (`TownRegionMap.vue`) parts
-  crowded seals with `spreadTowns()` (`town.ts`), draws twinned links as two fine lines, and shows a town's details in
-  one readout line under the map instead of a card over it.
+  the same inset outline as search and docs, with no grey wash or grow.
 - **Payment overview cards** (`components/admin/payment/OrderStatsCards.vue`, owner 6 December: icons "横向混乱不匹配",
   layout off the 0.618 rules): the admin dashboard's stat card in `DashboardStatGrid`, with one 15px ink icon leading
   each label (calendar, chart, document, calculator), the figure and a caption on one start line. A card never goes
@@ -852,9 +849,8 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   the platform's share of spend as a `ModelShareMeter` bar, then today / requests / tokens and any quota windows. The
   notice card's actions stand right of the notices from 640px. 钱花在哪里 puts its switches in the head and its totals
   on the foot line. 用量稳定性 has its subtitle under the title and its 7-day bars on the metric strip's four columns.
-  The town card shows the newest 镇志 lines (three, up to six on wider cards) and its picture grows to the facts' height.
 - **No flashes between pages (owner, 6 December):** the sidebar's extension state lives in
-  `components/layout/extensionAccess.ts` (a remounted sidebar no longer shows 申请使用 … or drops 用量小镇) and its scroll
+  `components/layout/extensionAccess.ts` (a remounted sidebar no longer shows 申请使用 …) and its scroll
   position is restored before the first paint. `NavigationProgress` is a 2px top line, not a full-screen `PageLoading`
   sheet; `PageLoading` sits in the content area and appears only after 200 ms. `index.html` applies the saved theme
   before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts; its script
@@ -897,8 +893,7 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   table's frozen email column stops at 18rem (`ag-user-email`). `ag-system.css` §22. Tests:
   `utils/__tests__/floatingPanel.place.spec.ts`, `components/common/__tests__/FloatingMenu.spec.ts`, `Select.spec.ts`
   and `e2e/floating-menus.spec.ts` with `e2e/overlayGeometry.ts` (every open menu measured against the screen at
-  320–1024px wide and 480–1000px high, both roles, both languages, both themes). `frontend/.eslintignore` skips the
-  generated `public/town-viewer/`.
+  320–1024px wide and 480–1000px high, both roles, both languages, both themes).
 - **No version badge:** `AppSidebar.vue` carries no `<VersionBadge>`, the Sub2API version "i" under `AG_>` (owner,
   4 December, and again 6 December). `VersionBadge.vue` stays in the tree unused, to keep upstream merges simple.
 - **Palette:** paper stays white and ink black (swapped in dark mode). The 1960s Showa palette (paletadecolores.org,

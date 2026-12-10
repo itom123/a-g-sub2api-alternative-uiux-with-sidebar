@@ -42,6 +42,12 @@ echo "== Static invariants"
 declare -A MIGRATIONS=(
 	["262_group_subscription_sharing.sql"]="efd61ba212d548803dfbffd0d7b5b64afc438e02ef3857da4bbe1e862db03617"
 	["263_balance_overflow_user_and_any_source.sql"]="f39edab9326cad0f92b9f96e615fe236f6e5d4caaa04cd07ca138402a206bbd5"
+	# The retired Usage Town's migrations are applied in production: they stay, byte for byte.
+	["903_fork_usage_town.sql"]="e801e7762c5084832df8092bd7a837622385d1f42f9203ee00ddf87d1004d54b"
+	["904_fork_town_transfers.sql"]="e7ad0325b3241378cad5b8cf6c28d6e128b055711f184bbc4cf161b7d03691b6"
+	["905_fork_town_world.sql"]="251ccb9480ae184225378899087076af7d1e20e98543d2b5059e81552ce60ee0"
+	["906_fork_town_commands.sql"]="4de3e49f7eb9770dd883190f1b943e3406454e0f947690b240573d3aabf8c238"
+	["907_fork_town_ideology.sql"]="58f07b6ab52c9b93229f04ff7311a50eeff82a201eee4e120ba4ca3780af08fa"
 )
 for name in "${!MIGRATIONS[@]}"; do
 	path="backend/migrations/$name"
@@ -157,7 +163,6 @@ if grep -qE 'position: fixed' frontend/src/components/common/PageLoading.vue; th
 require_text frontend/index.html "ag-boot-shell" "a reload keeps the theme and the app's frame before the app loads"
 require_text frontend/index.html 'nonce="__CSP_NONCE_VALUE__"' "the boot script carries the CSP nonce placeholder the server fills in"
 require_text frontend/src/components/user/dashboard/UserDashboardStats.vue "data-testid=\"platform-share\"" "each platform row shows its share of spend beside its name"
-require_text frontend/src/components/town/TownCard.vue "town-card-journal" "the town card shows the newest lines of 镇志"
 require_text frontend/src/components/account/UsageProgressBar.vue ':data-tone="tone"' "upstream account usage windows fill teal, orange or coral by their thresholds, so the ones needing action stand out"
 require_text frontend/src/styles/ag-system.css ".ag-usage-meter[data-tone='crit'] > span" "usage meters take the signal colours, never plain ink"
 require_text frontend/src/views/admin/GroupsView.vue 'data-testid="group-composite-routes"' "composite groups keep their 路由 action, last in the row so the shared five stay aligned"
@@ -184,7 +189,6 @@ for gif in frontend/public/ag-glitch.gif frontend/public/ag-glitch-dark.gif; do 
 require_text frontend/src/components/brand/agMark.ts "AG STUDIO - LOGO / LOGO - 图形" "the mark is the owner's AG STUDIO master, glyphs only"
 if grep -q 'ag-auth-word' frontend/src/components/layout/AuthLayout.vue; then fail "the sign-in shows the AG mark without a repeated AG_> wordmark"; else ok "the sign-in shows the AG mark without a repeated AG_> wordmark"; fi
 require_text frontend/src/components/admin/payment/OrderStatsCards.vue "<DashboardStatGrid>" "payment overview cards are the admin dashboard stat card: icon with label, figure, caption on one start line"
-require_text frontend/src/components/town/TownRegionMap.vue "spreadTowns(" "the county map parts crowded seals before drawing them"
 require_text frontend/src/composables/useHeaderPanel.ts "export function useHeaderPanel(" "header panels hang from the header's bottom rule"
 # 25. Peer row actions to the Groups standard; ClawHub tenant layout (docs/fork/CUSTOMIZATIONS.md, section 25).
 require_text frontend/src/styles/ag-system.css ":root body :is(.ag-group-action, .ag-row-action):not(#ag)" "peer row actions share the admin Groups icon standard"
@@ -243,7 +247,6 @@ require_text frontend/src/composables/useLiveChartMotion.ts "export function use
 require_text frontend/src/components/admin/dashboard/AdminUserTrendPanel.vue 'data-testid="dashboard-user-live-marker"' "users calling now breathe at the end of their lines"
 require_text frontend/src/views/admin/UsersView.vue 'data-testid="user-live"' "the users list marks who is using AG_> now"
 require_text backend/internal/server/routes/admin.go 'dashboard.GET("/active-users", h.Admin.Dashboard.GetActiveUsers)' "the controller lists users with a call in the last five minutes"
-require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-region-readout"' "a town's details show under the county map, never over its seals"
 require_text frontend/src/views/user/DashboardView.vue "<RefreshButton" "the account page refreshes through the shared button"
 require_text frontend/src/views/admin/ops/components/OpsDashboardHeader.vue "<RefreshButton" "the ops toolbar refreshes through the shared button"
 require_text frontend/src/views/admin/DashboardView.vue "<RefreshButton" "the admin chart toolbar refreshes through the shared button"
@@ -267,33 +270,20 @@ clipped_menus=$(grep -rlE 'absolute right-0[^"]*[[:space:]]mt-[0-9][^"]*[[:space
 if [[ -n "$clipped_menus" ]]; then fail "no toolbar menu is an absolute right-0 w-48 panel again (they opened past the left edge on phones): $clipped_menus"; else ok "no toolbar menu is an absolute right-0 w-48 panel"; fi
 require_text frontend/e2e/floating-menus.spec.ts "expectOverlayInView" "the browser checks measure every open menu, list and picker against the screen"
 require_text frontend/src/styles/ag-system.css "td .ag-user-email" "a long address never lets the frozen email column cover the users table"
-# Usage Town engine and backend (engine session, 6 December; ag-town-7).
-require_text backend/internal/town/service.go 'os.Getenv("TOWN_ENABLED")' "the town is off unless TOWN_ENABLED=true"
-require_text backend/migrations/903_fork_usage_town.sql "CREATE TABLE IF NOT EXISTS town_relations" "migration 903 only adds town tables"
-require_text backend/internal/town/http.go "sha256.Sum256(save)" "the town save's ETag is its own content, never shared between customers"
-require_text backend/internal/town/engine.go "--max-old-space-size" "the town engine's Node heap stays capped"
-require_text town/inkline/src/game/content/kinds/kind.ts "level === 2 ? kind.upgrade?.next : undefined" "no upgrade past the second, so cities can save"
-require_text frontend/public/town-viewer/NOTICE "Inkline" "the town viewer ships Inkline's NOTICE"
-require_text town/inkline/LICENSE "Apache License" "the vendored town code keeps its licence"
-# Usage Town pages (design session).
-require_text frontend/src/components/town/town.ts "town-viewer/viewer.js" "the town page loads its viewer from /town-viewer/, never a /town/ folder that would hide the page"
-require_text frontend/src/components/layout/AppSidebar.vue "const flagTown = () => townEnabled.value === true" "the 用量小镇 entry shows only while the town state says the town is on"
-require_text frontend/src/components/town/TownRegionMap.vue "t('town.region.yoursName'" "only the customer's own town is named as theirs on the region map"
-# 23. County oversight, check marks, chart keys and the county map (owner, 7 December 2026; CUSTOMIZATIONS.md section 23).
-require_text backend/internal/town/admin.go 'g.GET("/overview", h.AdminOverview)' "the county oversight states which customers its figures cover"
-require_text frontend/src/views/admin/TownOversightView.vue "townParam(route.query.town)" "the oversight keeps one selected customer by id, never a stale row"
+# Usage Town retired: internal beta failed (owner, 10 December 2026; docs/fork/USAGE-TOWN-SUNSET.md). Its
+# engagement mathematics and permanent daily ledger live on in backend/internal/engagement.
+if [[ -e town || -e backend/internal/town || -e frontend/public/town-viewer || -e frontend/src/components/town || -e frontend/src/views/user/TownView.vue ]]; then fail "the Usage Town game stays retired (internal beta failed, 10 December 2026)"; else ok "the Usage Town game stays retired"; fi
+require_text backend/internal/engagement/testdata/kept_math_golden.json "ag-town-21" "the kept engagement mathematics is checked against the retired engine's frozen answers"
+require_text backend/internal/engagement/ledger.go "INSERT INTO town_usage_daily" "the permanent daily ledger keeps every customer's use beyond usage_logs retention"
+require_text backend/internal/engagement/http.go 'response.Forbidden(c, "Administrator access required")' "engagement forecasts are for administrators only, checked by the handler itself"
+require_text backend/internal/server/routes/admin.go 'admin.Group("/engagement"' "the forecasts are served inside the admin group"
+require_text frontend/src/views/admin/EngagementView.vue 'data-testid="engagement-model"' "the forecast page states its model, fit time and backtest beside the figures"
+# 23. Check marks and chart keys (owner, 7 December 2026; CUSTOMIZATIONS.md section 23). The county oversight and map retired with the town.
 require_text frontend/src/styles/ag-system.css "--ag-check-on:" "every check mark is one square the system draws, never the browser's rounded box"
 require_text frontend/src/utils/chartTheme.ts "legend.display = false" "no chart draws its key on the canvas; keys are separate arrays"
 require_text frontend/src/utils/chartTheme.ts "fitGutter(" "linked charts measure their value-axis gutter, so no tick label is cut"
 require_text frontend/src/components/charts/trendComparison.ts "fitGutter(layout.gutters" "the customer's paired charts share a measured gutter"
-require_text frontend/src/components/town/TownRegionMap.vue 'class="ag-map-north"' "the county map carries north, a reference grid and a scale in cells"
 if grep -rqE "legend: \{ display: true|legend: \{ position: 'top'" frontend/src --include=*.vue --include=*.ts; then fail "no chart turns its canvas legend back on (keys are ChartKey arrays)"; else ok "no chart turns its canvas legend back on"; fi
-require_text frontend/src/views/user/TownView.vue "0.8, 'overview')" "the dashboard card always pictures the whole town"
-require_text frontend/src/components/town/TownViewer.vue 'data-testid="town-camera"' "the town camera controls are AG's own, inside the stage"
-require_text frontend/src/views/user/TownView.vue 'data-testid="town-message"' "the town page leads with its one message: keep using AG and your town grows"
-require_text frontend/src/components/town/town.ts "{ theme: 'dark' }" "dark pages draw the town at the viewer's dusk, never on AG's black paper"
-if grep -qF '¥' frontend/src/views/user/TownView.vue frontend/src/components/town/TownCard.vue frontend/src/i18n/locales/zh/town.ts frontend/src/i18n/locales/en/town.ts; then fail "the town shows no money: points, never yuan (owner, 5 December; 金库 dropped)"; else ok "the town shows no money: points, never yuan"; fi
-if [[ -e frontend/public/town ]]; then fail "frontend/public/town must not exist: it would be served instead of the /town page"; else ok "no public folder shadows the /town page"; fi
 require_text frontend/src/views/user/KeysView.vue "\${t('keys.importToCcSwitch')} · \${row.name}" "the import entry names the key it imports"
 require_text frontend/src/components/user/dashboard/core/UserDashboardBalanceWarning.vue "serviceNotices.policyTitle" "every account notice row has a title"
 require_text frontend/src/views/admin/DashboardView.vue "<AdminUserTrendPanel" "the admin dashboard lists many users beside their chart"
@@ -499,12 +489,9 @@ else
 		src/components/user/dashboard/core/__tests__/UserDashboardRunway.spec.ts \
 		src/components/user/dashboard/insights/__tests__/UserDashboardSpendExplorer.spec.ts \
 		src/components/keys/__tests__/CcSwitchImportModal.layout.spec.ts \
-		src/components/town/__tests__/town.spec.ts \
-		src/components/town/__tests__/TownSeal.spec.ts \
-		src/components/town/__tests__/TownRegionMap.spec.ts \
-		src/components/town/__tests__/cartography.spec.ts 		src/components/town/oversight/__tests__/oversight.spec.ts 		src/views/admin/__tests__/TownOversightView.spec.ts 		src/components/charts/__tests__/ChartKey.spec.ts 		src/utils/__tests__/chartGutters.spec.ts \
-		src/components/town/__tests__/TownCard.spec.ts \
-		src/views/user/__tests__/TownView.spec.ts \
+		src/components/charts/__tests__/ChartKey.spec.ts \
+		src/utils/__tests__/chartGutters.spec.ts \
+		src/views/admin/__tests__/EngagementView.spec.ts \
 		src/utils/__tests__/floatingPanel.place.spec.ts \
 		src/components/common/__tests__/FloatingMenu.spec.ts \
 		src/components/common/__tests__/Select.spec.ts \

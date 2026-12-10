@@ -169,8 +169,6 @@ import { glaudAPI } from '@/api/glaud'
 import { getOpenClawLifecycle } from '@/api/openclaw'
 import { extensionAccessCache } from './extensionAccess'
 import { useAdminSettingsStore, useAppStore, useAuthStore } from '@/stores'
-import { townEnabled } from '@/components/town/town'
-import { getTownState } from '@/api/town'
 import Icon from '@/components/icons/Icon.vue'
 import { sanitizeSvg } from '@/utils/sanitize'
 import { FeatureFlags, makeSidebarFlag } from '@/utils/featureFlags'
@@ -264,7 +262,7 @@ const LinkIcon = { render: () => h(Icon, { name: 'link' }) }
 const BatchImageIcon = { render: () => h(Icon, { name: 'camera' }) }
 const OpsIcon = { render: () => h(Icon, { name: 'navOps' }) }
 const UsageIcon = { render: () => h(Icon, { name: 'navUsage' }) }
-const TownIcon = { render: () => h(Icon, { name: 'navTown' }) }
+const ForecastIcon = { render: () => h(Icon, { name: 'trendingUp' }) }
 const GroupsIcon = { render: () => h(Icon, { name: 'navGroups' }) }
 const ModelStatusIcon = { render: () => h(Icon, { name: 'navModelStatus' }) }
 const ChannelMonitorIcon = { render: () => h(Icon, { name: 'signal' }) }
@@ -300,9 +298,6 @@ const MCPIcon = { render: () => h(Icon, { name: 'mcp' }) }
 // which handles the opt-in vs opt-out fallback when settings haven't loaded
 // yet. Admin-only flags (not in public settings) stay inline below.
 const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
-// Usage Town: the signed-in customer's town state (GET /town/state, one row read), checked with the
-// other extensions below. Hidden until known to be on, so a server with the town switched off never offers it.
-const flagTown = () => townEnabled.value === true
 const flagPayment = makeSidebarFlag(FeatureFlags.payment)
 const flagAvailableChannels = makeSidebarFlag(FeatureFlags.availableChannels)
 const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)
@@ -336,17 +331,15 @@ let extensionRevision=0
 let extensionTimer: ReturnType<typeof setInterval>
 async function refreshExtensionAccess() {
   const id=authStore.user?.id,revision=++extensionRevision
-  if(!id){extensionAccessCache.value=null;townEnabled.value=null;return}
-  const [glaud,claw,town]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle(),getTownState()])
+  if(!id){extensionAccessCache.value=null;return}
+  const [glaud,claw]=await Promise.allSettled([glaudAPI.state(),getOpenClawLifecycle()])
   if(revision!==extensionRevision || authStore.user?.id!==id)return
   extensionAccessCache.value={userId:id,glaud:glaud.status==='fulfilled' && glaud.value.access==='approved',clawhub:claw.status==='fulfilled' && claw.value.self_service_enabled===true}
-  // A failed check keeps what was known, so a blip does not make the entry flicker; unknown stays hidden.
-  if(town.status==='fulfilled')townEnabled.value=town.value.enabled
 }
 function extensionLabel(key:string,approved:boolean){return approved ? t(key) : t('glaud.applyForTool',{tool:key === 'glaud.navTitle' ? 'Glaud' : 'ClawHub'})}
 watch(()=>authStore.user?.id,(id)=>{
   // A different (or no) user starts from nothing; the same user keeps what the last sidebar learnt.
-  if(extensionAccessCache.value?.userId!==id){extensionAccessCache.value=null;townEnabled.value=null}
+  if(extensionAccessCache.value?.userId!==id){extensionAccessCache.value=null}
   void refreshExtensionAccess()
 },{immediate:true})
 onMounted(()=>{extensionTimer=setInterval(()=>{if(!document.hidden)void refreshExtensionAccess()},30000)})
@@ -371,8 +364,6 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
     ...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),
     { path: '/usage', label: t('nav.usage'), icon: UsageIcon, hideInSimpleMode: true, section: 'usage' },
     { path: '/monitor', label: t('nav.channelStatus'), icon: ModelStatusIcon, featureFlag: flagChannelMonitor, section: 'usage' },
-    // Administrators play their own towns too (owner, 8 December 2026); oversight stays under /admin/town.
-    { path: '/town', label: t('town.navTitle'), icon: TownIcon, hideInSimpleMode: true, featureFlag: flagTown, section: 'usage' as const },
     { path: '/purchase', label: purchaseNavLabel.value, icon: TopUpIcon, activePaths: ['/purchase', '/subscription'], hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
     { path: '/subscriptions', label: t('nav.mySubscriptions'), icon: PlanIcon, hideInSimpleMode: true, featureFlag: flagSubscription, section: 'wallet' },
     { path: '/orders', label: t('nav.myOrders'), icon: OrdersIcon, hideInSimpleMode: true, featureFlag: flagPayment, section: 'wallet' },
@@ -462,7 +453,6 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/plugins', label: t('nav.plugins'), icon: PluginIcon, featureFlag: flagPluginManagement, section: 'upstream' },
     { path: '/admin/openclaw', label: t('nav.openclawFleet'), icon: TenantsIcon, section: 'apps' },
     { path: '/admin/glaud', label: t('glaud.adminTitle'), icon: GlaudIcon, section: 'apps' },
-    { path: '/admin/town', label: t('town.oversight.title'), icon: TownIcon, featureFlag: flagTown, section: 'apps' },
     { path: '/admin/telegram', label: t('nav.telegramBot'), icon: ChatIcon, section: 'apps' },
     { path: '/admin/orders/dashboard', label: t('nav.ordersHub'), icon: OrdersIcon, activePaths: ['/admin/orders'], hideInSimpleMode: true, featureFlag: flagAdminPayment, section: 'revenue' },
     // 「仅充值」站点连管理端的「订阅」入口也一并收起（路由本身不拦截）。
@@ -470,6 +460,8 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/redeem', label: t('nav.codesHub'), icon: TicketIcon, activePaths: ['/admin/redeem', '/admin/promo-codes'], hideInSimpleMode: true, section: 'revenue' },
     { path: '/admin/affiliates/invites', label: t('nav.affiliateManagement'), icon: ReferralIcon, activePaths: ['/admin/affiliates'], hideInSimpleMode: true, featureFlag: flagAffiliate, section: 'revenue' },
     { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true, section: 'customers' },
+    // 积极度与充值预测: the Usage Town's engagement mathematics, turned into forecasts (owner, 10 December 2026).
+    { path: '/admin/engagement', label: t('engagement.navTitle'), icon: ForecastIcon, section: 'customers' },
     { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon, section: 'customers' },
     { path: '/admin/risk-control', label: t('nav.contentSafety'), icon: SafetyIcon, activePaths: ['/admin/risk-control', '/admin/prompt-audit'], featureFlag: flagRiskControl, section: 'system' },
     { path: '/admin/audit-logs', label: t('nav.auditLogs'), icon: AuditLogIcon, hideInSimpleMode: true, section: 'system' },
