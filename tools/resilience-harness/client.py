@@ -22,6 +22,14 @@ def padding_fields(total):
     return [min(12000, total - start) for start in range(0, total, 12000)]
 
 
+def progress(spec, stage, **numbers):
+    if spec.get("progress_file"):
+        path = Path(spec["progress_file"])
+        temporary = Path(str(path) + ".tmp")
+        temporary.write_text(json.dumps({"stage": stage, "monotonic_s": time.monotonic(), **numbers}))
+        temporary.replace(path)
+
+
 def body_class(payload, status, stream=False):
     stripped = payload.strip()
     if not stripped:
@@ -183,6 +191,7 @@ def raw_request(spec):
         payload = subprocess.run(["zstd", "-q", "-c"], input=payload, capture_output=True, check=True).stdout
     result["encoded_bytes"] = len(payload)
     sock = socket.create_connection((spec["host"], spec["port"]), timeout=10)
+    result["client_local_port"] = sock.getsockname()[1]
     sock.settimeout(190)
     conn = sock
     try:
@@ -238,9 +247,10 @@ def raw_request(spec):
             for start, end in ((0, offset), (offset, amount)):
                 if start == offset and spec.get("pause_s"):
                     result["pause_started_s"] = round(time.monotonic() - started, 3)
+                    progress(spec, "upload-paused", sent_body_bytes=result["sent_body_bytes"])
                     # Keep the client's receive side alive while its upload pauses.
                     # Thus a 60 s error is observed at 60 s even in a planned 120 s pause.
-                    result["response_during_pause"] = conn.wait_response(spec["pause_s"]) if isinstance(conn, BIOConnection) else False
+                    result["response_during_pause"] = conn.wait_response(spec["pause_s"]) if isinstance(conn, BIOConnection) else bool(select.select([sock], [], [], spec["pause_s"])[0])
                     result["pause_effective_s"] = round(time.monotonic() - started - result["pause_started_s"], 3)
                     if result["response_during_pause"]:
                         break
@@ -265,7 +275,19 @@ def raw_request(spec):
         result["response_headers_received"] = True
         result["status_line"] = f"HTTP/{response.version // 10}.{response.version % 10} {response.status} {response.reason}"
         result["ttfb_s"] = round(time.monotonic() - started, 3)
-        received = response.read(2 * 1024 * 1024)
+        if spec.get("stream") and spec.get("progress_file"):
+            chunks, count = [], 0
+            while count < 2 * 1024 * 1024:
+                line = response.readline(65536)
+                if not line:
+                    break
+                chunks.append(line)
+                if not count:
+                    progress(spec, "sse-bytes-received", response_bytes=len(line))
+                count += len(line)
+            received = b"".join(chunks)
+        else:
+            received = response.read(2 * 1024 * 1024)
         result["response_bytes"] = len(received)
         result["body_class"] = body_class(received, response.status, spec.get("stream", False))
         result["protocol_valid"] = valid_response(received, spec.get("protocol", "chat"), spec.get("stream", False))
@@ -287,56 +309,6 @@ def raw_request(spec):
     return result
 
 
-def curl_request(spec, directory):
-    """curl's HTTP/2 implementation also reports ALPN/HTTP version; no downgrade."""
-    validate_target(spec)
-    payload = body(spec.get("protocol", "chat"), spec.get("stream", False), spec.get("size", 808100))
-    path = {"chat": "/v1/chat/completions", "messages": "/v1/messages", "responses": "/v1/responses"}[spec.get("protocol", "chat")]
-    directory = Path(directory)
-    request_file, response_file, header_file, config_file = [directory / n for n in ("curl-body", "curl-response", "curl-response-headers", "curl.conf")]
-    request_file.write_bytes(payload)
-    url = ("https" if spec.get("tls", True) else "http") + "://" + spec.get("server_name", "edge.test") + ":" + str(spec["port"]) + path
-    options = ["silent", 'noproxy = "*"', "http2-prior-knowledge", "max-time = 190", "connect-timeout = 10",
-               'user-agent = "ag-resilience-fixture"',
-               "url = " + json.dumps(url), "resolve = " + json.dumps(f"{spec.get('server_name', 'edge.test')}:{spec['port']}:{spec['host']}"),
-               "header = " + json.dumps("Authorization: Bearer " + spec["key"]),
-               'header = "Content-Type: application/json"', 'header = "Anthropic-Version: 2023-06-01"',
-               "data-binary = " + json.dumps("@" + str(request_file)),
-               "output = " + json.dumps(str(response_file)), 'write-out = "%{json}"']
-    options.append("dump-header = " + json.dumps(str(header_file)))
-    if spec.get("tls", True):
-        options.append("cacert = " + json.dumps(spec["ca"]))
-    if spec.get("header_size"):
-        for index, size in enumerate(padding_fields(spec["header_size"])):
-            options.append("header = " + json.dumps(f"X-Fixture-Pad-{index}: " + "a" * size))
-    config_file.write_text("\n".join(options) + "\n")
-    config_file.chmod(0o600)
-    try:
-        run = subprocess.run(["curl", "--config", str(config_file)], capture_output=True, timeout=200)
-        try:
-            metrics = json.loads(run.stdout)
-        except ValueError:
-            metrics = {}
-        received = response_file.read_bytes() if response_file.exists() else b""
-        headers = header_file.read_text(errors="replace").splitlines() if header_file.exists() else []
-        status_line = next((line for line in reversed(headers) if line.startswith("HTTP/")), None)
-        terminal = {"chat": b"[DONE]", "messages": b"message_stop", "responses": b"response.completed"}[spec.get("protocol", "chat")]
-        return {"status": int(metrics.get("http_code", 0)), "http_version": str(metrics.get("http_version", "")),
-                "tls_established": metrics.get("time_appconnect", 0) > 0,
-                "tcp_established": metrics.get("time_connect", 0) > 0,
-                "transport_error": "curl_" + str(run.returncode) if run.returncode else None,
-                "response_headers_received": status_line is not None, "status_line": None,
-                "client_display_status_line": status_line, "status_pseudo_header": int(metrics.get("http_code", 0)) or None,
-                "body_class": body_class(received, int(metrics.get("http_code", 0)), spec.get("stream", False)),
-                "logical_bytes": len(payload), "encoded_bytes": len(payload),
-                "sent_body_bytes": int(metrics.get("size_upload", 0)), "response_bytes": len(received),
-                "ttfb_s": metrics.get("time_starttransfer"), "elapsed_s": metrics.get("time_total"),
-                "fixture_text": b"fixture-ok" in received,
-                "protocol_valid": valid_response(received, spec.get("protocol", "chat"), spec.get("stream", False)),
-                "terminal": terminal in received if spec.get("stream") else b"fixture-ok" in received}
-    finally:
-        for file in (request_file, response_file, header_file, config_file):
-            file.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
@@ -344,5 +316,9 @@ if __name__ == "__main__":
     parser.add_argument("spec")
     args = parser.parse_args()
     spec = json.loads(Path(args.spec).read_text())
-    result = curl_request(spec, Path(args.spec).parent) if spec.get("http2") else raw_request(spec)
+    if spec.get("http2"):
+        from h2_client import h2_request
+        result = h2_request(spec)
+    else:
+        result = raw_request(spec)
     print(json.dumps(result))

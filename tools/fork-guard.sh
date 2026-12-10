@@ -367,7 +367,7 @@ require_text tools/resilience-harness/test_harness.py 'test_http_error_cannot_hi
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
 else
-	if "$PYTHON" -m unittest discover -s tools/resilience-harness -p 'test_*.py'; then
+	if "$PYTHON" -m unittest discover -s tools/resilience-harness -p 'test_harness.py'; then
 		ok "synthetic resilience fixture and oracle tests"
 	else
 		fail "synthetic resilience fixture and oracle tests pass"

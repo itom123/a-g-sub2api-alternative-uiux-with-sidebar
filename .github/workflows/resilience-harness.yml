@@ -87,7 +87,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq iproute2 openssl curl postgresql-client zstd
-          python3 -m unittest discover -s harness/tools/resilience-harness -p 'test_*.py' -v
+          python3 -m pip install --disable-pip-version-check --require-hashes \
+            --target "$RUNNER_TEMP/resilience-python" -r harness/tools/resilience-harness/requirements.txt
+          PYTHONPATH="$RUNNER_TEMP/resilience-python" python3 -m unittest discover -s harness/tools/resilience-harness -p 'test_*.py' -v
       - name: Install checksum-pinned Caddy 2.11.7
         shell: bash
         run: |
@@ -112,7 +114,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p verdicts
-          sudo env GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted \
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" PYTHONPATH="$RUNNER_TEMP/resilience-python" \
             python3 harness/tools/resilience-harness/harness.py \
             --app "$RUNNER_TEMP/sub2api" --source "$GITHUB_WORKSPACE/source" \
             --source-sha "$APP_SHA" --lane "$LANE" --region "$REGION" \

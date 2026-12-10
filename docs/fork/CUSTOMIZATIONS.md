@@ -932,6 +932,8 @@ transport behavior and the exact Phase 1 case subset.
 **Guard tests:** `tools/resilience-harness/test_harness.py` exercises native JSON
 and SSE protocols, truncated receives/streams, execution/billing negative controls,
 HTTP/2 downgrade detection, ciphertext evidence, receiver reuse and config drift.
+The dedicated workflow also runs `test_h2_client.py` with hash-pinned Python
+protocol dependencies; the ordinary fork guard keeps its standard-library subset.
 The full Linux topology is checked by its dedicated workflow; merges still require
 lead review and separate owner approval.
 

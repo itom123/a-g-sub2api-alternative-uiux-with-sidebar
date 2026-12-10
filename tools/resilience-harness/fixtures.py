@@ -70,14 +70,18 @@ class Oracle:
         self.lock = threading.Lock()
         self.counts = {"executions": 0, "usage_events": 0, "completed": 0, "cancelled": 0}
         self.control = {}
+        self.by_protocol = {}
 
-    def add(self, key):
+    def add(self, key, protocol=None):
         with self.lock:
             self.counts[key] += 1
+            if protocol is not None:
+                counters = self.by_protocol.setdefault(protocol, {name: 0 for name in self.counts})
+                counters[key] += 1
 
     def snapshot(self):
         with self.lock:
-            return dict(self.counts)
+            return {**self.counts, "by_protocol": {key: dict(value) for key, value in self.by_protocol.items()}}
 
 
 def provider(address=("127.0.0.1", 9090)):
@@ -137,12 +141,12 @@ def provider(address=("127.0.0.1", 9090)):
             if status != 200:
                 self.reply(status, {"error": {"type": "fixture_error", "message": "synthetic rejection"}})
                 return
-            oracle.add("executions")
+            oracle.add("executions", protocol)
             time.sleep(min(5, control.get("delay_ms", 0) / 1000))
             try:
                 if not data.get("stream"):
                     self.reply(200, completion(protocol))
-                    oracle.add("usage_events")
+                    oracle.add("usage_events", protocol)
                 else:
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream")
@@ -152,17 +156,17 @@ def provider(address=("127.0.0.1", 9090)):
                     self.close_connection = True
                     for n, (event, value) in enumerate(events(protocol)):
                         if n == control.get("cut_after_events"):
-                            oracle.add("cancelled")
+                            oracle.add("cancelled", protocol)
                             return
                         time.sleep(min(5, control.get("event_delay_ms", 0) / 1000))
                         text = value if isinstance(value, str) else json.dumps(value, separators=(",", ":"))
                         frame = (f"event: {event}\n" if event else "") + f"data: {text}\n\n"
                         self.wfile.write(frame.encode())
                         self.wfile.flush()
-                    oracle.add("usage_events")
-                oracle.add("completed")
+                    oracle.add("usage_events", protocol)
+                oracle.add("completed", protocol)
             except (BrokenPipeError, ConnectionResetError):
-                oracle.add("cancelled")
+                oracle.add("cancelled", protocol)
 
     server = ThreadingHTTPServer(address, Handler)
     server.daemon_threads = True

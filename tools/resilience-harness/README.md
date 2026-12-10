@@ -65,6 +65,7 @@ Action versions are full commit pins. No other existing workflow is changed.
 | H05 | Public body pause and long-haul forwarding pause after exactly 16,384 body bytes; 30/60/90/120 s | 30 s succeeds; exact 60 s is an explicitly coherent success/rejection race; longer stalls reject without execution/billing. Long-haul pause metrics verify the offset and actual duration |
 | H07 | Abrupt pre-admission close at 0, 16,384 and **162,396 of 808,100 synthetic bytes** | No execution, provider usage, app usage or debit |
 | H15 | One TLS application-data record is only partially sent, with 64 more ciphertext bytes every 10 s for 50 s | Kernel TCP ACK counter must advance at least three times; record remains incomplete; bounded failure and zero execution/billing |
+| HR1 | Frontend started with relative `Caddyfile`, admin off, no watch; SIGUSR1 while SSE bytes and a slow upload are in flight | Both finish intact, one provider execution and app usage row per platform; same PID; next request observes the 32 KiB config and new logging; source-reload/success and grace-start events |
 
 Both network legs use independently scoped `tc netem` delay/jitter. H05 uses
 **pauses**, not an asserted diagnosis of packet loss: the public client stops
@@ -72,7 +73,8 @@ writing; the long-haul receiver stops forwarding body bytes. A configured
 long-haul pause can end early when the frontend terminates the request; the
 effective duration and that termination are reported. There is no blackhole,
 loss/reordering, reconnect, crash or ledger/replay coverage claim in this first
-Phase 1 subset. Those profiles and H04/H06/H08–H14/H16–H19 remain later work.
+Phase 1 subset. Other profiles and H04/H06/H08–H14 are outside this subset.
+Ledger/replay work is on hold; the helper/resumable-upload track is cancelled.
 
 H15 uses Python's TLS MemoryBIO to extract a genuine encrypted record, writes only
 its prefix, then samples **TCP acknowledgements**, not merely successful socket
@@ -81,12 +83,15 @@ is unavailable, it fails the evidence check instead of passing a surrogate.
 These local fixture ACKs distinguish complete record progress from encrypted byte
 progress; they establish nothing about a customer's historical network path.
 
-H02 splits padding into fields smaller than the lowest server limit. One huge
-field would test HPACK's single-string or libnghttp2's per-value limit instead of
-the server's aggregate header limit. Every expected header rejection must return
-**431** (and negotiate h2 for the h2 cases); generic send/receive failures do not
-pass. Per-hop observations record the actual h1 status line, curl's client display
-line for h2 (HTTP/2 has no wire status line), and a normalized response-body class
+H02 uses a hash-pinned hyper-h2/HPACK protocol client for h2. Its decoded header
+list exactly matches the declared byte budget. Repeated small padding fields
+compress into one HEADERS frame, verified in each verdict; that isolates the
+aggregate list ceiling from Go's separate oversized-CONTINUATION guard and client
+header caps. h1 padding is split into sub-limit fields and its actual wire header
+bytes are reported. Every expected header rejection must return **431** (and
+negotiate h2 for h2); generic transport/GOAWAY failures do not pass. Per-hop
+observations record the actual h1 status line, the client-rendered h2 display line
+and `:status` (HTTP/2 has no wire status line), and a normalized response-body class
 such as `go-431-literal`, `html-431` or `json-error`. The direct probe target and its
 configured ceiling establish the fixture's rejecting hop; this is not attribution
 of a historical customer screenshot.
@@ -108,6 +113,23 @@ last TCP ACK advance are separate observable anchors, never renamed Read start.
 H15 records error-owner/type evidence and time since the complete-record/ACK
 anchors. `read_idle_timeout` is a configured timer candidate inferred from the
 controlled config and socket error, not a directly observed internal timer hook.
+
+HR1 is a separate frontend listener in the same isolated namespace. Both Caddyfile
+versions are validated before the expensive cases run and have semantic/runtime
+hashes. The actual invocation is `caddy run --config Caddyfile --adapter caddyfile`
+from the fixture directory. Version 1 has the 16 KiB ceiling; version 2 adds the
+filtered site log and raises only this private fixture to 32 KiB. A 24 KiB header
+probe rejects before reload and succeeds with the new marker afterward. The
+signal is sent only after the SSE client has received bytes and the other client
+has paused after 16,384 upload bytes; both must still be in flight.
+
+The HR1 oracle also counts per provider protocol and per app billing group, so
+one missing execution cannot hide behind a duplicate execution of the other
+request. Verdicts capture Caddy's source-reload/success messages and grace-start
+event, time until the new config is active, and when old sockets are observed
+drained. Stock Caddy does not emit an exact old HTTP server Shutdown-complete
+timestamp; that value stays null rather than being equated with request or socket
+completion. SIGUSR1 is never sent to a production process by this harness.
 
 Every case includes `expected_current`, `known_defect`, observations, independent
 oracle deltas and named assertions. Known defects (unexplained parser/idle errors
@@ -131,7 +153,9 @@ branch. Four lanes run in parallel. The initial estimate is 15–22 minutes per
 lane including build, with a 24-minute job cap; use hosted timing as evidence.
 The eight H05 cases are bounded and sequential to keep the execution/billing
 oracle unambiguous. The full namespace test is intentionally unavailable locally
-on Windows. Lightweight local fixture/oracle checks:
+on Windows. The dedicated workflow installs the hash-pinned Python requirements
+into an isolated target directory. After installing `requirements.txt` into an
+isolated Python environment, lightweight local fixture/oracle checks are:
 
 ```
 python -m unittest discover -s tools/resilience-harness -p 'test_*.py' -v

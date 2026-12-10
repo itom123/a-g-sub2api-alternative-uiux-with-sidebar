@@ -13,11 +13,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from compare import compare
-from client import BIOConnection, body_class, padding_fields, valid_response, validate_target
+from client import BIOConnection, body_class, padding_fields, raw_request, valid_response, validate_target
 from fixtures import body, provider
 from harness import verdict
 from topology import configs, relay
 from observations import error_class, error_events
+from reload_case import SOURCE_MESSAGE, normalized_log_events
+from fixtures import completion
 
 
 class ProviderTests(unittest.TestCase):
@@ -54,7 +56,11 @@ class ProviderTests(unittest.TestCase):
                     self.assertTrue(valid_response(response, protocol, stream))
                     if stream:
                         self.assertIn(end, response)
-        self.assertEqual(self.server.oracle.snapshot(), {"executions": 6, "usage_events": 6, "completed": 6, "cancelled": 0})
+        counters = self.server.oracle.snapshot()
+        self.assertEqual({key: counters[key] for key in ("executions", "usage_events", "completed", "cancelled")},
+                         {"executions": 6, "usage_events": 6, "completed": 6, "cancelled": 0})
+        self.assertEqual({key: value["executions"] for key, value in counters["by_protocol"].items()},
+                         {"chat": 2, "responses": 2, "messages": 2})
 
     def test_rejection_does_not_execute_or_emit_usage(self):
         self.request("/_control", b'{"status":429}')
@@ -208,6 +214,47 @@ class TLSWaitTests(unittest.TestCase):
                 connection.close()
                 listener.close()
                 thread.join(timeout=3)
+
+    def test_plaintext_slow_upload_really_pauses_and_sends_the_full_body(self):
+        received = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                received.append(len(self.rfile.read(int(self.headers["Content-Length"]))))
+                payload = json.dumps(completion("chat")).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            result = raw_request({"host": "127.0.0.1", "port": server.server_port, "tls": False,
+                                  "server_name": "frontend.test", "key": "synthetic", "size": 4096,
+                                  "pause_at": 1638, "pause_s": 0.1})
+            self.assertEqual(received, [4096])
+            self.assertEqual(result["status"], 200)
+            self.assertTrue(result["protocol_valid"])
+            self.assertGreaterEqual(result["pause_effective_s"], 0.09)
+            self.assertFalse(result["response_during_pause"])
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+    def test_reload_events_keep_only_safe_metadata(self):
+        lines = [json.dumps({"msg": SOURCE_MESSAGE, "ts": 1001, "request": {"headers": {"Authorization": ["never-copy"]}}}),
+                 json.dumps({"msg": "arbitrary request data never-copy", "ts": 1002})]
+        result = normalized_log_events(lines, 1000)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["elapsed_from_signal_s"], 1)
+        self.assertNotIn("never-copy", json.dumps(result))
+        self.assertEqual(normalized_log_events(lines, 1003), [])
 
 
 class RelayTests(unittest.TestCase):

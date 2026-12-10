@@ -109,9 +109,9 @@ class Harness:
     def run(self, name, args, **kwargs):
         return command(["ip", "netns", "exec", self.ns(name), *args], **kwargs)
 
-    def spawn(self, name, args, *, env=None, cwd=None):
+    def spawn(self, name, args, *, env=None, cwd=None, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL):
         process = subprocess.Popen(["ip", "netns", "exec", self.ns(name), *map(str, args)],
-                                   env=env, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   env=env, cwd=cwd, stdout=stdout, stderr=stderr,
                                    start_new_session=True)
         self.processes.append(process)
         return process
@@ -234,6 +234,8 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             self.spawn(name, [self.args.caddy, "run", "--config", path])
         for port in (18080, 18081, 18082):
             self.spawn("edge", [sys.executable, HERE / "harness.py", "worker", "relay", "--port", str(port), "--control", self.relay_control])
+        from reload_case import prepare
+        self.reload_directory = prepare(self)
         time.sleep(2)
 
     def snapshot(self):
@@ -276,6 +278,9 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         delta = {k: after[k] - before[k] for k in ("executions", "usage_events", "completed", "cancelled", "usage_rows", "input_tokens", "output_tokens")}
         delta["billed_usd"] = round(before["balance"] - after["balance"], 10)
         checks = verdict(expected, observed, delta, http2=options.get("http2", False), ciphertext=options.get("ciphertext", False))
+        if case_id.startswith("H02-") and options.get("http2", False):
+            checks["exact_decoded_header_list_budget"] = observed.get("request_header_list_bytes") == options["header_size"]
+            checks["single_header_block_frame"] = observed.get("request_header_frame_count") == 1
         if case_id.startswith("H02-") and expected == "reject":
             checks["header_limit_rejection"] = observed["status"] == 431
             if options.get("http2", False):
@@ -347,6 +352,10 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         self.private_json("relay-control.json", {})
         self.case("H15-partial-ciphertext-record", "reject", ciphertext=True,
                   known_defect="read-idle-can-expire-despite-ciphertext-progress")
+        from reload_case import run
+        reload_result = run(self)
+        self.results.append(reload_result)
+        print(json.dumps(reload_result), flush=True)
 
     def cleanup(self):
         for process in reversed(self.processes):
@@ -390,8 +399,6 @@ def main():
         version = command([args.caddy, "version"]).decode().split()[0]
         if version != "v" + CADDY_VERSION:
             raise StageError("caddy_version_mismatch")
-        if "HTTP2" not in command(["curl", "--version"]).decode():
-            raise StageError("curl_without_http2")
         harness.setup_network()
         harness.setup_services()
         harness.run_cases()
@@ -412,6 +419,11 @@ if __name__ == "__main__":
             provider().serve_forever()
         elif mode == "oracle":
             print(json.dumps(rpc("/_oracle")))
+        elif mode == "control":
+            print(json.dumps(rpc("/_control", json.load(sys.stdin))))
+        elif mode == "reload_probe":
+            from reload_case import probe
+            print(json.dumps(probe(**json.load(sys.stdin))))
         elif mode == "relay":
             worker_parser = argparse.ArgumentParser()
             worker_parser.add_argument("--port", type=int, required=True)
