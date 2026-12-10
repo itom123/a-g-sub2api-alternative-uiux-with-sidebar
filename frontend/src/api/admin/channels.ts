@@ -176,15 +176,30 @@ export async function remove(id: number): Promise<void> {
 
 export interface ModelDefaultPricing {
   found: boolean
-  input_price?: number    // per-token price
-  output_price?: number
-  cache_write_price?: number
+  billing_mode?: 'token' | 'image'
+  input_price?: number | null    // per-token price
+  output_price?: number | null
+  cache_write_price?: number | null
   cache_write_1h_price?: number | null
   cache_write_12h_price?: number | null
-  cache_read_price?: number
-  image_input_price?: number
-  image_output_price?: number
+  cache_read_price?: number | null
+  image_input_price?: number | null
+  image_output_price?: number | null
   reasoning_effort_multipliers?: Record<string, number> | null
+  input_price_priority?: number | null
+  output_price_priority?: number | null
+  cache_write_price_priority?: number | null
+  cache_read_price_priority?: number | null
+  image_cache_read_price?: number | null
+  image_price?: number | null
+  fast_multiplier?: number | null
+  flex_multiplier?: number | null
+  ultrafast_multiplier?: number | null
+  supports_cache_breakdown?: boolean
+  long_context_input_threshold?: number | null
+  long_context_input_threshold_inclusive?: boolean
+  long_context_input_multiplier?: number | null
+  long_context_output_multiplier?: number | null
 }
 
 export async function getModelDefaultPricing(model: string): Promise<ModelDefaultPricing> {
@@ -198,6 +213,31 @@ export interface SyncPricingModelsResult {
   models: string[]
 }
 
+export interface StandardPricingCatalogItem {
+  model: string
+  platform: string
+  pricing: ModelDefaultPricing
+}
+
+export interface StandardPricingCatalog {
+  items: StandardPricingCatalogItem[]
+  total: number
+  page: number
+  page_size: number
+}
+
+/** Read-only reference catalog. Fetching it never creates channel overrides. */
+export async function listStandardPricing(
+  params: { platform?: string; search?: string; page?: number; page_size?: number },
+  options?: { signal?: AbortSignal }
+): Promise<StandardPricingCatalog> {
+  const { data } = await apiClient.get<StandardPricingCatalog>('/admin/channels/pricing/catalog', {
+    params,
+    signal: options?.signal
+  })
+  return data
+}
+
 /**
  * Fetch the latest model names from the LiteLLM pricing catalog for the given platform
  */
@@ -208,5 +248,5 @@ export async function syncPricingModels(platform: string): Promise<SyncPricingMo
   return data
 }
 
-const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels }
+const channelsAPI = { list, getById, create, update, remove, getModelDefaultPricing, syncPricingModels, listStandardPricing }
 export default channelsAPI

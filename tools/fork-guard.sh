@@ -358,6 +358,19 @@ require_text backend/internal/repository/affiliate_repo.go "count >= rechargeLim
 require_text backend/internal/repository/affiliate_repo.go "FOR UPDATE" "affiliate accrual keeps its transactional lock"
 require_text frontend/src/views/user/AffiliateView.vue "rebated_recharge_count" "affiliate UI exposes per-friend allowance usage"
 
+# Standard catalog and customer price discovery remain read-only and monitoring-free.
+require_text backend/internal/server/routes/admin.go '"/pricing/catalog"' "admin standard pricing catalog route retained"
+require_text frontend/src/views/admin/ChannelsView.vue 'StandardPricingCatalog' "standard catalog visible without custom channels"
+require_text frontend/src/stores/pricingCatalog.ts 'getBindableGroups' "customer model discovery respects bindable group permissions"
+require_text frontend/src/views/ModelPlazaView.vue 'useLivePricingCatalog' "customer price pages refresh independently of monitoring"
+for pricing_surface in frontend/src/components/modelPlaza/PlazaModelPricingTable.vue frontend/src/views/user/AvailableChannelsView.vue; do
+  if grep -qF 'ModelHealth' "$pricing_surface"; then
+    fail "pricing surface is free of model health widgets: $pricing_surface"
+  else
+    ok "pricing surface is free of model health widgets: $pricing_surface"
+  fi
+done
+
 # 26. Synthetic resilience gate survives upstream merges without weakening existing guards.
 require_text .github/workflows/resilience-harness.yml '727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b' "resilience harness pins Caddy archive checksum"
 require_text .github/workflows/resilience-harness.yml 'retention-days: 7' "resilience artifacts have bounded retention"
@@ -378,6 +391,10 @@ else
 	echo "== Go guard tests"
 	# Every Test function in these files must exist and pass. Deleting a file or a test fails the guard.
 	GO_GUARD_FILES=(
+        # Read-only standard catalog and administrator authorization.
+        backend/internal/service/pricing_reference_catalog_test.go
+        backend/internal/handler/admin/channel_pricing_catalog_test.go
+        backend/internal/server/routes/channel_pricing_catalog_test.go
 		# Browser model discovery keeps API-key authorization across regional routes.
 		backend/internal/server/middleware/cors_model_catalog_test.go
 		# 1. Subscription billing
@@ -466,6 +483,10 @@ else
 	echo
 	echo "== Frontend guard specs"
 	if (cd frontend && pnpm exec vitest run \
+        src/components/admin/channel/__tests__/StandardPricingCatalog.spec.ts \
+        src/views/admin/__tests__/ChannelsView.modelSync.spec.ts \
+        src/stores/__tests__/pricingCatalog.spec.ts \
+        src/views/user/__tests__/AvailableChannelsView.pricing.spec.ts \
 		src/components/keys/__tests__/CcSwitchImportModal.spec.ts \
 		src/utils/__tests__/ccswitchImport.spec.ts \
 		src/utils/__tests__/ccswitchImport.antigravityUrl.spec.ts \
