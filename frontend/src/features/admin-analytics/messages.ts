@@ -1,6 +1,5 @@
 export const monitorMessages = {
   zh: {
-    overviewTab: '运行概览', legacy: '主动探测', legacyActive: '主动探测',
     overview: '运行概览', settings: '监控设置', description: '从真实请求观察渠道质量、首字延迟与故障分布。',
     range: '观测窗口', platform: '平台', group: '分组', all: '全部', refresh: '刷新', auto: '自动刷新',
     loadFailed: '观测数据加载失败。', retained: '已保留上次结果，请留意数据时间。', retry: '重试',
@@ -17,7 +16,6 @@ export const monitorMessages = {
     noErrors: '此窗口没有记录到错误', empty: '此窗口暂无观测样本', clear: '清除筛选',
   },
   en: {
-    overviewTab: 'Overview', legacy: 'Probes', legacyActive: 'Probes',
     overview: 'Operations overview', settings: 'Monitor settings', description: 'Observe channel quality, first-token latency and failures from real requests.',
     range: 'Observation window', platform: 'Platform', group: 'Group', all: 'All', refresh: 'Refresh', auto: 'Auto refresh',
     loadFailed: 'Could not load observations.', retained: 'Previous results are retained; check their timestamp.', retry: 'Retry',

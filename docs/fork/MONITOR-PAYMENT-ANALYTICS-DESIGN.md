@@ -13,7 +13,7 @@ AG's existing `DESIGN.md` and Operations monitoring are authoritative: ink/paper
 - The passive-monitoring tab now opens an admin overview instead of a settings form. It uses existing authenticated admin snapshot/dimensions/matrix/errors endpoints with `admin=true`; no new data access is introduced.
 - Window, platform and group filters apply together. Health, request volume, counted success, first-token latency, cache, trend, group performance and error categories are visible.
 - Score/sample sufficiency, missing first-token samples, missing cache denominator, coverage and aggregation delay stay explicit. Empty observations do not become 100% success.
-- Settings remain in a dialog using the existing settings component. Legacy probe/history actions are preserved.
+- Settings remain in a dialog using the existing settings component. The owner's later acceptance correction removes the duplicate in-page Channel monitoring title and empty V1/probe switch, table and requests. The shared AppHeader/breadcrumb supplies the page title; the route renders the latest V2 overview directly, even when old feature settings need updating. Legacy backend/API/component code remains compatible but is not mounted or queried by this admin route.
 - New filter requests abort prior requests. Changed-filter data is hidden until coherent results arrive; refresh failure retains the matching prior snapshot and displays an error. Automatic refresh pauses while hidden or editing settings, and follows configured 60/300-second cadence.
 
 ## Payment measurement contract

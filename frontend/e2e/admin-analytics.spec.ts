@@ -49,6 +49,8 @@ for (const theme of ['light', 'dark'] as const) {
         const failures: string[] = []
         page.on('pageerror', error => failures.push(error.message))
         const queries: URL[] = []
+        const legacyRequests: string[] = []
+        page.on('request', request => { if (/\/api\/v1\/admin\/channel-monitors(?:[/?]|$)/.test(request.url())) legacyRequests.push(request.url()) })
         let empty = false
         let offline = false
         await page.route('**/api/v1/admin/channel-monitor-v2/**', async route => {
@@ -63,6 +65,8 @@ for (const theme of ['light', 'dark'] as const) {
         })
         await page.goto('/admin/channels/monitor', { waitUntil: 'networkidle' })
         const monitor = page.getByTestId('channel-overview')
+        await expect(page.locator('main h1')).toHaveCount(0)
+        await expect(page.locator('main [role="tablist"]')).toHaveCount(0)
         await expect(monitor.getByTestId('monitor-health')).toContainText('65')
         await expect(monitor.getByTestId('monitor-success')).toContainText('90.0%')
         await expect(monitor.locator('table')).toContainText('Production group')
@@ -82,6 +86,7 @@ for (const theme of ['light', 'dark'] as const) {
         await monitor.getByTestId('refresh-button').click()
         await expect(monitor.getByTestId('monitor-success')).toHaveText('—')
         await expect(monitor.getByTestId('monitor-health')).toContainText('—')
+        expect(legacyRequests).toEqual([])
 
         await page.route('**/api/v1/admin/payment/dashboard**', route => offline ? route.fulfill({ status: 503, json: { message: 'fixture unavailable' } }) : route.fulfill({ json: { code: 0, data: dashboard(Number(new URL(route.request().url()).searchParams.get('days') || 30)) } }))
         await page.goto('/admin/orders/dashboard', { waitUntil: 'networkidle' })
