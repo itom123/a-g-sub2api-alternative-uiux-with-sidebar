@@ -16,6 +16,15 @@ from client import body_class, raw_request, validate_target
 VARIANTS = {"current": 9201, "default-retry-control": 9202, "f1": 9203}
 
 
+class RestartStageError(Exception):
+    """Only fixed fixture-stage codes may reach the public verdict."""
+    def __init__(self, stage):
+        if stage not in {"restart_fixture_native_retry_semantics_drift",
+                         "restart_frontend_not_listening", "restart_admitted_requests_not_in_flight"}:
+            raise ValueError("unknown restart stage")
+        super().__init__(stage)
+
+
 def caddyfile(variant):
     retry = ""
     if variant != "current":
@@ -70,7 +79,7 @@ def prepare(harness):
         if variant == "f1":
             expected["retry_match"] = [{"expression": "false"}]
         if len(proxies) != 1 or proxies[0].get("load_balancing", {}) != expected:
-            raise ValueError("restart_fixture_native_retry_semantics_drift")
+            raise RestartStageError("restart_fixture_native_retry_semantics_drift")
         harness.config_hashes["frontend-restart-" + variant] = {
             "runtime_sha256": hashlib.sha256(text.encode()).hexdigest(),
             "semantic_sha256": hashlib.sha256(text.encode()).hexdigest(),
@@ -183,7 +192,11 @@ def make_item(harness, variant, index, kind, port):
     if kind != "get":
         key = "sk-" + secrets.token_hex(24)
         group = 102 if kind == "long" else 101
-        harness.sql(f"INSERT INTO api_keys(user_id,key,name,group_id,status) SELECT id,'{key}','{tag}',{group},'active' FROM users LIMIT 1;", True)
+        # Quota fixtures add users with deliberately exhausted balances. Billing
+        # updates can also change heap order, so LIMIT 1 cannot identify our user.
+        # The original baseline key is already bound to the funded fixture owner.
+        baseline_key = harness.keys["openai"]
+        harness.sql(f"INSERT INTO api_keys(user_id,key,name,group_id,status) SELECT user_id,'{key}','{tag}',{group},'active' FROM api_keys WHERE key='{baseline_key}';", True)
         spec["key"] = key
     return {"tag": tag, "kind": kind, "spec": spec}
 
@@ -199,7 +212,7 @@ def run_variant(harness, variant):
             break
         time.sleep(0.1)
     else:
-        raise ValueError("restart_frontend_not_listening")
+        raise RestartStageError("restart_frontend_not_listening")
     prefix = "hr2-" + variant + "-"
     items = [make_item(harness, variant, n, ("json", "sse", "get")[n % 3], port) for n in range(90)]
     long = make_item(harness, variant, "long", "long", port)
@@ -229,7 +242,7 @@ def run_variant(harness, variant):
             break
         time.sleep(0.05)
     if not ready:
-        raise ValueError("restart_admitted_requests_not_in_flight")
+        raise RestartStageError("restart_admitted_requests_not_in_flight")
     stop = directory / (variant + "-load-stop")
     plan_path = harness.private_json(variant + "-load.json", {"items": items, "stop": str(stop)})
     steady = harness.spawn("origin", [sys.executable, Path(__file__).with_name("harness.py"), "worker", "restart_load", str(plan_path)], stdout=subprocess.PIPE)

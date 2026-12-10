@@ -21,12 +21,17 @@ from pathlib import Path
 from fixtures import MODELS, provider
 from topology import CADDY_SHA256, CADDY_VERSION, configs, relay, relay_cancel_file, relay_pause_records
 from observations import error_events
+from restart_case import RestartStageError
 
 HERE = Path(__file__).resolve().parent
 
 
 class StageError(Exception):
     pass
+
+
+def failure_stage(exc):
+    return str(exc) if isinstance(exc, (StageError, RestartStageError)) else type(exc).__name__
 
 
 def command(args, *, data=None, env=None, timeout=30):
@@ -446,7 +451,7 @@ def main():
         harness.setup_services()
         harness.run_cases()
     except Exception as exc:
-        report["fatal_stage"] = str(exc) if isinstance(exc, StageError) else type(exc).__name__
+        report["fatal_stage"] = failure_stage(exc)
     finally:
         harness.cleanup()
         report["verdict"] = "pass" if not report["fatal_stage"] and len(report["cases"]) == report["expected_case_count"] and all(c["verdict"] == "pass" for c in report["cases"]) else "fail"
