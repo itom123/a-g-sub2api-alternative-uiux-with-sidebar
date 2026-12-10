@@ -12,9 +12,6 @@ export const iconPaths = {
   trash: 'M4 6H20M7 6V20H17V6M9 6V4H15V6M10 10V17M14 10V17',
   plus: 'M12 5V19M5 12H19',
   minus: 'M5 12H19',
-  // A quarter turn of the town's camera (用量小镇): up, then round to the left or right.
-  turnLeft: 'M17 19V9H7M10 6L7 9L10 12',
-  turnRight: 'M7 19V9H17M14 6L17 9L14 12',
   search: 'M4 4H14V14H4ZM14 14L20 20',
   more: 'M4 11H6V13H4ZM11 11H13V13H11ZM18 11H20V13H18Z',
   download: 'M5 16V19H19V16M12 5V16M7 11L12 16L17 11',
@@ -39,8 +36,6 @@ export const iconPaths = {
   navOps: 'M4 5H20V19H4ZM8 10V14M12 8V16M16 10V14',
   navGroups: 'M4 5H10V19H4ZM14 5H20V19H14ZM6 9H8M6 15H8M16 9H18M16 15H18',
   navUsage: 'M4 18A8 8 0 0 1 20 18M4 18H20M12 13L16 9M12 16V17',
-  // Usage Town: two gabled houses on one ground line.
-  navTown: 'M4 20H20M5 20V12L9 8L13 12V20M8 20V16H10V20M13 15L16.5 11.5L20 15V20',
   railway: 'M4 6H10V10H14V14H20M4 18H10V14H14V10H20M10 4V6M14 18V20',
   auditLog: 'M5 4H19V20H5ZM8 8H16M8 12H16M8 16H16',
   chevronDown: 'M5 8L12 15L19 8',

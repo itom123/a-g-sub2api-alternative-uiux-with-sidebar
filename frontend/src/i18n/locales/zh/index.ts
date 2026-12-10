@@ -14,7 +14,7 @@ import misc from './misc'
 import connections from './connections'
 import telegramBot from './telegramBot'
 import accountInsights from './accountInsights'
-import town from './town'
+import engagement from './engagement'
 import ipCheck from './ipCheck'
 import chartKey from './chartKey'
 
@@ -35,7 +35,7 @@ export default {
   ...connections,
   ...telegramBot,
   accountInsights,
-  town,
+  engagement,
   ipCheck,
   chartKey,
 }

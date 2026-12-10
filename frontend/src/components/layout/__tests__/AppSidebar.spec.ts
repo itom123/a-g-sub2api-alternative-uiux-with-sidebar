@@ -103,17 +103,15 @@ describe('AppSidebar subscription feature flag', () => {
   })
 })
 
-describe('AppSidebar Usage Town entry', () => {
-  it("shows 用量小镇 only once the customer's town state says the town is on", () => {
-    expect(componentSource).toContain("import { getTownState } from '@/api/town'")
-    expect(componentSource).toContain('const flagTown = () => townEnabled.value === true')
-    expect(componentSource).toMatch(/path: '\/town'[^\n]*featureFlag: flagTown/)
+describe('AppSidebar after the Usage Town', () => {
+  it('offers no town entries (internal beta retired, 10 December 2026) and lists the engagement forecasts for administrators', () => {
+    expect(componentSource).not.toMatch(/path: '\/town'|path: '\/admin\/town'|getTownState|townEnabled/)
+    expect(componentSource).toMatch(/path: '\/admin\/engagement'[^\n]*section: 'customers'/)
     // Checked per signed-in customer with the other extensions, and forgotten when the customer changes.
-    expect(componentSource).toMatch(/Promise\.allSettled\(\[glaudAPI\.state\(\),getOpenClawLifecycle\(\),getTownState\(\)\]\)/)
+    expect(componentSource).toMatch(/Promise\.allSettled\(\[glaudAPI\.state\(\),getOpenClawLifecycle\(\)\]\)/)
     // The same customer keeps what the last sidebar learnt, so a page change never blinks the entries (owner, 6 December).
-    expect(componentSource).toMatch(/if\(extensionAccessCache\.value\?\.userId!==id\)\{extensionAccessCache\.value=null;townEnabled\.value=null\}/)
+    expect(componentSource).toMatch(/if\(extensionAccessCache\.value\?\.userId!==id\)\{extensionAccessCache\.value=null\}/)
     expect(componentSource).toContain("import { extensionAccessCache } from './extensionAccess'")
-    expect(componentSource).not.toContain('town_enabled')
   })
 })
 

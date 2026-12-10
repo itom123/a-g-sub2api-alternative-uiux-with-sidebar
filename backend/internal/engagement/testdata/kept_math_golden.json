@@ -1,0 +1,2920 @@
+{
+ "_provenance": "Frozen on 2026-12-10 from backend/internal/town/engine/describe.json (engine ag-town-21, main c6b31bce5) when the Usage Town (用量小镇) internal beta was retired. These are the TypeScript engine's own answers; the Go port in this package must keep matching them. Conditions use the retained neutral names (hungry=cooling, famine=lapsing, ruined=lapsed, abandoned=dormant). Ledger samples that needed neighbour aid, the public fund or the legacy capacity cap were dropped with those game features.",
+ "points": {
+  "activeDay": 6,
+  "spend": 40,
+  "work": 40,
+  "referenceCny": 15,
+  "referenceWork": 5000000,
+  "weights": {
+   "input": 1,
+   "output": 4,
+   "cacheWrite": 1.25,
+   "cacheRead": 0.1
+  },
+  "typicalDay": 86
+ },
+ "upkeep": {
+  "power": 1.5,
+  "perHome": 0.000702261106090238,
+  "feedAnchorHomes": 200,
+  "feedAnchorDays": 10,
+  "halfLifeAnchorHomes": 18,
+  "halfLifeAnchorDays": 30,
+  "homesPerUnpaidPoint": 9.268259539662093,
+  "granaryDays": 120,
+  "smallestHomes": 8,
+  "recoveryShare": 0.5,
+  "stockDays": 30,
+  "sustainWindowDays": 30,
+  "thrivingVitality": 0.98,
+  "hungryVitality": 0.85,
+  "famineVitality": 0.4,
+  "abandonedBelowHomes": 1,
+  "risingShare": 0.01
+ },
+ "engagement": {
+  "weekPoints": 560,
+  "recentWeeks": 12,
+  "volumeDays": 30,
+  "commitmentWeeks": [
+   2,
+   4,
+   8,
+   12
+  ]
+ },
+ "levels": [
+  {
+   "index": 0,
+   "from": 0,
+   "scale": [
+    8,
+    36
+   ]
+  },
+  {
+   "index": 1,
+   "from": 150,
+   "scale": [
+    36,
+    84
+   ]
+  },
+  {
+   "index": 2,
+   "from": 1500,
+   "scale": [
+    84,
+    160
+   ]
+  },
+  {
+   "index": 3,
+   "from": 15000,
+   "scale": [
+    160,
+    240
+   ]
+  },
+  {
+   "index": 4,
+   "from": 30000,
+   "scale": [
+    240,
+    900
+   ]
+  },
+  {
+   "index": 5,
+   "from": 60000,
+   "scale": [
+    900,
+    1800
+   ]
+  },
+  {
+   "index": 6,
+   "from": 100000,
+   "scale": [
+    1800,
+    3500
+   ]
+  },
+  {
+   "index": 7,
+   "from": 160000,
+   "scale": [
+    3500,
+    7000
+   ]
+  },
+  {
+   "index": 8,
+   "from": 250000,
+   "scale": [
+    7000,
+    14000
+   ]
+  },
+  {
+   "index": 9,
+   "from": 400000,
+   "scale": [
+    14000,
+    28000
+   ]
+  },
+  {
+   "index": 10,
+   "from": 650000,
+   "scale": [
+    28000,
+    56000
+   ]
+  },
+  {
+   "index": 11,
+   "from": 1000000,
+   "scale": [
+    56000,
+    100000
+   ]
+  }
+ ],
+ "maxScale": 100000,
+ "pointSamples": [
+  {
+   "name": "no use",
+   "use": {
+    "requests": 0,
+    "cny": 0,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheWriteTokens": 0,
+    "cacheReadTokens": 0
+   },
+   "points": 0
+  },
+  {
+   "name": "one free request",
+   "use": {
+    "requests": 1,
+    "cny": 0,
+    "inputTokens": 1200,
+    "outputTokens": 300,
+    "cacheWriteTokens": 0,
+    "cacheReadTokens": 0
+   },
+   "points": 6.0192
+  },
+  {
+   "name": "typical day",
+   "use": {
+    "requests": 1,
+    "cny": 15,
+    "inputTokens": 3000000,
+    "outputTokens": 250000,
+    "cacheWriteTokens": 400000,
+    "cacheReadTokens": 6000000
+   },
+   "points": 86.8
+  },
+  {
+   "name": "cheap model, a flood of tokens",
+   "use": {
+    "requests": 900,
+    "cny": 2,
+    "inputTokens": 40000000,
+    "outputTokens": 4000000,
+    "cacheWriteTokens": 0,
+    "cacheReadTokens": 0
+   },
+   "points": 459.3333333333333
+  },
+  {
+   "name": "dear model, few tokens",
+   "use": {
+    "requests": 40,
+    "cny": 120,
+    "inputTokens": 400000,
+    "outputTokens": 60000,
+    "cacheWriteTokens": 0,
+    "cacheReadTokens": 0
+   },
+   "points": 331.12
+  },
+  {
+   "name": "heavy day",
+   "use": {
+    "requests": 3000,
+    "cny": 450,
+    "inputTokens": 90000000,
+    "outputTokens": 8000000,
+    "cacheWriteTokens": 6000000,
+    "cacheReadTokens": 400000000
+   },
+   "points": 2562
+  },
+  {
+   "name": "cache reads only",
+   "use": {
+    "requests": 200,
+    "cny": 0.8,
+    "inputTokens": 0,
+    "outputTokens": 0,
+    "cacheWriteTokens": 0,
+    "cacheReadTokens": 50000000
+   },
+   "points": 48.13333333333333
+  }
+ ],
+ "levelSamples": [
+  {
+   "points": 0,
+   "level": 0,
+   "progress": 0,
+   "scale": 8
+  },
+  {
+   "points": 1,
+   "level": 0,
+   "progress": 0.006666666666666667,
+   "scale": 8
+  },
+  {
+   "points": 15,
+   "level": 0,
+   "progress": 0.1,
+   "scale": 11
+  },
+  {
+   "points": 150,
+   "level": 1,
+   "progress": 0,
+   "scale": 36
+  },
+  {
+   "points": 999.5,
+   "level": 1,
+   "progress": 0.6292592592592593,
+   "scale": 66
+  },
+  {
+   "points": 1499.99,
+   "level": 1,
+   "progress": 0.9999925925925925,
+   "scale": 84
+  },
+  {
+   "points": 1500,
+   "level": 2,
+   "progress": 0,
+   "scale": 84
+  },
+  {
+   "points": 4000,
+   "level": 2,
+   "progress": 0.18518518518518517,
+   "scale": 98
+  },
+  {
+   "points": 15000,
+   "level": 3,
+   "progress": 0,
+   "scale": 160
+  },
+  {
+   "points": 29999,
+   "level": 3,
+   "progress": 0.9999333333333333,
+   "scale": 240
+  },
+  {
+   "points": 30000,
+   "level": 4,
+   "progress": 0,
+   "scale": 240
+  },
+  {
+   "points": 31135.547,
+   "level": 4,
+   "progress": 0.03785156666666662,
+   "scale": 265
+  },
+  {
+   "points": 35000,
+   "level": 4,
+   "progress": 0.16666666666666666,
+   "scale": 350
+  },
+  {
+   "points": 45000,
+   "level": 4,
+   "progress": 0.5,
+   "scale": 570
+  },
+  {
+   "points": 60000,
+   "level": 5,
+   "progress": 0,
+   "scale": 900
+  },
+  {
+   "points": 99999,
+   "level": 5,
+   "progress": 0.999975,
+   "scale": 1800
+  },
+  {
+   "points": 150000,
+   "level": 6,
+   "progress": 0.8333333333333334,
+   "scale": 3217
+  },
+  {
+   "points": 250000,
+   "level": 8,
+   "progress": 0,
+   "scale": 7000
+  },
+  {
+   "points": 650000,
+   "level": 10,
+   "progress": 0,
+   "scale": 28000
+  },
+  {
+   "points": 1000000,
+   "level": 11,
+   "progress": 0,
+   "scale": 56000
+  },
+  {
+   "points": 2000000,
+   "level": 11,
+   "progress": 1,
+   "scale": 100000
+  },
+  {
+   "points": 3000000,
+   "level": 11,
+   "progress": 2,
+   "scale": 100000
+  }
+ ],
+ "upkeepSamples": [
+  {
+   "homes": 0,
+   "upkeep": 0,
+   "halfLifeDays": 4024922.3594996207,
+   "cap": 0
+  },
+  {
+   "homes": 0.4,
+   "upkeep": 0.00017765956859154368,
+   "halfLifeDays": 201.24611797498105,
+   "cap": 0
+  },
+  {
+   "homes": 1,
+   "upkeep": 0.000702261106090238,
+   "halfLifeDays": 127.27922061357856,
+   "cap": 1
+  },
+  {
+   "homes": 6,
+   "upkeep": 0.010321088256741643,
+   "halfLifeDays": 51.96152422706632,
+   "cap": 6
+  },
+  {
+   "homes": 18,
+   "upkeep": 0.05362994775023706,
+   "halfLifeDays": 30.000000000000004,
+   "cap": 18
+  },
+  {
+   "homes": 30,
+   "upkeep": 0.11539327471924558,
+   "halfLifeDays": 23.2379000772445,
+   "cap": 30
+  },
+  {
+   "homes": 70,
+   "upkeep": 0.4112876569587154,
+   "halfLifeDays": 15.212776585113298,
+   "cap": 70
+  },
+  {
+   "homes": 120,
+   "upkeep": 0.9231461977539647,
+   "halfLifeDays": 11.61895003862225,
+   "cap": 120
+  },
+  {
+   "homes": 200,
+   "upkeep": 1.986294361119891,
+   "halfLifeDays": 8.999999999999998,
+   "cap": 200
+  },
+  {
+   "homes": 240,
+   "upkeep": 2.611051745833624,
+   "halfLifeDays": 8.215838362577491,
+   "cap": 240
+  }
+ ],
+ "incomeSamples": [
+  {
+   "points": 0,
+   "homes": 0
+  },
+  {
+   "points": 0.1,
+   "homes": 27.268898110927232
+  },
+  {
+   "points": 1,
+   "homes": 126.57101297660444
+  },
+  {
+   "points": 0.2,
+   "homes": 43.28667754729954
+  },
+  {
+   "points": 12.285714285714286,
+   "homes": 673.9089073840859
+  },
+  {
+   "points": 86,
+   "homes": 2466.038712825927
+  }
+ ],
+ "conditionSamples": [
+  {
+   "started": false,
+   "fed": false,
+   "rising": false,
+   "vitality": 0.1,
+   "kept": 0,
+   "condition": "thriving"
+  },
+  {
+   "started": true,
+   "fed": true,
+   "rising": false,
+   "vitality": 0.99,
+   "kept": 18,
+   "condition": "thriving"
+  },
+  {
+   "started": true,
+   "fed": true,
+   "rising": true,
+   "vitality": 0.6,
+   "kept": 11,
+   "condition": "recovering"
+  },
+  {
+   "started": true,
+   "fed": true,
+   "rising": false,
+   "vitality": 0.6,
+   "kept": 11,
+   "condition": "cooling"
+  },
+  {
+   "started": true,
+   "fed": false,
+   "rising": false,
+   "vitality": 1,
+   "kept": 18,
+   "condition": "cooling"
+  },
+  {
+   "started": true,
+   "fed": false,
+   "rising": false,
+   "vitality": 0.84,
+   "kept": 15,
+   "condition": "lapsing"
+  },
+  {
+   "started": true,
+   "fed": false,
+   "rising": false,
+   "vitality": 0.39,
+   "kept": 7,
+   "condition": "lapsed"
+  },
+  {
+   "started": true,
+   "fed": false,
+   "rising": false,
+   "vitality": 0.05,
+   "kept": 0.9,
+   "condition": "dormant"
+  }
+ ],
+ "ledgerSamples": [
+  {
+   "name": "never used",
+   "ledger": [],
+   "answers": [
+    {
+     "day": 0,
+     "started": false,
+     "fed": true,
+     "rising": false,
+     "points": 0,
+     "today": 0,
+     "earned": 8,
+     "kept": 8,
+     "vitality": 1,
+     "granary": 0,
+     "granaryCap": 1.9068425866750953,
+     "upkeep": 0.015890354888959127,
+     "ranOut": null,
+     "sustainable": 0,
+     "condition": "thriving"
+    }
+   ]
+  },
+  {
+   "name": "one typical day",
+   "ledger": [
+    {
+     "day": 0,
+     "points": 86
+    }
+   ],
+   "answers": [
+    {
+     "day": 0,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 86,
+     "today": 86,
+     "earned": 24,
+     "kept": 24,
+     "vitality": 1,
+     "granary": 9.908244726471978,
+     "granaryCap": 9.908244726471978,
+     "upkeep": 0.08256870605393314,
+     "ranOut": null,
+     "sustainable": 255.41852164777782,
+     "condition": "thriving"
+    },
+    {
+     "day": 60,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 86,
+     "today": 0,
+     "earned": 24,
+     "kept": 24,
+     "vitality": 1,
+     "granary": 4.954122363235986,
+     "granaryCap": 9.908244726471978,
+     "upkeep": 0.08256870605393314,
+     "ranOut": null,
+     "sustainable": 0,
+     "condition": "thriving"
+    },
+    {
+     "day": 120,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 86,
+     "today": 0,
+     "earned": 24,
+     "kept": 24,
+     "vitality": 1,
+     "granary": 0,
+     "granaryCap": 9.908244726471978,
+     "upkeep": 0.08256870605393314,
+     "ranOut": null,
+     "sustainable": 0,
+     "condition": "thriving"
+    },
+    {
+     "day": 121,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 86,
+     "today": 0,
+     "earned": 24,
+     "kept": 24,
+     "vitality": 1,
+     "granary": 0,
+     "granaryCap": 9.908244726471978,
+     "upkeep": 0.08256870605393314,
+     "ranOut": 121,
+     "sustainable": 0,
+     "condition": "cooling"
+    },
+    {
+     "day": 125,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 86,
+     "today": 0,
+     "earned": 24,
+     "kept": 21.147859931577198,
+     "vitality": 0.8811608304823833,
+     "granary": 0,
+     "granaryCap": 9.908244726471978,
+     "upkeep": 0.06829646952535438,
+     "ranOut": 121,
+     "sustainable": 0,
+     "condition": "cooling"
+    },
+    {
+     "day": 160,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 86,
+     "today": 0,
+     "earned": 24,
+     "kept": 8.993108918698011,
+     "vitality": 0.3747128716124171,
+     "granary": 0,
+     "granaryCap": 9.908244726471978,
+     "upkeep": 0.018939277010804997,
+     "ranOut": 121,
+     "sustainable": 0,
+     "condition": "lapsed"
+    },
+    {
+     "day": 250,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 86,
+     "today": 0,
+     "earned": 24,
+     "kept": 2.523763675788995,
+     "vitality": 0.10515681982454146,
+     "granary": 0,
+     "granaryCap": 9.908244726471978,
+     "upkeep": 0.0028156044580412085,
+     "ranOut": 121,
+     "sustainable": 0,
+     "condition": "lapsed"
+    },
+    {
+     "day": 400,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 86,
+     "today": 0,
+     "earned": 24,
+     "kept": 0.7965559083032403,
+     "vitality": 0.033189829512635015,
+     "granary": 0,
+     "granaryCap": 9.908244726471978,
+     "upkeep": 0.0004992556760734956,
+     "ranOut": 121,
+     "sustainable": 0,
+     "condition": "dormant"
+    }
+   ]
+  },
+  {
+   "name": "free use, now and then",
+   "ledger": [
+    {
+     "day": 0,
+     "points": 6.0128
+    },
+    {
+     "day": 5,
+     "points": 6.0128
+    },
+    {
+     "day": 200,
+     "points": 6.0128
+    }
+   ],
+   "answers": [
+    {
+     "day": 3,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 6.0128,
+     "today": 0,
+     "earned": 9,
+     "kept": 9,
+     "vitality": 1,
+     "granary": 2.2184428341390614,
+     "granaryCap": 2.275325983732371,
+     "upkeep": 0.018961049864436426,
+     "ranOut": null,
+     "sustainable": 43.3482189535975,
+     "condition": "thriving"
+    },
+    {
+     "day": 6,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 12.0256,
+     "today": 0,
+     "earned": 10,
+     "kept": 10,
+     "vitality": 1,
+     "granary": 2.642686082799212,
+     "granaryCap": 2.664893528873155,
+     "upkeep": 0.022207446073942958,
+     "ranOut": null,
+     "sustainable": 68.81100836788852,
+     "condition": "thriving"
+    },
+    {
+     "day": 150,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 12.0256,
+     "today": 0,
+     "earned": 10,
+     "kept": 6.395280323472598,
+     "vitality": 0.6395280323472597,
+     "granary": 0,
+     "granaryCap": 2.664893528873155,
+     "upkeep": 0.011357637273513358,
+     "ranOut": 126,
+     "sustainable": 0,
+     "condition": "lapsing"
+    },
+    {
+     "day": 199,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 12.0256,
+     "today": 0,
+     "earned": 10,
+     "kept": 3.228187145325345,
+     "vitality": 0.32281871453253447,
+     "granary": 0,
+     "granaryCap": 2.664893528873155,
+     "upkeep": 0.004073208786321179,
+     "ranOut": 126,
+     "sustainable": 0,
+     "condition": "lapsed"
+    },
+    {
+     "day": 200,
+     "started": true,
+     "fed": true,
+     "rising": true,
+     "points": 18.038400000000003,
+     "today": 6.0128,
+     "earned": 11,
+     "kept": 7.595217794567244,
+     "vitality": 0.6904743449606585,
+     "granary": 3.0744603037648988,
+     "granaryCap": 3.0744603037648988,
+     "upkeep": 0.014699716669420486,
+     "ranOut": null,
+     "sustainable": 43.3482189535975,
+     "condition": "recovering"
+    },
+    {
+     "day": 300,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 18.038400000000003,
+     "today": 0,
+     "earned": 11,
+     "kept": 11,
+     "vitality": 1,
+     "granary": 0.5349121343114657,
+     "granaryCap": 3.0744603037648988,
+     "upkeep": 0.025620502531374156,
+     "ranOut": null,
+     "sustainable": 0,
+     "condition": "thriving"
+    }
+   ]
+  },
+  {
+   "name": "light use every week",
+   "ledger": [
+    {
+     "day": 0,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 7,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 14,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 21,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 28,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 35,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 42,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 49,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 56,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 63,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 70,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 77,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 84,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 91,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 98,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 105,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 112,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 119,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 126,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 133,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 140,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 147,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 154,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 161,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 168,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 175,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 182,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 189,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 196,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 203,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 210,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 217,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 224,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 231,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 238,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 245,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 252,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 259,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 266,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 273,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 280,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 287,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 294,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 301,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 308,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 315,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 322,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 329,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 336,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 343,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 350,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 357,
+     "points": 9.573333333333334
+    },
+    {
+     "day": 364,
+     "points": 9.573333333333334
+    }
+   ],
+   "answers": [
+    {
+     "day": 6,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 9.573333333333334,
+     "today": 0,
+     "earned": 10,
+     "kept": 10,
+     "vitality": 1,
+     "granary": 2.531648852429497,
+     "granaryCap": 2.664893528873155,
+     "upkeep": 0.022207446073942958,
+     "ranOut": null,
+     "sustainable": 59.10563306293834,
+     "condition": "thriving"
+    },
+    {
+     "day": 70,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 105.3066666666667,
+     "today": 9.573333333333334,
+     "earned": 28,
+     "kept": 28,
+     "vitality": 1,
+     "granary": 12.485815387234002,
+     "granaryCap": 12.485815387234002,
+     "upkeep": 0.10404846156028334,
+     "ranOut": null,
+     "sustainable": 172.82591950433255,
+     "condition": "thriving"
+    },
+    {
+     "day": 200,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 277.62666666666655,
+     "today": 0,
+     "earned": 41,
+     "kept": 41,
+     "vitality": 1,
+     "granary": 21.386139260367298,
+     "granaryCap": 22.123592338310996,
+     "upkeep": 0.18436326948592496,
+     "ranOut": null,
+     "sustainable": 148.9368625267168,
+     "condition": "thriving"
+    },
+    {
+     "day": 364,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 507.3866666666663,
+     "today": 9.573333333333334,
+     "earned": 49,
+     "kept": 49,
+     "vitality": 1,
+     "granary": 28.905067126674197,
+     "granaryCap": 28.905067126674197,
+     "upkeep": 0.24087555938895164,
+     "ranOut": null,
+     "sustainable": 172.82591950433255,
+     "condition": "thriving"
+    }
+   ]
+  },
+  {
+   "name": "heavy every day for 100 days",
+   "ledger": [
+    {
+     "day": 0,
+     "points": 2182
+    },
+    {
+     "day": 1,
+     "points": 2182
+    },
+    {
+     "day": 2,
+     "points": 2182
+    },
+    {
+     "day": 3,
+     "points": 2182
+    },
+    {
+     "day": 4,
+     "points": 2182
+    },
+    {
+     "day": 5,
+     "points": 2182
+    },
+    {
+     "day": 6,
+     "points": 2182
+    },
+    {
+     "day": 7,
+     "points": 2182
+    },
+    {
+     "day": 8,
+     "points": 2182
+    },
+    {
+     "day": 9,
+     "points": 2182
+    },
+    {
+     "day": 10,
+     "points": 2182
+    },
+    {
+     "day": 11,
+     "points": 2182
+    },
+    {
+     "day": 12,
+     "points": 2182
+    },
+    {
+     "day": 13,
+     "points": 2182
+    },
+    {
+     "day": 14,
+     "points": 2182
+    },
+    {
+     "day": 15,
+     "points": 2182
+    },
+    {
+     "day": 16,
+     "points": 2182
+    },
+    {
+     "day": 17,
+     "points": 2182
+    },
+    {
+     "day": 18,
+     "points": 2182
+    },
+    {
+     "day": 19,
+     "points": 2182
+    },
+    {
+     "day": 20,
+     "points": 2182
+    },
+    {
+     "day": 21,
+     "points": 2182
+    },
+    {
+     "day": 22,
+     "points": 2182
+    },
+    {
+     "day": 23,
+     "points": 2182
+    },
+    {
+     "day": 24,
+     "points": 2182
+    },
+    {
+     "day": 25,
+     "points": 2182
+    },
+    {
+     "day": 26,
+     "points": 2182
+    },
+    {
+     "day": 27,
+     "points": 2182
+    },
+    {
+     "day": 28,
+     "points": 2182
+    },
+    {
+     "day": 29,
+     "points": 2182
+    },
+    {
+     "day": 30,
+     "points": 2182
+    },
+    {
+     "day": 31,
+     "points": 2182
+    },
+    {
+     "day": 32,
+     "points": 2182
+    },
+    {
+     "day": 33,
+     "points": 2182
+    },
+    {
+     "day": 34,
+     "points": 2182
+    },
+    {
+     "day": 35,
+     "points": 2182
+    },
+    {
+     "day": 36,
+     "points": 2182
+    },
+    {
+     "day": 37,
+     "points": 2182
+    },
+    {
+     "day": 38,
+     "points": 2182
+    },
+    {
+     "day": 39,
+     "points": 2182
+    },
+    {
+     "day": 40,
+     "points": 2182
+    },
+    {
+     "day": 41,
+     "points": 2182
+    },
+    {
+     "day": 42,
+     "points": 2182
+    },
+    {
+     "day": 43,
+     "points": 2182
+    },
+    {
+     "day": 44,
+     "points": 2182
+    },
+    {
+     "day": 45,
+     "points": 2182
+    },
+    {
+     "day": 46,
+     "points": 2182
+    },
+    {
+     "day": 47,
+     "points": 2182
+    },
+    {
+     "day": 48,
+     "points": 2182
+    },
+    {
+     "day": 49,
+     "points": 2182
+    },
+    {
+     "day": 50,
+     "points": 2182
+    },
+    {
+     "day": 51,
+     "points": 2182
+    },
+    {
+     "day": 52,
+     "points": 2182
+    },
+    {
+     "day": 53,
+     "points": 2182
+    },
+    {
+     "day": 54,
+     "points": 2182
+    },
+    {
+     "day": 55,
+     "points": 2182
+    },
+    {
+     "day": 56,
+     "points": 2182
+    },
+    {
+     "day": 57,
+     "points": 2182
+    },
+    {
+     "day": 58,
+     "points": 2182
+    },
+    {
+     "day": 59,
+     "points": 2182
+    },
+    {
+     "day": 60,
+     "points": 2182
+    },
+    {
+     "day": 61,
+     "points": 2182
+    },
+    {
+     "day": 62,
+     "points": 2182
+    },
+    {
+     "day": 63,
+     "points": 2182
+    },
+    {
+     "day": 64,
+     "points": 2182
+    },
+    {
+     "day": 65,
+     "points": 2182
+    },
+    {
+     "day": 66,
+     "points": 2182
+    },
+    {
+     "day": 67,
+     "points": 2182
+    },
+    {
+     "day": 68,
+     "points": 2182
+    },
+    {
+     "day": 69,
+     "points": 2182
+    },
+    {
+     "day": 70,
+     "points": 2182
+    },
+    {
+     "day": 71,
+     "points": 2182
+    },
+    {
+     "day": 72,
+     "points": 2182
+    },
+    {
+     "day": 73,
+     "points": 2182
+    },
+    {
+     "day": 74,
+     "points": 2182
+    },
+    {
+     "day": 75,
+     "points": 2182
+    },
+    {
+     "day": 76,
+     "points": 2182
+    },
+    {
+     "day": 77,
+     "points": 2182
+    },
+    {
+     "day": 78,
+     "points": 2182
+    },
+    {
+     "day": 79,
+     "points": 2182
+    },
+    {
+     "day": 80,
+     "points": 2182
+    },
+    {
+     "day": 81,
+     "points": 2182
+    },
+    {
+     "day": 82,
+     "points": 2182
+    },
+    {
+     "day": 83,
+     "points": 2182
+    },
+    {
+     "day": 84,
+     "points": 2182
+    },
+    {
+     "day": 85,
+     "points": 2182
+    },
+    {
+     "day": 86,
+     "points": 2182
+    },
+    {
+     "day": 87,
+     "points": 2182
+    },
+    {
+     "day": 88,
+     "points": 2182
+    },
+    {
+     "day": 89,
+     "points": 2182
+    },
+    {
+     "day": 90,
+     "points": 2182
+    },
+    {
+     "day": 91,
+     "points": 2182
+    },
+    {
+     "day": 92,
+     "points": 2182
+    },
+    {
+     "day": 93,
+     "points": 2182
+    },
+    {
+     "day": 94,
+     "points": 2182
+    },
+    {
+     "day": 95,
+     "points": 2182
+    },
+    {
+     "day": 96,
+     "points": 2182
+    },
+    {
+     "day": 97,
+     "points": 2182
+    },
+    {
+     "day": 98,
+     "points": 2182
+    },
+    {
+     "day": 99,
+     "points": 2182
+    }
+   ],
+   "answers": [
+    {
+     "day": 99,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 218200,
+     "today": 2182,
+     "earned": 5763,
+     "kept": 5763,
+     "vitality": 1,
+     "granary": 36868.27274043561,
+     "granaryCap": 36868.27274043561,
+     "upkeep": 307.23560617029676,
+     "ranOut": null,
+     "sustainable": 21293.02774776611,
+     "condition": "thriving"
+    },
+    {
+     "day": 150,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 218200,
+     "today": 0,
+     "earned": 5763,
+     "kept": 5763,
+     "vitality": 1,
+     "granary": 21199.256825750526,
+     "granaryCap": 36868.27274043561,
+     "upkeep": 307.23560617029676,
+     "ranOut": null,
+     "sustainable": 0,
+     "condition": "thriving"
+    },
+    {
+     "day": 210,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 218200,
+     "today": 0,
+     "earned": 5763,
+     "kept": 5763,
+     "vitality": 1,
+     "granary": 2765.120455532713,
+     "granaryCap": 36868.27274043561,
+     "upkeep": 307.23560617029676,
+     "ranOut": null,
+     "sustainable": 0,
+     "condition": "thriving"
+    },
+    {
+     "day": 220,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 218200,
+     "today": 0,
+     "earned": 5763,
+     "kept": 5763,
+     "vitality": 1,
+     "granary": 4.263256414560601e-11,
+     "granaryCap": 36868.27274043561,
+     "upkeep": 307.23560617029676,
+     "ranOut": 220,
+     "sustainable": 0,
+     "condition": "cooling"
+    },
+    {
+     "day": 230,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 218200,
+     "today": 0,
+     "earned": 5763,
+     "kept": 349.61487843895975,
+     "vitality": 0.060665430928155434,
+     "granary": 0,
+     "granaryCap": 36868.27274043561,
+     "upkeep": 4.5907482348412065,
+     "ranOut": 220,
+     "sustainable": 0,
+     "condition": "lapsed"
+    },
+    {
+     "day": 260,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 218200,
+     "today": 0,
+     "earned": 5763,
+     "kept": 40.83157971590117,
+     "vitality": 0.007085125753236365,
+     "granary": 0,
+     "granaryCap": 36868.27274043561,
+     "upkeep": 0.18322844247585104,
+     "ranOut": 220,
+     "sustainable": 0,
+     "condition": "lapsed"
+    },
+    {
+     "day": 400,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 218200,
+     "today": 0,
+     "earned": 5763,
+     "kept": 2.6109610627745496,
+     "vitality": 0.00045305588456959043,
+     "granary": 0,
+     "granaryCap": 36868.27274043561,
+     "upkeep": 0.0029627786678956785,
+     "ranOut": 220,
+     "sustainable": 0,
+     "condition": "lapsed"
+    }
+   ]
+  },
+  {
+   "name": "a village, then light use monthly",
+   "ledger": [
+    {
+     "day": 0,
+     "points": 86
+    },
+    {
+     "day": 1,
+     "points": 86
+    },
+    {
+     "day": 2,
+     "points": 86
+    },
+    {
+     "day": 3,
+     "points": 86
+    },
+    {
+     "day": 4,
+     "points": 86
+    },
+    {
+     "day": 5,
+     "points": 86
+    },
+    {
+     "day": 6,
+     "points": 86
+    },
+    {
+     "day": 7,
+     "points": 86
+    },
+    {
+     "day": 8,
+     "points": 86
+    },
+    {
+     "day": 9,
+     "points": 86
+    },
+    {
+     "day": 10,
+     "points": 86
+    },
+    {
+     "day": 11,
+     "points": 86
+    },
+    {
+     "day": 12,
+     "points": 86
+    },
+    {
+     "day": 13,
+     "points": 86
+    },
+    {
+     "day": 14,
+     "points": 86
+    },
+    {
+     "day": 15,
+     "points": 86
+    },
+    {
+     "day": 16,
+     "points": 86
+    },
+    {
+     "day": 17,
+     "points": 86
+    },
+    {
+     "day": 18,
+     "points": 86
+    },
+    {
+     "day": 19,
+     "points": 86
+    },
+    {
+     "day": 20,
+     "points": 86
+    },
+    {
+     "day": 21,
+     "points": 86
+    },
+    {
+     "day": 22,
+     "points": 86
+    },
+    {
+     "day": 23,
+     "points": 86
+    },
+    {
+     "day": 24,
+     "points": 86
+    },
+    {
+     "day": 25,
+     "points": 86
+    },
+    {
+     "day": 26,
+     "points": 86
+    },
+    {
+     "day": 27,
+     "points": 86
+    },
+    {
+     "day": 28,
+     "points": 86
+    },
+    {
+     "day": 29,
+     "points": 86
+    },
+    {
+     "day": 30,
+     "points": 86
+    },
+    {
+     "day": 31,
+     "points": 86
+    },
+    {
+     "day": 32,
+     "points": 86
+    },
+    {
+     "day": 33,
+     "points": 86
+    },
+    {
+     "day": 34,
+     "points": 86
+    },
+    {
+     "day": 35,
+     "points": 86
+    },
+    {
+     "day": 36,
+     "points": 86
+    },
+    {
+     "day": 37,
+     "points": 86
+    },
+    {
+     "day": 38,
+     "points": 86
+    },
+    {
+     "day": 39,
+     "points": 86
+    },
+    {
+     "day": 40,
+     "points": 86
+    },
+    {
+     "day": 41,
+     "points": 86
+    },
+    {
+     "day": 42,
+     "points": 86
+    },
+    {
+     "day": 43,
+     "points": 86
+    },
+    {
+     "day": 44,
+     "points": 86
+    },
+    {
+     "day": 45,
+     "points": 86
+    },
+    {
+     "day": 46,
+     "points": 86
+    },
+    {
+     "day": 47,
+     "points": 86
+    },
+    {
+     "day": 48,
+     "points": 86
+    },
+    {
+     "day": 49,
+     "points": 86
+    },
+    {
+     "day": 50,
+     "points": 86
+    },
+    {
+     "day": 51,
+     "points": 86
+    },
+    {
+     "day": 52,
+     "points": 86
+    },
+    {
+     "day": 53,
+     "points": 86
+    },
+    {
+     "day": 54,
+     "points": 86
+    },
+    {
+     "day": 55,
+     "points": 86
+    },
+    {
+     "day": 56,
+     "points": 86
+    },
+    {
+     "day": 57,
+     "points": 86
+    },
+    {
+     "day": 58,
+     "points": 86
+    },
+    {
+     "day": 59,
+     "points": 86
+    },
+    {
+     "day": 60,
+     "points": 86
+    },
+    {
+     "day": 61,
+     "points": 86
+    },
+    {
+     "day": 62,
+     "points": 86
+    },
+    {
+     "day": 63,
+     "points": 86
+    },
+    {
+     "day": 64,
+     "points": 86
+    },
+    {
+     "day": 65,
+     "points": 86
+    },
+    {
+     "day": 66,
+     "points": 86
+    },
+    {
+     "day": 67,
+     "points": 86
+    },
+    {
+     "day": 68,
+     "points": 86
+    },
+    {
+     "day": 69,
+     "points": 86
+    },
+    {
+     "day": 70,
+     "points": 86
+    },
+    {
+     "day": 71,
+     "points": 86
+    },
+    {
+     "day": 72,
+     "points": 86
+    },
+    {
+     "day": 73,
+     "points": 86
+    },
+    {
+     "day": 74,
+     "points": 86
+    },
+    {
+     "day": 75,
+     "points": 86
+    },
+    {
+     "day": 76,
+     "points": 86
+    },
+    {
+     "day": 77,
+     "points": 86
+    },
+    {
+     "day": 78,
+     "points": 86
+    },
+    {
+     "day": 79,
+     "points": 86
+    },
+    {
+     "day": 80,
+     "points": 86
+    },
+    {
+     "day": 81,
+     "points": 86
+    },
+    {
+     "day": 82,
+     "points": 86
+    },
+    {
+     "day": 83,
+     "points": 86
+    },
+    {
+     "day": 84,
+     "points": 86
+    },
+    {
+     "day": 85,
+     "points": 86
+    },
+    {
+     "day": 86,
+     "points": 86
+    },
+    {
+     "day": 87,
+     "points": 86
+    },
+    {
+     "day": 88,
+     "points": 86
+    },
+    {
+     "day": 89,
+     "points": 86
+    },
+    {
+     "day": 120,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 150,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 180,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 210,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 240,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 270,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 300,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 330,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 360,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 390,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 420,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 450,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 480,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 510,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 540,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 570,
+     "points": 7.093333333333334
+    },
+    {
+     "day": 600,
+     "points": 7.093333333333334
+    }
+   ],
+   "answers": [
+    {
+     "day": 89,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 7740,
+     "today": 86,
+     "earned": 119,
+     "kept": 119,
+     "vitality": 1,
+     "granary": 109.39571328499711,
+     "granaryCap": 109.39571328499711,
+     "upkeep": 0.9116309440416426,
+     "ranOut": null,
+     "sustainable": 2466.038712825927,
+     "condition": "thriving"
+    },
+    {
+     "day": 200,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 7761.28,
+     "today": 0,
+     "earned": 119,
+     "kept": 119,
+     "vitality": 1,
+     "granary": 29.484678496374602,
+     "granaryCap": 109.39571328499711,
+     "upkeep": 0.9116309440416426,
+     "ranOut": null,
+     "sustainable": 48.39721064818253,
+     "condition": "thriving"
+    },
+    {
+     "day": 400,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 7810.9333333333325,
+     "today": 0,
+     "earned": 120,
+     "kept": 49.39721064818252,
+     "vitality": 0.41164342206818766,
+     "granary": 4.647863203950221,
+     "granaryCap": 110.77754373047576,
+     "upkeep": 0.24381041580250506,
+     "ranOut": null,
+     "sustainable": 48.39721064818253,
+     "condition": "cooling"
+    },
+    {
+     "day": 600,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 7860.586666666665,
+     "today": 7.093333333333334,
+     "earned": 120,
+     "kept": 48.39721064818255,
+     "vitality": 0.4033100887348546,
+     "granary": 7.093333333333338,
+     "granaryCap": 110.77754373047576,
+     "upkeep": 0.23644444444444454,
+     "ranOut": null,
+     "sustainable": 48.39721064818253,
+     "condition": "cooling"
+    }
+   ]
+  },
+  {
+   "name": "away a year, then back",
+   "ledger": [
+    {
+     "day": 0,
+     "points": 86
+    },
+    {
+     "day": 1,
+     "points": 86
+    },
+    {
+     "day": 2,
+     "points": 86
+    },
+    {
+     "day": 3,
+     "points": 86
+    },
+    {
+     "day": 4,
+     "points": 86
+    },
+    {
+     "day": 5,
+     "points": 86
+    },
+    {
+     "day": 6,
+     "points": 86
+    },
+    {
+     "day": 7,
+     "points": 86
+    },
+    {
+     "day": 8,
+     "points": 86
+    },
+    {
+     "day": 9,
+     "points": 86
+    },
+    {
+     "day": 10,
+     "points": 86
+    },
+    {
+     "day": 11,
+     "points": 86
+    },
+    {
+     "day": 12,
+     "points": 86
+    },
+    {
+     "day": 13,
+     "points": 86
+    },
+    {
+     "day": 14,
+     "points": 86
+    },
+    {
+     "day": 15,
+     "points": 86
+    },
+    {
+     "day": 16,
+     "points": 86
+    },
+    {
+     "day": 17,
+     "points": 86
+    },
+    {
+     "day": 18,
+     "points": 86
+    },
+    {
+     "day": 19,
+     "points": 86
+    },
+    {
+     "day": 20,
+     "points": 86
+    },
+    {
+     "day": 21,
+     "points": 86
+    },
+    {
+     "day": 22,
+     "points": 86
+    },
+    {
+     "day": 23,
+     "points": 86
+    },
+    {
+     "day": 24,
+     "points": 86
+    },
+    {
+     "day": 25,
+     "points": 86
+    },
+    {
+     "day": 26,
+     "points": 86
+    },
+    {
+     "day": 27,
+     "points": 86
+    },
+    {
+     "day": 28,
+     "points": 86
+    },
+    {
+     "day": 29,
+     "points": 86
+    },
+    {
+     "day": 30,
+     "points": 86
+    },
+    {
+     "day": 31,
+     "points": 86
+    },
+    {
+     "day": 32,
+     "points": 86
+    },
+    {
+     "day": 33,
+     "points": 86
+    },
+    {
+     "day": 34,
+     "points": 86
+    },
+    {
+     "day": 35,
+     "points": 86
+    },
+    {
+     "day": 36,
+     "points": 86
+    },
+    {
+     "day": 37,
+     "points": 86
+    },
+    {
+     "day": 38,
+     "points": 86
+    },
+    {
+     "day": 39,
+     "points": 86
+    },
+    {
+     "day": 40,
+     "points": 86
+    },
+    {
+     "day": 41,
+     "points": 86
+    },
+    {
+     "day": 42,
+     "points": 86
+    },
+    {
+     "day": 43,
+     "points": 86
+    },
+    {
+     "day": 44,
+     "points": 86
+    },
+    {
+     "day": 45,
+     "points": 86
+    },
+    {
+     "day": 46,
+     "points": 86
+    },
+    {
+     "day": 47,
+     "points": 86
+    },
+    {
+     "day": 48,
+     "points": 86
+    },
+    {
+     "day": 49,
+     "points": 86
+    },
+    {
+     "day": 50,
+     "points": 86
+    },
+    {
+     "day": 51,
+     "points": 86
+    },
+    {
+     "day": 52,
+     "points": 86
+    },
+    {
+     "day": 53,
+     "points": 86
+    },
+    {
+     "day": 54,
+     "points": 86
+    },
+    {
+     "day": 55,
+     "points": 86
+    },
+    {
+     "day": 56,
+     "points": 86
+    },
+    {
+     "day": 57,
+     "points": 86
+    },
+    {
+     "day": 58,
+     "points": 86
+    },
+    {
+     "day": 59,
+     "points": 86
+    },
+    {
+     "day": 500,
+     "points": 86
+    },
+    {
+     "day": 501,
+     "points": 86
+    }
+   ],
+   "answers": [
+    {
+     "day": 499,
+     "started": true,
+     "fed": false,
+     "rising": false,
+     "points": 5160,
+     "today": 0,
+     "earned": 105,
+     "kept": 0.7589536988320162,
+     "vitality": 0.007228130465066821,
+     "granary": 0,
+     "granaryCap": 90.670040734833,
+     "upkeep": 0.0004643244350745461,
+     "ranOut": 180,
+     "sustainable": 0,
+     "condition": "dormant"
+    },
+    {
+     "day": 500,
+     "started": true,
+     "fed": true,
+     "rising": true,
+     "points": 5246,
+     "today": 86,
+     "earned": 105,
+     "kept": 52.87732510972857,
+     "vitality": 0.5035935724736054,
+     "granary": 85.99953961923504,
+     "granaryCap": 90.670040734833,
+     "upkeep": 0.2700242897652414,
+     "ranOut": null,
+     "sustainable": 255.41852164777782,
+     "condition": "recovering"
+    },
+    {
+     "day": 501,
+     "started": true,
+     "fed": true,
+     "rising": true,
+     "points": 5332,
+     "today": 86,
+     "earned": 106,
+     "kept": 79.93866255486428,
+     "vitality": 0.7541383259892857,
+     "granary": 91.96840616817425,
+     "granaryCap": 91.96840616817425,
+     "upkeep": 0.501919343107925,
+     "ranOut": null,
+     "sustainable": 405.45162995584485,
+     "condition": "recovering"
+    },
+    {
+     "day": 510,
+     "started": true,
+     "fed": true,
+     "rising": false,
+     "points": 5332,
+     "today": 0,
+     "earned": 106,
+     "kept": 105.94909895030247,
+     "vitality": 0.9995198014179478,
+     "granary": 85.61090229267631,
+     "granaryCap": 91.96840616817425,
+     "upkeep": 0.7658514122841996,
+     "ranOut": null,
+     "sustainable": 405.45162995584485,
+     "condition": "thriving"
+    }
+   ]
+  }
+ ],
+ "engagementSamples": [
+  {
+   "day": 84,
+   "ledger": [
+    {
+     "day": 0,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 7,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 14,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 21,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 28,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 35,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 42,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 49,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 56,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 63,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 70,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 77,
+     "use": {
+      "requests": 1,
+      "cny": 0,
+      "inputTokens": 1,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    }
+   ],
+   "expected": {
+    "contribution30": 3.200000000092018e-05,
+    "qualifyingWeeks": 0,
+    "lifetimeWeeks": 0,
+    "commitment": 0,
+    "tenureDays": 0
+   }
+  },
+  {
+   "day": 77,
+   "ledger": [
+    {
+     "day": 0,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 7,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 14,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 21,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 28,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 35,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 42,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 49,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 56,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 63,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 70,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 77,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    }
+   ],
+   "expected": {
+    "contribution30": 4000,
+    "qualifyingWeeks": 12,
+    "lifetimeWeeks": 12,
+    "commitment": 4,
+    "tenureDays": 78
+   }
+  },
+  {
+   "day": 200,
+   "ledger": [
+    {
+     "day": 0,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 7,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 14,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 21,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 28,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 35,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 42,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 49,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 56,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 63,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 70,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 77,
+     "use": {
+      "requests": 1,
+      "cny": 150,
+      "inputTokens": 50000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    }
+   ],
+   "expected": {
+    "contribution30": 0,
+    "qualifyingWeeks": 0,
+    "lifetimeWeeks": 12,
+    "commitment": 4,
+    "tenureDays": 201
+   }
+  },
+  {
+   "day": 4,
+   "ledger": [
+    {
+     "day": 3,
+     "use": {
+      "requests": 1,
+      "cny": 105,
+      "inputTokens": 35000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    },
+    {
+     "day": 4,
+     "use": {
+      "requests": 1,
+      "cny": 105,
+      "inputTokens": 35000000,
+      "outputTokens": 0,
+      "cacheWriteTokens": 0,
+      "cacheReadTokens": 0
+     }
+    }
+   ],
+   "expected": {
+    "contribution30": 1120,
+    "qualifyingWeeks": 2,
+    "lifetimeWeeks": 2,
+    "commitment": 0,
+    "tenureDays": 2
+   }
+  }
+ ]
+}

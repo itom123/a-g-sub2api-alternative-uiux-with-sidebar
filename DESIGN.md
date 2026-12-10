@@ -382,53 +382,27 @@ PR 52's import, laid out in this system; its checks and logic (`utils/ccswitchIm
 - **Preview:** a ruled list of exactly what will be handed over: application and protocol, endpoint, default model and any Claude roles. Until it is complete it is a dashed frame. The full key and the deep link never appear.
 - **Failures:** a failed check, a changed permission, an unusable key or a missing route is an alert in the footer, above the 打开 CC Switch button it disables, so the reason never scrolls away. 刷新模型 (the refresh button) checks again. On phones the actions take two rows: 取消 and 刷新模型, then the import at full width.
 
-### Usage Town (用量小镇)
-The customer's own town, grown by the town engine from their use of AG, in a region every AG customer's town shares (owner, 5 December). Styled in `ag-system.css` §21; the 3D viewer is the engine's (`/town-viewer/viewer.js`).
-- **Identity:** a customer can tell their own town at a glance, and nobody can tell who owns any other (owner: "visually identifiable to themselves but anonymous to each other").
-  - Yours: the solid seal (ink square, paper characters), 你的小镇 over its name, 你的… on the map and in the dealings (bold), and ink lines to its neighbours.
-  - Every other town: an outlined seal, a generated name, its tier and its condition. No account name, email or id; no homes count (a size bucket only); no amounts; strangers' dealings are dated by the day.
-- **Seal:** the name's two-character stem in a square, with a second inner frame from 村 up. A ruined or abandoned town fades. 50px in the page header, 16px in the map key.
-- **Words of the period** (owner, 5 December: town halls and council terms follow the Cultural Revolution period's standing terms). The page uses its administrative names only, never the era's campaign vocabulary:
-  - halls: 队部, 大队部, 镇委, 市委 (not 革委会, which can read as making light of that decade; owner agreed);
-  - council sessions: 碰头会; the public fund: 公积金.
-  - The empty-granary state is 断粮, not 饥荒, which beside 工分 and the commune-era halls would point at the Great Famine.
-- **The look of the period** (owner, 5 December: the whole town redesigned as a Chinese village or town of the 1960s and 70s). The art direction is `docs-local/redesign-review/town-period-look.html`, published for the owner's review.
-  - It covers grey tile, grey brick, lime and adobe, with door green and work blue as the only accents; poplars, willows and bamboo; threshing floors, loudspeaker poles and round granaries; halls from 队部 to 市委; and homes from adobe to 苏式 blocks.
-  - The page names every building and good by its period name (供销社, 礼堂, 碾坊, 馒头, 农具…). The engine redrew its models in three phases: colour and trees, set pieces, city streets. All three ship in engine `ag-town-7` (6 December): low homes behind yard walls, two-storey brick and 苏式 blocks, walled halls from 队部 to 市委 with a loudspeaker pole, the 礼堂, 碾坊, round granaries, 供销社, threshing floors, wells, stone tables, power lines, factory chimneys and plane trees. Two optional touches remain: the smaller workshops keep recoloured shapes, and park lawns stay pale at dusk.
-  - Leave out portraits, slogans, flags, stars and writing on walls; European and imperial forms; and anything that suggests collective hunger.
-- **Page:** a header with the seal, the name, the rank line (村庄 · 村书记主事 · 大队部), the condition chip, 刷新 and 导出图片. Then two golden rows: the 3D stage | growth, granary, 保有 and 公积金; the dealings and the journal | the region map. The Inkline Town credit closes the page.
-- **Stage:** the viewer fills its card (16:10; 4:3 on a phone). On a light page it draws the town in AG's paper and ink. On a dark page it draws its own dusk (a dark grey island on the black page, walls and roofs lighter than the ground, lit windows), because on AG's black paper the walls were the colour of the ground (owner: dark mode was "too hard to see with naked eye"). Switching theme draws it again. AG's own camera controls sit in the bottom-left corner: pause or play (the town moves on its own, so it can be stopped; it starts paused under reduced motion), then zoom out, the zoom, zoom in, then turn left, turn right, whole town. A button at its limit is disabled. Watch only: nothing on the page acts on the town.
-- **One message, then numbers** (owner: growth shown in yuan "has reverse effect"; the one idea users need is that "as long as they run it and use it, the village will grow"):
-  - The town counts in its own unit, points from the engine, never yuan, named 工分 (work points; the owner's choice, one word in the town locale's `unit`).
-  - No ¥ appears on the town page. The owner dropped 金库 (5 December); balance and top-ups live on 用量与余额.
-- **Readings** (the engine's upkeep law: a bigger town eats more a day, and an unfed town shrinks from its edges to the size its use can carry):
-  - 成长: first the message, 持续使用 AG，你的小镇就会成长, as a 19px title. Under it: the points so far and today's, the tier bar in the first series ink, and the points still to the next tier.
-  - 粮仓: the days the store lasts. The bar is the grain against the granary's cap (120 days of upkeep for the town the points have earned), in the state colours: good, warning under a week, alert in famine. A tick marks a week of today's upkeep. One line gives the date it runs out and any neighbours' aid, in days of food; the points themselves are too small to read.
-  - 保有: the share of the earned town still kept up, filled in the condition's colour. Ticks mark where a starving town turns from hungry to famine (85%) and from famine to ruin (40%). A line says whether the last 30 days' use can keep the whole town, with a warning and its icon when it cannot.
-  - 公积金: the public fund in 工分 (what the granary cannot hold), the last 30 days' spending, and the last 碰头会 with how many things the official did at it.
-  - The granary, 保有 and 公积金 wait for the first day of use. The condition chip carries its icon; figures stay ink.
-- **Weather, the official and neighbours** (the engine's town life):
-  - A blackboard line under the town reads 今日 雪 · 明日 晴. A drought, flooding or typhoon adds a warning chip with its icon.
-  - The official is named with this term's temperament, e.g. 村书记（精明）, and a journal line marks each new term.
-  - Disasters are named plainly (火情, 台风, 风灾, 内涝, 霜冻, 虫害), never 自然灾害, and never linked to food; lost crops read 补种.
-  - Barter, help and relation changes each get a journal line. A line under 邻里往来 lists the neighbours with how the officials get on (紧张, 疏远, 相识, 友好, 结对); on the map, the customer's own links are dashed when strained and doubled when twinned.
-- **The official at work:** the stage note (只可观看：这里的事务由…打理, worded for every tier, since 镇上 would name one tier) says the official holds a 碰头会 every few hours to deal with the "!" and upgrade arrows. It never promises that every marker clears, because some are natural waits. Each huddle is one journal line, grouped by action, building and good (卖出 4 处农场的小麦), naming four things and counting the rest, with the 工分 drawn and the places still waiting.
-- **Region map** (owner, 7 December: monotonous and unclear; it should carry a map's usual signs, true to the data). Everything on it is the region the server sends; `docs/fork/HAMLET-WORLD-ATLAS.md` §2.
-  - A reference grid lettered across (A–H) and numbered down (1–8); north up; a scale of one grid square in cells (格), never kilometres; today's sky. The furniture sits in the margins, so it never covers a town.
-  - Your town is the solid seal and neighbours outlined seals; every other town is its settlement sign by tier (聚落 open square, 村庄 filled, 城镇 square in square, 城市 filled with an open centre). A troubled town carries its signal glyph; a ruined or abandoned sign fades and breaks into dashes.
-  - Lines are dealings, not roads: your own in ink (dashed when strained, doubled when twinned), others faint; arrowheads mark the latest aid, goods and trades.
-  - Names show for your town, its neighbours and a chosen town, each on the first side of its mark that covers no other; from 1.5× every town that has room, from 2.25× every seal. Zoom centres on the chosen town, else yours; drag pans once zoomed, two cells past the rim.
-  - Choosing a town marks its links with their length in cells; the readout under the map gives the name, tier, condition (icon and word), 邻居 and relation, distance from yours (与你相距 N 格) and its square. 你的 marks only your own town.
-- **Card:** on 用量与余额, under the spending explorer. It shows the private picture of the whole town (kept once per visit to the town page), the seal, name and rank, the granary line, 保有 once the town has shrunk, the points so far, and 进入小镇.
-- **Navigation:** 用量小镇 in the 用量 zone, shown only while the town state says the town is on.
+### Engagement and top-up forecasts (积极度与充值预测)
 
-### County oversight (县域建设总览)
-Administrators only (owner, 7 December: the overview wasted space, read badly on a phone and lacked the dashboard's diagrams). `views/admin/TownOversightView.vue`, `components/town/oversight/`, `ag-system.css` §24.
-- **Scope first.** A band names what its figures cover: the whole county (every active customer), or the customers a search matched (a segmented switch back to the county). Figures come from `GET /admin/town/overview`, never from the 50-row page; the page only marks its own rows on the points axis.
-- **The band:** a condition strip of every customer (teal for working towns, the signals for troubled ones, the rest ink steps, towns not yet founded last) with its key as an array of counts and shares; development stages as one hue in four steps; points as a histogram on a log axis with the tiers as zones under it, the median and 90th percentile marked, the selected town as an ink caret and this page's towns as a rug; then totals in one ruled row. On a phone it starts as the condition strip, the rest one press away.
-- **The ledger:** one grid for heads and rows: rank, seal, town and address, tier and points (a bar on the same log axis, tier ticks in it), homes, condition (icon and word), the six prosperity checks as one tally. Up and Down move through the rows; beside the reader they select as they go.
-- **The reader:** one town, read-only: seal, name, the customer's current address, tier, official and condition, four figures, the stage, the readings, the prosperity card and the journal. The selection is one id in the address (`?town=`), never a copy of a row: a refresh re-reads it, a search or page that no longer lists it says so, a deleted customer says so. Beside the ledger from 960px of page (the first town opens by itself, once); on a phone a chosen town takes the page, with Back and steps to the next town.
-- **World prototype** (a second tab): the larger world for review, generated in the browser from one fixed seed and tagged with the dashed "prototype" frame; never shown to customers (`components/town/atlas/`, `docs/fork/HAMLET-WORLD-ATLAS.md`).
+The Usage Town retired on 10 December 2026 (internal beta failed; docs/fork/USAGE-TOWN-SUNSET.md). Its successor is an
+administrators' page, `/admin/engagement`:
+
+- **The header names the page** (its h1 on desktop); the page opens with one lede saying what it is and where it came
+  from, then 重新拟合模型 and the shared refresh glyph.
+- **Four stat cards** (the payment overview's): customers expected to top up within 7 days (with how many are more likely
+  than not), expected top-ups over 30 days, expected spend over 30 days (with the balance's part), balances running out
+  within 7 days. Amounts in yuan through `formatCny`; people as 人 in Chinese and bare figures in English.
+- **The model's line** states its version, fit time, the seven-day backtest (Brier against the base rate alone) and when
+  the figures were computed; 模型说明 opens the method and the standardised coefficients.
+- **The table**: a segmented filter (全部 / 可能充值 / 余额告急 / 可能流失, each with its count) and a search; the customer
+  with their strongest reason under the address (↑ raises the chance in ink, ↓ lowers it in ink 2), the condition's
+  signal with its word and level, the expected daily spend, the balance with its runway, the seven-day chance as a
+  figure over a meter (teal from 50%), and the next top-up with the usual amount and the last top-up. The figure columns
+  are fixed widths and the customer column takes the rest, so the table fits a desktop without scrolling; phones get
+  cards (title, chance in the corner, the condition as the lead line, figures in pairs).
+- **A customer** opens in an extra-wide dialog of two columns that fill independently: the top-up forecast (chances,
+  the 30-day curve, the reasons) and the balance (runway, depletion, the top-up history) beside the spending habits (the
+  cumulative-spend chart: the last 30 days solid, the next 30 dashed with the 80% band) and the engagement mathematics.
 
 ### Dashboard
 - **Quick actions:** whole rows of 64px tiles (8, 6 or 4; two name-only columns on phones), each a page the sidebar already offers, so label, icon and gates match it (`components/admin/dashboard/quickActions.ts`). A 3px zone rail marks each tile's zone.

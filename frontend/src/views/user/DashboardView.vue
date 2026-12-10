@@ -48,7 +48,6 @@
           :loading="sectionLoading"
           @select-key="openKeyFromExplorer"
         />
-        <TownCard v-if="!authStore.isAdmin" />
         <UserDashboardCharts
           :loading="sectionLoading"
           :range="snapshot.range"
@@ -156,7 +155,6 @@ import UserDashboardDatePresets from '@/components/user/dashboard/core/UserDashb
 import UserDashboardRefreshControl from '@/components/user/dashboard/core/UserDashboardRefreshControl.vue'
 import UserDashboardKeyRanking from '@/components/user/dashboard/insights/UserDashboardKeyRanking.vue'
 import UserDashboardSpendExplorer from '@/components/user/dashboard/insights/UserDashboardSpendExplorer.vue'
-import TownCard from '@/components/town/TownCard.vue'
 import UserDashboardKeyDrilldown from '@/components/user/dashboard/insights/UserDashboardKeyDrilldown.vue'
 import UserDashboardActiveNow from '@/components/user/dashboard/insights/UserDashboardActiveNow.vue'
 import UserDashboardConsistency from '@/components/user/dashboard/insights/UserDashboardConsistency.vue'

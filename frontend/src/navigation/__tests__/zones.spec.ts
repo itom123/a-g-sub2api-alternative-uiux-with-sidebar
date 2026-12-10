@@ -32,6 +32,7 @@ describe('zone registry', () => {
     ['/admin/orders/plans', 'revenue'],
     ['/admin/affiliates/rebates', 'revenue'],
     ['/admin/users', 'customers'],
+    ['/admin/engagement', 'customers'],
     ['/admin/prompt-audit', 'system'],
     ['/admin/settings', 'system'],
   ])('places %s in %s', (path, section) => {

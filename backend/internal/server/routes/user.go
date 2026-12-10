@@ -98,9 +98,6 @@ func RegisterUserRoutes(
 			keys.DELETE("/:id", h.APIKey.Delete)
 		}
 
-		if h.Town != nil {
-			h.Town.Register(authenticated.Group("/town", panelRateLimiter.Heavy()))
-		}
 		if h.Glaud != nil {
 			glaud := authenticated.Group("/glaud", h.GlaudSession.RequireBrowserSession)
 			glaud.GET("/state", h.Glaud.State)

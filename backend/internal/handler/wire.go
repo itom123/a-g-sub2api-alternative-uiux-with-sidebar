@@ -2,10 +2,10 @@ package handler
 
 import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	"github.com/Wei-Shaw/sub2api/internal/service"
-	"github.com/Wei-Shaw/sub2api/internal/town"
 
 	"github.com/google/wire"
 )
@@ -211,7 +211,7 @@ func ProvideHandlers(
 	glaudMediaHandler *GlaudMediaHandler,
 	openClawHandler *OpenClawHandler,
 	telegramHandler *TelegramHandler,
-	townHandler *town.Handler,
+	engagementHandler *engagement.Handler,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
@@ -244,14 +244,14 @@ func ProvideHandlers(
 		GlaudMedia:       glaudMediaHandler,
 		OpenClaw:         openClawHandler,
 		Telegram:         telegramHandler,
-		Town:             townHandler,
+		Engagement:       engagementHandler,
 	}
 }
 
 // ProviderSet is the Wire provider set for all handlers
 var ProviderSet = wire.NewSet(
 	// Top-level handlers
-	ProvideTownHandler,
+	ProvideEngagementHandler,
 	NewAuthHandler,
 	NewUserHandler,
 	NewMCPOAuthHandler,

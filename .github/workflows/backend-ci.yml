@@ -24,16 +24,16 @@ jobs:
   test:
     runs-on: ubuntu-latest
     services:
-      town-postgres:
+      engagement-postgres:
         image: postgres:17
         env:
           POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: town-test-only
-          POSTGRES_DB: town_test
+          POSTGRES_PASSWORD: engagement-test-only
+          POSTGRES_DB: engagement_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d town_test"
+          --health-cmd "pg_isready -U postgres -d engagement_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v6
@@ -54,14 +54,11 @@ jobs:
       - name: Integration tests
         working-directory: backend
         run: make test-integration
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-      - name: Town real-engine, migration and concurrent settlement regressions
+      - name: Engagement ledger (watermark barrier) and readers on PostgreSQL
         working-directory: backend
         env:
-          TOWN_TEST_DATABASE_URL: postgres://postgres:town-test-only@127.0.0.1:5432/town_test?sslmode=disable
-        run: go test ./internal/town -count=1
+          ENGAGEMENT_TEST_DATABASE_URL: postgres://postgres:engagement-test-only@127.0.0.1:5432/engagement_test?sslmode=disable
+        run: go test ./internal/engagement -count=1
 
   frontend:
     runs-on: ubuntu-latest
