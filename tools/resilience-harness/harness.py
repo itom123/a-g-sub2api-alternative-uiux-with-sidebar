@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 
 from fixtures import MODELS, provider
-from topology import CADDY_SHA256, CADDY_VERSION, configs, relay
+from topology import CADDY_SHA256, CADDY_VERSION, configs, relay, relay_cancel_file, relay_pause_records
 from observations import error_events
 
 HERE = Path(__file__).resolve().parent
@@ -270,6 +270,15 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             observed = json.loads(self.run(namespace, [sys.executable, HERE / "client.py", spec_file], timeout=205))
         except (StageError, ValueError, subprocess.TimeoutExpired) as exc:
             observed = {"status": 0, "transport_error": type(exc).__name__}
+        if relay_pause is not None:
+            # Fence only writers belonging to this completed case, before the
+            # next oracle interval begins. The actual pause end is observed.
+            relay_cancel_file(self.relay_control, case_id).write_text("client terminated\n")
+            for _ in range(20):
+                pause_records = relay_pause_records(self.relay_control, case_id)
+                if pause_records and all(record.get("phase") == "ended" for record in pause_records):
+                    break
+                time.sleep(0.05)
         after = self.settle(before, 1 if expected == "success" else None)
         observed["handler_errors"] = [event for name in ("edge", "frontend")
             for event in error_events(self.work / (name + "-errors.jsonl"), error_offsets[name], name, observed)]
@@ -286,20 +295,22 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             if options.get("http2", False):
                 checks["h2_header_rejection_protocol"] = observed.get("http_version") == "2"
         if relay_pause is not None:
-            events = [json.loads(path.read_text()) for path in self.work.glob("relay-control.json.*.json")]
-            events = [event for event in events if event.get("case") == case_id]
+            events = relay_pause_records(self.relay_control, case_id)
             observed["longhaul_pauses"] = events
             if events and observed.get("client_started_monotonic_s") is not None:
                 elapsed_to_pause = events[0]["pause_started_monotonic_s"] - observed["client_started_monotonic_s"]
                 observed["pause_started_s"] = round(elapsed_to_pause, 6)
                 observed["termination_from_pause_s"] = round(observed.get("elapsed_s", 0) - elapsed_to_pause, 6)
             checks["pause_applied_at_body_offset"] = bool(events) and all(event["forwarded_body_bytes"] == 16384 and event["requested_pause_s"] == relay_pause for event in events)
+            checks["pause_end_recorded"] = bool(events) and all(event.get("phase") == "ended" for event in events)
         if case_id.startswith(("H05-", "H15-")):
             observed["client_termination_from_edge_read_start_s"] = None
             observed["edge_read_start_unavailable_reason"] = "stock Caddy exposes handler duration, not pending body Read entry"
             edge_errors = [event["error_message_class"] for event in observed["handler_errors"] if event["hop"] == "edge"]
             observed["edge_error_message_classes"] = edge_errors
             observed["edge_handle_error_observed"] = bool(edge_errors)
+            observed["deadline_owner_evidence"] = [event["deadline_owner_evidence"] for event in observed["handler_errors"] if event["deadline_owner_evidence"]]
+            observed["deadline_type_evidence"] = [event["deadline_type_evidence"] for event in observed["handler_errors"] if event["deadline_type_evidence"]]
         row = {"case": case_id, "hop": hop, "expected_current": expected,
                "known_defect": known_defect, "observed": observed, "oracle_delta": delta,
                "checks": checks, "verdict": "pass" if all(checks.values()) else "fail"}

@@ -16,7 +16,7 @@ from compare import compare
 from client import BIOConnection, body_class, padding_fields, raw_request, valid_response, validate_target
 from fixtures import body, provider
 from harness import verdict
-from topology import configs, relay
+from topology import configs, relay, record_pause, relay_cancel_file, relay_pause_records
 from observations import error_class, error_events
 from reload_case import SOURCE_MESSAGE, normalized_log_events
 from fixtures import completion
@@ -168,6 +168,9 @@ class ObservationTests(unittest.TestCase):
         fields = config["edge"]["logging"]["logs"]["default"]["encoder"]["fields"]
         self.assertEqual(fields["request"], {"filter": "delete"})
         self.assertEqual(fields["resp_headers"], {"filter": "delete"})
+        logger = config["edge"]["logging"]["logs"]["default"]
+        self.assertEqual(logger["level"], "DEBUG")
+        self.assertEqual(logger["include"], ["http.log.error"])
 
 
 class TLSWaitTests(unittest.TestCase):
@@ -299,9 +302,82 @@ class RelayTests(unittest.TestCase):
                     self.assertGreaterEqual(time.monotonic() - start, 0.045)
                 connection.close()
                 self.assertEqual(received, [32, 32])
-                metrics = json.loads(Path(str(control) + ".0.json").read_text())
-                self.assertEqual(metrics["forwarded_body_bytes"], 8)
+                records = relay_pause_records(control, "fixture")
+                self.assertEqual(len(records), 2)
+                self.assertTrue(all(record["forwarded_body_bytes"] == 8 and record["phase"] == "ended" for record in records))
             finally:
+                forwarding.shutdown()
+                forwarding.server_close()
+                upstream.shutdown()
+                upstream.server_close()
+                thread.join()
+                upstream_thread.join()
+
+    def test_pause_start_is_visible_before_a_long_timer_and_client_cancel(self):
+        with tempfile.TemporaryDirectory() as directory:
+            control = Path(directory) / "control.json"
+            result = []
+            stop = threading.Event()
+            thread = threading.Thread(target=lambda: result.append(record_pause(control, 18080,
+                {"case": "fixture-90", "pause_s": 90}, 16384, stop)), daemon=True)
+            thread.start()
+            try:
+                deadline = time.monotonic() + 2
+                records = []
+                while time.monotonic() < deadline and not records:
+                    records = relay_pause_records(control, "fixture-90")
+                    time.sleep(0.01)
+                self.assertEqual(len(records), 1)
+                self.assertEqual(records[0]["phase"], "started")
+                self.assertIsNone(records[0]["effective_pause_s"])
+                relay_cancel_file(control, "fixture-90").write_text("client terminated")
+                thread.join(timeout=2)
+                self.assertFalse(thread.is_alive())
+                records = relay_pause_records(control, "fixture-90")
+                self.assertEqual(result, [True])
+                self.assertEqual(records[0]["phase"], "ended")
+                self.assertEqual(records[0]["end_reason"], "client-terminated")
+                self.assertLess(records[0]["effective_pause_s"], 2)
+            finally:
+                stop.set()
+                thread.join(timeout=2)
+
+    def test_cancelled_case_never_forwards_its_buffered_remainder(self):
+        received = []
+
+        class Upstream(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                received.append(len(self.rfile.read(int(self.headers["Content-Length"]))))
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        upstream.handle_error = lambda *_: None
+        upstream_thread = threading.Thread(target=upstream.serve_forever, daemon=True)
+        upstream_thread.start()
+        with tempfile.TemporaryDirectory() as directory:
+            control = Path(directory) / "control.json"
+            control.write_text(json.dumps({"case": "fixture-fence", "pause_at": 8, "pause_s": 90}))
+            forwarding = relay(0, control, upstream.server_address)
+            thread = threading.Thread(target=forwarding.serve_forever, daemon=True)
+            thread.start()
+            connection = http.client.HTTPConnection(*forwarding.server_address, timeout=3)
+            try:
+                connection.request("POST", "/fixture", b"x" * 32)
+                deadline = time.monotonic() + 2
+                while time.monotonic() < deadline and not relay_pause_records(control, "fixture-fence"):
+                    time.sleep(0.01)
+                self.assertTrue(relay_pause_records(control, "fixture-fence"))
+                relay_cancel_file(control, "fixture-fence").write_text("client terminated")
+                deadline = time.monotonic() + 2
+                while time.monotonic() < deadline and not received:
+                    time.sleep(0.01)
+                self.assertEqual(received, [8])
+                record = relay_pause_records(control, "fixture-fence")[0]
+                self.assertTrue(record["cancelled_before_forwarding"])
+            finally:
+                connection.close()
                 forwarding.shutdown()
                 forwarding.server_close()
                 upstream.shutdown()

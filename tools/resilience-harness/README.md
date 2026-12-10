@@ -76,6 +76,12 @@ loss/reordering, reconnect, crash or ledger/replay coverage claim in this first
 Phase 1 subset. Other profiles and H04/H06/H08–H14 are outside this subset.
 Ledger/replay work is on hold; the helper/resumable-upload track is cancelled.
 
+Long-haul pauses publish a start record before waiting and an end record per
+case/flow. A completed client explicitly cancels its remaining paused writer;
+the relay fences those bytes and records the actual end before the next case.
+This prevents a 90/120-second planned pause from losing its evidence when the
+request terminates around 60 seconds, or overwriting another case's record.
+
 H15 uses Python's TLS MemoryBIO to extract a genuine encrypted record, writes only
 its prefix, then samples **TCP acknowledgements**, not merely successful socket
 writes. It does not send a plaintext trickle. If TLS framing or TCP ACK visibility
@@ -105,6 +111,9 @@ the owned temporary tree and are removed. These events can distinguish a local
 client-body read deadline from a downstream failure or an upstream HTTP error
 passed through without invoking the edge error handler. A candidate P3 matcher
 still needs its own direct test; a generic 504 never proves safe 408 wording.
+The diagnostic logger includes only `http.log.error` at DEBUG, because stock
+Caddy logs handler failures below 500 (including 499) at DEBUG. It does not enable
+general proxy debug logging, and all header objects are deleted before writing.
 
 Stock Caddy does not expose a pending body Read's entry timestamp. That value and
 termination relative to it are explicitly **null**, with a reason. Handler start
@@ -130,6 +139,9 @@ event, time until the new config is active, and when old sockets are observed
 drained. Stock Caddy does not emit an exact old HTTP server Shutdown-complete
 timestamp; that value stays null rather than being equated with request or socket
 completion. SIGUSR1 is never sent to a production process by this harness.
+The signal anchor is captured immediately before the signal syscall, after the
+candidate file write. Per-client completion times are also reported relative to
+that anchor; reload-success time is distinct from request and socket drain.
 
 Every case includes `expected_current`, `known_defect`, observations, independent
 oracle deltas and named assertions. Known defects (unexplained parser/idle errors

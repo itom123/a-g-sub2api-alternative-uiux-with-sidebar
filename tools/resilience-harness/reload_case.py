@@ -179,10 +179,12 @@ def run(harness):
             break
         time.sleep(0.05)
     pid_before = process.pid
-    signal_mono, signal_unix = time.monotonic(), time.time()
     path.write_text(caddyfile(directory, 2))
+    signal_mono, signal_unix = time.monotonic(), time.time()
+    signal_sent = False
     if in_flight and process.poll() is None:
         os.kill(process.pid, signal.SIGUSR1)
+        signal_sent = True
     active = False
     active_since_signal = None
     for _ in range(60):
@@ -209,7 +211,7 @@ def run(harness):
     if log.exists():
         source_lines += log.read_bytes().splitlines()
     log_events = normalized_log_events(source_lines, signal_unix)
-    checks = {"both_requests_in_flight_at_signal": in_flight,
+    checks = {"both_requests_in_flight_at_signal": in_flight, "signal_sent": signal_sent,
               "old_header_limit_observed": before_large["status"] == 431,
               "new_config_active": active, "pid_unchanged": process.poll() is None and process.pid == pid_before,
               "reload_source_line": any(e["event"] == "reload-from-source" for e in log_events),
@@ -238,6 +240,11 @@ def run(harness):
     sockets = harness.run("frontend", ["ss", "-H", "-tn", "state", "established", "sport", "=", "9101"])
     checks["old_connections_drained"] = not sockets.strip()
     observed = {"status": 200 if all(checks.values()) else 0, "http_version": "1.1", "terminal": all(result.get("terminal", False) for result in client_results),
+                "signal_monotonic_s": signal_mono, "signal_unix_s": signal_unix,
+                "signal_sent": signal_sent, "signal_anchor": "immediately before os.kill, after candidate file write",
+                "client_completion_since_signal_s": {name: round(result["client_started_monotonic_s"] + result["elapsed_s"] - signal_mono, 6)
+                                                     if "client_started_monotonic_s" in result and "elapsed_s" in result else None
+                                                     for name, result in zip(("sse", "upload"), client_results)},
                 "pid_before": pid_before, "pid_after": process.pid if process.poll() is None else None,
                 "new_config_active_since_signal_s": active_since_signal,
                 "old_connections_drained_observed_since_signal_s": round(time.monotonic() - signal_mono, 6) if checks["old_connections_drained"] else None,

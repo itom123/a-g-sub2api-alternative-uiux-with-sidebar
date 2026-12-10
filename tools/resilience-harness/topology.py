@@ -1,15 +1,73 @@
 """Production-shaped, sanitized Caddy configs and namespace-only TCP relays."""
 import json
+import hashlib
 import os
 import socket
 import socketserver
 import threading
 import time
+import uuid
 from pathlib import Path
 
 CADDY_VERSION = "2.11.7"
 CADDY_SHA256 = "727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b"
 CADDY_SHA512 = "a7a433a1b133efc3c8d10eb0b99d52a24b5ef5c322dc77f5282182b1c0402139ab83f3a99f0c52409df77d20123fb0b523edad8a66d8f5e49136197bf61ef0e7"
+
+
+def relay_cancel_file(control_path, case):
+    tag = hashlib.sha256(str(case).encode()).hexdigest()[:16]
+    return Path(str(control_path) + "." + tag + ".cancel")
+
+
+def relay_pause_records(control_path, case):
+    cancel = relay_cancel_file(control_path, case)
+    prefix = cancel.name.removesuffix(".cancel")
+    return [record for path in cancel.parent.glob(prefix + ".*.json")
+            if (record := json.loads(path.read_text())).get("case") == case]
+
+
+def record_pause(control_path, port, control, sent, stop):
+    """Publish before waiting, then fence this flow on client termination.
+
+    Separate case/flow records prevent an old paused writer from overwriting a
+    later case. A terminal client cancels the remaining forwarding, not merely
+    the wait, so bytes cannot be dispatched late into the next oracle interval.
+    """
+    case = control.get("case")
+    cancel = relay_cancel_file(control_path, case)
+    flow = uuid.uuid4().hex[:12]
+    path = Path(str(control_path) + f".{cancel.stem.split('.')[-1]}.{port}.{flow}.json")
+    started = time.monotonic()
+    record = {"case": case, "phase": "started", "forwarded_body_bytes": sent,
+              "requested_pause_s": control["pause_s"], "pause_started_monotonic_s": started,
+              "pause_ended_monotonic_s": None, "effective_pause_s": None, "end_reason": None,
+              "cancelled_before_forwarding": False}
+
+    def publish():
+        temporary = Path(str(path) + ".tmp")
+        temporary.write_text(json.dumps(record))
+        os.replace(temporary, path)
+
+    publish()
+    deadline = started + control["pause_s"]
+    while True:
+        if cancel.exists():
+            reason = "client-terminated"
+            break
+        if stop.is_set():
+            reason = "upstream-closed"
+            break
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            reason = "timer-elapsed"
+            break
+        stop.wait(min(remaining, 0.05))
+    ended = time.monotonic()
+    record.update(phase="ended", pause_ended_monotonic_s=ended, effective_pause_s=round(ended - started, 6),
+                  end_reason=reason, ended_by_upstream=reason == "upstream-closed",
+                  cancelled_before_forwarding=reason != "timer-elapsed")
+    publish()
+    return reason != "timer-elapsed"
 
 
 def configs(region, cert, key, error_log_dir=None):
@@ -50,10 +108,11 @@ def configs(region, cert, key, error_log_dir=None):
                 "apps": {"http": {"servers": {name: {**value, "automatic_https": {"disable": True}} for name, value in http_servers.items()}},
                          "tls": {"certificates": {"load_files": [{"certificate": str(cert), "key": str(key)}]}}}}
         if error_log_dir is not None:
-            result["logging"] = {"logs": {"default": {"level": "ERROR",
+            result["logging"] = {"logs": {"default": {"level": "DEBUG", "include": ["http.log.error"],
                 "writer": {"output": "file", "filename": str(Path(error_log_dir) / (hop + "-errors.jsonl")), "roll": False},
                 "encoder": {"format": "filter", "wrap": {"format": "json"},
-                            "fields": {"request": {"filter": "delete"}, "resp_headers": {"filter": "delete"}}}}}}
+                            "fields": {"request": {"filter": "delete"}, "resp_headers": {"filter": "delete"},
+                                       "headers": {"filter": "delete"}}}}}}
         return result
     return {"edge": wrap({"edge": edge}, "edge"), "frontend": wrap(servers, "frontend")}
 
@@ -102,20 +161,14 @@ def relay(port, control_path, target=("198.51.100.2", 8081)):
                     pause_at = control.get("pause_at", 16384)
                     while count and not stop.is_set():
                         if sent == pause_at and control.get("pause_s"):
-                            paused_at = time.monotonic()
-                            stop.wait(control["pause_s"])
-                            metrics = {"case": control.get("case"), "forwarded_body_bytes": sent,
-                                       "requested_pause_s": control["pause_s"],
-                                       "pause_started_monotonic_s": paused_at,
-                                       "pause_ended_monotonic_s": time.monotonic(),
-                                       "effective_pause_s": round(time.monotonic() - paused_at, 3),
-                                       "ended_by_upstream": stop.is_set()}
-                            path = Path(str(control_path) + f".{port}.json")
-                            temporary = Path(str(path) + f".{threading.get_ident()}.tmp")
-                            temporary.write_text(json.dumps(metrics))
-                            os.replace(temporary, path)
+                            aborted = record_pause(control_path, port, control, sent, stop)
                             control = {}  # Exactly one pause for this request.
-                            if stop.is_set():
+                            if aborted:
+                                stop.set()
+                                try:
+                                    upstream.shutdown(socket.SHUT_RDWR)
+                                except OSError:
+                                    pass
                                 return sent
                         amount = min(count, 65536)
                         if sent < pause_at:
