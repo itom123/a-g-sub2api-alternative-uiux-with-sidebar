@@ -911,6 +911,26 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   `utils/__tests__/iconOnlyButtons.spec.ts`, `components/admin/dashboard/__tests__/{userTrend,quickActions}.spec.ts`,
   `views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts` (health bar, gauges, ladders, system rows).
 
+## Standard pricing catalog and customer model access
+
+The admin channel workspace defaults to a read-only standard catalog, populated
+from the live pricing service even without configured channels. All reference
+amounts remain USD/token on the API; CNY display uses the current site exchange
+rate and never saves converted snapshots. Standard/custom view toggles must not
+create price overrides or change model permissions. Cache durations, zero versus
+missing values, media units and advanced price rules stay distinct.
+
+Customer 模型广场 and 模型与分组 use pricing-only refresh, without model-health
+widgets or monitoring API calls. Missing channel declarations can be displayed
+from the intersection of the model plaza and authoritative bindable groups;
+showcase visibility alone never grants access. Private state resets on session
+or authorization changes, and unscoped model lists are not used as a fallback.
+
+See PRICING-CATALOG-DESIGN.md. Guard files include the pricing reference/catalog
+backend tests, StandardPricingCatalog.spec.ts, ChannelsView.modelSync.spec.ts,
+pricingCatalog.spec.ts and AvailableChannelsView.pricing.spec.ts. Browser
+acceptance is e2e/pricing-catalog.spec.ts.
+
 ## Production is built from `main` only
 
 Deployment storage retention is fork-owned in `deploy/production/retention.py`.
