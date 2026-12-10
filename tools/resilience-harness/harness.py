@@ -79,10 +79,10 @@ def verdict(expected, observed, delta, *, http2=False, ciphertext=False):
     return checks
 
 
-def correlation_checks(observed, expected_edge, implemented):
+def correlation_checks(observed, expected_edge, implemented, success=False):
     headers = observed.get("correlation_headers", {})
     header_edge = headers.get("ag_edge_id") or ""
-    checks = {"native_error_grammar_preserved": observed.get("native_error_valid", False),
+    checks = {"native_success_preserved" if success else "native_error_grammar_preserved": observed.get("protocol_valid", False) if success else observed.get("native_error_valid", False),
               "origin_request_header_present": bool(headers.get("request_id"))}
     if expected_edge == "minted":
         try:
@@ -93,6 +93,15 @@ def correlation_checks(observed, expected_edge, implemented):
     else:
         checks["immediate_peer_trust_enforced"] = header_edge == (expected_edge if implemented else "")
     return checks
+
+
+def persistence_checks(state, headers, expected_edge):
+    rows = state.get("rows", [])
+    return {"native_error_row_persisted": state.get("error_rows", 0) >= 1,
+            "edge_metadata_persistence": bool(rows) and all(
+                row.get("edge_id") == expected_edge and row.get("request_id") == headers.get("request_id")
+                and row.get("client_request_id") == headers.get("client_request_id") and row.get("has_error_row")
+                for row in rows) if expected_edge else not rows}
 
 
 class Harness:
@@ -231,7 +240,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                   "jwt": {"secret": self.jwt_secret}, "server": {"host": "0.0.0.0", "port": 8080, "mode": "release",
                     "max_header_bytes": 65536, "h2c": {"enabled": True}, "trusted_proxies": ["203.0.113.1/32"]},
                   "pricing": {"remote_url": "http://127.0.0.1:9090/pricing", "hash_url": "http://127.0.0.1:9090/hash",
-                              "data_dir": str(pricing), "fallback_file": str(price_file)}}
+                              "data_dir": str(pricing), "fallback_file": str(price_file)}, "ops": {"enabled": True}}
         config_path = self.work / "app" / "config.yaml"
         config_path.write_text(json.dumps(config))
         config_path.chmod(0o600)
@@ -278,6 +287,27 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             time.sleep(0.5)
         return current
 
+    def correlation_persistence(self, headers, expected_edge):
+        try:
+            request_id = str(uuid.UUID(headers.get("request_id", "")))
+            client_id = str(uuid.UUID(headers.get("client_request_id", "")))
+        except (ValueError, TypeError, AttributeError):
+            return {"rows": [], "error_rows": 0, "reason": "invalid synthetic origin IDs"}
+        query = f"""SELECT json_build_object('error_rows',
+ (SELECT count(*) FROM ops_error_logs WHERE request_id='{request_id}' AND client_request_id='{client_id}'),
+ 'rows', (SELECT coalesce(json_agg(json_build_object('request_id',l.request_id,
+ 'client_request_id',l.client_request_id,'edge_id',l.extra->>'edge_id',
+ 'has_error_row',EXISTS(SELECT 1 FROM ops_error_logs e WHERE e.request_id=l.request_id AND e.client_request_id=l.client_request_id))),'[]'::json)
+ FROM ops_system_logs l WHERE l.component='ops.error.correlation' AND l.request_id='{request_id}'));
+"""
+        state = {"rows": [], "error_rows": 0}
+        for _ in range(40):
+            state = json.loads(self.sql(query, True))
+            if state["error_rows"] and (not expected_edge or state["rows"]):
+                break
+            time.sleep(0.25)
+        return state
+
     def case(self, case_id, expected="success", *, hop="edge", known_defect=None, relay_pause=None, **options):
         platform = "anthropic" if options.get("protocol") == "messages" else "openai"
         namespace = {"edge": "client", "edge-id": "client", "frontend": "frontend", "frontend32": "frontend", "origin": "origin", "origin-trusted": "frontend", "origin-untrusted": None}[hop]
@@ -312,7 +342,23 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         checks = verdict(expected, observed, delta, http2=options.get("http2", False), ciphertext=options.get("ciphertext", False))
         if options.get("correlation_probe"):
             implemented = self.args.lane == "candidate" or (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists()
-            checks.update(correlation_checks(observed, options["correlation_edge"], implemented))
+            checks.update(correlation_checks(observed, options["correlation_edge"], implemented, expected == "success"))
+            if options.get("verify_persistence"):
+                headers = observed.get("correlation_headers", {})
+                edge = headers.get("ag_edge_id", "") if options["correlation_edge"] == "minted" else options["correlation_edge"]
+                edge = edge if implemented else ""
+                observed["persisted_correlation"] = self.correlation_persistence(headers, edge)
+                checks.update(persistence_checks(observed["persisted_correlation"], headers, edge))
+            if options.get("baseline_case"):
+                baseline = next(row["observed"] for row in self.results if row["case"] == options["baseline_case"])
+                checks["body_bytes_and_framing_match_baseline"] = (observed.get("response_sha256") == baseline.get("response_sha256")
+                    and bool(observed.get("response_sha256")) and observed.get("response_bytes") == baseline.get("response_bytes"))
+            if options.get("audit_forbidden_ids"):
+                forbidden = [str(uuid.UUID(value)) for value in options["audit_forbidden_ids"]]
+                literals = ",".join("'" + value + "'" for value in forbidden)
+                count = int(self.sql("SELECT count(*) FROM ops_system_logs WHERE component='ops.error.correlation' AND extra->>'edge_id' IN (" + literals + ");", True))
+                observed["forbidden_persisted_ids_count"] = count
+                checks["no_forged_or_untrusted_persisted_id"] = count == 0
         if case_id.startswith("H02-") and options.get("http2", False):
             checks["exact_decoded_header_list_budget"] = observed.get("request_header_list_bytes") == options["header_size"]
             checks["single_header_block_frame"] = observed.get("request_header_frame_count") == 1
@@ -350,26 +396,35 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         if any(row["verdict"] == "fail" for row in self.results):
             raise StageError("baseline_admission_failed")
         fixture_id = "110e8400-e29b-11d4-a716-446655440000"
-        # All rejects occur in the existing conflicting-field middleware, after
-        # real authentication but before provider admission or billing.
+        trusted_id = "220e8400-e29b-11d4-a716-446655440000"
+        untrusted_id = "330e8400-e29b-11d4-a716-446655440000"
+        # Conflicting fields are ingress aggregates, not ops error rows. The
+        # Messages missing-model handler rejection exercises actual persistence.
         for grammar in ("chat", "responses", "messages", "gemini"):
             options = {"protocol": grammar if grammar != "gemini" else "chat", "error_grammar": grammar}
             if grammar == "gemini":
                 options["path"] = "/v1beta/models/fixture:generateContent"
             self.case("H14-public-forged-" + grammar, "reject", hop="edge-id", size=4096,
-                      duplicate_model=True, correlation_probe=True, correlation_edge="minted",
+                      duplicate_model=grammar != "messages", missing_model=grammar == "messages",
+                      verify_persistence=grammar == "messages", correlation_probe=True, correlation_edge="minted",
                       edge_id_values=[fixture_id, fixture_id], **options,
                       known_defect="old main lacks origin edge-ID trust/echo" if self.args.lane == "main" and not (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists() else None)
         for label, hop, values, expected_edge in (
-            ("direct-untrusted", "origin-untrusted", [fixture_id], ""),
-            ("trusted-proxy-valid", "origin-trusted", [fixture_id], fixture_id),
-            ("loopback-valid", "origin", [fixture_id], fixture_id),
-            ("trusted-proxy-multiple", "origin-trusted", [fixture_id, fixture_id], ""),
-            ("trusted-proxy-invalid", "origin-trusted", ["client-forged"], "")):
-            self.case("H14-" + label, "reject", hop=hop, size=4096, duplicate_model=True,
+            ("direct-untrusted", "origin-untrusted", [untrusted_id], ""),
+            ("trusted-proxy-valid", "origin-trusted", [trusted_id], trusted_id),
+            ("trusted-proxy-multiple", "origin-trusted", [trusted_id, trusted_id], ""),
+            ("trusted-proxy-invalid", "origin-trusted", ["client-forged"], ""),
+            ("loopback-valid", "origin", [trusted_id], trusted_id)):
+            self.case("H14-" + label, "reject", hop=hop, size=4096, missing_model=True,
+                      protocol="messages", verify_persistence=True,
                       correlation_probe=True, correlation_edge=expected_edge, edge_id_values=values,
                       forged_forwarded_peer=True,
                       known_defect="old main lacks origin edge-ID trust/echo" if self.args.lane == "main" and not (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists() else None)
+        for stream in (False, True):
+            self.case("H14-public-success-" + ("sse" if stream else "json"), hop="edge-id", size=4096,
+                      protocol="messages", stream=stream, correlation_probe=True, correlation_edge="minted",
+                      edge_id_values=[fixture_id], baseline_case="H01-messages-" + ("sse" if stream else "json"),
+                      audit_forbidden_ids=[fixture_id, untrusted_id] if stream else None)
         if any(row["verdict"] == "fail" for row in self.results):
             raise StageError("correlation_assertion_failed")
         # Padding sizes straddle each nominal ceiling and Go h1's read allowance.

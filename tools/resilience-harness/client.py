@@ -1,6 +1,7 @@
 """Bounded synthetic HTTP client, including genuine partial ciphertext records."""
 import argparse
 import gzip
+import hashlib
 import http.client
 import ipaddress
 import io
@@ -186,6 +187,10 @@ def raw_request(spec):
     payload = body(spec.get("protocol", "chat"), spec.get("stream", False), spec.get("size", 808100), spec.get("fixture_tag"))
     if spec.get("duplicate_model"):
         payload = payload.replace(b'"model":', b'"model":"fixture-other","model":', 1)
+    if spec.get("missing_model"):
+        value = json.loads(payload)
+        value.pop("model")
+        payload = json.dumps(value, separators=(",", ":")).encode()
     encoding = spec.get("encoding")
     if encoding == "gzip":
         payload = gzip.compress(payload, mtime=0)
@@ -280,7 +285,7 @@ def raw_request(spec):
         result["status"] = response.status
         result["response_headers_received"] = True
         if spec.get("correlation_probe"):
-            result["correlation_headers"] = {"request_id": response.getheader("X-Request-ID"), "ag_edge_id": response.getheader("X-AG-Edge-Id")}
+            result["correlation_headers"] = {"request_id": response.getheader("X-Request-ID"), "client_request_id": response.getheader("X-Client-Request-ID"), "ag_edge_id": response.getheader("X-AG-Edge-Id")}
         result["status_line"] = f"HTTP/{response.version // 10}.{response.version % 10} {response.status} {response.reason}"
         result["ttfb_s"] = round(time.monotonic() - started, 3)
         if spec.get("stream") and spec.get("progress_file"):
@@ -304,6 +309,7 @@ def raw_request(spec):
         else:
             received = response.read(2 * 1024 * 1024)
         result["response_bytes"] = len(received)
+        result["response_sha256"] = hashlib.sha256(received).hexdigest()
         result["body_class"] = body_class(received, response.status, spec.get("stream", False))
         if spec.get("correlation_probe"):
             try:

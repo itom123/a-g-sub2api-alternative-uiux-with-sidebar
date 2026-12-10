@@ -1,6 +1,6 @@
 import unittest
 
-from harness import correlation_checks
+from harness import correlation_checks, persistence_checks
 from topology import configs
 
 
@@ -34,6 +34,23 @@ class CorrelationTests(unittest.TestCase):
         self.assertNotEqual(original[0]["handler"], "headers")
         self.assertEqual(probe[0]["request"]["set"]["X-AG-Edge-Id"], ["{http.request.uuid}"])
         self.assertEqual(probe[1:], original)
+
+    def test_persistence_requires_matching_edge_origin_ids_and_actual_error_row(self):
+        headers = {"request_id": "origin-fixture", "client_request_id": "client-fixture"}
+        edge = "220e8400-e29b-11d4-a716-446655440000"
+        row = {**headers, "edge_id": edge, "has_error_row": True}
+        self.assertTrue(all(persistence_checks({"error_rows": 1, "rows": [row]}, headers, edge).values()))
+        for changed in ({"edge_id": "client-forged"}, {"client_request_id": "other-client"}, {"has_error_row": False}):
+            self.assertFalse(all(persistence_checks({"error_rows": 1, "rows": [{**row, **changed}]}, headers, edge).values()))
+        self.assertFalse(all(persistence_checks({"error_rows": 0, "rows": [row]}, headers, edge).values()))
+        self.assertFalse(all(persistence_checks({"error_rows": 1, "rows": []}, headers, edge).values()))
+        self.assertFalse(all(persistence_checks({"error_rows": 1, "rows": [row]}, headers, "").values()))
+
+    def test_success_requires_native_protocol_and_minted_header(self):
+        minted = "a3abca47-3e05-4ec5-8bbf-21b563b6f2af"
+        observed = {**self.observation(minted), "protocol_valid": True}
+        self.assertTrue(all(correlation_checks(observed, "minted", True, True).values()))
+        self.assertFalse(all(correlation_checks({**observed, "protocol_valid": False}, "minted", True, True).values()))
 
 
 if __name__ == "__main__":
