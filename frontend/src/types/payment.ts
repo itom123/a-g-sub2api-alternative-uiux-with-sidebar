@@ -307,4 +307,23 @@ export interface DashboardStats {
   daily_series: DailyPaymentStats[]
   payment_methods: PaymentMethodStats[]
   top_users: Record<string, TopUserPaymentStats[]>
+  analytics?: PaymentDashboardAnalytics
+}
+
+export interface PaymentDashboardAnalytics {
+  period_start: string
+  period_end: string
+  timezone: string
+  previous_amount: CurrencyAmounts
+  previous_count: number
+  created_orders: number
+  converted_orders: number
+  paying_users: number
+  repeat_paying_users: number
+  currency_order_counts: Record<string, number>
+  daily_currency_counts: Record<string, Record<string, number>>
+  cohort_refund_amount: CurrencyAmounts
+  cohort_net_amount: CurrencyAmounts
+  status_counts: Array<{ status: string; count: number }>
+  products: Array<{ order_type: string; count: number; amount: CurrencyAmounts }>
 }

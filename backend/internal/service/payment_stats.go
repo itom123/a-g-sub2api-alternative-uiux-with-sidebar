@@ -20,24 +20,32 @@ func (s *PaymentService) GetDashboardStats(ctx context.Context, days int) (*Dash
 	if days <= 0 {
 		days = 30
 	}
+	if days > 90 {
+		days = 90
+	}
 	now := time.Now()
-	since := now.AddDate(0, 0, -days)
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
-
-	paidStatuses := []string{OrderStatusCompleted, OrderStatusPaid, OrderStatusRecharging}
+	since := todayStart.AddDate(0, 0, 1-days)
+	previousStart := since.AddDate(0, 0, -days)
 
 	orders, err := s.entClient.PaymentOrder.Query().
 		Where(
-			paymentorder.StatusIn(paidStatuses...),
-			paymentorder.PaidAtGTE(since),
+			paymentorder.Or(
+				paymentorder.And(paymentorder.PaidAtGTE(previousStart), paymentorder.PaidAtLT(now)),
+				paymentorder.And(paymentorder.CreatedAtGTE(since), paymentorder.CreatedAtLT(now)),
+			),
 		).
 		All(ctx)
 	if err != nil {
 		return nil, err
 	}
 
+	// PaidAt records receipt of payment, including later refunds and failed
+	// fulfillment. Current lifecycle status is not a reliable revenue filter.
+	paid := dashboardPaidOrders(orders, since, now)
+	previous := dashboardPaidOrders(orders, previousStart, since)
 	st := &DashboardStats{}
-	computeBasicStats(st, orders, todayStart)
+	computeBasicStats(st, paid, todayStart)
 
 	st.PendingOrders, err = s.entClient.PaymentOrder.Query().
 		Where(paymentorder.StatusEQ(OrderStatusPending)).
@@ -46,9 +54,10 @@ func (s *PaymentService) GetDashboardStats(ctx context.Context, days int) (*Dash
 		return nil, err
 	}
 
-	st.DailySeries = buildDailySeries(orders, since, days)
-	st.PaymentMethods = buildMethodDistribution(orders)
-	st.TopUsers = buildTopUsers(orders)
+	st.DailySeries = buildDailySeries(paid, since.AddDate(0, 0, -1), days)
+	st.PaymentMethods = buildMethodDistribution(paid)
+	st.TopUsers = buildTopUsers(paid)
+	st.Analytics = buildPaymentDashboardAnalytics(orders, paid, previous, since, now)
 
 	return st, nil
 }
@@ -83,7 +92,7 @@ func buildDailySeries(orders []*dbent.PaymentOrder, since time.Time, days int) [
 		if o.PaidAt == nil {
 			continue
 		}
-		date := o.PaidAt.Format("2006-01-02")
+		date := o.PaidAt.In(since.Location()).Format("2006-01-02")
 		ds, ok := dailyMap[date]
 		if !ok {
 			ds = &DailyStats{Date: date, Amount: make(CurrencyAmounts)}

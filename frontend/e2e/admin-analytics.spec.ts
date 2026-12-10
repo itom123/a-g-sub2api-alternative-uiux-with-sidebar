@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test'
+import { prepare } from './fixtures'
+
+const thresholds = { minimum_sample: 50, warning_error_rate: .05, critical_error_rate: .2, target_ttft_ms: 1000, warning_ttft_ms: 3000, critical_ttft_ms: 10000, warning_cache_rate: .8, critical_cache_rate: .5, error_weight: .6, ttft_weight: .2, cache_weight: .2 }
+const config = { version: 1, enabled: true, refresh_interval_seconds: 60, platforms: [{ platform: 'openai', enabled: true, models: [] }], group_ids: [], ignored_error_categories: ['authentication'], health_thresholds: thresholds }
+const latency = { sample_count: 90, p50_ms: 1250, p95_ms: 2500, avg_ms: 1350 }
+const metrics = { request_count: 100, success_requests: 90, error_requests: 10, token_count: 10000, rpm: 1.5, tpm: 160, error_rate: .1, cache_rate: .85, cache_rate_numerator: 8500, cache_rate_denominator: 10000, ttft: latency, duration: latency }
+const health = { overall: 'warning', score: 65, error_rate: 'warning', ttft: 'healthy', minimum_sample: 50, thresholds }
+const coverage = { requested_start: '2026-12-09T00:00:00Z', requested_end: '2026-12-10T00:00:00Z', coverage_start: '2026-12-09T00:00:00Z', data_through: '2026-12-10T00:00:00Z', computed_at: '2026-12-10T00:01:00Z', aggregation_lag_seconds: 60, coverage_complete: true, bucket_seconds: 3600 }
+const snapshot = { config, coverage, metrics, health, trend: Array.from({ length: 24 }, (_, index) => ({ bucket_start: `2026-12-09T${String(index).padStart(2, '0')}:00:00Z`, metrics: { ...metrics, error_rate: .01 + index / 300, cache_rate: .8 + index / 200 }, health })) }
+
+async function settlePlots(page: import('@playwright/test').Page) {
+  const settled = await page.evaluate(async () => {
+    await document.fonts.ready
+    return new Promise<boolean>(resolve => {
+      let previous = ''
+      let stable = 0
+      let frames = 0
+      const frame = () => {
+        const current = Array.from(document.querySelectorAll('canvas')).map(canvas => canvas.toDataURL()).join('|')
+        stable = current === previous ? stable + 1 : 0
+        previous = current
+        if (stable >= 6 || ++frames >= 180) resolve(stable >= 6)
+        else requestAnimationFrame(frame)
+      }
+      frame()
+    })
+  })
+  expect(settled).toBe(true)
+}
+
+function dashboard(days: number) {
+  const daily = Array.from({ length: days }, (_, index) => ({ date: new Date(Date.UTC(2026, 11, 11 - days + index)).toISOString().slice(0, 10), amount: { CNY: 100 + index % 7 * 40, USD: index % 2 ? 20 : 0 }, count: index % 2 ? 3 : 2 }))
+  const total = daily.reduce((sum, day) => sum + day.amount.CNY, 0)
+  const usd = daily.reduce((sum, day) => sum + day.amount.USD, 0)
+  return { today_amount: daily.at(-1)!.amount, total_amount: { CNY: total, USD: usd }, avg_amount: { CNY: total / (days * 2), USD: 20 }, total_count: days * 2 + Math.floor(days / 2), today_count: daily.at(-1)!.count, daily_series: daily, payment_methods: [{ type: 'alipay', amount: { CNY: total }, count: days * 2 }], top_users: { CNY: [{ user_id: 1, email: 'customer-with-long-address@example.invalid', amount: total * .4 }, { user_id: 2, email: 'second@example.invalid', amount: total * .2 }], USD: [{ user_id: 3, email: 'usd@example.invalid', amount: usd }] }, analytics: {
+    period_start: '2026-11-11T00:00:00Z', period_end: '2026-12-10T16:00:00Z', timezone: 'UTC', previous_amount: { CNY: total / 1.2, USD: usd / 2 }, previous_count: days, created_orders: 90, converted_orders: 70, paying_users: 32, repeat_paying_users: 9,
+    currency_order_counts: { CNY: days * 2, USD: Math.floor(days / 2) }, daily_currency_counts: Object.fromEntries(daily.map(day => [day.date, { CNY: 2, USD: day.count - 2 }])), cohort_refund_amount: { CNY: 35 }, cohort_net_amount: { CNY: total - 35, USD: usd },
+    status_counts: [{ status: 'COMPLETED', count: 65 }, { status: 'EXPIRED', count: 15 }, { status: 'PENDING', count: 5 }, { status: 'REFUNDED', count: 5 }], products: [{ order_type: 'balance', count: days, amount: { CNY: total * .6, USD: usd } }, { order_type: 'subscription', count: days, amount: { CNY: total * .4 } }],
+  } }
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  for (const locale of ['zh', 'en'] as const) {
+    for (const width of [320, 390, 768, 1440]) {
+      test(`${theme} ${locale} admin analytics at ${width}px`, async ({ page }, info) => {
+        await page.setViewportSize({ width, height: 1000 })
+        await prepare(page, theme, true, 'admin', locale)
+        const failures: string[] = []
+        page.on('pageerror', error => failures.push(error.message))
+        const queries: URL[] = []
+        const legacyRequests: string[] = []
+        page.on('request', request => { if (/\/api\/v1\/admin\/channel-monitors(?:[/?]|$)/.test(request.url())) legacyRequests.push(request.url()) })
+        let empty = false
+        let offline = false
+        await page.route('**/api/v1/admin/channel-monitor-v2/**', async route => {
+          const url = new URL(route.request().url())
+          queries.push(url)
+          const endpoint = url.pathname.split('/').at(-1)
+          const data = endpoint === 'config' ? config : endpoint === 'dimensions' ? { platforms: [{ value: 'openai', label: 'OpenAI', request_count: 100 }], groups: [{ id: 1, name: 'Production group', platform: 'openai', request_count: 100 }], models: [] }
+            : endpoint === 'matrix' ? { coverage, group_by: 'platform_group', items: empty ? [] : [{ platform: 'openai', group_id: 1, group_name: 'Production group', metrics, health, buckets: [] }] }
+              : endpoint === 'errors' ? { coverage, items: empty ? [] : [{ category: 'authentication', count: 4, rate: .04, ignored: true }, { category: 'upstream_5xx', count: 10, rate: .1 }] }
+                : empty ? { ...snapshot, trend: [], metrics: { ...metrics, request_count: 0, success_requests: 0, error_requests: 0, cache_rate_denominator: 0, ttft: { sample_count: 0, p50_ms: null, p95_ms: null, avg_ms: null } }, health: { ...health, overall: 'unknown', score: null } } : snapshot
+          await route.fulfill({ json: { code: 0, data } })
+        })
+        await page.goto('/admin/channels/monitor', { waitUntil: 'networkidle' })
+        const monitor = page.getByTestId('channel-overview')
+        await expect(page.locator('main h1')).toHaveCount(0)
+        await expect(page.locator('main [role="tablist"]')).toHaveCount(0)
+        await expect(monitor.getByTestId('monitor-health')).toContainText('65')
+        await expect(monitor.getByTestId('monitor-success')).toContainText('90.0%')
+        await expect(monitor.locator('table')).toContainText('Production group')
+        await monitor.getByTestId('monitor-platform').selectOption('openai')
+        await expect.poll(() => queries.some(url => url.pathname.endsWith('/snapshot') && url.searchParams.get('platform') === 'openai')).toBe(true)
+        await monitor.getByTestId('monitor-group').selectOption('1')
+        await expect.poll(() => queries.some(url => url.pathname.endsWith('/snapshot') && url.searchParams.get('group_id') === '1')).toBe(true)
+        await expect(monitor.getByTestId('monitor-health')).toContainText('65')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+        await settlePlots(page)
+        await page.screenshot({ path: info.outputPath('channel-monitor.png'), fullPage: true })
+        // Settings remain reachable without replacing the overview, and closing reloads config/data.
+        await monitor.getByRole('button', { name: locale === 'zh' ? '监控设置' : 'Monitor settings' }).click()
+        await expect(page.getByRole('dialog')).toBeVisible()
+        await page.getByRole('button', { name: 'Close modal' }).click()
+        empty = true
+        await monitor.getByTestId('refresh-button').click()
+        await expect(monitor.getByTestId('monitor-success')).toHaveText('—')
+        await expect(monitor.getByTestId('monitor-health')).toContainText('—')
+        expect(legacyRequests).toEqual([])
+
+        await page.route('**/api/v1/admin/payment/dashboard**', route => offline ? route.fulfill({ status: 503, json: { message: 'fixture unavailable' } }) : route.fulfill({ json: { code: 0, data: dashboard(Number(new URL(route.request().url()).searchParams.get('days') || 30)) } }))
+        await page.goto('/admin/orders/dashboard', { waitUntil: 'networkidle' })
+        const payment = page.getByTestId('payment-analytics')
+        await expect(payment.getByTestId('payment-gross')).toContainText('CNY')
+        await expect(payment.getByTestId('payment-conversion')).toContainText('77.8%')
+        await expect(payment.getByTestId('payment-change')).toContainText('+20%')
+        const series = payment.getByTestId('chart-key').getByRole('checkbox')
+        await expect(series).toHaveCount(2)
+        await series.first().click()
+        await expect(series.first()).toHaveAttribute('aria-checked', 'false')
+        await series.first().click()
+        await expect(payment).not.toContainText(locale === 'zh' ? '支付方式分布' : 'Payment distribution')
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+        await settlePlots(page)
+        await page.screenshot({ path: info.outputPath('payment-overview.png'), fullPage: true })
+        await payment.getByTestId('payment-currency').selectOption('USD')
+        await expect(payment.getByTestId('payment-gross')).toContainText('USD')
+        await expect(payment.getByTestId('payment-net')).toContainText('USD')
+        await payment.getByRole('button', { name: locale === 'zh' ? '7 天' : '7 days', exact: true }).click()
+        await expect(payment.getByTestId('payment-gross')).toContainText('60')
+        offline = true
+        await payment.getByTestId('refresh-button').click()
+        await expect(payment.getByRole('alert')).toBeVisible()
+        await expect(payment.getByTestId('payment-gross')).toContainText('60')
+        expect(failures).toEqual([])
+      })
+    }
+  }
+}
