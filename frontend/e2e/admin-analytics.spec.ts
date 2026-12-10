@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { prepare } from './fixtures'
 
 const thresholds = { minimum_sample: 50, warning_error_rate: .05, critical_error_rate: .2, target_ttft_ms: 1000, warning_ttft_ms: 3000, critical_ttft_ms: 10000, warning_cache_rate: .8, critical_cache_rate: .5, error_weight: .6, ttft_weight: .2, cache_weight: .2 }
@@ -40,9 +40,51 @@ function dashboard(days: number) {
   } }
 }
 
+async function assertMonitorControlGeometry(monitor: Locator) {
+  const geometry = await monitor.evaluate(root => {
+    const rect = (element: Element) => {
+      const box = element.getBoundingClientRect()
+      return { x: box.x, y: box.y, width: box.width, height: box.height, right: box.right, bottom: box.bottom }
+    }
+    const controlSize = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ag-control'))
+    const iconSize = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ag-icon-control'))
+    return {
+      controlSize, iconSize, viewport: innerWidth, contentWidth: root.getBoundingClientRect().width,
+      filters: Array.from(root.querySelectorAll('.channel-overview-controls .ag-segmented, .channel-overview-controls select, .channel-overview-controls > button'), rect),
+      actions: Array.from(root.querySelectorAll('header button'), rect),
+      icons: Array.from(root.querySelectorAll('header button svg, .analytics-state svg, .monitor-trend-icon svg'), rect),
+    }
+  })
+  expect(geometry.filters.length).toBeGreaterThanOrEqual(3)
+  expect(geometry.icons.length).toBeGreaterThanOrEqual(4)
+  for (const control of [...geometry.filters, ...geometry.actions]) {
+    expect(Math.abs(control.height - geometry.controlSize)).toBeLessThanOrEqual(1)
+  }
+  for (const icon of geometry.icons) {
+    expect(icon.width).toBeGreaterThanOrEqual(geometry.iconSize - .5)
+    expect(icon.height).toBeGreaterThanOrEqual(geometry.iconSize - .5)
+  }
+  if (geometry.viewport < 640) {
+    for (const control of geometry.filters) {
+      expect(Math.abs(control.width - geometry.contentWidth)).toBeLessThanOrEqual(1)
+    }
+  }
+  for (const [index, control] of geometry.filters.entries()) {
+    for (const other of geometry.filters.slice(index + 1)) {
+      // Wrapped phone rows remain independent; controls in the same row share their edges.
+      if (Math.abs(control.y - other.y) <= 1) {
+        expect(Math.abs(control.bottom - other.bottom)).toBeLessThanOrEqual(1)
+      }
+      const overlapX = Math.min(control.right, other.right) - Math.max(control.x, other.x)
+      const overlapY = Math.min(control.bottom, other.bottom) - Math.max(control.y, other.y)
+      expect(overlapX > 1 && overlapY > 1).toBe(false)
+    }
+  }
+}
+
 for (const theme of ['light', 'dark'] as const) {
   for (const locale of ['zh', 'en'] as const) {
-    for (const width of [320, 390, 768, 1440]) {
+    for (const width of [320, 390, 768, 1440, 2000]) {
       test(`${theme} ${locale} admin analytics at ${width}px`, async ({ page }, info) => {
         await page.setViewportSize({ width, height: 1000 })
         await prepare(page, theme, true, 'admin', locale)
@@ -70,11 +112,13 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(monitor.getByTestId('monitor-health')).toContainText('65')
         await expect(monitor.getByTestId('monitor-success')).toContainText('90.0%')
         await expect(monitor.locator('table')).toContainText('Production group')
+        await assertMonitorControlGeometry(monitor)
         await monitor.getByTestId('monitor-platform').selectOption('openai')
         await expect.poll(() => queries.some(url => url.pathname.endsWith('/snapshot') && url.searchParams.get('platform') === 'openai')).toBe(true)
         await monitor.getByTestId('monitor-group').selectOption('1')
         await expect.poll(() => queries.some(url => url.pathname.endsWith('/snapshot') && url.searchParams.get('group_id') === '1')).toBe(true)
         await expect(monitor.getByTestId('monitor-health')).toContainText('65')
+        await assertMonitorControlGeometry(monitor)
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
         await settlePlots(page)
         await page.screenshot({ path: info.outputPath('channel-monitor.png'), fullPage: true })

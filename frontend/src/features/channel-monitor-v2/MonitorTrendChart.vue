@@ -2,11 +2,11 @@
   <section
     class="card flex min-h-[360px] flex-col overflow-hidden !rounded-3xl !p-6 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700"
   >
-    <div class="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
+    <div class="card-header mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 !border-0 !p-0">
       <div class="min-w-0">
         <h2 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-          <span class="inline-flex h-4 w-4 text-sky-500" aria-hidden="true">
-            <Icon name="chartBar" size="sm" />
+          <span class="monitor-trend-icon" aria-hidden="true">
+            <Icon name="chartBar" size="md" />
           </span>
           {{ t('channelMonitorV2.chart.title') }}
         </h2>
@@ -18,7 +18,7 @@
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
         <button
           type="button"
-          class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
+          class="btn btn-secondary shrink-0"
           :disabled="!zoomed"
           @click="resetChartZoom"
         >
@@ -279,3 +279,8 @@ const chartOptions = computed(() => {
   }
 })
 </script>
+
+<style scoped>
+.monitor-trend-icon { display: inline-flex; flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); }
+.monitor-trend-icon > svg { flex: none; width: 100%; height: 100%; }
+</style>

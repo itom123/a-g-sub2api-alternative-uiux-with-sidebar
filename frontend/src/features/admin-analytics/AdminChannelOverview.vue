@@ -1,21 +1,21 @@
 <template>
-  <section class="analytics-page" :aria-busy="loading" data-testid="channel-overview">
+  <section class="analytics-page channel-overview" :aria-busy="loading" data-testid="channel-overview">
     <header class="analytics-toolbar">
       <h2 class="analytics-label">{{ localT('overview') }}</h2>
-      <div class="analytics-actions">
-        <label class="analytics-caption"><input v-model="autoRefresh" type="checkbox" /> {{ localT('auto') }}</label>
-        <RefreshButton :loading="loading" :countdown="autoRefresh ? countdown : null" :interval="interval" :paused="hidden" @refresh="refresh" />
-        <button type="button" class="btn btn-secondary" @click="settingsOpen = true"><Icon name="cog" size="sm" />{{ localT('settings') }}</button>
+      <div class="analytics-actions channel-overview-header-actions">
+        <label class="analytics-caption channel-overview-auto"><input v-model="autoRefresh" type="checkbox" /> {{ localT('auto') }}</label>
+        <RefreshButton size="md" :loading="loading" :countdown="autoRefresh ? countdown : null" :interval="interval" :paused="hidden" @refresh="refresh" />
+        <button type="button" class="btn btn-secondary" @click="settingsOpen = true"><Icon name="cog" size="md" />{{ localT('settings') }}</button>
       </div>
     </header>
-    <div class="analytics-toolbar">
-      <div class="analytics-actions">
-        <div class="ag-segmented ag-segmented-sm" role="group" :aria-label="localT('range')"><button v-for="range in ranges" :key="range" type="button" :aria-pressed="filter.range === range" @click="filter.range = range">{{ range }}</button></div>
+    <div class="analytics-toolbar channel-overview-filters">
+      <div class="analytics-actions channel-overview-controls">
+        <div class="analytics-filter channel-overview-range"><span class="analytics-caption">{{ localT('range') }}</span><div class="ag-segmented" role="group" :aria-label="localT('range')"><button v-for="range in ranges" :key="range" type="button" :aria-pressed="filter.range === range" @click="filter.range = range">{{ range }}</button></div></div>
         <label class="analytics-filter"><span class="analytics-caption">{{ localT('platform') }}</span><select v-model="platform" class="input" data-testid="monitor-platform"><option value="">{{ localT('all') }}</option><option v-for="item in dimensions.platforms" :key="item.value" :value="item.value">{{ item.label }}</option></select></label>
         <label class="analytics-filter"><span class="analytics-caption">{{ localT('group') }}</span><select v-model="group" class="input" data-testid="monitor-group"><option value="">{{ localT('all') }}</option><option v-for="item in availableGroups" :key="item.id" :value="String(item.id)">{{ item.name }}</option></select></label>
         <button v-if="platform || group" type="button" class="btn btn-secondary" @click="clearFilters">{{ localT('clear') }}</button>
       </div>
-      <p v-if="visibleSnapshot" class="analytics-caption" data-testid="monitor-freshness">{{ localT('freshness', { time: time(visibleSnapshot.coverage.data_through) }) }}</p>
+      <p v-if="visibleSnapshot" class="analytics-caption channel-overview-freshness" data-testid="monitor-freshness">{{ localT('freshness', { time: time(visibleSnapshot.coverage.data_through) }) }}</p>
     </div>
     <p v-if="!systemModeV2" class="analytics-error" role="status">{{ localT('modeOff') }} <RouterLink to="/admin/settings">{{ localT('settings') }}</RouterLink></p>
     <div v-if="error" class="analytics-error" role="alert"><span>{{ localT('loadFailed') }} {{ visibleSnapshot ? localT('retained') : '' }}</span><button type="button" class="btn btn-secondary" @click="refresh">{{ localT('retry') }}</button></div>
@@ -25,7 +25,7 @@
       <section class="analytics-panel analytics-health">
         <div class="analytics-health-copy">
           <h2 class="analytics-label">{{ localT('health') }}</h2>
-          <div class="analytics-actions"><p class="analytics-value" data-testid="monitor-health">{{ observed && visibleSnapshot.health.score != null ? Math.round(visibleSnapshot.health.score) : '—' }} <small>/ 100</small></p><span class="analytics-state" :data-state="visibleSnapshot.health.overall"><Icon :name="stateIcon(visibleSnapshot.health.overall)" size="sm" />{{ localT(observed ? visibleSnapshot.health.overall : 'unknown') }}</span></div>
+          <div class="analytics-actions"><p class="analytics-value" data-testid="monitor-health">{{ observed && visibleSnapshot.health.score != null ? Math.round(visibleSnapshot.health.score) : '—' }} <small>/ 100</small></p><span class="analytics-state" :data-state="visibleSnapshot.health.overall"><Icon :name="stateIcon(visibleSnapshot.health.overall)" size="md" />{{ localT(observed ? visibleSnapshot.health.overall : 'unknown') }}</span></div>
           <OpsMeter v-if="observed && visibleSnapshot.health.score != null" :value="visibleSnapshot.health.score" :tone="healthTone" :label="localT('health')" />
           <p class="analytics-caption">{{ localT('sample', { count: number(visibleSnapshot.metrics.request_count), minimum: visibleSnapshot.health.minimum_sample }) }}</p>
         </div>
