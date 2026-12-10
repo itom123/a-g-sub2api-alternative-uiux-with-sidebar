@@ -384,7 +384,6 @@ else
 	# Every Test function in these files must exist and pass. Deleting a file or a test fails the guard.
 	GO_GUARD_FILES=(
 		backend/internal/server/middleware/edge_id_test.go
-		backend/internal/pkg/requestcorrelation/error_test.go
 		backend/internal/service/ops_error_correlation_test.go
 		# Browser model discovery keeps API-key authorization across regional routes.
 		backend/internal/server/middleware/cors_model_catalog_test.go

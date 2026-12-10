@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/gin-gonic/gin"
 )
 
@@ -85,7 +84,7 @@ func writeOpenCodeUnsupportedModelError(c *gin.Context, isAnthropic bool, model 
 		if isAnthropic {
 			writeAnthropicError(c, http.StatusBadRequest, "invalid_request_error", msg)
 		} else {
-			requestcorrelation.JSON(c, http.StatusBadRequest, gin.H{
+			c.JSON(http.StatusBadRequest, gin.H{
 				"error": gin.H{
 					"type":    "invalid_request_error",
 					"code":    "model_not_supported",

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/googleapi"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	coderws "github.com/coder/websocket"
@@ -79,7 +78,7 @@ func (h *OpenAIGatewayHandler) openAISecurityAuditError(c *gin.Context, decision
 	if decision.Kind == securityaudit.DecisionBlock {
 		errType = "permission_error"
 	}
-	requestcorrelation.JSON(c, status, gin.H{"error": gin.H{
+	c.JSON(status, gin.H{"error": gin.H{
 		"type": errType, "code": code, "message": msg,
 	}})
 }
@@ -114,7 +113,7 @@ func (h *GatewayHandler) openAISecurityAuditError(c *gin.Context, decision *secu
 	if decision.Kind == securityaudit.DecisionBlock {
 		errType = "permission_error"
 	}
-	requestcorrelation.JSON(c, status, gin.H{"error": gin.H{
+	c.JSON(status, gin.H{"error": gin.H{
 		"type": errType, "code": code, "message": msg,
 	}})
 }
@@ -141,7 +140,7 @@ func (h *GatewayHandler) responsesSecurityAuditError(c *gin.Context, decision *s
 		h.responsesErrorResponse(c, status, code, msg)
 		return
 	}
-	requestcorrelation.JSON(c, status, gin.H{"error": gin.H{
+	c.JSON(status, gin.H{"error": gin.H{
 		"type": "api_error", "code": code, "message": msg,
 	}})
 }
@@ -176,7 +175,7 @@ func (h *GatewayHandler) anthropicSecurityAuditError(c *gin.Context, decision *s
 	if decision.Kind == securityaudit.DecisionBlock {
 		errType = "permission_error"
 	}
-	requestcorrelation.JSON(c, status, gin.H{"type": "error", "error": gin.H{
+	c.JSON(status, gin.H{"type": "error", "error": gin.H{
 		"type": errType, "code": code, "message": msg,
 	}})
 }
@@ -207,7 +206,7 @@ func (h *OpenAIGatewayHandler) anthropicSecurityAuditError(c *gin.Context, decis
 	if decision.Kind == securityaudit.DecisionBlock {
 		errType = "permission_error"
 	}
-	requestcorrelation.JSON(c, status, gin.H{"type": "error", "error": gin.H{
+	c.JSON(status, gin.H{"type": "error", "error": gin.H{
 		"type": errType, "code": code, "message": msg,
 	}})
 }
@@ -254,7 +253,7 @@ func googleSecurityAuditError(c *gin.Context, decision *securityaudit.Decision) 
 	if c != nil && c.Request != nil {
 		requestID = contentModerationRequestID(c.Request.Context())
 	}
-	requestcorrelation.JSON(c, status, gin.H{"error": gin.H{
+	c.JSON(status, gin.H{"error": gin.H{
 		"code": status, "message": msg, "status": googleStatus,
 		"details": []gin.H{{
 			"@type":    "type.googleapis.com/google.rpc.ErrorInfo",

@@ -81,7 +81,6 @@ def verdict(expected, observed, delta, *, http2=False, ciphertext=False):
 
 def correlation_checks(observed, expected_edge, implemented):
     headers = observed.get("correlation_headers", {})
-    body = observed.get("correlation_body", {})
     header_edge = headers.get("ag_edge_id") or ""
     checks = {"native_error_grammar_preserved": observed.get("native_error_valid", False),
               "origin_request_header_present": bool(headers.get("request_id"))}
@@ -93,10 +92,6 @@ def correlation_checks(observed, expected_edge, implemented):
         expected_edge = header_edge
     else:
         checks["immediate_peer_trust_enforced"] = header_edge == (expected_edge if implemented else "")
-    if implemented:
-        checks["origin_ids_in_native_error"] = body.get("request_id") == headers.get("request_id") and "ag_edge_id" in body and body["ag_edge_id"] == expected_edge
-    else:
-        checks["expected_current_missing_origin_error_ids"] = body == {}
     return checks
 
 
@@ -364,7 +359,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             self.case("H14-public-forged-" + grammar, "reject", hop="edge-id", size=4096,
                       duplicate_model=True, correlation_probe=True, correlation_edge="minted",
                       edge_id_values=[fixture_id, fixture_id], **options,
-                      known_defect="old main lacks origin JSON correlation" if self.args.lane == "main" and not (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists() else None)
+                      known_defect="old main lacks origin edge-ID trust/echo" if self.args.lane == "main" and not (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists() else None)
         for label, hop, values, expected_edge in (
             ("direct-untrusted", "origin-untrusted", [fixture_id], ""),
             ("trusted-proxy-valid", "origin-trusted", [fixture_id], fixture_id),
@@ -374,7 +369,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             self.case("H14-" + label, "reject", hop=hop, size=4096, duplicate_model=True,
                       correlation_probe=True, correlation_edge=expected_edge, edge_id_values=values,
                       forged_forwarded_peer=True,
-                      known_defect="old main lacks origin JSON correlation" if self.args.lane == "main" and not (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists() else None)
+                      known_defect="old main lacks origin edge-ID trust/echo" if self.args.lane == "main" and not (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists() else None)
         if any(row["verdict"] == "fail" for row in self.results):
             raise StageError("correlation_assertion_failed")
         # Padding sizes straddle each nominal ceiling and Go h1's read allowance.

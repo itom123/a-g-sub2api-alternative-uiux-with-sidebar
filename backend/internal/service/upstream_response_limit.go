@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/gin-gonic/gin"
 )
 
@@ -64,7 +63,7 @@ func ReadUpstreamResponseBody(reader io.Reader, cfg *config.Config, c *gin.Conte
 
 // anthropicTooLargeError 以 Anthropic Messages API 格式写入超限错误。
 func anthropicTooLargeError(c *gin.Context) {
-	requestcorrelation.JSON(c, http.StatusBadGateway, gin.H{
+	c.JSON(http.StatusBadGateway, gin.H{
 		"type": "error",
 		"error": gin.H{
 			"type":    "upstream_error",
@@ -75,7 +74,7 @@ func anthropicTooLargeError(c *gin.Context) {
 
 // openAITooLargeError 以 OpenAI / Gemini 格式写入超限错误。
 func openAITooLargeError(c *gin.Context) {
-	requestcorrelation.JSON(c, http.StatusBadGateway, gin.H{
+	c.JSON(http.StatusBadGateway, gin.H{
 		"error": gin.H{
 			"type":    "upstream_error",
 			"message": "Upstream response too large",

@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -52,7 +51,7 @@ func TestEdgeIDTrustsOnlyImmediatePeerAndSingleCanonicalUUID(t *testing.T) {
 				}
 				require.Equal(t, expected, id)
 				require.Equal(t, expected, c.GetHeader(edgeIDHeader))
-				requestcorrelation.JSON(c, http.StatusBadRequest, gin.H{"error": gin.H{"message": "fixture", "code": "invalid_request"}})
+				c.JSON(http.StatusBadRequest, gin.H{"error": gin.H{"message": "fixture", "code": "invalid_request"}})
 			})
 			request := httptest.NewRequest(http.MethodPost, "/t", nil)
 			request.RemoteAddr = tc.peer
@@ -64,14 +63,15 @@ func TestEdgeIDTrustsOnlyImmediatePeerAndSingleCanonicalUUID(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, response.Code)
 			var body map[string]any
 			require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
-			require.NotEmpty(t, body["request_id"])
-			require.NotEqual(t, fixtureEdgeID, body["request_id"])
+			require.NotEmpty(t, response.Header().Get(requestIDHeader))
+			require.NotEqual(t, fixtureEdgeID, response.Header().Get(requestIDHeader))
+			require.NotContains(t, body, "request_id")
+			require.NotContains(t, body, "ag_edge_id")
 			expected := ""
 			if tc.accepted {
 				expected = fixtureEdgeID
 			}
 			require.Equal(t, expected, response.Header().Get(edgeIDHeader))
-			require.Equal(t, expected, body["ag_edge_id"])
 		})
 	}
 }
@@ -96,4 +96,35 @@ func TestEdgeIDAppearsInAccessAndBodyFailureLogs(t *testing.T) {
 	}
 	require.True(t, found["http request completed"])
 	require.True(t, found["read request body failed"])
+}
+
+func TestEdgeIDResponseHeaderOnceForSuccessErrorAndStream(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, status := range []int{http.StatusOK, http.StatusBadRequest, http.StatusServiceUnavailable} {
+		r := gin.New()
+		r.Use(EdgeID(nil), RequestLogger())
+		r.GET("/t", func(c *gin.Context) { c.String(status, "fixture") })
+		request := httptest.NewRequest(http.MethodGet, "/t", nil)
+		request.RemoteAddr = "127.0.0.1:1234"
+		request.Header.Set(edgeIDHeader, fixtureEdgeID)
+		response := httptest.NewRecorder()
+		r.ServeHTTP(response, request)
+		require.Equal(t, []string{fixtureEdgeID}, response.Header().Values(edgeIDHeader))
+		require.Equal(t, status, response.Code)
+		require.Equal(t, "fixture", response.Body.String())
+	}
+	r := gin.New()
+	r.Use(EdgeID(nil), RequestLogger())
+	r.GET("/t", func(c *gin.Context) {
+		c.Header("Content-Type", "text/event-stream")
+		_, _ = c.Writer.Write([]byte("data: fixture\n\n"))
+		c.Writer.Flush()
+	})
+	request := httptest.NewRequest(http.MethodGet, "/t", nil)
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Header.Set(edgeIDHeader, fixtureEdgeID)
+	response := httptest.NewRecorder()
+	r.ServeHTTP(response, request)
+	require.Equal(t, []string{fixtureEdgeID}, response.Header().Values(edgeIDHeader))
+	require.Equal(t, "data: fixture\n\n", response.Body.String())
 }

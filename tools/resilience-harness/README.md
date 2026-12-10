@@ -198,8 +198,9 @@ edge listener unchanged. Native chat, Responses, Messages and Gemini errors are
 triggered by conflicting model fields after real authentication, before provider
 execution. Direct peers test loopback/configured trust, untrusted forwarding-header
 spoofs, and invalid/multiple values. Only correlation metadata and grammar verdicts
-are retained. The candidate always requires correct origin IDs; an older frozen
-main without the feature explicitly documents its missing fields. Once the
+are retained. The candidate always requires correct trusted/overwritten response
+headers and native error grammar, without requiring deferred body fields. An
+older frozen main without origin trust/echo documents that limitation. Once the
 feature exists in main, that lane also uses strict assertions.
 
 The fake provider implements controllable rejection status, pre-response delay,

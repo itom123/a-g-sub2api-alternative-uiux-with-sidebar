@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -282,7 +281,7 @@ func (s *OpenAIGatewayService) handleNativeAnthropicBufferedResponse(
 		contentType = "application/json"
 	}
 	body = reverseToolNamesIfPresent(c, body)
-	requestcorrelation.Data(c, resp.StatusCode, contentType, body)
+	c.Data(resp.StatusCode, contentType, body)
 
 	return &OpenAIForwardResult{
 		RequestID:                     resp.Header.Get("x-request-id"),

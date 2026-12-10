@@ -7,7 +7,6 @@ import (
 	"net/http"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 )
@@ -43,7 +42,7 @@ func (h *GatewayHandler) pinnedOpenAIModels(c *gin.Context, group *service.Group
 }
 
 func writeOpenAIModelsError(c *gin.Context, status int, errorType, message string) {
-	requestcorrelation.JSON(c, status, gin.H{"error": gin.H{"type": errorType, "message": message}})
+	c.JSON(status, gin.H{"error": gin.H{"type": errorType, "message": message}})
 }
 
 func writeOpenAIModelsResponse(c *gin.Context, manifest *service.OpenAIModelsResponse) {
@@ -103,7 +102,7 @@ func writeRetrievedModel(c *gin.Context, body []byte) {
 			return
 		}
 	}
-	requestcorrelation.JSON(c, http.StatusNotFound, gin.H{"error": gin.H{
+	c.JSON(http.StatusNotFound, gin.H{"error": gin.H{
 		"type": "invalid_request_error", "code": "model_not_found", "param": "model",
 		"message": fmt.Sprintf("Model %q does not exist or is not available for this group", modelID),
 	}})

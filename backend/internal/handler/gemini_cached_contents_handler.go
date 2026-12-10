@@ -14,7 +14,6 @@ import (
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -756,7 +755,7 @@ func (h *GatewayHandler) reserveGeminiCachedContentCharge(c *gin.Context, apiKey
 
 // writeGeminiCachedContentMutationConflict 回写同一缓存的修改冲突（Google 并发冲突语义 ABORTED），客户端可稍后重试。
 func writeGeminiCachedContentMutationConflict(c *gin.Context) {
-	requestcorrelation.JSON(c, http.StatusConflict, gin.H{
+	c.JSON(http.StatusConflict, gin.H{
 		"error": gin.H{
 			"code":    http.StatusConflict,
 			"message": "Another update to this cached content is in progress, please retry later",
@@ -782,7 +781,7 @@ func (h *GatewayHandler) writeGeminiCachedContentUpstreamError(c *gin.Context, u
 	service.SetOpsUpstreamError(c, status, message, "")
 	if upErr.NotFound() {
 		service.MarkOpsRequestScopedError(c, "permission_error")
-		requestcorrelation.Data(c, http.StatusForbidden, "application/json", []byte(service.GeminiCachedContentNotFoundResponse))
+		c.Data(http.StatusForbidden, "application/json", []byte(service.GeminiCachedContentNotFoundResponse))
 		return
 	}
 	if (status == http.StatusTooManyRequests || status >= http.StatusInternalServerError) && !upErr.UpstreamGateway {
@@ -800,7 +799,7 @@ func (h *GatewayHandler) writeGeminiCachedContentUpstreamError(c *gin.Context, u
 		googleError(c, status, message)
 		return
 	}
-	requestcorrelation.Data(c, status, "application/json", upErr.Body)
+	c.Data(status, "application/json", upErr.Body)
 }
 
 func extractGoogleErrorMessage(body []byte) string {
@@ -852,5 +851,5 @@ func (h *GatewayHandler) handleGeminiCachedContentFailoverExhausted(c *gin.Conte
 		return
 	}
 	service.SetOpsUpstreamError(c, failoverErr.StatusCode, service.ExtractUpstreamErrorMessage(failoverErr.ResponseBody), "")
-	requestcorrelation.Data(c, failoverErr.StatusCode, "application/json", failoverErr.ResponseBody)
+	c.Data(failoverErr.StatusCode, "application/json", failoverErr.ResponseBody)
 }

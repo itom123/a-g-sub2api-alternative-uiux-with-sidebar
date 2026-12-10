@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 
 	"github.com/gin-gonic/gin"
 )
@@ -418,6 +417,6 @@ func (s *GatewayService) handleBedrockNonStreamingResponse(
 	if v := resp.Header.Get("x-amzn-requestid"); v != "" {
 		c.Header("x-request-id", v)
 	}
-	requestcorrelation.Data(c, resp.StatusCode, "application/json", body)
+	c.Data(resp.StatusCode, "application/json", body)
 	return usage, nil
 }

@@ -318,10 +318,8 @@ def raw_request(spec):
                     if grammar == "messages":
                         native = native and decoded.get("type") == "error"
                 result["native_error_valid"] = bool(native)
-                result["correlation_body"] = {key: decoded[key] for key in ("request_id", "ag_edge_id") if key in decoded}
             except (ValueError, TypeError, AttributeError):
                 result["native_error_valid"] = False
-                result["correlation_body"] = {}
         result["protocol_valid"] = valid_response(received, spec.get("protocol", "chat"), spec.get("stream", False))
         if spec.get("stream") and response.status == 200:
             result["incomplete_native_stream"] = not result["protocol_valid"]

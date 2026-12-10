@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/tidwall/gjson"
 	"github.com/tidwall/sjson"
@@ -481,7 +480,7 @@ func (s *GatewayService) handleErrorResponse(ctx context.Context, resp *http.Res
 			}
 			writeGatewayErrorResponse(c, http.StatusBadRequest, errType, message)
 		} else {
-			requestcorrelation.Data(c, http.StatusBadRequest, "application/json", body)
+			c.Data(http.StatusBadRequest, "application/json", body)
 		}
 		summary := upstreamMsg
 		if summary == "" {
@@ -669,7 +668,7 @@ func writeGatewayErrorResponse(c *gin.Context, status int, errType, message stri
 		c.Writer.Flush()
 		return
 	}
-	requestcorrelation.JSON(c, status, payload)
+	c.JSON(status, payload)
 }
 
 // streamingResult 流式响应结果
@@ -1661,7 +1660,7 @@ func (s *GatewayService) handleNonStreamingResponse(ctx context.Context, resp *h
 	body = reverseToolNamesIfPresent(c, body)
 
 	// 写入响应
-	requestcorrelation.Data(c, resp.StatusCode, contentType, body)
+	c.Data(resp.StatusCode, contentType, body)
 
 	return &response.Usage, nil
 }

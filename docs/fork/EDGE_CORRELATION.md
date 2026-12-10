@@ -18,12 +18,12 @@ while a legacy public proxy still forwards client input. Require that deployment
 receipt before merging or activating this feature.
 
 Request-scoped logs carry `edge_id`, including access and body-read diagnostics.
-Complete JSON object errors at the existing native JSON/Data writers add
-`request_id` and `ag_edge_id`, retaining their native error fields and HTTP codes.
-An absent accepted edge ID is an empty string, not a minted origin substitute.
-Success responses, binary/non-JSON errors and SSE frames are not rewritten or
-buffered. Non-JSON errors still have the accepted correlation header. Parser/TLS
-rejections before the application handler cannot acquire these fields.
+Middleware sets the accepted response header once for both success and error
+responses, including streams. An absent accepted ID has no response edge header;
+the origin never mints a substitute. Individual error writers, native bodies,
+HTTP codes and SSE frames remain unchanged. Native JSON error-body annotation is
+a separate deferred proposal. Parser/TLS rejections before the application handler
+cannot acquire this correlation header.
 
 ## Ops persistence without a migration
 
@@ -50,7 +50,7 @@ dedicated indexed ops-error column would require a separate migration-path relea
 ## Verification
 
 Unit tests cover peer trust, spoofed forwarding headers, UUID/multiple-value
-rejection, native JSON grammars, unchanged success/SSE bytes and actual system-log
+rejection, one response header, unchanged success/error/SSE bytes and actual system-log
 sink serialization of the metadata. H14 uses the real app and a named Caddy
 mint/overwrite listener, plus direct trusted/untrusted peers and conflicting-field
 rejections before provider execution. Older main's absent origin fields are an

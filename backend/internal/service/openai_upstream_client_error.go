@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
-
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
 )
@@ -55,7 +53,7 @@ func writeOpenAIUpstreamClientError(c *gin.Context, statusCode int, body []byte,
 	}
 	errorPayload["message"] = message
 
-	requestcorrelation.JSON(c, statusCode, gin.H{"error": errorPayload})
+	c.JSON(statusCode, gin.H{"error": errorPayload})
 }
 
 // WriteOpenAIUpstreamClientError preserves a structured deterministic upstream

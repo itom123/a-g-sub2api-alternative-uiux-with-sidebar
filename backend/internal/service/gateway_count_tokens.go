@@ -10,7 +10,6 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/tidwall/gjson"
 
 	"github.com/gin-gonic/gin"
@@ -266,7 +265,7 @@ func (s *GatewayService) ForwardCountTokens(ctx context.Context, c *gin.Context,
 	}
 
 	// 透传成功响应
-	requestcorrelation.Data(c, resp.StatusCode, "application/json", respBody)
+	c.Data(resp.StatusCode, "application/json", respBody)
 	return nil
 }
 
@@ -387,7 +386,7 @@ func (s *GatewayService) forwardCountTokensAnthropicAPIKeyPassthrough(ctx contex
 	if contentType == "" {
 		contentType = "application/json"
 	}
-	requestcorrelation.Data(c, resp.StatusCode, contentType, respBody)
+	c.Data(resp.StatusCode, contentType, respBody)
 	return nil
 }
 
@@ -649,7 +648,7 @@ func sanitizeCountTokensRequestBody(body []byte) []byte {
 
 // countTokensError 返回 count_tokens 错误响应
 func (s *GatewayService) countTokensError(c *gin.Context, status int, errType, message string) {
-	requestcorrelation.JSON(c, status, gin.H{
+	c.JSON(status, gin.H{
 		"type": "error",
 		"error": gin.H{
 			"type":    errType,

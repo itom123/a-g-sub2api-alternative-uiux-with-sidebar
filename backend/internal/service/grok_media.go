@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
@@ -1400,7 +1399,7 @@ func writeGrokMediaErrorResponse(c *gin.Context, statusCode int, errType, messag
 	if code = sanitizeUpstreamErrorMessage(strings.TrimSpace(code)); code != "" {
 		payload["code"] = code
 	}
-	requestcorrelation.JSON(c, statusCode, gin.H{"error": payload})
+	c.JSON(statusCode, gin.H{"error": payload})
 }
 
 func writeGrokMediaResponse(c *gin.Context, resp *http.Response, body []byte, filter *responseheaders.CompiledHeaderFilter) {
@@ -1412,7 +1411,7 @@ func writeGrokMediaResponse(c *gin.Context, resp *http.Response, body []byte, fi
 	if contentType == "" {
 		contentType = "application/json"
 	}
-	requestcorrelation.Data(c, resp.StatusCode, contentType, body)
+	c.Data(resp.StatusCode, contentType, body)
 }
 
 func writeGrokMediaContentResponse(c *gin.Context, resp *http.Response) error {

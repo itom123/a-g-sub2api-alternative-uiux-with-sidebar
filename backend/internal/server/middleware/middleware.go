@@ -6,7 +6,6 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/googleapi"
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 )
@@ -77,13 +76,13 @@ func NewErrorResponse(code, message string) ErrorResponse {
 
 // AbortWithError 中断请求并返回JSON错误
 func AbortWithError(c *gin.Context, statusCode int, code, message string) {
-	requestcorrelation.JSON(c, statusCode, NewErrorResponse(code, message))
+	c.JSON(statusCode, NewErrorResponse(code, message))
 	c.Abort()
 }
 
 // abortWithOpenAIQuotaError writes the OpenAI-compatible insufficient quota response.
 func abortWithOpenAIQuotaError(c *gin.Context, statusCode int, message string) {
-	requestcorrelation.JSON(c, statusCode, gin.H{
+	c.JSON(statusCode, gin.H{
 		"error": gin.H{
 			"message": message,
 			"type":    "insufficient_quota",
@@ -111,7 +110,7 @@ func AnthropicErrorWriter(c *gin.Context, status int, message string) {
 	case http.StatusForbidden:
 		errorType = "permission_error"
 	}
-	requestcorrelation.JSON(c, status, gin.H{
+	c.JSON(status, gin.H{
 		"type":  "error",
 		"error": gin.H{"type": errorType, "message": message},
 	})
@@ -119,7 +118,7 @@ func AnthropicErrorWriter(c *gin.Context, status int, message string) {
 
 // GoogleErrorWriter 按 Google API 规范输出错误
 func GoogleErrorWriter(c *gin.Context, status int, message string) {
-	requestcorrelation.JSON(c, status, gin.H{
+	c.JSON(status, gin.H{
 		"error": gin.H{
 			"code":    status,
 			"message": message,
@@ -130,7 +129,7 @@ func GoogleErrorWriter(c *gin.Context, status int, message string) {
 
 // OpenAIErrorWriter 按 OpenAI API 规范输出模型级错误（model_not_found）。
 func OpenAIErrorWriter(c *gin.Context, status int, message string) {
-	requestcorrelation.JSON(c, status, gin.H{
+	c.JSON(status, gin.H{
 		"error": gin.H{
 			"message": message,
 			"type":    "invalid_request_error",

@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -33,7 +32,7 @@ func AdminComplianceGuard(settingService *service.SettingService) gin.HandlerFun
 			return
 		}
 
-		requestcorrelation.JSON(c, http.StatusLocked, gin.H{
+		c.JSON(http.StatusLocked, gin.H{
 			"code":    "ADMIN_COMPLIANCE_ACK_REQUIRED",
 			"message": "administrator compliance acknowledgement is required",
 			"metadata": gin.H{
