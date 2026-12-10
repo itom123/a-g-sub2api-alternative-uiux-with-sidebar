@@ -1,0 +1,151 @@
+name: Resilience harness
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'deploy/**'
+      - 'tools/resilience-harness/**'
+      - '.github/workflows/resilience-harness.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: resilience-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  refs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      main: ${{ steps.refs.outputs.main }}
+      candidate: ${{ steps.refs.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+      - id: refs
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          echo "main=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "candidate=$CANDIDATE_SHA" >> "$GITHUB_OUTPUT"
+
+  exercise:
+    needs: refs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: [main, candidate]
+        region: [sg, jp]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          # The app's database/user/password are generated randomly at runtime.
+          # This disposable service is reachable only within this runner's job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - name: Candidate harness (identical in both source lanes)
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.refs.outputs.candidate }}
+          path: harness
+          persist-credentials: false
+      - name: Frozen app source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ matrix.lane == 'main' && needs.refs.outputs.main || needs.refs.outputs.candidate }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: source/backend/go.mod
+          check-latest: false
+          cache-dependency-path: source/backend/go.sum
+      - name: Runner prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq iproute2 openssl curl postgresql-client zstd
+          python3 -m unittest discover -s harness/tools/resilience-harness -p 'test_*.py' -v
+      - name: Install checksum-pinned Caddy 2.11.7
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/caddy"
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 3 \
+            https://github.com/caddyserver/caddy/releases/download/v2.11.7/caddy_2.11.7_linux_amd64.tar.gz \
+            -o "$RUNNER_TEMP/caddy.tar.gz"
+          echo "727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b  $RUNNER_TEMP/caddy.tar.gz" | sha256sum -c -
+          echo "a7a433a1b133efc3c8d10eb0b99d52a24b5ef5c322dc77f5282182b1c0402139ab83f3a99f0c52409df77d20123fb0b523edad8a66d8f5e49136197bf61ef0e7  $RUNNER_TEMP/caddy.tar.gz" | sha512sum -c -
+          tar -xzf "$RUNNER_TEMP/caddy.tar.gz" -C "$RUNNER_TEMP/caddy" caddy
+      - name: Build the real gateway
+        working-directory: source/backend
+        env:
+          APP_SHA: ${{ matrix.lane == 'main' && needs.refs.outputs.main || needs.refs.outputs.candidate }}
+        run: |
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.Commit=$APP_SHA" -o "$RUNNER_TEMP/sub2api" ./cmd/server
+      - name: Exercise isolated synthetic request path
+        env:
+          APP_SHA: ${{ matrix.lane == 'main' && needs.refs.outputs.main || needs.refs.outputs.candidate }}
+          LANE: ${{ matrix.lane }}
+          REGION: ${{ matrix.region }}
+        shell: bash
+        run: |
+          mkdir -p verdicts
+          sudo env GITHUB_ACTIONS=true RUNNER_ENVIRONMENT=github-hosted \
+            python3 harness/tools/resilience-harness/harness.py \
+            --app "$RUNNER_TEMP/sub2api" --source "$GITHUB_WORKSPACE/source" \
+            --source-sha "$APP_SHA" --lane "$LANE" --region "$REGION" \
+            --caddy "$RUNNER_TEMP/caddy/caddy" --output "$GITHUB_WORKSPACE/verdicts/$REGION-$LANE.json"
+      - name: Save synthetic verdicts only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: resilience-${{ matrix.region }}-${{ matrix.lane }}
+          path: verdicts/*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  compare:
+    if: ${{ !cancelled() }}
+    needs: [refs, exercise]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.refs.outputs.candidate }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: resilience-*
+          path: reports
+      - name: Reconcile main and candidate evidence
+        run: python3 tools/resilience-harness/compare.py reports comparison.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: resilience-comparison
+          path: comparison.json
+          if-no-files-found: error
+          retention-days: 7

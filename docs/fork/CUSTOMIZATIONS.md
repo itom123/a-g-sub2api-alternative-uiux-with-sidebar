@@ -911,6 +911,30 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   `utils/__tests__/iconOnlyButtons.spec.ts`, `components/admin/dashboard/__tests__/{userTrend,quickActions}.spec.ts`,
   `views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts` (health bar, gauges, ladders, system rows).
 
+## 26. Synthetic connection-resilience release gate
+
+**What it does.** `.github/workflows/resilience-harness.yml` runs the real gateway
+against a synthetic Anthropic/OpenAI provider, disposable Postgres/Redis and two
+checksum-pinned Caddy 2.11.7 hops, with independently impaired network namespaces.
+The same harness compares frozen current-main and PR app commits. It checks
+upload framing, header boundaries, idle stalls, pre-admission closes and partial
+TLS records against provider execution, real app usage and synthetic billing.
+
+**Fork-owned files:** `tools/resilience-harness/` and the workflow. No production
+hook or runtime default is changed. Destructive tests stay on ephemeral
+GitHub-hosted Linux runners; Shanghai runs only separately approved light checks.
+Fixtures and credentials are generated at runtime. Only synthetic verdict JSON
+is uploaded, with seven-day retention. Health alone never satisfies the oracle.
+Known current defects are explicit expectations, never skipped safety assertions.
+No POST retry matcher is added. See the harness README for modeled and unmodeled
+transport behavior and the exact Phase 1 case subset.
+
+**Guard tests:** `tools/resilience-harness/test_harness.py` exercises native JSON
+and SSE protocols, truncated receives/streams, execution/billing negative controls,
+HTTP/2 downgrade detection, ciphertext evidence, receiver reuse and config drift.
+The full Linux topology is checked by its dedicated workflow; merges still require
+lead review and separate owner approval.
+
 ## Production is built from `main` only
 
 Deployment storage retention is fork-owned in `deploy/production/retention.py`.
