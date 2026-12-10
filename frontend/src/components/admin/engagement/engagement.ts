@@ -47,6 +47,25 @@ export function conditionTone(condition: EngagementCondition): 'good' | 'warn' |
   }
 }
 
+export function conditionSignal(condition: EngagementCondition): 'go' | 'caution' | 'stop' {
+  const tone = conditionTone(condition)
+  return tone === 'good' ? 'go' : tone === 'warn' ? 'caution' : 'stop'
+}
+
+/** Mutually exclusive states; counts and shares always use the full analysed population. */
+export function conditionBreakdown(customers: EngagementCustomer[]) {
+  const conditions: EngagementCondition[] = ['thriving', 'recovering', 'cooling', 'lapsing', 'lapsed', 'dormant']
+  return conditions.map((condition) => {
+    const count = customers.filter((customer) => customer.condition === condition).length
+    return { condition, count, share: customers.length ? count / customers.length : 0 }
+  })
+}
+
+/** Sum first-top-up CDFs: expected distinct customers, never a count of repeat payments or a revenue forecast. */
+export function cumulativeTopups(customers: EngagementCustomer[], horizon: 7 | 30): number[] {
+  return Array.from({ length: horizon }, (_, day) => customers.reduce((total, customer) => total + (customer.forecast.topup_cdf[day] ?? 0), 0))
+}
+
 /** A driver as a sentence: what the input is, and whether it raises (up) or lowers (down) the chance. */
 export function driverText(t: Translate, driver: EngagementDriver): string {
   const direction = driver.effect > 0 ? 'up' : 'down'
