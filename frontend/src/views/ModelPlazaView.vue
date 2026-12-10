@@ -15,7 +15,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
-import { useLiveModelStatus } from '@/composables/useLiveModelStatus'
+import { useLivePricingCatalog } from '@/composables/useLivePricingCatalog'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PlazaNavBar from '@/components/modelPlaza/PlazaNavBar.vue'
@@ -30,7 +30,6 @@ const authStore = useAuthStore()
 // embedded=1 但未登录(如转发的链接)自动降级为独立形态。
 const isEmbedded = computed(() => route.query.embedded === '1' && authStore.isAuthenticated)
 
-const live = useLiveModelStatus()
-live.filter = { range: '24h', platforms: [], groupIds: [], models: [] }
+const live = useLivePricingCatalog()
 onMounted(() => { void appStore.fetchPublicSettings() })
 </script>

@@ -8,17 +8,19 @@ import {
 } from '@/constants/platformCatalog'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
 
-const { listChannels, getGroups, syncPricingModels, showSuccess, showError } = vi.hoisted(() => ({
+const { listChannels, getGroups, syncPricingModels, createChannel, updateChannel, showSuccess, showError } = vi.hoisted(() => ({
   listChannels: vi.fn(),
   getGroups: vi.fn(),
   syncPricingModels: vi.fn(),
+  createChannel: vi.fn(),
+  updateChannel: vi.fn(),
   showSuccess: vi.fn(),
   showError: vi.fn()
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
-    channels: { list: listChannels, syncPricingModels },
+    channels: { list: listChannels, syncPricingModels, create: createChannel, update: updateChannel },
     groups: { getAll: getGroups },
     settings: { getWebSearchEmulationConfig: vi.fn().mockResolvedValue({ enabled: false }) }
   }
@@ -55,7 +57,8 @@ function mountView() {
         Select: true,
         Icon: true,
         PlatformIcon: true,
-        Toggle: true
+        Toggle: true,
+        StandardPricingCatalog: true
       }
     }
   })
@@ -92,6 +95,22 @@ describe('ChannelsView pricing model sync', () => {
 
   afterEach(() => {
     resetPlatformCatalog()
+  })
+
+  it('opens the standard catalog by default and switches views without saving channel prices', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    expect(wrapper.get('[data-testid="catalog-mode-standard"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(true)
+    await wrapper.get('[data-testid="catalog-mode-custom"]').trigger('click')
+    expect(wrapper.get('[data-testid="catalog-mode-custom"]').attributes('aria-pressed')).toBe('true')
+    expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(false)
+    await wrapper.get('[data-testid="catalog-mode-standard"]').trigger('click')
+    expect(wrapper.findComponent({ name: 'StandardPricingCatalog' }).exists()).toBe(true)
+    expect(createChannel).not.toHaveBeenCalled()
+    expect(updateChannel).not.toHaveBeenCalled()
+    expect(syncPricingModels).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 
   it.each([

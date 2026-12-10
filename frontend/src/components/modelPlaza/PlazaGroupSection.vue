@@ -1,13 +1,12 @@
 <template>
   <section
-    class="overflow-hidden rounded-2xl border bg-white shadow-card dark:bg-dark-800/50"
-    :class="[platformBorderStrongClass(group.platform)]"
+    class="pricing-group"
   >
     <!-- 分组头部:名称/平台/倍率徽章/专属/订阅徽章 + 描述 -->
-    <header class="border-b border-gray-100 px-5 py-3 dark:border-dark-700/60">
+    <header class="pricing-group-header">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-semibold">{{ groupDisplayName(group.name, group.platform) }}</h2>
-        <RouterLink :to="{ path: '/monitor', query: { group: String(group.id), platform: group.platform } }" class="text-sm underline underline-offset-4">查看状态</RouterLink>
+        <span class="pricing-group-model-count">{{ group.models.length }} 个模型</span>
       </div>
       <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
         <span>{{ hasPersonalRate ? '个人倍率' : '分组倍率' }} ×{{ group.user_rate_multiplier ?? group.rate_multiplier }}</span>
@@ -79,7 +78,6 @@ import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import PlazaModelPricingTable from './PlazaModelPricingTable.vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
-import { platformBorderStrongClass } from '@/utils/platformColors'
 import { hasPeakRate, formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
 import { useAppStore } from '@/stores/app'
 import { formatCny } from '@/utils/currency'
@@ -130,3 +128,12 @@ const longContextNote = computed(() => {
   return hasOfficialLadder ? t('modelPlaza.detail.longContextDisabledNote') : ''
 })
 </script>
+
+<style scoped>
+.pricing-group { overflow: hidden; border: 1px solid var(--ag-rule); scroll-margin-top: 24px; }
+.pricing-group-header { padding: 19px 24px; border-bottom: 1px solid var(--ag-rule); }
+.pricing-group-header p { overflow-wrap: anywhere; }
+.pricing-group-header h2 { font-size: 24px; line-height: 31px; letter-spacing: -.02em; }
+.pricing-group-model-count { font-size: 12px; opacity: .72; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .pricing-group-header { padding: 15px 19px; } .pricing-group-header h2 { font-size: 19px; line-height: 24px; } }
+</style>
