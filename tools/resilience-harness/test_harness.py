@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -388,12 +389,15 @@ class RelayTests(unittest.TestCase):
 
 class ComparisonTests(unittest.TestCase):
     def test_missing_lane_or_config_drift_never_passes(self):
-        with tempfile.TemporaryDirectory() as directory:
+        # Contract validation is exercised against real-shaped observations in
+        # CorrelationTests; this unit isolates lane/config reconciliation.
+        with tempfile.TemporaryDirectory() as directory, patch("compare.case_acceptable", return_value=True):
             with self.assertRaises(ValueError):
                 compare(directory)
-            case = {"case": "H01-fixture", "verdict": "pass", "observed": {"status": 200},
-                    "oracle_delta": {"executions": 1}, "known_defect": None}
-            report = {"verdict": "pass", "source_sha": "a" * 40, "config_hashes": {"edge": {"semantic_sha256": "same"}}, "cases": [case]}
+            case = {"case": "H14-edge-generated-error", "verdict": "pass", "observed": {"status": 502},
+                    "checks": {"fixture": True}, "oracle_delta": {"executions": 0}, "known_defect": None}
+            report = {"verdict": "pass", "acceptance_profile": "p3", "expected_case_count": 1,
+                      "source_sha": "a" * 40, "config_hashes": {"edge": {"semantic_sha256": "same"}}, "cases": [case]}
             for region in ("sg", "jp"):
                 for lane in ("main", "candidate"):
                     Path(directory, f"{region}-{lane}.json").write_text(json.dumps(report))

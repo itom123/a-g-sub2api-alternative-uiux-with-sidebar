@@ -23,6 +23,7 @@ from pathlib import Path
 from fixtures import MODELS, provider
 from topology import CADDY_SHA256, CADDY_VERSION, configs, relay, relay_cancel_file, relay_pause_records
 from observations import error_events, edge_access_events, OriginCompletions
+from acceptance import P3_CASE, classify, case_acceptable, summarize_delivery
 
 HERE = Path(__file__).resolve().parent
 
@@ -138,6 +139,7 @@ class Harness:
         self.normal_caddy_processes = []
         self.origin_completions = OriginCompletions()
         self.origin_log_readers = []
+        self.edge_error_characterization = None
 
     def private_json(self, name, value):
         path = self.work / name
@@ -363,6 +365,9 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         delta = {k: after[k] - before[k] for k in ("executions", "usage_events", "completed", "cancelled", "usage_rows", "input_tokens", "output_tokens")}
         delta["billed_usd"] = round(before["balance"] - after["balance"], 10)
         checks = verdict(expected, observed, delta, http2=options.get("http2", False), ciphertext=options.get("ciphertext", False))
+        if case_id == "H14-edge-generated-error" and self.edge_error_characterization is not None:
+            observed["early_response_characterization"] = self.edge_error_characterization
+            checks.update({"diagnostic_" + key: value for key, value in self.edge_error_characterization["checks"].items()})
         if options.get("correlation_probe"):
             implemented = self.args.lane == "candidate" or (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists()
             checks.update(correlation_checks(observed, options["correlation_edge"], implemented,
@@ -431,6 +436,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         row = {"case": case_id, "hop": hop, "expected_current": expected,
                "known_defect": known_defect, "observed": observed, "oracle_delta": delta,
                "checks": checks, "verdict": "pass" if all(checks.values()) else "fail"}
+        classify(row, self.args.acceptance_profile)
         self.results.append(row)
         print(json.dumps(row), flush=True)
 
@@ -470,6 +476,11 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                       protocol="messages", stream=stream, correlation_probe=True, correlation_edge="minted",
                       edge_id_values=[fixture_id], baseline_case="H01-messages-" + ("sse" if stream else "json"),
                       audit_forbidden_ids=[fixture_id, untrusted_id] if stream else None)
+        self.case("H14-edge-generated-error-empty", "reject", hop="edge-id", size=0, empty_body=True,
+                  protocol="messages", path="/_fixture/edge-error", correlation_probe=True,
+                  correlation_edge="minted", edge_id_values=[fixture_id, fixture_id], edge_generated_error=True)
+        from edge_error_case import characterize
+        self.edge_error_characterization = characterize(self)
         self.case("H14-edge-generated-error", "reject", hop="edge-id", size=4096,
                   protocol="messages", path="/_fixture/edge-error", correlation_probe=True,
                   correlation_edge="minted", edge_id_values=[fixture_id, fixture_id], edge_generated_error=True)
@@ -554,6 +565,7 @@ def main():
     parser.add_argument("--region", choices=("sg", "jp"), required=True)
     parser.add_argument("--caddy", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument("--acceptance-profile", choices=("origin", "p3"), default="p3")
     parser.add_argument("--postgres-port", type=int, default=5432)
     parser.add_argument("--redis-port", type=int, default=6379)
     args = parser.parse_args()
@@ -561,6 +573,7 @@ def main():
         parser.error("network impairment is restricted to an ephemeral GitHub-hosted Linux runner")
     harness = Harness(args)
     report = {"schema": 1, "lane": args.lane, "source_sha": args.source_sha, "region": args.region,
+              "acceptance_profile": args.acceptance_profile, "expected_case_count": 88,
               "caddy_version": CADDY_VERSION, "caddy_archive_sha256": CADDY_SHA256,
               "app_binary_sha256": hashlib.sha256(Path(args.app).read_bytes()).hexdigest(),
               "harness_sha256": hashlib.sha256(b"".join(path.name.encode() + path.read_bytes() for path in sorted(HERE.glob("*.py")))).hexdigest(),
@@ -585,7 +598,10 @@ def main():
         report["fatal_stage"] = str(exc) if isinstance(exc, StageError) else type(exc).__name__
     finally:
         harness.cleanup()
-        report["verdict"] = "pass" if not report["fatal_stage"] and report["cases"] and all(c["verdict"] == "pass" for c in report["cases"]) else "fail"
+        report["p3_delivery"] = summarize_delivery(report["cases"], args.acceptance_profile, args.lane, args.region)
+        complete = len(report["cases"]) == report["expected_case_count"] and any(c["case"] == P3_CASE for c in report["cases"])
+        report["verdict"] = "pass" if not report["fatal_stage"] and complete and all(case_acceptable(c, args.acceptance_profile) for c in report["cases"]) else "fail"
+        report["known_defect_count"] = sum(c["verdict"] == "known_defect" for c in report["cases"])
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)
         Path(args.output).write_text(json.dumps(report, indent=2) + "\n")
     return 0 if report["verdict"] == "pass" else 1

@@ -81,6 +81,18 @@ def valid_response(payload, protocol, stream):
         return False
 
 
+class _BIOReaderView(io.RawIOBase):
+    """A file view can finish without closing the diagnostic socket itself."""
+    def __init__(self, connection):
+        self.connection = connection
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        return self.connection.readinto(buffer)
+
+
 class BIOConnection(io.RawIOBase):
     def __init__(self, sock, context, hostname):
         self.sock = sock
@@ -162,6 +174,8 @@ class BIOConnection(io.RawIOBase):
         return True
 
     def makefile(self, *_):
+        if getattr(self, "keep_socket_after_reader_close", False):
+            return io.BufferedReader(_BIOReaderView(self))
         return io.BufferedReader(self)
 
     def close(self):
@@ -191,6 +205,8 @@ def raw_request(spec):
         value = json.loads(payload)
         value.pop("model")
         payload = json.dumps(value, separators=(",", ":")).encode()
+    if spec.get("empty_body"):
+        payload = b""
     encoding = spec.get("encoding")
     if encoding == "gzip":
         payload = gzip.compress(payload, mtime=0)
@@ -201,13 +217,15 @@ def raw_request(spec):
     result["client_local_port"] = sock.getsockname()[1]
     sock.settimeout(spec.get("socket_timeout_s", 190))
     conn = sock
+    phase = "tls-handshake" if spec.get("tls", True) else "request-headers-send"
     try:
         if spec.get("tls", True):
             ctx = ssl.create_default_context(cafile=spec["ca"])
             ctx.set_alpn_protocols(["http/1.1"])
             conn = BIOConnection(sock, ctx, spec.get("server_name", "edge.test"))
         headers = {"Host": spec.get("server_name", "edge.test"), "Content-Type": "application/json",
-                   "Authorization": "Bearer " + spec["key"], "Anthropic-Version": "2023-06-01", "Connection": "close"}
+                   "Authorization": "Bearer " + spec["key"], "Anthropic-Version": "2023-06-01",
+                   "Connection": "keep-alive" if spec.get("keep_alive") else "close"}
         if spec.get("header_size"):
             for index, size in enumerate(padding_fields(spec["header_size"])):
                 headers[f"X-Fixture-Pad-{index}"] = "a" * size
@@ -225,7 +243,9 @@ def raw_request(spec):
             correlation_headers += b"X-Forwarded-For: 127.0.0.1\r\nX-Real-IP: 127.0.0.1\r\n"
         wire_header = f"POST {path} HTTP/1.1\r\n".encode() + b"".join(f"{k}: {v}\r\n".encode() for k, v in headers.items()) + correlation_headers + b"\r\n"
         result["request_header_bytes"] = len(wire_header)
+        phase = "request-headers-send"
         conn.sendall(wire_header)
+        phase = "request-body-send"
         if spec.get("ciphertext"):
             if not isinstance(conn, BIOConnection):
                 raise ValueError("ciphertext case requires TLS")
@@ -280,14 +300,21 @@ def raw_request(spec):
                 if "close_at" in spec:
                     result["client_closed"] = True
                     return result
+        phase = "response-headers-read"
+        if spec.get("early_error_probe") and isinstance(conn, BIOConnection):
+            conn.keep_socket_after_reader_close = True
         response = http.client.HTTPResponse(conn)
         response.begin()
         result["status"] = response.status
         result["response_headers_received"] = True
+        if spec.get("early_error_probe"):
+            result["response_connection"] = response.getheader("Connection")
+            result["response_will_close"] = response.will_close
         if spec.get("correlation_probe"):
             result["correlation_headers"] = {"request_id": response.getheader("X-Request-ID"), "client_request_id": response.getheader("X-Client-Request-ID"), "ag_edge_id": response.getheader("X-AG-Edge-Id")}
         result["status_line"] = f"HTTP/{response.version // 10}.{response.version % 10} {response.status} {response.reason}"
         result["ttfb_s"] = round(time.monotonic() - started, 3)
+        phase = "response-body-read"
         if spec.get("stream") and spec.get("progress_file"):
             chunks, count = [], 0
             reported = False
@@ -309,6 +336,19 @@ def raw_request(spec):
         else:
             received = response.read(2 * 1024 * 1024)
         result["response_bytes"] = len(received)
+        if spec.get("early_error_probe"):
+            result["response_body_complete"] = True
+            result["body_complete_s"] = round(time.monotonic() - started, 6)
+            if spec.get("keep_alive"):
+                # An idle read observes the server's own connection decision;
+                # it does not ask the client to close or send a second request.
+                sock.settimeout(1)
+                try:
+                    result["post_response_peer_closed"] = not bool(conn.read(1))
+                except socket.timeout:
+                    result["post_response_peer_closed"] = False
+                except OSError as exc:
+                    result["post_response_error"] = type(exc).__name__
         result["response_sha256"] = hashlib.sha256(received).hexdigest()
         result["body_class"] = body_class(received, response.status, spec.get("stream", False))
         if spec.get("correlation_probe"):
@@ -337,6 +377,7 @@ def raw_request(spec):
     except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
         # Exception text can contain response data: publish only the class.
         result["transport_error"] = type(exc).__name__
+        result["transport_error_phase"] = phase
     finally:
         conn.close()
         result["elapsed_s"] = round(time.monotonic() - started, 3)

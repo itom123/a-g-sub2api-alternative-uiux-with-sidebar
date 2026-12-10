@@ -460,7 +460,7 @@ const adminNavItems = computed((): NavItem[] => {
     { path: '/admin/redeem', label: t('nav.codesHub'), icon: TicketIcon, activePaths: ['/admin/redeem', '/admin/promo-codes'], hideInSimpleMode: true, section: 'revenue' },
     { path: '/admin/affiliates/invites', label: t('nav.affiliateManagement'), icon: ReferralIcon, activePaths: ['/admin/affiliates'], hideInSimpleMode: true, featureFlag: flagAffiliate, section: 'revenue' },
     { path: '/admin/users', label: t('nav.users'), icon: UsersIcon, hideInSimpleMode: true, section: 'customers' },
-    // 积极度与充值预测: the Usage Town's engagement mathematics, turned into forecasts (owner, 10 December 2026).
+    // 积极度: customer engagement analytics and forecasts.
     { path: '/admin/engagement', label: t('engagement.navTitle'), icon: ForecastIcon, section: 'customers' },
     { path: '/admin/announcements', label: t('nav.announcements'), icon: BellIcon, section: 'customers' },
     { path: '/admin/risk-control', label: t('nav.contentSafety'), icon: SafetyIcon, activePaths: ['/admin/risk-control', '/admin/prompt-audit'], featureFlag: flagRiskControl, section: 'system' },

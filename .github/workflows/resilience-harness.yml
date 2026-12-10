@@ -8,6 +8,13 @@ on:
       - 'tools/resilience-harness/**'
       - '.github/workflows/resilience-harness.yml'
   workflow_dispatch:
+    inputs:
+      acceptance_profile:
+        description: 'origin keeps visible P3-DELIVERY known defects; p3 requires strict delivery'
+        type: choice
+        options: [p3, origin]
+        default: p3
+        required: true
 
 permissions:
   contents: read
@@ -86,7 +93,7 @@ jobs:
       - name: Runner prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq iproute2 openssl curl postgresql-client zstd
+          sudo apt-get install -y -qq iproute2 openssl curl postgresql-client zstd tcpdump
           python3 -m pip install --disable-pip-version-check --require-hashes \
             --target "$RUNNER_TEMP/resilience-python" -r harness/tools/resilience-harness/requirements.txt
           PYTHONPATH="$RUNNER_TEMP/resilience-python" python3 -m unittest discover -s harness/tools/resilience-harness -p 'test_*.py' -v
@@ -119,6 +126,7 @@ jobs:
           APP_SHA: ${{ matrix.lane == 'main' && needs.refs.outputs.main || needs.refs.outputs.candidate }}
           LANE: ${{ matrix.lane }}
           REGION: ${{ matrix.region }}
+          ACCEPTANCE_PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.acceptance_profile || 'origin' }}
         shell: bash
         run: |
           mkdir -p verdicts
@@ -127,8 +135,14 @@ jobs:
             python3 harness/tools/resilience-harness/harness.py \
             --app "$RUNNER_TEMP/sub2api" --source "$GITHUB_WORKSPACE/source" \
             --restart-app "$RUNNER_TEMP/sub2api-restart-fixture" --restart-receipt "$RUNNER_TEMP/restart-build.json" \
-            --source-sha "$APP_SHA" --lane "$LANE" --region "$REGION" \
+            --source-sha "$APP_SHA" --lane "$LANE" --region "$REGION" --acceptance-profile "$ACCEPTANCE_PROFILE" \
             --caddy "$RUNNER_TEMP/caddy/caddy" --output "$GITHUB_WORKSPACE/verdicts/$REGION-$LANE.json"
+      - name: Show contract and unresolved P3 delivery counts
+        if: always()
+        env:
+          REGION: ${{ matrix.region }}
+          LANE: ${{ matrix.lane }}
+        run: python3 harness/tools/resilience-harness/compare.py --summary "verdicts/$REGION-$LANE.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Save synthetic verdicts only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -154,6 +168,9 @@ jobs:
           path: reports
       - name: Reconcile main and candidate evidence
         run: python3 tools/resilience-harness/compare.py reports comparison.json
+      - name: Show comparison and known-defect counts
+        if: always()
+        run: python3 tools/resilience-harness/compare.py --summary comparison.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

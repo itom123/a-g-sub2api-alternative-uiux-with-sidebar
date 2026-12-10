@@ -192,7 +192,7 @@ passes. An expected-current label never disables execution/billing assertions.
 Later PRs must revise a specific expectation with lead review. Exact-60-second
 race results may differ between lanes; both must still reconcile with the oracle.
 
-H14 adds ten error cases and two success cases (87 total). A separate named edge listener
+H14 adds eleven error cases and two success cases (88 total). A separate named edge listener
 overwrites forged/multiple IDs with Caddy's per-request UUID, leaving the baseline
 edge listener unchanged. Native chat, Responses, Messages and Gemini errors are
 triggered after real authentication, before provider execution. The Messages and
@@ -230,6 +230,56 @@ production log field is added. Successful requests have no ops error row; native
 errors additionally join the existing correlation event to the real ops error row.
 The named edge access logger deletes the entire request and response-header
 objects before writing its temporary log. Only its UUID and status enter verdicts.
+The original 4 KiB edge-error POST remains a strict delivery gate. Main/JP in
+run 48601033703 logged a 502 but the client saw a reset without headers; that is
+a real delivery finding, not an acceptable header-only result. A separate empty
+POST is an additional control. Before the original case, hosted-only diagnostics
+make 60 independent POST attempts: 0/4 KiB/64 KiB/512 KiB, five each, with the
+original HTTP/1.1 Connection: close, a keep-alive control, and HTTP/2. Every outcome is retained.
+Lost 502 bodies or IDs fail the gate; no best-of retry or exception is allowed.
+Namespace-only tcpdump prints decoded TCP headers without -A/-X/-w. A bounded
+reader retains only documentation-endpoint direction, ports, flags, sequence/ACK
+numbers, lengths and times. No packet file, ciphertext, header value or payload
+is exported. Capture completeness, kernel drops, runtime Caddy Go version,
+client error phase and zero execution/usage/charge checks remain explicit.
+Packet association runs only after capture termination and reader drain, with
+decoded-line/packet totals, zero unparsed lines and a SYN for every flow required.
+Immediate capture mode reduces buffering; it does not replace the final drain.
+HTTP/1.1 probes record response Connection, will-close and a bounded idle read
+after body completion to observe the server's own close decision. Only those
+diagnostic reader views leave their socket open for that observation; the
+original strict POST request/read path is unchanged. HTTP/2 sends body DATA while
+flow-control permits, then reads responses/window updates and stops uploading on
+response END_STREAM. Actual sent bytes and request completion are reported, so a
+delivered h2 error never implies the declared body was fully uploaded. A reset
+before response END_STREAM fails delivery; a later stream reset is kept separate.
+Attribution and any edge remedy require review; this diagnostic change does not
+alter the Caddy configuration or establish a reset's cause on its own.
+
+### Acceptance profiles and P3-DELIVERY
+
+CLI and manual-dispatch runs default to `--acceptance-profile p3`: every strict
+delivery assertion must pass. Pull requests explicitly use `origin`, as approved
+for T2. Only the unchanged `H14-edge-generated-error` close-mode POST may receive
+the disposition `known_defect`, owned by **P3-DELIVERY**. All raw checks and sample
+counts remain intact, including false delivery checks. A delivered original POST
+also receives a review flag; one observed pass cannot silently clear the defect.
+
+The allowance requires complete capture evidence, all 60 distinct trials, zero
+execution/usage/charge, a Caddy-owned edge listener, and actual single-ID delivery
+on every bodyless, keep-alive and HTTP/2 control. Lost nonempty close-mode trials
+must have the attributed edge-reset signature. Unknown failures, malformed
+capture lines, missing cases, forged/multiple response IDs, or failing origin
+contracts stay hard failures. Blank tcpdump termination lines are counted
+separately; every captured packet must still decode and every flow needs a SYN.
+
+Lane and comparison JSON preserve `P3-DELIVERY` with counts. GitHub step summaries
+show the contract result separately from **KNOWN-DEFECT**, strict delivery status,
+and any original-pass review flag. Comparison revalidates the allowance and
+rejects mixed profiles. The strict `p3` profile never accepts a known-defect
+disposition. P3 may ship only after its reviewed candidate passes that profile;
+origin-profile green is not P3 clearance. T2 still requires full CI and all three
+public-entry P2 receipts before activation.
 
 The fake provider implements controllable rejection status, pre-response delay,
 per-event delay and mid-SSE disconnect via a namespace-loopback control endpoint.
