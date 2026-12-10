@@ -1014,3 +1014,22 @@ release constraints are documented in `deploy/production/README.md`.
 - Guard tests: `tools/upload-sink/sink_test.go` and `config_test.go`; CI in
   `.github/workflows/upload-sink.yml` runs race tests, vet and cross-builds.
   `tools/fork-guard.sh` preserves the source, privacy boundary and CI hook.
+
+## 29. Customer model availability and provider quote controls
+
+- The phone-first user model-status surface has collapsed nonsticky filters and
+  observed model/group availability. Insufficient or stale data does not become
+  a live outage or a healthy model; TTFT/cache alone does not define availability.
+- Provider quote disclosure persists separately from billing under
+  provider_pricing_visibility_v1. Both customer quote DTOs enforce redaction;
+  models and permissions remain. The admin-only setting does not create/delete
+  price rows or change routing, billing or reference rates.
+- Explicit reference preview/apply-to-draft and channel save update known base
+  prices, preserving zero/missing, units, advanced tiers and schedules. Fixed
+  overrides do not automatically follow future reference updates.
+- Logged-in plaza uses the console, provider browsing handles mixed-provider
+  models, and mobile price rows are labelled cards. Pricing stays independent
+  from monitor polling and preserves the bindable-group intersection.
+- See MODEL-AVAILABILITY-PRICING-CONTROLS.md. Guard files: pricing_visibility
+  service/handler/tests, model-availability and pricing-controls frontend tests,
+  and e2e/model-availability-pricing.spec.ts. All existing guards are retained.

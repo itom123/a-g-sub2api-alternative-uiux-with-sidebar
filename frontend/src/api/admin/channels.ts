@@ -175,6 +175,7 @@ export async function remove(id: number): Promise<void> {
 }
 
 export interface ModelDefaultPricing {
+  source_updated_at?: string | null
   found: boolean
   billing_mode?: 'token' | 'image'
   input_price?: number | null    // per-token price
@@ -220,6 +221,7 @@ export interface StandardPricingCatalogItem {
 }
 
 export interface StandardPricingCatalog {
+  source_updated_at?: string | null
   items: StandardPricingCatalogItem[]
   total: number
   page: number

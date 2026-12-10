@@ -3,8 +3,9 @@
     <div class="ag-page models-groups-workspace" data-testid="models-groups-page">
       <header class="models-groups-heading">
         <div><h1>{{ t('availableChannels.title') }}</h1><p>{{ auth.isAdmin ? '查看已配置的渠道、分组与模型，管理团队的接入方式。' : '找到自己的分组，复制模型 ID，再按对应密钥配置接入。' }}</p></div>
-        <div class="models-groups-actions"><RouterLink to="/model-plaza" class="btn btn-primary">查看实付价格</RouterLink><button class="btn btn-secondary" :disabled="isRefreshing" @click="refresh">{{ isRefreshing ? '更新中…' : '刷新目录' }}</button></div>
+        <div class="models-groups-actions"><RouterLink to="/model-plaza" class="btn btn-primary">查看实付价格</RouterLink><RouterLink v-if="auth.isAdmin" to="/admin/channels/pricing" class="btn btn-secondary">维护渠道报价</RouterLink><button class="btn btn-secondary" :disabled="isRefreshing" @click="refresh">{{ isRefreshing ? '更新中…' : '刷新目录' }}</button></div>
       </header>
+      <PricingVisibilityPanel v-if="auth.isAdmin" @changed="live.refresh(true)" />
       <div class="models-groups-summary">
         <div><strong>分组决定适用价格</strong><p>使用对应分组的 API Key。个人倍率如有设置，将覆盖该组默认倍率。</p></div>
         <PricingCurrencyNote />
@@ -45,6 +46,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/common/EmptyState.vue'
+import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import ConfiguredChannels from '@/components/channels/ConfiguredChannels.vue'
 import SupportedModelChip from '@/components/channels/SupportedModelChip.vue'
 import PricingCurrencyNote from '@/components/modelPlaza/PricingCurrencyNote.vue'

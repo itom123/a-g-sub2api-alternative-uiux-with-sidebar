@@ -102,7 +102,11 @@ func (h *ChannelHandler) GetPricingCatalog(c *gin.Context) {
 	for i := range pageItems {
 		pageItems[i].Pricing = h.referenceModelPricing(pageItems[i].Model)
 	}
-	response.Success(c, gin.H{"items": pageItems, "total": total, "page": page, "page_size": pageSize})
+	var sourceUpdatedAt any
+	if h.pricingService != nil {
+		sourceUpdatedAt = h.pricingService.GetStatus()["last_updated"]
+	}
+	response.Success(c, gin.H{"items": pageItems, "total": total, "page": page, "page_size": pageSize, "source_updated_at": sourceUpdatedAt})
 }
 
 func catalogPageParameter(c *gin.Context, name string, fallback, maximum int) (int, bool) {
