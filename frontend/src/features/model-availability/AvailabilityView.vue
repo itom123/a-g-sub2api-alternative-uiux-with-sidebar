@@ -1,14 +1,14 @@
 <template>
   <AppLayout>
-    <main class="availability-page" data-testid="model-availability">
-      <header class="availability-heading">
-        <div><h1>{{ copy.title }}</h1><p>{{ copy.subtitle }}</p></div>
+    <div class="availability-page" data-testid="model-availability">
+      <header class="page-header availability-heading">
+        <div><h1 class="page-title">{{ copy.title }}</h1><p class="page-description">{{ copy.subtitle }}</p></div>
         <button class="btn btn-secondary" type="button" :disabled="live.loading.value" @click="live.refresh()">{{ live.loading.value ? copy.updating : copy.refresh }}</button>
       </header>
       <p v-if="live.failed.value || expired" class="availability-alert" role="alert"><span aria-hidden="true">▲</span> {{ copy.staleNote }}</p>
       <nav class="availability-summary" :aria-label="copy.title">
         <button v-for="state in states" :key="state" type="button" :aria-pressed="selected === state" :class="{ selected: selected === state }" @click="selected = state">
-          <span>{{ state === 'all' ? copy.all : copy[state] }}</span><strong>{{ counts[state] }}</strong>
+          <span>{{ copy[summaryLabelKeys[state]] }}</span><strong>{{ counts[state] }}</strong>
         </button>
       </nav>
       <div class="availability-tools">
@@ -34,7 +34,7 @@
         </article>
       </section>
       <footer class="availability-footer"><details><summary>{{ copy.details }}</summary><p>{{ copy.basis }}</p></details><RouterLink to="/model-plaza">{{ copy.price }} →</RouterLink></footer>
-    </main>
+    </div>
   </AppLayout>
 </template>
 <script setup lang="ts">
@@ -53,6 +53,7 @@ const live = useAvailability()
 const search = ref('')
 const selected = ref<Availability | 'all'>('all')
 const states = ['all', 'available', 'issues', 'unknown'] as const
+const summaryLabelKeys = { all: 'all', available: 'availableShort', issues: 'issuesShort', unknown: 'unknownShort' } as const
 const through = computed(() => {
   const value = live.matrix.value?.coverage.data_through
   return value && Date.parse(value) > 0 ? value : ''
@@ -83,13 +84,13 @@ function formatTime(value: string) {
 .availability-page { display: grid; gap: 19px; padding-bottom: 31px; }
 .availability-heading { display: flex; align-items: start; justify-content: space-between; gap: 15px; }
 .availability-heading h1 { font-size: 24px; line-height: 31px; font-weight: 700; margin: 0; }
-.availability-heading p { font-size: 12px; line-height: 19px; margin-top: 7px; color: var(--ag-ink-2); }
+.availability-heading p { font-size: 12px; line-height: 19px; margin-top: 7px; opacity: .72; }
 .availability-heading button { flex-shrink: 0; }
 .availability-summary { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border: 1px solid var(--ag-rule); }
 .availability-summary button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; padding: 15px 19px; text-align: left; min-width: 0; }
-.availability-summary button + button { border-left: 1px solid var(--ag-rule-soft); }
+.availability-summary button + button { border-left: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent); }
 .availability-summary strong { font-size: 24px; line-height: 31px; font-variant-numeric: tabular-nums; }
-.availability-summary span { font-size: 12px; }
+.availability-summary span { font-size: 12px; line-height: 19px; min-width: 0; overflow-wrap: anywhere; }
 .availability-summary .selected { background: var(--ag-ink); color: var(--ag-paper); }
 .availability-tools { display: flex; gap: 12px; align-items: start; flex-wrap: wrap; }
 .availability-search { flex: 1 1 200px; min-width: 0; }
@@ -99,18 +100,19 @@ function formatTime(value: string) {
 .availability-filter-content { padding: 15px; border: 1px solid var(--ag-rule); border-top: 0; }
 .availability-filter-content label { display: grid; gap: 7px; font-size: 12px; }
 .availability-filter-content p, .availability-footer p { font-size: 12px; line-height: 19px; margin-top: 12px; }
-.availability-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 15px; font-size: 12px; line-height: 19px; color: var(--ag-ink-2); }
+.availability-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 15px; font-size: 12px; line-height: 19px; opacity: .72; }
 .availability-list { border: 1px solid var(--ag-rule); }
 .availability-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(130px,.38fr); gap: 15px; align-items: center; padding: 19px 24px; }
-.availability-row + .availability-row { border-top: 1px solid var(--ag-rule-soft); }
+.availability-row + .availability-row { border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent); }
 .availability-model { display: grid; gap: 7px; min-width: 0; }
 .availability-model code { overflow-wrap: anywhere; font-size: 15px; font-weight: 600; line-height: 24px; }
-.availability-model > span, .availability-result > span { font-size: 12px; line-height: 19px; color: var(--ag-ink-2); }
+.availability-model > span, .availability-result > span { font-size: 12px; line-height: 19px; opacity: .72; }
 .availability-result { display: grid; gap: 7px; text-align: right; }
 .availability-result strong { font-size: 15px; line-height: 24px; }
 .availability-mark { margin-right: 7px; }
-.availability-row[data-state=issues] .availability-result strong { color: var(--ag-crit-text, #b3001b); }
-.availability-row[data-state=stale] .availability-result strong { color: var(--ag-warn-text, #975904); }
+.availability-row[data-state=issues] .availability-result strong:not(#ag) { color: var(--ag-crit-ink) !important; }
+.availability-row[data-state=stale] .availability-result strong:not(#ag) { color: var(--ag-warn-ink) !important; }
+.availability-result strong .availability-mark:not(#ag) { color: inherit !important; }
 .availability-alert { border: 1px solid var(--ag-warn, #c97704); padding: 12px 15px; font-size: 12px; line-height: 19px; }
 .availability-empty { display: grid; gap: 12px; justify-items: start; padding: 31px 19px; border: 1px solid var(--ag-rule); font-size: 13px; line-height: 24px; }
 .availability-footer { display: flex; flex-wrap: wrap; gap: 15px; justify-content: space-between; padding-top: 5px; font-size: 12px; line-height: 19px; }
@@ -123,7 +125,7 @@ function formatTime(value: string) {
  .availability-heading h1 { font-size: 19px; line-height: 24px; }
  .availability-heading p { display: none; }
  .availability-heading button { font-size: 12px; padding-inline: 9px; }
- .availability-summary button { display: grid; gap: 5px; padding: 9px; }
+ .availability-summary button { display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 5px; padding: 9px; }
  .availability-summary strong { font-size: 19px; line-height: 24px; }
  .availability-filter { flex: 1 1 100%; }
  .availability-meta > span:last-child { display: none; }

@@ -72,7 +72,7 @@ defineExpose({ refresh, loading })
 .configured-channel-list > p, .configured-channel-list > :not(section) { grid-column: 1 / -1; }
 .configured-channel { min-width: 0; border: 1px solid var(--ag-rule); padding: 19px 24px; }
 .configured-channel h2 { font-size: 24px; line-height: 31px; }
-.configured-channel > p { font-size: 12px; line-height: 19px; color: var(--ag-ink-2); }
+.configured-channel > p { font-size: 12px; line-height: 19px; opacity: .72; }
 .configured-model-mappings { margin-top: 19px; }
 .configured-model-mappings summary { cursor: pointer; padding-bottom: 12px; font-size: 13px; font-weight: 600; }
 .configured-channel .ag-status { font-size: 12px; border: 1px solid var(--ag-rule); padding: 4px 7px; }

@@ -616,9 +616,9 @@ function trimZero(n: number): string {
 <style scoped>
 .plaza-pricing-table { font-variant-numeric: tabular-nums; --pz-title: var(--ag-ink); --pz-bg: var(--ag-paper); --pz-bg-hover: var(--ag-paper); }
 .pricing-hidden-models { list-style: none; margin: 0; padding: 0; }
-.pricing-hidden-models li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; padding: 15px 19px; border-bottom: 1px solid var(--ag-rule-soft); font-size: 12px; }
+.pricing-hidden-models li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; padding: 15px 19px; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent); font-size: 12px; }
 .pricing-hidden-models code { overflow-wrap: anywhere; }
-.pricing-hidden-models span { color: var(--ag-ink-2); }
+.pricing-hidden-models span { opacity: .72; }
 .pz-bg, .pz-cell { background-color: var(--pz-bg); }
 .pz-title, .pz-unit { color: var(--pz-title); border-color: var(--ag-rule); }
 
@@ -635,8 +635,8 @@ function trimZero(n: number): string {
  .plaza-pricing-table tbody { display: block; width: 100%; }
  .plaza-pricing-table tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 15px 12px; gap: 12px; }
  .plaza-pricing-table:not(#ag) td { border: 0; padding: 0; min-width: 0; overflow-wrap: anywhere; }
- .plaza-pricing-table td:first-child { grid-column: 1 / -1; padding-bottom: 12px !important; border-bottom: 1px solid var(--ag-rule-soft) !important; }
- .plaza-pricing-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 400; color: var(--ag-ink-2); margin-bottom: 5px; }
+ .plaza-pricing-table td:first-child { grid-column: 1 / -1; padding-bottom: 12px !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent) !important; }
+ .plaza-pricing-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 400; opacity: .72; margin-bottom: 5px; }
  .plaza-pricing-table td[colspan] { grid-column: 1 / -1; }
  .pricing-table-toolbar { padding: 12px; }
 }

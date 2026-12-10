@@ -45,11 +45,56 @@ async function fixtures(page:Page){
  return{writes,updates,monitorCalls,offline:()=>{offline=true}}
 }
 async function noOverflow(page:Page){expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true)}
+
+for (const theme of ['light', 'dark'] as const) for (const width of [320, 1440]) {
+ test(`AG shell comparison ${theme} ${width}`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 1000 })
+  await prepare(page, theme, true, 'user', 'zh')
+  await fixtures(page)
+  const proofs: Record<string, unknown> = {}
+  for (const [name, path] of [['usage', '/usage'], ['keys', '/keys'], ['availability', '/monitor']] as const) {
+   await page.goto(path)
+   await expect(page.locator('main.ag-workspace')).toBeVisible()
+   await page.evaluate(() => document.fonts.ready)
+   if (name === 'availability') await expect(page.locator('.availability-row')).toHaveCount(3)
+   const tokens = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement)
+    const body = getComputedStyle(document.body)
+    return { paper: root.getPropertyValue('--ag-paper').trim(), ink: root.getPropertyValue('--ag-ink').trim(), rule: root.getPropertyValue('--ag-rule').trim(), font: body.fontFamily, background: body.backgroundColor }
+   })
+   proofs[name] = tokens
+   if (name !== 'usage') expect(tokens).toEqual(proofs.usage)
+   await noOverflow(page)
+   await page.screenshot({ path: info.outputPath(`shell-${name}-${theme}-${width}.png`), animations: 'disabled' })
+  }
+  const shell = page.getByTestId('model-availability')
+  await expect(shell.locator('.page-header .page-title')).toBeVisible()
+  await expect(shell.locator('.page-header .btn-secondary')).toBeVisible()
+  const signal = await shell.evaluate(element => {
+   const label = element.querySelector<HTMLElement>('[data-state=issues] .availability-result strong')!
+   const root = getComputedStyle(document.documentElement)
+   const probe = document.createElement('span'); probe.style.setProperty('color',root.getPropertyValue('--ag-crit-ink'),'important'); document.body.append(probe)
+   const expected = getComputedStyle(probe).color; probe.remove()
+   const second = element.querySelectorAll('.availability-row')[1]
+   return { actual:getComputedStyle(label).color, expected, rule:getComputedStyle(second).borderTopWidth }
+  })
+  expect(signal.actual).toBe(signal.expected)
+  expect(signal.rule).toBe('1px')
+  expect(await shell.locator('.availability-filter').getAttribute('open')).toBeNull()
+  const first = await shell.locator('.availability-row').first().boundingBox()
+  expect(first!.y).toBeLessThan(520)
+  const { writeFile } = await import('node:fs/promises')
+  await writeFile(info.outputPath('AG-shell-comparison.json'), JSON.stringify(proofs, null, 2))
+ })
+}
 for(const theme of ['light','dark'] as const)for(const locale of ['zh','en'] as const)for(const width of [320,1440]){
  test(`availability ${theme} ${locale} ${width}`,async({page},info)=>{
   await page.setViewportSize({width,height:900});await prepare(page,theme,true,'user',locale);const mock=await fixtures(page)
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
   await page.goto('/monitor');const board=page.getByTestId('model-availability');await expect(board.locator('.availability-row')).toHaveCount(3)
+  await expect(board.locator('.availability-summary button').nth(1)).toContainText(locale === 'zh' ? '可用' : 'Up')
+  await expect(board.locator('.availability-summary button').nth(2)).toContainText(locale === 'zh' ? '异常' : 'Issues')
+  await expect(board.locator('.availability-summary button').nth(3)).toContainText(locale === 'zh' ? '待观测' : 'Unknown')
   await expect(board.locator('[data-state=issues]')).toContainText('gpt-failing')
   await expect(board.locator('[data-state=available]')).toContainText('gpt-working')
   await expect(board.locator('[data-state=unknown]')).toContainText('gpt-new')
