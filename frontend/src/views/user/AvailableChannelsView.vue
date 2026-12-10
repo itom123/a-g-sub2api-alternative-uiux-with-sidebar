@@ -1,69 +1,117 @@
 <template>
   <AppLayout>
-    <div class="ag-page">
-      <div class="ag-page-heading"><div><h1>{{ auth.isAdmin ? '已配置分组' : '可用分组' }}</h1><p>{{ auth.isAdmin ? '检查团队渠道和三个任务组的真实配置。' : '按任务找到自己的路由分组、支持模型与适用倍率。账户余额在各组间共享。' }}</p></div><button class="btn btn-secondary" :disabled="auth.isAdmin ? configured?.loading : live.loading" @click="refresh">{{ (auth.isAdmin ? configured?.loading : live.loading) ? '更新中…' : '刷新分组与状态' }}</button></div>
-      <StatusFreshness v-if="live.monitorEnabled && !auth.isAdmin" />
-      <label class="ag-toolbar">搜索任务、分组或模型<input v-model="searchQuery" type="search" class="input !max-w-md" placeholder="例如 通用、gpt-6-luna" /></label>
+    <div class="ag-page models-groups-workspace" data-testid="models-groups-page">
+      <header class="models-groups-heading">
+        <div><h1>{{ t('availableChannels.title') }}</h1><p>{{ auth.isAdmin ? '查看已配置的渠道、分组与模型，管理团队的接入方式。' : '找到自己的分组，复制模型 ID，再按对应密钥配置接入。' }}</p></div>
+        <div class="models-groups-actions"><RouterLink to="/model-plaza" class="btn btn-primary">查看实付价格</RouterLink><button class="btn btn-secondary" :disabled="isRefreshing" @click="refresh">{{ isRefreshing ? '更新中…' : '刷新目录' }}</button></div>
+      </header>
+      <div class="models-groups-summary">
+        <div><strong>分组决定适用价格</strong><p>使用对应分组的 API Key。个人倍率如有设置，将覆盖该组默认倍率。</p></div>
+        <PricingCurrencyNote />
+      </div>
+      <label class="models-groups-search"><span>搜索分组或模型</span><input v-model="searchQuery" type="search" class="input" placeholder="输入分组名称或模型 ID" /></label>
       <ConfiguredChannels v-if="auth.isAdmin" ref="configured" :search="searchQuery" />
       <template v-else>
-      <p v-if="live.channelsError" role="alert">分组获取失败。{{ live.channelsUpdatedAt ? `保留上次数据（${live.channelsUpdatedAt}），请刷新重试。` : '请刷新重试或重新登录。' }}</p>
-      <p v-if="live.loading && !live.channelsUpdatedAt">正在读取账户权限…</p>
-      <EmptyState v-else-if="!live.channels.length && !live.channelsError" title="当前账户没有可用渠道或分组权限。" description="请联系管理员确认授权。"><template #action><RouterLink to="/profile" class="btn btn-secondary btn-sm">查看账户信息</RouterLink></template></EmptyState>
-      <EmptyState v-else-if="!filtered.length && live.channels.length" title="没有符合搜索条件的分组。"><template #action><button class="btn btn-secondary btn-sm" @click="searchQuery = ''">清除搜索</button></template></EmptyState>
-      <section v-for="(channel, index) in filtered" :key="`${channel.name}:${index}`" class="ag-channel">
-        <header><h2>{{ channel.name }}</h2><p>{{ channel.description || '暂无任务说明' }}</p></header>
-        <div v-for="section in channel.platforms" :key="section.platform" class="ag-channel-section">
-          <span class="ag-status">{{ section.platform }}</span>
-          <div class="ag-channel-groups"><div v-for="group in section.groups" :key="group.id"><strong>{{ groupDisplayName(group.name, group.platform) }}</strong><span>适用倍率 {{ live.rates[group.id] ?? group.rate_multiplier }}×{{ live.rates[group.id] != null ? '（个人倍率）' : '' }}</span><span v-if="group.peak_rate_enabled">高峰 {{ formatPeakRateWindow(group, serverTimezoneLabel(app.cachedPublicSettings?.server_utc_offset)) }} · {{ group.peak_rate_multiplier }}×</span><RouterLink :to="{ path: '/model-plaza', query: { group: group.id } }">查看本组完整计价</RouterLink></div></div>
-          <p class="ag-note">模型单价可点击或聚焦名称查看；该单价尚未乘分组／个人倍率。实付、分时及长上下文规则以模型广场为准。</p>
-          <div v-if="section.supported_models.length" class="ag-channel-models"><article v-for="model in section.supported_models.filter(m => m.name !== '__other__')" :key="`${model.platform}:${model.name}`"><SupportedModelChip :model="model" pricing-key-prefix="availableChannels.pricing" no-pricing-label="暂未提供定价" :show-platform="false" :platform-hint="section.platform" /><ModelHealth :platform="model.platform || section.platform" :model="model.name" /><RouterLink :to="{ path: '/monitor', query: { platform: model.platform || section.platform, model: model.name } }">查看此模型观测</RouterLink></article></div>
-          <EmptyState v-else compact title="此渠道尚未配置可用模型。" description="请联系管理员补充模型映射。" />
-        </div>
-      </section>
+        <p v-if="live.channelsError" class="models-groups-message" role="alert">分组目录更新失败。{{ live.channelsUpdatedAt ? '正在显示上次成功的数据，请刷新重试。' : '请刷新重试或重新登录。' }}</p>
+        <div v-if="live.loading && !live.channelsUpdatedAt" class="models-groups-empty" role="status">正在读取账户可用分组…</div>
+        <EmptyState v-else-if="!live.channels.length && !live.channelsError" title="当前账户尚无可用分组" description="请联系管理员确认授权。"><template #action><RouterLink to="/profile" class="btn btn-secondary">查看账户信息</RouterLink></template></EmptyState>
+        <EmptyState v-else-if="!filtered.length && live.channels.length" title="没有符合搜索条件的分组"><template #action><button class="btn btn-secondary" @click="searchQuery = ''">清除搜索</button></template></EmptyState>
+        <section v-for="(channel, index) in filtered" :key="`${channel.name}:${index}`" class="models-groups-channel">
+          <header class="models-groups-channel-heading"><h2>{{ channel.name }}</h2><p v-if="channel.description">{{ channel.description }}</p></header>
+          <div v-for="section in channel.platforms" :key="section.platform" class="models-groups-platform">
+            <div class="models-groups-platform-heading"><strong>{{ platformLabel(section.platform) }}</strong><span>{{ visibleModels(section.supported_models).length }} 个目录模型</span></div>
+            <div class="models-groups-cards">
+              <article v-for="group in section.groups" :key="group.id" class="models-groups-card">
+                <div class="models-groups-card-title"><h3>{{ groupDisplayName(group.name, group.platform) }}</h3><span>{{ group.subscription_type === 'subscription' ? '订阅' : group.is_exclusive ? '专属' : '按量使用' }}</span></div>
+                <div class="models-groups-rate"><span>{{ live.rates[group.id] != null ? '个人适用倍率' : '分组适用倍率' }}</span><strong>{{ live.rates[group.id] ?? group.rate_multiplier }}<small>×</small></strong></div>
+                <p v-if="group.peak_rate_enabled" class="models-groups-card-note">高峰时段 {{ formatPeakRateWindow(group, serverTimezoneLabel(app.cachedPublicSettings?.server_utc_offset)) }}，另乘 {{ group.peak_rate_multiplier }}×</p>
+                <RouterLink :to="{ path: '/model-plaza', query: { group: group.id } }" class="btn btn-secondary">查看本组价格</RouterLink>
+              </article>
+            </div>
+            <details v-if="visibleModels(section.supported_models).length" class="models-groups-models" open>
+              <summary>模型目录</summary>
+              <p>聚焦模型名称可查看参考单价；本人实付价格、缓存与长上下文规则请查看对应分组价格。</p>
+              <div class="models-groups-model-list"><SupportedModelChip v-for="model in visibleModels(section.supported_models)" :key="`${model.platform}:${model.name}`" :model="model" pricing-key-prefix="availableChannels.pricing" no-pricing-label="参考价暂不可用" :show-platform="false" :platform-hint="section.platform" /></div>
+            </details>
+            <p v-else class="models-groups-card-note">当前渠道目录尚未提供模型条目，请查看模型广场或联系管理员确认。</p>
+          </div>
+        </section>
       </template>
-      <div class="ag-links"><RouterLink to="/model-plaza">模型广场</RouterLink><RouterLink to="/monitor">完整模型状态</RouterLink></div>
+      <footer class="models-groups-footer"><span>模型与权限随账户配置更新；实际调用范围以当前密钥为准。</span><RouterLink to="/keys">管理 API 密钥</RouterLink></footer>
     </div>
   </AppLayout>
 </template>
 <script setup lang="ts">
-import EmptyState from '@/components/common/EmptyState.vue'
-import { groupDisplayName } from '@/utils/groupDisplayName'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import EmptyState from '@/components/common/EmptyState.vue'
 import ConfiguredChannels from '@/components/channels/ConfiguredChannels.vue'
-import { useAuthStore } from '@/stores/auth'
-import AppLayout from '@/components/layout/AppLayout.vue'
 import SupportedModelChip from '@/components/channels/SupportedModelChip.vue'
-import ModelHealth from '@/components/goblin/ModelHealth.vue'
-import StatusFreshness from '@/components/goblin/StatusFreshness.vue'
-import { useLiveModelStatus } from '@/composables/useLiveModelStatus'
+import PricingCurrencyNote from '@/components/modelPlaza/PricingCurrencyNote.vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
+import { useLivePricingCatalog } from '@/composables/useLivePricingCatalog'
+import type { UserSupportedModel } from '@/api/channels'
+import { groupDisplayName } from '@/utils/groupDisplayName'
+import { platformLabel } from '@/utils/platformColors'
 import { formatPeakRateWindow, serverTimezoneLabel } from '@/utils/peak-rate'
-const live = useLiveModelStatus()
+
+const { t } = useI18n()
+const live = useLivePricingCatalog()
 const app = useAppStore()
 const auth = useAuthStore()
 const configured = ref<InstanceType<typeof ConfiguredChannels>>()
+const searchQuery = ref('')
+const isRefreshing = computed(() => auth.isAdmin ? configured.value?.loading : live.loading)
 function refresh() {
   if (auth.isAdmin) configured.value?.refresh()
-  else live.refresh(true)
+  else void live.refresh(true)
 }
-const searchQuery = ref('')
-live.filter = { range: '24h', platforms: [], groupIds: [], models: [] }
+function visibleModels(models: UserSupportedModel[]) { return models.filter(model => model.name !== '__other__') }
 const filtered = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  return live.channels.filter(ch => !q || [ch.name, ch.description, ...ch.platforms.flatMap(p => [p.platform, ...p.groups.map(g => g.name), ...p.supported_models.map(m => m.name)])].join(' ').toLowerCase().includes(q))
+  const query = searchQuery.value.trim().toLowerCase()
+  return live.channels.filter(channel => !query || [channel.name, channel.description, ...channel.platforms.flatMap(section => [section.platform, ...section.groups.flatMap(group => [group.name, groupDisplayName(group.name, group.platform)]), ...visibleModels(section.supported_models).map(model => model.name)])].join(' ').toLowerCase().includes(query))
 })
 </script>
 <style scoped>
-.ag-channel { border: 1px solid var(--ag-ink); }
-.ag-channel header { padding: 24px; border-bottom: 1px solid var(--ag-ink); }
-h2 { font-size: 28px; font-weight: 700; }
-header p { margin-top: 12px; line-height: 1.7; }
-.ag-channel-section { padding: 24px; }
-.ag-channel-section + .ag-channel-section { border-top: 1px solid var(--ag-ink); }
-.ag-channel-groups { display: flex; flex-wrap: wrap; gap: 24px; margin: 16px 0; }
-.ag-channel-groups > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; font-size: 14px; }
-.ag-channel a { text-decoration: underline; text-underline-offset: 4px; font-size: 12px; }
-.ag-note { font-size: 12px; line-height: 1.7; }
-.ag-channel-models { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px; margin-top: 24px; }
-.ag-channel-models article { border-top: 1px solid var(--ag-ink); padding-top: 16px; min-width: 0; }
+.models-groups-workspace { display: grid; gap: 24px; }
+.models-groups-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 19px; }
+.models-groups-heading h1 { font-size: 31px; line-height: 39px; font-weight: 700; letter-spacing: -.025em; }
+.models-groups-heading p { margin-top: 9px; max-width: 65ch; line-height: 1.6; opacity: .72; }
+.models-groups-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.models-groups-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 15px 31px; border: 1px solid var(--ag-rule); padding: 19px 24px; }
+.models-groups-summary strong { font-size: 15px; font-weight: 600; }
+.models-groups-summary p { margin-top: 7px; max-width: 65ch; font-size: 12px; line-height: 19px; opacity: .72; }
+.models-groups-search { display: flex; flex-wrap: wrap; gap: 9px 19px; align-items: center; font-size: 13px; }
+.models-groups-search input { width: min(100%, 400px); }
+.models-groups-channel { border: 1px solid var(--ag-rule); min-width: 0; }
+.models-groups-channel-heading { padding: 19px 24px; border-bottom: 1px solid var(--ag-rule); }
+.models-groups-channel-heading h2 { font-size: 24px; line-height: 31px; font-weight: 700; }
+.models-groups-channel-heading p { margin-top: 9px; max-width: 80ch; line-height: 1.7; font-size: 13px; overflow-wrap: anywhere; }
+.models-groups-platform { display: grid; gap: 19px; padding: 19px 24px; }
+.models-groups-platform + .models-groups-platform { border-top: 1px solid var(--ag-rule); }
+.models-groups-platform-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 9px; font-size: 13px; }
+.models-groups-platform-heading > span { opacity: .72; }
+.models-groups-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 15px; }
+.models-groups-card { display: grid; align-content: start; gap: 19px; min-width: 0; border: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); padding: 15px 19px; }
+.models-groups-card-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 7px; }
+.models-groups-card-title h3 { font-size: 19px; line-height: 24px; font-weight: 650; overflow-wrap: anywhere; }
+.models-groups-card-title > span { font-size: 12px; opacity: .72; }
+.models-groups-rate { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+.models-groups-rate > span { font-size: 12px; opacity: .72; }
+.models-groups-rate strong { font-size: 31px; line-height: 39px; }
+.models-groups-rate small { margin-left: 4px; font-size: 15px; font-weight: 400; }
+.models-groups-card-note { font-size: 12px; line-height: 19px; }
+.models-groups-models { border-top: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); padding-top: 15px; min-width: 0; }
+.models-groups-models summary { cursor: pointer; font-size: 13px; font-weight: 600; width: fit-content; }
+.models-groups-models > p { margin-top: 9px; font-size: 12px; line-height: 19px; opacity: .72; max-width: 80ch; }
+.models-groups-model-list { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 15px; overflow-wrap: anywhere; }
+.models-groups-model-list :deep(.relative) { min-width: 0; max-width: 100%; }
+.models-groups-model-list :deep([tabindex]) { overflow-wrap: anywhere; max-width: 100%; }
+.models-groups-empty { padding: 48px 24px; border: 1px solid var(--ag-rule); text-align: center; }
+.models-groups-message, .models-groups-footer { font-size: 12px; line-height: 19px; }
+.models-groups-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-top: 1px solid var(--ag-rule); padding-top: 15px; }
+.models-groups-footer a { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 640px) { .models-groups-heading h1 { font-size: 24px; line-height: 31px; } .models-groups-summary, .models-groups-platform, .models-groups-channel-heading { padding: 15px 19px; } .models-groups-actions { width: 100%; } .models-groups-card { padding: 15px; } }
 </style>

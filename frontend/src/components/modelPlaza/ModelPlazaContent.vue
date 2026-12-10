@@ -1,70 +1,36 @@
 <template>
-  <div class="ag-page space-y-4">
-    <div class="ag-page-heading"><div><h1>模型广场</h1><p>选择分组，查看模型与实付价格。</p></div><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新' }}</button></div>
-    <p v-if="error && response" role="alert">目录更新失败，正在显示上次成功的数据（{{ live.catalogUpdatedAt }}）。请刷新重试。</p>
-    <!-- 全局价格说明(管理员配置,Markdown) -->
-    <div
-      v-if="descriptionHtml"
-      class="plaza-description border-b border-gray-200 pb-4 text-sm dark:border-dark-700"
-      v-html="descriptionHtml"
-    ></div>
-
-    <!-- 未登录提示 -->
-    <p
-      v-if="!isAuthenticated"
-      class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-dark-500"
-    >
-      <Icon name="infoCircle" size="xs" class="h-3.5 w-3.5" />
-      {{ t('modelPlaza.anonymousHint') }}
-    </p>
-
-    <!-- 加载/错误/空 -->
-    <div v-if="loading" class="flex min-h-[240px] items-center justify-center">
-      <div class="h-8 w-8 animate-spin rounded-full border-2 border-primary-600/25 border-t-primary-600 dark:border-primary-400/25 dark:border-t-primary-400"></div>
+  <div class="ag-page pricing-workspace" data-testid="pricing-workspace">
+    <header class="pricing-page-heading">
+      <div><h1>{{ t('modelPlaza.title') }}</h1><p>按分组选择模型，直接查看本人适用的价格。</p></div>
+      <div class="pricing-page-actions"><RouterLink to="/available-channels" class="btn btn-secondary">模型与分组</RouterLink><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新价格' }}</button></div>
+    </header>
+    <div v-if="response" class="pricing-overview" aria-label="当前价目概览">
+      <div><span>当前分组</span><strong>{{ filteredGroups.length }}</strong></div>
+      <div><span>目录模型</span><strong>{{ visibleModelCount }}</strong></div>
+      <div class="pricing-overview-basis"><strong>实付价格</strong><span>已计入适用倍率，无需再次相乘</span><PricingCurrencyNote /></div>
     </div>
-    <div
-      v-else-if="error && !response"
-      class="rounded-2xl border border-red-200 bg-red-50 px-5 py-8 text-center text-sm text-red-600 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300"
-    >
-      {{ t('modelPlaza.loadFailed') }}
-      <button class="btn btn-secondary ml-3" @click="live.refresh(true)">重试</button>
-    </div>
+    <p v-if="error && response" role="alert" class="pricing-message">目录更新失败，正在显示上次成功的数据。请刷新重试。</p>
+    <details v-if="descriptionHtml" class="pricing-site-note"><summary>站点计费说明</summary><div class="plaza-description" v-html="descriptionHtml"></div></details>
+    <p v-if="!isAuthenticated" class="pricing-anonymous">{{ t('modelPlaza.anonymousHint') }}</p>
+    <div v-if="loading" class="pricing-empty" role="status">正在获取模型与价格…</div>
+    <div v-else-if="error && !response" class="pricing-empty" role="alert">{{ t('modelPlaza.loadFailed') }}<button class="btn btn-secondary" @click="live.refresh(true)">重新加载</button></div>
     <template v-else>
-      <!-- 筛选区:平台 → 分组 → 倍率 -->
-      <PlazaFilterBar
-        v-if="groupOptions.length"
-        :platforms="platforms"
-        :groups="groupOptions"
-        :rates="rates"
-        :platform="selectedPlatform"
-        :group-id="selectedGroupId"
-        :rate="selectedRate"
-        :search="searchQuery"
-        @update:platform="selectedPlatform = $event"
-        @update:group-id="selectedGroupId = $event"
-        @update:rate="selectedRate = $event"
-        @update:search="searchQuery = $event"
-      />
-
-      <!-- 分组分节的模型清单(默认按生效倍率升序) -->
-      <div v-if="filteredGroups.length > 0" class="space-y-5">
-        <nav v-if="filteredGroups.length > 1" aria-label="跳转到分组" class="flex flex-wrap gap-x-5 gap-y-2 border-y py-3 text-sm">
-          <a v-for="group in filteredGroups" :key="group.id" :href="`#plaza-group-${group.id}`" class="underline underline-offset-4">{{ groupDisplayName(group.name, group.platform) }}</a>
-        </nav>
-        <section v-for="collection in groupCollections" :key="collection.key" class="space-y-4">
-          <h2 v-if="groupCollections.length > 1" class="border-b pb-2 text-base font-semibold">{{ collection.title }}</h2>
-          <PlazaGroupSection v-for="g in collection.groups" :id="`plaza-group-${g.id}`" :key="g.id" :group="g" class="scroll-mt-6" />
+      <details v-if="groupOptions.length" class="pricing-filter-disclosure" :open="filtersExpanded" @toggle="filtersExpanded = ($event.target as HTMLDetailsElement).open"><summary>筛选模型与分组</summary>
+    <PlazaFilterBar :platforms="platforms" :groups="groupOptions" :rates="rates" :platform="selectedPlatform" :group-id="selectedGroupId" :rate="selectedRate" :search="searchQuery" @update:platform="selectedPlatform = $event" @update:group-id="selectedGroupId = $event" @update:rate="selectedRate = $event" @update:search="searchQuery = $event" />
+    </details>
+      <div v-if="filteredGroups.length" class="pricing-group-list">
+        <nav v-if="filteredGroups.length > 1" aria-label="跳转到分组" class="pricing-group-nav"><a v-for="group in filteredGroups" :key="group.id" :href="`#plaza-group-${group.id}`">{{ groupDisplayName(group.name, group.platform) }}</a></nav>
+        <section v-for="collection in groupCollections" :key="collection.key" class="pricing-collection">
+          <h2 v-if="groupCollections.length > 1" class="pricing-collection-title">{{ collection.title }}</h2>
+          <PlazaGroupSection v-for="group in collection.groups" :id="`plaza-group-${group.id}`" :key="group.id" :group="group" />
         </section>
       </div>
-      <div
-        v-else
-        class="rounded-2xl border border-dashed border-gray-300 px-5 py-12 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-400"
-      >
-        <template v-if="authStore.isAdmin && !searchActive">{{ t('modelPlaza.adminEmpty') }}<div class="ag-toolbar mt-4 justify-center"><RouterLink to="/admin/channels/pricing" class="btn btn-secondary">{{ t('modelPlaza.manageTeamPricing') }}</RouterLink><RouterLink to="/available-channels" class="btn btn-secondary">{{ t('modelPlaza.viewConfiguredGroups') }}</RouterLink></div></template>
+      <div v-else class="pricing-empty">
+        <template v-if="authStore.isAdmin && !searchActive">{{ t('modelPlaza.adminEmpty') }}<div class="pricing-page-actions"><RouterLink to="/admin/channels/pricing" class="btn btn-secondary">{{ t('modelPlaza.manageTeamPricing') }}</RouterLink><RouterLink to="/available-channels" class="btn btn-secondary">模型与分组</RouterLink></div></template>
         <template v-else>{{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}</template>
       </div>
     </template>
-    <div class="ag-links"><RouterLink to="/available-channels">查看可用分组</RouterLink><RouterLink to="/monitor">查看服务状态</RouterLink></div>
+    <footer class="pricing-footer"><span>文字模型：人民币／百万 Token；其他模型按表中单位计价。</span><RouterLink to="/available-channels">查看模型与分组</RouterLink></footer>
   </div>
 </template>
 
@@ -72,11 +38,11 @@
 import { computed, ref, watch } from 'vue'
 import { groupDisplayName } from '@/utils/groupDisplayName'
 import { useRoute } from 'vue-router'
-import { useModelStatusStore } from '@/stores/modelStatus'
+import { usePricingCatalogStore } from '@/stores/pricingCatalog'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
-import Icon from '@/components/icons/Icon.vue'
+import PricingCurrencyNote from './PricingCurrencyNote.vue'
 import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
@@ -91,20 +57,16 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
-const live = useModelStatusStore()
+const live = usePricingCatalogStore()
 const authStore = useAuthStore()
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 
+const filtersExpanded = ref(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches)
 const selectedPlatform = ref<string>('all')
 const route = useRoute()
 const selectedGroupId = ref<number | 'all'>(Number(route.query.group) || 'all')
 const selectedRate = ref<number | 'all'>('all')
 const searchQuery = ref('')
-
-watch([selectedGroupId, selectedPlatform], ([group, platform]) => {
-  live.filter.groupIds = group === 'all' ? [] : [group]
-  live.filter.platforms = platform === 'all' ? [] : [platform]
-}, { immediate: true })
 
 const searchActive = computed(() => searchQuery.value.trim() !== '' || selectedPlatform.value !== 'all' || selectedGroupId.value !== 'all' || selectedRate.value !== 'all')
 
@@ -178,46 +140,37 @@ const groupCollections = computed(() => [
   { key: 'subscription', title: '订阅分组', groups: filteredGroups.value.filter(g => g.subscription_type === 'subscription') },
   { key: 'exclusive', title: '专属分组', groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && g.is_exclusive) },
 ].filter(collection => collection.groups.length > 0))
+const visibleModelCount = computed(() => new Set(filteredGroups.value.flatMap(group => group.models.map(model => `${model.platform}:${model.name}`))).size)
 </script>
 
+
+
 <style scoped>
-.plaza-description :deep(*) { color: var(--ag-ink) !important; border-color: var(--ag-ink) !important; background-color: var(--ag-paper) !important; }
-.plaza-description {
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-.plaza-description :deep(h1),
-.plaza-description :deep(h2),
-.plaza-description :deep(h3) {
-  @apply mb-2 mt-3 font-semibold text-gray-900 first:mt-0 dark:text-white;
-}
-
-.plaza-description :deep(p) {
-  @apply mb-2 text-gray-700 last:mb-0 dark:text-dark-200;
-}
-
-.plaza-description :deep(a) {
-  @apply text-primary-600 underline underline-offset-4 hover:text-primary-700 dark:text-primary-300;
-}
-
-.plaza-description :deep(ul) {
-  @apply mb-2 list-disc pl-5;
-}
-
-.plaza-description :deep(ol) {
-  @apply mb-2 list-decimal pl-5;
-}
-
-.plaza-description :deep(li) {
-  @apply mb-0.5 text-gray-700 dark:text-dark-200;
-}
-
-.plaza-description :deep(code) {
-  @apply rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs dark:bg-dark-800;
-}
-
-.plaza-description :deep(blockquote) {
-  @apply my-2 border-l-4 border-gray-300 pl-3 text-gray-600 dark:border-dark-600 dark:text-dark-300;
-}
+.pricing-filter-disclosure > summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 12px 0; width: fit-content; }
+.pricing-filter-disclosure[open] > summary { margin-bottom: 7px; }
+.pricing-workspace { display: grid; gap: 24px; }
+.pricing-page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 19px; }
+.pricing-page-heading h1 { font-size: var(--ag-type-figure, 31px); line-height: 1.25; font-weight: 700; letter-spacing: -.025em; }
+.pricing-page-heading p { margin-top: 9px; max-width: 65ch; line-height: 1.6; opacity: .72; }
+.pricing-page-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.pricing-overview { display: grid; grid-template-columns: minmax(100px, .6fr) minmax(100px, .6fr) minmax(0, 2fr); border: 1px solid var(--ag-rule); }
+.pricing-overview > div { display: grid; align-content: start; gap: 7px; padding: 19px 24px; }
+.pricing-overview > div + div { border-left: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); }
+.pricing-overview > div > span { font-size: 12px; line-height: 19px; opacity: .72; }
+.pricing-overview > div > strong { font-size: 31px; line-height: 39px; font-variant-numeric: tabular-nums; }
+.pricing-overview .pricing-overview-basis > strong { font-size: 19px; line-height: 24px; }
+.pricing-site-note { border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); padding-bottom: 15px; }
+.pricing-site-note summary { cursor: pointer; font-size: 12px; width: fit-content; }
+.plaza-description { max-width: 85ch; margin-top: 15px; font-size: 13px; line-height: 1.8; overflow-wrap: anywhere; }
+.plaza-description :deep(p) { margin-bottom: 9px; }
+.plaza-description :deep(a) { text-decoration: underline; text-underline-offset: 3px; }
+.pricing-anonymous, .pricing-message { font-size: 13px; line-height: 1.6; }
+.pricing-group-list, .pricing-collection { display: grid; gap: 24px; }
+.pricing-group-nav { display: flex; flex-wrap: wrap; gap: 9px 24px; padding: 0 0 15px; border-bottom: 1px solid var(--ag-rule); font-size: 13px; }
+.pricing-group-nav a { text-decoration: underline; text-underline-offset: 5px; }
+.pricing-collection-title { font-size: 19px; font-weight: 700; }
+.pricing-empty { display: grid; justify-items: center; gap: 19px; padding: 48px 24px; text-align: center; border: 1px solid var(--ag-rule); line-height: 1.7; }
+.pricing-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 19px; padding-top: 15px; border-top: 1px solid var(--ag-rule); }
+.pricing-footer a { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 640px) { .pricing-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pricing-overview > div { padding: 15px 19px; } .pricing-overview .pricing-overview-basis { grid-column: 1 / -1; border-left: 0; border-top: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); } .pricing-page-actions { width: 100%; } .pricing-page-heading h1 { font-size: 24px; } }
 </style>
