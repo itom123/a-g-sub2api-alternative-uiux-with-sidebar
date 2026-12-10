@@ -5,7 +5,7 @@
       <div class="fixed inset-0 z-[9998]" @click="emit('close')"></div>
       <div
         ref="menuRef"
-        class="action-menu-content fixed z-[9999] w-52 overflow-y-auto overscroll-contain rounded-xl bg-white shadow-lg ring-1 ring-black/5 dark:bg-dark-800"
+        class="action-menu-content ag-account-action-menu fixed z-[9999] w-64 overflow-y-auto overscroll-contain border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-800"
         :style="menuStyle"
         @click.stop
       >
@@ -163,3 +163,14 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeydown)
 })
 </script>
+
+<style scoped>
+.ag-account-action-menu button {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.ag-account-action-menu button > svg {
+  flex-shrink: 0;
+}
+</style>
