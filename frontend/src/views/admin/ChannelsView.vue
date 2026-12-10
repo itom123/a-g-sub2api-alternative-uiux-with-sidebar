@@ -10,6 +10,7 @@
         <button type="button" :aria-pressed="pricingView === 'custom'" data-testid="catalog-mode-custom" @click="pricingView = 'custom'">{{ t('admin.channels.catalog.customMode') }}</button>
       </div>
     </div>
+    <PricingVisibilityPanel class="channel-pricing-visibility" />
     <StandardPricingCatalog v-if="pricingView === 'standard'" />
     <p v-if="pricingView === 'custom'" class="channel-pricing-custom-hint">{{ t('admin.channels.catalog.customHint') }}</p>
     <TablePageLayout v-show="pricingView === 'custom'" class="channel-pricing-custom">
@@ -113,6 +114,7 @@
               :mobile="mobile"
               :label="`${t('common.actions')} · ${row.name}`"
               :actions="[
+                { key: 'pricing', icon: 'refresh', label: t('admin.channels.catalog.maintainPrices', '维护报价'), onSelect: () => openPricingDialog(row) },
                 { key: 'edit', icon: 'edit', label: t('common.edit', 'Edit'), onSelect: () => openEditDialog(row) },
                 { key: 'delete', icon: 'trash', label: t('common.delete', 'Delete'), tone: 'danger', onSelect: () => handleDelete(row) }
               ]"
@@ -708,12 +710,15 @@ import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
 import StandardPricingCatalog from '@/components/admin/channel/StandardPricingCatalog.vue'
+import { useRoute } from 'vue-router'
+import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
 
 const { t } = useI18n()
 const appStore = useAppStore()
-const pricingView = ref<'standard' | 'custom'>('standard')
+const route = useRoute()
+const pricingView = ref<'standard' | 'custom'>(route?.query.view === 'custom' ? 'custom' : 'standard')
 
 // Web Search global enabled state (loaded once on mount)
 // Platforms that support the account-level Web Search emulation toggle
@@ -1488,6 +1493,11 @@ async function openCreateDialog() {
   showDialog.value = true
 }
 
+async function openPricingDialog(channel: Channel) {
+  await openEditDialog(channel)
+  activeTab.value = form.platforms.find(section => section.enabled)?.platform || 'basic'
+}
+
 async function openEditDialog(channel: Channel) {
   editingChannel.value = channel
   form.name = channel.name
@@ -1830,6 +1840,7 @@ onUnmounted(() => {
 .channel-pricing-modes button[aria-pressed='true']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
 .channel-pricing-modes button:focus-visible { outline: 2px solid var(--ag-zone-connect); outline-offset: 2px; }
 .channel-pricing-custom { min-width: 0; }
+.channel-pricing-visibility { margin-bottom: 19px; }
 .channel-pricing-custom-hint { font-size: 13px; line-height: 1.7; margin: 0 0 16px; }
 @media (max-width: 640px) { .channel-pricing-modes { width: 100%; } .channel-pricing-modes button { flex: 1; } }
 .channel-dialog-body {

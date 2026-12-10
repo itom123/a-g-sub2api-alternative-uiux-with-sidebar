@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	pkgerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/googleapi"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/retryhint"
@@ -32,7 +33,6 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 		if apiKeyHeadersTooLarge(c) {
 			recordInvalidAuthFailure(c, apiKeyService)
 			MarkIngressRejected(c, IngressRejectInvalidAPIKey)
-			retryhint.Stop(c)
 			abortWithGoogleError(c, 401, "Invalid API key")
 			return
 		}
@@ -50,14 +50,12 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			} else {
 				MarkIngressRejected(c, IngressRejectAPIKeyRequired)
 			}
-			retryhint.Stop(c)
 			abortWithGoogleError(c, 401, "API key is required")
 			return
 		}
 		if len(apiKeyString) > service.MaxAPIKeyCredentialBytes {
 			recordInvalidAuthFailure(c, apiKeyService)
 			MarkIngressRejected(c, IngressRejectInvalidAPIKey)
-			retryhint.Stop(c)
 			abortWithGoogleError(c, 401, "Invalid API key")
 			return
 		}
@@ -67,7 +65,6 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			if errors.Is(err, service.ErrAPIKeyNotFound) {
 				recordInvalidAuthFailure(c, apiKeyService)
 				MarkIngressRejected(c, IngressRejectInvalidAPIKey)
-				retryhint.Stop(c)
 				abortWithGoogleError(c, 401, "Invalid API key")
 				return
 			}
@@ -93,9 +90,6 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			apiKey.Status != service.StatusAPIKeyExpired &&
 			apiKey.Status != service.StatusAPIKeyQuotaExhausted {
 			MarkIngressRejected(c, IngressRejectAPIKeyDisabled)
-			if apiKey.Status == service.StatusAPIKeyDisabled {
-				retryhint.Stop(c)
-			}
 			abortWithGoogleError(c, 401, "API key is disabled")
 			return
 		}
@@ -168,14 +162,12 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			abortWithGoogleError(c, 429, "API key 额度已用完")
 			return
 		case service.StatusAPIKeyExpired:
-			retryhint.Stop(c)
 			abortWithGoogleError(c, 403, "API key 已过期")
 			return
 		}
 
 		// 运行时过期/配额检查（即使状态是 active，也要检查时间和用量，与主中间件一致）。
 		if apiKey.IsExpired() {
-			retryhint.Stop(c)
 			abortWithGoogleError(c, 403, "API key 已过期")
 			return
 		}
@@ -205,7 +197,9 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 					errors.Is(err, service.ErrMonthlyLimitExceeded) {
 					status = 429
 				}
-				service.ApplyOriginBillingRetryHint(c, err)
+				if errors.Is(err, service.ErrDailyLimitExceeded) {
+					retryhint.StopWithReset(c, pkgerrors.FromError(err).Metadata["window_resets_at"])
+				}
 				abortWithGoogleError(c, status, err.Error())
 				return
 			}
@@ -215,7 +209,6 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 		if subscription != nil {
 			c.Set(string(ContextKeySubscription), subscription)
 		} else if apiKeyBalanceBelowAuthThreshold(apiKey.User.Balance, cfg) {
-			retryhint.Stop(c)
 			abortWithGoogleError(c, 403, "Insufficient account balance")
 			return
 		}

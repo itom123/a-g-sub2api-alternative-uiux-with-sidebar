@@ -1015,18 +1015,34 @@ release constraints are documented in `deploy/production/README.md`.
   `.github/workflows/upload-sink.yml` runs race tests, vet and cross-builds.
   `tools/fork-guard.sh` preserves the source, privacy boundary and CI hook.
 
-## 31. Explicit origin retry hints
+## 29. Customer model availability and provider quote controls
 
-Origin business rejections publish x-should-retry:false only at reviewed branches
-while the HTTP writer still owns headers. Fixed calendar quotas and explicit total
-key exhaustion stop the current SDK call; rolling windows and transient capacity,
-RPM, reservations, provider and cache failures preserve their existing retry rules.
-Status, native bodies, Retry-After and SSE bytes are unchanged. Positive future
-reset metadata alone can add checked retry-after-ms; no fallback reset is invented.
-The origin mints no edge ID and this unit has no P2/T2 dependency.
+- The phone-first user model-status surface has collapsed nonsticky filters and
+  observed model/group availability. Insufficient or stale data does not become
+  a live outage or a healthy model; TTFT/cache alone does not define availability.
+- Provider quote disclosure persists separately from billing under
+  provider_pricing_visibility_v1. Both customer quote DTOs enforce redaction;
+  models and permissions remain. The admin-only setting does not create/delete
+  price rows or change routing, billing or reference rates.
+- Explicit reference preview/apply-to-draft and channel save update known base
+  prices, preserving zero/missing, units, advanced tiers and schedules. Fixed
+  overrides do not automatically follow future reference updates.
+- Logged-in plaza uses the console, provider browsing handles mixed-provider
+  models, and mobile price rows are labelled cards. Pricing stays independent
+  from monitor polling and preserves the bindable-group intersection.
+- See MODEL-AVAILABILITY-PRICING-CONTROLS.md. Guard files: pricing_visibility
+  service/handler/tests, model-availability and pricing-controls frontend tests,
+  and e2e/model-availability-pricing.spec.ts. All existing guards are retained.
 
-See RETRY_SIGNALS.md for the source-based quota table and four pinned SDK tests.
-Tests include branch/committed-header negative controls, all original75 harness
-cases plus51 synthetic origin rejections/rolling controls, zero provider-request
-oracle checks, and main/candidate native-body/status equality. SDK tests use
-in-memory transports only. Optional error-body annotations remain deferred.
+## 31. Auth quota retry hints
+
+Existing AG auth quota decisions and SDK retry defaults are checked first. Only
+explicit total-key exhaustion and subscription-daily auth429 branches publish
+x-should-retry:false while the writer owns headers. Native status/body and
+Retry-After are preserved; only real future reset metadata can add checked
+retry-after-ms. No tracing, envelope, model/allowlist, balance or handler hooks.
+
+Platform daily/weekly and in-request recheck races keep existing behavior. SDKs
+already skip ordinary401/403/404; rolling quotas retain their current retries.
+RETRY_SIGNALS.md documents the scope, negative controls, zero-provider oracle
+and four pinned SDK controls. The baseline75 cases stay unchanged.

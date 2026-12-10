@@ -30,16 +30,21 @@ func TestOriginAuthRetryHintsAreBranchSpecificForBothGrammars(t *testing.T) {
 			stop       bool
 			path       string
 		}{
-			{name: "missing", credential: "", status: 401, stop: true},
-			{name: "oversized", credential: strings.Repeat("a", service.MaxAPIKeyCredentialBytes+1), status: 401, stop: true},
-			{name: "not found", credential: "synthetic", err: service.ErrAPIKeyNotFound, status: 401, stop: true},
-			{name: "disabled", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.Status = service.StatusAPIKeyDisabled }, status: 401, stop: true},
+			{name: "missing", credential: "", status: 401},
+			{name: "oversized", credential: strings.Repeat("a", service.MaxAPIKeyCredentialBytes+1), status: 401},
+			{name: "not found", credential: "synthetic", err: service.ErrAPIKeyNotFound, status: 401},
+			{name: "disabled", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.Status = service.StatusAPIKeyDisabled }, status: 401},
 			{name: "unknown status", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.Status = "unknown-internal" }, status: 401},
-			{name: "expired status", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.Status = service.StatusAPIKeyExpired }, status: 403, stop: true},
-			{name: "expired comparison", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { past := time.Now().Add(-time.Hour); k.ExpiresAt = &past }, status: 403, stop: true},
+			{name: "expired status", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.Status = service.StatusAPIKeyExpired }, status: 403},
+			{name: "expired comparison", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { past := time.Now().Add(-time.Hour); k.ExpiresAt = &past }, status: 403},
 			{name: "total comparison", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.Quota = 1; k.QuotaUsed = 1 }, status: 429, stop: true},
+			{name: "total status and comparison", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) {
+				k.Status = service.StatusAPIKeyQuotaExhausted
+				k.Quota = 1
+				k.QuotaUsed = 1
+			}, status: 429, stop: true},
 			{name: "stale quota status alone", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.Status = service.StatusAPIKeyQuotaExhausted }, status: 429},
-			{name: "final balance", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.User.Balance = 0 }, status: 403, stop: true},
+			{name: "final balance", credential: "synthetic", change: func(k *service.APIKey, _ *config.Config) { k.User.Balance = 0 }, status: 403},
 			{name: "simple balance bypass", credential: "synthetic", change: func(k *service.APIKey, cfg *config.Config) { k.User.Balance = 0; cfg.RunMode = config.RunModeSimple }, status: 200},
 			{name: "simple quota bypass", credential: "synthetic", change: func(k *service.APIKey, cfg *config.Config) {
 				k.Quota = 1
@@ -109,13 +114,70 @@ func TestOriginAllowlistRetryHintPreservesAllFourNativeGrammars(t *testing.T) {
 			router.ServeHTTP(w, req)
 			if blocked {
 				require.Equal(t, 404, w.Code, w.Body.String())
-				require.Equal(t, "false", w.Header().Get("x-should-retry"))
+				require.Empty(t, w.Header().Get("x-should-retry"))
 				require.True(t, json.Valid(w.Body.Bytes()))
 			} else {
 				require.Equal(t, 200, w.Code)
 				require.Equal(t, "synthetic-ok", w.Body.String())
 				require.Empty(t, w.Header().Get("x-should-retry"))
 			}
+		}
+	}
+}
+
+func TestAuthDailyQuotaStopsButRollingSubscriptionWindowsKeepRetries(t *testing.T) {
+	for _, google := range []bool{false, true} {
+		for _, window := range []string{"daily", "weekly", "monthly"} {
+			t.Run(window+map[bool]string{false: "/native", true: "/google"}[google], func(t *testing.T) {
+				now, limit := time.Now(), 1.0
+				group := &service.Group{ID: 77, Name: "synthetic-sub", Status: service.StatusActive,
+					Platform: service.PlatformAnthropic, Hydrated: true, SubscriptionType: service.SubscriptionTypeSubscription}
+				sub := &service.UserSubscription{ID: 601, UserID: 999, GroupID: group.ID,
+					Status: service.SubscriptionStatusActive, ExpiresAt: now.Add(24 * time.Hour),
+					DailyWindowStart: &now, WeeklyWindowStart: &now, MonthlyWindowStart: &now}
+				switch window {
+				case "daily":
+					group.DailyLimitUSD, sub.DailyUsageUSD = &limit, limit
+				case "weekly":
+					group.WeeklyLimitUSD, sub.WeeklyUsageUSD = &limit, limit
+				case "monthly":
+					group.MonthlyLimitUSD, sub.MonthlyUsageUSD = &limit, limit
+				}
+				key := &service.APIKey{ID: 501, UserID: 999, Key: "synthetic", Status: service.StatusAPIKeyActive,
+					GroupID: &group.ID, Group: group, User: &service.User{ID: 999, Role: service.RoleUser, Status: service.StatusActive, Balance: 10}}
+				cfg := &config.Config{RunMode: config.RunModeStandard}
+				svc := service.NewAPIKeyService(&stubApiKeyRepo{getByKey: func(context.Context, string) (*service.APIKey, error) { return key, nil }}, nil, nil, nil, nil, nil, cfg)
+				subs := service.NewSubscriptionService(nil, fakeGoogleSubscriptionRepo{
+					getActive: func(context.Context, int64, int64) (*service.UserSubscription, error) {
+						clone := *sub
+						return &clone, nil
+					},
+					updateStatus:   func(context.Context, int64, string) error { return nil },
+					activateWindow: func(context.Context, int64, time.Time, time.Time) error { return nil },
+					resetDaily:     func(context.Context, int64, time.Time) error { return nil },
+					resetWeekly:    func(context.Context, int64, time.Time) error { return nil },
+					resetMonthly:   func(context.Context, int64, time.Time) error { return nil },
+				}, nil, nil, cfg)
+				t.Cleanup(subs.Stop)
+				r := gin.New()
+				if google {
+					r.Use(APIKeyAuthWithSubscriptionGoogle(svc, subs, cfg))
+				} else {
+					r.Use(gin.HandlerFunc(NewAPIKeyAuthMiddleware(svc, subs, cfg)))
+				}
+				r.GET("/t", func(c *gin.Context) { c.String(200, "unexpected admission") })
+				req := httptest.NewRequest("GET", "/t", nil)
+				req.Header.Set("Authorization", "Bearer synthetic")
+				w := httptest.NewRecorder()
+				r.ServeHTTP(w, req)
+				require.Equal(t, 429, w.Code, w.Body.String())
+				want := ""
+				if window == "daily" {
+					want = "false"
+				}
+				require.Equal(t, want, w.Header().Get("x-should-retry"))
+				require.Empty(t, w.Header().Get("retry-after-ms"))
+			})
 		}
 	}
 }

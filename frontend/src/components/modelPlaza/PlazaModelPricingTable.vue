@@ -1,5 +1,6 @@
 <template>
   <div class="plaza-pricing-table" :style="accentStyle">
+    <ul v-if="hiddenModels.length" class="pricing-hidden-models"><li v-for="model in hiddenModels" :key="`${model.platform}:${model.name}`"><code>{{ model.name }}</code><span>{{ locale.startsWith('zh') ? '管理员暂未公开报价' : 'Prices are not published' }}</span></li></ul>
     <div class="pricing-table-toolbar"><span>价格已计入适用倍率</span>
       <button type="button" class="text-xs underline underline-offset-4" :aria-expanded="showOfficialPrices" @click="showOfficialPrices = !showOfficialPrices">{{ showOfficialPrices ? '收起参考价' : '查看参考价' }}</button>
     </div>
@@ -391,7 +392,8 @@ const props = defineProps<{
   peakRateMultiplier?: number | null
 }>()
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const hiddenModels = computed(() => props.models.filter(model => model.pricing_hidden))
 const { copyToClipboard } = useClipboard()
 const copied = ref('')
 const showOfficialPrices = ref(false)
@@ -455,7 +457,7 @@ interface PlazaRow {
 }
 
 const rows = computed<PlazaRow[]>(() =>
-  sortedModels.value.flatMap((m) => {
+  sortedModels.value.filter(m => !m.pricing_hidden).flatMap((m) => {
     const base: PlazaRow = { model: m, period: null, key: `${m.platform}:${m.name}` }
     const periodRows = timePeriods(m).map<PlazaRow>((p, idx) => ({
       model: m,
@@ -613,6 +615,10 @@ function trimZero(n: number): string {
 
 <style scoped>
 .plaza-pricing-table { font-variant-numeric: tabular-nums; --pz-title: var(--ag-ink); --pz-bg: var(--ag-paper); --pz-bg-hover: var(--ag-paper); }
+.pricing-hidden-models { list-style: none; margin: 0; padding: 0; }
+.pricing-hidden-models li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 9px; padding: 15px 19px; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent); font-size: 12px; }
+.pricing-hidden-models code { overflow-wrap: anywhere; }
+.pricing-hidden-models span { opacity: .72; }
 .pz-bg, .pz-cell { background-color: var(--pz-bg); }
 .pz-title, .pz-unit { color: var(--pz-title); border-color: var(--ag-rule); }
 
@@ -622,4 +628,16 @@ function trimZero(n: number): string {
 .plaza-pricing-table:not(#ag) th { font-weight: 600; background: var(--ag-paper-2); }
 .plaza-pricing-table:not(#ag) tbody tr:hover td { background: var(--ag-paper-2); }
 @media (min-width: 641px) { .plaza-pricing-table:not(#ag) th, .plaza-pricing-table:not(#ag) td { padding-top: 15px; padding-bottom: 15px; } }
+@media (max-width: 640px) {
+ .plaza-pricing-table:not(#ag) table { min-width: 0 !important; width: 100%; display: block; }
+ .plaza-pricing-table colgroup { display: none; }
+ .plaza-pricing-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .plaza-pricing-table tbody { display: block; width: 100%; }
+ .plaza-pricing-table tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 15px 12px; gap: 12px; }
+ .plaza-pricing-table:not(#ag) td { border: 0; padding: 0; min-width: 0; overflow-wrap: anywhere; }
+ .plaza-pricing-table td:first-child { grid-column: 1 / -1; padding-bottom: 12px !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent) !important; }
+ .plaza-pricing-table td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; font-weight: 400; opacity: .72; margin-bottom: 5px; }
+ .plaza-pricing-table td[colspan] { grid-column: 1 / -1; }
+ .pricing-table-toolbar { padding: 12px; }
+}
 </style>

@@ -23,15 +23,16 @@ class OriginRetryCasesTests(unittest.TestCase):
         first = harness.retry_cases
         seed(harness)
         self.assertEqual(len(first), CASE_COUNT)
-        self.assertEqual(CASE_COUNT, 51)
+        self.assertEqual(CASE_COUNT, 40)
         self.assertEqual({r["grammar"] for r in first}, {"messages", "chat", "responses", "gemini"})
         self.assertEqual(len({r["key"] for r in first}), CASE_COUNT)
         self.assertTrue(first[0]["key"] != harness.retry_cases[0]["key"])
         self.assertTrue(all("UPDATE api_keys" not in value for value in sql))
         self.assertTrue(all(value.startswith("BEGIN;") and value.endswith("COMMIT;") for value in sql))
-        # Passthrough deliberately ignores explicit model mapping. These four
-        # accounts must reach the persistent unsupported-model classifier.
-        self.assertEqual(sql[0].count('"openai_passthrough": false'), 4)
+        self.assertNotIn("INSERT INTO accounts", sql[0])
+        self.assertEqual(sql[0].count("INSERT INTO user_subscriptions"), 8)
+        self.assertEqual(sum(row["stop"] for row in first), 8)
+        self.assertTrue(all(not row["stop"] for row in first if row["status"] != 429))
 
     def test_retry_probe_reads_actual_responses_and_uses_the_requested_route(self):
         requests = []
@@ -89,14 +90,14 @@ class OriginRetryCasesTests(unittest.TestCase):
             thread.join()
 
     def test_rejection_requires_zero_provider_attempts_not_just_zero_executions(self):
-        observed = {"status": 401, "retry_error_valid": True, "x_should_retry": "false"}
+        observed = {"status": 429, "retry_error_valid": True, "x_should_retry": "false"}
         delta = {"provider_requests": 0, "executions": 0, "usage_rows": 0, "usage_events": 0, "billed_usd": 0}
-        self.assertTrue(all(checks(observed, delta, status=401, stop=True, implemented=True).values()))
+        self.assertTrue(all(checks(observed, delta, status=429, stop=True, implemented=True).values()))
         for key in delta:
-            self.assertFalse(all(checks(observed, {**delta, key: 1}, status=401, stop=True, implemented=True).values()))
-        self.assertFalse(all(checks({**observed, "x_should_retry": None}, delta, status=401, stop=True, implemented=True).values()))
-        self.assertFalse(all(checks(observed, delta, status=401, stop=False, implemented=True).values()))
-        self.assertTrue(all(checks({**observed, "x_should_retry": None}, delta, status=401, stop=True, implemented=False).values()))
+            self.assertFalse(all(checks(observed, {**delta, key: 1}, status=429, stop=True, implemented=True).values()))
+        self.assertFalse(all(checks({**observed, "x_should_retry": None}, delta, status=429, stop=True, implemented=True).values()))
+        self.assertFalse(all(checks(observed, delta, status=429, stop=False, implemented=True).values()))
+        self.assertTrue(all(checks({**observed, "x_should_retry": None}, delta, status=429, stop=True, implemented=False).values()))
 
     def test_error_grammar_accepts_existing_auth_shape_without_new_envelope(self):
         self.assertTrue(valid_error({"code": "INVALID_API_KEY", "message": "fixture"}, "messages"))

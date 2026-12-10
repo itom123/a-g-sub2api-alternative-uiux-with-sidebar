@@ -61,6 +61,7 @@
       </button>
     </div>
 
+    <ReferencePricePreview :entry="entry" @update="emit('update', $event)" />
     <!-- Expandable content with transition -->
     <div
       class="collapsible-content"
@@ -320,6 +321,7 @@ import IntervalRow from './IntervalRow.vue'
 import ModelTagInput from './ModelTagInput.vue'
 import TimePricingSection from './TimePricingSection.vue'
 import type { PricingFormEntry, IntervalFormEntry } from './types'
+import ReferencePricePreview from '@/features/pricing-controls/ReferencePricePreview.vue'
 import { perTokenToMTok, getPlatformTagClass, isValidPositiveMultiplier, validateReasoningEffortMultipliers } from './types'
 import { REASONING_EFFORT_LEVELS, type ReasoningEffortLevel } from '@/constants/channel'
 import type { BillingMode } from '@/api/admin/channels'

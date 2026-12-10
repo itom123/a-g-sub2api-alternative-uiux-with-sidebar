@@ -59,3 +59,39 @@ func TestChannelPricingCatalogKeepsAdminAuthorizationBoundary(t *testing.T) {
 		})
 	}
 }
+
+func TestProviderPricingVisibilityKeepsAdminAuthorizationBoundary(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, method := range []string{http.MethodGet, http.MethodPut} {
+		for _, tc := range []struct {
+			name   string
+			policy *adminaccess.Policy
+			status int
+		}{
+			{"anonymous", nil, http.StatusUnauthorized},
+			{"model-reader", &adminaccess.Policy{GlobalPermissions: []string{"models.defaults.read"}}, http.StatusForbidden},
+			{"full-admin", &adminaccess.Policy{FullAccess: true}, http.StatusOK},
+		} {
+			t.Run(method+"/"+tc.name, func(t *testing.T) {
+				settings := service.NewSettingService(nil, nil)
+				settings.SetScopedAdminKeyRepository(&scopedRouteKeys{})
+				key := ""
+				if tc.policy != nil {
+					var err error
+					key, _, err = settings.CreateScopedAdminKey(context.Background(), service.ScopedAdminKeyInput{Name: "price disclosure", Enabled: true, ConfirmFullAccess: tc.policy.FullAccess, Policy: *tc.policy}, 9)
+					require.NoError(t, err)
+				}
+				auth := middleware.NewAdminAuthMiddleware(nil, service.NewUserService(&scopedRouteUsers{}, nil, nil, nil), settings, nil)
+				r := gin.New()
+				r.Handle(method, "/api/v1/admin/settings/pricing-visibility", gin.HandlerFunc(auth), func(c *gin.Context) { c.Status(http.StatusOK) })
+				req := httptest.NewRequest(method, "/api/v1/admin/settings/pricing-visibility", nil)
+				if key != "" {
+					req.Header.Set("x-api-key", key)
+				}
+				w := httptest.NewRecorder()
+				r.ServeHTTP(w, req)
+				require.Equal(t, tc.status, w.Code, w.Body.String())
+			})
+		}
+	}
+}

@@ -1,10 +1,10 @@
 <template>
-  <div data-testid="configured-channels">
+  <div data-testid="configured-channels" class="configured-channel-list">
     <p class="mb-4 leading-relaxed">管理视图展示服务器已配置的渠道、分组和模型映射。它不代表管理员个人密钥拥有这些组的权限；员工看到的是各自获授权的分组。</p>
     <EmptyState v-if="error" role="alert" title="配置读取失败。" description="请刷新重试。" />
     <p v-else-if="loading && !channels.length">正在读取渠道配置…</p>
     <EmptyState v-else-if="!filtered.length" :title="channels.length ? '没有符合搜索条件的渠道。' : '尚未配置渠道。'" />
-    <section v-for="channel in filtered" :key="channel.id" class="ag-channel card mb-4 p-4 md:p-6">
+    <section v-for="channel in filtered" :key="channel.id" class="configured-channel">
       <header class="flex flex-wrap items-baseline justify-between gap-3 border-b pb-4">
         <h2 class="text-2xl font-bold">{{ channel.name }}</h2>
         <span class="ag-status">{{ channel.status === 'active' ? '已启用' : '已停用' }}</span>
@@ -16,7 +16,7 @@
           <span>{{ group.platform }} · {{ group.rate_multiplier }}× · {{ group.status === 'active' ? '启用' : '停用' }}</span>
         </div>
       </div>
-      <h3 class="mb-2 mt-4 font-semibold">已配置模型映射</h3>
+      <details class="configured-model-mappings"><summary>模型映射 · {{ Object.values(channel.model_mapping).reduce((count, mapping) => count + Object.keys(mapping).length, 0) }}</summary>
       <ul class="grid gap-2 sm:grid-cols-2">
         <template v-for="(mapping, platform) in channel.model_mapping" :key="platform">
           <li v-for="(target, source) in mapping" :key="source" class="min-w-0 border p-3 text-sm">
@@ -25,8 +25,9 @@
           </li>
         </template>
       </ul>
+      </details>
       <p class="my-3 text-sm">{{ channel.restrict_models ? '该渠道限制模型范围。' : '映射表用于路由；它不是完整的可用模型白名单。' }} 实际可用性由账户权限与上游状态共同决定。</p>
-      <RouterLink to="/admin/channels" class="btn btn-secondary">管理渠道配置</RouterLink>
+      <RouterLink to="/admin/channels/pricing?view=custom" class="btn btn-secondary">维护渠道报价与模型</RouterLink>
     </section>
   </div>
 </template>
@@ -66,3 +67,15 @@ async function refresh() {
 onMounted(refresh)
 defineExpose({ refresh, loading })
 </script>
+<style scoped>
+.configured-channel-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
+.configured-channel-list > p, .configured-channel-list > :not(section) { grid-column: 1 / -1; }
+.configured-channel { min-width: 0; border: 1px solid var(--ag-rule); padding: 19px 24px; }
+.configured-channel h2 { font-size: 24px; line-height: 31px; }
+.configured-channel > p { font-size: 12px; line-height: 19px; opacity: .72; }
+.configured-model-mappings { margin-top: 19px; }
+.configured-model-mappings summary { cursor: pointer; padding-bottom: 12px; font-size: 13px; font-weight: 600; }
+.configured-channel .ag-status { font-size: 12px; border: 1px solid var(--ag-rule); padding: 4px 7px; }
+@media(max-width:900px) { .configured-channel-list { grid-template-columns: minmax(0,1fr); } }
+@media(max-width:640px) { .configured-channel { padding: 15px 12px; } .configured-channel h2 { font-size: 19px; line-height: 24px; } }
+</style>
