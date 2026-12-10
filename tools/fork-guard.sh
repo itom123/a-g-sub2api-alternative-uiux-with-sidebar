@@ -296,6 +296,11 @@ done
 require_text deploy/production/poller.py "self.settled_status('committed'" "committed deploys retain safe storage cleanup"
 require_text deploy/production/retention.py "'deployment-active'" "cleanup refuses an active deployment"
 require_text deploy/production/package_release.py '"retention_schema": 1' "new packages bind the retention tool"
+require_text deploy/production/poller.py "name='Asia/Shanghai'" "activation window uses fixed China time"
+require_text deploy/production/poller.py "'outside-activation-window'" "outside-window deployments defer normally"
+require_text deploy/production/poller.py "OVERRIDE_NAME = 'ACTIVATION-OVERRIDE.json'" "urgent activation needs an explicit expiring owner override"
+require_text deploy/production/poller.py "'backend_swapped'" "restart correlation uses the actual controller swap event"
+require_text deploy/production/tests/test_activation_window.py "test_fresh_clock_after_prepare_or_checks_cannot_use_earlier_permission" "window is checked again before activation intent"
 
 for f in 	backend/internal/service/payment_session_cancel.go 	backend/internal/service/payment_subscription_policy.go 	backend/internal/service/ops_job_health.go 	backend/internal/service/ops_gateway_overhead.go 	backend/internal/service/ops_request_timing.go 	backend/internal/service/ops_context_limit_error.go 	backend/internal/pkg/usagestats/user_insights.go 	backend/internal/repository/usage_log_repo_user_insights.go 	frontend/src/views/user/subscriptionCheckout.ts 	frontend/src/utils/usageDisplay.ts 	frontend/src/components/charts/trendComparison.ts 	frontend/src/components/user/dashboard/UserDashboardSubscriptions.vue 	frontend/src/components/admin/subscription/SubscriptionUsageCell.vue; do
 	if [[ -f "$f" ]]; then ok "present: $f"; else fail "fork-owned file present: $f"; fi

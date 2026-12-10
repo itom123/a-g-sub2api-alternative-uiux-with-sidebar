@@ -911,6 +911,20 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   `utils/__tests__/iconOnlyButtons.spec.ts`, `components/admin/dashboard/__tests__/{userTrend,quickActions}.spec.ts`,
   `views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts` (health bar, gauges, ladders, system rows).
 
+## 28. China-time production activation window
+
+`deploy/production/poller.py` starts new deployment activations only during
+05:30–06:30 Asia/Shanghai (half-open, fixed UTC+08). Outside it, a new candidate
+is deferred with exit0, without weakening PAUSED, checks, ancestry, baseline or
+same-SHA semantics. The window is rechecked after preparation; a prepared attempt
+that missed it is closed untouched. Recovery of an already-started controller
+continues at all hours. A private, explicit, owner-approved override is bound to
+one candidate, expires within60minutes and bypasses only the clock. The controller's
+actual backend-swap event is retained for restart correlation; unobserved wrapper
+SIGTERM is never invented. Tests: `deploy/production/tests/test_activation_window.py`
+and the existing poller/crash-recovery suite. Upgrade/self-installation and first
+release constraints are documented in `deploy/production/README.md`.
+
 ## Production is built from `main` only
 
 Deployment storage retention is fork-owned in `deploy/production/retention.py`.

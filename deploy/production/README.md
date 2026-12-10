@@ -36,6 +36,79 @@ The existing release workflow remains the normal release channel. This dedicated
 production workflow neither edits VERSION nor invokes the old private deployment
 scripts or any OpenClaw deployment.
 
+## Daily activation window
+
+New activations start only during **05:30 inclusive to 06:30 exclusive
+Asia/Shanghai**, fixed UTC+08:00 (21:30–22:30 UTC on the preceding day). The
+host's timezone and London's daylight-saving changes have no effect.
+
+The poller first preserves its existing PAUSED, unchanged-SHA, ancestry, baseline
+and green-check gates. Outside the window it writes `state: deferred`, reason
+`outside-activation-window`, a structured `activation_gate` and the next opening
+timestamp; it returns exit 0 without staging/preparing a new attempt. This is a
+normal waiting state, not a deployment failure. At the next scheduled poll in
+the window, it rechecks the candidate and every existing gate.
+
+It checks the clock again after preparation and the final GitHub gate, immediately
+before durable activation intent. If preparation crosses the end, the frozen
+controller closes the prepared attempt untouched, releasing its lock, and the
+candidate is deferred. Already-started activations and their recovery continue
+at all hours, including while PAUSED. The window controls starting, not controller
+settlement; it never aborts a running activation at 06:30.
+
+For correlation, `operation.json` and the committed status retain
+`restart_observation.backend_swap_at` from the controller's existing
+`backend_swapped` event. This observes the actual binary replace, not the later
+wrapper SIGTERM. Missing observations remain null/unobserved, and
+`wrapper_sigterm_at` is explicitly null. No request data is copied from the
+controller journal.
+
+### Emergency owner override
+
+Only an explicit, separately owner-approved operator action may create
+`auto-deploy/ACTIVATION-OVERRIDE.json`. On the production POSIX host this must be
+an app-user-owned regular file, mode0600, not a symlink, at most4KiB. Its exact
+schema is:
+
+```json
+{
+  "schema": 1,
+  "source_commit": "<the exact 40-character candidate SHA>",
+  "approved_by": "owner",
+  "approval_id": "<short approval record identifier>",
+  "issued_at": 0,
+  "expires_at": 0
+}
+```
+
+Timestamps are Unix seconds. The lifetime must be positive and at most3600seconds;
+it is valid only from issued_at inclusive until expires_at exclusive. It applies
+only to the pinned candidate. The poller never creates, renews or removes this
+file. Missing, expired, mismatched or invalid flags cannot authorize an out-of-window
+activation; they are recorded by a safe state label, without dumping contents.
+The ordinary daily window remains usable even if a stale flag exists. A valid
+override is rechecked before activation and its ID/times/candidate are retained
+in `activation_gate`; it bypasses only the clock, never PAUSED, checks, ancestry,
+baseline, canary or crash-recovery rules. This file is an operator assertion of
+the owner's approval on an already-trusted host, not cryptographic proof of it.
+
+### Installing the windowed poller itself
+
+The immutable package includes this source in `tools/`. The **currently installed
+poller** performs the first candidate's normal canary/controller activation. Only
+after that commits does `Poller.finish()` verify the tools inventory and atomically
+switch `auto-deploy/current` to the new package's tools. The next natural300-second
+launch runs the new code. `install.py` is a one-time bootstrap and refuses to
+overwrite an existing installation; do not run it to upgrade or edit immutable
+installed tools in place.
+
+Therefore the first F3 release is still controlled by the old, unwindowed poller.
+Its merge approval must include a concrete first-activation timing plan and live
+verification of the tools pointer/hash. Historical CI duration is not a guarantee
+of publication or activation time. A pause/resume or publication hold is a separate
+operational action requiring owner approval; this source change does not create
+or use one. After adoption, ordinary new candidates defer automatically.
+
 ## Frontend and database policy
 
 `index.html` and all current frontend files come from the GitHub build unchanged.
