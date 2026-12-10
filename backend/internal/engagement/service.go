@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"sort"
@@ -92,6 +93,12 @@ func (s *Service) Stop() {
 func (s *Service) loop() {
 	defer close(s.done)
 	run := func() {
+		// A fault in one pass must never take the server down with it (a goroutine's panic would).
+		defer func() {
+			if r := recover(); r != nil {
+				s.log.Error("engagement pass panicked", "panic", r)
+			}
+		}()
 		ctx, cancel := context.WithTimeout(context.Background(), refreshTimeout)
 		defer cancel()
 		go func() {
@@ -181,9 +188,14 @@ func (s *Service) current(ctx context.Context) (*snapshot, error) {
 
 // refresh recomputes every forecast; it re-reads the usage window and refits when asked, when the
 // last fit is old, or on a new day.
-func (s *Service) refresh(ctx context.Context, refit bool) (*snapshot, error) {
+func (s *Service) refresh(ctx context.Context, refit bool) (snap *snapshot, err error) {
 	s.refreshMu.Lock()
 	defer s.refreshMu.Unlock()
+	defer func() {
+		if r := recover(); r != nil {
+			snap, err = nil, fmt.Errorf("engagement: refresh panicked: %v", r)
+		}
+	}()
 	now := s.now()
 	today := DayNumber(now)
 	s.mu.RLock()
@@ -237,7 +249,7 @@ func (s *Service) refresh(ctx context.Context, refit bool) (*snapshot, error) {
 	if len(cohort) > 300 {
 		paths = pathsLarge
 	}
-	snap := &snapshot{models: models, recent: recent, readAt: readAt, today: today, prepared: make(map[int64]prepared, len(cohort))}
+	snap = &snapshot{models: models, recent: recent, readAt: readAt, today: today, prepared: make(map[int64]prepared, len(cohort))}
 	views := make([]CustomerView, 0, len(cohort))
 	for _, c := range cohort {
 		if err := ctx.Err(); err != nil {
