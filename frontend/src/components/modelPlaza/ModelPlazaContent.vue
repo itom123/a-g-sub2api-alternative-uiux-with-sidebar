@@ -1,5 +1,5 @@
 <template>
-  <div class="ag-page pricing-workspace" data-testid="pricing-workspace">
+  <div class="pricing-workspace" data-testid="pricing-workspace">
     <header class="pricing-page-heading">
       <div><h1>{{ t('modelPlaza.title') }}</h1><p>按分组选择模型，直接查看本人适用的价格。</p></div>
       <div class="pricing-page-actions"><RouterLink to="/available-channels" class="btn btn-secondary">模型与分组</RouterLink><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新价格' }}</button></div>

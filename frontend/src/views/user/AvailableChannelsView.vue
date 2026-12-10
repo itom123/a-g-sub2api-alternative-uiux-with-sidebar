@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="ag-page models-groups-workspace" data-testid="models-groups-page">
+    <div class="models-groups-workspace" data-testid="models-groups-page">
       <header class="models-groups-heading">
         <div><h1>{{ t('availableChannels.title') }}</h1><p>{{ auth.isAdmin ? '查看已配置的渠道、分组与模型，管理团队的接入方式。' : '找到自己的分组，复制模型 ID，再按对应密钥配置接入。' }}</p></div>
         <div class="models-groups-actions"><RouterLink to="/model-plaza" class="btn btn-primary">查看实付价格</RouterLink><RouterLink v-if="auth.isAdmin" to="/admin/channels/pricing" class="btn btn-secondary">维护渠道报价</RouterLink><button class="btn btn-secondary" :disabled="isRefreshing" @click="refresh">{{ isRefreshing ? '更新中…' : '刷新目录' }}</button></div>
