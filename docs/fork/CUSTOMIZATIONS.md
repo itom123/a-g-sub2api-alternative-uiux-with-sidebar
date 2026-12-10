@@ -1014,3 +1014,19 @@ release constraints are documented in `deploy/production/README.md`.
 - Guard tests: `tools/upload-sink/sink_test.go` and `config_test.go`; CI in
   `.github/workflows/upload-sink.yml` runs race tests, vet and cross-builds.
   `tools/fork-guard.sh` preserves the source, privacy boundary and CI hook.
+
+## 31. Explicit origin retry hints
+
+Origin business rejections publish x-should-retry:false only at reviewed branches
+while the HTTP writer still owns headers. Fixed calendar quotas and explicit total
+key exhaustion stop the current SDK call; rolling windows and transient capacity,
+RPM, reservations, provider and cache failures preserve their existing retry rules.
+Status, native bodies, Retry-After and SSE bytes are unchanged. Positive future
+reset metadata alone can add checked retry-after-ms; no fallback reset is invented.
+The origin mints no edge ID and this unit has no P2/T2 dependency.
+
+See RETRY_SIGNALS.md for the source-based quota table and four pinned SDK tests.
+Tests include branch/committed-header negative controls, all original75 harness
+cases plus51 synthetic origin rejections/rolling controls, zero provider-request
+oracle checks, and main/candidate native-body/status equality. SDK tests use
+in-memory transports only. Optional error-body annotations remain deferred.

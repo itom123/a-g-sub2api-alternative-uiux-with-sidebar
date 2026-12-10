@@ -204,11 +204,13 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
 """
             self.sql(sql, True)
         pricing = self.work / "pricing"
+        from retry_cases import seed as seed_retry_cases
+        seed_retry_cases(self)
         pricing.mkdir()
         price_file = pricing / "model_pricing.json"
         price_file.write_text(json.dumps({model: {"input_cost_per_token": 0.00001, "output_cost_per_token": 0.00002,
                                                  "max_input_tokens": 2000000, "max_output_tokens": 4096} for model in MODELS.values()}))
-        config = {"database": {"host": "192.0.2.6", "port": self.args.postgres_port, "user": self.database,
+        config = {"run_mode": "standard", "database": {"host": "192.0.2.6", "port": self.args.postgres_port, "user": self.database,
                                "password": self.db_password, "dbname": self.database, "sslmode": "disable"},
                   "redis": {"host": "192.0.2.6", "port": self.args.redis_port},
                   "jwt": {"secret": self.jwt_secret}, "server": {"host": "0.0.0.0", "port": 8080, "mode": "release",
@@ -290,9 +292,13 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             for event in error_events(self.work / (name + "-errors.jsonl"), error_offsets[name], name, observed)]
         observed["rejection_target_hop"] = hop if expected == "reject" else None
         observed["rejection_target_basis"] = "direct fixture target with configured boundary" if case_id.startswith("H02-") and expected == "reject" else None
-        delta = {k: after[k] - before[k] for k in ("executions", "usage_events", "completed", "cancelled", "usage_rows", "input_tokens", "output_tokens")}
+        delta = {k: after[k] - before[k] for k in ("executions", "usage_events", "completed", "cancelled", "usage_rows", "input_tokens", "output_tokens", "provider_requests")}
         delta["billed_usd"] = round(before["balance"] - after["balance"], 10)
         checks = verdict(expected, observed, delta, http2=options.get("http2", False), ciphertext=options.get("ciphertext", False))
+        if options.get("retry_probe"):
+            from retry_cases import checks as retry_checks
+            checks.update(retry_checks(observed, delta, status=options["retry_status"],
+                                       stop=options["retry_stop"], implemented=options["retry_implemented"]))
         if case_id.startswith("H02-") and options.get("http2", False):
             checks["exact_decoded_header_list_budget"] = observed.get("request_header_list_bytes") == options["header_size"]
             checks["single_header_block_frame"] = observed.get("request_header_frame_count") == 1
@@ -329,6 +335,10 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                 self.case(f"H01-{protocol}-{'sse' if stream else 'json'}", protocol=protocol, stream=stream, size=4096)
         if any(row["verdict"] == "fail" for row in self.results):
             raise StageError("baseline_admission_failed")
+        from retry_cases import run as run_retry_cases
+        run_retry_cases(self)
+        if any(row["verdict"] == "fail" for row in self.results):
+            raise StageError("origin_retry_hint_assertion_failed")
         # Padding sizes straddle each nominal ceiling and Go h1's read allowance.
         for hop, limit in (("edge", 16384), ("frontend", 16384), ("frontend32", 32768), ("origin", 65536)):
             for http2 in (False, True):
@@ -412,7 +422,9 @@ def main():
     if sys.platform != "linux" or os.geteuid() != 0 or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
         parser.error("network impairment is restricted to an ephemeral GitHub-hosted Linux runner")
     harness = Harness(args)
+    from retry_cases import CASE_COUNT
     report = {"schema": 1, "lane": args.lane, "source_sha": args.source_sha, "region": args.region,
+              "expected_case_count": 75 + CASE_COUNT,
               "caddy_version": CADDY_VERSION, "caddy_archive_sha256": CADDY_SHA256,
               "app_binary_sha256": hashlib.sha256(Path(args.app).read_bytes()).hexdigest(),
               "harness_sha256": hashlib.sha256(b"".join(path.name.encode() + path.read_bytes() for path in sorted(HERE.glob("*.py")))).hexdigest(),
@@ -437,7 +449,7 @@ def main():
         report["fatal_stage"] = str(exc) if isinstance(exc, StageError) else type(exc).__name__
     finally:
         harness.cleanup()
-        report["verdict"] = "pass" if not report["fatal_stage"] and report["cases"] and all(c["verdict"] == "pass" for c in report["cases"]) else "fail"
+        report["verdict"] = "pass" if not report["fatal_stage"] and len(report["cases"]) == report["expected_case_count"] and all(c["verdict"] == "pass" for c in report["cases"]) else "fail"
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)
         Path(args.output).write_text(json.dumps(report, indent=2) + "\n")
     return 0 if report["verdict"] == "pass" else 1

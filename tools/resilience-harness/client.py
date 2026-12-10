@@ -184,6 +184,14 @@ def raw_request(spec):
               "response_headers_received": False, "body_class": "unobserved", "status_line": None,
               "client_started_unix_s": time.time(), "client_started_monotonic_s": started}
     payload = body(spec.get("protocol", "chat"), spec.get("stream", False), spec.get("size", 808100), spec.get("fixture_tag"))
+    if spec.get("gemini_body"):
+        data = {"contents": [{"role": "user", "parts": [{"text": "fixture"}]}]}
+        data["contents"][0]["parts"][0]["text"] += "x" * max(0, spec.get("size", 4096) - len(json.dumps(data).encode()))
+        payload = json.dumps(data).encode()
+    elif spec.get("request_model"):
+        data = json.loads(payload)
+        data["model"] = spec["request_model"]
+        payload = json.dumps(data, separators=(",", ":")).encode()
     encoding = spec.get("encoding")
     if encoding == "gzip":
         payload = gzip.compress(payload, mtime=0)
@@ -297,6 +305,16 @@ def raw_request(spec):
             received = response.read(2 * 1024 * 1024)
         result["response_bytes"] = len(received)
         result["body_class"] = body_class(received, response.status, spec.get("stream", False))
+        if spec.get("retry_probe"):
+            from retry_cases import valid_error
+            result["x_should_retry"] = response.getheader("x-should-retry")
+            result["retry_after"] = response.getheader("retry-after")
+            result["retry_after_ms"] = response.getheader("retry-after-ms")
+            result["response_sha256"] = hashlib.sha256(received).hexdigest()
+            try:
+                result["retry_error_valid"] = valid_error(json.loads(received), spec["retry_grammar"])
+            except (ValueError, UnicodeError):
+                result["retry_error_valid"] = False
         result["protocol_valid"] = valid_response(received, spec.get("protocol", "chat"), spec.get("stream", False))
         if spec.get("stream") and response.status == 200:
             result["incomplete_native_stream"] = not result["protocol_valid"]

@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/retryhint"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
@@ -161,6 +162,7 @@ func classifyNoAccountErrorFromGin(
 	classification := classifyNoAccountError(ctx, diag, apiKey, routingModel, displayModel, platform)
 	classification.applyRetryAfter(c)
 	if classification.ModelNotFound {
+		retryhint.Stop(c)
 		service.MarkOpsClientBusinessLimited(c, service.OpsClientBusinessLimitedReasonLocalModelConfiguration)
 	}
 	return classification

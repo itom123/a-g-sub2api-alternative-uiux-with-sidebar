@@ -86,7 +86,7 @@ def events(protocol):
 class Oracle:
     def __init__(self):
         self.lock = threading.Lock()
-        self.counts = {"executions": 0, "usage_events": 0, "completed": 0, "cancelled": 0}
+        self.counts = {"executions": 0, "usage_events": 0, "completed": 0, "cancelled": 0, "provider_requests": 0}
         self.control = {}
         self.by_protocol = {}
         self.by_tag = {}
@@ -135,6 +135,8 @@ def provider(address=("127.0.0.1", 9090)):
 
         def do_POST(self):
             path = urlsplit(self.path).path
+            if path != "/_control":
+                oracle.add("provider_requests")
             length = int(self.headers.get("Content-Length", "0"))
             if length > 9 * 1024 * 1024:
                 self.reply(413, {})

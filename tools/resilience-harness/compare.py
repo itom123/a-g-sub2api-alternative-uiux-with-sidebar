@@ -32,6 +32,10 @@ def compare(directory):
             raise ValueError("case_coverage_changed")
         for name in left:
             a, b = left[name], right[name]
+            if name.startswith("T3-") and (not a["observed"].get("response_sha256") or
+                    a["observed"]["response_sha256"] != b["observed"].get("response_sha256") or
+                    a["observed"].get("status") != b["observed"].get("status")):
+                raise ValueError("origin_retry_body_or_status_changed")
             fields = ("status", "transport_error", "http_version", "terminal")
             changed = [field for field in fields if a["observed"].get(field) != b["observed"].get(field)]
             rows.append({"region": region, "case": name, "main_sha": main["source_sha"],

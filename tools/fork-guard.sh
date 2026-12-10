@@ -393,6 +393,13 @@ require_text tools/resilience-harness/test_harness.py 'test_http_error_cannot_hi
 require_text tools/resilience-harness/build_restart_fixture.py 'unmodified_binary_has_no_fixture_route' "HR2 fixture cannot enter the ordinary app binary"
 require_text tools/resilience-harness/test_restart.py 'test_each_short_request_must_reconcile_not_just_aggregate' "restart oracle detects duplicate and missing requests individually"
 
+# 31. Origin retry hints are explicit, headers-only and safe after streaming.
+require_text backend/internal/pkg/retryhint/header.go 'c.Writer.Written()' "retry hints cannot rewrite committed stream headers"
+require_text backend/internal/service/gateway_retry_hint_test.go 'rolling subscription week' "rolling quotas retain current retries"
+require_text backend/internal/server/middleware/retry_hint_test.go 'stale quota status alone' "total-key hints require an actual quota comparison"
+require_text tools/resilience-harness/test_retry_cases.py 'test_rejection_requires_zero_provider_attempts_not_just_zero_executions' "origin rejections cannot hide provider dispatch"
+require_text tools/resilience-harness/sdk-compat/retry.py 'MockTransport' "SDK retry compatibility uses synthetic in-memory transport"
+
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
 else
