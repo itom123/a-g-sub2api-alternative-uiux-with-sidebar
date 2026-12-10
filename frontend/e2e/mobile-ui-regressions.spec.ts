@@ -41,6 +41,8 @@ for (const theme of ['light', 'dark'] as const) {
           expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
           expect(await button.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
         }
+        await page.locator('.ag-account-bulk-actions').evaluate(el => el.scrollIntoView({ block: 'center' }))
+        await page.screenshot({ path: info.outputPath('bulk-actions.png') })
         const trigger = row.locator('[aria-haspopup="menu"]')
         await trigger.scrollIntoViewIfNeeded()
         // The page dismisses row menus on scroll; let the scroll event finish before opening it.
