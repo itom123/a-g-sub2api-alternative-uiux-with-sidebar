@@ -8,6 +8,7 @@ export default {
   noRoutes: 'No valid HTTPS route is configured. Ask the administrator to configure the API address.',
   loading: 'Checking this key’s current model catalog…', noModels: 'No eligible models are available for this application.',
   catalogNote: 'The catalog reflects this key’s group policy; it does not guarantee current upstream capacity. Eligibility is checked again before import.',
+  claudeContextNote: 'Sets the Claude Code auto-compact window to 1M, within the selected model’s actual capacity. Native 1M models otherwise default to compaction near 400K. For an existing setup, import again, activate the provider and restart Claude Code, then check /autocompact; changing the model name alone does not update it.',
   roles: 'Claude model roles (optional)', rolesNote: 'Choose only models this key can access. An omitted role keeps the client’s default behavior; background tasks can use different roles.',
   inheritModel: 'Leave role unspecified', preview: 'Import preview', refresh: 'Refresh models', import: 'Open CC Switch',
   previewProtocol: 'Application · protocol', previewEndpoint: 'Endpoint', previewRole: '{role} role', previewPending: 'Once the application, route and model are chosen, this lists the application, protocol, endpoint and model handed to CC Switch.',

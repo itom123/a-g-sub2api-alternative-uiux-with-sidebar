@@ -36,6 +36,7 @@
           <p v-if="loading" role="status" class="ag-import-status" data-state="loading">{{ t('ccSwitchImport.loading') }}</p>
           <p v-else-if="!eligibleModels.length && !error" role="status" class="ag-import-status">{{ t('ccSwitchImport.noModels') }}</p>
           <p class="ag-import-note">{{ t('ccSwitchImport.catalogNote') }}</p>
+          <p v-if="client === 'claude'" class="ag-import-note" data-testid="ccs-context-note">{{ t('ccSwitchImport.claudeContextNote') }}</p>
           <details v-if="client === 'claude'" class="ag-import-roles">
             <summary>{{ t('ccSwitchImport.roles') }}</summary>
             <p class="ag-import-note">{{ t('ccSwitchImport.rolesNote') }}</p>
