@@ -102,6 +102,16 @@ def correlation_checks(observed, expected_edge, implemented, success=False, edge
     return checks
 
 
+def alternate_strip_checks(control, trusted_control, implemented, trusted_id):
+    return {"alternate_frontend_tripwire_control": control.get("status") == 418
+                and control.get("response_headers_received") is True and not control.get("transport_error")
+                and control.get("response_sha256") == hashlib.sha256(b"synthetic strip tripwire").hexdigest(),
+            "same_lane_origin_trust_positive_control": not implemented or (
+                trusted_control.get("verdict") == "pass" and
+                trusted_control.get("observed", {}).get("correlation_headers", {}).get("ag_edge_id") == trusted_id
+                and trusted_control.get("checks", {}).get("origin_request_metadata_join") is True)}
+
+
 def persistence_checks(state, headers, expected_edge):
     rows = state.get("rows", [])
     return {"native_error_row_persisted": state.get("error_rows", 0) >= 1,
@@ -274,7 +284,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         self.seed()
         cert, key = self.work / "fixture.crt", self.work / "fixture.key"
         command(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-keyout", key,
-                 "-out", cert, "-subj", "/CN=edge.test", "-addext", "subjectAltName=DNS:edge.test,DNS:frontend.test"])
+                 "-out", cert, "-subj", "/CN=edge.test", "-addext", "subjectAltName=DNS:edge.test,DNS:frontend.test,DNS:*.alternate.test"])
         key.chmod(0o600)
         self.ca = str(cert)
         for name, config in configs(self.args.region, cert, key, self.work).items():
@@ -344,6 +354,12 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         edge_access_path = self.work / "edge-correlation.jsonl"
         edge_access_offset = edge_access_path.stat().st_size if edge_access_path.exists() else 0
         spec_file = self.private_json("client-spec.json", spec)
+        strip_control = None
+        if options.get("alternate_strip_probe"):
+            control_spec = {**spec, "host": "127.0.0.1", "port": 8081, "tls": False,
+                            "size": 0, "empty_body": True}
+            control_file = self.private_json("strip-tripwire-spec.json", control_spec)
+            strip_control = json.loads(self.run("frontend", [sys.executable, HERE / "client.py", control_file], timeout=10))
         try:
             observed = json.loads(self.run(namespace, [sys.executable, HERE / "client.py", spec_file], timeout=205) if namespace else command([sys.executable, HERE / "client.py", spec_file], timeout=205))
         except (StageError, ValueError, subprocess.TimeoutExpired) as exc:
@@ -372,6 +388,12 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             implemented = self.args.lane == "candidate" or (Path(self.args.source) / "backend/internal/server/middleware/edge_id.go").exists()
             checks.update(correlation_checks(observed, options["correlation_edge"], implemented,
                                              expected == "success", options.get("edge_generated_error", False)))
+            if options.get("alternate_strip_probe"):
+                trusted = next((row for row in self.results if row["case"] == "H14-trusted-proxy-valid"), {})
+                checks.update(alternate_strip_checks(strip_control, trusted, implemented, options["trusted_control_id"]))
+                observed["strip_tripwire_control"] = {key: strip_control.get(key) for key in
+                    ("status", "response_headers_received", "transport_error", "response_sha256")}
+                observed["strip_origin_trust_control_enforced"] = implemented
             headers = observed.get("correlation_headers", {})
             if not options.get("edge_generated_error"):
                 rows = []
@@ -383,7 +405,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                 observed["origin_completion_metadata"] = rows
                 expected_edge = headers.get("ag_edge_id", "") if options["correlation_edge"] == "minted" else options["correlation_edge"]
                 checks.update(origin_identity_checks(headers, rows, expected_edge if implemented else ""))
-            if hop == "edge-id":
+            if hop == "edge-id" and not options.get("alternate_strip_probe"):
                 rows = []
                 for _ in range(20):
                     rows = edge_access_events(edge_access_path, edge_access_offset)
@@ -476,6 +498,18 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                       protocol="messages", stream=stream, correlation_probe=True, correlation_edge="minted",
                       edge_id_values=[fixture_id], baseline_case="H01-messages-" + ("sse" if stream else "json"),
                       audit_forbidden_ids=[fixture_id, untrusted_id] if stream else None)
+        for label, lines, stream, reject in (
+            ("native-error", [("X-AG-Edge-Id", fixture_id)], False, True),
+            ("success-json", [("X-AG-Edge-Id", fixture_id), ("x-ag-edge-id", untrusted_id),
+                              ("X-AG-Edge-Id", fixture_id + ", " + untrusted_id)], False, False),
+            ("success-sse", [("x-ag-edge-id", fixture_id + ", " + untrusted_id)], True, False)):
+            self.case("H14-alternate-strip-" + label, "reject" if reject else "success",
+                      hop="edge-id", size=4096, protocol="messages", stream=stream,
+                      server_name="probe.alternate.test", edge_id_lines=lines,
+                      missing_model=reject, verify_persistence=reject,
+                      correlation_probe=True, correlation_edge="", alternate_strip_probe=True,
+                      trusted_control_id=trusted_id, audit_forbidden_ids=[fixture_id, untrusted_id],
+                      baseline_case=None if reject else "H01-messages-" + ("sse" if stream else "json"))
         self.case("H14-edge-generated-error-empty", "reject", hop="edge-id", size=0, empty_body=True,
                   protocol="messages", path="/_fixture/edge-error", correlation_probe=True,
                   correlation_edge="minted", edge_id_values=[fixture_id, fixture_id], edge_generated_error=True)
@@ -573,7 +607,7 @@ def main():
         parser.error("network impairment is restricted to an ephemeral GitHub-hosted Linux runner")
     harness = Harness(args)
     report = {"schema": 1, "lane": args.lane, "source_sha": args.source_sha, "region": args.region,
-              "acceptance_profile": args.acceptance_profile, "expected_case_count": 88,
+              "acceptance_profile": args.acceptance_profile, "expected_case_count": 91,
               "caddy_version": CADDY_VERSION, "caddy_archive_sha256": CADDY_SHA256,
               "app_binary_sha256": hashlib.sha256(Path(args.app).read_bytes()).hexdigest(),
               "harness_sha256": hashlib.sha256(b"".join(path.name.encode() + path.read_bytes() for path in sorted(HERE.glob("*.py")))).hexdigest(),

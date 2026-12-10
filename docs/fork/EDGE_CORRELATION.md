@@ -11,11 +11,15 @@ for this decision. Invalid/multiple/untrusted values are removed before handlers
 run. A malformed trust list fails closed for non-loopback peers. UUID versions
 are unrestricted. Accepted IDs are normalized and echoed in the response header.
 
-**Activation gate:** every public SG, JP and direct entry must first overwrite
-client-supplied IDs, minting one UUID per incoming attempt and preserving it
-through private proxies. Trusted loopback alone cannot prove edge provenance
-while a legacy public proxy still forwards client input. Require that deployment
-receipt before merging or activating this feature.
+**Activation gate:** inventory every public route that can reach the origin
+through SG, JP or direct entry before merging or activating T2. Correlated API
+routes must overwrite client-supplied IDs with one fresh UUID per incoming
+attempt and preserve it through private proxies. Other public gateway routes
+must explicitly strip the header and supply no substitute. No public path may
+forward a client value unchanged. Bind the complete route inventory and Set/strip
+operations to each deployed configuration receipt. A trusted loopback peer alone
+does not establish public-edge provenance. Strip-only paths make no edge-support
+correlation promise.
 
 Request-scoped logs carry `edge_id`, including access and body-read diagnostics.
 Middleware sets the accepted response header once for both success and error
