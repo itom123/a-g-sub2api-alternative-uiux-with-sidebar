@@ -1,5 +1,5 @@
 /**
- * Marks icon-only buttons so ag-system.css can draw them as squares (42px, 32px small, 40px in the header).
+ * Marks icon-only buttons so ag-system.css can size their targets consistently.
  *
  * Many upstream views render `.btn` buttons that hold only an icon, without the `btn-icon` class, and
  * toolbar buttons such as "列设置" hide their label below a breakpoint (`hidden md:inline`). CSS cannot
@@ -30,7 +30,9 @@ export function isIconOnlyButton(el: Element): boolean {
 }
 
 export function markIconOnlyButtons(root: ParentNode = document): void {
-  const buttons = Array.from(root.querySelectorAll('.btn'))
+  // Reuse the same visible-label decision for upstream inline copy/utility
+  // actions. Canonical glyphs identify these; arbitrary SVG data/brands do not.
+  const buttons = Array.from(root.querySelectorAll('.btn, button:has(> .ag-icon)'))
   // Read every button first, then write, so style reads never interleave with attribute changes.
   const iconOnly = buttons.map(isIconOnlyButton)
   buttons.forEach((el, index) => {

@@ -676,6 +676,9 @@ html.dark {
    below, 19px each side, on the 19px caption line, so a one-line note sits centred in its box. HelpTooltip.vue keeps
    it 9px off its trigger and 16px inside the window. */
 :root body .ag-help-tooltip:not(#ag) { padding: var(--ag-g-12) var(--ag-g-19); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* A real explanation gets a 24px target, independently of the 15px glyph.
+   Custom chip/text triggers keep their existing layout. */
+.ag-help-icon-trigger { justify-content: center; min-width: var(--ag-g-24); min-height: var(--ag-g-24); }
 
 /* Status chips (accounts table: a model's rate limit, credits, 429, 529). One size whatever they say (owner, 6 December:
    the Fable and other error boxes should be "统一尺寸"): 24px tall, one minimum width, the name at the start and the
@@ -702,11 +705,9 @@ html.dark {
 :root body .ag-status-chip-name:not(#ag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :root body .ag-status-chip-time:not(#ag) { margin-inline-start: auto; padding-inline-start: var(--ag-g-9); font-size: var(--ag-type-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
 
-/* Payment overview cards (OrderStatsCards.vue): the admin dashboard's stat card, with one ink icon leading the label.
-   Owner, 6 December: the icons sat at four different heights in four different tinted squares. Each icon is 15px on
-   the label's 19px line, 7px before the word, so all four icons, labels, figures and captions share one start line. */
+/* Payment overview labels keep the shared start line. The 10 December icon
+   audit removes their redundant ornaments; labels, figures and captions align. */
 :root body .ag-pay-stat-label:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); }
-:root body .ag-pay-stat-icon:not(#ag) { flex: none; width: var(--ag-g-15); height: var(--ag-g-15); color: var(--ag-ink) !important; }
 
 /* Usage meters (.ag-usage-meter: account quota windows, platform quotas, share bars). Owner, 6 December: the bars were
    all ink, so an admin could not see which upstream accounts need attention. A judged window (data-tone, set from its
@@ -807,6 +808,16 @@ html.dark {
 :root body .btn:is(.btn-sm, .btn-xs, [class~='text-xs'], [class*='py-0'], [class*='py-1']):not(.btn-lg):not(#ag) { min-height: var(--ag-control-sm); padding-block: 0 !important; padding-inline: var(--ag-pad-x-sm) !important; gap: var(--ag-gap-icon-sm); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body .btn.btn-lg:not(#ag) { min-height: var(--ag-control-lg); padding-block: 0 !important; padding-inline: var(--ag-pad-x-lg) !important; gap: var(--ag-gap-icon-lg); font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
 :root body .btn > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0; }
+/* Icon audit, 10 December: keep the existing control boxes and page grids.
+   A table action needs a readable glyph in its 31px square. These selectors
+   affect our icon component only: plots, provider marks and brand art retain
+   their own geometry. */
+:root body :is(.ag-group-action, .ag-row-action, .ag-row-menu-item) > .ag-icon:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
+:root body :is(main.ag-workspace, .modal-content) button[data-ag-icon-only]:not(.btn):not(#ag) { display: inline-flex; align-items: center; justify-content: center; min-width: var(--ag-control-sm); min-height: var(--ag-control-sm); }
+:root body :is(main.ag-workspace, .modal-content) button[data-ag-icon-only]:not(.btn) > .ag-icon:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); }
+:root body .ag-status-chip > .ag-icon:not(#ag),
+:root body .ag-account-platform .ag-platform-item > .ag-icon:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+:root body .settings-tab-icon > .ag-icon:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
 :root body .btn:is(.btn-sm, .btn-xs, [class~='text-xs'], [class*='py-0'], [class*='py-1']):not(.btn-lg) > svg:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
 :root body .btn.btn-lg > svg:not(#ag) { width: var(--ag-icon-control-lg); height: var(--ag-icon-control-lg); }
 /* Icon-only buttons are squares at their size class: 39px, 31px when small, 39px in the header.
@@ -855,6 +866,7 @@ html.dark {
   line-height: 22px;
 }
 :root body .badge > svg:not(#ag) { width: var(--ag-type-caption); height: var(--ag-type-caption); flex: none; }
+:root body .badge > .ag-icon:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
 
 /* Forms: fields are controls (39px, body text); labels lead by 9px, hints follow at 5px. Side padding stays with
    the markup, which leaves room for leading icons (pl-10 search fields). */
@@ -2031,8 +2043,8 @@ html.dark {
   width: var(--ag-icon-control);
   height: var(--ag-icon-control);
   background: currentColor !important;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 :root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-mask]:disabled:not(#ag)::before { animation: ag-refresh-turn 0.9s linear infinite; }
 :root body [data-ag-refresh-only][data-ag-refresh-only]:hover:not(:disabled):not(#ag) { outline: 0; background: transparent !important; filter: var(--ag-halo); }

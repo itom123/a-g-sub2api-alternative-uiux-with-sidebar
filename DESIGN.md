@@ -222,6 +222,35 @@ One family, everywhere (`ag-system.css` §15):
 - **Disclosure** (`details > summary`): a 39px row with a chevron that turns when open.
 - Choices that used to be dropdowns become segmented controls when there are seven or fewer (the account page's date range and refresh interval).
 
+## Interface icon roles
+
+Owner, 10 December 2026: audit every sidebar subpage; remove useless miniature
+logos and correct disproportionate glyphs. Reuse `Icon.vue`, `iconPaths.ts`,
+`RowActions.vue`, `HelpTooltip.vue` and the existing control tokens first.
+
+- **Titles and metric labels use words.** Do not put a chart, bolt, clock,
+  payment or upload ornament beside a heading that already names the content.
+  Remove its holder too. A disclosure keeps its working chevron, a status keeps
+  its signal, and a help trigger keeps its explanation.
+- **One optical frame.** Canonical paths use their existing 24-unit coordinates
+  inside a 20-unit optical frame (2–22), retaining cap/join clearance. This makes
+  the painted shape readable without enlarging or moving every containing box.
+  The square caps, miter joins and AG ink remain. Dense pictograms are simplified
+  so neighbouring strokes stay distinct at navigation and action sizes.
+- **Sizes follow the existing ladder.** A micro marker is 12px; caption/status
+  icons are 15px; body/control icons are 19px; large icons are 24px; display
+  illustrations use 31/39/50px. A table's 31px action square holds a 19px glyph.
+  Its tooltip and accessible name remain; phone actions retain visible names.
+  The default help trigger has a 24px target, independently of its 15px glyph.
+- **Only the icon component gets icon rules.** Provider/platform brands, the AG
+  glitch mark, custom navigation artwork, QR codes and SVG chart data are not
+  interface glyphs. They retain their geometry and their own sizing rules.
+- **References used:** the local awesome-design-md GitHub analysis informs
+  alignment and hierarchy within ruled cells; Retool informs consistent control
+  rhythm and separation of text from functional symbols. Their marketing
+  palettes, rounded tiles and fonts are not copied. The optical frame, role
+  sizes and removal decisions above are AG-specific choices.
+
 ## Check marks
 
 Every check-selection is one square (owner, 7 December: "所有界面的勾选都不是完美的方块"; `ag-system.css` §25). Native checkboxes kept the browser's own rounded drawing whatever `border-radius` said, so every box is drawn by the system:
@@ -236,7 +265,7 @@ A box with no data keeps its populated height and shows, faintly, the shape of w
 
 - **Plot** (`shape="plot"`, charts): four faint rules (10% ink) and an ink baseline, like the chart at rest.
 - **Rows** (`shape="rows"`, the default for tables and lists): faint rules every 50px, like rows waiting for data.
-- **Message:** on paper in the middle, at most 61.8% of the width: a 39px framed mark (a chart or an inbox), the title (19px), a caption, and one action when there is something to do. `compact` drops the mark in small boxes (under about 10rem). The whole message takes about 61.8% of the box's height in a chart card.
+- **Message:** on paper in the middle, at most 61.8% of the width: the title (19px), a caption, and one action when there is something to do. Owner, 10 December: the structural silhouette and words replace the automatic miniature chart/inbox logo. A caller can explicitly supply a meaningful mark; `compact` omits that mark in small boxes (under about 10rem). The populated container height stays stable.
 - Older `.ag-empty` panels with their own content take the same look without new markup: ruled rows at the sides and the content on a paper band in the middle 61.8%. Empty states never use a dashed frame: dashed means "unknown".
 - A one-line empty row inside a populated table (an expanded breakdown) stays a caption.
 

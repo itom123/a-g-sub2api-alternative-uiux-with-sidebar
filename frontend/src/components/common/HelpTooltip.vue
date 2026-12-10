@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
   <div
     ref="trigger"
     class="group relative inline-flex items-center align-middle"
-    :class="{ 'ml-1': props.spaced }"
+    :class="{ 'ml-1': props.spaced, 'ag-help-icon-trigger': !$slots.trigger }"
     tabindex="0"
     :role="props.trigger === 'click' ? 'button' : undefined"
     :aria-describedby="show ? tooltipId : undefined"

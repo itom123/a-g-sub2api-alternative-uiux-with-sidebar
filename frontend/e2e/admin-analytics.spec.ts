@@ -52,7 +52,7 @@ async function assertMonitorControlGeometry(monitor: Locator) {
       controlSize, iconSize, viewport: innerWidth, contentWidth: root.getBoundingClientRect().width,
       filters: Array.from(root.querySelectorAll('.channel-overview-controls .ag-segmented, .channel-overview-controls select, .channel-overview-controls > button'), rect),
       actions: Array.from(root.querySelectorAll('header button'), rect),
-      icons: Array.from(root.querySelectorAll('header button svg, .analytics-state svg, .monitor-trend-icon svg'), rect),
+      icons: Array.from(root.querySelectorAll('header button svg, .analytics-state svg'), rect),
     }
   })
   expect(geometry.filters.length).toBeGreaterThanOrEqual(3)

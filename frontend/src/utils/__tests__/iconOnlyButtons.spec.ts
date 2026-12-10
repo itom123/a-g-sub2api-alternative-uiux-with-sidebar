@@ -39,6 +39,18 @@ describe('icon-only button marks', () => {
     expect(isIconOnlyButton(root.querySelector('button')!)).toBe(true)
   })
 
+  it('includes inline canonical-icon actions and releases them when a label becomes visible', () => {
+    const root = mount('<button title="Copy"><svg class="ag-icon"/></button><button><svg class="ag-icon"/>Copy</button><button><svg class="chart-data"/></button>')
+    const [copy, named, chart] = Array.from(root.querySelectorAll('button'))
+    markIconOnlyButtons(root)
+    expect(copy.hasAttribute(ICON_ONLY_ATTRIBUTE)).toBe(true)
+    expect(named.hasAttribute(ICON_ONLY_ATTRIBUTE)).toBe(false)
+    expect(chart.hasAttribute(ICON_ONLY_ATTRIBUTE)).toBe(false)
+    copy.append(document.createTextNode('Copy'))
+    markIconOnlyButtons(root)
+    expect(copy.hasAttribute(ICON_ONLY_ATTRIBUTE)).toBe(false)
+  })
+
   it('treats a label that is not displayed or is sr-only as no label', () => {
     const root = mount(`
       <button class="btn" id="hidden-label">${SVG}<span style="display: none">Columns</span></button>

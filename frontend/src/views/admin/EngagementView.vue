@@ -22,7 +22,7 @@
       <template v-if="overview">
         <DashboardStatGrid>
           <div v-for="card in cards" :key="card.key" class="card ag-engagement-stat" :data-testid="`engagement-stat-${card.key}`">
-            <p class="ag-pay-stat-label"><Icon :name="card.icon" size="sm" class="ag-pay-stat-icon" /><span>{{ card.label }}</span></p>
+            <p class="ag-pay-stat-label"><span>{{ card.label }}</span></p>
             <p class="ag-engagement-stat-figure">{{ card.figure }}</p>
             <p class="ag-engagement-stat-caption">{{ card.caption }}</p>
           </div>

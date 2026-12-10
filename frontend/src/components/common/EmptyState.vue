@@ -4,10 +4,11 @@
          its populated height and shows the shape of what belongs there, faintly: a resting plot for charts, ruled rows
          for tables and lists. The message sits on paper in the middle, at most 61.8% of the width. -->
     <div class="ag-nodata-body">
-      <span v-if="!compact" class="ag-nodata-mark" aria-hidden="true">
+      <!-- A caller can supply a meaningful mark. The default empty table/plot
+           already has its structural silhouette and words; no miniature logo. -->
+      <span v-if="!compact && (icon || $slots.icon)" class="ag-nodata-mark" aria-hidden="true">
         <slot name="icon">
           <component v-if="icon" :is="icon" class="empty-state-icon" aria-hidden="true" />
-          <Icon v-else :name="shape === 'plot' ? 'chartBar' : 'inbox'" size="md" class="empty-state-icon" />
         </slot>
       </span>
       <h3 class="empty-state-title ag-nodata-title">{{ displayTitle }}</h3>
@@ -50,7 +51,7 @@ interface Props {
   message?: string
   /** What the box holds when it has data: a chart ('plot') or rows of a table or list ('rows'). */
   shape?: 'plot' | 'rows'
-  /** Small boxes (under about 10rem): the message without its mark. */
+  /** Small boxes (under about 10rem): the message without a supplied mark. */
   compact?: boolean
 }
 

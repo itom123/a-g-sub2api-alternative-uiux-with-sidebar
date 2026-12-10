@@ -5,7 +5,7 @@ import { audit } from './audit'
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [320, 390, 768, 1024, 1440]) {
     test(`${theme} shared controls at ${width}px`, async ({ page }, info) => {
-      test.skip(!!process.env.PORTAL_BASE_URL, 'The component fixture is available only on the local test server.')
+      test.skip(!!process.env.PORTAL_BASE_URL && process.env.PORTAL_UI_ACCEPTANCE !== '1', 'The component fixture is available only on the local test server.')
       await page.setViewportSize({ width, height: 900 })
       await prepare(page, theme, false)
       await page.goto('/e2e/controls.html', { waitUntil: 'networkidle' })
