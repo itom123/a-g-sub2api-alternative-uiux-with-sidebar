@@ -2,6 +2,7 @@ import unittest
 import io
 import json
 import tempfile
+import copy
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -10,6 +11,8 @@ from observations import origin_completion, OriginCompletions, edge_access_event
 from topology import configs
 from client import raw_request, BIOConnection
 from edge_error_case import tcp_header, delivery, characterize, TCPHeaders, reconcile_flows
+from acceptance import P3_CASE, P3_OWNER, classify, case_acceptable, known_defect_eligible
+from compare import compare, summary_markdown
 
 
 class CorrelationTests(unittest.TestCase):
@@ -145,6 +148,116 @@ class CorrelationTests(unittest.TestCase):
         self.assertEqual(len(attempt["tcp_headers"]), 2)
         self.assertEqual(attempt["first_rst_sender"], "edge")
         self.assertTrue(attempt["client_syn_observed"])
+        capture.stdout(io.BytesIO(b"\n \t\nmalformed packet\n"))
+        self.assertEqual(capture.blank_lines, 2)
+        self.assertEqual(capture.unparsed_lines, 1)
+
+    def known_delivery_fixture(self, original_pass=False):
+        edge = "330e8400-e29b-11d4-a716-446655440000"
+        logs = [{"edge_id": edge, "status": 502}]
+        good = {"status": 502, "native_error_valid": True, "edge_response_header_count": 1,
+                "http_version": "1.1", "correlation_headers": {"ag_edge_id": edge}}
+        reset = {"status": 0, "response_headers_received": False, "transport_error": "ConnectionResetError",
+                 "transport_error_phase": "response-headers-read"}
+        zero = {"executions": 0, "usage_events": 0, "usage_rows": 0, "billed_usd": 0}
+        attempts = []
+        for mode in ("close", "keep-alive", "h2"):
+            for size in (0, 4096, 65536, 524288):
+                for repeat in range(1, 6):
+                    failed = mode == "close" and size > 0
+                    client = copy.deepcopy(reset if failed else good)
+                    if mode == "h2":
+                        client.update(http_version="2", h2_stream_ended=True)
+                    attempts.append({"connection": mode, "body_bytes": size, "repeat": repeat,
+                        "client": client, "edge_access": logs, "client_syn_observed": True,
+                        "tcp_headers": [{"sender": "client", "flags": "S"}],
+                        "first_rst_sender": "edge" if failed else None})
+        diag = {"oracle_delta": zero, "attempts": attempts, "expected_caddy_pid": 10, "edge_listener_pids": [10],
+                "capture": {"ready": True, "readers_drained": True, "kernel_drops": 0, "unparsed_lines": 0,
+                            "packets_captured": 60, "decoded_lines": 60, "retained_headers": 60},
+                "checks": {key: True for key in ("all_60_attempts_observed", "edge_listener_owned_by_caddy",
+                    "tcp_evidence_complete", "no_diagnostic_execution_usage_or_charge")}}
+        observed = {**copy.deepcopy(good if original_pass else reset), "logical_bytes": 4096, "encoded_bytes": 4096,
+                    "http_version": "1.1", "edge_access_metadata": logs, "early_response_characterization": diag}
+        return {"case": P3_CASE, "hop": "edge-id", "observed": observed, "oracle_delta": zero,
+                "checks": {"not_executed": True, "no_invented_origin_ids": True,
+                           "diagnostic_unread_body_error_delivery_complete": False},
+                "verdict": "fail", "known_defect": None}
+
+    def test_origin_profile_retains_false_checks_and_strict_p3_still_fails(self):
+        row = self.known_delivery_fixture()
+        before = copy.deepcopy(row["checks"])
+        classify(row, "origin")
+        self.assertEqual(row["verdict"], "known_defect")
+        self.assertEqual(row["known_defect"], P3_OWNER)
+        self.assertEqual(row["checks"], before)
+        self.assertTrue(case_acceptable(row, "origin"))
+        self.assertFalse(case_acceptable(row, "p3"))
+        tampered = copy.deepcopy(row)
+        tampered["known_defect_detail"]["counts"][0]["delivered"] = 999
+        self.assertFalse(case_acceptable(tampered, "origin"))
+        strict = self.known_delivery_fixture()
+        classify(strict, "p3")
+        self.assertEqual(strict["verdict"], "fail")
+
+    def test_known_defect_never_waives_capture_origin_provider_or_unknown_failures(self):
+        variants = []
+        row = self.known_delivery_fixture(); row["observed"]["early_response_characterization"]["capture"]["unparsed_lines"] = 1; variants.append(row)
+        row = self.known_delivery_fixture(); row["oracle_delta"]["executions"] = 1; variants.append(row)
+        row = self.known_delivery_fixture(); row["checks"]["new_unrelated_failure"] = False; variants.append(row)
+        row = self.known_delivery_fixture(); row["case"] = "H14-public-success-json"; variants.append(row)
+        row = self.known_delivery_fixture(); row["observed"]["logical_bytes"] = 0; variants.append(row)
+        row = self.known_delivery_fixture(); row["observed"]["early_response_characterization"]["attempts"][5]["first_rst_sender"] = "client"; variants.append(row)
+        row = self.known_delivery_fixture(); row["observed"]["early_response_characterization"]["attempts"][20]["client"] = {"status": 0}; variants.append(row)
+        row = self.known_delivery_fixture(original_pass=True); row["observed"]["edge_response_header_count"] = 2; variants.append(row)
+        for row in variants:
+            self.assertFalse(known_defect_eligible(row))
+            classify(row, "origin")
+            self.assertEqual(row["verdict"], "fail")
+
+    def test_observed_original_pass_remains_known_and_visible_for_review(self):
+        row = self.known_delivery_fixture(original_pass=True)
+        classify(row, "origin")
+        self.assertEqual(row["verdict"], "known_defect")
+        detail = row["known_defect_detail"]
+        self.assertTrue(detail["review_flags"])
+        text = summary_markdown({"verdict": "pass", "acceptance_profile": "origin", "p3_delivery": [
+            {**detail, "disposition": "KNOWN-DEFECT", "region": "sg", "lane": "candidate"}]})
+        self.assertIn("P3-DELIVERY", text)
+        self.assertIn("REVIEW", text)
+        self.assertIn("0/5", text)
+
+    def test_comparison_revalidates_known_defect_and_rejects_mixed_profiles(self):
+        row = self.known_delivery_fixture()
+        classify(row, "origin")
+        report = {"verdict": "pass", "acceptance_profile": "origin", "expected_case_count": 1,
+                  "source_sha": "a" * 40, "config_hashes": {"edge": {"semantic_sha256": "same"}}, "cases": [row]}
+        with tempfile.TemporaryDirectory() as directory:
+            for region in ("sg", "jp"):
+                for lane in ("main", "candidate"):
+                    Path(directory, region + "-" + lane + ".json").write_text(json.dumps(report))
+            result = compare(directory)
+            self.assertEqual(result["verdict"], "pass")
+            self.assertEqual(result["known_defect_count"], 2)
+            self.assertEqual(len(result["p3_delivery"]), 4)
+            changed = copy.deepcopy(report); changed["cases"][0]["oracle_delta"]["executions"] = 1
+            Path(directory, "jp-candidate.json").write_text(json.dumps(changed))
+            with self.assertRaisesRegex(ValueError, "missing_or_failed_cases"):
+                compare(directory)
+            changed = copy.deepcopy(report); changed["acceptance_profile"] = "p3"
+            Path(directory, "jp-candidate.json").write_text(json.dumps(changed))
+            with self.assertRaisesRegex(ValueError, "acceptance_profile_mismatch"):
+                compare(directory)
+
+    def test_strict_p3_requires_actual_delivery_even_if_raw_verdict_claims_pass(self):
+        row = self.known_delivery_fixture(original_pass=True)
+        row["checks"] = {"all_claimed_green": True}
+        row["verdict"] = "pass"
+        self.assertFalse(case_acceptable(row, "p3"))
+        observed = row["observed"]
+        for attempt in observed["early_response_characterization"]["attempts"]:
+            attempt["client"] = {key: value for key, value in observed.items() if key not in ("early_response_characterization", "edge_access_metadata")}
+        self.assertTrue(case_acceptable(row, "p3"))
 
     def test_diagnostic_reader_does_not_close_socket_before_peer_close_observation(self):
         connection = MagicMock()

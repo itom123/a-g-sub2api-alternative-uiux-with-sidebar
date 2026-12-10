@@ -124,7 +124,8 @@ def h2_early_error_request(spec):
                 sock.sendall(pending)
         data = bytes(received)
         result.update(response_bytes=len(data), response_sha256=hashlib.sha256(data).hexdigest(),
-                      response_body_complete=result["h2_stream_ended"], body_class=body_class(data, result["status"]))
+                      response_body_complete=result["h2_stream_ended"], body_class=body_class(data, result["status"]),
+                      body_complete_s=round(time.monotonic() - started, 6) if result["h2_stream_ended"] else None)
         try:
             error = json.loads(data)
             result["native_error_valid"] = (error.get("type") == "error" and isinstance(error.get("error"), dict)

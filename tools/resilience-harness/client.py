@@ -338,6 +338,7 @@ def raw_request(spec):
         result["response_bytes"] = len(received)
         if spec.get("early_error_probe"):
             result["response_body_complete"] = True
+            result["body_complete_s"] = round(time.monotonic() - started, 6)
             if spec.get("keep_alive"):
                 # An idle read observes the server's own connection decision;
                 # it does not ask the client to close or send a second request.

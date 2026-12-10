@@ -256,6 +256,31 @@ before response END_STREAM fails delivery; a later stream reset is kept separate
 Attribution and any edge remedy require review; this diagnostic change does not
 alter the Caddy configuration or establish a reset's cause on its own.
 
+### Acceptance profiles and P3-DELIVERY
+
+CLI and manual-dispatch runs default to `--acceptance-profile p3`: every strict
+delivery assertion must pass. Pull requests explicitly use `origin`, as approved
+for T2. Only the unchanged `H14-edge-generated-error` close-mode POST may receive
+the disposition `known_defect`, owned by **P3-DELIVERY**. All raw checks and sample
+counts remain intact, including false delivery checks. A delivered original POST
+also receives a review flag; one observed pass cannot silently clear the defect.
+
+The allowance requires complete capture evidence, all 60 distinct trials, zero
+execution/usage/charge, a Caddy-owned edge listener, and actual single-ID delivery
+on every bodyless, keep-alive and HTTP/2 control. Lost nonempty close-mode trials
+must have the attributed edge-reset signature. Unknown failures, malformed
+capture lines, missing cases, forged/multiple response IDs, or failing origin
+contracts stay hard failures. Blank tcpdump termination lines are counted
+separately; every captured packet must still decode and every flow needs a SYN.
+
+Lane and comparison JSON preserve `P3-DELIVERY` with counts. GitHub step summaries
+show the contract result separately from **KNOWN-DEFECT**, strict delivery status,
+and any original-pass review flag. Comparison revalidates the allowance and
+rejects mixed profiles. The strict `p3` profile never accepts a known-defect
+disposition. P3 may ship only after its reviewed candidate passes that profile;
+origin-profile green is not P3 clearance. T2 still requires full CI and all three
+public-entry P2 receipts before activation.
+
 The fake provider implements controllable rejection status, pre-response delay,
 per-event delay and mid-SSE disconnect via a namespace-loopback control endpoint.
 It records complete-receive execution, final usage emission, completion and

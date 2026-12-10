@@ -39,10 +39,15 @@ class TCPHeaders:
         self.packets_captured = None
         self.decoded_lines = 0
         self.unparsed_lines = 0
+        self.blank_lines = 0
 
     def stdout(self, stream):
         with stream:
             for line in stream:
+                if not line.strip():
+                    # tcpdump prints an extra newline when interrupted.
+                    self.blank_lines += 1
+                    continue
                 row = tcp_header(line.decode(errors="replace"))
                 if row:
                     with self.lock:
@@ -142,7 +147,7 @@ def characterize(harness):
                               "correlation_headers", "logical_bytes", "encoded_bytes", "sent_body_bytes", "elapsed_s",
                               "http_version", "response_connection", "response_will_close", "response_body_complete",
                               "post_response_peer_closed", "post_response_error", "h2_stream_ended", "h2_error_code",
-                              "h2_rejection_frame", "h2_reset_after_response", "h2_request_complete")
+                              "h2_rejection_frame", "h2_reset_after_response", "h2_request_complete", "ttfb_s", "body_complete_s")
                     attempts.append({"body_bytes": size, "connection": mode, "repeat": repeat + 1,
                                      "client_port": observed.get("client_local_port"),
                                      "client_started_unix_s": observed["client_started_unix_s"], "client_completed_unix_s": completed,
@@ -162,6 +167,8 @@ def characterize(harness):
     after = harness.settle()
     build = harness.run("edge", [harness.args.caddy, "build-info"]).decode()
     version = re.search(r"(?m)^go\s+(go\S+)", build)
+    dump_build = harness.run("client", ["tcpdump", "--version"]).decode()
+    dump_version = re.search(r"tcpdump version [0-9.]+", dump_build)
     oracle = {key: after[key] - before[key] for key in ("executions", "usage_events", "usage_rows")}
     oracle["billed_usd"] = round(before["balance"] - after["balance"], 10)
     drained = not any(reader.is_alive() for reader in readers)
@@ -177,6 +184,8 @@ def characterize(harness):
                         "packets_captured": capture.packets_captured, "snaplen": 96,
                         "readers_drained": drained, "decoded_lines": capture.decoded_lines,
                         "unparsed_lines": capture.unparsed_lines, "retained_headers": len(capture.rows),
+                        "blank_lines": capture.blank_lines,
+                        "tcpdump_version": dump_version.group(0) if dump_version else None,
                         "format": "decoded TCP header fields only; no -A/-X/-w and no packet artifact"},
             "attempts": attempts, "oracle_delta": oracle,
             "checks": {"all_60_attempts_observed": len(attempts) == 60,

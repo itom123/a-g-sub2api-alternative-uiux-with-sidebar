@@ -397,6 +397,9 @@ require_text tools/resilience-harness/test_restart.py 'test_each_short_request_m
 require_text backend/internal/server/middleware/edge_id.go 'c.Request.RemoteAddr' "edge correlation validates the immediate socket peer"
 require_text backend/internal/server/middleware/edge_id_test.go 'TestEdgeIDTrustsOnlyImmediatePeerAndSingleCanonicalUUID' "edge correlation retains spoof and duplicate-ID negative controls"
 require_text backend/internal/service/ops_error_correlation.go 'ops.error.correlation' "ops edge metadata uses the existing system-log path"
+require_text tools/resilience-harness/acceptance.py 'P3_OWNER = "P3-DELIVERY"' "the pre-existing edge delivery defect keeps its named owner"
+require_text tools/resilience-harness/test_correlation.py 'test_known_defect_never_waives_capture_origin_provider_or_unknown_failures' "known edge defects cannot waive origin, capture or billing safety"
+require_text .github/workflows/resilience-harness.yml 'default: p3' "manual resilience acceptance defaults to strict P3 delivery"
 
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
