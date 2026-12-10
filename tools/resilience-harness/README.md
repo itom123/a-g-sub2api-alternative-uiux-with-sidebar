@@ -192,16 +192,27 @@ passes. An expected-current label never disables execution/billing assertions.
 Later PRs must revise a specific expectation with lead review. Exact-60-second
 race results may differ between lanes; both must still reconcile with the oracle.
 
-H14 adds nine origin-correlation cases (84 total). A separate named edge listener
+H14 adds nine error cases and two success cases (86 total). A separate named edge listener
 overwrites forged/multiple IDs with Caddy's per-request UUID, leaving the baseline
 edge listener unchanged. Native chat, Responses, Messages and Gemini errors are
-triggered by conflicting model fields after real authentication, before provider
-execution. Direct peers test loopback/configured trust, untrusted forwarding-header
+triggered after real authentication, before provider execution. The Messages and
+direct-peer cases use the handler's missing-model error for actual ops persistence;
+conflicting-field ingress rejections deliberately bypass ops error rows. Other
+public grammar cases retain the conflicting-field rejection. Direct peers test
+loopback/configured trust, untrusted forwarding-header
 spoofs, and invalid/multiple values. Only correlation metadata and grammar verdicts
 are retained. The candidate always requires correct trusted/overwritten response
 headers and native error grammar, without requiring deferred body fields. An
 older frozen main without origin trust/echo documents that limitation. Once the
 feature exists in main, that lane also uses strict assertions.
+The harness reads its disposable PostgreSQL tables to join the metadata-only
+system-log event to the actual ops error row and verify edge/origin/client IDs.
+Forged public, untrusted direct and legitimate trusted UUIDs are distinct; no
+system-log row may carry either forbidden value. A final trusted case acts as an
+async persistence barrier before the forbidden-value audit. JSON and SSE successes
+compare received byte length/SHA256 with H01 Messages fixtures, including SSE
+event/data framing, while checking the minted response header. Payloads stay out
+of the report. The fixture explicitly enables ops monitoring for this test.
 
 The fake provider implements controllable rejection status, pre-response delay,
 per-event delay and mid-SSE disconnect via a namespace-loopback control endpoint.

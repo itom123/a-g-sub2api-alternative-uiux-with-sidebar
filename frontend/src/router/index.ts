@@ -331,7 +331,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'Available Channels',
+      title: 'Models & groups',
       titleKey: 'availableChannels.title',
       descriptionKey: 'availableChannels.description'
     }

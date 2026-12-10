@@ -52,7 +52,8 @@ dedicated indexed ops-error column would require a separate migration-path relea
 Unit tests cover peer trust, spoofed forwarding headers, UUID/multiple-value
 rejection, one response header, unchanged success/error/SSE bytes and actual system-log
 sink serialization of the metadata. H14 uses the real app and a named Caddy
-mint/overwrite listener, plus direct trusted/untrusted peers and conflicting-field
-rejections before provider execution. Older main's absent origin fields are an
+mint/overwrite listener, plus direct trusted/untrusted peers, native rejections
+before provider execution, actual system-log/error-row persistence, and JSON/SSE
+successes with byte-identical baseline bodies. Older main's absent origin fields are an
 explicit current defect; candidate assertions are always strict. No paid provider
 call is needed.
