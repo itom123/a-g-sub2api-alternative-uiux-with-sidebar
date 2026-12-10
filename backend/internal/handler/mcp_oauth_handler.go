@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -302,7 +303,7 @@ func mcpOAuthNoStore(c *gin.Context) {
 
 func mcpOAuthErrorResponse(c *gin.Context, status int, code, description string) {
 	mcpOAuthNoStore(c)
-	c.JSON(status, service.MCPOAuthError{Code: code, Description: description})
+	requestcorrelation.JSON(c, status, service.MCPOAuthError{Code: code, Description: description})
 }
 
 func mcpOAuthHandleError(c *gin.Context, err error, protocol bool) bool {

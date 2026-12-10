@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -199,7 +200,7 @@ func webSearchSecurityAuditError(c *gin.Context, decision *securityaudit.Decisio
 		writeGenericSecurityAuditSSEError(c, securityAuditStatus(decision), securityAuditErrorCode(decision), securityAuditErrorCode(decision), securityAuditMessage(decision))
 		return
 	}
-	c.JSON(securityAuditStatus(decision), gin.H{"error": gin.H{
+	requestcorrelation.JSON(c, securityAuditStatus(decision), gin.H{"error": gin.H{
 		"type":    securityAuditErrorCode(decision),
 		"message": securityAuditMessage(decision),
 	}})

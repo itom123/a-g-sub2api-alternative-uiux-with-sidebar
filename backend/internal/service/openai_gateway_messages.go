@@ -15,6 +15,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
@@ -1505,7 +1506,7 @@ func writeAnthropicError(c *gin.Context, statusCode int, errType, message string
 		}
 		return
 	}
-	c.JSON(statusCode, gin.H{
+	requestcorrelation.JSON(c, statusCode, gin.H{
 		"type": "error",
 		"error": gin.H{
 			"type":    errType,

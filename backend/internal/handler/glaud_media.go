@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -110,22 +111,22 @@ func (h *GlaudMediaHandler) handle(c *gin.Context) {
 		return
 	}
 	if h.client == nil || !glaudWorkspaceID.MatchString(workspace) {
-		c.JSON(503, gin.H{"error": "worker-unavailable"})
+		requestcorrelation.JSON(c, 503, gin.H{"error": "worker-unavailable"})
 		return
 	}
 	_, route, found := strings.Cut(c.Request.URL.Path, "/glaud/")
 	if !found || c.Request.URL.RawQuery != "" || c.Request.URL.EscapedPath() != c.Request.URL.Path {
-		c.JSON(400, gin.H{"error": "invalid-route"})
+		requestcorrelation.JSON(c, 400, gin.H{"error": "invalid-route"})
 		return
 	}
 	id := c.Param("id")
 	if (strings.HasPrefix(route, "jobs/") && !glaudJobID.MatchString(id)) ||
 		(strings.HasPrefix(route, "uploads/") && !glaudUploadID.MatchString(id)) {
-		c.JSON(404, gin.H{"error": "not-found"})
+		requestcorrelation.JSON(c, 404, gin.H{"error": "not-found"})
 		return
 	}
 	if f := c.Param("format"); f != "" && f != "md" && f != "txt" && f != "docx" {
-		c.JSON(400, gin.H{"error": "bad-format"})
+		requestcorrelation.JSON(c, 400, gin.H{"error": "bad-format"})
 		return
 	}
 	method := c.Request.Method
@@ -136,14 +137,14 @@ func (h *GlaudMediaHandler) handle(c *gin.Context) {
 		offset = c.GetHeader("X-Upload-Offset")
 		pos, e := strconv.ParseInt(offset, 10, 64)
 		if e != nil || pos < 0 || strconv.FormatInt(pos, 10) != offset {
-			c.JSON(400, gin.H{"error": "bad-offset"})
+			requestcorrelation.JSON(c, 400, gin.H{"error": "bad-offset"})
 			return
 		}
 	}
 	if route == "uploads" && method == http.MethodPost {
 		idem = c.GetHeader("Idempotency-Key")
 		if !glaudRequestID.MatchString(idem) {
-			c.JSON(400, gin.H{"error": "bad-idempotency-key"})
+			requestcorrelation.JSON(c, 400, gin.H{"error": "bad-idempotency-key"})
 			return
 		}
 	}
@@ -156,18 +157,18 @@ func (h *GlaudMediaHandler) handle(c *gin.Context) {
 		lang = state.Preferences.Language
 	}
 	if c.Request.ContentLength > limit {
-		c.JSON(413, gin.H{"error": "too-large"})
+		requestcorrelation.JSON(c, 413, gin.H{"error": "too-large"})
 		return
 	}
 	// Each forwarded proof covers at most one 4 MiB chunk. The recording itself
 	// never enters AG memory or disk in full.
 	body, err := io.ReadAll(io.LimitReader(c.Request.Body, limit+1))
 	if err != nil {
-		c.JSON(400, gin.H{"error": "body-unreadable"})
+		requestcorrelation.JSON(c, 400, gin.H{"error": "body-unreadable"})
 		return
 	}
 	if int64(len(body)) > limit {
-		c.JSON(413, gin.H{"error": "too-large"})
+		requestcorrelation.JSON(c, 413, gin.H{"error": "too-large"})
 		return
 	}
 	if method == http.MethodPost && len(body) == 0 {
@@ -179,7 +180,7 @@ func (h *GlaudMediaHandler) handle(c *gin.Context) {
 	}
 	r, err := h.workerRequest(ctx, workspace, method, route, body, offset, idem, lang)
 	if err != nil {
-		c.JSON(503, gin.H{"error": "worker-unavailable"})
+		requestcorrelation.JSON(c, 503, gin.H{"error": "worker-unavailable"})
 		return
 	}
 	defer func() { _ = r.Body.Close() }()
@@ -190,15 +191,15 @@ func (h *GlaudMediaHandler) handle(c *gin.Context) {
 			Error string `json:"error"`
 		}
 		if r.StatusCode < 400 || r.StatusCode > 599 || json.NewDecoder(io.LimitReader(r.Body, 2048)).Decode(&out) != nil || out.Error == "" {
-			c.JSON(502, gin.H{"error": "worker-response"})
+			requestcorrelation.JSON(c, 502, gin.H{"error": "worker-response"})
 			return
 		}
-		c.JSON(r.StatusCode, gin.H{"error": out.Error})
+		requestcorrelation.JSON(c, r.StatusCode, gin.H{"error": out.Error})
 		return
 	}
 	if method != http.MethodGet && method != http.MethodPut && h.db != nil {
 		if err = h.syncInventory(ctx, workspace); err != nil {
-			c.JSON(503, gin.H{"error": "receipt-pending"})
+			requestcorrelation.JSON(c, 503, gin.H{"error": "receipt-pending"})
 			return
 		}
 	}

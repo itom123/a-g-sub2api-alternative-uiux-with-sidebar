@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -42,7 +43,7 @@ func (h *PageHandler) GetPageContent(c *gin.Context) {
 	// Visibility check: slug must be configured in custom_menu_items
 	// and the user must have permission based on visibility setting
 	if !h.checkSlugVisibility(c, slug) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "page not found"})
+		requestcorrelation.JSON(c, http.StatusNotFound, gin.H{"error": "page not found"})
 		return
 	}
 
@@ -55,17 +56,17 @@ func (h *PageHandler) GetPageContent(c *gin.Context) {
 
 	info, err := os.Stat(cleaned)
 	if err != nil || info.IsDir() {
-		c.JSON(http.StatusNotFound, gin.H{"error": "page not found"})
+		requestcorrelation.JSON(c, http.StatusNotFound, gin.H{"error": "page not found"})
 		return
 	}
 	if info.Size() > maxPageFileSize {
-		c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "page too large"})
+		requestcorrelation.JSON(c, http.StatusRequestEntityTooLarge, gin.H{"error": "page too large"})
 		return
 	}
 
 	content, err := os.ReadFile(cleaned)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read page"})
+		requestcorrelation.JSON(c, http.StatusInternalServerError, gin.H{"error": "failed to read page"})
 		return
 	}
 

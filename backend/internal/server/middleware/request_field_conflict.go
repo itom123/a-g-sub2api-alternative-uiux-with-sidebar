@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/requestcorrelation"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/requestmodel"
 
 	"github.com/gin-gonic/gin"
@@ -83,12 +84,12 @@ func writeGatewayInvalidRequest(c *gin.Context, status int, message string) {
 	case strings.HasPrefix(path, "/v1beta") || strings.HasPrefix(path, "/antigravity/v1beta"):
 		GoogleErrorWriter(c, status, message)
 	case strings.Contains(path, "/messages"):
-		c.JSON(status, gin.H{
+		requestcorrelation.JSON(c, status, gin.H{
 			"type":  "error",
 			"error": gin.H{"type": "invalid_request_error", "message": message},
 		})
 	default:
-		c.JSON(status, gin.H{
+		requestcorrelation.JSON(c, status, gin.H{
 			"error": gin.H{"type": "invalid_request_error", "message": message},
 		})
 	}
