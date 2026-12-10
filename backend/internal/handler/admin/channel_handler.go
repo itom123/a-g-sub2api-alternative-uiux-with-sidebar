@@ -617,33 +617,15 @@ func (h *ChannelHandler) GetModelDefaultPricing(c *gin.Context) {
 		return
 	}
 
-	pricing, err := h.billingService.GetModelPricing(model)
-	if err != nil {
-		// 模型不在定价列表中
-		response.Success(c, gin.H{"found": false})
+	if h.billingService == nil {
+		response.Error(c, 503, "Model pricing is unavailable")
 		return
 	}
-	cacheWritePrice := pricing.CacheCreationPricePerToken
-	var cacheWrite1hPrice *float64
-	if pricing.SupportsCacheBreakdown {
-		if pricing.CacheCreation5mPrice > 0 {
-			cacheWritePrice = pricing.CacheCreation5mPrice
-		}
-		cacheWrite1hPrice = &pricing.CacheCreation1hPrice
+	result := h.referenceModelPricing(model)
+	if h.pricingService != nil {
+		result["source_updated_at"] = h.pricingService.GetStatus()["last_updated"]
 	}
-
-	response.Success(c, gin.H{
-		"found":                        true,
-		"input_price":                  pricing.InputPricePerToken,
-		"output_price":                 pricing.OutputPricePerToken,
-		"cache_write_price":            cacheWritePrice,
-		"cache_write_1h_price":         cacheWrite1hPrice,
-		"cache_write_12h_price":        pricing.CacheCreation12hPricePerToken,
-		"cache_read_price":             pricing.CacheReadPricePerToken,
-		"reasoning_effort_multipliers": pricing.ReasoningEffortMultipliers,
-		"image_input_price":            pricing.ImageInputPricePerToken,
-		"image_output_price":           pricing.ImageOutputPricePerToken,
-	})
+	response.Success(c, result)
 }
 
 // SyncPricingModels 返回 LiteLLM 定价目录中指定平台的最新模型列表

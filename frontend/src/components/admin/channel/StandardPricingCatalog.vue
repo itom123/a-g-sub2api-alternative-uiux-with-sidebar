@@ -41,6 +41,7 @@
 
     <div class="standard-pricing-caption">
       <p>{{ t('admin.channels.catalog.units') }}</p>
+      <p v-if="sourceUpdatedAt">{{ locale.startsWith('zh') ? '目录更新于' : 'Catalog updated' }} {{ new Date(sourceUpdatedAt).toLocaleString(locale) }}</p>
       <p v-if="fetchedAt">{{ t('admin.channels.catalog.fetchedAt') }} {{ fetchedAt }}</p>
     </div>
 
@@ -137,6 +138,7 @@ const search = ref('')
 const loading = ref(false)
 const error = ref(false)
 const fetchedAt = ref('')
+const sourceUpdatedAt = ref('')
 let request: AbortController | undefined
 let debounce: ReturnType<typeof setTimeout> | undefined
 let refreshTimer: ReturnType<typeof setInterval> | undefined
@@ -209,6 +211,7 @@ async function loadCatalog() {
     if (disposed || current !== generation) return
     items.value = result.items
     total.value = result.total
+    sourceUpdatedAt.value = result.source_updated_at || ''
     fetchedAt.value = new Date().toLocaleTimeString(locale.value, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   } catch {
     if (!disposed && current === generation) error.value = true

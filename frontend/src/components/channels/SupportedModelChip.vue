@@ -56,7 +56,7 @@
 
         <div class="p-3">
           <div v-if="!model.pricing" class="text-gray-500 dark:text-gray-400">
-            {{ noPricingLabel }}
+            {{ model.pricing_hidden ? (locale.startsWith('zh') ? '管理员暂未公开报价' : 'Prices are not published') : noPricingLabel }}
           </div>
 
           <div v-else class="space-y-2 text-gray-700 dark:text-gray-300">
@@ -220,7 +220,7 @@ const props = withDefaults(
 
 const effectivePlatform = computed<string>(() => props.model.platform || props.platformHint || '')
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 /** 按 token 定价展示时的换算单位：每百万 token。 */
 const perMillionScale = 1_000_000

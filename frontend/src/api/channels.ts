@@ -55,6 +55,7 @@ export interface UserSupportedModelPricing {
 }
 
 export interface UserSupportedModel {
+  pricing_hidden?: boolean
   name: string
   platform: string
   pricing: UserSupportedModelPricing | null

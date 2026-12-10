@@ -43,7 +43,11 @@ for (const theme of ['light', 'dark'] as const) {
     })
   }
 }
-const coverage = { requested_start: '2026-10-18T12:00:00Z', requested_end: '2026-10-19T12:00:00Z', coverage_start: '2026-10-18T12:00:00Z', data_through: '2026-10-19T12:00:00Z', computed_at: '2026-10-19T12:00:00Z', aggregation_lag_seconds: 0, coverage_complete: true, bucket_seconds: 3600 }
+function monitorCoverage() {
+  const through = new Date(Date.now() - 60_000).toISOString()
+  const start = new Date(Date.now() - 90 * 60_000).toISOString()
+  return { requested_start: start, requested_end: through, coverage_start: start, data_through: through, computed_at: through, aggregation_lag_seconds: 60, coverage_complete: true, bucket_seconds: 60 }
+}
 const baseMetric = { has_observation: false, request_count: 0, success_requests: 0, error_requests: 0, token_count: 0, rpm: 0, tpm: 0, error_rate: 0, cache_rate: 0, cache_rate_numerator: 0, cache_rate_denominator: 0, ttft: { sample_count: 0, p50_ms: null, p95_ms: null, avg_ms: null }, duration: { sample_count: 0, p50_ms: null, p95_ms: null, avg_ms: null } }
 const health = { overall: 'unknown', error_rate: 'unknown', ttft: 'unknown', minimum_sample: 50 }
 const rows = [
@@ -57,8 +61,9 @@ async function monitorFixtures(page: Page) {
   await page.route('**/api/v1/settings/public*', route => route.fulfill(fulfill({ ...settings, compact_home_enabled: false })))
   await page.route('**/api/v1/channel-monitor-v2/**', async route => {
     const path = new URL(route.request().url()).pathname
+    const coverage = monitorCoverage()
     if (path.endsWith('/models')) return route.fulfill(fulfill({ items: rows, coverage }))
-    if (path.endsWith('/matrix')) return route.fulfill(fulfill({ items: rows.map(row => ({ ...row, group_id: 1, group_name: 'Standard', buckets: [{ bucket_start: '2026-10-19T11:00:00Z', metrics: row.metrics, health }] })), coverage, group_by: 'platform_group' }))
+    if (path.endsWith('/matrix')) return route.fulfill(fulfill({ items: rows.map(row => ({ ...row, group_id: 1, group_name: 'Standard', buckets: row.metrics.has_observation ? [{ bucket_start: coverage.data_through, metrics: row.metrics, health }] : [] })), coverage, group_by: 'platform_group_model' }))
     if (path.endsWith('/dimensions')) return route.fulfill(fulfill({ platforms: [], groups: [], models: [] }))
     return route.fulfill(fulfill({ config: { refresh_interval_seconds: 60 }, coverage, metrics: rows[0].metrics, health, trend: [] }))
   })
@@ -70,12 +75,16 @@ async function monitorFixtures(page: Page) {
 test('the monitor preserves redacted and error-only traffic', async ({ page }) => {
   await monitorFixtures(page)
   await page.goto('/monitor', { waitUntil: 'networkidle' })
-  await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(2)
-  await page.getByRole('checkbox', { name: /Show models awaiting observation/ }).check()
-  await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(3)
-  const emptyRow = page.locator('.ag-monitor-models tbody tr').filter({ hasText: 'unobserved-model' })
-  await expect(emptyRow.locator('td').nth(1)).toContainText('—')
-  await expect(emptyRow).not.toContainText('100.0%')
+  const board = page.getByTestId('model-availability')
+  await expect(board.locator('.availability-row')).toHaveCount(3)
+  for (const model of ['observed-low-sample', 'observed-errors-only', 'unobserved-model']) {
+    const row = board.locator('.availability-row').filter({ hasText: model })
+    await expect(row).toHaveAttribute('data-state', 'unknown')
+    await expect(row).not.toContainText('100.0%')
+  }
+  await expect(board.locator('[data-state=available]')).toHaveCount(0)
+  await expect(board.locator('.availability-row').filter({ hasText: 'observed-errors-only' }).locator('time')).toBeVisible()
+  await expect(board.locator('.availability-row').filter({ hasText: 'unobserved-model' }).locator('time')).toHaveCount(0)
   await noOverflow(page)
 })
 for (const lastUsed of [undefined, '2026-10-18T15:42:00Z']) {
@@ -96,17 +105,23 @@ for (const lastUsed of [undefined, '2026-10-18T15:42:00Z']) {
   })
 }
 
-test('empty observation windows stay compact and can reveal the catalog', async ({ page }) => {
+test('empty observation windows stay compact and show the scoped catalog as unknown', async ({ page }) => {
   await monitorFixtures(page)
-  await page.route('**/api/v1/channel-monitor-v2/models*', route => route.fulfill(fulfill({ items: rows.map(row => ({ ...row, metrics: baseMetric })), coverage })))
-  await page.route('**/api/v1/channel-monitor-v2/snapshot*', route => route.fulfill(fulfill({ config: { refresh_interval_seconds: 60 }, coverage, metrics: baseMetric, health, trend: [] })))
-  await page.route('**/api/v1/channel-monitor-v2/matrix*', route => route.fulfill(fulfill({ items: [], coverage, group_by: 'platform_group' })))
+  await page.route('**/api/v1/channel-monitor-v2/matrix*', route => {
+    expect(new URL(route.request().url()).searchParams.get('group_by')).toBe('platform_group_model')
+    // The repository seeds configured models for real, permission-scoped groups
+    // even with no facts: seedChannelMonitorV2MatrixAccumulators.
+    return route.fulfill(fulfill({ items: rows.map(row => ({ ...row, metrics: baseMetric, group_id: 1, group_name: 'Standard', buckets: [] })), coverage: monitorCoverage(), group_by: 'platform_group_model' }))
+  })
   await page.goto('/monitor', { waitUntil: 'networkidle' })
-  await expect(page.getByText('No recent observations. Include models awaiting observation to see all rows.')).toBeVisible()
-  await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(0)
-  await page.getByRole('checkbox', { name: /Show models awaiting observation/ }).check()
-  await expect(page.locator('.ag-monitor-models tbody tr')).toHaveCount(3)
-  await expect(page.locator('.ag-monitor-models')).not.toContainText('100.0%')
+  const board = page.getByTestId('model-availability')
+  await expect(board.locator('.availability-row')).toHaveCount(3)
+  await expect(board.locator('[data-state=unknown]')).toHaveCount(3)
+  await expect(board.locator('[data-state=available], [data-state=issues]')).toHaveCount(0)
+  await expect(board.locator('.availability-row time')).toHaveCount(0)
+  await expect(board).not.toContainText('100.0%')
+  expect(await board.locator('.availability-filter').getAttribute('open')).toBeNull()
+  await noOverflow(page)
 })
 
 test('token trend renders within the viewport with a single scale', async ({ page }, info) => {

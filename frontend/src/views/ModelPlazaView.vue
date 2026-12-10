@@ -1,11 +1,11 @@
 <template>
-  <!-- 后台内嵌形态:?embedded=1 且已登录,套完整后台布局 -->
+  <!-- 已登录的模型广场沿用控制台布局，旧 embedded 链接继续兼容。 -->
   <AppLayout v-if="isEmbedded">
     <ModelPlazaContent :response="live.catalog" :loading="live.loading && !live.catalog" :error="live.catalogError" embedded />
   </AppLayout>
 
   <!-- 独立形态:自带导航条(logo/站名 + 登录/回后台) -->
-  <div v-else class="min-h-screen bg-gray-50 dark:bg-dark-950">
+  <div v-else class="min-h-screen model-plaza-public">
     <PlazaNavBar />
     <main class="ag-page px-5 py-8 sm:px-8">
       <ModelPlazaContent :response="live.catalog" :loading="live.loading && !live.catalog" :error="live.catalogError" />
@@ -16,20 +16,21 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useLivePricingCatalog } from '@/composables/useLivePricingCatalog'
-import { useRoute } from 'vue-router'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import PlazaNavBar from '@/components/modelPlaza/PlazaNavBar.vue'
 import ModelPlazaContent from '@/components/modelPlaza/ModelPlazaContent.vue'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 
-const route = useRoute()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 
-// embedded=1 但未登录(如转发的链接)自动降级为独立形态。
-const isEmbedded = computed(() => route.query.embedded === '1' && authStore.isAuthenticated)
+// 分享给未登录访客的链接保留公开导航；登录后统一使用控制台。
+const isEmbedded = computed(() => authStore.isAuthenticated)
 
 const live = useLivePricingCatalog()
 onMounted(() => { void appStore.fetchPublicSettings() })
 </script>
+<style scoped>
+.model-plaza-public { background: var(--ag-paper); color: var(--ag-ink); }
+</style>

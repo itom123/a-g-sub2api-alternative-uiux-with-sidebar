@@ -1,9 +1,11 @@
 <template>
-  <div class="ag-page pricing-workspace" data-testid="pricing-workspace">
+  <div class="pricing-workspace" data-testid="pricing-workspace">
     <header class="pricing-page-heading">
       <div><h1>{{ t('modelPlaza.title') }}</h1><p>按分组选择模型，直接查看本人适用的价格。</p></div>
       <div class="pricing-page-actions"><RouterLink to="/available-channels" class="btn btn-secondary">模型与分组</RouterLink><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新价格' }}</button></div>
     </header>
+    <PricingVisibilityPanel v-if="authStore.isAdmin" @changed="live.refresh(true)" />
+    <nav v-if="platforms.length" class="pricing-provider-nav" aria-label="按供应商浏览"><button type="button" :aria-pressed="selectedPlatform === 'all'" @click="selectedPlatform = 'all'">全部供应商</button><button v-for="provider in platforms" :key="provider" type="button" :aria-pressed="selectedPlatform === provider" @click="selectedPlatform = provider">{{ platformLabel(provider) }}</button></nav>
     <div v-if="response" class="pricing-overview" aria-label="当前价目概览">
       <div><span>当前分组</span><strong>{{ filteredGroups.length }}</strong></div>
       <div><span>目录模型</span><strong>{{ visibleModelCount }}</strong></div>
@@ -37,12 +39,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { groupDisplayName } from '@/utils/groupDisplayName'
+import { platformLabel } from '@/utils/platformColors'
 import { useRoute } from 'vue-router'
 import { usePricingCatalogStore } from '@/stores/pricingCatalog'
 import { useI18n } from 'vue-i18n'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 import PricingCurrencyNote from './PricingCurrencyNote.vue'
+import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import PlazaFilterBar from './PlazaFilterBar.vue'
 import PlazaGroupSection from './PlazaGroupSection.vue'
 import type { ModelPlazaGroup, ModelPlazaResponse } from '@/api/modelPlaza'
@@ -82,7 +86,7 @@ function effectiveRate(g: ModelPlazaGroup): number {
 }
 
 const platforms = computed(() =>
-  [...new Set((props.response?.groups ?? []).map((g) => g.platform).filter(Boolean))].sort()
+  [...new Set((props.response?.groups ?? []).flatMap(group => group.models.length ? group.models.map(model => model.platform || group.platform) : [group.platform]).filter(Boolean))].sort()
 )
 
 const groupOptions = computed(() =>
@@ -114,7 +118,7 @@ function taskOrder(g: ModelPlazaGroup) {
 const filteredGroups = computed(() => {
   let groups = (props.response?.groups ?? []).map(g => ({ ...g, models: g.models.filter(m => m.name !== '__other__') }))
   if (selectedPlatform.value !== 'all') {
-    groups = groups.filter((g) => g.platform === selectedPlatform.value)
+    groups = groups.map(group => ({ ...group, models: group.models.filter(model => (model.platform || group.platform) === selectedPlatform.value) })).filter(group => group.models.length > 0)
   }
   if (selectedGroupId.value !== 'all') {
     groups = groups.filter((g) => g.id === selectedGroupId.value)
@@ -149,6 +153,9 @@ const visibleModelCount = computed(() => new Set(filteredGroups.value.flatMap(gr
 .pricing-filter-disclosure > summary { cursor: pointer; font-size: 13px; font-weight: 600; padding: 12px 0; width: fit-content; }
 .pricing-filter-disclosure[open] > summary { margin-bottom: 7px; }
 .pricing-workspace { display: grid; gap: 24px; }
+.pricing-provider-nav { display: flex; flex-wrap: wrap; gap: 7px; }
+.pricing-provider-nav button { padding: 7px 12px; border: 1px solid var(--ag-rule); font-size: 12px; line-height: 19px; }
+.pricing-provider-nav button[aria-pressed=true] { background: var(--ag-ink); color: var(--ag-paper); }
 .pricing-page-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 19px; }
 .pricing-page-heading h1 { font-size: var(--ag-type-figure, 31px); line-height: 1.25; font-weight: 700; letter-spacing: -.025em; }
 .pricing-page-heading p { margin-top: 9px; max-width: 65ch; line-height: 1.6; opacity: .72; }
@@ -172,5 +179,15 @@ const visibleModelCount = computed(() => new Set(filteredGroups.value.flatMap(gr
 .pricing-empty { display: grid; justify-items: center; gap: 19px; padding: 48px 24px; text-align: center; border: 1px solid var(--ag-rule); line-height: 1.7; }
 .pricing-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 19px; padding-top: 15px; border-top: 1px solid var(--ag-rule); }
 .pricing-footer a { text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 640px) { .pricing-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pricing-overview > div { padding: 15px 19px; } .pricing-overview .pricing-overview-basis { grid-column: 1 / -1; border-left: 0; border-top: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); } .pricing-page-actions { width: 100%; } .pricing-page-heading h1 { font-size: 24px; } }
+@media (max-width: 640px) {
+ .pricing-workspace { gap: 15px; }
+ .pricing-overview { display: block; }
+ .pricing-overview > div:not(.pricing-overview-basis) { display: none; }
+ .pricing-overview .pricing-overview-basis { border: 0; padding: 12px 15px; gap: 5px; }
+ .pricing-overview .pricing-overview-basis > strong { font-size: 15px; line-height: 19px; }
+ .pricing-page-actions { width: 100%; }
+ .pricing-page-heading h1 { font-size: 24px; }
+ .pricing-page-heading p { display: none; }
+ .pricing-page-heading { gap: 12px; }
+}
 </style>
