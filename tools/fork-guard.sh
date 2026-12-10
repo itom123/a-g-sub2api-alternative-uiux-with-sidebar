@@ -39,6 +39,15 @@ PY
 
 echo "== Static invariants"
 
+# 27. Bounded upload measurement sink; separate from inference and opt-in only.
+require_text tools/upload-sink/sink.go 'StateCapacity' 'upload sink retains bounded admission state'
+require_text tools/upload-sink/sink.go 'idleEnd' 'upload sink retains progress-based idle deadlines'
+require_text tools/upload-sink/token.go 'transport-probe/v1' 'upload sink tokens retain domain separation'
+require_text tools/upload-sink/sink_test.go 'TestPayloadNotReturnedLoggedOrStored' 'upload sink retains its payload privacy regression'
+require_text tools/upload-sink/sink_test.go 'TestAdmissionCapsAndReservedPools' 'upload sink retains separate browser/probe admission caps'
+require_text .github/workflows/upload-sink.yml 'go test -race' 'upload sink race tests remain in CI'
+require_text deploy/upload-sink/upload-sink.service.example 'MemoryMax=64M' 'upload sink retains its example resource cap'
+
 declare -A MIGRATIONS=(
 	["262_group_subscription_sharing.sql"]="efd61ba212d548803dfbffd0d7b5b64afc438e02ef3857da4bbe1e862db03617"
 	["263_balance_overflow_user_and_any_source.sql"]="f39edab9326cad0f92b9f96e615fe236f6e5d4caaa04cd07ca138402a206bbd5"
@@ -296,6 +305,11 @@ done
 require_text deploy/production/poller.py "self.settled_status('committed'" "committed deploys retain safe storage cleanup"
 require_text deploy/production/retention.py "'deployment-active'" "cleanup refuses an active deployment"
 require_text deploy/production/package_release.py '"retention_schema": 1' "new packages bind the retention tool"
+require_text deploy/production/poller.py "name='Asia/Shanghai'" "activation window uses fixed China time"
+require_text deploy/production/poller.py "'outside-activation-window'" "outside-window deployments defer normally"
+require_text deploy/production/poller.py "OVERRIDE_NAME = 'ACTIVATION-OVERRIDE.json'" "urgent activation needs an explicit expiring owner override"
+require_text deploy/production/poller.py "'backend_swapped'" "restart correlation uses the actual controller swap event"
+require_text deploy/production/tests/test_activation_window.py "test_fresh_clock_after_prepare_or_checks_cannot_use_earlier_permission" "window is checked again before activation intent"
 
 for f in 	backend/internal/service/payment_session_cancel.go 	backend/internal/service/payment_subscription_policy.go 	backend/internal/service/ops_job_health.go 	backend/internal/service/ops_gateway_overhead.go 	backend/internal/service/ops_request_timing.go 	backend/internal/service/ops_context_limit_error.go 	backend/internal/pkg/usagestats/user_insights.go 	backend/internal/repository/usage_log_repo_user_insights.go 	frontend/src/views/user/subscriptionCheckout.ts 	frontend/src/utils/usageDisplay.ts 	frontend/src/components/charts/trendComparison.ts 	frontend/src/components/user/dashboard/UserDashboardSubscriptions.vue 	frontend/src/components/admin/subscription/SubscriptionUsageCell.vue; do
 	if [[ -f "$f" ]]; then ok "present: $f"; else fail "fork-owned file present: $f"; fi
@@ -371,9 +385,22 @@ for pricing_surface in frontend/src/components/modelPlaza/PlazaModelPricingTable
   fi
 done
 
+# 26. Synthetic resilience gate survives upstream merges without weakening existing guards.
+require_text .github/workflows/resilience-harness.yml '727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b' "resilience harness pins Caddy archive checksum"
+require_text .github/workflows/resilience-harness.yml 'retention-days: 7' "resilience artifacts have bounded retention"
+require_text tools/resilience-harness/harness.py 'RUNNER_ENVIRONMENT' "destructive harness is restricted to an ephemeral hosted runner"
+require_text tools/resilience-harness/test_harness.py 'test_http_error_cannot_hide_execution_or_billing' "resilience oracle has execution and billing negative controls"
+require_text tools/resilience-harness/build_restart_fixture.py 'unmodified_binary_has_no_fixture_route' "HR2 fixture cannot enter the ordinary app binary"
+require_text tools/resilience-harness/test_restart.py 'test_each_short_request_must_reconcile_not_just_aggregate' "restart oracle detects duplicate and missing requests individually"
+
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
 else
+	if "$PYTHON" -m unittest discover -s tools/resilience-harness -p 'test_harness.py'; then
+		ok "synthetic resilience fixture and oracle tests"
+	else
+		fail "synthetic resilience fixture and oracle tests pass"
+	fi
 	echo
 	echo "== Go guard tests"
 	# Every Test function in these files must exist and pass. Deleting a file or a test fails the guard.

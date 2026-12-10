@@ -1,0 +1,23 @@
+{
+  "listen": "127.0.0.1:18090",
+  "edge": "REPLACE_EDGE_ID",
+  "path": "/upload",
+  "max_bytes": 8388608,
+  "idle_seconds": 120,
+  "absolute_seconds": 600,
+  "bytes_per_second": 2097152,
+  "browser_slots": 1,
+  "probe_slots": 1,
+  "browser_bytes_per_second": 1048576,
+  "probe_bytes_per_second": 1048576,
+  "requests_per_hour": 6,
+  "max_active_per_identity": 1,
+  "busy_retry_seconds": 2,
+  "state_capacity": 2048,
+  "allowed_origins": ["https://REPLACE_DASHBOARD_HOST"],
+  "keys": [
+    {"id": "REPLACE_BROWSER_KID", "audience": "browser", "subject": "", "secret_file": "/run/credentials/upload-sink.service/browser-key"},
+    {"id": "REPLACE_PROBE_A_KID", "audience": "probe", "subject": "REPLACE_VANTAGE_A", "secret_file": "/run/credentials/upload-sink.service/probe-a-key"},
+    {"id": "REPLACE_PROBE_B_KID", "audience": "probe", "subject": "REPLACE_VANTAGE_B", "secret_file": "/run/credentials/upload-sink.service/probe-b-key"}
+  ]
+}
