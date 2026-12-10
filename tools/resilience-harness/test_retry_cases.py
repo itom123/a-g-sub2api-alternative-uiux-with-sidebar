@@ -1,12 +1,15 @@
 import copy
+import hashlib
 import http.client
 import json
 import tempfile
 import threading
 import unittest
 from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
+from client import raw_request
 from compare import compare
 from fixtures import provider
 from retry_cases import CASE_COUNT, checks, seed, valid_error
@@ -26,6 +29,64 @@ class OriginRetryCasesTests(unittest.TestCase):
         self.assertTrue(first[0]["key"] != harness.retry_cases[0]["key"])
         self.assertTrue(all("UPDATE api_keys" not in value for value in sql))
         self.assertTrue(all(value.startswith("BEGIN;") and value.endswith("COMMIT;") for value in sql))
+        # Passthrough deliberately ignores explicit model mapping. These four
+        # accounts must reach the persistent unsupported-model classifier.
+        self.assertEqual(sql[0].count('"openai_passthrough": false'), 4)
+
+    def test_retry_probe_reads_actual_responses_and_uses_the_requested_route(self):
+        requests = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                data = self.rfile.read(int(self.headers["Content-Length"]))
+                requests.append((self.path, json.loads(data)))
+                payload = json.dumps({"error": {"code": 401, "type": "authentication_error",
+                    "status": "UNAUTHENTICATED", "message": "synthetic rejection"}}).encode()
+                self.send_response(401)
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Content-Type", "application/json")
+                self.send_header("x-should-retry", "false")
+                self.send_header("Retry-After", "1")
+                self.send_header("retry-after-ms", "25")
+                self.end_headers()
+                self.wfile.write(payload)
+
+            def log_message(self, *_):
+                pass
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for grammar, protocol, path in (
+                ("messages", "messages", "/v1/messages"),
+                ("chat", "chat", "/v1/chat/completions"),
+                ("responses", "responses", "/v1/responses"),
+                ("gemini", "chat", "/v1beta/models/synthetic-model:generateContent"),
+            ):
+                with self.subTest(grammar=grammar):
+                    observed = raw_request({"host": "127.0.0.1", "port": server.server_port,
+                        "tls": False, "key": "synthetic-test-only", "protocol": protocol,
+                        "size": 512, "path": path, "retry_probe": True, "retry_grammar": grammar,
+                        "gemini_body": grammar == "gemini", "request_model": "synthetic-model"})
+                    expected = json.dumps({"error": {"code": 401, "type": "authentication_error",
+                        "status": "UNAUTHENTICATED", "message": "synthetic rejection"}}).encode()
+                    self.assertEqual(observed["status"], 401)
+                    self.assertIsNone(observed["transport_error"])
+                    self.assertEqual(observed["response_sha256"], hashlib.sha256(expected).hexdigest())
+                    self.assertTrue(observed["retry_error_valid"])
+                    self.assertEqual(observed["x_should_retry"], "false")
+                    self.assertEqual(observed["retry_after"], "1")
+                    self.assertEqual(observed["retry_after_ms"], "25")
+                    self.assertEqual(requests[-1][0], path)
+                    if grammar == "gemini":
+                        self.assertIn("contents", requests[-1][1])
+                    else:
+                        self.assertEqual(requests[-1][1]["model"], "synthetic-model")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
 
     def test_rejection_requires_zero_provider_attempts_not_just_zero_executions(self):
         observed = {"status": 401, "retry_error_valid": True, "x_should_retry": "false"}

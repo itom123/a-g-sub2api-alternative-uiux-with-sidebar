@@ -35,7 +35,9 @@ def seed(harness):
         mapping = json.dumps({model: model})
         allowlist = json.dumps({"enabled": condition == "allowlist", "models": ["synthetic-allowed-only"]})
         credentials = json.dumps({"api_key": upstream_key, "base_url": "http://127.0.0.1:9090", "model_mapping": json.loads(mapping)})
-        extra = json.dumps({"openai_passthrough": True, "anthropic_passthrough": True, "openai_responses_supported": True,
+        # Passthrough ignores a leftover model_mapping by design. Only these
+        # unsupported-model accounts must enforce their explicit source keys.
+        extra = json.dumps({"openai_passthrough": condition != "unknown-model", "anthropic_passthrough": True, "openai_responses_supported": True,
                             "upstream_billing_probe_enabled": False, "upstream_billing_group_sync_enabled": False})
         statements.append(f"""
 INSERT INTO users(id,email,password_hash,role,balance,concurrency,status)

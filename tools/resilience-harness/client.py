@@ -1,6 +1,7 @@
 """Bounded synthetic HTTP client, including genuine partial ciphertext records."""
 import argparse
 import gzip
+import hashlib
 import http.client
 import ipaddress
 import io
@@ -219,7 +220,7 @@ def raw_request(spec):
             headers["Transfer-Encoding"] = "chunked"
         else:
             headers["Content-Length"] = str(len(payload) + spec.get("length_delta", 0))
-        path = {"chat": "/v1/chat/completions", "messages": "/v1/messages", "responses": "/v1/responses"}[spec.get("protocol", "chat")]
+        path = spec.get("path") or {"chat": "/v1/chat/completions", "messages": "/v1/messages", "responses": "/v1/responses"}[spec.get("protocol", "chat")]
         wire_header = f"POST {path} HTTP/1.1\r\n".encode() + b"".join(f"{k}: {v}\r\n".encode() for k, v in headers.items()) + b"\r\n"
         result["request_header_bytes"] = len(wire_header)
         conn.sendall(wire_header)
