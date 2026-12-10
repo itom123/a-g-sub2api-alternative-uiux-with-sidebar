@@ -40,7 +40,7 @@ export const usePricingCatalogStore = defineStore('pricing-catalog', () => {
         platforms: [{
           platform: group.platform,
           groups: [{ id: group.id, name: group.name, platform: group.platform, subscription_type: group.subscription_type, rate_multiplier: group.rate_multiplier, is_exclusive: group.is_exclusive, peak_rate_enabled: group.peak_rate_enabled, peak_start: group.peak_start, peak_end: group.peak_end, peak_rate_multiplier: group.peak_rate_multiplier }],
-          supported_models: group.models.filter(model => model.name !== '__other__').map(model => ({ name: model.name, platform: model.platform, pricing: model.pricing }))
+          supported_models: group.models.filter(model => model.name !== '__other__').map(model => ({ name: model.name, platform: model.platform, pricing: model.pricing, pricing_hidden: model.pricing_hidden }))
         }]
       }]
     })

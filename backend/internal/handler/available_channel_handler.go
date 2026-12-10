@@ -103,9 +103,10 @@ type userPricingIntervalDTO struct {
 
 // userSupportedModel 用户可见的支持模型条目。
 type userSupportedModel struct {
-	Name     string                     `json:"name"`
-	Platform string                     `json:"platform"`
-	Pricing  *userSupportedModelPricing `json:"pricing"`
+	Name          string                     `json:"name"`
+	Platform      string                     `json:"platform"`
+	PricingHidden bool                       `json:"pricing_hidden,omitempty"`
+	Pricing       *userSupportedModelPricing `json:"pricing"`
 }
 
 // userChannelPlatformSection 单渠道内某个平台的子视图：用户可见的分组 + 该平台
@@ -181,6 +182,13 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		})
 	}
 
+	policy, err := h.settingService.GetProviderPricingVisibility(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	redactChannelProviderPricing(out, policy)
+	c.Header("Cache-Control", "private, no-store")
 	response.Success(c, out)
 }
 

@@ -385,6 +385,14 @@ for pricing_surface in frontend/src/components/modelPlaza/PlazaModelPricingTable
   fi
 done
 
+# 29. Customer availability and provider quote disclosure.
+require_text frontend/src/features/model-availability/AvailabilityView.vue 'availability-filter' "phone model filters stay collapsible"
+require_text frontend/src/features/model-availability/state.ts "state: 'stale'" "expired observations never advertise availability"
+require_text backend/internal/service/pricing_visibility.go 'provider_pricing_visibility_v1' "provider quote disclosure is persisted independently of billing"
+require_text backend/internal/handler/model_plaza_handler.go 'redactPlazaProviderPricing' "customer plaza quote disclosure is enforced by backend"
+require_text backend/internal/handler/available_channel_handler.go 'redactChannelProviderPricing' "available-channel quotes obey the same disclosure policy"
+require_text frontend/src/features/pricing-controls/ReferencePricePreview.vue 'reference-price-preview' "reference maintenance keeps explicit preview/apply"
+
 # 26. Synthetic resilience gate survives upstream merges without weakening existing guards.
 require_text .github/workflows/resilience-harness.yml '727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b' "resilience harness pins Caddy archive checksum"
 require_text .github/workflows/resilience-harness.yml 'retention-days: 7' "resilience artifacts have bounded retention"
@@ -414,6 +422,9 @@ else
 	echo "== Go guard tests"
 	# Every Test function in these files must exist and pass. Deleting a file or a test fails the guard.
 	GO_GUARD_FILES=(
+        backend/internal/service/pricing_visibility_test.go
+        backend/internal/handler/pricing_visibility_test.go
+        backend/internal/handler/admin/pricing_visibility_test.go
         # Read-only standard catalog and administrator authorization.
         backend/internal/service/pricing_reference_catalog_test.go
         backend/internal/handler/admin/channel_pricing_catalog_test.go
@@ -508,6 +519,10 @@ else
 	echo
 	echo "== Frontend guard specs"
 	if (cd frontend && pnpm exec vitest run \
+        src/features/model-availability/__tests__/state.spec.ts \
+        src/features/model-availability/__tests__/useAvailability.spec.ts \
+        src/features/pricing-controls/__tests__/referenceImport.spec.ts \
+        src/features/pricing-controls/__tests__/controls.spec.ts \
         src/components/admin/channel/__tests__/StandardPricingCatalog.spec.ts \
         src/views/admin/__tests__/ChannelsView.modelSync.spec.ts \
         src/stores/__tests__/pricingCatalog.spec.ts \
