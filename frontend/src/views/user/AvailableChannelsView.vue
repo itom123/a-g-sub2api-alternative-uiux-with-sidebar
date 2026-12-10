@@ -5,7 +5,7 @@
         <div><h1>{{ t('availableChannels.title') }}</h1><p>{{ auth.isAdmin ? '查看已配置的渠道、分组与模型，管理团队的接入方式。' : '找到自己的分组，复制模型 ID，再按对应密钥配置接入。' }}</p></div>
         <div class="models-groups-actions"><RouterLink to="/model-plaza" class="btn btn-primary">查看实付价格</RouterLink><RouterLink v-if="auth.isAdmin" to="/admin/channels/pricing" class="btn btn-secondary">维护渠道报价</RouterLink><button class="btn btn-secondary" :disabled="isRefreshing" @click="refresh">{{ isRefreshing ? '更新中…' : '刷新目录' }}</button></div>
       </header>
-      <PricingVisibilityPanel v-if="auth.isAdmin" @changed="live.refresh(true)" />
+      <PricingVisibilityPanel v-if="auth.isAdmin" class="models-groups-admin-disclosure" @changed="live.refresh(true)" />
       <div class="models-groups-summary">
         <div><strong>分组决定适用价格</strong><p>使用对应分组的 API Key。个人倍率如有设置，将覆盖该组默认倍率。</p></div>
         <PricingCurrencyNote />
@@ -82,6 +82,8 @@ const filtered = computed(() => {
 .models-groups-heading h1 { font-size: 24px; line-height: 31px; font-weight: 700; letter-spacing: -.025em; }
 .models-groups-heading p { margin-top: 4px; max-width: 65ch; font-size: 12px; line-height: 19px; opacity: .72; }
 .models-groups-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.models-groups-admin-disclosure :deep(summary small) { font-size: 12px; }
+.models-groups-admin-disclosure :deep(.price-visibility-provider button) { min-height: 39px; }
 .models-groups-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 19px; border: 1px solid var(--ag-rule); padding: 12px 15px; }
 .models-groups-summary strong { font-size: 15px; font-weight: 600; }
 .models-groups-summary p { margin-top: 7px; max-width: 65ch; font-size: 12px; line-height: 19px; opacity: .72; }

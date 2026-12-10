@@ -178,6 +178,8 @@ const visibleModelCount = computed(() => new Set(filteredGroups.value.flatMap(gr
 .pricing-view-switch button + button { border-left: 0; }
 .pricing-view-switch button[aria-pressed=true] { color: var(--ag-paper); background: var(--ag-ink); }
 .pricing-admin-disclosure :deep(summary) { padding: 7px 12px; font-size: 12px; line-height: 19px; }
+.pricing-admin-disclosure :deep(summary small) { font-size: 12px; }
+.pricing-admin-disclosure :deep(.price-visibility-provider button) { min-height: 39px; }
 .pricing-empty { display: grid; justify-items: center; gap: 19px; padding: 48px 24px; text-align: center; border: 1px solid var(--ag-rule); line-height: 1.7; }
 .pricing-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 19px; padding-top: 15px; border-top: 1px solid var(--ag-rule); }
 .pricing-footer a { text-decoration: underline; text-underline-offset: 4px; }

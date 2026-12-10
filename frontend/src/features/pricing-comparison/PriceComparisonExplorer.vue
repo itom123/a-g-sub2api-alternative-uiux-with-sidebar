@@ -442,7 +442,7 @@ onBeforeUnmount(() => { resizeObserver?.disconnect() })
 .cmp-prices dt { font-weight: 400; }
 .cmp-prices dd { font-weight: 650; margin: 0; overflow-wrap: anywhere; text-align: right; }
 .cmp-explorer small { display: block; font-size: 12px; line-height: 19px; font-weight: 400; overflow-wrap: anywhere; }
-.cmp-legend { display: grid; gap: 0; max-height: 190px; overflow: auto; margin-top: 12px; }
+.cmp-legend { display: grid; align-content: start; gap: 0; max-height: 190px; overflow: auto; margin-top: 12px; }
 .cmp-explorer .cmp-legend button { display: flex; align-items: baseline; gap: 9px; min-width: 0; padding: 7px; border: 0; text-align: left; overflow-wrap: anywhere; }
 .cmp-legend-number { min-width: 15px; font-weight: 650; }
 .cmp-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: 24px 15px; gap: 12px; border-top: 1px solid var(--cmp-rule); }
@@ -486,7 +486,7 @@ onBeforeUnmount(() => { resizeObserver?.disconnect() })
   .cmp-main { grid-template-columns: minmax(0, 1fr) 220px; }
   .cmp-bar-head, .cmp-bar-row { column-gap: 9px; grid-template-columns: minmax(90px, 1fr) repeat(3, minmax(0, 1fr)); }
 }
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .cmp-main { grid-template-columns: minmax(0, 1fr); }
   .cmp-inspector { border-left: 0; border-top: 1px solid var(--cmp-rule); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 15px; }
   .cmp-model-heading, .cmp-prices, .cmp-inspector > .cmp-unit { grid-column: 1; }

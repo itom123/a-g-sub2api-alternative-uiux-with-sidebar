@@ -40,3 +40,5 @@ dependency or a replacement price resolver.
 ## Acceptance
 
 Test very wide price ranges, zero/missing/hidden prices, a zero personal multiplier, relative and absolute basic intervals, authorization refresh and multiple groups for one model. Verify rotation, selection, zoom, reset, log/linear and 2D switches with desktop and phone input. Inspect light/dark rendering, narrow phone, tablet, wide desktop and browser zoom. Existing billing, disclosure and group-access regressions must pass.
+
+Phone and portrait acceptance also opens the model picker, exact values, paid and reference cache tiers, provider-disclosure settings and existing model tooltips. Long names wrap, option lists scroll with keyboard focus, labels are at least 12px and provider switches at least 39px high. At widths up to 900px the exact-price inspector sits below the chart so long identities do not squeeze the plot into a narrow column. Reuse the existing native details/select controls and viewport-clamped model tooltip; these layouts do not introduce another floating-control system.
