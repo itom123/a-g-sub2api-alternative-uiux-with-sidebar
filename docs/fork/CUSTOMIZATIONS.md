@@ -931,6 +931,38 @@ backend tests, StandardPricingCatalog.spec.ts, ChannelsView.modelSync.spec.ts,
 pricingCatalog.spec.ts and AvailableChannelsView.pricing.spec.ts. Browser
 acceptance is e2e/pricing-catalog.spec.ts.
 
+## 26. Synthetic connection-resilience release gate
+
+**What it does.** `.github/workflows/resilience-harness.yml` runs the real gateway
+against a synthetic Anthropic/OpenAI provider, disposable Postgres/Redis and two
+checksum-pinned Caddy 2.11.7 hops, with independently impaired network namespaces.
+The same harness compares frozen current-main and PR app commits. It checks
+upload framing, header boundaries, idle stalls, pre-admission closes and partial
+TLS records against provider execution, real app usage and synthetic billing.
+HR1 checks graceful frontend reload during SSE/upload. HR2 checks actual backend
+restart with per-request execution/usage and current/default-retry/F1 frontends.
+Its separate counted-GET binary is built only from a disposable runner-temp copy;
+binary positive/negative controls exclude the fixture from the ordinary build.
+
+**Fork-owned files:** `tools/resilience-harness/` and the workflow. No production
+hook or runtime default is changed. Destructive tests stay on ephemeral
+GitHub-hosted Linux runners; Shanghai runs only separately approved light checks.
+Fixtures and credentials are generated at runtime. Only synthetic verdict JSON
+is uploaded, with seven-day retention. Health alone never satisfies the oracle.
+Known current defects are explicit expectations, never skipped safety assertions.
+No POST retry matcher is added. See the harness README for modeled and unmodeled
+transport behavior and the exact Phase 1 case subset.
+
+**Guard tests:** `tools/resilience-harness/test_harness.py` exercises native JSON
+and SSE protocols, truncated receives/streams, execution/billing negative controls,
+HTTP/2 downgrade detection, ciphertext evidence, receiver reuse and config drift.
+The dedicated workflow also runs `test_h2_client.py` with hash-pinned Python
+protocol dependencies; the ordinary fork guard keeps its standard-library subset.
+`test_restart.py` adds per-request duplicate/missing-execution negative controls,
+truncated-stream evidence and fail-closed fixture-build controls.
+The full Linux topology is checked by its dedicated workflow; merges still require
+lead review and separate owner approval.
+
 ## Production is built from `main` only
 
 Deployment storage retention is fork-owned in `deploy/production/retention.py`.
