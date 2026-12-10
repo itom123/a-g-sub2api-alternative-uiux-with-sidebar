@@ -1,4 +1,5 @@
 import hashlib
+from datetime import datetime
 import importlib.util
 import io
 import json
@@ -15,6 +16,7 @@ spec = importlib.util.spec_from_file_location('tested_production_poller', ROOT /
 poller = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(poller)
 OLD, NEW = '1' * 40, '2' * 40
+WINDOW_NOW = datetime.fromisoformat('2026-12-10T05:45:00+08:00').timestamp()
 REPO = 'owner/repository'
 
 
@@ -245,7 +247,7 @@ class PollerStateTests(unittest.TestCase):
         poller.save(self.state / 'installed.json', self.installed)
         self.api = FakeAPI()
         self.worker = poller.Poller({'schema': 1, 'repository': REPO, 'app_root': str(self.app),
-                                     'public_base': 'https://example.test', 'enabled': True}, self.api, clock=lambda: 1000)
+                                     'public_base': 'https://example.test', 'enabled': True}, self.api, clock=lambda: WINDOW_NOW)
 
     def tearDown(self):
         self.temporary.cleanup()
@@ -348,7 +350,7 @@ class PollerStateTests(unittest.TestCase):
                 self.worker.once()
         operation = poller.read_json(self.worker.operation_path)
         self.assertEqual(operation['phase'], 'canary_failed')
-        self.assertEqual(operation['retry_after'], 1000 + 86400)
+        self.assertEqual(operation['retry_after'], WINDOW_NOW + 86400)
         self.assertEqual(operation['detail'], 'protected-command-failed')
 
     def test_retry_after_failed_canary_writes_fresh_logs(self):
@@ -356,7 +358,7 @@ class PollerStateTests(unittest.TestCase):
         stage.mkdir(parents=True)
         home = Path(self.temporary.name) / 'owned-home'
         home.mkdir()
-        now = [1000]
+        now = [WINDOW_NOW]
         self.worker.clock = lambda: now[0]
         logs = []
         patch, run = self._fail_canary_on_every_attempt(stage, home, logs)
@@ -402,7 +404,7 @@ class PollerStateTests(unittest.TestCase):
         root = self.app / 'canary'
         root.mkdir()
         poller.save(root / 'prepare-receipt.json', {'state': 'prepared', 'attempt': '/owned/attempt'})
-        self.worker.operation(phase='activation_started', activation_started_at=900, sha=NEW, canary_root=str(root))
+        self.worker.operation(phase='activation_started', activation_started_at=WINDOW_NOW-100, sha=NEW, canary_root=str(root))
         with mock.patch.object(self.worker, 'controller_status', side_effect=[
                 {'state': {'state': 'activating'}, 'host_lock_held': True},
                 {'state': {'state': 'rolled_back'}, 'host_lock_held': False}]), \
@@ -545,11 +547,17 @@ class PollerStateTests(unittest.TestCase):
         def link(target, name, **kwargs):
             Path(name).write_text(str(target))
 
+        record_operation = self.worker.operation
+        def crash_at_commit(**changes):
+            if changes.get('phase') == 'committed':
+                raise RuntimeError('simulated crash after switch')
+            return record_operation(**changes)
+
         with mock.patch.object(poller, 'baseline', return_value=installed_new), \
                 mock.patch.object(self.worker, 'controller_status', return_value={
                     'attempt': str(attempt), 'state': {'state': 'committed'}, 'host_lock_held': False}), \
                 mock.patch.object(poller.os, 'symlink', side_effect=link), \
-                mock.patch.object(self.worker, 'operation', side_effect=RuntimeError('simulated crash after switch')):
+                mock.patch.object(self.worker, 'operation', side_effect=crash_at_commit):
             with self.assertRaisesRegex(RuntimeError, 'simulated crash after switch'):
                 self.worker.finish(operation)
         self.assertEqual((self.state / 'current').read_text(), str(package / 'tools'))

@@ -203,9 +203,10 @@ type DashboardStats struct {
 	AvgAmount     CurrencyAmounts `json:"avg_amount"`
 	PendingOrders int             `json:"pending_orders"`
 
-	DailySeries    []DailyStats        `json:"daily_series"`
-	PaymentMethods []PaymentMethodStat `json:"payment_methods"`
-	TopUsers       TopUsersByCurrency  `json:"top_users"`
+	DailySeries    []DailyStats               `json:"daily_series"`
+	PaymentMethods []PaymentMethodStat        `json:"payment_methods"`
+	TopUsers       TopUsersByCurrency         `json:"top_users"`
+	Analytics      *PaymentDashboardAnalytics `json:"analytics"`
 }
 
 // CurrencyAmounts holds payment amounts keyed by their ISO 4217 currency.
