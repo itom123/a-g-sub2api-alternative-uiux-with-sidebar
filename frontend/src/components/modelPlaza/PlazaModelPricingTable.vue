@@ -1,9 +1,9 @@
 <template>
   <div class="plaza-pricing-table" :style="accentStyle">
-    <div class="flex justify-end px-5 py-2">
+    <div class="pricing-table-toolbar"><span>价格已计入适用倍率</span>
       <button type="button" class="text-xs underline underline-offset-4" :aria-expanded="showOfficialPrices" @click="showOfficialPrices = !showOfficialPrices">{{ showOfficialPrices ? '收起参考价' : '查看参考价' }}</button>
     </div>
-    <table class="w-full table-auto border-collapse text-sm tabular-nums" :class="showOfficialPrices ? 'min-w-[1000px]' : 'min-w-[640px]'">
+    <table aria-label="模型实付价格" class="w-full table-auto border-collapse text-sm tabular-nums" :class="showOfficialPrices ? 'min-w-[1000px]' : 'min-w-[640px]'">
       <colgroup v-if="showOfficialPrices">
         <col class="w-[25%]" />
         <col class="w-[11%]" />
@@ -127,7 +127,6 @@
                 {{ t('modelPlaza.table.reasoningMultiplierBadge', { effort, multiplier }) }}
               </span>
             </div>
-            <ModelHealth v-if="!period" :platform="m.platform" :model="m.name" :group-id="groupId" compact />
           </td>
 
           <!-- token 计费:输入 / 输出 / 缓存(写/读),有阶梯时每档一行;档位标签只放输入列,其余列按行对齐 -->
@@ -344,7 +343,6 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import ModelHealth from '@/components/goblin/ModelHealth.vue'
 import { useI18n } from 'vue-i18n'
 import { useClipboard } from '@/composables/useClipboard'
 import { formatScaled, resolveIntervalPrices } from '@/utils/pricing'
@@ -614,7 +612,14 @@ function trimZero(n: number): string {
 </script>
 
 <style scoped>
-.plaza-pricing-table { --pz-title: var(--ag-ink); --pz-bg: var(--ag-paper); --pz-bg-hover: var(--ag-paper); }
+.plaza-pricing-table { font-variant-numeric: tabular-nums; --pz-title: var(--ag-ink); --pz-bg: var(--ag-paper); --pz-bg-hover: var(--ag-paper); }
 .pz-bg, .pz-cell { background-color: var(--pz-bg); }
 .pz-title, .pz-unit { color: var(--pz-title); border-color: var(--ag-rule); }
+
+.pricing-table-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; padding: 12px 24px; font-size: 12px; border-bottom: 1px solid var(--ag-rule); }
+.pricing-table-toolbar > span { opacity: .72; }
+.plaza-pricing-table:not(#ag) table { font-variant-numeric: tabular-nums; }
+.plaza-pricing-table:not(#ag) th { font-weight: 600; background: var(--ag-paper-2); }
+.plaza-pricing-table:not(#ag) tbody tr:hover td { background: var(--ag-paper-2); }
+@media (min-width: 641px) { .plaza-pricing-table:not(#ag) th, .plaza-pricing-table:not(#ag) td { padding-top: 15px; padding-bottom: 15px; } }
 </style>

@@ -1,6 +1,18 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <div class="channel-pricing-heading">
+      <div>
+        <h1>{{ t('admin.channels.catalog.heading') }}</h1>
+        <p>{{ t('admin.channels.catalog.description') }}</p>
+      </div>
+      <div class="channel-pricing-modes" role="group" :aria-label="t('admin.channels.catalog.viewMode')">
+        <button type="button" :aria-pressed="pricingView === 'standard'" data-testid="catalog-mode-standard" @click="pricingView = 'standard'">{{ t('admin.channels.catalog.standardMode') }}</button>
+        <button type="button" :aria-pressed="pricingView === 'custom'" data-testid="catalog-mode-custom" @click="pricingView = 'custom'">{{ t('admin.channels.catalog.customMode') }}</button>
+      </div>
+    </div>
+    <StandardPricingCatalog v-if="pricingView === 'standard'" />
+    <p v-if="pricingView === 'custom'" class="channel-pricing-custom-hint">{{ t('admin.channels.catalog.customHint') }}</p>
+    <TablePageLayout v-show="pricingView === 'custom'" class="channel-pricing-custom">
       <template #filters>
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:flex-wrap lg:items-start">
           <!-- Left: Search + Filters -->
@@ -695,11 +707,13 @@ import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
+import StandardPricingCatalog from '@/components/admin/channel/StandardPricingCatalog.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const pricingView = ref<'standard' | 'custom'>('standard')
 
 // Web Search global enabled state (loaded once on mount)
 // Platforms that support the account-level Web Search emulation toggle
@@ -1807,6 +1821,17 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.channel-pricing-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+.channel-pricing-heading h1 { font-size: 24px; font-weight: 600; line-height: 1.3; margin: 0; }
+.channel-pricing-heading p { margin: 8px 0 0; font-size: 13px; line-height: 1.7; max-width: 76ch; }
+.channel-pricing-heading p:not(#ag), .channel-pricing-custom-hint:not(#ag) { color: color-mix(in srgb, var(--ag-ink) 65%, var(--ag-paper)) !important; }
+.channel-pricing-modes { display: inline-flex; flex-shrink: 0; border: 1px solid var(--ag-rule); padding: 3px; gap: 3px; }
+.channel-pricing-modes button { padding: 9px 16px; min-height: 39px; font-size: 13px; font-weight: 500; }
+.channel-pricing-modes button[aria-pressed='true']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
+.channel-pricing-modes button:focus-visible { outline: 2px solid var(--ag-zone-connect); outline-offset: 2px; }
+.channel-pricing-custom { min-width: 0; }
+.channel-pricing-custom-hint { font-size: 13px; line-height: 1.7; margin: 0 0 16px; }
+@media (max-width: 640px) { .channel-pricing-modes { width: 100%; } .channel-pricing-modes button { flex: 1; } }
 .channel-dialog-body {
   display: flex;
   flex-direction: column;
