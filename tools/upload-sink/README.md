@@ -90,6 +90,10 @@ Browser tokens require an exact configured HTTPS Origin and get CORS only for
 that origin. Probe tokens reject all Origin-bearing requests and receive no
 CORS permission. Preflights allow only POST, Authorization and Content-Type;
 cookies and credentialed CORS are not enabled.
+Allowed dashboard origins also get CORS on early error replies, so expired or
+invalid tokens do not look like unexplained network failures. Retry-After is
+explicitly exposed to browser code. A verified probe token carrying Origin
+remains rejected without CORS permission.
 
 ## Deployment boundaries
 

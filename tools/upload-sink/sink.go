@@ -223,10 +223,18 @@ func (s *Sink) pace(ctx context.Context, audience string, n int) (time.Duration,
 
 func (s *Sink) cors(w http.ResponseWriter, origin string) {
 	w.Header().Set("Access-Control-Allow-Origin", origin)
+	w.Header().Set("Access-Control-Expose-Headers", "Retry-After")
 	w.Header().Set("Vary", "Origin")
 }
 
 func (s *Sink) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	origins := r.Header.Values("Origin")
+	origin := r.Header.Get("Origin")
+	// Known dashboard origins can inspect early authentication/transport errors.
+	// A verified probe audience below still gets no browser CORS permission.
+	if len(origins) == 1 && s.origins[origin] {
+		s.cors(w, origin)
+	}
 	// Prevent net/http's automatic request draining before an early response.
 	// Body ownership stays with net/http; this service never forwards a request.
 	if r.ProtoMajor == 1 {
@@ -246,12 +254,10 @@ func (s *Sink) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.reply(w, r, 404, "not_found")
 		return
 	}
-	origins := r.Header.Values("Origin")
 	if len(origins) > 1 {
 		s.reply(w, r, 403, "origin_denied")
 		return
 	}
-	origin := r.Header.Get("Origin")
 	if r.Method == http.MethodOptions {
 		if !s.origins[origin] || r.Header.Get("Access-Control-Request-Method") != "POST" {
 			s.reply(w, r, 403, "origin_denied")
@@ -288,6 +294,8 @@ func (s *Sink) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if (c.Audience == "browser" && !s.origins[origin]) || (c.Audience == "probe" && origin != "") {
+		w.Header().Del("Access-Control-Allow-Origin")
+		w.Header().Del("Access-Control-Expose-Headers")
 		s.reply(w, r, 403, "origin_denied")
 		return
 	}

@@ -193,6 +193,9 @@ func TestStateCapacityFailsClosed(t *testing.T) {
 	if r.StatusCode != 503 || r.Header.Get("Retry-After") != "30" || !bytes.Contains(b, []byte("state_capacity")) {
 		t.Fatal("state pressure did not return explicit retryable 503")
 	}
+	if r.Header.Get("Access-Control-Expose-Headers") != "Retry-After" || r.Header.Get("Access-Control-Allow-Origin") != "https://dashboard.invalid" {
+		t.Fatal("browser cannot inspect overload and retry metadata")
+	}
 }
 
 func TestConfiguredPoolsQuotasAndBusyResponse(t *testing.T) {
@@ -221,6 +224,9 @@ func TestConfiguredPoolsQuotasAndBusyResponse(t *testing.T) {
 	r, b := request(t, ts, makeToken(t, c, third), "https://dashboard.invalid", strings.NewReader("test"))
 	if r.StatusCode != 429 || r.Header.Get("Retry-After") != "2" || !bytes.Contains(b, []byte("pool_busy")) {
 		t.Fatal("busy pool did not return explicit queue hint")
+	}
+	if r.Header.Get("Access-Control-Expose-Headers") != "Retry-After" || r.Header.Get("Access-Control-Allow-Origin") != "https://dashboard.invalid" {
+		t.Fatal("browser cannot inspect busy-pool queue hint")
 	}
 	if s.pools["browser"].rate != MiB/2 || s.pools["probe"].rate != 3*MiB/2 {
 		t.Fatal("configured rates lost")
@@ -316,6 +322,35 @@ func TestAggregatePacing(t *testing.T) {
 	}
 	if time.Since(start) < 125*time.Millisecond {
 		t.Fatal("two reserved streams exceeded aggregate byte ceiling")
+	}
+}
+
+func TestAllowedBrowserOriginCanReadEarlyErrors(t *testing.T) {
+	c := testConfig()
+	_, ts := serve(t, c)
+	q := claims("browser", "early-errors")
+	q.MaxBytes = 64
+	valid := makeToken(t, c, q)
+	for _, tc := range []struct {
+		token, media string
+		size, status int
+	}{
+		{"invalid-token", "application/octet-stream", 1, 401},
+		{valid, "application/octet-stream", 65, 413},
+		{valid, "application/json", 1, 415},
+	} {
+		r, _ := http.NewRequest("POST", ts.URL+"/upload", bytes.NewReader(make([]byte, tc.size)))
+		r.Header.Set("Authorization", "Bearer "+tc.token)
+		r.Header.Set("Origin", "https://dashboard.invalid")
+		r.Header.Set("Content-Type", tc.media)
+		resp, err := ts.Client().Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != tc.status || resp.Header.Get("Access-Control-Allow-Origin") != "https://dashboard.invalid" || resp.Header.Get("Access-Control-Expose-Headers") != "Retry-After" {
+			t.Fatalf("browser error is opaque: status=%d", resp.StatusCode)
+		}
 	}
 }
 
