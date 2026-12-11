@@ -51,6 +51,14 @@ def require(condition, reason):
         raise Failure(reason)
 
 
+def failure_reason(exc):
+    # github_api is loaded from an immutable tool directory. Do not import a
+    # second client or emit its request headers, token, response body or repr.
+    if type(exc).__name__ == 'GitHubError' and getattr(exc, 'status', None) == 401:
+        return 'github-token-rejected-expired-revoked-or-invalid'
+    return str(exc) if isinstance(exc, Failure) else type(exc).__name__
+
+
 def activation_window(now):
     """Half-open daily start window, expressed in China time, never host time."""
     local = datetime.fromtimestamp(now, ACTIVATION_ZONE)
@@ -627,7 +635,7 @@ class Poller:
                 self.operation(phase='prepared')
                 return self.resume(read_json(self.operation_path))
             except Exception as exc:
-                reason = str(exc) if isinstance(exc, Failure) else type(exc).__name__
+                reason = failure_reason(exc)
                 current_op = read_json(self.operation_path)
                 if current_op.get('phase') == 'canary_started':
                     root = Path(current_op['canary_root'])
@@ -657,7 +665,7 @@ def main():
         print(json.dumps(result, sort_keys=True))
         return 0
     except Exception as exc:
-        reason = str(exc) if isinstance(exc, Failure) else type(exc).__name__
+        reason = failure_reason(exc)
         result = {'state': 'blocked', 'reason': reason}
         if worker is not None:
             result = worker.status('blocked', reason=reason)

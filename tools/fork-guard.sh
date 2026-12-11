@@ -399,6 +399,9 @@ require_text backend/internal/handler/available_channel_handler.go 'redactChanne
 require_text frontend/src/features/pricing-controls/ReferencePricePreview.vue 'reference-price-preview' "reference maintenance keeps explicit preview/apply"
 
 # 26. Synthetic resilience gate survives upstream merges without weakening existing guards.
+require_text deploy/production/poller.py 'github-token-rejected-expired-revoked-or-invalid' "rejected deploy credentials have a safe specific status"
+require_text deploy/production/poller_launch.py 'O_NOFOLLOW' "private poller loader refuses symlink replacement"
+require_text deploy/production/tests/test_poller_credentials.py 'test_real_exec_keeps_value_out_of_argv_and_output' "credential boundary includes real POSIX exec"
 require_text .github/workflows/resilience-harness.yml '727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b' "resilience harness pins Caddy archive checksum"
 require_text .github/workflows/resilience-harness.yml 'retention-days: 7' "resilience artifacts have bounded retention"
 require_text tools/resilience-harness/harness.py 'RUNNER_ENVIRONMENT' "destructive harness is restricted to an ephemeral hosted runner"

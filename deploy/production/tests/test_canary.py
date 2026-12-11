@@ -465,7 +465,7 @@ class Harness(unittest.TestCase):
             m.merge_frontend(self.f.old, self.f.new, self.f.base / 'merged')
 
     def test_environment_never_inherits_production_jwt_or_database(self):
-        with mock.patch.dict(os.environ, {'DATABASE_PASSWORD': 'prod-pass', 'JWT_SECRET': 'prod-jwt', 'HTTP_PROXY': 'prod-proxy'}):
+        with mock.patch.dict(os.environ, {'DATABASE_PASSWORD': 'prod-pass', 'JWT_SECRET': 'prod-jwt', 'HTTP_PROXY': 'prod-proxy', 'GITHUB_TOKEN': 'canary-environment-test-only'}):
             worker = self.worker()
             worker.root.mkdir()
             env = worker.app_env(worker.root / 'data')
@@ -474,6 +474,7 @@ class Harness(unittest.TestCase):
             self.assertEqual(worker.jwt, env['JWT_SECRET'])
             self.assertEqual(worker.password, env['DATABASE_PASSWORD'])
             self.assertNotIn('HTTP_PROXY', env)
+            self.assertNotIn('GITHUB_TOKEN', env)
             self.assertEqual('false', env['AUTO_SETUP'])
 
     def test_jwt_matches_resolved_token_fingerprint(self):

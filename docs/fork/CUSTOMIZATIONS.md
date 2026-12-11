@@ -1075,3 +1075,14 @@ and four pinned SDK controls. The baseline75 cases stay unchanged.
   pricing-comparison helper/component and ModelPlazaContent/PlazaFilterBar specs.
   Browser acceptance includes wide price ranges, mark-origin touch rotation,
   exact low prices, redaction refresh and 360–1920px light/dark layouts.
+
+## 37. Private poller credential boundaries
+
+- The existing GITHUB_TOKEN client mechanism is supplied by a separately
+  approved private loader, never argv/plist/environment dumps or receipt values.
+- Actual GitHub401 has a clear expired/revoked/invalid-token status; other
+  error, activation-window and baseline behavior stays unchanged.
+- First-install/rollback validates all known private file states before any
+  restore. Same-uid child inheritance is documented; canary tools exclude it.
+- macOS CI proves actual POSIX no-follow/ownership/exec and file transaction;
+  no credential or launch-job change is activated by merging the templates.
