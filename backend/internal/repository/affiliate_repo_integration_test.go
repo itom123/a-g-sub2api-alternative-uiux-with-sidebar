@@ -271,6 +271,57 @@ VALUES ($1, $2, 0, 0, NOW(), NOW())`, u.ID, affCode)
 // The conflict path (duplicate code → ErrAffiliateCodeTaken) lives in its own
 // test because a unique-violation aborts the surrounding Postgres tx, which
 // would poison subsequent assertions in the same transaction.
+func TestAffiliateRepository_RefreshPreservesRelationshipsAndRebates(t *testing.T) {
+	ctx := context.Background()
+	tx := testEntTx(t)
+	txCtx := dbent.NewTxContext(ctx, tx)
+	client := tx.Client()
+	repo := NewAffiliateRepository(client, integrationDB)
+	createUser := func(label string) *service.User {
+		return mustCreateUser(t, client, &service.User{
+			Email:        fmt.Sprintf("refresh-%s-%d@example.com", label, time.Now().UnixNano()),
+			PasswordHash: "hash", Role: service.RoleUser, Status: service.StatusActive,
+		})
+	}
+	inviter, friend, parent := createUser("inviter"), createUser("friend"), createUser("parent")
+	_, err := repo.BindInviter(txCtx, inviter.ID, parent.ID)
+	require.NoError(t, err)
+	bound, err := repo.BindInviter(txCtx, friend.ID, inviter.ID)
+	require.NoError(t, err)
+	require.True(t, bound)
+	rate := 37.5
+	require.NoError(t, repo.SetUserRebateRate(txCtx, inviter.ID, &rate))
+	applied, err := repo.AccrueQuota(txCtx, inviter.ID, friend.ID, 7, 24, nil, 3)
+	require.NoError(t, err)
+	require.True(t, applied)
+	before, err := repo.EnsureUserAffiliate(txCtx, inviter.ID)
+	require.NoError(t, err)
+	code, err := service.NewAffiliateService(repo, nil, nil, nil).RefreshUserAffCode(txCtx, inviter.ID)
+	require.NoError(t, err)
+	require.NotEqual(t, before.AffCode, code)
+	_, err = repo.GetAffiliateByCode(txCtx, before.AffCode)
+	require.ErrorIs(t, err, service.ErrAffiliateProfileNotFound)
+	after, err := repo.GetAffiliateByCode(txCtx, code)
+	require.NoError(t, err)
+	require.Equal(t, before.InviterID, after.InviterID)
+	require.Equal(t, before.AffCount, after.AffCount)
+	require.Equal(t, before.AffQuota, after.AffQuota)
+	require.Equal(t, before.AffFrozenQuota, after.AffFrozenQuota)
+	require.Equal(t, before.AffHistoryQuota, after.AffHistoryQuota)
+	require.Equal(t, before.AffRebateRatePercent, after.AffRebateRatePercent)
+	friendProfile, err := repo.EnsureUserAffiliate(txCtx, friend.ID)
+	require.NoError(t, err)
+	require.Equal(t, inviter.ID, *friendProfile.InviterID)
+	invitees, err := repo.ListInvitees(txCtx, inviter.ID, 100)
+	require.NoError(t, err)
+	require.Len(t, invitees, 1)
+	require.Equal(t, 1, invitees[0].RebatedRechargeCount)
+	// Rotation must not interrupt future rebates from already bound friends.
+	applied, err = repo.AccrueQuota(txCtx, inviter.ID, friend.ID, 3, 0, nil, 3)
+	require.NoError(t, err)
+	require.True(t, applied)
+}
+
 func TestAffiliateRepository_AdminCustomCode(t *testing.T) {
 	ctx := context.Background()
 	tx := testEntTx(t)
