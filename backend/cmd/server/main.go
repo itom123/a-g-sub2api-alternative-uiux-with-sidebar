@@ -152,11 +152,21 @@ func runMainServer() {
 		BuildType: BuildType,
 	}
 
+	bindStarted := time.Now()
+	bindCtx, cancelBind := context.WithTimeout(context.Background(), bindRetryTimeout)
+	listener, err := listenWithRetry(bindCtx, cfg.Server.Address())
+	cancelBind()
+	if err != nil {
+		log.Fatalf("Failed to bind server: %v", err)
+	}
+	defer listener.Close()
+	log.Printf("Server listener bound on %s after %s", listener.Addr(), time.Since(bindStarted))
+	initStarted := time.Now()
 	app, err := initializeApplication(buildInfo)
 	if err != nil {
 		log.Fatalf("Failed to initialize application: %v", err)
 	}
-	defer app.Cleanup()
+	defer app.Cleanup.Close()
 	if app.PluginManager != nil {
 		if err := app.PluginManager.Start(context.Background()); err != nil {
 			log.Printf("Plugin manager started in degraded state: %v", err)
@@ -174,12 +184,12 @@ func runMainServer() {
 
 	// 启动服务器
 	go func() {
-		if err := app.Server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := app.Server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("Failed to start server: %v", err)
 		}
 	}()
 
-	log.Printf("Server started on %s", app.Server.Addr)
+	log.Printf("Server started on %s (initialization %s)", app.Server.Addr, time.Since(initStarted))
 
 	// 等待中断信号
 	quit := make(chan os.Signal, 1)
@@ -188,7 +198,14 @@ func runMainServer() {
 
 	log.Println("Shutting down server...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// Keep serving while duplicate-work producers cancel and join. The successor
+	// cannot initialize its providers until Shutdown releases this listener.
+	earlyStarted := time.Now()
+	app.Cleanup.StopEarly()
+	log.Printf("Background early-stop phase completed after %s", time.Since(earlyStarted))
+	grace := parseShutdownGrace(os.Getenv("SHUTDOWN_GRACE_SECONDS"))
+	log.Printf("HTTP drain started (grace %s)", grace)
+	ctx, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
 
 	if err := app.Server.Shutdown(ctx); err != nil {

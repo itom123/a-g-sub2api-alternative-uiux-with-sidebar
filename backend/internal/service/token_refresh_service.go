@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -55,6 +56,7 @@ type GrokOAuthRefreshMutationRepository interface {
 // TokenRefreshService OAuth token自动刷新服务
 // 定期检查并刷新即将过期的token
 type TokenRefreshService struct {
+	activeRefresh    sync.Map // per-call markers -> hashed account IDs; shutdown diagnostics only
 	accountRepo      AccountRepository
 	candidatePager   OAuthRefreshCandidatePager
 	registrations    []tokenRefreshRegistration
@@ -216,14 +218,56 @@ func (s *TokenRefreshService) Start() {
 
 // Stop 停止刷新服务（可安全多次调用）
 func (s *TokenRefreshService) Stop() {
+	if s.runCancel != nil {
+		s.runCancel()
+	}
 	s.stopOnce.Do(func() {
-		if s.runCancel != nil {
-			s.runCancel()
-		}
 		close(s.stopCh)
 	})
 	s.wg.Wait()
 	slog.Info("token_refresh.service_stopped")
+}
+
+// Drain stops admission without cancelling an already admitted token rotation.
+// The lifecycle caller bounds this join and joins again before resource close.
+func (s *TokenRefreshService) Drain() {
+	s.stopOnce.Do(func() { close(s.stopCh) })
+	s.wg.Wait()
+	if s.runCancel != nil {
+		s.runCancel()
+	}
+}
+
+func (s *TokenRefreshService) stopping() bool {
+	select {
+	case <-s.stopCh:
+		return true
+	default:
+		return false
+	}
+}
+
+// Hashes avoid adding raw account IDs to forced-shutdown diagnostics.
+func (s *TokenRefreshService) PendingRefreshAccountHashes() []string {
+	seen := map[string]bool{}
+	s.activeRefresh.Range(func(_, value any) bool { seen[value.(string)] = true; return true })
+	result := make([]string, 0, len(seen))
+	for hash := range seen {
+		result = append(result, hash)
+	}
+	return result
+}
+
+type drainingOAuthRefreshExecutor struct {
+	OAuthRefreshExecutor
+	service *TokenRefreshService
+}
+
+func (e *drainingOAuthRefreshExecutor) Refresh(ctx context.Context, account *Account) (map[string]any, error) {
+	if e.service.stopping() {
+		return nil, errRefreshSkipped
+	}
+	return e.OAuthRefreshExecutor.Refresh(ctx, account)
 }
 
 // refreshLoop 刷新循环
@@ -836,10 +880,20 @@ func (s *TokenRefreshService) refreshWithRetryWithRateGate(
 	refreshWindow time.Duration,
 	gate refreshAttemptGate,
 ) error {
+	if s.stopping() {
+		return errRefreshSkipped
+	}
+	marker := new(int)
+	hash := sha256.Sum256([]byte(fmt.Sprint(account.ID)))
+	s.activeRefresh.Store(marker, fmt.Sprintf("%x", hash[:8]))
+	defer s.activeRefresh.Delete(marker)
 	var lastErr error
 	maxRetries := s.maxRetries()
 
 	for attempt := 1; attempt <= maxRetries; attempt++ {
+		if s.stopping() {
+			return errRefreshSkipped
+		}
 		if err := ctx.Err(); err != nil {
 			return err
 		}
@@ -867,10 +921,10 @@ func (s *TokenRefreshService) refreshWithRetryWithRateGate(
 
 		// 优先使用统一 API（带分布式锁 + DB 重读保护）
 		if s.refreshAPI != nil && executor != nil {
-			actualExecutor := executor
+			var actualExecutor OAuthRefreshExecutor = &drainingOAuthRefreshExecutor{OAuthRefreshExecutor: executor, service: s}
 			if acquireRate != nil {
 				actualExecutor = &rateLimitedOAuthRefreshExecutor{
-					OAuthRefreshExecutor: executor,
+					OAuthRefreshExecutor: actualExecutor,
 					acquireRate:          acquireRate,
 				}
 			}
@@ -900,7 +954,11 @@ func (s *TokenRefreshService) refreshWithRetryWithRateGate(
 				releaseRate, err = acquireRate(attemptCtx)
 			}
 			if err == nil {
-				newCredentials, err = refresher.Refresh(attemptCtx, account)
+				if s.stopping() {
+					err = errRefreshSkipped
+				} else {
+					newCredentials, err = refresher.Refresh(attemptCtx, account)
+				}
 			}
 			if releaseRate != nil {
 				releaseRate()

@@ -250,3 +250,36 @@ prove only stop-current-call behavior, with no pinned Claude Code build claim.
 Platform quota checks and in-request recheck races are explicitly outside this
 auth-only patch. The broader T2/P3 correlation and delivery diagnostics are not
 ported here; P3 remains a separate held design.
+
+## HR3 graceful-handover profile
+
+Existing AG mechanisms checked: the real server Shutdown and Wire cleanup
+callbacks, existing job cancellation/join, and F1's dial-only retry. The default
+`baseline` profile retains all 115 cases. The separate `handover` profile adds
+three cases in each main/candidate ? SG/JP lane, with its own comparison artifacts.
+
+HR3-grace600 admits a 305 s SSE (periodic protocol events), a 512 KiB upload
+paused for 30 s after 16 KiB, and 30 new JSON/SSE attempts. Both predecessor and
+successor use the real app; the successor is spawned immediately after TERM.
+The candidate must preserve both in-flight tasks, with one execution and one
+usage/charge each, zero new 502s, natural predecessor exit and initialization
+under 15 s. HR3-grace5 visibly reproduces the long-stream cut. Frozen main's
+cut and startup race are explicit expected-current defects, never an excuse
+for a candidate failure.
+
+The CI-only overlay also attaches an inert metadata job to TokenRefresh's real
+refreshLoop and Stop WaitGroup. It is not a replacement scheduler: cancellation
+and join are the app's. The oracle rejects an old/new overlap or missing jobs.
+This proves one joinable job only; unjoined services remain disclosed in the
+[cleanup inventory](../../docs/fork/GRACEFUL_RESTART.md). Normal app binaries
+contain no fixture route; overlays use only a disposable runner-temp copy,
+with original/modified source and binary hashes. No raw app logs are uploaded.
+
+HR3-adoption separately models the initial sequential wrapper refresh at grace5.
+It brackets listener loss and requires a conservative listener-gap upper bound
+<=10 s, including late cleanup and initialization. A busy/hung production
+refresh can extend that gap; this synthetic empty-refresh fixture cannot rule
+that out. The whole late phase is bounded at 15 s including resource closure.
+The immutable wrapper contract from #106 is checksum-verified and named in each
+HR3 verdict. HR3 models its TERM/spawn ordering; separate host fixtures execute
+Bash and cover supervisor behavior. It does not claim to execute launchd.

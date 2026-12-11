@@ -156,7 +156,7 @@ class Harness:
                 "-U", self.database if database else "postgres", "-d", self.database if database else "postgres"]
         return command(args, data=text.encode(), env=env).decode().strip()
 
-    def start_app(self, binary=None):
+    def start_app(self, binary=None, *, extra_env=None, wait=True, log_path=None):
         env = {"PATH": os.environ["PATH"], "HOME": str(self.work), "TZ": "UTC", "DATA_DIR": str(self.work / "app"),
                "AUTO_SETUP": "true", "ADMIN_EMAIL": self.admin_email, "ADMIN_PASSWORD": self.admin_password,
                "JWT_SECRET": self.jwt_secret, "DATABASE_HOST": "192.0.2.6", "DATABASE_PORT": str(self.args.postgres_port),
@@ -167,8 +167,12 @@ class Harness:
         (self.work / "app").mkdir(exist_ok=True)
         if binary is not None:
             env["AG_RESTART_FIXTURE_LEDGER"] = str(self.work / "restart-get-ledger.jsonl")
-        process = self.spawn("origin", [binary or self.args.app], env=env, cwd=Path(self.args.source) / "backend")
+        env.update(extra_env or {})
+        with open(log_path, "ab") if log_path else open(os.devnull, "wb") as output:
+            process = self.spawn("origin", [binary or self.args.app], env=env, cwd=Path(self.args.source) / "backend", stdout=output, stderr=output)
         self.app_process = process
+        if not wait:
+            return process
         for _ in range(120):
             if process.poll() is not None:
                 raise StageError("app_exited_before_health")
@@ -236,6 +240,11 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         key.chmod(0o600)
         self.ca = str(cert)
         for name, config in configs(self.args.region, cert, key, self.work).items():
+            if getattr(self.args, "profile", "baseline") == "handover" and name == "frontend":
+                for server in config["apps"]["http"]["servers"].values():
+                    server["routes"][0]["handle"][0]["load_balancing"] = {
+                        "try_duration": 20_000_000_000, "try_interval": 250_000_000,
+                        "retry_match": [{"expression": "false"}]}
             path = self.private_json(name + ".json", config)
             # Normalize ephemeral cert paths before hashing; real hashes also retained.
             normalized = json.dumps(config, sort_keys=True).replace(str(self.work), "$FIXTURE_DIR")
@@ -423,13 +432,16 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--postgres-port", type=int, default=5432)
     parser.add_argument("--redis-port", type=int, default=6379)
+    parser.add_argument("--profile", choices=("baseline", "handover"), default="baseline")
+    parser.add_argument("--wrapper-contract")
     args = parser.parse_args()
     if sys.platform != "linux" or os.geteuid() != 0 or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
         parser.error("network impairment is restricted to an ephemeral GitHub-hosted Linux runner")
     harness = Harness(args)
     from retry_cases import CASE_COUNT
     report = {"schema": 1, "lane": args.lane, "source_sha": args.source_sha, "region": args.region,
-              "expected_case_count": 75 + CASE_COUNT,
+              "expected_case_count": 75 + CASE_COUNT if args.profile == "baseline" else 3,
+              "profile": args.profile,
               "caddy_version": CADDY_VERSION, "caddy_archive_sha256": CADDY_SHA256,
               "app_binary_sha256": hashlib.sha256(Path(args.app).read_bytes()).hexdigest(),
               "harness_sha256": hashlib.sha256(b"".join(path.name.encode() + path.read_bytes() for path in sorted(HERE.glob("*.py")))).hexdigest(),
@@ -449,7 +461,11 @@ def main():
             raise StageError("caddy_version_mismatch")
         harness.setup_network()
         harness.setup_services()
-        harness.run_cases()
+        if args.profile == "baseline":
+            harness.run_cases()
+        else:
+            from handover_case import run as handover
+            harness.results.extend(handover(harness))
     except Exception as exc:
         report["fatal_stage"] = failure_stage(exc)
     finally:

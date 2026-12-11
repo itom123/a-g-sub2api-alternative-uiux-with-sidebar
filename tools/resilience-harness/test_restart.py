@@ -105,7 +105,7 @@ INSERT INTO api_keys VALUES (42, 'baseline-synthetic', 'baseline', 101, 'active'
         with tempfile.TemporaryDirectory() as temporary:
             normal, fixture = Path(temporary, "normal"), Path(temporary, "fixture")
             normal.write_bytes(b"normal compiled bytes")
-            fixture.write_bytes(b"compiled /_fixture/restart-get")
+            fixture.write_bytes(b"compiled /_fixture/restart-get AG_HANDOVER_FIXTURE_CASE")
             self.assertTrue(all(binary_controls(normal, fixture).values()))
             normal.write_bytes(b"accidentally compiled /_fixture/restart-get")
             with self.assertRaises(ValueError):
