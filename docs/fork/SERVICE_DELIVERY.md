@@ -56,6 +56,13 @@ Sources: [Claude Code context and compaction](https://code.claude.com/docs/en/mo
 Regression coverage decodes exported configurations, preserves `[1m]`/roles,
 checks the real dialog handoff, and excludes other client destinations.
 
+The import preview labels the **requested auto-compaction window** separately
+from the **model context limit**. Its `1,000,000 tokens` figure comes from the
+same constant as the exported environment value; the gateway's ID-only catalog
+does not justify inventing a numeric model limit. Activation/restart instructions
+and `/autocompact` verification sit beside the preview. Application names and
+protocols use their public names, including Anthropic Messages and OpenAI Responses.
+
 ### Claude Desktop is a separate destination
 
 `app=claude` is Claude Code. `app=claude-desktop` is an independent Desktop third-party
