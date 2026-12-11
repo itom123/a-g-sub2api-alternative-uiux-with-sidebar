@@ -22,15 +22,35 @@ for (const theme of ['light', 'dark'] as const) {
       await audit(page, info, 'selected-option')
       await page.getByRole('option', { name: 'Second option' }).click()
       // Rate pills nested in a selected group option must not keep a paper fill under inherited paper text.
-      await page.getByRole('button', { name: 'Group', exact: true }).click()
+      const groupTrigger = page.getByRole('button', { name: 'Group', exact: true })
+      await groupTrigger.click()
       const ratePill = page.locator('.select-option-selected').getByText('0.25x')
       await expect(ratePill).toBeVisible()
       expect(await ratePill.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
       await audit(page, info, 'selected-group-option')
-      // Exercise an unselected focus row explicitly: a tap may leave this state
-      // under the pointer, while keyboard navigation must always make it clear.
-      await page.keyboard.press('ArrowDown')
-      const nextGroup = page.getByRole('option', { name: /Secondary group/ })
+      // Hover can move focus independently of selection. Deliberately start
+      // there, then reopen with the keyboard and prove its starting state.
+      const groupList = page.getByRole('listbox')
+      const primaryGroup = groupList.getByRole('option', { name: /Primary group/ })
+      const nextGroup = groupList.getByRole('option', { name: /Secondary group/ })
+      await nextGroup.hover()
+      await expect(nextGroup).toHaveClass(/select-option-focused/)
+      // A hover does not establish which element receives keyboard events.
+      await groupTrigger.focus()
+      await expect(groupTrigger).toBeFocused()
+      const groupSearch = groupList.locator('.select-search-input')
+      await groupSearch.focus()
+      await expect(groupSearch).toBeFocused()
+      await groupSearch.press('Escape')
+      await expect(groupList).toBeHidden()
+      await expect(groupTrigger).toBeFocused()
+      await page.mouse.move(0, 0)
+      await groupTrigger.press('ArrowDown')
+      await expect(groupList).toBeVisible()
+      await expect(primaryGroup).toHaveAttribute('aria-selected', 'true')
+      await expect(primaryGroup).toHaveClass(/select-option-focused/)
+      await expect(groupSearch).toBeFocused()
+      await groupSearch.press('ArrowDown')
       await expect(nextGroup).toHaveClass(/select-option-focused/)
       await expect(nextGroup).toHaveAttribute('aria-selected', 'false')
       const focusFrame = await nextGroup.evaluate(el => {
