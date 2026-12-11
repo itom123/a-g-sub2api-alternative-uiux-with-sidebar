@@ -9,22 +9,26 @@ import enCommon from '@/i18n/locales/en/common'
 import zhCommon from '@/i18n/locales/zh/common'
 import { formatCurrency } from '@/utils/format'
 
-const { copyToClipboard, getAffiliateDetail } = vi.hoisted(() => ({
+const { copyToClipboard, getAffiliateDetail, refreshAffiliateCode, showError, showSuccess } = vi.hoisted(() => ({
   copyToClipboard: vi.fn(),
   getAffiliateDetail: vi.fn(),
+  refreshAffiliateCode: vi.fn(),
+  showError: vi.fn(),
+  showSuccess: vi.fn(),
 }))
 
 vi.mock('@/api/user', () => ({
   default: {
     getAffiliateDetail,
+    refreshAffiliateCode,
     transferAffiliateQuota: vi.fn(),
   },
 }))
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
-    showError: vi.fn(),
-    showSuccess: vi.fn(),
+    showError,
+    showSuccess,
   }),
 }))
 
@@ -42,7 +46,13 @@ function mountView(locale = 'en') {
   return mount(AffiliateView, {
     global: {
       plugins: [createI18n({ legacy: false, locale, messages: { en: { ...enCommon, ...en }, zh: { ...zhCommon, ...zh } } })],
-      stubs: { AppLayout: { template: '<main><slot /></main>' }, Icon: true },
+      stubs: {
+        AppLayout: { template: '<main><slot /></main>' }, Icon: true,
+        ConfirmDialog: {
+          props: ['show', 'message'],
+          template: '<div v-if="show" data-testid="refresh-confirm"><p>{{ message }}</p><button @click="$emit(\'confirm\')">Confirm rotation</button><button @click="$emit(\'cancel\')">Cancel rotation</button></div>',
+        },
+      },
     },
   })
 }
@@ -53,6 +63,7 @@ describe('AffiliateView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     copyToClipboard.mockResolvedValue(true)
+    refreshAffiliateCode.mockResolvedValue({ aff_code: 'NEW234567ABC' })
     getAffiliateDetail.mockResolvedValue({
       user_id: 1,
       aff_code: affiliateCode,
@@ -68,6 +79,44 @@ describe('AffiliateView', () => {
       rebate_per_invitee_cap: 0,
       invitees: [],
     })
+  })
+
+  it('requires confirmation, updates both code and link, and preserves statistics', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const refresh = () => wrapper.findAll('button').find(b => b.text() === 'Refresh Invite Code')!
+    await refresh().trigger('click')
+    expect(refreshAffiliateCode).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="refresh-confirm"]').text()).toContain('earned rebates and your rebate rate stay the same')
+    await wrapper.findAll('button').find(b => b.text() === 'Cancel rotation')!.trigger('click')
+    expect(refreshAffiliateCode).not.toHaveBeenCalled()
+    await refresh().trigger('click')
+    let resolve!: (value: { aff_code: string }) => void
+    refreshAffiliateCode.mockReturnValueOnce(new Promise(r => { resolve = r }))
+    await wrapper.findAll('button').find(b => b.text() === 'Confirm rotation')!.trigger('click')
+    expect(wrapper.findAll('button').find(b => b.text() === 'Refreshing…')!.attributes('disabled')).toBeDefined()
+    resolve({ aff_code: 'NEW234567ABC' })
+    await flushPromises()
+    expect(refreshAffiliateCode).toHaveBeenCalledTimes(1)
+    expect(wrapper.findAll('code').map(c => c.text())).toEqual([
+      'NEW234567ABC', `${window.location.origin}/register?aff=NEW234567ABC`,
+    ])
+    expect(wrapper.text()).toContain('Earn 20% on each friend’s first 3 eligible top-ups.')
+    expect(showSuccess).toHaveBeenCalled()
+  })
+
+  it('reports a failed request and reconciles the current code', async () => {
+    const wrapper = mountView('zh')
+    await flushPromises()
+    refreshAffiliateCode.mockRejectedValueOnce(new Error('network lost'))
+    await wrapper.findAll('button').find(b => b.text() === '刷新邀请码')!.trigger('click')
+    await wrapper.findAll('button').find(b => b.text() === 'Confirm rotation')!.trigger('click')
+    await flushPromises()
+    expect(showError).toHaveBeenCalled()
+    expect(showSuccess).not.toHaveBeenCalled()
+    expect(getAffiliateDetail).toHaveBeenCalledTimes(2)
+    expect(wrapper.findAll('code')[0].text()).toBe(affiliateCode)
+    expect(wrapper.findAll('button').find(b => b.text() === '刷新邀请码')!.attributes('disabled')).toBeUndefined()
   })
 
   it('stacks long values and copy controls on mobile while retaining desktop rows', async () => {

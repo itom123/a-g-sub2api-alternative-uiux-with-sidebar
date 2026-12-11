@@ -371,6 +371,8 @@ require_text backend/internal/service/domain_constants.go "SettingKeyAffiliateRe
 require_text backend/internal/repository/affiliate_repo.go "count >= rechargeLimit" "affiliate ledger stops accrual at the recharge limit"
 require_text backend/internal/repository/affiliate_repo.go "FOR UPDATE" "affiliate accrual keeps its transactional lock"
 require_text frontend/src/views/user/AffiliateView.vue "rebated_recharge_count" "affiliate UI exposes per-friend allowance usage"
+require_text backend/internal/server/routes/user.go 'user.POST("/aff/refresh", h.User.RefreshAffiliateCode)' "users can rotate only their own invite code"
+require_text frontend/src/views/user/AffiliateView.vue 'userAPI.refreshAffiliateCode()' "affiliate page keeps self-service code rotation"
 
 # Standard catalog and customer price discovery remain read-only and monitoring-free.
 require_text frontend/src/components/modelPlaza/ModelPlazaContent.vue 'PriceComparisonExplorer' "model plaza retains interactive price comparison"

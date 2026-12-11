@@ -49,7 +49,7 @@
               <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('affiliate.yourCode') }}</p>
               <div class="flex flex-col items-stretch gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900 sm:flex-row sm:items-center">
                 <code class="min-w-0 break-all text-sm font-semibold text-gray-900 dark:text-white sm:flex-1 sm:truncate">{{ detail.aff_code }}</code>
-                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" @click="copyCode">
+                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" :disabled="refreshing" @click="copyCode">
                   <Icon name="copy" size="sm" />
                   <span>{{ t('affiliate.copyCode') }}</span>
                 </button>
@@ -60,12 +60,20 @@
               <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('affiliate.inviteLink') }}</p>
               <div class="flex flex-col items-stretch gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900 sm:flex-row sm:items-center">
                 <code class="min-w-0 break-all text-sm text-gray-700 dark:text-gray-300 sm:flex-1 sm:truncate">{{ inviteLink }}</code>
-                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" @click="copyInviteLink">
+                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" :disabled="refreshing" @click="copyInviteLink">
                   <Icon name="copy" size="sm" />
                   <span>{{ t('affiliate.copyLink') }}</span>
                 </button>
               </div>
             </div>
+          </div>
+
+          <div class="mt-4 flex flex-col items-start gap-2">
+            <button class="btn btn-secondary btn-sm" :disabled="refreshing || transferring" @click="showRefreshConfirm = true">
+              <Icon name="refresh" size="sm" :class="{ 'animate-spin': refreshing }" />
+              <span>{{ refreshing ? t('affiliate.refresh.refreshing') : t('affiliate.refresh.button') }}</span>
+            </button>
+            <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('affiliate.refresh.hint') }}</p>
           </div>
 
           <div class="mt-5 rounded-xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-900/40 dark:bg-primary-900/20">
@@ -90,7 +98,7 @@
             </div>
             <button
               class="btn btn-primary"
-              :disabled="transferring || detail.aff_quota <= 0"
+              :disabled="transferring || refreshing || detail.aff_quota <= 0"
               @click="transferQuota"
             >
               <Icon v-if="transferring" name="refresh" size="sm" class="animate-spin" />
@@ -155,11 +163,20 @@
         </div>
       </template>
     </div>
+    <ConfirmDialog
+      :show="showRefreshConfirm"
+      :title="t('affiliate.refresh.title')"
+      :message="t('affiliate.refresh.confirm')"
+      :confirm-text="t('affiliate.refresh.button')"
+      @confirm="refreshCode"
+      @cancel="showRefreshConfirm = false"
+    />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -179,6 +196,8 @@ const { copyToClipboard } = useClipboard()
 
 const loading = ref(true)
 const transferring = ref(false)
+const refreshing = ref(false)
+const showRefreshConfirm = ref(false)
 const detail = ref<UserAffiliateDetail | null>(null)
 
 const inviteLink = computed(() => {
@@ -224,8 +243,25 @@ async function copyInviteLink(): Promise<void> {
   await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
 }
 
+async function refreshCode(): Promise<void> {
+  if (!detail.value || refreshing.value || transferring.value) return
+  showRefreshConfirm.value = false
+  refreshing.value = true
+  try {
+    const result = await userAPI.refreshAffiliateCode()
+    detail.value.aff_code = result.aff_code
+    appStore.showSuccess(t('affiliate.refresh.success'))
+  } catch (error) {
+    appStore.showError(extractApiErrorMessage(error, t('affiliate.refresh.failed')))
+    // A lost response can follow a committed rotation; reconcile the visible code.
+    await loadAffiliateDetail(true)
+  } finally {
+    refreshing.value = false
+  }
+}
+
 async function transferQuota(): Promise<void> {
-  if (!detail.value || detail.value.aff_quota <= 0 || transferring.value) return
+  if (!detail.value || detail.value.aff_quota <= 0 || transferring.value || refreshing.value) return
   transferring.value = true
   try {
     const resp = await userAPI.transferAffiliateQuota()

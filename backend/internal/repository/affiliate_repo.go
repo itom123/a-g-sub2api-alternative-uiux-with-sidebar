@@ -1250,13 +1250,17 @@ func (r *affiliateRepository) ResetUserAffCode(ctx context.Context, userID int64
 	}
 	var newCode string
 	err := r.withTx(ctx, func(txCtx context.Context, txClient *dbent.Client) error {
-		if _, err := ensureUserAffiliateWithClient(txCtx, txClient, userID); err != nil {
+		current, err := ensureUserAffiliateWithClient(txCtx, txClient, userID)
+		if err != nil {
 			return err
 		}
 		for i := 0; i < affiliateCodeMaxAttempts; i++ {
 			candidate, codeErr := generateAffiliateCode()
 			if codeErr != nil {
 				return codeErr
+			}
+			if candidate == current.AffCode {
+				continue
 			}
 			res, err := txClient.ExecContext(txCtx, `
 UPDATE user_affiliates

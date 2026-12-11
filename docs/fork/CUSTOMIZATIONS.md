@@ -12,6 +12,17 @@ How to read each entry:
 
 ---
 
+## Self-service invite code refresh
+
+The authenticated `POST /api/v1/user/aff/refresh` rotates the caller's affiliate code
+using the existing transactional repository operation. The old code and links stop
+resolving; existing relationships, quota, ledger and exclusive rebate rate remain.
+The user Affiliate page confirms invalidation before refreshing and updates both
+the displayed code and share link. A lost response triggers a read to reconcile
+the current code. The request accepts no target user ID. No schema change.
+
+---
+
 ## 1. Subscription sharing and subscription-first billing
 
 **What it does.** A subscriber's daily/weekly/monthly allowance is always charged first. Once it is used up, the
