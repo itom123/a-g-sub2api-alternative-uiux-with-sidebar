@@ -25,13 +25,30 @@ function templateOf(source: string) {
   return source.replace(/<script\b[\s\S]*?<\/script>/g, '').replace(/<style\b[\s\S]*?<\/style>/g, '')
 }
 
+function isComparisonDataSvg(path: string, svg: string) {
+  // PR100's projected price profiles are data geometry. Allow only that plot's
+  // root; other SVGs in the same component still go through the icon audit.
+  const root = svg.slice(0, svg.indexOf('>') + 1)
+  return path.endsWith('/features/pricing-comparison/PriceComparisonExplorer.vue')
+    && root.includes('class="cmp-canvas"') && root.includes('data-testid="comparison-chart"')
+}
+
 describe('interface icons', () => {
+  it('keeps ordinary glyphs and other components outside the data-plot exception', () => {
+    const path = '/src/features/pricing-comparison/PriceComparisonExplorer.vue'
+    const plot = '<svg class="cmp-canvas" data-testid="comparison-chart"><path /></svg>'
+    expect(isComparisonDataSvg(path, plot)).toBe(true)
+    expect(isComparisonDataSvg(path, '<svg viewBox="0 0 24 24"><path /></svg>')).toBe(false)
+    expect(isComparisonDataSvg('/src/components/common/Button.vue', plot)).toBe(false)
+    expect(isComparisonDataSvg(path, '<svg><g class="cmp-canvas" data-testid="comparison-chart" /></svg>')).toBe(false)
+  })
+
   it('uses the canonical Icon component instead of inline SVG glyphs', () => {
     const offenders: string[] = []
     for (const [path, source] of Object.entries(sources)) {
       if (brandFiles.some(file => path.endsWith(file))) continue
       for (const svg of templateOf(source).match(/<svg\b[\s\S]*?<\/svg>/g) ?? []) {
-        if (allowedMarkers.some(marker => svg.includes(marker))) continue
+        if (isComparisonDataSvg(path, svg) || allowedMarkers.some(marker => svg.includes(marker))) continue
         offenders.push(`${path}: ${svg.slice(0, 120).replace(/\s+/g, ' ')}`)
       }
     }

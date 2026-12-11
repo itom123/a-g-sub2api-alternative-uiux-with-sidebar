@@ -92,6 +92,30 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
 const health = { minimum_sample: 50, warning_error_rate: .05, critical_error_rate: .2, target_ttft_ms: 1000, warning_ttft_ms: 3000, critical_ttft_ms: 10000, warning_cache_rate: .8, critical_cache_rate: .5, error_weight: .6, ttft_weight: .2, cache_weight: .2 }
 const config = { version: 1, enabled: true, refresh_interval_seconds: 60, platforms: [{ platform: 'openai', enabled: true, models: [] }], group_ids: [], ignored_error_categories: ['authentication'], health_thresholds: health }
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} 390px pricing canvas retains data geometry and the sticky header`, async ({ page }, info) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await start(page, theme, 'zh', 'user')
+    await page.route(url => url.pathname === '/api/v1/model-plaza', route => route.fulfill({ json: { code: 0, data: {
+      groups: [{ ...groups[0], models: [{ name: 'Synthetic pricing canvas', platform: 'openai', official_pricing: null,
+        pricing: { billing_mode: 'token', input_price: 1e-6, output_price: 4e-6, cache_read_price: 1e-7, intervals: [] } }] }],
+    } } }))
+    await page.goto('/model-plaza', { waitUntil: 'domcontentloaded' })
+    await page.getByTestId('comparison-mode-3d').click()
+    const canvas = page.getByTestId('comparison-chart')
+    await expect(canvas).toBeVisible()
+    const box = (await canvas.boundingBox())!
+    expect(box.width, 'A data canvas must not inherit an icon width').toBeGreaterThan(250)
+    expect(box.height).toBeGreaterThan(200)
+    await canvas.scrollIntoViewIfNeeded()
+    const header = (await page.locator('.ag-app-header').boundingBox())!
+    expect(header.y).toBeGreaterThanOrEqual(0)
+    expect(header.y).toBeLessThanOrEqual(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+    await page.screenshot({ path: info.outputPath('pricing-canvas-viewport.png'), fullPage: false, scale: 'css' })
+  })
+}
+
 for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
   for (const width of [320, 390, 768]) {
     test(`${theme} ${locale} monitor settings at ${width}px`, async ({ page }, info) => {
