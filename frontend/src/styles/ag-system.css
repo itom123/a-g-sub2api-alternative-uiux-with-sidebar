@@ -585,6 +585,10 @@ html.dark {
 }
 :root body .ag-underline-tabs [role='tab'][aria-selected='true']:focus-visible:not(#ag) { outline-color: var(--ag-ink) !important; }
 
+/* Keep the inset focus outline clear of the menu frame. A full-width option
+   left only 3px of paper; this gutter brings the painted separation to 7px. */
+:root body .select-dropdown-portal .select-options:not(#ag) { padding-inline: var(--ag-g-4); }
+
 /* A selected option is an ink row; a tinted pill inside it (a group's rate or peak rate) drops its fill and takes the
    row's paper text, so it never shows paper-on-tint. More specific than the amber-tint remap in section 6. */
 :root body .select-option.select-option-selected span[class~='rounded-full'][class*='bg-']:not(#ag) { background: transparent !important; border-color: currentColor !important; color: inherit !important; }
