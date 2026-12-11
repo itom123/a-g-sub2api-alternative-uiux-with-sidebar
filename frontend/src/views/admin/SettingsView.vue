@@ -4461,7 +4461,7 @@
                   <div
                     v-for="(row, i) in codexFingerprintRows"
                     :key="`codex-fp-${i}`"
-                    class="mb-2 flex items-center gap-2"
+                    class="settings-rule-row mb-2 flex items-center gap-2"
                   >
                     <select v-model="row.type" class="input w-32 text-sm">
                       <option value="header_exact">{{ t("admin.settings.gatewayForwarding.codexFpTypeHeaderExact") }}</option>
@@ -4531,7 +4531,7 @@
                   <div
                     v-for="(row, i) in codexBlacklistRows"
                     :key="`codex-bl-${i}`"
-                    class="mb-2 flex gap-2"
+                    class="settings-rule-row mb-2 flex gap-2"
                   >
                     <input
                       v-model="row.originator"
@@ -4582,7 +4582,7 @@
                   <div
                     v-for="(row, i) in codexWhitelistRows"
                     :key="`codex-wl-${i}`"
-                    class="mb-2 flex gap-2"
+                    class="settings-rule-row mb-2 flex gap-2"
                   >
                     <input
                       v-model="row.originator"
@@ -5401,7 +5401,7 @@
                           {{ getClaudeOAuthPresetLabel(block.preset) }}
                         </div>
                       </div>
-                      <div class="flex items-center gap-2">
+                      <div class="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           class="btn btn-secondary btn-sm px-2"
@@ -7949,7 +7949,7 @@
                     <label class="input-label">{{
                       t("admin.settings.payment.cancelRateLimit")
                     }}</label>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         :class="[
@@ -13114,6 +13114,14 @@ watch(
   @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center p-1.5;
   border: 1px solid var(--ag-rule);
   background: var(--ag-paper);
+}
+
+.settings-rule-row > :is(input, select) { min-width: 0; }
+@media (max-width: 639px) {
+  .settings-rule-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: var(--ag-g-12); border-bottom: 1px solid var(--ag-rule); }
+  .settings-rule-row > :is(input, select) { grid-column: 1 / -1; width: 100%; }
+  .settings-rule-row > label { min-width: 0; overflow-wrap: anywhere; }
+  .settings-rule-row > button { grid-column: 2; justify-self: end; }
 }
 
 .dark .settings-save-dock {

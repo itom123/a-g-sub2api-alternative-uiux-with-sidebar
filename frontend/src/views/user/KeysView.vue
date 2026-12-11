@@ -1088,25 +1088,20 @@
     <!-- Group Selector Dropdown (Teleported to body to avoid overflow clipping) -->
     <Teleport to="body">
       <div
-        v-if="groupSelectorKeyId !== null && dropdownPosition"
+        v-if="groupSelectorKeyId !== null"
         ref="dropdownRef"
-        class="ag-group-picker animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
+        class="ag-group-picker fixed z-[100000020] overflow-hidden bg-white dark:bg-dark-800"
         role="dialog"
         :aria-label="t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' })"
         :aria-busy="groupUpdatingKeyId !== null"
         data-testid="key-group-picker"
         style="pointer-events: auto !important;"
-        :style="{
-          top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
-          bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
-          left: dropdownPosition.left + 'px'
-        }"
       >
-        <!-- On phones the picker is a bottom sheet with its own title and close (owner, 7 December 2026); the key's
-             current group stays marked, and a change in progress blocks a second tap. -->
+        <!-- Shared viewport placement handles content width, scrolling, rotation
+             and keyboard bounds; the current group and pending state stay clear. -->
         <div class="ag-group-picker-head">
           <strong>{{ t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' }) }}</strong>
-          <button type="button" class="ag-group-picker-close" :aria-label="t('common.close')" data-testid="key-group-picker-close" @click="closeGroupPicker(true)">×</button>
+          <button type="button" class="btn btn-ghost btn-icon ag-group-picker-close" :aria-label="t('common.close')" data-testid="key-group-picker-close" @click="closeGroupPicker(true)"><Icon name="x" size="md" aria-hidden="true" /></button>
         </div>
         <p v-if="groupUpdatingKeyId !== null" class="ag-group-picker-pending" role="status">{{ t('keys.groupPicker.saving') }}</p>
         <!-- Search box -->
@@ -1115,15 +1110,15 @@
             <Icon name="search" size="sm" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" :stroke-width="2" />
             <input
               v-model="groupSearchQuery"
-              type="text"
-              class="w-full rounded-lg border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none focus:border-primary-300 focus:ring-1 focus:ring-primary-300 dark:border-dark-600 dark:bg-dark-700 dark:text-white dark:placeholder-gray-500 dark:focus:border-primary-600 dark:focus:ring-primary-600"
+              type="search"
+              class="input w-full min-w-0 pl-8"
               :placeholder="t('keys.searchGroup')"
               @click.stop
             />
           </div>
         </div>
         <!-- Group list -->
-        <div class="max-h-80 overflow-y-auto p-1.5">
+        <div ref="groupListRef" class="ag-group-picker-options">
           <button
             v-for="option in filteredGroupOptions"
             :key="option.value ?? 'null'"
@@ -1135,7 +1130,7 @@
               'border-b border-gray-100 last:border-0 dark:border-dark-700',
               selectedKeyForGroup?.group_id === option.value ||
               (!selectedKeyForGroup?.group_id && option.value === null)
-                ? 'bg-primary-50 dark:bg-primary-900/20'
+                ? 'select-option-selected'
                 : 'hover:bg-gray-100 dark:hover:bg-dark-700'
             ]"
             :title="option.description || undefined"
@@ -1210,6 +1205,7 @@ import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 import CcSwitchImportModal from '@/components/keys/CcSwitchImportModal.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
+import { useFloatingPanel } from '@/composables/useFloatingPanel'
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1388,8 +1384,17 @@ const groupSelectorKeyId = ref<number | null>(null)
 const publicSettings = ref<PublicSettings | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
-const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
+const groupListRef = ref<HTMLElement | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
+useFloatingPanel({
+  open: () => groupSelectorKeyId.value !== null,
+  anchor: () => groupButtonRefs.value.get(groupSelectorKeyId.value ?? -1),
+  panel: dropdownRef,
+  body: groupListRef,
+  width: 560,
+  align: 'start',
+  maxHeight: 640,
+})
 let abortController: AbortController | null = null
 
 // Get the currently selected key for group change
@@ -1739,32 +1744,7 @@ const openGroupSelector = (key: ApiKey) => {
   if (isManagedOpenClawKey(key)) return
   if (groupSelectorKeyId.value === key.id) {
     groupSelectorKeyId.value = null
-    dropdownPosition.value = null
   } else {
-    const buttonEl = groupButtonRefs.value.get(key.id)
-    if (buttonEl) {
-      const rect = buttonEl.getBoundingClientRect()
-      const dropdownEstHeight = 400 // estimated max dropdown height
-      const dropdownEstWidth = Math.min(380, window.innerWidth - 16)
-      const spaceBelow = window.innerHeight - rect.bottom
-      const spaceAbove = rect.top
-      // 夹取 left，避免窄屏下浮层超出视口右缘
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - dropdownEstWidth - 8))
-
-      if (spaceBelow < dropdownEstHeight && spaceAbove > spaceBelow) {
-        // Not enough space below, pop upward
-        dropdownPosition.value = {
-          bottom: window.innerHeight - rect.top + 4,
-          left
-        }
-      } else {
-        // Default: pop downward
-        dropdownPosition.value = {
-          top: rect.bottom + 4,
-          left
-        }
-      }
-    }
     groupSelectorKeyId.value = key.id
     groupSearchQuery.value = ''
   }
@@ -1777,7 +1757,6 @@ const groupUpdatingKeyId = ref<number | null>(null)
 const closeGroupPicker = (restoreFocus = false) => {
   const keyId = groupSelectorKeyId.value
   groupSelectorKeyId.value = null
-  dropdownPosition.value = null
   if (restoreFocus && keyId !== null) groupButtonRefs.value.get(keyId)?.focus({ preventScroll: true })
 }
 
@@ -1809,7 +1788,6 @@ const closeGroupSelector = (event: MouseEvent) => {
   // Check if click is inside the dropdown or the trigger button
   if (!target.closest('.group\\/dropdown') && !dropdownRef.value?.contains(target)) {
     groupSelectorKeyId.value = null
-    dropdownPosition.value = null
   }
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
     showColumnDropdown.value = false

@@ -121,6 +121,35 @@ for (const theme of ['light', 'dark'] as const) {
         await assertMonitorControlGeometry(monitor)
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
         await settlePlots(page)
+        const legend = await monitor.locator('.ag-monitor-key .ag-chart-key-cell-name > span').evaluateAll(nodes => nodes.map(el => ({
+          height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight), overflow: el.scrollWidth - el.clientWidth,
+        })))
+        for (const label of legend) {
+          expect(label.height, 'Measured legend columns keep names to at most two lines').toBeLessThanOrEqual(label.line * 2 + 1)
+          expect(label.overflow).toBeLessThanOrEqual(1)
+        }
+        const ticks = await monitor.locator('canvas').first().evaluate(canvas => {
+          // vue-chartjs exposes the real native instance; no production-only
+          // test hook or substitute renderer is added for this measurement.
+          const native = (canvas as HTMLCanvasElement & { __vueParentComponent?: any }).__vueParentComponent?.exposed?.chart
+          const chart = native?.value ?? native
+          if (!chart) throw new Error('Native monitor chart is not ready')
+          return chart.scales.x.getLabelItems().map((item: any) => {
+            chart.ctx.font = item.font.string
+            const lines = Array.isArray(item.label) ? item.label : [String(item.label)]
+            const size = Math.max(...lines.map((line: string) => chart.ctx.measureText(line).width))
+            const x = item.options.translation[0]
+            const align = item.options.textAlign
+            const left = x - (align === 'right' ? size : align === 'center' ? size / 2 : 0)
+            return { lines, left, right: left + size }
+          }) as Array<{ lines: string[]; left: number; right: number }>
+        })
+        expect(ticks.length).toBeGreaterThan(0)
+        for (let i = 0; i < ticks.length; i++) {
+          expect(ticks[i]!.lines.join(' ')).not.toContain('…')
+          if (i) expect(ticks[i]!.left - ticks[i - 1]!.right, 'Native time labels retain a readable gap').toBeGreaterThanOrEqual(7)
+        }
+        await info.attach('monitor-time-labels', { body: JSON.stringify(ticks, null, 2), contentType: 'application/json' })
         await page.screenshot({ path: info.outputPath('channel-monitor.png'), fullPage: true })
         // Settings remain reachable without replacing the overview, and closing reloads config/data.
         await monitor.getByRole('button', { name: locale === 'zh' ? '监控设置' : 'Monitor settings' }).click()

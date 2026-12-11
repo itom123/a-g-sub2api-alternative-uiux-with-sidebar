@@ -2500,16 +2500,25 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 :root body .ag-key-menu-item:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); width: 100%; min-height: var(--ag-g-39); padding: 0 var(--ag-g-12); text-align: left; font-size: var(--ag-type-body); }
 :root body .ag-key-menu-item:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
 :root body .ag-key-menu-item[data-tone='danger']:not(#ag) { color: var(--ag-crit) !important; }
-/* Key group picker: a popover from 640px (its title row hidden); on phones a bottom sheet across the width, as tall as
-   the visible viewport allows (dvh follows the browser bars and the on-screen keyboard), list scrolling inside. */
-:root body .ag-group-picker-head:not(#ag) { display: none; }
+/* Key group picker: measured by the shared floating-panel helper, bounded by
+   the visible viewport and keyboard. A clear frame separates it from tables. */
+:root body .ag-group-picker:not(#ag) { display: flex; flex-direction: column; box-sizing: border-box; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; color: var(--ag-ink); outline: var(--ag-g-4) solid var(--ag-paper); }
+:root body .ag-group-picker-head:not(#ag) { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--ag-g-12); padding: var(--ag-g-7) var(--ag-g-7) var(--ag-g-7) var(--ag-g-12); border-bottom: 1px solid var(--ag-rule) !important; }
+:root body .ag-group-picker-head strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-group-picker-close:not(#ag) { flex: none; }
+:root body .ag-group-picker-options:not(#ag) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+:root body .ag-group-picker-options > button:not(#ag) { padding: var(--ag-g-12); text-align: left; border-radius: 0; }
 :root body .ag-group-picker-pending:not(#ag) { margin: 0; padding: var(--ag-g-5) var(--ag-g-12); font-size: var(--ag-type-caption); }
 @media (max-width: 639px) {
-  :root body .ag-group-picker:not(#ag) { top: auto !important; bottom: 0 !important; left: 0 !important; right: 0; width: 100% !important; max-width: none !important; min-width: 0 !important; max-height: min(78dvh, 640px); display: flex; flex-direction: column; border-top: 1px solid var(--ag-ink) !important; padding-bottom: env(safe-area-inset-bottom); }
-  :root body .ag-group-picker-head:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); padding: var(--ag-g-7) var(--ag-g-7) var(--ag-g-7) var(--ag-g-12); border-bottom: 1px solid var(--ag-rule) !important; }
-  :root body .ag-group-picker-head strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-size: var(--ag-type-body); }
-  :root body .ag-group-picker-close:not(#ag) { flex: none; width: var(--ag-g-39); height: var(--ag-g-39); font-size: 22px; line-height: 1; }
-  :root body .ag-group-picker > .max-h-80:not(#ag) { flex: 1 1 auto; max-height: none; min-height: 0; }
+  :root body .ag-pagination-phone:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-12); min-width: 0; width: 100%; }
+  :root body .ag-pagination-phone > span:not(#ag) { order: -1; grid-column: 1 / -1; text-align: center; }
+  :root body .ag-pagination-phone > button:not(#ag) { justify-content: center; margin: 0; min-height: var(--ag-control); padding-inline: var(--ag-g-7); white-space: nowrap; }
+  /* Phone instructions are body copy. Explicit prose roles keep this clear of
+     paragraph-based metric figures and compact inline metadata. */
+  :root body :is(main.ag-workspace, .modal-content) :is(p.text-xs, p.analytics-caption, p.ag-chart-hint, p.account-runway-note, p.fleet-caption, p.fleet-alert, p.ag-account-layout-hint, p.ag-study-quiet, .input-label, .input-hint, .page-description):not(#ag),
+  :root body main.ag-workspace :is(.availability-page, .standard-pricing, .price-visibility, .channel-pricing-heading) p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+  /* Shared placement follows the visible viewport, including a keyboard. */
+  :root body .ag-group-picker-head strong:not(#ag) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
 /* Account usage details opened in place on phones (AccountUsageDisclosure inline): part of the card, not a floating panel. */
 :root body .ag-usage-popover[data-inline]:not(#ag) { position: static; z-index: auto; width: 100%; max-height: none; overflow: visible; padding: var(--ag-g-12) 0 0; border: 0 !important; border-top: 1px solid var(--ag-rule) !important; }
@@ -2668,12 +2677,8 @@ html.dark {
 :root body .ag-chart-key-cell-value:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ag-g-7); font-variant-numeric: tabular-nums; }
 :root body .ag-chart-key-cell-value > b:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); white-space: nowrap; }
 :root body .ag-chart-key-cell-value > small:not(#ag) { font-size: var(--ag-type-caption); white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-/* A narrow key: two to a row, an odd last cell across both. */
-@container (max-width: 479px) {
-  :root body .ag-chart-key-cells:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :root body .ag-chart-key-cells > li:not(#ag) { grid-column: auto !important; }
-  :root body .ag-chart-key-cells > li:last-child:nth-child(odd):not(#ag) { grid-column: span 2 !important; }
-}
+/* ChartKey measures the actual labels and chooses balanced columns and the
+   final cell's span. Narrow cards keep that fit instead of forcing two columns. */
 
 /* Where each chart places its key (§26): above the plot in a card, a compact strip in an ops card. */
 :root body .ag-token-key:not(#ag), :root body .ag-monitor-key:not(#ag), :root body .ag-stats-key:not(#ag) { margin-bottom: var(--ag-g-12); }

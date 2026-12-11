@@ -61,6 +61,8 @@ import {
   Tooltip,
   Legend,
   Filler,
+  type Scale,
+  type CartesianScaleOptions,
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -104,14 +106,15 @@ const bucketLabel = computed(() => {
 const chartData = computed(() => {
   const points = visibleTrend.value
   if (!points.length) return null
-  const labels = points.map((p) =>
-    new Intl.DateTimeFormat(locale.value || undefined, {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(p.bucket_start))
-  )
+  // Keep local time, with the stable shape understood by AG's compact-axis
+  // helper. Locale punctuation / AM-PM previously became truncated names.
+  const timeFormat = new Intl.DateTimeFormat(locale.value || undefined, {
+    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+  const labels = points.map((point) => {
+    const parts = Object.fromEntries(timeFormat.formatToParts(new Date(point.bucket_start)).map(part => [part.type, part.value]))
+    return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`
+  })
   const errorRates = smoothTrend(points.map((p) => hasMonitorObservation(p.metrics, p.health) ? (p.metrics.error_rate || 0) * 100 : null))
   const cacheRates = smoothTrend(points.map((p) => hasMonitorObservation(p.metrics, p.health) ? (p.metrics.cache_rate || 0) * 100 : null))
   const ttftP50 = smoothTrend(points.map((p) => p.metrics.ttft?.p50_ms ?? null))
@@ -244,6 +247,11 @@ const chartOptions = computed(() => {
     scales: {
       x: {
         ticks: { color: text, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, autoSkipPadding: 10, font: { size: 10 } },
+        afterBuildTicks(axis: Scale) {
+          // Two value axes leave less plot width than the card. Keep breathing
+          // room between the existing compact time labels on small canvases.
+          (axis.options as CartesianScaleOptions).ticks.maxTicksLimit = axis.chart.width < 360 ? 2 : axis.chart.width < 640 ? 3 : 8
+        },
         grid: { display: false },
       },
       yPct: {

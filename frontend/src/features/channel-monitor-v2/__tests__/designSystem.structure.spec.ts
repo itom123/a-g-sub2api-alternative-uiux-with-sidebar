@@ -78,9 +78,9 @@ describe('channel-monitor-v2 design system structure', () => {
     expect(src).toContain('dropdown-item')
   })
 
-  it('MonitorSettingsPanel uses page-header, card, btn-primary, tabs', () => {
+  it('MonitorSettingsPanel keeps shared controls and bounded lists without duplicating the dialog heading', () => {
     const src = read('features/channel-monitor-v2/MonitorSettingsPanel.vue')
-    expect(src).toContain('page-header')
+    expect(src).not.toContain('<h2')
     expect(src).toContain('btn btn-primary')
     expect(src).toContain('class="card')
     expect(src).toContain('tab-active')

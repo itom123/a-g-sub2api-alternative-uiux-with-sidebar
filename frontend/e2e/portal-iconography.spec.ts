@@ -28,12 +28,26 @@ function trackPageReads(page: Page) {
   return () => expect.poll(() => [...active].map(request => new URL(request.url()).pathname), { message: 'Initial page reads have finished before measuring content' }).toEqual([])
 }
 
+async function reviewViewport(page: Page) {
+  const width = Number(process.env.AG_UI_REVIEW_WIDTH)
+  if (width > 0) await page.setViewportSize({ width, height: width > 639 ? 1920 : 844 })
+}
+
+async function settingsContracts(page: Page) {
+  // These child settings have their own API contracts; the general list
+  // fixture is deliberately not a valid response for either one.
+  await page.route(url => url.pathname === '/api/v1/admin/settings/beta-policy', route => route.fulfill({ json: { code: 0, data: { rules: [] } } }))
+  await page.route(url => url.pathname === '/api/v1/admin/backups/image-storage', route => route.fulfill({ json: { code: 0, data: { config: { enabled: false, prefix: 'images/', region: 'auto' }, secret_configured: false } } }))
+}
+
 for (const theme of ['light', 'dark'] as const) {
   for (const path of routes) {
     test(`${theme} icon roles ${path}`, async ({ page }, info) => {
+      await reviewViewport(page)
       const settled = trackPageReads(page)
       await page.route('**/setup/status', route => route.fulfill({ json: { code: 0, data: { needs_setup: false, step: 'complete' } } }))
       await prepare(page, theme, true, path.startsWith('/admin') ? 'admin' : 'user', theme === 'light' ? 'zh' : 'en')
+      if (path === '/admin/settings') await settingsContracts(page)
       await rowActionRoutes(page)
       // Some sidebar pages poll continuously. Wait for the actual workspace,
       // fonts and layout frames instead of an unrelated network-idle heuristic.
@@ -68,6 +82,20 @@ for (const theme of ['light', 'dark'] as const) {
           }),
           help: [...root.querySelectorAll('.ag-help-icon-trigger')].filter(visible).map(rect),
           overflow: document.documentElement.scrollWidth - innerWidth,
+          overflowElements: document.documentElement.scrollWidth > innerWidth + 1 ? [...root.querySelectorAll('*')].filter(visible).filter(el => el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('.table-wrapper, .select-dropdown-portal')).slice(0, 20).map(el => ({ tag: el.tagName, class: el.className, right: el.getBoundingClientRect().right })) : [],
+          segmentedOverflow: [...root.querySelectorAll('.ag-segmented, .tabs')].filter(visible).flatMap(el => {
+            const box = el.getBoundingClientRect()
+            const scrolling = el.hasAttribute('data-ag-seg-scroll') && getComputedStyle(el).overflowX === 'auto'
+            return [...el.querySelectorAll('button')].filter(visible).flatMap(button => {
+              const b = button.getBoundingClientRect()
+              return (!scrolling && (b.left < box.left - 1 || b.right > box.right + 1)) || button.scrollWidth > button.clientWidth + 1 ? [button.textContent?.trim()] : []
+            })
+          }),
+          smallPhoneProse: innerWidth < 640 ? [...root.querySelectorAll('p')].filter(visible).filter(el =>
+            (el.textContent?.trim().length ?? 0) > 80 && parseFloat(getComputedStyle(el).fontSize) < 14.9,
+          ).map(el => ({ class: el.className, sample: el.textContent?.trim().slice(0, 60) })) : [],
+          paginationButtons: [...root.querySelectorAll('.ag-pagination-phone > button')].filter(visible).map(el => ({ ...rect(el), overflow: el.scrollWidth - el.clientWidth, nowrap: getComputedStyle(el).whiteSpace })),
+          metricSizes: [...root.querySelectorAll('p.analytics-value, p.text-2xl, p.text-3xl, p.text-4xl')].filter(visible).map(el => parseFloat(getComputedStyle(el).fontSize)),
         }
       })
       await info.attach('icon-measurements', { body: JSON.stringify(results, null, 2), contentType: 'application/json' })
@@ -85,6 +113,25 @@ for (const theme of ['light', 'dark'] as const) {
         expect(target.height).toBeGreaterThanOrEqual(24)
       }
       expect(results.overflow).toBeLessThanOrEqual(1)
+      expect(results.segmentedOverflow, 'Choices stay inside their control without clipped labels').toEqual([])
+      expect(results.smallPhoneProse, 'Long phone instructions use body copy').toEqual([])
+      for (const button of results.paginationButtons) {
+        expect(button.height).toBeGreaterThanOrEqual(39)
+        expect(button.overflow).toBeLessThanOrEqual(1)
+        expect(button.nowrap).toBe('nowrap')
+      }
+      for (const size of results.metricSizes) expect(size, 'Readable prose must preserve larger metric figures').toBeGreaterThanOrEqual(24)
+      // The existing explicit scroll fallback is valid only when each complete
+      // label can actually be brought into view inside its framed control.
+      for (const group of await page.locator('main.ag-workspace :is(.ag-segmented, .tabs)[data-ag-seg-scroll]').all()) {
+        for (const button of await group.locator('button').all()) {
+          await button.scrollIntoViewIfNeeded()
+          const box = (await group.boundingBox())!
+          const item = (await button.boundingBox())!
+          expect(item.x).toBeGreaterThanOrEqual(box.x - 1)
+          expect(item.x + item.width).toBeLessThanOrEqual(box.x + box.width + 1)
+        }
+      }
       await page.screenshot({ path: info.outputPath('page.png'), fullPage: true, scale: 'css' })
     })
   }
@@ -92,9 +139,11 @@ for (const theme of ['light', 'dark'] as const) {
 
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} every settings section retains useful navigation icons and readable controls`, async ({ page }, info) => {
+    await reviewViewport(page)
     const settled = trackPageReads(page)
     await page.route('**/setup/status', route => route.fulfill({ json: { code: 0, data: { needs_setup: false, step: 'complete' } } }))
     await prepare(page, theme, true, 'admin', theme === 'light' ? 'zh' : 'en')
+    await settingsContracts(page)
     await page.goto('/admin/settings', { waitUntil: 'domcontentloaded' })
     const tabs = page.locator('.settings-tabs .settings-tab')
     await expect(tabs.first()).toBeVisible()
@@ -108,6 +157,10 @@ for (const theme of ['light', 'dark'] as const) {
       const glyph = await tab.locator('.ag-icon').boundingBox()
       expect(glyph!.width).toBeGreaterThanOrEqual(19)
       expect(glyph!.height).toBeGreaterThanOrEqual(19)
+      await info.attach(`settings-layout-${await tab.getAttribute('id')}`, { body: JSON.stringify(await page.locator('main.ag-workspace').evaluate(root => ({
+        scrollX, scrollWidth: document.documentElement.scrollWidth, width: innerWidth,
+        outside: [...root.querySelectorAll<HTMLElement>('*')].filter(el => el.getClientRects().length && el.getBoundingClientRect().right > innerWidth + 1 && !el.closest('.settings-tabs-scroll')).slice(0, 20).map(el => ({ class: el.className, x: el.getBoundingClientRect().left, width: el.getBoundingClientRect().width, scroll: el.scrollWidth })),
+      })), null, 2), contentType: 'application/json' })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
       await page.screenshot({ path: info.outputPath(`${await tab.getAttribute('id')}.png`), fullPage: true, scale: 'css' })
     }
