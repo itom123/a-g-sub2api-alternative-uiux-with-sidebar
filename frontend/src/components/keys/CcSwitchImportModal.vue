@@ -36,7 +36,6 @@
           <p v-if="loading" role="status" class="ag-import-status" data-state="loading">{{ t('ccSwitchImport.loading') }}</p>
           <p v-else-if="!eligibleModels.length && !error" role="status" class="ag-import-status">{{ t('ccSwitchImport.noModels') }}</p>
           <p class="ag-import-note">{{ t('ccSwitchImport.catalogNote') }}</p>
-          <p v-if="client === 'claude'" class="ag-import-note" data-testid="ccs-context-note">{{ t('ccSwitchImport.claudeContextNote') }}</p>
           <details v-if="client === 'claude'" class="ag-import-roles">
             <summary>{{ t('ccSwitchImport.roles') }}</summary>
             <p class="ag-import-note">{{ t('ccSwitchImport.rolesNote') }}</p>
@@ -52,14 +51,23 @@
         <li class="ag-import-step" data-step="preview">
           <p class="ag-import-label">{{ t('ccSwitchImport.preview') }}</p>
           <dl v-if="preview" class="ag-import-preview" data-testid="ccs-preview">
-            <div><dt>{{ t('ccSwitchImport.previewProtocol') }}</dt><dd>{{ preview.app }} · {{ preview.apiFormat || (client === 'codex' ? 'Responses' : client === 'gemini' ? 'Gemini' : 'OpenAI') }}</dd></div>
+            <div><dt>{{ t('ccSwitchImport.previewProtocol') }}</dt><dd>{{ t(`ccSwitchImport.clients.${preview.app}`) }} · {{ preview.apiFormat === 'anthropic' ? 'Anthropic Messages' : client === 'gemini' ? 'Gemini API' : 'OpenAI Responses' }}</dd></div>
             <div><dt>{{ t('ccSwitchImport.previewEndpoint') }}</dt><dd>{{ preview.endpoint }}</dd></div>
             <div><dt>{{ t('ccSwitchImport.model') }}</dt><dd>{{ preview.model }}</dd></div>
+            <template v-if="client === 'claude'">
+              <div data-testid="ccs-compaction-window"><dt>{{ t('ccSwitchImport.claudeCompactionWindow') }}</dt><dd>{{ claudeCompactionTokens }} tokens</dd></div>
+              <div data-testid="ccs-model-context-limit"><dt>{{ t('ccSwitchImport.claudeModelContextLimit') }}</dt><dd>{{ t('ccSwitchImport.claudeModelContextLimitValue') }}</dd></div>
+            </template>
             <template v-for="role in CLAUDE_MODEL_ROLES" :key="role">
               <div v-if="client === 'claude' && roleModels[role]" :data-role="role"><dt>{{ t('ccSwitchImport.previewRole', { role }) }}</dt><dd>{{ roleModels[role] }}</dd></div>
             </template>
           </dl>
           <p v-else class="ag-import-pending">{{ t('ccSwitchImport.previewPending') }}</p>
+          <template v-if="preview && client === 'claude'">
+            <p class="ag-import-note" data-testid="ccs-context-note">{{ t('ccSwitchImport.claudeContextNote') }}</p>
+            <p class="ag-import-note">{{ t('ccSwitchImport.claudeContextActivation') }}</p>
+            <p class="ag-import-note">{{ t('ccSwitchImport.claudeContextVerify') }} <code>/autocompact</code></p>
+          </template>
         </li>
       </ol>
     </div>
@@ -87,11 +95,12 @@ import Icon from '@/components/icons/Icon.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'
 import { maskApiKey } from '@/utils/maskApiKey'
 import { DEFAULT_SITE_NAME } from '@/utils/branding'
-import { CLAUDE_MODEL_ROLES, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchDiscoveryErrorCode, ccSwitchModelsForClient, configuredCcSwitchRoutes, fetchCcSwitchModels, resolveCcSwitchImportConfig, type CcSwitchClientType, type ClaudeModelRole } from '@/utils/ccswitchImport'
+import { CLAUDE_MODEL_ROLES, CC_SWITCH_CLAUDE_AUTO_COMPACT_WINDOW, buildCcSwitchImportDeeplink, ccSwitchClients, ccSwitchDiscoveryErrorCode, ccSwitchModelsForClient, configuredCcSwitchRoutes, fetchCcSwitchModels, resolveCcSwitchImportConfig, type CcSwitchClientType, type ClaudeModelRole } from '@/utils/ccswitchImport'
 
 const props = defineProps<{ apiKey: ApiKey | null; settings: PublicSettings | null }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
+const claudeCompactionTokens = Number(CC_SWITCH_CLAUDE_AUTO_COMPACT_WINDOW).toLocaleString('en-US')
 const appStore = useAppStore()
 const client = ref<CcSwitchClientType>('claude')
 const route = ref('')

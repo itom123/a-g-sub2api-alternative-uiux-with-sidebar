@@ -2,6 +2,8 @@ import type { Group, GroupPlatform, PublicSettings } from '@/types'
 import { getPlatformSpec } from '@/constants/platformCatalog'
 import { buildCodexApiKeyAuthConfig } from '@/utils/codexAuthConfig'
 
+export const CC_SWITCH_CLAUDE_AUTO_COMPACT_WINDOW = '1000000'
+
 export type CcSwitchClientType = 'claude' | 'claude-desktop' | 'codex' | 'gemini' | 'grokbuild'
 export type ClaudeModelRole = 'haiku' | 'sonnet' | 'opus'
 export const CLAUDE_MODEL_ROLES: ClaudeModelRole[] = ['haiku', 'sonnet', 'opus']
@@ -164,7 +166,7 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
     // embedded env fields; model/endpoint/key continue to come from the URL.
     // This is a compaction preference, clamped by Claude Code to each model's
     // actual window. Do not inflate capacity with MAX_CONTEXT_TOKENS.
-    entries.push(['config', base64Utf8(JSON.stringify({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '1000000' } }))])
+    entries.push(['config', base64Utf8(JSON.stringify({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: CC_SWITCH_CLAUDE_AUTO_COMPACT_WINDOW } }))])
   }
   if (config.app === 'codex') {
     const codexConfig = `model_provider = "sub2api"
