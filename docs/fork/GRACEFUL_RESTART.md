@@ -80,6 +80,8 @@ PluginManager and PromptAudit start explicitly in main after initializeApplicati
 
 Token rotation uses the existing per-account refresh lock and DB reread rather than a new lock framework. Drain refuses new attempts without cancelling admitted HTTP; its late join is bounded with every other service. Immediate Stop remains unchanged for other callers. Redis-down remains the existing fail-open behavior, so concurrent provider rotations remain possible; CAS protects durable state, not the external provider call. A hung refresh can still be lost at the final forced deadline.
 
+A client-disconnected request may already have handed upstream work to the existing detached drain (up to 180 s). net/http Shutdown does not wait for that detached work, just as before; this unit does not promise its survival across exit.
+
 HTTP Shutdown does not wait for hijacked WebSockets. This change makes no WebSocket survival claim. A deadline-expired HTTP request can still be cut, and the negative control preserves that fact.
 
 ## HR3 acceptance
@@ -87,5 +89,7 @@ HTTP Shutdown does not wait for hijacked WebSockets. This change makes no WebSoc
 The unchanged baseline profile contains 75 core plus 40 auth retry cases (115). A separate handover profile runs the same SG/JP x frozen-main/candidate lanes with three cases: grace600, grace5, and sequential adoption. Destructive testing is restricted to isolated hosted Linux runners.
 
 With grace600: admit a 305 s SSE and a 512 KiB upload paused after 16 KiB for 30 s; TERM the predecessor and spawn the successor immediately; send 30 short JSON/SSE requests across the public edge, TCP relay, long-haul and F1 frontend. Require intact long responses, one provider execution and one usage/charge per task, zero new-request 502s, successor alive and predecessor natural exit, measured initialization below 15 s. The grace5 control must visibly cut the long stream and report actual TERM-to-exit time. Sequential adoption waits for old default5 exit before spawning the successor, brackets listener disappearance with socket snapshots, and requires the conservative last-listening-to-new-health upper bound <=10s. This is a synthetic empty-refresh workload, not a bound for a hung production refresh. Frozen main documents its existing five-second cut and startup race as expected-current known defects.
+
+The grace600 case queries the database immediately after predecessor exit, before settling later activity, and requires that its long SSE already has exactly one usage row and charge. That task was admitted only on the predecessor and is never retried by the client.
 
 A CI-only overlay in a disposable source copy attaches a bounded metadata job to the real TokenRefresh refreshLoop and its existing cancellation/WaitGroup. Its stop defer runs before wg.Done. The oracle requires old-stop before new-start and max_active=1 for the candidate. It proves that one joinable lifecycle, not all services in this table. Overlay/source/binary hashes and positive/negative controls are reported; ordinary app cases use the unmodified app binary. No fixture code enters a production package. Reports contain synthetic metrics only, retained for seven days.

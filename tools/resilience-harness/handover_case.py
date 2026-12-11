@@ -118,6 +118,9 @@ def run_case(harness, grace, supports_handover, *, adoption=False):
     old_exit = time.monotonic()
     if adoption:
         old_exit = adoption_old_exit
+    # Read immediately after wait/exit, before settling any later activity. The
+    # long task was admitted only on the predecessor and is never client-retried.
+    predecessor_exit_usage = usage(harness, prefix).get(long["tag"], {})
     ready_at = None
     if new.poll() is None:
         def successor_ready():
@@ -155,6 +158,11 @@ def run_case(harness, grace, supports_handover, *, adoption=False):
             checks["five_minute_stream_intact_once"] = completed_once(long_observed, long_result["provider_oracle"], long_result["app_usage"]) and long_observed.get("elapsed_s", 0) >= 300
             checks["slow_upload_intact_once"] = completed_once(upload_result["observed"], upload_result["provider_oracle"], upload_result["app_usage"])
             checks["old_drained_before_600s"] = 300 <= old_exit - signal_at < 620
+            checks["predecessor_long_usage_committed_at_exit"] = (
+                predecessor_exit_usage.get("usage_rows") == 1
+                and predecessor_exit_usage.get("input_tokens") == 11
+                and predecessor_exit_usage.get("output_tokens") == 7
+                and predecessor_exit_usage.get("billed_usd", 0) > 0)
         else:
             checks["five_second_negative_control_cut"] = not long_observed.get("terminal") and long_result["provider_oracle"].get("executions") == 1 and old_exit - signal_at < 30
         if adoption:
@@ -176,6 +184,7 @@ def run_case(harness, grace, supports_handover, *, adoption=False):
               "known_defect": None if supports_handover and grace == 600 else "default five-second drain cuts long requests; frozen main also starts jobs before bind",
               "observed": {"status": long_observed.get("status", 0), "elapsed_s": old_exit-signal_at,
                            "configured_grace_s": grace, "planned_stream_hold_s": 305, "old_exit_since_signal_s": old_exit-signal_at,
+                           "predecessor_long_usage_at_exit": predecessor_exit_usage,
                            "new_spawn_since_signal_s": new_start-signal_at, "initialization_s": initialization,
                            "adoption_gap_upper_bound_s": ready_at-last_listening_at if adoption and ready_at else None,
                            "adoption_listener_last_present_since_signal_s": last_listening_at-signal_at if adoption else None,
