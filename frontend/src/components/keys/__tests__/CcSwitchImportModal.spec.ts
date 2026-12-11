@@ -46,6 +46,7 @@ describe('CC Switch import workflow', () => {
     expect(wrapper.get('[data-testid="ccs-preview"]').text()).toContain('https://jp.example/api')
     expect(wrapper.get('[data-testid="ccs-preview"]').text()).toContain('claude-fable-test')
     expect(wrapper.get('[data-testid="ccs-desktop-note"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="ccs-context-note"]').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('sk-private-secret-1')
     expect(wrapper.get('[data-testid="ccs-model"]').text()).not.toContain('non-claude-model')
     await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
@@ -65,6 +66,17 @@ describe('CC Switch import workflow', () => {
     await wrapper.get('[data-testid="ccs-role-opus"]').setValue('claude-opus-test')
     await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
     expect(new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams.get('opusModel')).toBe('claude-opus-test')
+  })
+  it('shows and hands off the 1M compaction preference while preserving the selected long-context model', async () => {
+    mocks.models.mockResolvedValue(['claude-opus-4-6[1m]', 'claude-haiku-4-5'])
+    const wrapper = render(); await flushPromises()
+    expect(wrapper.get('[data-testid="ccs-context-note"]').text()).toBe('ccSwitchImport.claudeContextNote')
+    await wrapper.get('[data-testid="ccs-role-haiku"]').setValue('claude-haiku-4-5')
+    await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
+    const params = new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams
+    expect(params.get('model')).toBe('claude-opus-4-6[1m]')
+    expect(params.get('haikuModel')).toBe('claude-haiku-4-5')
+    expect(JSON.parse(atob(params.get('config')!)).env.CLAUDE_CODE_AUTO_COMPACT_WINDOW).toBe('1000000')
   })
   it.each(['route', 'group', 'model', 'permission'])('blocks a changed %s policy before exporting credentials', async condition => {
     const wrapper = render(); await flushPromises()

@@ -42,6 +42,29 @@ describe('CC Switch credential routing and model policy', () => {
     expect(() => params({ ...base, model: 'removed' })).toThrow('eligible')
     expect(() => buildCcSwitchImportDeeplink({ ...base, platform: 'anthropic', clientType: 'claude', roleModels: { opus: 'removed' } })).toThrow('eligible')
   })
+  it.each([
+    ['anthropic', 'claude-sonnet-5-5'],
+    ['anthropic', 'claude-opus-4-6[1m]'],
+    ['antigravity', 'claude-sonnet-5'],
+    ['anthropic', 'claude-haiku-4-5']
+  ])('exports a full-window compaction preference for %s / %s without inflating model capacity', (platform, model) => {
+    const result = new URL(buildCcSwitchImportDeeplink({ ...base, platform, clientType: 'claude', model, allowedModels: [model] })).searchParams
+    expect(result.get('model')).toBe(model)
+    expect(result.get('configFormat')).toBe('json')
+    const payload = JSON.parse(atob(result.get('config')!))
+    // CC Switch preserves the embedded env and overlays endpoint/key/model URL parameters.
+    expect(payload).toEqual({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '1000000' } })
+    expect(payload.env.CLAUDE_CODE_MAX_CONTEXT_TOKENS).toBeUndefined()
+    expect(payload.env.CLAUDE_CODE_DISABLE_1M_CONTEXT).toBeUndefined()
+  })
+  it.each([
+    ['anthropic', 'claude-desktop', 'claude-sonnet-5-5'],
+    ['gemini', 'gemini', 'gemini-4-hydrogen'],
+    ['grok', 'grokbuild', 'grok-4.5']
+  ] as const)('does not export Claude Code compaction settings to %s / %s', (platform, clientType, model) => {
+    const result = new URL(buildCcSwitchImportDeeplink({ ...base, platform, clientType, model, allowedModels: [model] })).searchParams
+    expect(result.has('config')).toBe(false)
+  })
   it.each(['claude-sonnet-4-6', 'claude-opus-4-6', 'claude-haiku-4-5', 'claude-fable-5', 'anthropic/claude-sonnet-4-6'])('supports verified Desktop direct model %s', model => {
     expect(isClaudeDesktopModel(model)).toBe(true)
     const result = new URL(buildCcSwitchImportDeeplink({ ...base, platform: 'anthropic', clientType: 'claude-desktop', model, allowedModels: [model], baseUrl: 'https://uk.example/prefix/v1/' })).searchParams
