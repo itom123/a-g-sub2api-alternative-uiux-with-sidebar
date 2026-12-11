@@ -1046,3 +1046,21 @@ Platform daily/weekly and in-request recheck races keep existing behavior. SDKs
 already skip ordinary401/403/404; rolling quotas retain their current retries.
 RETRY_SIGNALS.md documents the scope, negative controls, zero-provider oracle
 and four pinned SDK controls. The baseline75 cases stay unchanged.
+
+## 30. Compact model prices and interactive comparison
+
+- Reuse the authorized model-plaza response, existing disclosure controls,
+  interval resolver and shared currency source. The comparison does not fetch
+  the administrator catalog, invent official-price fallbacks or write prices.
+- Separate input/output/cache-read profiles support interactive SVG 3D camera
+  controls and a 2D alternative. Positive log and zero-origin linear scales
+  preserve very wide price ranges; zero, missing and hidden quotes stay distinct.
+- Standard-period context-zero token prices apply personal-or-group rate once.
+  Context, time, peak, reasoning and media rules remain in the complete table.
+- The complete table uses a bounded identity column, compact headers and cache
+  disclosures; phone/tablet cards preserve reference visibility. View changes
+  keep the comparison selection without adding billing or permission policy.
+- See [PRICING-COMPARISON-DESIGN.md](PRICING-COMPARISON-DESIGN.md). Guard tests:
+  pricing-comparison helper/component and ModelPlazaContent/PlazaFilterBar specs.
+  Browser acceptance includes wide price ranges, mark-origin touch rotation,
+  exact low prices, redaction refresh and 360–1920px light/dark layouts.

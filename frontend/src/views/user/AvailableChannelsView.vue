@@ -5,7 +5,7 @@
         <div><h1>{{ t('availableChannels.title') }}</h1><p>{{ auth.isAdmin ? '查看已配置的渠道、分组与模型，管理团队的接入方式。' : '找到自己的分组，复制模型 ID，再按对应密钥配置接入。' }}</p></div>
         <div class="models-groups-actions"><RouterLink to="/model-plaza" class="btn btn-primary">查看实付价格</RouterLink><RouterLink v-if="auth.isAdmin" to="/admin/channels/pricing" class="btn btn-secondary">维护渠道报价</RouterLink><button class="btn btn-secondary" :disabled="isRefreshing" @click="refresh">{{ isRefreshing ? '更新中…' : '刷新目录' }}</button></div>
       </header>
-      <PricingVisibilityPanel v-if="auth.isAdmin" @changed="live.refresh(true)" />
+      <PricingVisibilityPanel v-if="auth.isAdmin" class="models-groups-admin-disclosure" @changed="live.refresh(true)" />
       <div class="models-groups-summary">
         <div><strong>分组决定适用价格</strong><p>使用对应分组的 API Key。个人倍率如有设置，将覆盖该组默认倍率。</p></div>
         <PricingCurrencyNote />
@@ -77,32 +77,34 @@ const filtered = computed(() => {
 })
 </script>
 <style scoped>
-.models-groups-workspace { display: grid; gap: 24px; }
+.models-groups-workspace { display: grid; gap: 12px; }
 .models-groups-heading { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 19px; }
-.models-groups-heading h1 { font-size: 31px; line-height: 39px; font-weight: 700; letter-spacing: -.025em; }
-.models-groups-heading p { margin-top: 9px; max-width: 65ch; line-height: 1.6; opacity: .72; }
+.models-groups-heading h1 { font-size: 24px; line-height: 31px; font-weight: 700; letter-spacing: -.025em; }
+.models-groups-heading p { margin-top: 4px; max-width: 65ch; font-size: 12px; line-height: 19px; opacity: .72; }
 .models-groups-actions { display: flex; flex-wrap: wrap; gap: 9px; }
-.models-groups-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 15px 31px; border: 1px solid var(--ag-rule); padding: 19px 24px; }
+.models-groups-admin-disclosure :deep(summary small) { font-size: 12px; }
+.models-groups-admin-disclosure :deep(.price-visibility-provider button) { min-height: 39px; }
+.models-groups-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 19px; border: 1px solid var(--ag-rule); padding: 12px 15px; }
 .models-groups-summary strong { font-size: 15px; font-weight: 600; }
 .models-groups-summary p { margin-top: 7px; max-width: 65ch; font-size: 12px; line-height: 19px; opacity: .72; }
 .models-groups-search { display: flex; flex-wrap: wrap; gap: 9px 19px; align-items: center; font-size: 13px; }
 .models-groups-search input { width: min(100%, 400px); }
 .models-groups-channel { border: 1px solid var(--ag-rule); min-width: 0; }
-.models-groups-channel-heading { padding: 19px 24px; border-bottom: 1px solid var(--ag-rule); }
-.models-groups-channel-heading h2 { font-size: 24px; line-height: 31px; font-weight: 700; }
+.models-groups-channel-heading { padding: 12px 15px; border-bottom: 1px solid var(--ag-rule); }
+.models-groups-channel-heading h2 { font-size: 19px; line-height: 24px; font-weight: 700; }
 .models-groups-channel-heading p { margin-top: 9px; max-width: 80ch; line-height: 1.7; font-size: 13px; overflow-wrap: anywhere; }
-.models-groups-platform { display: grid; gap: 19px; padding: 19px 24px; }
+.models-groups-platform { display: grid; gap: 12px; padding: 12px 15px; }
 .models-groups-platform + .models-groups-platform { border-top: 1px solid var(--ag-rule); }
 .models-groups-platform-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 9px; font-size: 13px; }
 .models-groups-platform-heading > span { opacity: .72; }
 .models-groups-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 15px; }
-.models-groups-card { display: grid; align-content: start; gap: 19px; min-width: 0; border: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); padding: 15px 19px; }
+.models-groups-card { display: grid; align-content: start; gap: 12px; min-width: 0; border: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); padding: 12px 15px; }
 .models-groups-card-title { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 7px; }
 .models-groups-card-title h3 { font-size: 19px; line-height: 24px; font-weight: 650; overflow-wrap: anywhere; }
 .models-groups-card-title > span { font-size: 12px; opacity: .72; }
 .models-groups-rate { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
 .models-groups-rate > span { font-size: 12px; opacity: .72; }
-.models-groups-rate strong { font-size: 31px; line-height: 39px; }
+.models-groups-rate strong { font-size: 24px; line-height: 31px; }
 .models-groups-rate small { margin-left: 4px; font-size: 15px; font-weight: 400; }
 .models-groups-card-note { font-size: 12px; line-height: 19px; }
 .models-groups-models { border-top: 1px solid color-mix(in srgb, var(--ag-ink) 18%, transparent); padding-top: 15px; min-width: 0; }
@@ -115,5 +117,5 @@ const filtered = computed(() => {
 .models-groups-message, .models-groups-footer { font-size: 12px; line-height: 19px; }
 .models-groups-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; border-top: 1px solid var(--ag-rule); padding-top: 15px; }
 .models-groups-footer a { text-decoration: underline; text-underline-offset: 4px; }
-@media (max-width: 640px) { .models-groups-heading h1 { font-size: 24px; line-height: 31px; } .models-groups-summary, .models-groups-platform, .models-groups-channel-heading { padding: 15px 19px; } .models-groups-actions { width: 100%; } .models-groups-card { padding: 15px; } }
+@media (max-width: 640px) { .models-groups-heading h1 { font-size: 19px; line-height: 24px; } .models-groups-summary, .models-groups-platform, .models-groups-channel-heading { padding: 12px; } .models-groups-actions { width: 100%; } .models-groups-card { padding: 12px; } }
 </style>

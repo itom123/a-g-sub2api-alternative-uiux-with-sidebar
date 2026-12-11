@@ -7,7 +7,7 @@
   <!-- 独立形态:自带导航条(logo/站名 + 登录/回后台) -->
   <div v-else class="min-h-screen model-plaza-public">
     <PlazaNavBar />
-    <main class="ag-page px-5 py-8 sm:px-8">
+    <main class="ag-page px-5 py-5 sm:px-8">
       <ModelPlazaContent :response="live.catalog" :loading="live.loading && !live.catalog" :error="live.catalogError" />
     </main>
   </div>

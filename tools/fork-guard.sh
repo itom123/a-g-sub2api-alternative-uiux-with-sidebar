@@ -373,6 +373,9 @@ require_text backend/internal/repository/affiliate_repo.go "FOR UPDATE" "affilia
 require_text frontend/src/views/user/AffiliateView.vue "rebated_recharge_count" "affiliate UI exposes per-friend allowance usage"
 
 # Standard catalog and customer price discovery remain read-only and monitoring-free.
+require_text frontend/src/components/modelPlaza/ModelPlazaContent.vue 'PriceComparisonExplorer' "model plaza retains interactive price comparison"
+require_text frontend/src/features/pricing-comparison/pricingComparison.ts 'if (model.pricing_hidden)' "comparison excludes redacted prices before computing"
+require_text frontend/src/features/pricing-comparison/pricingComparison.ts 'group.user_rate_multiplier ?? group.rate_multiplier' "comparison preserves personal rate precedence and zero"
 require_text backend/internal/server/routes/admin.go '"/pricing/catalog"' "admin standard pricing catalog route retained"
 require_text frontend/src/views/admin/ChannelsView.vue 'StandardPricingCatalog' "standard catalog visible without custom channels"
 require_text frontend/src/stores/pricingCatalog.ts 'getBindableGroups' "customer model discovery respects bindable group permissions"
@@ -517,6 +520,10 @@ else
 	echo
 	echo "== Frontend guard specs"
 	if (cd frontend && pnpm exec vitest run \
+        src/features/pricing-comparison/__tests__/pricingComparison.spec.ts \
+        src/features/pricing-comparison/__tests__/PriceComparisonExplorer.spec.ts \
+        src/components/modelPlaza/__tests__/ModelPlazaContent.spec.ts \
+        src/components/modelPlaza/__tests__/PlazaFilterBar.spec.ts \
         src/features/model-availability/__tests__/state.spec.ts \
         src/features/model-availability/__tests__/useAvailability.spec.ts \
         src/features/pricing-controls/__tests__/referenceImport.spec.ts \
