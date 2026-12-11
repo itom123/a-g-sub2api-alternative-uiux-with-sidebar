@@ -2,20 +2,50 @@
 import copy
 import http.client
 import json
+import sqlite3
 from pathlib import Path
 import tempfile
 import threading
 import time
 import unittest
+from types import SimpleNamespace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from build_restart_fixture import ANCHOR, HANDLER, binary_controls, instrument
 from client import raw_request
 from fixtures import Oracle, body, fixture_tag, provider
-from restart_case import caddyfile, get_request, short_checks
+from restart_case import RestartStageError, caddyfile, get_request, make_item, short_checks
+from harness import failure_stage
 
 
 class RestartOracleTests(unittest.TestCase):
+    def test_restart_keys_stay_with_baseline_owner_among_quota_users(self):
+        with sqlite3.connect(":memory:") as database:
+            database.executescript("""
+CREATE TABLE users(id INTEGER PRIMARY KEY, balance REAL);
+CREATE TABLE api_keys(user_id INTEGER, key TEXT UNIQUE, name TEXT, group_id INTEGER, status TEXT);
+INSERT INTO users VALUES (1, 0), (42, 1000);
+INSERT INTO api_keys VALUES (42, 'baseline-synthetic', 'baseline', 101, 'active');
+""")
+            # Negative control: the old unqualified query selects a quota user.
+            self.assertEqual(database.execute("SELECT id FROM users LIMIT 1").fetchone()[0], 1)
+            harness = SimpleNamespace(keys={"openai": "baseline-synthetic"},
+                                      sql=lambda sql, own_db: database.execute(sql))
+            for index, variant in enumerate(("current", "default-retry-control", "f1")):
+                database.execute("UPDATE users SET balance=balance-1 WHERE id=42")
+                item = make_item(harness, variant, index, "json", 9201)
+                owner = database.execute("SELECT user_id FROM api_keys WHERE key=?",
+                                         (item["spec"]["key"],)).fetchone()[0]
+                self.assertEqual(owner, 42)
+                self.assertGreater(database.execute("SELECT balance FROM users WHERE id=?", (owner,)).fetchone()[0], 0)
+
+    def test_restart_stage_reporting_keeps_only_allowlisted_codes(self):
+        stage = "restart_admitted_requests_not_in_flight"
+        self.assertEqual(failure_stage(RestartStageError(stage)), stage)
+        self.assertEqual(failure_stage(ValueError("private synthetic value")), "ValueError")
+        with self.assertRaises(ValueError):
+            RestartStageError("private synthetic value")
+
     def test_each_short_request_must_reconcile_not_just_aggregate(self):
         rows = []
         counts, usage, ledger = {}, {}, {}

@@ -230,3 +230,23 @@ CI cleanup terminates only processes and namespaces created by that job.
 Merging is a customer release: CI, fork-guard and this harness must pass, followed
 by lead review and separate owner approval. This PR neither changes production
 timeouts/headers nor grants permission to merge or deploy.
+
+## Auth-only quota extension
+
+Existing AG auth quota decisions, ErrorPassthroughRule and the four SDK retry
+defaults were checked before this extension. The smaller change uses only two
+existing auth middlewares plus one helper; it adds no tracing or error body.
+
+Forty cases (ten per Messages/chat/Responses/Gemini grammar) join the unchanged
+75 baseline cases: **115 per lane**. Positives are total key quota at its actual
+comparison and auth subscription-daily429. Negative controls are stale total
+status without an exhausted quota, anchored subscription week, rolling key day,
+uncovered platform daily/weekly, invalid401, balance403 and allowlist404. All
+require zero provider attempts, execution, usage and charge, with unchanged
+native status/body. Real synthetic subscription rows are seeded at runtime;
+these cases create no provider accounts. Four pinned in-memory SDK controls
+prove only stop-current-call behavior, with no pinned Claude Code build claim.
+
+Platform quota checks and in-request recheck races are explicitly outside this
+auth-only patch. The broader T2/P3 correlation and delivery diagnostics are not
+ported here; P3 remains a separate held design.

@@ -6,8 +6,10 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	pkgerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/googleapi"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/retryhint"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -154,6 +156,9 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 		// Key 状态检查（状态字段可能因后台异步刷新而滞后，故显式拦截）。
 		switch apiKey.Status {
 		case service.StatusAPIKeyQuotaExhausted:
+			if apiKey.IsQuotaExhausted() {
+				retryhint.Stop(c)
+			}
 			abortWithGoogleError(c, 429, "API key 额度已用完")
 			return
 		case service.StatusAPIKeyExpired:
@@ -167,6 +172,7 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 			return
 		}
 		if apiKey.IsQuotaExhausted() {
+			retryhint.Stop(c)
 			abortWithGoogleError(c, 429, "API key 额度已用完")
 			return
 		}
@@ -190,6 +196,9 @@ func APIKeyAuthWithSubscriptionGoogle(apiKeyService *service.APIKeyService, subs
 					errors.Is(err, service.ErrWeeklyLimitExceeded) ||
 					errors.Is(err, service.ErrMonthlyLimitExceeded) {
 					status = 429
+				}
+				if errors.Is(err, service.ErrDailyLimitExceeded) {
+					retryhint.StopWithReset(c, pkgerrors.FromError(err).Metadata["window_resets_at"])
 				}
 				abortWithGoogleError(c, status, err.Error())
 				return

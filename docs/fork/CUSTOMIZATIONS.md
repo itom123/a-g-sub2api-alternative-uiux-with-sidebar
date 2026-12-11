@@ -1033,3 +1033,16 @@ release constraints are documented in `deploy/production/README.md`.
 - See MODEL-AVAILABILITY-PRICING-CONTROLS.md. Guard files: pricing_visibility
   service/handler/tests, model-availability and pricing-controls frontend tests,
   and e2e/model-availability-pricing.spec.ts. All existing guards are retained.
+
+## 31. Auth quota retry hints
+
+Existing AG auth quota decisions and SDK retry defaults are checked first. Only
+explicit total-key exhaustion and subscription-daily auth429 branches publish
+x-should-retry:false while the writer owns headers. Native status/body and
+Retry-After are preserved; only real future reset metadata can add checked
+retry-after-ms. No tracing, envelope, model/allowlist, balance or handler hooks.
+
+Platform daily/weekly and in-request recheck races keep existing behavior. SDKs
+already skip ordinary401/403/404; rolling quotas retain their current retries.
+RETRY_SIGNALS.md documents the scope, negative controls, zero-provider oracle
+and four pinned SDK controls. The baseline75 cases stay unchanged.
