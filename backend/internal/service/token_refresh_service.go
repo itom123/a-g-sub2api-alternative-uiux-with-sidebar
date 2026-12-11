@@ -250,7 +250,12 @@ func (s *TokenRefreshService) stopping() bool {
 // Hashes avoid adding raw account IDs to forced-shutdown diagnostics.
 func (s *TokenRefreshService) PendingRefreshAccountHashes() []string {
 	seen := map[string]bool{}
-	s.activeRefresh.Range(func(_, value any) bool { seen[value.(string)] = true; return true })
+	s.activeRefresh.Range(func(_, value any) bool {
+		if hash, ok := value.(string); ok {
+			seen[hash] = true
+		}
+		return true
+	})
 	result := make([]string, 0, len(seen))
 	for hash := range seen {
 		result = append(result, hash)

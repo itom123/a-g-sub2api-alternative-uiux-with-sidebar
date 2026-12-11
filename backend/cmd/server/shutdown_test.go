@@ -13,6 +13,13 @@ import (
 	"time"
 )
 
+func closeForTest(t *testing.T, closer io.Closer) {
+	t.Helper()
+	if err := closer.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+		t.Errorf("close failed: %v", err)
+	}
+}
+
 func TestShutdownGraceBounds(t *testing.T) {
 	for _, tc := range []struct {
 		raw     string
@@ -34,7 +41,7 @@ func TestSuccessorBindWaitsForPredecessorEarlyStop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer old.Close()
+	defer closeForTest(t, old)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	bound := make(chan net.Listener, 1)
@@ -54,10 +61,10 @@ func TestSuccessorBindWaitsForPredecessorEarlyStop(t *testing.T) {
 		t.Fatal(err)
 	case <-time.After(20 * time.Millisecond):
 	}
-	old.Close() // Only after the predecessor's early-stop barrier.
+	closeForTest(t, old) // Only after the predecessor's early-stop barrier.
 	select {
 	case ln := <-bound:
-		ln.Close()
+		closeForTest(t, ln)
 	case err := <-errors:
 		t.Fatal(err)
 	case <-ctx.Done():
@@ -78,10 +85,16 @@ func TestHTTPDrainRetainsLateRequestSupport(t *testing.T) {
 		if late.Load() {
 			t.Error("request support stopped before drain")
 		}
-		io.WriteString(w, "complete")
+		if _, err := io.WriteString(w, "complete"); err != nil {
+			t.Errorf("response write failed: %v", err)
+		}
 	})}
-	go server.Serve(listener)
-	defer server.Close()
+	go func() {
+		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			t.Errorf("serve failed: %v", err)
+		}
+	}()
+	defer closeForTest(t, server)
 	response := make(chan string, 1)
 	go func() {
 		r, err := http.Get("http://" + listener.Addr().String())
@@ -89,8 +102,12 @@ func TestHTTPDrainRetainsLateRequestSupport(t *testing.T) {
 			response <- err.Error()
 			return
 		}
-		defer r.Body.Close()
-		b, _ := io.ReadAll(r.Body)
+		defer closeForTest(t, r.Body)
+		b, err := io.ReadAll(r.Body)
+		if err != nil {
+			response <- err.Error()
+			return
+		}
 		response <- string(b)
 	}()
 	<-entered

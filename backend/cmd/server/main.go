@@ -9,6 +9,7 @@ import (
 	"flag"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -159,7 +160,11 @@ func runMainServer() {
 	if err != nil {
 		log.Fatalf("Failed to bind server: %v", err)
 	}
-	defer listener.Close()
+	defer func() {
+		if closeErr := listener.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			log.Printf("Failed to close listener: %v", closeErr)
+		}
+	}()
 	log.Printf("Server listener bound on %s after %s", listener.Addr(), time.Since(bindStarted))
 	initStarted := time.Now()
 	app, err := initializeApplication(buildInfo)

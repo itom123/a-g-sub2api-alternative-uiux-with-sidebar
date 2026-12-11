@@ -50,7 +50,8 @@ func retryListen(ctx context.Context, address string, listen func(string, string
 		if err == nil {
 			return listener, nil
 		}
-		if !errors.Is(err, syscall.EADDRINUSE) && !(runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(10048))) {
+		addressInUse := errors.Is(err, syscall.EADDRINUSE) || runtime.GOOS == "windows" && errors.Is(err, syscall.Errno(10048))
+		if !addressInUse {
 			return nil, err
 		}
 		timer := time.NewTimer(interval)
