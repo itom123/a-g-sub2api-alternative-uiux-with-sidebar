@@ -36,6 +36,9 @@ on the listener, not require the original predecessor PID to return.
 Stopping the wrapper itself is deliberately different. TERM/INT/HUP forwards
 TERM to both children, then forces survivors after about one second and ends
 within the short cleanup bound. It does not wait for a ten-minute drain.
+Running requests therefore get about one second on an external stop or Mac
+shutdown, compared with today's five-second HTTP drain. The process-stop
+budget is below five seconds; it is not five seconds of request drain.
 Repeated signals never extend the deadline. The maximum foreground sleep is
 two seconds, with a two-second cleanup bound, to fit the observed five-second
 launchd exit timeout. No launch-agent timeout or plist change is required.
