@@ -73,6 +73,67 @@ class ProbeTimeoutTests(unittest.TestCase):
         self.assert_probe_timeout(3, "probe timed out")
 
 
+class HTTPProbeTransportTests(unittest.TestCase):
+    def test_connection_failures_reconnect_without_extending_request_timeout(self):
+        for path, expected in (("/health", 200), ("/api/v1/admin/accounts", 401), ("/assets/index.js", 200)):
+            for error in (TimeoutError(), ConnectionResetError(), dc.http.client.RemoteDisconnected(),
+                          dc.http.client.IncompleteRead(b"partial")):
+                with self.subTest(path=path, error=type(error).__name__):
+                    connection = mock.Mock()
+                    connection.getresponse.side_effect = error
+                    with mock.patch.object(dc.http.client, "HTTPConnection", return_value=connection) as factory:
+                        with self.assertRaises(dc.NotReady) as raised:
+                            dc.http_get("http://localhost", path, expected)
+                    factory.assert_called_once_with("localhost", None, timeout=8)
+                    self.assertIn(type(error).__name__, str(raised.exception))
+                    if path != "/health":
+                        self.assertIn(path, str(raised.exception))
+                    connection.close.assert_called_once()
+
+    def test_wrong_auth_status_and_broken_http_remain_hard_failures(self):
+        for error in (None, dc.http.client.BadStatusLine("invalid HTTP")):
+            with self.subTest(error=error):
+                connection = mock.Mock()
+                connection.getresponse.return_value.status = 200
+                connection.getresponse.side_effect = error
+                with mock.patch.object(dc.http.client, "HTTPConnection", return_value=connection):
+                    with self.assertRaises(dc.Failure) as raised:
+                        dc.http_get("http://localhost", "/api/v1/admin/accounts", 401)
+                self.assertNotIsInstance(raised.exception, dc.NotReady)
+                self.assertIn("/api/v1/admin/accounts", str(raised.exception))
+                connection.close.assert_called_once()
+
+    def test_corrupt_compressed_asset_is_a_hard_failure(self):
+        connection = mock.Mock()
+        response = connection.getresponse.return_value
+        response.status = 200
+        response.getheader.return_value = "gzip"
+        response.read.return_value = b"not-gzip"
+        with mock.patch.object(dc.http.client, "HTTPConnection", return_value=connection):
+            with self.assertRaises(dc.Failure) as raised:
+                dc.http_get("http://localhost", "/assets/index.js", 200)
+        self.assertNotIsInstance(raised.exception, dc.NotReady)
+        self.assertIn("BadGzipFile", str(raised.exception))
+        connection.close.assert_called_once()
+
+    def test_reconnection_requires_fresh_consecutive_samples_under_one_deadline(self):
+        attempt = mock.Mock(spec=dc.Attempt, t={"stable": 2, "interval": 1})
+        identity = {"pid": 12345, "token": "same-birth", "build": NEW}
+        pending = [identity, dc.NotReady("HTTP probe reconnecting for /assets/index.js: TimeoutError"),
+                   identity, identity]
+        deadline = {"immutable": "deadline"}
+        def probe(*args):
+            result = pending.pop(0)
+            if isinstance(result, Exception):
+                raise result
+            return result
+        attempt.probe.side_effect = probe
+        with mock.patch.object(dc, "remaining", return_value=10), mock.patch.object(dc.time, "sleep"):
+            self.assertEqual(dc.Attempt.stable(attempt, "new", True, deadline, "runner"), identity)
+        self.assertEqual(attempt.probe.call_args_list, [mock.call("new", True, deadline, "runner")] * 4)
+        self.assertEqual([call.kwargs["count"] for call in attempt.event.call_args_list], [1, 1, 2])
+
+
 class RunnerPreflightTests(unittest.TestCase):
     baseline = {"pid": 12345, "token": "prepared-birth-token", "build": OLD}
 
@@ -133,6 +194,12 @@ class RunnerPreflightTests(unittest.TestCase):
 
     def test_permanent_listener_failure_preserves_activation_deadline(self):
         unavailable = dc.NotReady("listener inspection unavailable")
+        attempt, mutation_gate = self.run_attempt(unavailable, unavailable, expires=True)
+        mutation_gate.assert_not_called()
+        attempt.decide.assert_called_once_with("rollback", "old listener readiness deadline expired before activation")
+
+    def test_repeated_transport_timeouts_expire_before_any_binary_swap(self):
+        unavailable = dc.NotReady("HTTP probe reconnecting for /assets/index.js: TimeoutError")
         attempt, mutation_gate = self.run_attempt(unavailable, unavailable, expires=True)
         mutation_gate.assert_not_called()
         attempt.decide.assert_called_once_with("rollback", "old listener readiness deadline expired before activation")

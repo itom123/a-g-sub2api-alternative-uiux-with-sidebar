@@ -1073,7 +1073,12 @@ def http_get(base, path, expected, limit=32 * 1024 * 1024, headers=None):
     except (OSError, http.client.HTTPException) as exc:
         if path == "/health":
             raise NotReady("health route reconnecting: " + type(exc).__name__) from None
-        raise Failure("HTTP probe transport failure: " + type(exc).__name__) from None
+        if isinstance(exc, (TimeoutError, ConnectionError, http.client.RemoteDisconnected,
+                            http.client.IncompleteRead)):
+            # A reconnect must pass the complete probe again, within the same
+            # immutable probe/activation deadlines and consecutive sample count.
+            raise NotReady("HTTP probe reconnecting for " + path + ": " + type(exc).__name__) from None
+        raise Failure("HTTP probe transport failure for " + path + ": " + type(exc).__name__) from None
     finally:
         connection.close()
 

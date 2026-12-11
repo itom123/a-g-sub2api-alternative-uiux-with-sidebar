@@ -36,6 +36,20 @@ The existing release workflow remains the normal release channel. This dedicated
 production workflow neither edits VERSION nor invokes the old private deployment
 scripts or any OpenClaw deployment.
 
+## Transient HTTP probe reconnects
+
+Socket timeouts, connection loss and incomplete responses on health, authentication
+and static asset probes require a fresh complete probe. They retry within the
+existing immutable probe and activation deadlines; a disconnect resets the
+consecutive stable sample count. Request timeouts and overall deadlines stay the
+same. A persistent transport failure still expires and rolls back. Diagnostics
+include the affected request path.
+
+Authentication/static asset status mismatches (including an unprotected admin
+endpoint), broken HTTP protocol, corrupt compressed assets, incorrect asset hashes, protected configuration drift
+and wrong runtime identity remain hard failures. Reconnecting never accepts a
+partial response or skips the authentication/frontend checks.
+
 ## Daily activation window
 
 New activations start only during **05:30 inclusive to 06:30 exclusive
