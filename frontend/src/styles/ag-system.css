@@ -585,6 +585,10 @@ html.dark {
 }
 :root body .ag-underline-tabs [role='tab'][aria-selected='true']:focus-visible:not(#ag) { outline-color: var(--ag-ink) !important; }
 
+/* Keep the inset focus outline clear of the menu frame. A full-width option
+   left only 3px of paper; this gutter brings the painted separation to 7px. */
+:root body .select-dropdown-portal .select-options:not(#ag) { padding-inline: var(--ag-g-4); }
+
 /* A selected option is an ink row; a tinted pill inside it (a group's rate or peak rate) drops its fill and takes the
    row's paper text, so it never shows paper-on-tint. More specific than the amber-tint remap in section 6. */
 :root body .select-option.select-option-selected span[class~='rounded-full'][class*='bg-']:not(#ag) { background: transparent !important; border-color: currentColor !important; color: inherit !important; }
@@ -676,6 +680,9 @@ html.dark {
    below, 19px each side, on the 19px caption line, so a one-line note sits centred in its box. HelpTooltip.vue keeps
    it 9px off its trigger and 16px inside the window. */
 :root body .ag-help-tooltip:not(#ag) { padding: var(--ag-g-12) var(--ag-g-19); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+/* A real explanation gets a 24px target, independently of the 15px glyph.
+   Custom chip/text triggers keep their existing layout. */
+.ag-help-icon-trigger { justify-content: center; min-width: var(--ag-g-24); min-height: var(--ag-g-24); }
 
 /* Status chips (accounts table: a model's rate limit, credits, 429, 529). One size whatever they say (owner, 6 December:
    the Fable and other error boxes should be "统一尺寸"): 24px tall, one minimum width, the name at the start and the
@@ -702,11 +709,9 @@ html.dark {
 :root body .ag-status-chip-name:not(#ag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :root body .ag-status-chip-time:not(#ag) { margin-inline-start: auto; padding-inline-start: var(--ag-g-9); font-size: var(--ag-type-caption); font-weight: 500; font-variant-numeric: tabular-nums; }
 
-/* Payment overview cards (OrderStatsCards.vue): the admin dashboard's stat card, with one ink icon leading the label.
-   Owner, 6 December: the icons sat at four different heights in four different tinted squares. Each icon is 15px on
-   the label's 19px line, 7px before the word, so all four icons, labels, figures and captions share one start line. */
+/* Payment overview labels keep the shared start line. The 10 December icon
+   audit removes their redundant ornaments; labels, figures and captions align. */
 :root body .ag-pay-stat-label:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); }
-:root body .ag-pay-stat-icon:not(#ag) { flex: none; width: var(--ag-g-15); height: var(--ag-g-15); color: var(--ag-ink) !important; }
 
 /* Usage meters (.ag-usage-meter: account quota windows, platform quotas, share bars). Owner, 6 December: the bars were
    all ink, so an admin could not see which upstream accounts need attention. A judged window (data-tone, set from its
@@ -807,6 +812,16 @@ html.dark {
 :root body .btn:is(.btn-sm, .btn-xs, [class~='text-xs'], [class*='py-0'], [class*='py-1']):not(.btn-lg):not(#ag) { min-height: var(--ag-control-sm); padding-block: 0 !important; padding-inline: var(--ag-pad-x-sm) !important; gap: var(--ag-gap-icon-sm); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body .btn.btn-lg:not(#ag) { min-height: var(--ag-control-lg); padding-block: 0 !important; padding-inline: var(--ag-pad-x-lg) !important; gap: var(--ag-gap-icon-lg); font-size: var(--ag-type-title); line-height: var(--ag-lead-title); }
 :root body .btn > svg:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); margin: 0; }
+/* Icon audit, 10 December: keep the existing control boxes and page grids.
+   A table action needs a readable glyph in its 31px square. These selectors
+   affect our icon component only: plots, provider marks and brand art retain
+   their own geometry. */
+:root body :is(.ag-group-action, .ag-row-action, .ag-row-menu-item) > .ag-icon:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
+:root body :is(main.ag-workspace, .modal-content) button[data-ag-icon-only]:not(.btn):not(#ag) { display: inline-flex; align-items: center; justify-content: center; min-width: var(--ag-control-sm); min-height: var(--ag-control-sm); }
+:root body :is(main.ag-workspace, .modal-content) button[data-ag-icon-only]:not(.btn) > .ag-icon:not(#ag) { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); }
+:root body .ag-status-chip > .ag-icon:not(#ag),
+:root body .ag-account-platform .ag-platform-item > .ag-icon:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
+:root body .settings-tab-icon > .ag-icon:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
 :root body .btn:is(.btn-sm, .btn-xs, [class~='text-xs'], [class*='py-0'], [class*='py-1']):not(.btn-lg) > svg:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
 :root body .btn.btn-lg > svg:not(#ag) { width: var(--ag-icon-control-lg); height: var(--ag-icon-control-lg); }
 /* Icon-only buttons are squares at their size class: 39px, 31px when small, 39px in the header.
@@ -855,6 +870,7 @@ html.dark {
   line-height: 22px;
 }
 :root body .badge > svg:not(#ag) { width: var(--ag-type-caption); height: var(--ag-type-caption); flex: none; }
+:root body .badge > .ag-icon:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
 
 /* Forms: fields are controls (39px, body text); labels lead by 9px, hints follow at 5px. Side padding stays with
    the markup, which leaves room for leading icons (pl-10 search fields). */
@@ -2031,8 +2047,8 @@ html.dark {
   width: var(--ag-icon-control);
   height: var(--ag-icon-control);
   background: currentColor !important;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='square'%3E%3Cpath d='M18.5 12A6.5 6.5 0 1 1 16.6 7.4M16.6 3.5V7.4H12.7'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 :root body [data-ag-refresh-only][data-ag-refresh-only][data-ag-refresh-mask]:disabled:not(#ag)::before { animation: ag-refresh-turn 0.9s linear infinite; }
 :root body [data-ag-refresh-only][data-ag-refresh-only]:hover:not(:disabled):not(#ag) { outline: 0; background: transparent !important; filter: var(--ag-halo); }
@@ -2488,16 +2504,25 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 :root body .ag-key-menu-item:not(#ag) { display: flex; align-items: center; gap: var(--ag-g-7); width: 100%; min-height: var(--ag-g-39); padding: 0 var(--ag-g-12); text-align: left; font-size: var(--ag-type-body); }
 :root body .ag-key-menu-item:is(:hover, :focus-visible):not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
 :root body .ag-key-menu-item[data-tone='danger']:not(#ag) { color: var(--ag-crit) !important; }
-/* Key group picker: a popover from 640px (its title row hidden); on phones a bottom sheet across the width, as tall as
-   the visible viewport allows (dvh follows the browser bars and the on-screen keyboard), list scrolling inside. */
-:root body .ag-group-picker-head:not(#ag) { display: none; }
+/* Key group picker: measured by the shared floating-panel helper, bounded by
+   the visible viewport and keyboard. A clear frame separates it from tables. */
+:root body .ag-group-picker:not(#ag) { display: flex; flex-direction: column; box-sizing: border-box; border: 1px solid var(--ag-rule) !important; background: var(--ag-paper) !important; color: var(--ag-ink); outline: var(--ag-g-4) solid var(--ag-paper); }
+:root body .ag-group-picker-head:not(#ag) { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--ag-g-12); padding: var(--ag-g-7) var(--ag-g-7) var(--ag-g-7) var(--ag-g-12); border-bottom: 1px solid var(--ag-rule) !important; }
+:root body .ag-group-picker-head strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .ag-group-picker-close:not(#ag) { flex: none; }
+:root body .ag-group-picker-options:not(#ag) { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+:root body .ag-group-picker-options > button:not(#ag) { padding: var(--ag-g-12); text-align: left; border-radius: 0; }
 :root body .ag-group-picker-pending:not(#ag) { margin: 0; padding: var(--ag-g-5) var(--ag-g-12); font-size: var(--ag-type-caption); }
 @media (max-width: 639px) {
-  :root body .ag-group-picker:not(#ag) { top: auto !important; bottom: 0 !important; left: 0 !important; right: 0; width: 100% !important; max-width: none !important; min-width: 0 !important; max-height: min(78dvh, 640px); display: flex; flex-direction: column; border-top: 1px solid var(--ag-ink) !important; padding-bottom: env(safe-area-inset-bottom); }
-  :root body .ag-group-picker-head:not(#ag) { display: flex; align-items: center; justify-content: space-between; gap: var(--ag-g-12); padding: var(--ag-g-7) var(--ag-g-7) var(--ag-g-7) var(--ag-g-12); border-bottom: 1px solid var(--ag-rule) !important; }
-  :root body .ag-group-picker-head strong:not(#ag) { min-width: 0; overflow-wrap: anywhere; font-size: var(--ag-type-body); }
-  :root body .ag-group-picker-close:not(#ag) { flex: none; width: var(--ag-g-39); height: var(--ag-g-39); font-size: 22px; line-height: 1; }
-  :root body .ag-group-picker > .max-h-80:not(#ag) { flex: 1 1 auto; max-height: none; min-height: 0; }
+  :root body .ag-pagination-phone:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-12); min-width: 0; width: 100%; }
+  :root body .ag-pagination-phone > span:not(#ag) { order: -1; grid-column: 1 / -1; text-align: center; }
+  :root body .ag-pagination-phone > button:not(#ag) { justify-content: center; margin: 0; min-height: var(--ag-control); padding-inline: var(--ag-g-7); white-space: nowrap; }
+  /* Phone instructions are body copy. Explicit prose roles keep this clear of
+     paragraph-based metric figures and compact inline metadata. */
+  :root body :is(main.ag-workspace, .modal-content) :is(p.text-xs, p.analytics-caption, p.ag-chart-hint, p.account-runway-note, p.fleet-caption, p.fleet-alert, p.ag-account-layout-hint, p.ag-study-quiet, .input-label, .input-hint, .page-description):not(#ag),
+  :root body main.ag-workspace :is(.availability-page, .standard-pricing, .price-visibility, .channel-pricing-heading) p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+  /* Shared placement follows the visible viewport, including a keyboard. */
+  :root body .ag-group-picker-head strong:not(#ag) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }
 /* Account usage details opened in place on phones (AccountUsageDisclosure inline): part of the card, not a floating panel. */
 :root body .ag-usage-popover[data-inline]:not(#ag) { position: static; z-index: auto; width: 100%; max-height: none; overflow: visible; padding: var(--ag-g-12) 0 0; border: 0 !important; border-top: 1px solid var(--ag-rule) !important; }
@@ -2656,12 +2681,8 @@ html.dark {
 :root body .ag-chart-key-cell-value:not(#ag) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ag-g-7); font-variant-numeric: tabular-nums; }
 :root body .ag-chart-key-cell-value > b:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-body); white-space: nowrap; }
 :root body .ag-chart-key-cell-value > small:not(#ag) { font-size: var(--ag-type-caption); white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-/* A narrow key: two to a row, an odd last cell across both. */
-@container (max-width: 479px) {
-  :root body .ag-chart-key-cells:not(#ag) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  :root body .ag-chart-key-cells > li:not(#ag) { grid-column: auto !important; }
-  :root body .ag-chart-key-cells > li:last-child:nth-child(odd):not(#ag) { grid-column: span 2 !important; }
-}
+/* ChartKey measures the actual labels and chooses balanced columns and the
+   final cell's span. Narrow cards keep that fit instead of forcing two columns. */
 
 /* Where each chart places its key (§26): above the plot in a card, a compact strip in an ops card. */
 :root body .ag-token-key:not(#ag), :root body .ag-monitor-key:not(#ag), :root body .ag-stats-key:not(#ag) { margin-bottom: var(--ag-g-12); }

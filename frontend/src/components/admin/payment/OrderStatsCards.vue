@@ -2,12 +2,12 @@
   <DashboardStatGrid>
     <!-- Payment overview figures, built like the admin dashboard's stat cards (owner, 6 December: the icons sat at
          different heights in different tinted squares, and the cards ignored the 0.618 layout). Every card has the
-         same three rows on one start line: an ink icon with its label (12px), the figure (24px) and a caption (12px),
+         same three rows on one start line: a text label (12px), the figure (24px) and a caption (12px),
          inside the 15 × 24px card padding, so the figures and captions of all four line up. A card never goes blank:
          with no income today it reads ¥0.00. Styles: ag-system.css, payment overview cards. -->
     <div v-for="card in cards" :key="card.key" class="card ag-pay-stat p-4" :data-testid="`payment-stat-${card.key}`">
       <p class="ag-pay-stat-label text-xs font-medium text-gray-500 dark:text-gray-400">
-        <Icon :name="card.icon" size="sm" class="ag-pay-stat-icon" aria-hidden="true" />
+
         <span>{{ card.label }}</span>
       </p>
       <p v-for="figure in card.figures" :key="figure" class="text-xl font-bold text-gray-900 dark:text-white">{{ figure }}</p>
@@ -21,8 +21,6 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
-import Icon from '@/components/icons/Icon.vue'
-import type { IconName } from '@/components/icons/iconPaths'
 import type { CurrencyAmounts, DashboardStats } from '@/types/payment'
 
 const { t } = useI18n()
@@ -50,31 +48,27 @@ function figures(amounts: CurrencyAmounts | undefined): string[] {
   return wanted.map(([currency, amount]) => formatPaymentAmount(amount, currency))
 }
 
-const cards = computed<Array<{ key: string; icon: IconName; label: string; figures: string[]; caption: string }>>(() => [
+const cards = computed<Array<{ key: string; label: string; figures: string[]; caption: string }>>(() => [
   {
     key: 'today-revenue',
-    icon: 'calendar',
     label: t('payment.admin.todayRevenue'),
     figures: figures(props.stats.today_amount),
     caption: `${props.stats.today_count} ${t('payment.admin.orders')}`,
   },
   {
     key: 'total-revenue',
-    icon: 'chartBar',
     label: t('payment.admin.totalRevenue'),
     figures: figures(props.stats.total_amount),
     caption: t('payment.admin.statWindowOrders', { days: props.days, count: props.stats.total_count }),
   },
   {
     key: 'today-orders',
-    icon: 'document',
     label: t('payment.admin.todayOrders'),
     figures: [String(props.stats.today_count)],
     caption: t('payment.admin.statPending', { count: props.stats.pending_orders ?? 0 }),
   },
   {
     key: 'average',
-    icon: 'calculator',
     label: t('payment.admin.avgAmount'),
     figures: figures(props.stats.avg_amount),
     caption: t('payment.admin.statPerOrder', { days: props.days }),

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { prepare } from './fixtures'
 
 const thresholds = { minimum_sample: 50, warning_error_rate: .05, critical_error_rate: .2, target_ttft_ms: 1000, warning_ttft_ms: 3000, critical_ttft_ms: 10000, warning_cache_rate: .8, critical_cache_rate: .5, error_weight: .6, ttft_weight: .2, cache_weight: .2 }
@@ -40,9 +40,51 @@ function dashboard(days: number) {
   } }
 }
 
+async function assertMonitorControlGeometry(monitor: Locator) {
+  const geometry = await monitor.evaluate(root => {
+    const rect = (element: Element) => {
+      const box = element.getBoundingClientRect()
+      return { x: box.x, y: box.y, width: box.width, height: box.height, right: box.right, bottom: box.bottom }
+    }
+    const controlSize = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ag-control'))
+    const iconSize = Number.parseFloat(getComputedStyle(root).getPropertyValue('--ag-icon-control'))
+    return {
+      controlSize, iconSize, viewport: innerWidth, contentWidth: root.getBoundingClientRect().width,
+      filters: Array.from(root.querySelectorAll('.channel-overview-controls .ag-segmented, .channel-overview-controls select, .channel-overview-controls > button'), rect),
+      actions: Array.from(root.querySelectorAll('header button'), rect),
+      icons: Array.from(root.querySelectorAll('header button svg, .analytics-state svg'), rect),
+    }
+  })
+  expect(geometry.filters.length).toBeGreaterThanOrEqual(3)
+  expect(geometry.icons.length).toBeGreaterThanOrEqual(4)
+  for (const control of [...geometry.filters, ...geometry.actions]) {
+    expect(Math.abs(control.height - geometry.controlSize)).toBeLessThanOrEqual(1)
+  }
+  for (const icon of geometry.icons) {
+    expect(icon.width).toBeGreaterThanOrEqual(geometry.iconSize - .5)
+    expect(icon.height).toBeGreaterThanOrEqual(geometry.iconSize - .5)
+  }
+  if (geometry.viewport < 640) {
+    for (const control of geometry.filters) {
+      expect(Math.abs(control.width - geometry.contentWidth)).toBeLessThanOrEqual(1)
+    }
+  }
+  for (const [index, control] of geometry.filters.entries()) {
+    for (const other of geometry.filters.slice(index + 1)) {
+      // Wrapped phone rows remain independent; controls in the same row share their edges.
+      if (Math.abs(control.y - other.y) <= 1) {
+        expect(Math.abs(control.bottom - other.bottom)).toBeLessThanOrEqual(1)
+      }
+      const overlapX = Math.min(control.right, other.right) - Math.max(control.x, other.x)
+      const overlapY = Math.min(control.bottom, other.bottom) - Math.max(control.y, other.y)
+      expect(overlapX > 1 && overlapY > 1).toBe(false)
+    }
+  }
+}
+
 for (const theme of ['light', 'dark'] as const) {
   for (const locale of ['zh', 'en'] as const) {
-    for (const width of [320, 390, 768, 1440]) {
+    for (const width of [320, 390, 768, 1440, 2000]) {
       test(`${theme} ${locale} admin analytics at ${width}px`, async ({ page }, info) => {
         await page.setViewportSize({ width, height: 1000 })
         await prepare(page, theme, true, 'admin', locale)
@@ -70,13 +112,44 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(monitor.getByTestId('monitor-health')).toContainText('65')
         await expect(monitor.getByTestId('monitor-success')).toContainText('90.0%')
         await expect(monitor.locator('table')).toContainText('Production group')
+        await assertMonitorControlGeometry(monitor)
         await monitor.getByTestId('monitor-platform').selectOption('openai')
         await expect.poll(() => queries.some(url => url.pathname.endsWith('/snapshot') && url.searchParams.get('platform') === 'openai')).toBe(true)
         await monitor.getByTestId('monitor-group').selectOption('1')
         await expect.poll(() => queries.some(url => url.pathname.endsWith('/snapshot') && url.searchParams.get('group_id') === '1')).toBe(true)
         await expect(monitor.getByTestId('monitor-health')).toContainText('65')
+        await assertMonitorControlGeometry(monitor)
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
         await settlePlots(page)
+        const legend = await monitor.locator('.ag-monitor-key .ag-chart-key-cell-name > span').evaluateAll(nodes => nodes.map(el => ({
+          height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight), overflow: el.scrollWidth - el.clientWidth,
+        })))
+        for (const label of legend) {
+          expect(label.height, 'Measured legend columns keep names to at most two lines').toBeLessThanOrEqual(label.line * 2 + 1)
+          expect(label.overflow).toBeLessThanOrEqual(1)
+        }
+        const ticks = await monitor.locator('canvas').first().evaluate(canvas => {
+          // vue-chartjs exposes the real native instance; no production-only
+          // test hook or substitute renderer is added for this measurement.
+          const native = (canvas as HTMLCanvasElement & { __vueParentComponent?: any }).__vueParentComponent?.exposed?.chart
+          const chart = native?.value ?? native
+          if (!chart) throw new Error('Native monitor chart is not ready')
+          return chart.scales.x.getLabelItems().map((item: any) => {
+            chart.ctx.font = item.font.string
+            const lines = Array.isArray(item.label) ? item.label : [String(item.label)]
+            const size = Math.max(...lines.map((line: string) => chart.ctx.measureText(line).width))
+            const x = item.options.translation[0]
+            const align = item.options.textAlign
+            const left = x - (align === 'right' ? size : align === 'center' ? size / 2 : 0)
+            return { lines, left, right: left + size }
+          }) as Array<{ lines: string[]; left: number; right: number }>
+        })
+        expect(ticks.length).toBeGreaterThan(0)
+        for (let i = 0; i < ticks.length; i++) {
+          expect(ticks[i]!.lines.join(' ')).not.toContain('…')
+          if (i) expect(ticks[i]!.left - ticks[i - 1]!.right, 'Native time labels retain a readable gap').toBeGreaterThanOrEqual(7)
+        }
+        await info.attach('monitor-time-labels', { body: JSON.stringify(ticks, null, 2), contentType: 'application/json' })
         await page.screenshot({ path: info.outputPath('channel-monitor.png'), fullPage: true })
         // Settings remain reachable without replacing the overview, and closing reloads config/data.
         await monitor.getByRole('button', { name: locale === 'zh' ? '监控设置' : 'Monitor settings' }).click()

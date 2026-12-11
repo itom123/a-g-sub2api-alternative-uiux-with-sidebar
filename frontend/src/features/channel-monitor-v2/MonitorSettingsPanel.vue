@@ -1,19 +1,8 @@
 <template>
-  <section class="mx-auto w-full max-w-6xl space-y-5 px-1 py-2 sm:px-2">
+  <section class="monitor-settings w-full space-y-5">
     <header
-      class="page-header mb-0 flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-white p-5 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700 sm:p-6"
+      class="monitor-settings-toolbar"
     >
-      <div class="min-w-0">
-        <h2 class="page-title flex items-center gap-2 text-xl font-black text-gray-900 dark:text-white">
-          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-50 text-blue-500 dark:bg-blue-900/30 dark:text-blue-400">
-            <Icon name="chartBar" size="sm" />
-          </span>
-          {{ t('channelMonitorV2.settings.title') }}
-        </h2>
-        <p class="page-description mt-1.5 text-xs text-gray-500 dark:text-gray-400">
-          {{ t('channelMonitorV2.settings.description') }}
-        </p>
-      </div>
       <button
         type="button"
         class="btn btn-primary"
@@ -48,19 +37,19 @@
 
     <template v-else-if="draft">
       <div class="card divide-y divide-gray-100 !rounded-3xl shadow-sm ring-1 ring-gray-900/5 dark:divide-dark-700 dark:!bg-dark-800 dark:ring-dark-700">
-        <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div class="monitor-settings-row px-5 py-4">
           <div>
             <strong class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('channelMonitorV2.settings.enableTitle') }}</strong>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">
               {{ t('channelMonitorV2.settings.enableHint') }}
             </p>
           </div>
           <Toggle v-model="draft.enabled" />
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div class="monitor-settings-row px-5 py-4">
           <div>
             <strong class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('channelMonitorV2.settings.refreshTitle') }}</strong>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">{{ t('channelMonitorV2.settings.refreshHint') }}</p>
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">{{ t('channelMonitorV2.settings.refreshHint') }}</p>
           </div>
           <div class="tabs inline-flex w-auto" role="group" :aria-label="t('channelMonitorV2.settings.refreshAria')">
             <button
@@ -86,13 +75,13 @@
       <div class="card overflow-hidden !rounded-3xl shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700">
         <div class="card-header !py-3">
           <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('channelMonitorV2.settings.platformsTitle') }}</h3>
-          <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+          <p class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">
             {{ t('channelMonitorV2.settings.platformsHint') }}
           </p>
-          <div v-if="availablePlatforms.length" class="mt-3 flex flex-wrap items-center gap-2">
+          <div v-if="availablePlatforms.length" class="monitor-settings-add mt-3">
             <Select
               v-model="selectedPlatform"
-              class="min-w-48"
+              class="min-w-0"
               :options="availablePlatforms"
               :aria-label="t('channelMonitorV2.settings.selectPlatform')"
               :placeholder="t('channelMonitorV2.settings.selectPlatform')"
@@ -100,7 +89,7 @@
             />
             <button
               type="button"
-              class="btn btn-secondary btn-sm"
+              class="btn btn-secondary"
               :disabled="saving || !selectedPlatform"
               @click="addPlatform"
             >
@@ -112,7 +101,7 @@
           <div
             v-for="platform in draft.platforms"
             :key="platform.platform"
-            class="grid grid-cols-1 items-center gap-3 px-5 py-3 sm:grid-cols-[auto_7rem_minmax(0,1fr)_auto]"
+            class="monitor-settings-platform px-5 py-3"
           >
             <Toggle v-model="platform.enabled" />
             <strong class="text-sm font-medium text-gray-900 dark:text-white">{{ platformLabel(platform.platform) }}</strong>
@@ -137,7 +126,7 @@
         <div class="card-header flex flex-wrap items-center justify-between gap-2 !py-3">
           <div>
             <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('channelMonitorV2.settings.groupsTitle') }}</h3>
-            <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+            <p class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">
               {{
                 draft.group_ids.length
                   ? t('channelMonitorV2.settings.groupsSelected', { count: draft.group_ids.length })
@@ -159,7 +148,7 @@
             <label
               v-for="group in groups"
               :key="group.id"
-              class="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition hover:bg-gray-50 dark:hover:bg-dark-800/60"
+              class="monitor-settings-choice cursor-pointer px-3 py-2.5 text-sm transition hover:bg-gray-50 dark:hover:bg-dark-800/60"
             >
               <input
                 type="checkbox"
@@ -167,8 +156,8 @@
                 :checked="draft.group_ids.includes(group.id)"
                 @change="toggleGroup(group.id)"
               />
-              <span class="min-w-0 flex-1 truncate font-medium text-gray-800 dark:text-gray-100">{{ group.name }}</span>
-              <small class="shrink-0 text-xs text-gray-400">{{ platformLabel(group.platform) }} · #{{ group.id }}</small>
+              <span class="min-w-0 font-medium text-gray-800 dark:text-gray-100">{{ group.name }}</span>
+              <small class="text-xs text-gray-400">{{ platformLabel(group.platform) }} · #{{ group.id }}</small>
             </label>
           </div>
           <p v-if="groups.length === 0" class="empty-state py-8 text-sm text-gray-400">{{ t('channelMonitorV2.settings.groupsEmpty') }}</p>
@@ -178,7 +167,7 @@
       <div class="card overflow-hidden !rounded-3xl shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700">
         <div class="card-header !py-3">
           <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('channelMonitorV2.settings.errorsTitle') }}</h3>
-          <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+          <p class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">
             {{ t('channelMonitorV2.settings.errorsHint') }}
           </p>
         </div>
@@ -187,7 +176,7 @@
             <label
               v-for="category in errorCategories"
               :key="category"
-              class="flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition hover:bg-gray-50 dark:hover:bg-dark-800/60"
+              class="monitor-settings-choice cursor-pointer px-3 py-2.5 text-sm transition hover:bg-gray-50 dark:hover:bg-dark-800/60"
             >
               <input
                 type="checkbox"
@@ -195,10 +184,10 @@
                 :checked="isCategoryIgnored(category)"
                 @change="toggleIgnoredCategory(category)"
               />
-              <span class="min-w-0 flex-1 truncate font-medium text-gray-800 dark:text-gray-100">
+              <span class="min-w-0 font-medium text-gray-800 dark:text-gray-100">
                 {{ categoryLabel(category) }}
               </span>
-              <small class="shrink-0 font-mono text-[10px] text-gray-400">{{ category }}</small>
+              <small class="font-mono text-xs text-gray-400">{{ category }}</small>
             </label>
           </div>
         </div>
@@ -215,11 +204,11 @@
       <div class="card overflow-hidden !rounded-3xl shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700">
         <div class="card-header !py-3">
           <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('channelMonitorV2.settings.healthTitle') }}</h3>
-          <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
+          <p class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">
             {{ t('channelMonitorV2.settings.healthHint') }}
           </p>
         </div>
-        <div class="grid grid-cols-1 gap-4 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="monitor-settings-thresholds grid grid-cols-1 gap-4 px-5 py-4 sm:grid-cols-2 lg:grid-cols-4">
           <label class="block">
             <span class="input-label">{{ t('channelMonitorV2.settings.fields.minimumSample') }}</span>
             <input v-model.number="draft.health_thresholds.minimum_sample" class="input" type="number" min="1" max="10000" />
@@ -264,15 +253,16 @@
             {{ t('channelMonitorV2.settings.namedModelsCount', { count: namedModelCount }) }}
           </template>
         </div>
-        <div class="rounded-2xl border border-gray-200 bg-gray-50/80 px-4 py-3 text-xs text-gray-600 dark:border-dark-600 dark:bg-dark-800/50 dark:text-gray-300">
-          <p class="font-medium text-gray-800 dark:text-gray-100">{{ t('channelMonitorV2.settings.userContractTitle') }}</p>
+        <details class="monitor-settings-about border border-gray-200 px-4 py-3 text-sm text-gray-600 dark:border-dark-600 dark:text-gray-300">
+          <summary class="font-medium text-gray-800 dark:text-gray-100">{{ t('channelMonitorV2.settings.userContractTitle') }}</summary>
+          <p>{{ t('channelMonitorV2.settings.description') }}</p>
           <ul class="mt-1.5 list-disc space-y-0.5 pl-4">
             <li>{{ t('channelMonitorV2.settings.userContract.health') }}</li>
             <li>{{ t('channelMonitorV2.settings.userContract.trend') }}</li>
             <li>{{ t('channelMonitorV2.settings.userContract.latency') }}</li>
             <li>{{ t('channelMonitorV2.settings.userContract.models') }}</li>
           </ul>
-        </div>
+        </details>
       </div>
     </template>
   </section>
@@ -475,3 +465,27 @@ async function save() {
 
 onMounted(load)
 </script>
+
+<style scoped>
+.monitor-settings-toolbar { display: flex; justify-content: flex-end; }
+.monitor-settings-row, .monitor-settings-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-15); }
+.monitor-settings-platform { display: grid; grid-template-columns: auto 7rem minmax(0, 1fr) auto; align-items: center; gap: var(--ag-g-12); }
+.monitor-settings-choice { display: grid; grid-template-columns: 15px minmax(0, 1fr); align-items: start; column-gap: var(--ag-g-12); }
+.monitor-settings-choice > small { grid-column: 2; overflow-wrap: anywhere; }
+.monitor-settings-choice > span { overflow-wrap: anywhere; }
+.monitor-settings-thresholds > label { display: flex; flex-direction: column; min-width: 0; }
+.monitor-settings-thresholds .input-label { flex: 1; }
+.monitor-settings-about > p { margin-block: var(--ag-g-12); }
+@media (max-width: 767px) {
+  .monitor-settings-platform { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'name toggle' 'models models' 'badge badge'; }
+  .monitor-settings-platform > strong { grid-area: name; overflow-wrap: anywhere; }
+  .monitor-settings-platform > :first-child { grid-area: toggle; }
+  .monitor-settings-platform > input { grid-area: models; min-width: 0; }
+  .monitor-settings-platform > .badge { grid-area: badge; }
+}
+@media (max-width: 639px) {
+  .monitor-settings-toolbar > button { width: 100%; }
+  .monitor-settings-row, .monitor-settings-add { grid-template-columns: minmax(0, 1fr); }
+  .monitor-settings-row > .tabs, .monitor-settings-add > button { width: 100%; }
+}
+</style>

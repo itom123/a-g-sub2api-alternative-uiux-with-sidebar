@@ -2,12 +2,9 @@
   <section
     class="card flex min-h-[360px] flex-col overflow-hidden !rounded-3xl !p-6 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700"
   >
-    <div class="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
+    <div class="card-header mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 !border-0 !p-0">
       <div class="min-w-0">
         <h2 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-          <span class="inline-flex h-4 w-4 text-sky-500" aria-hidden="true">
-            <Icon name="chartBar" size="sm" />
-          </span>
           {{ t('channelMonitorV2.chart.title') }}
         </h2>
         <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
@@ -18,7 +15,7 @@
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
         <button
           type="button"
-          class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
+          class="btn btn-secondary shrink-0"
           :disabled="!zoomed"
           @click="resetChartZoom"
         >
@@ -64,10 +61,11 @@ import {
   Tooltip,
   Legend,
   Filler,
+  type Scale,
+  type CartesianScaleOptions,
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import EmptyState from '@/components/common/EmptyState.vue'
-import Icon from '@/components/icons/Icon.vue'
 import ChartKey from '@/components/charts/ChartKey.vue'
 import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 import type { MonitorCoverage, MonitorMetric, MonitorHealth } from '@/api/channelMonitorV2'
@@ -108,14 +106,15 @@ const bucketLabel = computed(() => {
 const chartData = computed(() => {
   const points = visibleTrend.value
   if (!points.length) return null
-  const labels = points.map((p) =>
-    new Intl.DateTimeFormat(locale.value || undefined, {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(p.bucket_start))
-  )
+  // Keep local time, with the stable shape understood by AG's compact-axis
+  // helper. Locale punctuation / AM-PM previously became truncated names.
+  const timeFormat = new Intl.DateTimeFormat(locale.value || undefined, {
+    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+  const labels = points.map((point) => {
+    const parts = Object.fromEntries(timeFormat.formatToParts(new Date(point.bucket_start)).map(part => [part.type, part.value]))
+    return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`
+  })
   const errorRates = smoothTrend(points.map((p) => hasMonitorObservation(p.metrics, p.health) ? (p.metrics.error_rate || 0) * 100 : null))
   const cacheRates = smoothTrend(points.map((p) => hasMonitorObservation(p.metrics, p.health) ? (p.metrics.cache_rate || 0) * 100 : null))
   const ttftP50 = smoothTrend(points.map((p) => p.metrics.ttft?.p50_ms ?? null))
@@ -248,6 +247,11 @@ const chartOptions = computed(() => {
     scales: {
       x: {
         ticks: { color: text, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, autoSkipPadding: 10, font: { size: 10 } },
+        afterBuildTicks(axis: Scale) {
+          // Two value axes leave less plot width than the card. Keep breathing
+          // room between the existing compact time labels on small canvases.
+          (axis.options as CartesianScaleOptions).ticks.maxTicksLimit = axis.chart.width < 360 ? 2 : axis.chart.width < 640 ? 3 : 8
+        },
         grid: { display: false },
       },
       yPct: {

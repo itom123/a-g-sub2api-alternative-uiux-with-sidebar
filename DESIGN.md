@@ -178,7 +178,7 @@ About 95% of any screen stays ink on paper.
 - **No axis titles** (owner, 5 December: "轴标题 … taking too much space"). `utils/chartTheme.ts` turns off every axis title at every width. The unit rides on the tick labels (`¥12.5K`, `80%`, `500ms`), the chart's heading ("Token 使用趋势") or its legend ("错误率（左轴 %）"). A chart with a second y axis still needs a legend that names each axis, or tick labels that tell the axes apart (the revenue chart's `¥` ticks next to plain order counts).
 - **Charts on one time axis read vertically** (owner, 5 December). Charts that share a time axis stack in one column inside a `[data-ag-time-group]` element: equal axis gutters put a bucket at the same x in every chart, and hovering one marks that bucket in all of them (a dashed line and the points lit). A side list can follow the hovered bucket through `onTimeGroupLabel`. Charts on a different window, or not on a time axis, stay out of the group. The account page pairs its two trends the same way (`trendComparison.ts`).
 - **Measured gutters** (owner, 7 December: the Y digits of the top diagram were "cut, blocked"). A group's gutter is the widest tick label any of its charts measured in the face that is drawn, never less than `data-ag-time-gutter` / `data-ag-time-gutter-right` (now floors) and never more than 40% of a chart (`utils/chartGutters.ts`). A fixed 56px had cut `200.00M`, which needs about 71px. When fonts arrive, every chart measures again.
-- **Keys are separate arrays** (owner, 7 December: the customer's Token 使用趋势 and every similar diagram follow the admin's legend). No chart draws a key on its canvas (the chart theme turns every Chart.js legend off). `components/charts/ChartKey.vue` lists each series with the line or fill the chart actually drew (read back from the chart after the theme, so a swatch can never disagree with its line), its value for the range or the hovered bucket, and its share: as a table beside a plot (`layout="list"`, the admin token chart), or as an equal-width array of cells above or below one (`layout="cells"`: up to five in a row, wrapping to two on a phone with a leftover cell spanning the row). Series the reader can hide are square checkboxes (`role="checkbox"`); a hidden series stays hidden through refreshes. One series takes no key: its heading names it and carries its figure (account switching). Doughnuts keep their tables.
+- **Keys are separate arrays** (owner, 7 December: the customer's Token 使用趋势 and every similar diagram follow the admin's legend). No chart draws a key on its canvas (the chart theme turns every Chart.js legend off). `components/charts/ChartKey.vue` lists each series with the line or fill the chart actually drew (read back from the chart after the theme, so a swatch can never disagree with its line), its value for the range or the hovered bucket, and its share: as a table beside a plot (`layout="list"`, the admin token chart), or as an equal-width array of cells above or below one (`layout="cells"`: up to five in a row, fitting fewer columns from the measured labels when narrow, with a leftover cell spanning the row). Series the reader can hide are square checkboxes (`role="checkbox"`); a hidden series stays hidden through refreshes. One series takes no key: its heading names it and carries its figure (account switching). Doughnuts keep their tables.
 - Spend direction uses ↑/↓ in ink, never red or green (in China red reads as "up").
 - **Many series (the multi-user chart, up to 24 users):** never more than four hues. The four users with the largest totals take the series inks; everyone else is a 1px grey context line. A ranked list beside the chart (61.8 / 38.2) names every user with total and share, so no value depends on colour or hover; hovering or focusing a row draws that user's line in its ink at 3px and steps the rest back; clicking hides or shows it (`aria-pressed`), with "show all" to undo. The tooltip lists the eight largest values at the hovered time, value first, with a short line key, and folds the rest into "其他 N 位 · 合计". Colours are fixed when the data loads, so hiding a user never repaints the others. Datasets set `agStyled` so the global chart theme keeps these strokes. `components/admin/dashboard/AdminUserTrendPanel.vue`, rules in `userTrend.ts`.
 
@@ -222,6 +222,35 @@ One family, everywhere (`ag-system.css` §15):
 - **Disclosure** (`details > summary`): a 39px row with a chevron that turns when open.
 - Choices that used to be dropdowns become segmented controls when there are seven or fewer (the account page's date range and refresh interval).
 
+## Interface icon roles
+
+Owner, 10 December 2026: audit every sidebar subpage; remove useless miniature
+logos and correct disproportionate glyphs. Reuse `Icon.vue`, `iconPaths.ts`,
+`RowActions.vue`, `HelpTooltip.vue` and the existing control tokens first.
+
+- **Titles and metric labels use words.** Do not put a chart, bolt, clock,
+  payment or upload ornament beside a heading that already names the content.
+  Remove its holder too. A disclosure keeps its working chevron, a status keeps
+  its signal, and a help trigger keeps its explanation.
+- **One optical frame.** Canonical paths use their existing 24-unit coordinates
+  inside a 20-unit optical frame (2–22), retaining cap/join clearance. This makes
+  the painted shape readable without enlarging or moving every containing box.
+  The square caps, miter joins and AG ink remain. Dense pictograms are simplified
+  so neighbouring strokes stay distinct at navigation and action sizes.
+- **Sizes follow the existing ladder.** A micro marker is 12px; caption/status
+  icons are 15px; body/control icons are 19px; large icons are 24px; display
+  illustrations use 31/39/50px. A table's 31px action square holds a 19px glyph.
+  Its tooltip and accessible name remain; phone actions retain visible names.
+  The default help trigger has a 24px target, independently of its 15px glyph.
+- **Only the icon component gets icon rules.** Provider/platform brands, the AG
+  glitch mark, custom navigation artwork, QR codes and SVG chart data are not
+  interface glyphs. They retain their geometry and their own sizing rules.
+- **References used:** the local awesome-design-md GitHub analysis informs
+  alignment and hierarchy within ruled cells; Retool informs consistent control
+  rhythm and separation of text from functional symbols. Their marketing
+  palettes, rounded tiles and fonts are not copied. The optical frame, role
+  sizes and removal decisions above are AG-specific choices.
+
 ## Check marks
 
 Every check-selection is one square (owner, 7 December: "所有界面的勾选都不是完美的方块"; `ag-system.css` §25). Native checkboxes kept the browser's own rounded drawing whatever `border-radius` said, so every box is drawn by the system:
@@ -236,7 +265,7 @@ A box with no data keeps its populated height and shows, faintly, the shape of w
 
 - **Plot** (`shape="plot"`, charts): four faint rules (10% ink) and an ink baseline, like the chart at rest.
 - **Rows** (`shape="rows"`, the default for tables and lists): faint rules every 50px, like rows waiting for data.
-- **Message:** on paper in the middle, at most 61.8% of the width: a 39px framed mark (a chart or an inbox), the title (19px), a caption, and one action when there is something to do. `compact` drops the mark in small boxes (under about 10rem). The whole message takes about 61.8% of the box's height in a chart card.
+- **Message:** on paper in the middle, at most 61.8% of the width: the title (19px), a caption, and one action when there is something to do. Owner, 10 December: the structural silhouette and words replace the automatic miniature chart/inbox logo. A caller can explicitly supply a meaningful mark; `compact` omits that mark in small boxes (under about 10rem). The populated container height stays stable.
 - Older `.ag-empty` panels with their own content take the same look without new markup: ruled rows at the sides and the content on a paper band in the middle 61.8%. Empty states never use a dashed frame: dashed means "unknown".
 - A one-line empty row inside a populated table (an expanded breakdown) stays a caption.
 
@@ -354,6 +383,36 @@ Owner, 6 December: on phones, toggle menus were "blocked and cut on the edges". 
 - **The date picker** opens under its trigger from 641px up. On phones it is the bottom sheet, 16px from the edges, above the home indicator.
 - **Never** cure a cut menu with z-index or `overflow: hidden`. `e2e/floating-menus.spec.ts` measures every open menu, list and picker against the screen on both roles, in both languages and themes, at 320–1024px wide and 480–1000px high.
 - **Frozen table columns:** a frozen first column never covers the table. In the users table, a long address stops at 18rem (or a third of the screen) with an ellipsis, and the full address is in its title. A 70-character address had hidden every scrolling column at 1024px.
+- **API key group choices** use the same measured placement, including on portrait
+  desktop displays. The title, close action and search stay above a scrolling
+  option list. A 1px ink frame and a 4px paper gap separate the picker from the
+  table behind it. Names and descriptions use 15px body type; group identities
+  wrap in full, with rates beside them or below when narrow. An estimated width
+  must never position a content-sized panel.
+
+### Phone reading and alignment
+
+Owner, 10 December: inspect whole subpages and expanded controls, rather than
+judging a desktop screenshot alone. At phone widths, paragraphs and form labels
+use the 15px body step and its 24px line height. Inline metadata, rate badges,
+chart ticks and table headers retain their compact roles. Match peer action
+heights, align labelled fields at their input baseline, and let toolbar groups
+wrap through the existing `useToolbarFit` mechanism. A deliberately scrollable
+segmented row must keep its frame inside the page and make every full label
+reachable.
+
+Chart keys keep the columns computed from their actual label widths, including
+inside narrow cards; a fixed two-column override must not undo that fit. Names
+stay within two lines. Monitor time labels retain local time in the compact-axis
+helper's date/time shape, with fewer ticks on small canvases and a visible gap
+between neighbouring labels. The selected bucket's date and time remain
+available in the chart key and tooltip.
+
+Monitor settings have one dialog title. The form opens with its save action,
+then enablement, cadence, platforms, groups, error categories and thresholds;
+the detailed monitoring basis folds into a disclosure. On phones, the save
+action and cadence take full rows, platform models sit below their identity and
+toggle, and checkbox labels wrap with secondary identifiers on a separate line.
 
 ### Account page (用量与余额)
 - One control row on the page's golden columns: date range (61.8%, seven equal segments) beside auto refresh (38.2%, five equal segments with short labels), each in its own card; the manual refresh is the refresh button (Actions) in the refresh card's head, its line running down with the caption. Below 1280px the two cards stack; on phones the date range sits in rows of four.
@@ -372,7 +431,7 @@ Owner, 6 December: on phones, toggle menus were "blocked and cut on the edges". 
   - The head totals what was paid, the standard price and the saving.
   - A key opens its details below the key list, and the page scrolls to them.
 - Platforms: one row each, identity and usage beside the quota windows (meters, or hatched bars when uncapped) in equal columns; on phones each window takes the full width.
-- Charts: trends 61.8% beside model and group distribution stacked in the 38.2% column, where the group doughnut grows into the column's height instead of leaving it blank; stability (61.8%), which ends with the last 7 days against the 7 before as bars on one scale, beside activity (38.2%). On phones the trend legend sits two by two and each API key is a ruled block, not a box inside the card. Every card uses one head (19px title, caption meta) and ruled metrics, never boxes inside boxes.
+- Charts: trends 61.8% beside model and group distribution stacked in the 38.2% column, where the group doughnut grows into the column's height instead of leaving it blank; stability (61.8%), which ends with the last 7 days against the 7 before as bars on one scale, beside activity (38.2%). On phones the trend legend fits its measured labels and each API key is a ruled block, not a box inside the card. Every card uses one head (19px title, caption meta) and ruled metrics, never boxes inside boxes.
 
 ### Import into CC Switch (API 密钥)
 PR 52's import, laid out in this system; its checks and logic (`utils/ccswitchImport.ts`) are unchanged.

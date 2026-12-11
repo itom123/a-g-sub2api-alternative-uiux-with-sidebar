@@ -1,8 +1,11 @@
 <template>
   <svg
+    class="ag-icon"
     :class="sizeClass"
+    :data-ag-icon="name"
+    focusable="false"
     fill="none"
-    viewBox="0 0 24 24"
+    viewBox="2 2 20 20"
     stroke="currentColor"
     :stroke-width="strokeWidth"
   >
@@ -26,14 +29,29 @@ const props = withDefaults(defineProps<{
 const iconPath = computed(() => iconPaths[props.name])
 
 const sizeClass = computed(() => ({
-  '2xs': 'h-2.5 w-2.5',
-  xs: 'h-3 w-3',
-  compact: 'h-3.5 w-3.5',
-  sm: 'h-4 w-4',
-  md: 'h-5 w-5',
-  lg: 'h-6 w-6',
-  xl: 'h-8 w-8',
-  '2xl': 'h-10 w-10',
-  '3xl': 'h-12 w-12'
+  '2xs': 'ag-icon-micro',
+  xs: 'ag-icon-small',
+  compact: 'ag-icon-small',
+  sm: 'ag-icon-small',
+  md: 'ag-icon-standard',
+  lg: 'ag-icon-large',
+  xl: 'ag-icon-display',
+  '2xl': 'ag-icon-figure',
+  '3xl': 'ag-icon-hero'
 }[props.size]))
 </script>
+
+<style>
+/* Optical frame: paths keep their cap/join safety margin, but no longer lose a
+   third of an already small box to viewBox padding. Only this icon family uses it. */
+.ag-icon { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+/* Zero-specificity size defaults let an explicit caller size or a semantic
+   AG role win, including navigation carets. No arbitrary SVG is selected. */
+:where(.ag-icon-micro) { width: var(--ag-type-caption, 12px); height: var(--ag-type-caption, 12px); }
+:where(.ag-icon-small) { width: var(--ag-icon-control-sm, 15px); height: var(--ag-icon-control-sm, 15px); }
+:where(.ag-icon-standard) { width: var(--ag-icon-control, 19px); height: var(--ag-icon-control, 19px); }
+:where(.ag-icon-large) { width: var(--ag-icon-control-lg, 24px); height: var(--ag-icon-control-lg, 24px); }
+:where(.ag-icon-display) { width: var(--ag-g-31, 31px); height: var(--ag-g-31, 31px); }
+:where(.ag-icon-figure) { width: var(--ag-g-39, 39px); height: var(--ag-g-39, 39px); }
+:where(.ag-icon-hero) { width: var(--ag-g-50, 50px); height: var(--ag-g-50, 50px); }
+</style>

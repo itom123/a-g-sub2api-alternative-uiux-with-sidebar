@@ -5,7 +5,7 @@ import { audit } from './audit'
 for (const theme of ['light', 'dark'] as const) {
   for (const width of [320, 390, 768, 1024, 1440]) {
     test(`${theme} shared controls at ${width}px`, async ({ page }, info) => {
-      test.skip(!!process.env.PORTAL_BASE_URL, 'The component fixture is available only on the local test server.')
+      test.skip(!!process.env.PORTAL_BASE_URL && process.env.PORTAL_UI_ACCEPTANCE !== '1', 'The component fixture is available only on the local test server.')
       await page.setViewportSize({ width, height: 900 })
       await prepare(page, theme, false)
       await page.goto('/e2e/controls.html', { waitUntil: 'networkidle' })
@@ -27,6 +27,28 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(ratePill).toBeVisible()
       expect(await ratePill.evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
       await audit(page, info, 'selected-group-option')
+      // Exercise an unselected focus row explicitly: a tap may leave this state
+      // under the pointer, while keyboard navigation must always make it clear.
+      await page.keyboard.press('ArrowDown')
+      const nextGroup = page.getByRole('option', { name: /Secondary group/ })
+      await expect(nextGroup).toHaveClass(/select-option-focused/)
+      await expect(nextGroup).toHaveAttribute('aria-selected', 'false')
+      const focusFrame = await nextGroup.evaluate(el => {
+        const row = el.getBoundingClientRect()
+        const panel = el.closest('.select-dropdown-portal')!
+        const outer = panel.getBoundingClientRect()
+        const rowStyle = getComputedStyle(el), panelStyle = getComputedStyle(panel)
+        const extent = parseFloat(rowStyle.outlineWidth) + parseFloat(rowStyle.outlineOffset)
+        return {
+          outline: rowStyle.outlineStyle,
+          leftGap: row.left - extent - outer.left - parseFloat(panelStyle.borderLeftWidth),
+          rightGap: outer.right - parseFloat(panelStyle.borderRightWidth) - row.right - extent,
+        }
+      })
+      await info.attach('focused-option-frame', { body: JSON.stringify(focusFrame), contentType: 'application/json' })
+      await audit(page, info, 'focused-group-option')
+      expect(focusFrame.outline).toBe('solid')
+      expect(Math.min(focusFrame.leftGap, focusFrame.rightGap), 'Focused row keeps at least 4px of paper inside the menu frame').toBeGreaterThanOrEqual(4)
       await page.getByRole('option', { name: /Secondary group/ }).click()
       await page.locator('.date-picker-trigger').click()
       await audit(page, info, 'date-picker')

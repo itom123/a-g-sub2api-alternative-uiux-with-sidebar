@@ -38,6 +38,17 @@
 :root body .analytics-state[data-state='warning'] svg:not(#ag) { color: var(--ag-warn) !important; }
 .analytics-filter { display: grid; gap: var(--ag-g-4); min-width: 120px; }
 .analytics-filter select { width: 100%; min-width: 0; }
+/* Standard-size controls share a baseline even when the labelled filters wrap. */
+.channel-overview-filters, .channel-overview-controls { align-items: flex-end; }
+.channel-overview-range { min-width: 0; }
+.channel-overview-auto { display: inline-flex; align-items: center; gap: var(--ag-g-7); min-height: var(--ag-control); }
+.channel-overview-freshness { display: flex; align-items: center; min-height: var(--ag-control); }
+.channel-overview .analytics-state svg { flex: none; width: var(--ag-icon-control); height: var(--ag-icon-control); }
+@media (max-width: 639px) {
+  .channel-overview-header-actions, .channel-overview-controls { width: 100%; }
+  .channel-overview-header-actions > .channel-overview-auto { flex: 1 1 auto; }
+  .channel-overview-header-actions > .btn, .channel-overview-controls > .analytics-filter, .channel-overview-controls > .btn { flex: 1 1 100%; width: 100%; min-width: 0; }
+}
 .analytics-rank { display: inline-flex; gap: var(--ag-g-9); align-items: baseline; }
 .analytics-rank small { flex: 0 0 auto; white-space: nowrap; opacity: .58; }
 .analytics-rank > span { min-width: 0; overflow-wrap: anywhere; }

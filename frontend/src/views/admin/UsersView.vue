@@ -126,7 +126,7 @@
           <!-- Right: Actions and Settings -->
           <div class="flex flex-wrap items-center justify-end gap-2">
             <!-- Mobile: Secondary buttons (icon only) -->
-            <div class="flex items-center gap-2 md:contents">
+            <div class="flex flex-wrap items-center gap-2 md:contents">
               <!-- Refresh Button -->
               <button
                 @click="loadUsers"

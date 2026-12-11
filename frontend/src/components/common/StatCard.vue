@@ -1,8 +1,5 @@
 <template>
   <div class="stat-card">
-    <div :class="['stat-icon', iconClass]">
-      <component v-if="icon" :is="icon" class="h-6 w-6" aria-hidden="true" />
-    </div>
     <div class="min-w-0 flex-1">
       <p class="stat-label truncate">{{ title }}</p>
       <div class="mt-1 flex items-baseline gap-2">
@@ -32,6 +29,7 @@ type IconVariant = 'primary' | 'success' | 'warning' | 'danger'
 interface Props {
   title: string
   value: number | string
+  /** Kept for upstream callers; metric labels no longer need an ornament. */
   icon?: Component
   iconVariant?: IconVariant
   change?: number
@@ -58,16 +56,6 @@ const formattedChange = computed(() => {
   if (props.change === undefined) return ''
   const absChange = Math.abs(props.change)
   return `${absChange}%`
-})
-
-const iconClass = computed(() => {
-  const classes: Record<IconVariant, string> = {
-    primary: 'stat-icon-primary',
-    success: 'stat-icon-success',
-    warning: 'stat-icon-warning',
-    danger: 'stat-icon-danger'
-  }
-  return classes[props.iconVariant]
 })
 
 const trendClass = computed(() => {

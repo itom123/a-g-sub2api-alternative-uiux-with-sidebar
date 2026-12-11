@@ -2,7 +2,7 @@
   <section class="card ag-engagement-panel ag-engagement-model" :aria-label="t('engagement.model.title')">
     <details>
       <summary class="ag-engagement-model-toggle">
-        <span class="ag-engagement-model-heading"><Icon name="chartBar" size="sm" /><strong>{{ t('engagement.model.title') }}</strong></span>
+        <span class="ag-engagement-model-heading"><strong>{{ t('engagement.model.title') }}</strong></span>
         <span class="ag-engagement-muted">{{ t('engagement.model.details') }}</span>
       </summary>
       <p class="ag-engagement-model-summary">{{ modelSummary }}</p>
@@ -40,7 +40,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import Icon from '@/components/icons/Icon.vue'
 import type { EngagementOverview } from '@/api/admin/engagement'
 import { percent } from './engagement'
 
