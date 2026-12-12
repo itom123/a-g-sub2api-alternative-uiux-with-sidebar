@@ -5,11 +5,13 @@ import (
 	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
 
-// DesktopModels avoids the static compatibility fallbacks of public model
-// listings. A name must have a concrete source in this group and a schedulable
-// account. Pinned upstream discovery is handled before this branch.
+// DesktopModels lists candidates only for schedulable accounts in the grant's
+// group. Pinned upstream discovery is handled before this branch. A listing
+// does not guarantee upstream availability for a later request.
 func (s *GatewayService) DesktopModels(ctx context.Context, group *Group) ([]string, error) {
 	if group == nil || group.ID <= 0 || !group.IsActive() {
 		return nil, ErrGroupNotAllowed
@@ -37,6 +39,75 @@ func (s *GatewayService) DesktopModels(ctx context.Context, group *Group) ([]str
 	return desktopChatModels(group, accounts, claims, routes), nil
 }
 
+// An empty mapping for a native subscription means the gateway accepts the
+// provider's models. Prefer its saved discovery snapshot. Without one, use
+// the same provider defaults as /v1/models, never a global fallback for an
+// arbitrary API-key endpoint. A configured mapping stays authoritative.
+func desktopNativeModels(a *Account) []string {
+	claudeAccount := a.IsAnthropicOAuthOrSetupToken()
+	gptAccount := a.IsOpenAIOAuthLike()
+	if !claudeAccount && !gptAccount {
+		return nil
+	}
+	// Only an explicitly unfiltered OpenAI passthrough ignores stale mappings.
+	// A wildcard can expand native IDs, but is never itself a selectable model.
+	var mapping map[string]string
+	if !a.IsOpenAIPassthroughEnabled() || a.IsOpenAIPassthroughModelFilterEnabled() {
+		raw := a.Credentials["model_mapping"]
+		mapping = stringMappingFromRaw(raw)
+		switch m := raw.(type) {
+		case nil, map[string]string:
+		case map[string]any:
+			if len(m) != len(mapping) {
+				return nil
+			}
+		default:
+			return nil
+		}
+		if len(mapping) > 0 {
+			wildcard := false
+			for key, target := range mapping {
+				if strings.HasSuffix(key, "*") && strings.TrimSpace(target) != "" {
+					wildcard = true
+					break
+				}
+			}
+			if !wildcard {
+				return nil
+			}
+		}
+	}
+	var names []string
+	if snapshot := a.GetUpstreamModelMetadataSnapshot(); snapshot != nil {
+		for id, entry := range snapshot.Models {
+			if entry.ID == "" || entry.ID == id {
+				names = append(names, id)
+			}
+		}
+	} else if claudeAccount {
+		names = claude.DefaultModelIDs()
+	} else {
+		names = openai.DefaultModelIDs()
+	}
+	out := names[:0]
+	for _, id := range names {
+		isClaude := claudeAccount && strings.HasPrefix(id, "claude-")
+		isGPT := gptAccount && strings.HasPrefix(id, "gpt-") && !strings.HasPrefix(id, "gpt-image-")
+		if !isClaude && !isGPT {
+			continue
+		}
+		if len(mapping) > 0 {
+			if target, ok := resolveRequestedModelInMapping(mapping, id); !ok || strings.TrimSpace(target) == "" {
+				continue
+			}
+		}
+		if a.IsModelSupported(id) {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 func desktopChatModels(group *Group, accounts, claims []Account, routes []CompositeModelRoute) []string {
 	composite := group.Platform == PlatformComposite
 	targets := make(map[string][]*Account)
@@ -62,7 +133,13 @@ func desktopChatModels(group *Group, accounts, claims []Account, routes []Compos
 		if !domain.UsesOpenAIGateway(a.Platform) && a.Platform != PlatformAnthropic {
 			continue
 		}
+		// Chat Completions is not a Claude Code client. Never offer a
+		// different group's fallback as part of this device's consent.
+		if group.ClaudeCodeOnly && a.Platform == PlatformAnthropic {
+			continue
+		}
 		targets[a.Platform] = append(targets[a.Platform], a)
+		names = append(names, desktopNativeModels(a)...)
 		if a.IsOpenAIPassthroughEnabled() && !a.IsOpenAIPassthroughModelFilterEnabled() {
 			continue
 		}
@@ -105,7 +182,13 @@ func desktopChatModels(group *Group, accounts, claims []Account, routes []Compos
 					model = upstream
 				}
 			} else {
-				platform = owners[name]
+				// Match the gateway's order. An ambiguous claim has a map
+				// entry with an empty target and must never fall through.
+				var claimed bool
+				platform, claimed = owners[name]
+				if !claimed {
+					platform, _ = DetectModelPlatform(name)
+				}
 			}
 		}
 		if canServe(platform, model) {

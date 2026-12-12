@@ -21,6 +21,7 @@ const valid = {
 const render = () => mount(DesktopAuthorizeView, { global: { stubs: { AgGlitchMark: true, Select: true } } })
 beforeEach(() => {
   vi.resetAllMocks()
+  post.mockResolvedValue({ data: { status: 'available' } })
   Object.assign(query, valid)
   account.user = { id: 45, email: 'person@example.test' }
 })
@@ -62,7 +63,8 @@ describe('desktop consent', () => {
   it('binds approval to the displayed account and stops if the JWT belongs to another account', async () => {
     account.user = { id: 45, username: 'displayed-account' }
     getAvailable.mockResolvedValue([{ id: 19, platform: 'openai', status: 'active', name: 'Test' }])
-    post.mockRejectedValue({ status: 409, reason: 'DESKTOP_ACCOUNT_CHANGED' })
+    post.mockResolvedValueOnce({ data: { status: 'available' } })
+      .mockRejectedValueOnce({ status: 409, reason: 'DESKTOP_ACCOUNT_CHANGED' })
     const wrapper = render()
     await flushPromises()
     expect(wrapper.text()).toContain('displayed-account')
@@ -73,6 +75,83 @@ describe('desktop consent', () => {
     expect(wrapper.get('[data-testid=allow-device]').attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
+  it('keeps an empty group unapproved and checks another selection without a new sign-in', async () => {
+    getAvailable.mockResolvedValue([
+      { id: 19, platform: 'anthropic', status: 'active', name: 'First' },
+      { id: 20, platform: 'openai', status: 'active', name: 'Second' }
+    ])
+    post.mockResolvedValueOnce({ data: { status: 'empty' } })
+    const wrapper = render()
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/desktop/catalog',
+      { expected_user_id: 45, group_id: 19 }, { signal: expect.any(AbortSignal) })
+    expect(wrapper.text()).toContain('desktop.noModels')
+    const allow = wrapper.get('[data-testid=allow-device]')
+    expect(allow.attributes('disabled')).toBeDefined()
+    await allow.trigger('click')
+    expect(post).toHaveBeenCalledTimes(1)
+    wrapper.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 20)
+    await flushPromises()
+    expect(wrapper.text()).toContain('desktop.available')
+    expect(allow.attributes('disabled')).toBeUndefined()
+    expect(post).toHaveBeenLastCalledWith('/desktop/catalog',
+      { expected_user_id: 45, group_id: 20 }, { signal: expect.any(AbortSignal) })
+    expect(post).toHaveBeenCalledTimes(2)
+    wrapper.unmount()
+  })
+
+  it('ignores a stale result after switching to a group without models', async () => {
+    getAvailable.mockResolvedValue([
+      { id: 1, platform: 'openai', status: 'active', name: 'First' },
+      { id: 2, platform: 'composite', status: 'active', name: 'Second' }
+    ])
+    let resolveFirst!: (result: unknown) => void
+    post.mockImplementationOnce(() => new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce({ data: { status: 'empty' } })
+    const wrapper = render()
+    await flushPromises()
+    const first = post.mock.calls[0][2].signal
+    expect(wrapper.text()).toContain('desktop.checking')
+    expect(wrapper.get('[data-testid=allow-device]').attributes('disabled')).toBeDefined()
+    wrapper.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 2)
+    await flushPromises()
+    expect(first.aborted).toBe(true)
+    resolveFirst({ data: { status: 'available' } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('desktop.noModels')
+    expect(wrapper.get('[data-testid=allow-device]').attributes('disabled')).toBeDefined()
+    wrapper.unmount()
+  })
+
+  it('keeps an invalid or failed check closed, offers a retry and defers pinned discovery', async () => {
+    getAvailable.mockResolvedValue([{ id: 19, platform: 'openai', status: 'active', name: 'Pinned' }])
+    post.mockRejectedValueOnce({ status: 503 }).mockResolvedValueOnce({ data: { status: 'unknown' } })
+      .mockResolvedValueOnce({ data: { status: 'after_grant' } })
+    const wrapper = render()
+    await flushPromises()
+    for (let i = 0; i < 2; i++) {
+      expect(wrapper.text()).toContain('desktop.checkFailed')
+      expect(wrapper.get('[data-testid=allow-device]').attributes('disabled')).toBeDefined()
+      await wrapper.get('#desktop-catalog button').trigger('click')
+      await flushPromises()
+    }
+    expect(wrapper.text()).toContain('desktop.afterGrant')
+    expect(wrapper.get('[data-testid=allow-device]').attributes('disabled')).toBeUndefined()
+    expect(post.mock.calls.every(call => call[0] === '/desktop/catalog')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('stops when the account changes during the group check', async () => {
+    getAvailable.mockResolvedValue([{ id: 19, platform: 'openai', status: 'active', name: 'Test' }])
+    post.mockRejectedValueOnce({ status: 409, reason: 'DESKTOP_ACCOUNT_CHANGED' })
+    const wrapper = render()
+    await flushPromises()
+    expect(wrapper.text()).toContain('desktop.accountChanged')
+    expect(wrapper.get('[data-testid=allow-device]').attributes('disabled')).toBeDefined()
+    expect(post).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
   it('returns only state and an opaque code to the same loopback port', async () => {
     post.mockResolvedValue({ data: { code: 'c'.repeat(43), redirect_uri: 'https://elsewhere.test' } })
     const q = desktopRequest(valid)!

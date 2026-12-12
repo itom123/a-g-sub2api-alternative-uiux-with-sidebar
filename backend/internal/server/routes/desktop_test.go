@@ -32,13 +32,14 @@ func TestDesktopRegisteredCapabilitiesAndGateway(t *testing.T) {
 		c.AbortWithStatus(http.StatusPaymentRequired)
 	}
 	gateway := RegisterDesktopRoutes(r.Group("/api/v1"), db, &service.APIKeyService{}, jwt, audit,
-		nil, panel.NewPanelRateLimiter(db, nil), legacy)
+		nil, panel.NewPanelRateLimiter(db, nil), legacy, nil)
 	r.GET("/v1/models", gin.HandlerFunc(gateway), func(c *gin.Context) { t.Fatal("request bypassed key middleware") })
 	for _, tc := range []struct {
 		method, path, header, value string
 		status                      int
 	}{
 		{"GET", "/api/v1/desktop/capabilities", "", "", 200},
+		{"POST", "/api/v1/desktop/catalog", "Authorization", "Bearer ordinary", 401},
 		{"POST", "/api/v1/desktop/authorize", "Authorization", "Bearer ordinary", 401},
 		{"POST", "/api/v1/desktop/token", "", "", 400},
 		{"POST", "/api/v1/desktop/revoke", "", "", 204},
@@ -61,6 +62,6 @@ func TestDesktopRegisteredCapabilitiesAndGateway(t *testing.T) {
 			require.JSONEq(t, `{"version":1,"pkce":"S256"}`, w.Body.String())
 		}
 	}
-	require.Equal(t, 1, jwtCalls)
+	require.Equal(t, 2, jwtCalls)
 	require.Equal(t, 2, gatewayCalls)
 }

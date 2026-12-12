@@ -64,16 +64,17 @@ type grant struct {
 	Revoked                   bool
 }
 type session struct {
-	AccessToken  string `json:"access_token"`
-	RefreshToken string `json:"refresh_token"`
-	ExpiresIn    int64  `json:"expires_in"`
-	GrantExpires int64  `json:"grant_expires"`
-	UserID       int64  `json:"user_id"`
-	Label        string `json:"label"`
-	GroupID      int64  `json:"group_id"`
-	GroupName    string `json:"group_name"`
-	KeyID        int64  `json:"key_id"`
-	Protocol     string `json:"protocol"`
+	AccessToken   string `json:"access_token"`
+	RefreshToken  string `json:"refresh_token"`
+	ExpiresIn     int64  `json:"expires_in"`
+	GrantExpires  int64  `json:"grant_expires"`
+	UserID        int64  `json:"user_id"`
+	Label         string `json:"label"`
+	GroupID       int64  `json:"group_id"`
+	GroupName     string `json:"group_name"`
+	GroupPlatform string `json:"group_platform"`
+	KeyID         int64  `json:"key_id"`
+	Protocol      string `json:"protocol"`
 }
 
 func nonce() string {
@@ -104,25 +105,25 @@ func validLoopback(s string) bool {
 func codeKey(code, challenge, uri string) string {
 	return namespace + "code:" + digest(code+"|"+challenge+"|"+uri)
 }
-func (b *Broker) subject(ctx context.Context, uid, gid int64) (consent, string, string, error) {
+func (b *Broker) subject(ctx context.Context, uid, gid int64) (consent, string, *service.Group, error) {
 	version, label, g, err := b.keys.DesktopIdentity(ctx, uid, gid)
 	if errors.Is(err, service.ErrUserNotFound) {
-		return consent{}, "", "", errInvalid
+		return consent{}, "", nil, errInvalid
 	}
 	if errors.Is(err, service.ErrGroupNotAllowed) {
-		return consent{}, "", "", errAccess
+		return consent{}, "", nil, errAccess
 	}
 	if err != nil {
-		return consent{}, "", "", err
+		return consent{}, "", nil, err
 	}
 	if g == nil || g.ID != gid || !g.IsActive() || g.IsManagedOpenClaw() ||
 		(!domain.UsesOpenAIGateway(g.Platform) && g.Platform != service.PlatformAnthropic && g.Platform != service.PlatformComposite) {
-		return consent{}, "", "", errAccess
+		return consent{}, "", nil, errAccess
 	}
 	if strings.TrimSpace(label) == "" {
 		label = fmt.Sprintf("AG #%d", uid)
 	}
-	return consent{uid, version, gid, g.Platform}, label, g.Name, nil
+	return consent{uid, version, gid, g.Platform}, label, g, nil
 }
 
 func (b *Broker) authorize(ctx context.Context, uid, gid int64, challenge, uri string) (string, error) {
@@ -148,7 +149,11 @@ func (g *grant) rotate(id, label, group string) session {
 	g.Previous, g.Access, g.Refresh = g.Refresh, digest(access), digest(refresh)
 	now := time.Now().Unix()
 	g.AccessEnd = min(g.Expires, now+int64(accessLife/time.Second))
-	return session{access, refresh, g.AccessEnd - now, g.Expires, g.UserID, label, g.GroupID, group, g.KeyID, "openai-completions"}
+	return session{
+		AccessToken: access, RefreshToken: refresh, ExpiresIn: g.AccessEnd - now, GrantExpires: g.Expires,
+		UserID: g.UserID, Label: label, GroupID: g.GroupID, GroupName: group, GroupPlatform: g.Platform,
+		KeyID: g.KeyID, Protocol: "openai-completions",
+	}
 }
 func keyName(id string) string { return namespace + "grant:" + digest(id) }
 func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*session, error) {
@@ -185,7 +190,7 @@ func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*ses
 	if key.ExpiresAt != nil {
 		g.Expires = min(g.Expires, key.ExpiresAt.Unix())
 	}
-	pair := g.rotate(id, label, group)
+	pair := g.rotate(id, label, group.Name)
 	payload, err := json.Marshal(g)
 	if err == nil {
 		err = b.db.Set(ctx, keyName(id), payload, time.Until(time.Unix(g.Expires, 0))).Err()
@@ -244,7 +249,7 @@ func (b *Broker) current(ctx context.Context, g grant) (*service.APIKey, string,
 	if c != g.consent {
 		return nil, "", "", errInvalid
 	}
-	return k, label, group, nil
+	return k, label, group.Name, nil
 }
 func (b *Broker) resolve(ctx context.Context, token string) (string, error) {
 	id, err := tokenID(token, accessPrefix)

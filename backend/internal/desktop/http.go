@@ -45,6 +45,26 @@ func decode(c *gin.Context, v any) bool {
 	return true
 }
 
+type groupSelection struct {
+	ExpectedUserID int64 `json:"expected_user_id"`
+	GroupID        int64 `json:"group_id"`
+}
+
+// Another tab may have replaced the session while consent was open.
+func (req groupSelection) matchesDisplayedAccount(c *gin.Context, subject middleware.AuthSubject) bool {
+	if req.ExpectedUserID <= 0 || req.GroupID <= 0 {
+		fail(c, errRequest)
+		return false
+	}
+	if req.ExpectedUserID != subject.UserID {
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
+			"code": http.StatusConflict, "reason": "DESKTOP_ACCOUNT_CHANGED", "message": "DESKTOP_ACCOUNT_CHANGED",
+		})
+		return false
+	}
+	return true
+}
+
 func (b *Broker) Authorize(c *gin.Context) {
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok {
@@ -52,25 +72,19 @@ func (b *Broker) Authorize(c *gin.Context) {
 		return
 	}
 	var req struct {
-		ExpectedUserID int64  `json:"expected_user_id"`
-		GroupID        int64  `json:"group_id"`
-		Challenge      string `json:"code_challenge"`
-		Method         string `json:"code_challenge_method"`
-		Redirect       string `json:"redirect_uri"`
+		groupSelection
+		Challenge string `json:"code_challenge"`
+		Method    string `json:"code_challenge_method"`
+		Redirect  string `json:"redirect_uri"`
 	}
 	if !decode(c, &req) {
 		return
 	}
-	if req.Method != "S256" || req.ExpectedUserID <= 0 {
+	if req.Method != "S256" {
 		fail(c, errRequest)
 		return
 	}
-	// The browser can change accounts in another tab while consent is open.
-	// The displayed account must agree with the JWT, which remains authoritative.
-	if req.ExpectedUserID != subject.UserID {
-		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
-			"code": http.StatusConflict, "reason": "DESKTOP_ACCOUNT_CHANGED", "message": "DESKTOP_ACCOUNT_CHANGED",
-		})
+	if !req.matchesDisplayedAccount(c, subject) {
 		return
 	}
 	middleware.SetAuditAction(c, "user.desktop.authorize")

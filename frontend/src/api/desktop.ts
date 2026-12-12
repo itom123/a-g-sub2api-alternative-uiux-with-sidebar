@@ -13,6 +13,16 @@ export function desktopRequest(query: Record<string, unknown>) {
   return { redirect_uri, state, code_challenge, code_challenge_method: 'S256' }
 }
 
+export type DesktopCatalog = 'available' | 'empty' | 'after_grant'
+
+export async function desktopCatalog(userId: number, groupId: number, signal: AbortSignal): Promise<DesktopCatalog> {
+  const { data } = await apiClient.post<{ status: DesktopCatalog }>('/desktop/catalog', {
+    expected_user_id: userId, group_id: groupId
+  }, { signal })
+  if (!['available', 'empty', 'after_grant'].includes(data?.status)) throw Error('Invalid desktop catalog')
+  return data.status
+}
+
 export async function desktopCallback(
   request: NonNullable<ReturnType<typeof desktopRequest>>,
   consent?: { userId: number; groupId: number }
