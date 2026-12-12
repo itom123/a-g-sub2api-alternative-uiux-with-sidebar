@@ -61,3 +61,42 @@ def error_events(path, offset, hop, observed):
                 record["configured_deadline_candidate"] = "read_idle_timeout=60s; no total read_timeout"
             events.append(record)
     return events
+
+
+def handover_events(path, offset, hop, signal_unix_s):
+    """Keep fixed health/error classes and timing, never raw debug messages."""
+    if not path.exists():
+        return []
+    events = []
+    with path.open("rb") as stream:
+        stream.seek(offset)
+        for line in stream:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            logger, message = str(event.get("logger", "")), str(event.get("msg", ""))
+            classification = None
+            if "health_checker.active" in logger:
+                classification = {"HTTP request failed": "active-health-request-failed", "host is up": "active-host-up",
+                                  "unexpected status code": "active-health-status-failed"}.get(message)
+            elif "health_checker.passive" in logger:
+                classification = "passive-health-event"
+            elif logger.startswith("http.log.error"):
+                classification = "handler-" + error_class(message)[0]
+            elif logger.startswith("http.handlers.reverse_proxy"):
+                status = event.get("status", 0)
+                if isinstance(status, int) and status >= 500:
+                    classification = "upstream-5xx"
+                elif event.get("error"):
+                    classification = "upstream-" + error_class(str(event["error"]))[0]
+            if classification is None:
+                continue
+            timestamp = event.get("ts")
+            match = re.search(r":(18080|18081|18082|8080|8081)$", str(event.get("host", event.get("upstream", ""))))
+            status = event.get("status", event.get("status_code"))
+            events.append({"hop": hop, "event_class": classification,
+                           "since_signal_s": round(timestamp-signal_unix_s, 6) if isinstance(timestamp, (float, int)) else None,
+                           "fixture_port": int(match[1]) if match else None,
+                           "status": status if isinstance(status, int) else None})
+    return events

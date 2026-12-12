@@ -6,9 +6,11 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+from handover_fixture import SOURCE as HANDOVER_SOURCE, instrument_token_refresh
 
 ROUTE = b"/_fixture/"
 ANCHOR = "\tgo func() {\n\t\tif err := app.Server.ListenAndServe();"
+SERVE_ANCHOR = "\tgo func() {\n\t\tif err := app.Server.Serve(listener);"
 
 # Only the second, CI-only binary contains this handler. The application's
 # ListenAndServe, SIGTERM, 5 s Shutdown and deferred Cleanup remain unchanged.
@@ -47,15 +49,20 @@ func installRestartFixture(server *http.Server) {
 
 
 def instrument(source):
-    if source.count(ANCHOR) != 1 or '"encoding/json"' in source or '"sync"' in source:
+    anchors = [anchor for anchor in (ANCHOR, SERVE_ANCHOR) if source.count(anchor) == 1]
+    if len(anchors) != 1 or '"encoding/json"' in source or '"sync"' in source:
         raise ValueError("restart_fixture_source_anchor_drift")
+    anchor = anchors[0]
     return source.replace('import (\n', 'import (\n\t"encoding/json"\n\t"sync"\n', 1).replace(
-        ANCHOR, "\tinstallRestartFixture(app.Server)\n" + ANCHOR, 1) + HANDLER
+        anchor, "\tinstallRestartFixture(app.Server)\n" + anchor, 1) + HANDLER
 
 
 def binary_controls(normal, fixture):
-    controls = {"unmodified_binary_has_no_fixture_route": ROUTE not in Path(normal).read_bytes(),
-                "instrumented_binary_has_fixture_route": ROUTE in Path(fixture).read_bytes()}
+    normal_bytes, fixture_bytes = Path(normal).read_bytes(), Path(fixture).read_bytes()
+    controls = {"unmodified_binary_has_no_fixture_route": ROUTE not in normal_bytes,
+                "instrumented_binary_has_fixture_route": ROUTE in fixture_bytes,
+                "unmodified_binary_has_no_handover_fixture": b"AG_HANDOVER_FIXTURE_CASE" not in normal_bytes,
+                "instrumented_binary_has_handover_fixture": b"AG_HANDOVER_FIXTURE_CASE" in fixture_bytes}
     if not all(controls.values()):
         raise ValueError("restart_fixture_binary_controls_failed")
     return controls
@@ -92,6 +99,11 @@ def main():
     patched = instrument(original.decode()).encode()
     shutil.copytree(source, target, ignore=shutil.ignore_patterns(".git", "node_modules"))
     (target / "cmd/server/main.go").write_bytes(patched)
+    token_path = "internal/service/token_refresh_service.go"
+    original_token = (source / token_path).read_bytes()
+    patched_token = instrument_token_refresh(original_token.decode()).encode()
+    (target / token_path).write_bytes(patched_token)
+    (target / "internal/service/handover_fixture_ci.go").write_text(HANDOVER_SOURCE)
     env = dict(os.environ, CGO_ENABLED="0")
     subprocess.run(["go", "build", "-trimpath", "-ldflags=-s -w -X main.Commit=" + args.source_sha,
                     "-o", str(output), "./cmd/server"], cwd=target, env=env, check=True)
@@ -103,9 +115,12 @@ def main():
               "original_backend_tree_sha256": original_tree_hash,
               "instrumented_main_sha256": hashlib.sha256(patched).hexdigest(),
               "fixture_handler_sha256": hashlib.sha256(HANDLER.encode()).hexdigest(),
+              "original_token_refresh_sha256": hashlib.sha256(original_token).hexdigest(),
+              "instrumented_token_refresh_sha256": hashlib.sha256(patched_token).hexdigest(),
+              "handover_fixture_sha256": hashlib.sha256(HANDOVER_SOURCE.encode()).hexdigest(),
               "instrumented_binary_sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
               "controls": controls, "source_sha": args.source_sha,
-              "scope": "runner-temp backend copy; HR2 only; never packaged"}
+              "scope": "runner-temp backend copy; HR2/HR3 only; never packaged"}
     receipt.write_text(json.dumps(report))
 
 

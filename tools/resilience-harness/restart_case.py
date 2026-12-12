@@ -5,6 +5,7 @@ import http.client
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import signal
 import subprocess
@@ -14,6 +15,38 @@ import time
 from client import body_class, raw_request, validate_target
 
 VARIANTS = {"current": 9201, "default-retry-control": 9202, "f1": 9203}
+LISTENER_CLOSE_OBSERVATION_SECONDS = 12  # Existing early-stop bound 10 s + 2 s margin.
+
+
+def observe_listener_close(listening, exited, *, timeout=LISTENER_CLOSE_OBSERVATION_SECONDS,
+                           now=time.monotonic, sleep=time.sleep):
+    deadline = now() + timeout
+    while now() < deadline:
+        if exited():
+            return None
+        present = listening()
+        observed = now()
+        # An exit during the socket sample is not proof of a pre-exit close.
+        if exited():
+            return None
+        if not present:
+            return observed
+        sleep(min(.05, max(0, deadline - now())))
+    return None
+
+
+def early_stop_seconds(log):
+    unit_pattern = r"(ns|us|\u00b5s|\u03bcs|ms|s|m|h)"
+    duration_pattern = r"(?:[0-9]+(?:\.[0-9]+)?(?:ns|us|\u00b5s|\u03bcs|ms|s|m|h))+"
+    match = re.search(r"Background early-stop phase completed after (" + duration_pattern + r")(?![A-Za-z0-9.])", log)
+    if not match:
+        return None
+    duration = match[1]
+    if not re.fullmatch(r"(?:[0-9]+(?:\.[0-9]+)?" + unit_pattern + r")+", duration):
+        return None
+    units = {"h": 3600, "m": 60, "s": 1, "ms": .001,
+             "us": .000001, "\u00b5s": .000001, "\u03bcs": .000001, "ns": .000000001}
+    return sum(float(value) * units[unit] for value, unit in re.findall(r"([0-9.]+)" + unit_pattern, duration))
 
 
 class RestartStageError(Exception):
@@ -250,18 +283,18 @@ def run_variant(harness, variant):
     swap_marker = time.monotonic()
     time.sleep(2)
     old = harness.app_process
+    lifecycle_log = directory / "app-lifecycle.log"
+    lifecycle_offset = lifecycle_log.stat().st_size
     signal_mono, signal_unix = time.monotonic(), time.time()
     os.kill(old.pid, signal.SIGTERM)
-    listener_closed = None
-    for _ in range(30):
-        if not harness.run("origin", ["ss", "-H", "-ltn", "sport", "=", "8080"]).strip():
-            listener_closed = time.monotonic()
-            break
-        time.sleep(0.05)
+    listener_closed = observe_listener_close(
+        lambda: bool(harness.run("origin", ["ss", "-H", "-ltn", "sport", "=", "8080"]).strip()),
+        lambda: old.poll() is not None)
     old.wait(timeout=30)
     exit_mono = time.monotonic()
+    early_stop = early_stop_seconds(lifecycle_log.read_bytes()[lifecycle_offset:].decode("utf-8", errors="replace"))
     started_mono = time.monotonic()
-    harness.start_app(binary=harness.args.restart_app)
+    harness.start_app(binary=harness.args.restart_app, log_path=lifecycle_log)
     ready_mono = time.monotonic()
     time.sleep(4)
     stop.write_text("stop")
@@ -318,6 +351,10 @@ def run_variant(harness, variant):
             "known_defect": "long SSE cut by app shutdown; no replay; default control also reexecutes admitted GET" if variant == "default-retry-control" else "long SSE and admitted requests cut by app shutdown; no replay",
             "observed": {"status": 200 if all(checks.values()) else 0, "http_version": "1.1",
                          "signal_unix_s": signal_unix, "signal_monotonic_s": signal_mono,
+                         "signal_second_of_minute": round(signal_unix % 60, 6),
+                         "early_stop_s": early_stop,
+                         "early_stop_unavailable_reason": None if early_stop is not None else "source emitted no parseable measured early-stop log",
+                         "listener_close_observation_timeout_s": LISTENER_CLOSE_OBSERVATION_SECONDS,
                          "old_exit_since_sigterm_s": round(exit_mono - signal_mono, 6),
                          "listener_closed_observed_since_sigterm_s": round(listener_closed - signal_mono, 6) if listener_closed is not None else None,
                          "new_start_since_sigterm_s": round(started_mono - signal_mono, 6),
@@ -341,6 +378,6 @@ def run(harness):
             process.wait(timeout=8)
     harness.app_process.terminate()
     harness.app_process.wait(timeout=30)
-    harness.start_app(binary=harness.args.restart_app)
+    harness.start_app(binary=harness.args.restart_app, log_path=harness.restart_directory / "app-lifecycle.log")
     for variant in VARIANTS:
         yield run_variant(harness, variant)
