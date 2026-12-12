@@ -678,6 +678,10 @@ four figures' "empty space to actual content ratio is again not 0.618", as raise
   as fit, balanced, a shorter last row spanning the width (`data-ag-seg-cols`, `--ag-seg-cols`, `--ag-seg-span`).
   A control sized by its own labels is left alone. At 360px the seven date ranges are 3 + 3 + 1 and the runway basis
   2 + 2.
+  Initial and later webfont completion rerun the same fitting pass even when the
+  control's width and DOM stay unchanged. Observer cleanup removes the font listener
+  and cancels pending work. Guards: `iconOnlyButtons.spec.ts` lifecycle cases and
+  `e2e/segmented-fonts.spec.ts` with actual delayed WOFF2 responses.
 - The balance card on phones uses 19px vertical padding and gaps and the phone side padding; the runway head stands
   15px above the figure and the section 19px under the rule.
 - The four live figures are ruled rows at every width (label and note left, figure right; an empty note takes no

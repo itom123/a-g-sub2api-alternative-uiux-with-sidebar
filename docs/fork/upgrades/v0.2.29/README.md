@@ -9,6 +9,7 @@ Status: candidate integration in progress. This inventory is evidence of scope a
 - Inventories preserve rename source/destination and deletion status; they come from full local Git comparisons, not the 300-file GitHub comparison API limit.
 - Source authority: current complete CUSTOMIZATIONS.md, UPSTREAM_SYNC.md, fork guard and deployment README; latest merged main changes through #110.
 - Newly inventoried #110 AG Desktop browser-approved scoped access is protected in C15, new CUSTOMIZATIONS.md section 37 and added static/existing behavioral guard coverage. Actual guard execution remains pending.
+- Newly protected integration boundaries: the Composite per-attempt quota predicate retains AG shared-subscription admission (C01/C13), and the existing segmented-control observer refits after actual webfont completion without leaking work after cleanup (C20/C23). Old-code negative controls and explicit regression tests cover both. WorkBuddy browser fixtures recognize upstream's `format=codex` manifest selector while preserving all capability assertions.
 - Current original/other worktrees were inspected read-only; their private preservation snapshot is outside this public repository. They are neither reset nor included automatically.
 
 ## Complete file inventories

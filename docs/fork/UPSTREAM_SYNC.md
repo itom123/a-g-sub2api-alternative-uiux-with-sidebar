@@ -85,3 +85,28 @@ retry for an OpenAI connection reset before output, opt-in hidden Codex modes an
 account exemptions from moderation. The latter defaults remain off/empty.
 Gemini 4 Argon/Carbon reference and fallback prices move from introductory to
 standard rates; explicit configured channel pricing retains precedence.
+
+## v0.2.29 integration
+
+Stable `v0.2.29` resolves to `b0d97176144fddc6e860a011bb43e10397650165`.
+The customization inventory and preservation matrix are in
+`docs/fork/upgrades/v0.2.29/`. Retain the current scoped Desktop authentication,
+subscription sharing, pricing access, CNY, mobile controls and all other registry
+entries when combining the new Composite and provider paths.
+
+The Composite pool per-attempt platform quota check must use the same
+`SubscriptionBillingGroup` predicate as admission. A standard or Composite group
+using an eligible shared subscription must not become wallet-billed after account
+selection; actual wallet requests still retain user/platform limits.
+
+Only `243_ollama_cloud_channel_monitor_provider.sql` is new. It adds
+`ollama_cloud` to two validated channel-monitor provider CHECKs without DML or
+recreating the platform constraints dropped by242. All333 prior SQL files stay
+unchanged. Require an exact-list fresh restored-copy rehearsal, both old/new
+business canaries and separately reviewed compatible production apply before the
+normal zero-pending-migration activation canary. Never bypass that gate.
+
+Ent and Wire were regenerated from the combined source with no additional
+generated differences. Delayed real webfonts exposed an existing segmented-label
+refit gap; keep the font-ready/loadingdone lifecycle regression alongside the
+existing layout assertions. Execution and live acceptance remain separate gates.

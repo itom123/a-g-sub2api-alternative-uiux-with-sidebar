@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ICON_ONLY_ATTRIBUTE, isIconOnlyButton, markIconOnlyButtons, observeIconOnlyButtons } from '../iconOnlyButtons'
+import * as segmentedFit from '../segmentedFit'
 
 const SVG = '<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
 
@@ -16,6 +17,65 @@ afterEach(() => {
 })
 
 describe('icon-only button marks', () => {
+  it('coalesces initial font readiness and later font completions through the existing layout pass', async () => {
+    let ready!: () => void
+    const fonts = new EventTarget()
+    Object.defineProperty(fonts, 'ready', { value: new Promise<void>(resolve => { ready = resolve }) })
+    const previous = Object.getOwnPropertyDescriptor(document, 'fonts')
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frames.push(callback); return frames.length })
+    const fit = vi.spyOn(segmentedFit, 'fitSegmentedControls')
+    const stop = observeIconOnlyButtons(mount(''))
+    try {
+      expect(fit).toHaveBeenCalledTimes(1)
+      ready(); await Promise.resolve()
+      fonts.dispatchEvent(new Event('loadingdone'))
+      expect(frames).toHaveLength(1)
+      frames.shift()!(0)
+      expect(fit).toHaveBeenCalledTimes(2)
+      fonts.dispatchEvent(new Event('loadingdone'))
+      expect(frames).toHaveLength(1)
+      frames.shift()!(0)
+      expect(fit).toHaveBeenCalledTimes(3)
+      stop()
+      fonts.dispatchEvent(new Event('loadingdone'))
+      expect(frames).toHaveLength(0)
+    } finally {
+      stop(); fit.mockRestore()
+      if (previous) Object.defineProperty(document, 'fonts', previous)
+      else Reflect.deleteProperty(document, 'fonts')
+    }
+  })
+
+  it('ignores pending font readiness after cleanup and cancels a queued font pass', async () => {
+    let ready!: () => void
+    const fonts = new EventTarget()
+    Object.defineProperty(fonts, 'ready', { value: new Promise<void>(resolve => { ready = resolve }) })
+    const previous = Object.getOwnPropertyDescriptor(document, 'fonts')
+    Object.defineProperty(document, 'fonts', { configurable: true, value: fonts })
+    const queue = vi.fn(() => 17)
+    const cancel = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', queue)
+    vi.stubGlobal('cancelAnimationFrame', cancel)
+    const fit = vi.spyOn(segmentedFit, 'fitSegmentedControls')
+    const stop = observeIconOnlyButtons(mount(''))
+    try {
+      fonts.dispatchEvent(new Event('loadingdone'))
+      expect(queue).toHaveBeenCalledTimes(1)
+      stop()
+      expect(cancel).toHaveBeenCalledWith(17)
+      ready(); await Promise.resolve()
+      fonts.dispatchEvent(new Event('loadingdone'))
+      expect(queue).toHaveBeenCalledTimes(1)
+      expect(fit).toHaveBeenCalledTimes(1)
+    } finally {
+      stop(); fit.mockRestore()
+      if (previous) Object.defineProperty(document, 'fonts', previous)
+      else Reflect.deleteProperty(document, 'fonts')
+    }
+  })
+
   it('marks a .btn that holds only an icon', () => {
     const root = mount(`<button class="btn btn-secondary" title="Refresh">${SVG}</button>`)
     markIconOnlyButtons(root)
