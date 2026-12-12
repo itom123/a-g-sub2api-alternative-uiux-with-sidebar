@@ -90,6 +90,30 @@ class Oracle:
         self.control = {}
         self.by_protocol = {}
         self.by_tag = {}
+        self.lifecycle = {}
+
+    def lifecycle_event(self, event):
+        # An inert CI-only job attached to the real token-refresh lifecycle.
+        if (event.get("case") not in ("grace600", "grace5", "adoption") or
+                event.get("role") not in ("old", "new") or
+                event.get("event") not in ("start", "tick", "stop")):
+            return False
+        with self.lock:
+            row = self.lifecycle.setdefault(event["case"], {"active": [], "max_active": 0, "events": []})
+            role, kind = event["role"], event["event"]
+            if kind == "start":
+                if role in row["active"]:
+                    return False
+                row["active"].append(role)
+            if kind == "stop" and role in row["active"]:
+                row["active"].remove(role)
+            row["max_active"] = max(row["max_active"], len(row["active"]))
+            # Bounded metadata only, no request values or payloads.
+            if kind != "tick":
+                row["events"].append({"role": role, "event": kind, "monotonic_s": time.monotonic()})
+            else:
+                row[role + "_ticks"] = row.get(role + "_ticks", 0) + 1
+        return True
 
     def add(self, key, protocol=None, tag=None):
         with self.lock:
@@ -103,7 +127,8 @@ class Oracle:
     def snapshot(self):
         with self.lock:
             return {**self.counts, "by_protocol": {key: dict(value) for key, value in self.by_protocol.items()},
-                    "by_tag": {key: dict(value) for key, value in self.by_tag.items()}}
+                    "by_tag": {key: dict(value) for key, value in self.by_tag.items()},
+                    "lifecycle": json.loads(json.dumps(self.lifecycle))}
 
 
 def provider(address=("127.0.0.1", 9090)):
@@ -135,7 +160,7 @@ def provider(address=("127.0.0.1", 9090)):
 
         def do_POST(self):
             path = urlsplit(self.path).path
-            if path != "/_control":
+            if path not in ("/_control", "/_lifecycle"):
                 oracle.add("provider_requests")
             length = int(self.headers.get("Content-Length", "0"))
             if length > 9 * 1024 * 1024:
@@ -153,6 +178,9 @@ def provider(address=("127.0.0.1", 9090)):
                 with oracle.lock:
                     oracle.control = {k: v for k, v in data.items() if k in ("delay_ms", "event_delay_ms", "status", "cut_after_events", "tag_controls")}
                 self.reply(200, {})
+                return
+            if path == "/_lifecycle":
+                self.reply(200 if oracle.lifecycle_event(data) else 400, {})
                 return
             protocol = next((p for p in ("messages", "responses", "chat") if path.endswith("/" + ("chat/completions" if p == "chat" else p))), None)
             if protocol is None:
@@ -193,6 +221,24 @@ def provider(address=("127.0.0.1", 9090)):
                     self.end_headers()
                     self.close_connection = True
                     for n, (event, value) in enumerate(events(protocol)):
+                        # HR3 holds an already-started stream for >=5 minutes.
+                        # Only explicitly tagged controls can select this duration.
+                        if n == 1 and tag and "stream_hold_ms" in control:
+                            remaining = min(330, max(0, control["stream_hold_ms"] / 1000))
+                            while remaining > 0:
+                                interval = min(10, remaining)
+                                delay(interval, heartbeat=True)
+                                # A real protocol event also traverses gateways
+                                # that intentionally discard SSE comments.
+                                if protocol == "messages":
+                                    heartbeat = 'event: ping\ndata: {"type":"ping"}\n\n'
+                                elif protocol == "responses":
+                                    heartbeat = 'event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":""}\n\n'
+                                else:
+                                    heartbeat = 'data: {"choices":[{"index":0,"delta":{},"finish_reason":null}]}\n\n'
+                                self.wfile.write(heartbeat.encode())
+                                self.wfile.flush()
+                                remaining -= interval
                         if n == control.get("cut_after_events"):
                             oracle.add("cancelled", protocol, tag)
                             return

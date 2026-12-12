@@ -19,7 +19,7 @@ import urllib.request
 from pathlib import Path
 
 from fixtures import MODELS, provider
-from topology import CADDY_SHA256, CADDY_VERSION, configs, relay, relay_cancel_file, relay_pause_records
+from topology import CADDY_SHA256, CADDY_VERSION, configs, relay, relay_cancel_file, relay_pause_records, relay_idle_timeout
 from observations import error_events
 from restart_case import RestartStageError
 
@@ -86,6 +86,7 @@ def verdict(expected, observed, delta, *, http2=False, ciphertext=False):
 class Harness:
     def __init__(self, args):
         self.args = args
+        self.app_timezone = getattr(args, "app_timezone", "UTC")
         self.work = Path(tempfile.mkdtemp(prefix="ag-resilience-"))
         self.work.chmod(0o700)
         self.prefix = "ag-rh-" + str(os.getpid())
@@ -156,8 +157,8 @@ class Harness:
                 "-U", self.database if database else "postgres", "-d", self.database if database else "postgres"]
         return command(args, data=text.encode(), env=env).decode().strip()
 
-    def start_app(self, binary=None):
-        env = {"PATH": os.environ["PATH"], "HOME": str(self.work), "TZ": "UTC", "DATA_DIR": str(self.work / "app"),
+    def start_app(self, binary=None, *, extra_env=None, wait=True, log_path=None):
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.work), "TZ": self.app_timezone, "DATA_DIR": str(self.work / "app"),
                "AUTO_SETUP": "true", "ADMIN_EMAIL": self.admin_email, "ADMIN_PASSWORD": self.admin_password,
                "JWT_SECRET": self.jwt_secret, "DATABASE_HOST": "192.0.2.6", "DATABASE_PORT": str(self.args.postgres_port),
                "DATABASE_USER": self.database, "DATABASE_PASSWORD": self.db_password, "DATABASE_DBNAME": self.database,
@@ -167,8 +168,12 @@ class Harness:
         (self.work / "app").mkdir(exist_ok=True)
         if binary is not None:
             env["AG_RESTART_FIXTURE_LEDGER"] = str(self.work / "restart-get-ledger.jsonl")
-        process = self.spawn("origin", [binary or self.args.app], env=env, cwd=Path(self.args.source) / "backend")
+        env.update(extra_env or {})
+        with open(log_path, "ab") if log_path else open(os.devnull, "wb") as output:
+            process = self.spawn("origin", [binary or self.args.app], env=env, cwd=Path(self.args.source) / "backend", stdout=output, stderr=output)
         self.app_process = process
+        if not wait:
+            return process
         for _ in range(120):
             if process.poll() is not None:
                 raise StageError("app_exited_before_health")
@@ -215,7 +220,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         price_file = pricing / "model_pricing.json"
         price_file.write_text(json.dumps({model: {"input_cost_per_token": 0.00001, "output_cost_per_token": 0.00002,
                                                  "max_input_tokens": 2000000, "max_output_tokens": 4096} for model in MODELS.values()}))
-        config = {"run_mode": "standard", "database": {"host": "192.0.2.6", "port": self.args.postgres_port, "user": self.database,
+        config = {"run_mode": "standard", "timezone": self.app_timezone, "database": {"host": "192.0.2.6", "port": self.args.postgres_port, "user": self.database,
                                "password": self.db_password, "dbname": self.database, "sslmode": "disable"},
                   "redis": {"host": "192.0.2.6", "port": self.args.redis_port},
                   "jwt": {"secret": self.jwt_secret}, "server": {"host": "0.0.0.0", "port": 8080, "mode": "release",
@@ -236,6 +241,16 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
         key.chmod(0o600)
         self.ca = str(cert)
         for name, config in configs(self.args.region, cert, key, self.work).items():
+            if getattr(self.args, "profile", "baseline") == "handover" and name == "frontend":
+                for server in config["apps"]["http"]["servers"].values():
+                    for route in server["routes"]:
+                        for handler in route["handle"]:
+                            if handler.get("handler") == "reverse_proxy":
+                                handler["load_balancing"] = {
+                                    "try_duration": 20_000_000_000, "try_interval": 250_000_000,
+                                    "retry_match": [{"expression": "false"}]}
+            if getattr(self.args, "profile", "baseline") == "handover":
+                config["logging"]["logs"]["default"]["include"].append("http.handlers.reverse_proxy")
             path = self.private_json(name + ".json", config)
             # Normalize ephemeral cert paths before hashing; real hashes also retained.
             normalized = json.dumps(config, sort_keys=True).replace(str(self.work), "$FIXTURE_DIR")
@@ -244,7 +259,8 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             self.run(name, [self.args.caddy, "validate", "--config", path])
             self.normal_caddy_processes.append(self.spawn(name, [self.args.caddy, "run", "--config", path]))
         for port in (18080, 18081, 18082):
-            self.spawn("edge", [sys.executable, HERE / "harness.py", "worker", "relay", "--port", str(port), "--control", self.relay_control])
+            self.spawn("edge", [sys.executable, HERE / "harness.py", "worker", "relay", "--port", str(port), "--control", self.relay_control,
+                                "--idle-timeout", str(relay_idle_timeout(self.args.profile))])
         from reload_case import prepare
         self.reload_directory = prepare(self)
         from restart_case import prepare as prepare_restart
@@ -268,7 +284,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             time.sleep(0.5)
         return current
 
-    def case(self, case_id, expected="success", *, hop="edge", known_defect=None, relay_pause=None, **options):
+    def case(self, case_id, expected="success", *, hop="edge", known_defect=None, relay_pause=None, before_request=None, **options):
         platform = "anthropic" if options.get("protocol") == "messages" else "openai"
         namespace = {"edge": "client", "frontend": "frontend", "frontend32": "frontend", "origin": "origin"}[hop]
         tls = hop != "origin"
@@ -276,6 +292,7 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
                 "tls": tls, "server_name": "edge.test" if hop == "edge" else "frontend.test", "ca": self.ca,
                 "key": self.keys[platform], "size": 808100, **options}
         before = self.settle()
+        quota_clock = before_request() if before_request is not None else None
         error_offsets = {name: (self.work / (name + "-errors.jsonl")).stat().st_size
                          if (self.work / (name + "-errors.jsonl")).exists() else 0 for name in ("edge", "frontend")}
         spec_file = self.private_json("client-spec.json", spec)
@@ -304,6 +321,9 @@ SELECT id,'{self.keys[platform]}','fixture-{platform}',{index},'active' FROM use
             from retry_cases import checks as retry_checks
             checks.update(retry_checks(observed, delta, status=options["retry_status"],
                                        stop=options["retry_stop"], implemented=options["retry_implemented"]))
+        if quota_clock is not None:
+            observed["quota_clock"] = quota_clock
+            checks["quota_window_did_not_cross_midnight"] = quota_clock["calendar_day_start_unix_s"] <= time.time() < quota_clock["next_midnight_unix_s"]
         if case_id.startswith("H02-") and options.get("http2", False):
             checks["exact_decoded_header_list_budget"] = observed.get("request_header_list_bytes") == options["header_size"]
             checks["single_header_block_frame"] = observed.get("request_header_frame_count") == 1
@@ -423,13 +443,20 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--postgres-port", type=int, default=5432)
     parser.add_argument("--redis-port", type=int, default=6379)
+    parser.add_argument("--profile", choices=("baseline", "handover"), default="baseline")
+    parser.add_argument("--wrapper-contract")
+    parser.add_argument("--app-timezone", default="UTC")
     args = parser.parse_args()
     if sys.platform != "linux" or os.geteuid() != 0 or os.environ.get("GITHUB_ACTIONS") != "true" or os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
         parser.error("network impairment is restricted to an ephemeral GitHub-hosted Linux runner")
     harness = Harness(args)
     from retry_cases import CASE_COUNT
     report = {"schema": 1, "lane": args.lane, "source_sha": args.source_sha, "region": args.region,
-              "expected_case_count": 75 + CASE_COUNT,
+              "expected_case_count": 75 + CASE_COUNT if args.profile == "baseline" else 3,
+              "profile": args.profile,
+              "app_timezone": args.app_timezone,
+              "jp_health_model": "P7 proposal: static UK-entry GET /; production approval and receipt are separate",
+              "relay_request_idle_timeout_s": relay_idle_timeout(args.profile),
               "caddy_version": CADDY_VERSION, "caddy_archive_sha256": CADDY_SHA256,
               "app_binary_sha256": hashlib.sha256(Path(args.app).read_bytes()).hexdigest(),
               "harness_sha256": hashlib.sha256(b"".join(path.name.encode() + path.read_bytes() for path in sorted(HERE.glob("*.py")))).hexdigest(),
@@ -449,7 +476,11 @@ def main():
             raise StageError("caddy_version_mismatch")
         harness.setup_network()
         harness.setup_services()
-        harness.run_cases()
+        if args.profile == "baseline":
+            harness.run_cases()
+        else:
+            from handover_case import run as handover
+            harness.results.extend(handover(harness))
     except Exception as exc:
         report["fatal_stage"] = failure_stage(exc)
     finally:
@@ -480,8 +511,9 @@ if __name__ == "__main__":
             worker_parser = argparse.ArgumentParser()
             worker_parser.add_argument("--port", type=int, required=True)
             worker_parser.add_argument("--control", required=True)
+            worker_parser.add_argument("--idle-timeout", type=float, default=190)
             worker = worker_parser.parse_args(sys.argv[3:])
-            relay(worker.port, worker.control).serve_forever()
+            relay(worker.port, worker.control, idle_timeout_s=worker.idle_timeout).serve_forever()
         else:
             raise SystemExit(2)
     else:

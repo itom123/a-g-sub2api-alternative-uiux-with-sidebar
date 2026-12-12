@@ -155,6 +155,9 @@ export default defineConfig(({ mode }) => {
     server: {
       host: '0.0.0.0',
       port: devPort,
+      // Acceptance measures a fixed page. A source/test-file watcher event must
+      // not replace its document midway through an audit. Normal dev keeps HMR.
+      hmr: uiAcceptance ? false : undefined,
       proxy: {
         '/api': {
           target: backendUrl,

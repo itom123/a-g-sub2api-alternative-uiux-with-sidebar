@@ -71,13 +71,12 @@ def record_pause(control_path, port, control, sent, stop):
 
 
 def configs(region, cert, key, error_log_dir=None):
-    active = {"uri": "/health", "interval": 10_000_000_000,
-              "timeout": (10 if region == "sg" else 3) * 1_000_000_000,
-              "fails": 3 if region == "sg" else 2, "passes": 1 if region == "sg" else 2}
+    active = {"uri": "/" if region == "jp" else "/health", "interval": 10_000_000_000,
+              "timeout": 10_000_000_000, "fails": 3, "passes": 1}
     proxy = {"handler": "reverse_proxy", "upstreams": [{"dial": f"127.0.0.1:{port}"} for port in (18080, 18081, 18082)],
              "health_checks": {"active": active}, "transport": {"protocol": "http"},
              "load_balancing": {"selection_policy": {"policy": "least_conn"},
-                                "try_duration": (15 if region == "sg" else 3) * 1_000_000_000,
+                                "try_duration": 15_000_000_000,
                                 "try_interval": 250_000_000}}
     if region == "jp":
         proxy["load_balancing"]["retry_match"] = [{"method": ["GET", "HEAD"]}]
@@ -94,7 +93,9 @@ def configs(region, cert, key, error_log_dir=None):
         obj = {"listen": listeners, "max_header_bytes": limit,
                "read_idle_timeout": 60_000_000_000, "write_idle_timeout": 60_000_000_000,
                "protocols": ["h1", "h2", "h2c"],
-               "routes": [{"handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "203.0.113.2:8080"}]}]}]}
+               "routes": [
+                   {"match": [{"method": ["GET"], "path": ["/"]}], "handle": [{"handler": "static_response", "status_code": 200, "body": "fixture frontend\n"}], "terminal": True},
+                   {"handle": [{"handler": "reverse_proxy", "upstreams": [{"dial": "203.0.113.2:8080"}]}]}]}
         if tls:
             obj["tls_connection_policies"] = [{}]
         return obj
@@ -117,7 +118,13 @@ def configs(region, cert, key, error_log_dir=None):
     return {"edge": wrap({"edge": edge}, "edge"), "frontend": wrap(servers, "frontend")}
 
 
-def relay(port, control_path, target=("198.51.100.2", 8081)):
+def relay_idle_timeout(profile):
+    if profile not in ("baseline", "handover"):
+        raise ValueError("unknown relay profile")
+    return 400 if profile == "handover" else 190
+
+
+def relay(port, control_path, target=("198.51.100.2", 8081), *, idle_timeout_s=190):
     """Three independent receivers model forwarding, not SSH's TCP multiplexing.
 
     The long-haul pause is after an exact number of HTTP body bytes forwarded.
@@ -127,8 +134,8 @@ def relay(port, control_path, target=("198.51.100.2", 8081)):
         def handle(self):
             upstream = socket.create_connection(target, timeout=5)
             downstream = self.request
-            downstream.settimeout(190)
-            upstream.settimeout(190)
+            downstream.settimeout(idle_timeout_s)
+            upstream.settimeout(idle_timeout_s)
             try:
                 stop = threading.Event()
 

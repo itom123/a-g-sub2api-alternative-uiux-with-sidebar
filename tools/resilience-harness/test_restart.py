@@ -14,11 +14,53 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from build_restart_fixture import ANCHOR, HANDLER, binary_controls, instrument
 from client import raw_request
 from fixtures import Oracle, body, fixture_tag, provider
-from restart_case import RestartStageError, caddyfile, get_request, make_item, short_checks
+from restart_case import RestartStageError, caddyfile, get_request, make_item, short_checks, observe_listener_close, early_stop_seconds
 from harness import failure_stage
 
 
 class RestartOracleTests(unittest.TestCase):
+    def test_listener_observer_covers_a_three_second_early_stop(self):
+        clock = SimpleNamespace(value=0.)
+        def sleep(seconds):
+            clock.value += seconds
+        def observe(timeout):
+            clock.value = 0.
+            return observe_listener_close(lambda: clock.value < 3.04, lambda: False,
+                timeout=timeout, now=lambda: clock.value, sleep=sleep)
+        self.assertIsNone(observe(1.5), "old observation window misses the existing cron stop")
+        observed = observe(12)
+        self.assertGreaterEqual(observed, 3.04)
+        self.assertLess(observed, 3.10)
+
+    def test_listener_that_never_closes_is_not_accepted(self):
+        clock = SimpleNamespace(value=0.)
+        def sleep(seconds):
+            clock.value += seconds
+        self.assertIsNone(observe_listener_close(lambda: True, lambda: False,
+            now=lambda: clock.value, sleep=sleep))
+        self.assertEqual(clock.value, 12)
+
+    def test_exit_before_or_during_a_close_sample_is_not_accepted(self):
+        for race in (False, True):
+            with self.subTest(exit_during_sample=race):
+                clock = SimpleNamespace(value=0.)
+                def sleep(seconds):
+                    clock.value += seconds
+                def listening():
+                    if race:
+                        clock.value = 3.05
+                    return clock.value < 3.04
+                self.assertIsNone(observe_listener_close(listening, lambda: clock.value >= 3.,
+                    now=lambda: clock.value, sleep=sleep))
+
+    def test_measured_early_stop_duration_is_parsed_without_raw_logs(self):
+        self.assertAlmostEqual(early_stop_seconds('Background early-stop phase completed after 3.046s'), 3.046)
+        self.assertAlmostEqual(early_stop_seconds(json.dumps({'msg': 'Background early-stop phase completed after 3.046s'})), 3.046)
+        self.assertAlmostEqual(early_stop_seconds('Background early-stop phase completed after 42.3ms'), .0423)
+        self.assertAlmostEqual(early_stop_seconds('Background early-stop phase completed after 9.5\u00b5s'), .0000095)
+        self.assertIsNone(early_stop_seconds('Background early-stop phase completed after not-a-duration'))
+        self.assertIsNone(early_stop_seconds('frozen main has no early phase'))
+
     def test_restart_keys_stay_with_baseline_owner_among_quota_users(self):
         with sqlite3.connect(":memory:") as database:
             database.executescript("""
@@ -105,7 +147,7 @@ INSERT INTO api_keys VALUES (42, 'baseline-synthetic', 'baseline', 101, 'active'
         with tempfile.TemporaryDirectory() as temporary:
             normal, fixture = Path(temporary, "normal"), Path(temporary, "fixture")
             normal.write_bytes(b"normal compiled bytes")
-            fixture.write_bytes(b"compiled /_fixture/restart-get")
+            fixture.write_bytes(b"compiled /_fixture/restart-get AG_HANDOVER_FIXTURE_CASE")
             self.assertTrue(all(binary_controls(normal, fixture).values()))
             normal.write_bytes(b"accidentally compiled /_fixture/restart-get")
             with self.assertRaises(ValueError):

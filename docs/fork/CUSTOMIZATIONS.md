@@ -1076,6 +1076,22 @@ and four pinned SDK controls. The baseline75 cases stay unchanged.
   Browser acceptance includes wide price ranges, mark-origin touch rotation,
   exact low prices, redaction refresh and 360–1920px light/dark layouts.
 
+## 32. Graceful backend HTTP handover
+
+- Existing mechanism checked: net/http Shutdown, the original Wire cleanup
+  inventory, service Stop callbacks and F1 dial-only recovery.
+- Bind before provider initialization; address-in-use-only retry is bounded to
+  15 s. Stop duplicate-work producers before releasing the old listener under
+  one 10 s bound. Retain usage, billing, cache and sinks through HTTP drain.
+- SHUTDOWN_GRACE_SECONDS defaults to 5 and clamps valid integers to 5?600.
+  Production stays at 5 until the separate wrapper/controller is accepted.
+- Preserve all 54 original cleanup entries and existing Glaud maintenance;
+  disclose non-joining Stops, leases and residual overlap risks in
+  [GRACEFUL_RESTART.md](GRACEFUL_RESTART.md).
+- HR3 runs in a separate profile across the same four lanes; all 115 baseline
+  cases remain. A five-minute SSE, partial upload and new requests are checked
+  per task, alongside a real early-job lifecycle oracle and a 5 s cut control.
+
 ## 36. Same-port wrapper handover
 
 - `deploy/production/launchd-run.sh` is an inactive, generic host template.

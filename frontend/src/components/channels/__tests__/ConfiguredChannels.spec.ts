@@ -16,9 +16,9 @@ describe('configured channel management summary', () => {
     expect(wrapper.text()).toContain('0.3×')
     expect(wrapper.text()).not.toContain('openai-通用')
     await wrapper.setProps({ search: 'missing-model' })
-    expect(wrapper.findAll('.ag-channel')).toHaveLength(0)
+    expect(wrapper.findAll('.configured-channel')).toHaveLength(0)
     await wrapper.setProps({ search: 'luna' })
-    expect(wrapper.findAll('.ag-channel')).toHaveLength(1)
+    expect(wrapper.findAll('.configured-channel')).toHaveLength(1)
     wrapper.unmount()
   })
   it('reports failed refresh instead of implying there are no channels', async () => {

@@ -7,8 +7,6 @@ import (
 	"context"
 	"log"
 	"net/http"
-	"sync"
-	"time"
 
 	"github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/config"
@@ -29,7 +27,7 @@ type Application struct {
 	Server        *http.Server
 	PromptAudit   *securityaudit.PromptService
 	PluginManager *service.PluginManager
-	Cleanup       func()
+	Cleanup       *applicationCleanup
 }
 
 func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
@@ -139,7 +137,7 @@ func provideCleanup(
 	telegramBot *service.TelegramBotService,
 	glaudMedia *handler.GlaudMediaHandler,
 	engagementService *engagement.Service,
-) func() {
+) *applicationCleanup {
 	workerCtx, stopWorker := context.WithCancel(context.Background())
 	workerDone := make(chan struct{})
 	go func() {
@@ -148,70 +146,18 @@ func provideCleanup(
 			glaudMedia.RunMediaMaintenance(workerCtx)
 		}
 	}()
-	return func() {
-		stopWorker()
-		<-workerDone
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		type cleanupStep struct {
-			name string
-			fn   func() error
-		}
-
-		// 应用层清理步骤可并行执行，基础设施资源（Redis/Ent）最后按顺序关闭。
-		parallelSteps := []cleanupStep{
-			{"DigestSessionStore", func() error {
-				if digestSessions != nil {
-					digestSessions.Close()
-				}
-				return nil
-			}},
-			{"BalanceNotifyService", func() error {
-				if balanceNotify != nil {
-					balanceNotify.Stop()
-				}
-				return nil
-			}},
-			{"PluginManager", func() error {
-				if pluginManager != nil {
-					pluginManager.Stop()
-				}
-				return nil
-			}},
+	early := func() {
+		steps := []cleanupStep{
+			{"GlaudMediaMaintenance", func() error { stopWorker(); <-workerDone; return nil }},
 			{"OpenAIQuotaAutoResetService", func() error {
 				if openAIAutoReset != nil {
 					openAIAutoReset.Stop()
 				}
 				return nil
 			}},
-			{"OpsIngressRejectAggregator", func() error {
-				if opsIngressReject != nil {
-					opsIngressReject.Stop()
-				}
-				return nil
-			}},
 			{"AuthCacheInvalidationWorker", func() error {
 				if authCacheInvalidationWorker != nil {
 					authCacheInvalidationWorker.Stop()
-				}
-				return nil
-			}},
-			{"AuthCacheInvalidationSubscriber", func() error {
-				if apiKeyService != nil {
-					apiKeyService.StopAuthCacheInvalidationSubscriber()
-				}
-				return nil
-			}},
-			{"OpsRuntimeSettingsRefresh", func() error {
-				if opsService != nil {
-					opsService.StopRuntimeSettingsRefresh()
-				}
-				return nil
-			}},
-			{"PromptAuditService", func() error {
-				if promptAudit != nil {
-					return promptAudit.Shutdown(ctx)
 				}
 				return nil
 			}},
@@ -224,18 +170,6 @@ func provideCleanup(
 			{"OpsCleanupService", func() error {
 				if opsCleanup != nil {
 					opsCleanup.Stop()
-				}
-				return nil
-			}},
-			{"OpsSystemLogSink", func() error {
-				if opsSystemLogSink != nil {
-					opsSystemLogSink.Stop()
-				}
-				return nil
-			}},
-			{"AuditLogService", func() error {
-				if auditLog != nil {
-					auditLog.Stop()
 				}
 				return nil
 			}},
@@ -257,12 +191,6 @@ func provideCleanup(
 				}
 				return nil
 			}},
-			{"SchedulerSnapshotService", func() error {
-				if schedulerSnapshot != nil {
-					schedulerSnapshot.Stop()
-				}
-				return nil
-			}},
 			{"UsageCleanupService", func() error {
 				if usageCleanup != nil {
 					usageCleanup.Stop()
@@ -272,12 +200,6 @@ func provideCleanup(
 			{"IdempotencyCleanupService", func() error {
 				if idempotencyCleanup != nil {
 					idempotencyCleanup.Stop()
-				}
-				return nil
-			}},
-			{"GeminiCachedContentService", func() error {
-				if geminiCachedContent != nil {
-					geminiCachedContent.Stop()
 				}
 				return nil
 			}},
@@ -294,7 +216,7 @@ func provideCleanup(
 				return nil
 			}},
 			{"TokenRefreshService", func() error {
-				tokenRefresh.Stop()
+				tokenRefresh.Drain()
 				return nil
 			}},
 			{"AccountExpiryService", func() error {
@@ -321,62 +243,6 @@ func provideCleanup(
 			}},
 			{"SubscriptionExpiryService", func() error {
 				subscriptionExpiry.Stop()
-				return nil
-			}},
-			{"SubscriptionService", func() error {
-				if subscriptionService != nil {
-					subscriptionService.Stop()
-				}
-				return nil
-			}},
-			{"PricingService", func() error {
-				pricing.Stop()
-				return nil
-			}},
-			{"EmailQueueService", func() error {
-				emailQueue.Stop()
-				return nil
-			}},
-			{"BillingCacheService", func() error {
-				billingCache.Stop()
-				return nil
-			}},
-			{"UsageRecordWorkerPool", func() error {
-				if usageRecordWorkerPool != nil {
-					usageRecordWorkerPool.Stop()
-				}
-				return nil
-			}},
-			{"UsageBillingLaneCombiner", func() error {
-				usageBillingLanes.Stop()
-				return nil
-			}},
-			{"OAuthService", func() error {
-				oauth.Stop()
-				return nil
-			}},
-			{"OpenAIOAuthService", func() error {
-				openaiOAuth.Stop()
-				return nil
-			}},
-			{"GeminiOAuthService", func() error {
-				geminiOAuth.Stop()
-				return nil
-			}},
-			{"AntigravityOAuthService", func() error {
-				antigravityOAuth.Stop()
-				return nil
-			}},
-			{"GrokOAuthService", func() error {
-				if grokOAuth != nil {
-					grokOAuth.Stop()
-				}
-				return nil
-			}},
-			{"OpenAIWSPool", func() error {
-				if openAIGateway != nil {
-					openAIGateway.CloseOpenAIWSPool()
-				}
 				return nil
 			}},
 			{"ScheduledTestRunnerService", func() error {
@@ -419,12 +285,6 @@ func provideCleanup(
 				}
 				return nil
 			}},
-			{"UserPlatformQuotaUsageFlusher", func() error {
-				if quotaFlusher != nil {
-					quotaFlusher.Stop()
-				}
-				return nil
-			}},
 			{"UpstreamBillingProbeService", func() error {
 				if upstreamBillingProbe != nil {
 					upstreamBillingProbe.Stop()
@@ -443,8 +303,165 @@ func provideCleanup(
 				}
 				return nil
 			}},
+			{"SchedulerSnapshotService", func() error {
+				if schedulerSnapshot != nil {
+					schedulerSnapshot.Stop()
+				}
+				return nil
+			}},
+			{"GeminiCachedContentService", func() error {
+				if geminiCachedContent != nil {
+					geminiCachedContent.Stop()
+				}
+				return nil
+			}},
+			{"PricingService", func() error {
+				pricing.Stop()
+				return nil
+			}},
 		}
 
+		steps = append(steps, cleanupStep{"PluginManager reconciliation", func() error {
+			if pluginManager != nil {
+				pluginManager.StopBackground()
+			}
+			return nil
+		}})
+		// These existing Stops do not guarantee that active work has joined.
+		// Their source-level exclusion/overlap limits are documented in the inventory.
+		log.Print("[Cleanup] residual overlap risks: OpsCleanupService, ScheduledTestRunnerService, OpsAggregationService, OpsMetricsCollector, ChannelMonitorV2Aggregator, UsageCleanupService, IdempotencyCleanupService, GeminiCachedContentService; see shutdown inventory")
+		stopEarlySteps(steps, earlyStopTimeout)
+	}
+	late := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), lateStopTimeout-lateInfraReserve)
+		defer cancel()
+		// Drain asynchronous usage before its billing/cache/notification consumers.
+		// Request support is retained until HTTP drains; sinks and infra close last.
+		lateGroups := [][]cleanupStep{
+			{{"TokenRefresh in-flight completion", func() error { tokenRefresh.Drain(); return nil }}},
+			{
+				{"UsageRecordWorkerPool", func() error {
+					if usageRecordWorkerPool != nil {
+						usageRecordWorkerPool.Stop()
+					}
+					return nil
+				}},
+			},
+			{
+				{"UsageBillingLaneCombiner", func() error {
+					usageBillingLanes.Stop()
+					return nil
+				}},
+			},
+			{
+				{"DigestSessionStore", func() error {
+					if digestSessions != nil {
+						digestSessions.Close()
+					}
+					return nil
+				}},
+				{"BalanceNotifyService", func() error {
+					if balanceNotify != nil {
+						balanceNotify.Stop()
+					}
+					return nil
+				}},
+				{"PluginManager", func() error {
+					if pluginManager != nil {
+						pluginManager.Stop()
+					}
+					return nil
+				}},
+				{"AuthCacheInvalidationSubscriber", func() error {
+					if apiKeyService != nil {
+						apiKeyService.StopAuthCacheInvalidationSubscriber()
+					}
+					return nil
+				}},
+				{"OpsRuntimeSettingsRefresh", func() error {
+					if opsService != nil {
+						opsService.StopRuntimeSettingsRefresh()
+					}
+					return nil
+				}},
+				{"PromptAuditService", func() error {
+					if promptAudit != nil {
+						return promptAudit.Shutdown(ctx)
+					}
+					return nil
+				}},
+				{"SubscriptionService", func() error {
+					if subscriptionService != nil {
+						subscriptionService.Stop()
+					}
+					return nil
+				}},
+				{"OAuthService", func() error {
+					oauth.Stop()
+					return nil
+				}},
+				{"OpenAIOAuthService", func() error {
+					openaiOAuth.Stop()
+					return nil
+				}},
+				{"GeminiOAuthService", func() error {
+					geminiOAuth.Stop()
+					return nil
+				}},
+				{"AntigravityOAuthService", func() error {
+					antigravityOAuth.Stop()
+					return nil
+				}},
+				{"GrokOAuthService", func() error {
+					if grokOAuth != nil {
+						grokOAuth.Stop()
+					}
+					return nil
+				}},
+				{"OpenAIWSPool", func() error {
+					if openAIGateway != nil {
+						openAIGateway.CloseOpenAIWSPool()
+					}
+					return nil
+				}},
+			},
+			{
+				{"EmailQueueService", func() error {
+					emailQueue.Stop()
+					return nil
+				}},
+				{"BillingCacheService", func() error {
+					billingCache.Stop()
+					return nil
+				}},
+				{"UserPlatformQuotaUsageFlusher", func() error {
+					if quotaFlusher != nil {
+						quotaFlusher.Stop()
+					}
+					return nil
+				}},
+				{"OpsIngressRejectAggregator", func() error {
+					if opsIngressReject != nil {
+						opsIngressReject.Stop()
+					}
+					return nil
+				}},
+			},
+			{
+				{"OpsSystemLogSink", func() error {
+					if opsSystemLogSink != nil {
+						opsSystemLogSink.Stop()
+					}
+					return nil
+				}},
+				{"AuditLogService", func() error {
+					if auditLog != nil {
+						auditLog.Stop()
+					}
+					return nil
+				}},
+			},
+		}
 		infraSteps := []cleanupStep{
 			{"Redis", func() error {
 				if rdb == nil {
@@ -460,43 +477,10 @@ func provideCleanup(
 			}},
 		}
 
-		runParallel := func(steps []cleanupStep) {
-			var wg sync.WaitGroup
-			for i := range steps {
-				step := steps[i]
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					if err := step.fn(); err != nil {
-						log.Printf("[Cleanup] %s failed: %v", step.name, err)
-						return
-					}
-					log.Printf("[Cleanup] %s succeeded", step.name)
-				}()
-			}
-			wg.Wait()
-		}
+		stopLateGroups(lateGroups, infraSteps, lateStopTimeout, lateInfraReserve, func() {
+			log.Printf("[Cleanup] pending token refresh account hashes: %v", tokenRefresh.PendingRefreshAccountHashes())
+		})
 
-		runSequential := func(steps []cleanupStep) {
-			for i := range steps {
-				step := steps[i]
-				if err := step.fn(); err != nil {
-					log.Printf("[Cleanup] %s failed: %v", step.name, err)
-					continue
-				}
-				log.Printf("[Cleanup] %s succeeded", step.name)
-			}
-		}
-
-		runParallel(parallelSteps)
-		runSequential(infraSteps)
-
-		// Check if context timed out
-		select {
-		case <-ctx.Done():
-			log.Printf("[Cleanup] Warning: cleanup timed out after 10 seconds")
-		default:
-			log.Printf("[Cleanup] All cleanup steps completed")
-		}
 	}
+	return &applicationCleanup{early: early, late: late}
 }

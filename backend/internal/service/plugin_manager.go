@@ -110,7 +110,9 @@ func (m *PluginManager) Start(ctx context.Context) error {
 	return nil
 }
 
-func (m *PluginManager) Stop() {
+// StopBackground joins reconciliation without removing routes used by requests
+// that are still draining. Stop performs the runtime teardown afterwards.
+func (m *PluginManager) StopBackground() {
 	m.mu.Lock()
 	cancel := m.reconcileCancel
 	done := m.reconcileDone
@@ -123,6 +125,10 @@ func (m *PluginManager) Stop() {
 	if done != nil {
 		<-done
 	}
+}
+
+func (m *PluginManager) Stop() {
+	m.StopBackground()
 	m.operationMu.Lock()
 	m.mu.Lock()
 	runtimes := make([]*pluginRuntime, 0, len(m.runtimes))

@@ -1,8 +1,9 @@
-import { expect, test, type Page, type Request } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { prepare } from './fixtures'
 import { rowActionRoutes } from './row-action-fixtures'
 import { iconPaths } from '../src/components/icons/iconPaths'
+import { trackPageReads } from './page-readiness'
 
 // Include sibling tabs as well as visible sidebar destinations. Payment handoffs,
 // public authentication and setup are not sidebar pages. Existing feature suites
@@ -13,20 +14,6 @@ const routes = [...source.matchAll(/path: '([^']+)'([\s\S]*?)(?=\n {2}\{|\n\])/g
     && !block.includes('requiresAuth: false') && !/payment|stripe|airwallex|^\/oauth\//.test(path))
   .map(([, path]) => path)
 routes.push('/model-plaza', '/custom/theme-example')
-
-function trackPageReads(page: Page) {
-  const active = new Set<Request>()
-  page.on('request', request => {
-    const path = new URL(request.url()).pathname
-    // The shared FX store can refresh independently of the rendered page.
-    // Its price contract is exercised by the pricing suites; this barrier
-    // covers the page's initial reads, not a background FX refresh or stream.
-    if (path.startsWith('/api/') && path !== '/api/v1/currency' && !/\/(events|stream)(\/|$)/.test(path)) active.add(request)
-  })
-  page.on('requestfinished', request => active.delete(request))
-  page.on('requestfailed', request => active.delete(request))
-  return () => expect.poll(() => [...active].map(request => new URL(request.url()).pathname), { message: 'Initial page reads have finished before measuring content' }).toEqual([])
-}
 
 async function reviewViewport(page: Page) {
   const width = Number(process.env.AG_UI_REVIEW_WIDTH)

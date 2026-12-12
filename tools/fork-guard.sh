@@ -421,6 +421,13 @@ require_text backend/internal/server/middleware/retry_hint_test.go 'stale quota 
 require_text tools/resilience-harness/test_retry_cases.py 'test_rejection_requires_zero_provider_attempts_not_just_zero_executions' "origin rejections cannot hide provider dispatch"
 require_text tools/resilience-harness/sdk-compat/retry.py 'MockTransport' "SDK retry compatibility uses synthetic in-memory transport"
 
+# 32. Same-port handover retains drain and real lifecycle acceptance.
+require_text backend/cmd/server/main.go 'app.Server.Serve(listener)' "server uses the prebound listener"
+require_text backend/cmd/server/main.go 'SHUTDOWN_GRACE_SECONDS' "shutdown grace remains explicit and default-compatible"
+require_text backend/cmd/server/shutdown.go 'earlyStopTimeout  = 10 * time.Second' "early producer shutdown has a shared bound"
+require_text tools/resilience-harness/handover_case.py '305000' "HR3 preserves the five-minute stream"
+require_text tools/resilience-harness/test_handover.py 'test_no_overlap_oracle_rejects_overlap_and_missing_jobs' "HR3 rejects a scheduler overlap and missing oracle events"
+
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo
 else

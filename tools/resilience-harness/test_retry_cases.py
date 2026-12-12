@@ -5,6 +5,8 @@ import json
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timedelta, timezone
+from unittest.mock import patch
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
@@ -12,10 +14,62 @@ from types import SimpleNamespace
 from client import raw_request
 from compare import compare
 from fixtures import provider
-from retry_cases import CASE_COUNT, checks, seed, valid_error
+from retry_cases import CALENDAR_CASES, CASE_COUNT, QUOTA_CASE_WINDOW_SECONDS, checks, prepare_calendar_case, seed, valid_error
 
 
 class OriginRetryCasesTests(unittest.TestCase):
+    def test_calendar_fixture_waits_for_configured_non_utc_midnight(self):
+        sql, waits = [], []
+        zone = timezone(timedelta(hours=5, minutes=30))
+        clock = SimpleNamespace(value=datetime(2026, 12, 11, 18, 29, 59, 500000, tzinfo=timezone.utc))
+        harness = SimpleNamespace(app_timezone="Asia/Kolkata", sql=lambda value, database: sql.append(value) or "1")
+        def sleep(seconds):
+            waits.append(seconds)
+            clock.value += timedelta(seconds=seconds)
+        with patch("retry_cases.ZoneInfo", return_value=zone) as configured_zone:
+            metadata = prepare_calendar_case(harness, {"condition": "subscription-day", "fixture_id": 7002}, now=lambda: clock.value, sleep=sleep)
+            configured_zone.assert_called_once_with("Asia/Kolkata")
+        self.assertEqual(waits, [1.5])
+        self.assertLessEqual(waits[0], QUOTA_CASE_WINDOW_SECONDS + 1)
+        self.assertIn("daily_window_start='2026-12-11T18:30:00+00:00'", sql[0])
+        self.assertIn("daily_usage_usd=1", sql[0])
+        self.assertNotIn("UPDATE api_keys", sql[0])
+        self.assertGreater(metadata["next_midnight_unix_s"] - clock.value.timestamp(), QUOTA_CASE_WINDOW_SECONDS)
+
+    def test_utc_midnight_does_not_reset_a_different_app_timezone(self):
+        sql = []
+        zone = timezone(timedelta(hours=5, minutes=30))
+        harness = SimpleNamespace(app_timezone="Asia/Kolkata", sql=lambda value, database: sql.append(value) or "1")
+        now = datetime(2026, 12, 11, 23, 59, 59, tzinfo=timezone.utc)
+        with patch("retry_cases.ZoneInfo", return_value=zone):
+            metadata = prepare_calendar_case(harness, {"condition": "calendar-day", "fixture_id": 7006, "platform": "anthropic"},
+                now=lambda: now, sleep=lambda _: self.fail("must not wait for UTC midnight"))
+        self.assertEqual(metadata["boundary_wait_s"], 0)
+        self.assertIn("UPDATE user_platform_quotas", sql[0])
+        self.assertIn("2026-12-11T18:30:00+00:00", sql[0])
+
+    def test_calendar_reseed_requires_one_row_and_a_clock_that_advances(self):
+        spec = {"condition": "subscription-day", "fixture_id": 7002}
+        harness = SimpleNamespace(app_timezone="UTC", sql=lambda value, database: "0")
+        with patch("retry_cases.ZoneInfo", return_value=timezone.utc):
+            with self.assertRaisesRegex(ValueError, "expected_one_fixture_row"):
+                prepare_calendar_case(harness, spec, now=lambda: datetime(2026, 12, 12, 12, tzinfo=timezone.utc))
+            with self.assertRaisesRegex(ValueError, "boundary_did_not_advance"):
+                prepare_calendar_case(harness, spec, now=lambda: datetime(2026, 12, 12, 23, 59, 59, tzinfo=timezone.utc), sleep=lambda _: None)
+
+    def test_fixed_week_fixture_reseeds_monday_but_rolling_controls_do_not(self):
+        sql = []
+        harness = SimpleNamespace(app_timezone="UTC", sql=lambda value, database: sql.append(value) or "1")
+        clock = SimpleNamespace(value=datetime(2026, 12, 13, 23, 59, 59, tzinfo=timezone.utc))
+        def sleep(seconds):
+            clock.value += timedelta(seconds=seconds)
+        with patch("retry_cases.ZoneInfo", return_value=timezone.utc):
+            prepare_calendar_case(harness, {"condition": "calendar-week", "fixture_id": 7007, "platform": "anthropic"}, now=lambda: clock.value, sleep=sleep)
+        self.assertIn("weekly_window_start='2026-12-14T00:00:00+00:00'", sql[0])
+        self.assertIn("weekly_usage_usd=1", sql[0])
+        self.assertNotIn("rolling-key-day", CALENDAR_CASES)
+        self.assertNotIn("subscription-week", CALENDAR_CASES)
+
     def test_runtime_seeding_is_distinct_and_covers_four_grammars_without_cache_mutation(self):
         sql = []
         harness = SimpleNamespace(sql=lambda value, database: sql.append(value))
@@ -98,6 +152,7 @@ class OriginRetryCasesTests(unittest.TestCase):
         self.assertFalse(all(checks({**observed, "x_should_retry": None}, delta, status=429, stop=True, implemented=True).values()))
         self.assertFalse(all(checks(observed, delta, status=429, stop=False, implemented=True).values()))
         self.assertTrue(all(checks({**observed, "x_should_retry": None}, delta, status=429, stop=True, implemented=False).values()))
+        self.assertFalse(all(checks({**observed, "status": 503}, delta, status=429, stop=True, implemented=True).values()))
 
     def test_error_grammar_accepts_existing_auth_shape_without_new_envelope(self):
         self.assertTrue(valid_error({"code": "INVALID_API_KEY", "message": "fixture"}, "messages"))
