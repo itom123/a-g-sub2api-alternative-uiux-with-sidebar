@@ -283,3 +283,47 @@ that out. The whole late phase is bounded at 15 s including resource closure.
 The immutable wrapper contract from #106 is checksum-verified and named in each
 HR3 verdict. HR3 models its TERM/spawn ordering; separate host fixtures execute
 Bash and cover supervisor behavior. It does not claim to execute launchd.
+
+## Calendar-quota clock isolation
+
+Existing AG calendar semantics were checked first: subscriptions use the app's
+configured StartOfDay; platform quotas use StartOfDay/StartOfWeek, while the
+subscription-week and API-key day controls are rolling. The harness now sets
+one explicit `--app-timezone` in both config and TZ (default UTC, preserving
+the former effective setting) and records it in every report.
+
+Before the first request for each distinct calendar fixture, reseed its
+exhausted DB usage in the current app-zone window. Do this after pre-request
+settling; never alter an app cache or API-key row. If local midnight is within
+300 s, first wait across it (at most 301 s, including a one-second margin),
+then seed. The 300 s guard covers the 205 s client timeout plus SQL/settling
+margin. Assert that the case remained in the same calendar day. Fixed weekly
+fixtures are also reseeded so a Sunday-to-Monday run remains valid; rolling
+controls keep their original anchors. All 40 cases, 429 assertions, body checks,
+retry-hint expectations and zero-provider/usage/charge oracles remain intact.
+A 503 is still a failure. Fake-clock tests cover non-UTC midnight, a UTC boundary
+that is irrelevant in the app zone, a stalled clock, missing rows and Monday.
+
+HR3's synthetic TCP relay has an explicit 400 s per-direction idle bound;
+baseline retains 190 s. The old 190 s wait for a next request truncated a
+continuing response in the red run 48902099422. A focused scaled relay control
+reproduces that cutoff and verifies complete delivery with the longer bound;
+the 305 s hosted stream assertion remains mandatory.
+
+The candidate harness also models planned unit P7-JP-health: JP active checks
+request exactly GET `/`, served by a static 200 at the frontend; SG still checks
+`/health`. Both app-source lanes and profiles use this proposed JP block:
+15 s `try_duration` (previously 3 s), 10 s health interval (unchanged),
+10 s health timeout (previously 3 s), 3 health failures (previously 2), and
+1 health pass (previously 2). JP's GET/HEAD retry matcher, 20 s passive failure
+window, 2 passive failures, default 3 s dial timeout and 180 s response-header
+timeout remain unchanged. The SG block is byte-identical to the prior config.
+Config tests pin both blocks. No baseline assertion encodes the old JP 3 s
+try window; HR2's separate F1 20 s dial-only retry remains unchanged.
+This is a proposed production fix requiring its own approval and receipt,
+not a claim that it is live. Filtered fixture health/error classes
+and signal-relative request timing remain in the public-path HR3 report. The
+red JP adoption result is retained as before evidence; no direct-path
+substitute, disabled health check or 503 waiver is used. In particular, the
+old-profile JP adoption's 20/30 failed new attempts remain before evidence;
+the new profile must deliver all 30, with exactly one execution and charge each.

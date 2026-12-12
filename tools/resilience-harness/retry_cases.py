@@ -1,7 +1,10 @@
 """Auth-quota positives and unchanged negative controls. Runtime-only keys."""
 import json
 import secrets
+import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from fixtures import MODELS
 
@@ -19,6 +22,49 @@ PROTOCOLS = (
     ("gemini", "chat", "gemini", "/v1beta/models/gemini-fixture:generateContent"),
 )
 CASE_COUNT = len(CONDITIONS) * len(PROTOCOLS)
+# The client call is bounded to 205 s; reserve settling/SQL/scheduling margin.
+QUOTA_CASE_WINDOW_SECONDS = 300
+CALENDAR_CASES = {"subscription-day", "calendar-day", "calendar-week"}
+
+
+def prepare_calendar_case(harness, spec, *, now=None, sleep=time.sleep):
+    """Reseed an unused synthetic quota immediately before its first request.
+
+    Use the same explicit IANA zone as the app, never the runner/DB default.
+    A case cannot safely straddle midnight: wait across a close boundary first.
+    No cache keys or production rules are changed.
+    """
+    zone = ZoneInfo(harness.app_timezone)
+    clock = now or (lambda: datetime.now(timezone.utc))
+    current = clock().astimezone(zone)
+    boundary = datetime.combine(current.date() + timedelta(days=1), datetime.min.time(), zone)
+    remaining = boundary.timestamp() - current.timestamp()
+    waited = 0
+    if remaining <= QUOTA_CASE_WINDOW_SECONDS:
+        waited = max(0, remaining) + 1
+        sleep(waited)
+        after = clock().astimezone(zone)
+        if after.date() <= current.date():
+            raise ValueError("quota_clock_boundary_did_not_advance")
+        current = after
+        boundary = datetime.combine(current.date() + timedelta(days=1), datetime.min.time(), zone)
+    start_day = current.date() - timedelta(days=current.weekday()) if spec["condition"] == "calendar-week" else current.date()
+    start = datetime.combine(start_day, datetime.min.time(), zone).astimezone(timezone.utc).isoformat()
+    identity = int(spec["fixture_id"])
+    assert 7001 <= identity < 7001 + CASE_COUNT
+    if spec["condition"] == "subscription-day":
+        update = f"UPDATE user_subscriptions SET daily_window_start='{start}'::timestamptz,daily_usage_usd=1 WHERE user_id={identity} AND group_id={identity}"
+    else:
+        assert spec["condition"] in ("calendar-day", "calendar-week") and spec["platform"] in ("openai", "anthropic", "gemini")
+        unit = "daily" if spec["condition"] == "calendar-day" else "weekly"
+        update = f"UPDATE user_platform_quotas SET {unit}_window_start='{start}'::timestamptz,{unit}_usage_usd=1 WHERE user_id={identity} AND platform='{spec['platform']}'"
+    changed = harness.sql("WITH changed AS (" + update + " RETURNING id) SELECT count(*) FROM changed;", True)
+    if str(changed).strip() != "1":
+        raise ValueError("quota_clock_expected_one_fixture_row")
+    return {"app_timezone": harness.app_timezone, "window_prepared_unix_s": current.timestamp(),
+            "calendar_day_start_unix_s": datetime.combine(current.date(), datetime.min.time(), zone).timestamp(),
+            "next_midnight_unix_s": boundary.timestamp(), "boundary_wait_s": waited,
+            "fixture_rows_reseeded": 1}
 
 
 def seed(harness):
@@ -61,6 +107,7 @@ VALUES ({index},'{platform}',1,1,now(),now(),now());
         if label == "gemini":
             path = "/v1beta/models/" + request_model + ":generateContent"
         cases.append(dict(case="T3-" + label + "-" + condition, protocol=protocol, path=path, key=request_key,
+                          condition=condition, platform=platform, fixture_id=index,
                           request_model=request_model, gemini_body=label == "gemini", grammar=label,
                           status=status, stop=stop))
     harness.sql("BEGIN;\n" + "\n".join(statements) + "\nCOMMIT;", True)
@@ -80,7 +127,9 @@ def checks(observed, delta, *, status, stop, implemented):
 def run(harness):
     implemented = harness.args.lane == "candidate" or (Path(harness.args.source) / "backend/internal/pkg/retryhint/header.go").exists()
     for spec in harness.retry_cases:
+        prepare = (lambda spec=spec: prepare_calendar_case(harness, spec)) if spec["condition"] in CALENDAR_CASES else None
         harness.case(spec["case"], "reject", protocol=spec["protocol"], path=spec["path"], key=spec["key"],
+                     before_request=prepare,
                      size=4096, request_model=spec["request_model"], gemini_body=spec["gemini_body"],
                      retry_probe=True, retry_grammar=spec["grammar"], retry_status=spec["status"],
                      retry_stop=spec["stop"], retry_implemented=implemented,

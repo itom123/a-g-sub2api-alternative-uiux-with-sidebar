@@ -9,6 +9,8 @@ import time
 from pathlib import Path
 
 from restart_case import make_item, usage
+from observations import handover_events
+from topology import relay_idle_timeout
 
 HERE = Path(__file__).resolve().parent
 WRAPPER_SHA256 = "324dfbb76bde55eaf717473e60f1e82634d6d9bb898c33eb44f3e30eb5403429"
@@ -65,6 +67,8 @@ def init_duration(log):
 def run_case(harness, grace, supports_handover, *, adoption=False):
     fixture = "adoption" if adoption else "grace" + str(grace)
     prefix = "hr2-f1-" + fixture + "-"
+    error_offsets = {hop: (harness.work / (hop + "-errors.jsonl")).stat().st_size
+                     if (harness.work / (hop + "-errors.jsonl")).exists() else 0 for hop in ("edge", "frontend")}
     harness.app_process.terminate()
     harness.app_process.wait(timeout=30)
     common = {"SHUTDOWN_GRACE_SECONDS": str(grace), "AG_HANDOVER_FIXTURE_CASE": fixture}
@@ -94,6 +98,7 @@ def run_case(harness, grace, supports_handover, *, adoption=False):
     time.sleep(.5)
     ready_at_signal = ready()
     signal_at = time.monotonic()
+    signal_unix = time.time()
     old.send_signal(signal.SIGTERM)
     last_listening_at, first_absent_at = signal_at, None
     if adoption:
@@ -146,6 +151,10 @@ def run_case(harness, grace, supports_handover, *, adoption=False):
         tag = row["tag"]
         row["provider_oracle"] = oracle.get(tag, {})
         row["app_usage"] = app_usage.get(tag, {})
+        observed = row["observed"]
+        started = observed.get("client_started_monotonic_s")
+        observed["started_since_signal_s"] = started-signal_at if started is not None else None
+        observed["terminated_since_signal_s"] = started+observed["elapsed_s"]-signal_at if started is not None and "elapsed_s" in observed else None
         observations.append(row)
     long_observed = long_result["observed"]
     if supports_handover:
@@ -183,6 +192,9 @@ def run_case(harness, grace, supports_handover, *, adoption=False):
               "expected_current": "graceful overlap" if supports_handover else "known five-second cut and startup race",
               "known_defect": None if supports_handover and grace == 600 else "default five-second drain cuts long requests; frozen main also starts jobs before bind",
               "observed": {"status": long_observed.get("status", 0), "elapsed_s": old_exit-signal_at,
+                           "signal_monotonic_s": signal_at, "signal_unix_s": signal_unix,
+                           "relay_request_idle_timeout_s": relay_idle_timeout(harness.args.profile),
+                           "health_and_error_events": [event for hop in error_offsets for event in handover_events(harness.work / (hop+"-errors.jsonl"), error_offsets[hop], hop, signal_unix)],
                            "configured_grace_s": grace, "planned_stream_hold_s": 305, "old_exit_since_signal_s": old_exit-signal_at,
                            "predecessor_long_usage_at_exit": predecessor_exit_usage,
                            "new_spawn_since_signal_s": new_start-signal_at, "initialization_s": initialization,
