@@ -991,6 +991,7 @@
               </template>
             </div>
           </div>
+          <GlobalReasoningEffortSettings />
           <!-- OpenAI Fast/Flex Policy Settings -->
           <div class="card">
             <div
@@ -8755,6 +8756,7 @@ import {
 } from "@/utils/rechargeBonus";
 import RegistrationEmailBlacklistEditor from "@/components/admin/settings/RegistrationEmailBlacklistEditor.vue";
 import OpenAIFastPolicyUserSelector from "@/views/admin/settings/OpenAIFastPolicyUserSelector.vue";
+import GlobalReasoningEffortSettings from "@/components/admin/settings/GlobalReasoningEffortSettings.vue";
 import { useClipboard } from "@/composables/useClipboard";
 import {
   useStepUp,

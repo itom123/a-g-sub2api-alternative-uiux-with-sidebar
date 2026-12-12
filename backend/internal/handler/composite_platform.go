@@ -112,6 +112,13 @@ func effectiveAPIKeyPlatform(c *gin.Context, apiKey *service.APIKey) string {
 	return apiKey.Group.Platform
 }
 
+func reasoningEffortMappingsForRequest(c *gin.Context, group []service.ReasoningEffortMapping) []service.ReasoningEffortMapping {
+	if c == nil || c.Request == nil {
+		return group
+	}
+	return service.InheritGlobalReasoningEffortMappings(c.Request.Context(), group)
+}
+
 func openAIReasoningEffortPolicyForRequest(c *gin.Context, apiKey *service.APIKey) (string, []service.ReasoningEffortMapping, string, bool) {
 	if apiKey == nil || apiKey.Group == nil {
 		return "", nil, "", false
@@ -123,7 +130,7 @@ func openAIReasoningEffortPolicyForRequest(c *gin.Context, apiKey *service.APIKe
 	if effectivePlatform != service.PlatformAnthropic && effectivePlatform != service.PlatformOpenAI {
 		return "", nil, "", false
 	}
-	maxEffort, mappings := apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings
+	maxEffort, mappings := apiKey.Group.MaxReasoningEffort, reasoningEffortMappingsForRequest(c, apiKey.Group.ReasoningEffortMappings)
 	if effectivePlatform == service.PlatformAnthropic {
 		maxEffort, mappings = anthropicCompatibleReasoningEffortPolicy(maxEffort, mappings)
 	}
@@ -140,7 +147,7 @@ func anthropicReasoningEffortPolicyForRequest(c *gin.Context, apiKey *service.AP
 	if effectiveAPIKeyPlatform(c, apiKey) != service.PlatformAnthropic {
 		return "", nil, "", false
 	}
-	maxEffort, mappings := anthropicCompatibleReasoningEffortPolicy(apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings)
+	maxEffort, mappings := anthropicCompatibleReasoningEffortPolicy(apiKey.Group.MaxReasoningEffort, reasoningEffortMappingsForRequest(c, apiKey.Group.ReasoningEffortMappings))
 	return maxEffort, mappings, apiKey.Group.MaxReasoningEffortOverLimit, true
 }
 
@@ -255,7 +262,7 @@ func bindOpenAIReasoningEffortPolicyForMessagesRequest(c *gin.Context, apiKey *s
 		if _, isPool := compositeAccountPoolCandidates(c); !isPool {
 			return
 		}
-		maxEffort, mappings, overLimit = apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings, apiKey.Group.MaxReasoningEffortOverLimit
+		maxEffort, mappings, overLimit = apiKey.Group.MaxReasoningEffort, reasoningEffortMappingsForRequest(c, apiKey.Group.ReasoningEffortMappings), apiKey.Group.MaxReasoningEffortOverLimit
 	}
 	if isCNTarget {
 		c.Request = c.Request.WithContext(service.WithOpenAIReasoningEffortPolicy(c.Request.Context(), maxEffort, mappings, overLimit))
@@ -289,11 +296,11 @@ func releaseCompositePoolSelection(selection *service.AccountSelectionResult) {
 // 选中 anthropic 账号的 attempt 补齐分组推理强度策略：池请求准入期有效平台为
 // composite，applyAnthropicReasoningEffortPolicyForRequest 不生效；选中 anthropic
 // 账号时与单目标 anthropic 同语义，其余平台由各自转发链处理。
-func applyCompositePoolAnthropicReasoningEffortPolicy(apiKey *service.APIKey, account *service.Account, body []byte) ([]byte, bool, error) {
+func applyCompositePoolAnthropicReasoningEffortPolicy(c *gin.Context, apiKey *service.APIKey, account *service.Account, body []byte) ([]byte, bool, error) {
 	if apiKey == nil || apiKey.Group == nil || account == nil || account.Platform != service.PlatformAnthropic {
 		return body, false, nil
 	}
-	maxEffort, mappings := anthropicCompatibleReasoningEffortPolicy(apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings)
+	maxEffort, mappings := anthropicCompatibleReasoningEffortPolicy(apiKey.Group.MaxReasoningEffort, reasoningEffortMappingsForRequest(c, apiKey.Group.ReasoningEffortMappings))
 	return service.ApplyReasoningEffortPolicy(body, maxEffort, mappings, apiKey.Group.MaxReasoningEffortOverLimit)
 }
 
@@ -317,7 +324,7 @@ func applyCompositePoolReasoningEffortPolicyForSelectedAccount(c *gin.Context, a
 	if account.Platform != service.PlatformOpenAI && account.Platform != service.PlatformAnthropic {
 		return body, false, nil
 	}
-	maxEffort, mappings := apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings
+	maxEffort, mappings := apiKey.Group.MaxReasoningEffort, reasoningEffortMappingsForRequest(c, apiKey.Group.ReasoningEffortMappings)
 	if account.Platform == service.PlatformAnthropic {
 		maxEffort, mappings = anthropicCompatibleReasoningEffortPolicy(maxEffort, mappings)
 	}
@@ -329,7 +336,7 @@ func openAIWSReasoningEffortPolicyForAccount(c *gin.Context, apiKey *service.API
 		return maxEffort, mappings, overLimit, true
 	}
 	if compositePoolAttemptPolicyApplies(c, apiKey) && account != nil && account.Platform == service.PlatformOpenAI && apiKey != nil && apiKey.Group != nil {
-		return apiKey.Group.MaxReasoningEffort, apiKey.Group.ReasoningEffortMappings, apiKey.Group.MaxReasoningEffortOverLimit, true
+		return apiKey.Group.MaxReasoningEffort, reasoningEffortMappingsForRequest(c, apiKey.Group.ReasoningEffortMappings), apiKey.Group.MaxReasoningEffortOverLimit, true
 	}
 	return "", nil, "", false
 }

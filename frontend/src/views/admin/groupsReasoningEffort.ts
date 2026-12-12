@@ -206,6 +206,7 @@ function mappingScopeKey(
 export function reasoningEffortMappingsToRows(
   mappings?: ReasoningEffortMapping[] | null,
   platform: GroupPlatform = "openai",
+  preserveOrder = false,
 ): ReasoningEffortMappingRow[] {
   const groups: ReasoningEffortMappingRow[] = [];
   const indexByScope = new Map<string, number>();
@@ -222,7 +223,7 @@ export function reasoningEffortMappingsToRows(
     const model = mapping.model?.trim() ?? "";
     const scope = mappingScopeKey(matchType, model);
     const existingIndex = indexByScope.get(scope);
-    if (existingIndex !== undefined) {
+    if (existingIndex !== undefined && (!preserveOrder || existingIndex === groups.length - 1)) {
       groups[existingIndex].pairs.push(
         createReasoningEffortMappingPair({ from, to }),
       );
@@ -265,6 +266,7 @@ export function reasoningEffortMappingsToAPI(
 export function validateReasoningEffortMappings(
   rows: ReasoningEffortMappingRow[],
   platform: GroupPlatform = "openai",
+  ordered = false,
 ): ReasoningEffortMappingErrors {
   const errors: ReasoningEffortMappingErrors = {};
   const scopeGroups = new Map<string, ReasoningEffortMappingRow[]>();
@@ -300,6 +302,7 @@ export function validateReasoningEffortMappings(
   });
 
   scopeGroups.forEach((duplicateGroups) => {
+    if (ordered) return;
     if (duplicateGroups.length < 2) return;
     duplicateGroups.forEach((row) => {
       errors[row.id] = { ...errors[row.id], duplicateScope: "duplicateScope" };

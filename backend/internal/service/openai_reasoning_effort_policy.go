@@ -305,6 +305,11 @@ func selectReasoningEffortMapping(mappings []ReasoningEffortMapping, from, reque
 			strength = 2
 			patternLen = len(strings.ToLower(model))
 		}
+		if mapping.Global {
+			// Every group exception wins. Among global rules only saved order
+			// matters, so a later exact match cannot jump ahead of a prefix.
+			strength, patternLen = 0, 0
+		}
 		candidates = append(candidates, candidate{
 			mapping:       mapping,
 			matchStrength: strength,
@@ -480,6 +485,39 @@ func ApplyOpenAIReasoningEffortPolicyFromContext(ctx context.Context, body []byt
 		return body, false, nil
 	}
 	return ApplyOpenAIReasoningEffortPolicy(body, policy.maxEffort, policy.mappings, policy.overLimit)
+}
+
+// Preview policy before validating raw Messages preferences. The original body
+// is retained for conversion so the effective request is mapped exactly once.
+func validateGPT61RawEffortWithPolicy(ctx context.Context, body []byte, model string) error {
+	// Valid raw fields need no preview: disabled thinking may override them in
+	// conversion, so applying a ceiling/deny to them here would change precedence.
+	rawErr := validateGPT61RawEffort(body, model)
+	if rawErr == nil {
+		return nil
+	}
+	// Only the native Messages effort field is converted. Unsupported foreign
+	// fields and model suffixes must not be "fixed" and then silently discarded
+	// by the Anthropic decoder. Other invalid efforts retain existing validation.
+	if !strings.EqualFold(strings.TrimSpace(gjson.GetBytes(body, "output_config.effort").String()), "none") {
+		return rawErr
+	}
+	if ctx != nil {
+		if policy, ok := ctx.Value(openAIReasoningEffortPolicyContextKey{}).(openAIReasoningEffortPolicy); ok {
+			effective, mapped := mapReasoningEffort("none", policy.mappings, model)
+			if mapped {
+				if isReasoningEffortMappingDeny(effective) {
+					return &ReasoningEffortMappingDeniedError{Requested: "none"}
+				}
+				normalized, err := sjson.SetBytes(body, "output_config.effort", effective)
+				if err != nil {
+					return err
+				}
+				return validateGPT61RawEffort(normalized, model)
+			}
+		}
+	}
+	return rawErr
 }
 
 func mapReasoningEffort(raw string, mappings []ReasoningEffortMapping, requestModel string) (string, bool) {
@@ -680,10 +718,16 @@ func applyReasoningEffortPolicy(body []byte, modelOverride, maxEffort string, ma
 }
 
 func applyOpenAIWSReasoningEffortPolicy(payload []byte, hooks *OpenAIWSIngressHooks) ([]byte, error) {
+	return applyOpenAIWSReasoningEffortPolicyForModel(payload, hooks, "")
+}
+
+// Later WebSocket turns may omit model; use the inherited session model for
+// scoped mappings without adding a client field or running mappings twice.
+func applyOpenAIWSReasoningEffortPolicyForModel(payload []byte, hooks *OpenAIWSIngressHooks, model string) ([]byte, error) {
 	if hooks == nil || (hooks.MaxReasoningEffort == "" && len(hooks.ReasoningEffortMappings) == 0) {
 		return payload, nil
 	}
-	capped, changed, err := ApplyOpenAIReasoningEffortPolicy(payload, hooks.MaxReasoningEffort, hooks.ReasoningEffortMappings, hooks.MaxReasoningEffortOverLimit)
+	capped, changed, err := applyReasoningEffortPolicy(payload, model, hooks.MaxReasoningEffort, hooks.ReasoningEffortMappings, hooks.MaxReasoningEffortOverLimit, false)
 	if err != nil {
 		return payload, err
 	}
