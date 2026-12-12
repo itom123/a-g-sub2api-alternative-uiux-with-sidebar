@@ -1,3 +1,4 @@
+import { gotoPortal } from './page-readiness'
 import { test, expect } from '@playwright/test'
 import { prepare, glaudState } from './fixtures'
 import { audit } from './audit'
@@ -8,7 +9,7 @@ for (const theme of ['light', 'dark'] as const) {
       test.skip(!!process.env.PORTAL_BASE_URL && process.env.PORTAL_UI_ACCEPTANCE !== '1', 'The component fixture is available only on the local test server.')
       await page.setViewportSize({ width, height: 900 })
       await prepare(page, theme, false)
-      await page.goto('/e2e/controls.html', { waitUntil: 'networkidle' })
+      await gotoPortal(page, '/e2e/controls.html', false)
       await expect(page.getByRole('heading', { name: 'Shared controls' })).toBeVisible()
       expect(await page.locator('.btn-primary > span').evaluate(el => getComputedStyle(el).color)).toBe(theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)')
       expect(await page.locator('.btn-primary > span').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
@@ -99,7 +100,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`${theme} mobile navigation backdrop`, async ({ page }, info) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await prepare(page, theme)
-    await page.goto('/glaud', { waitUntil: 'networkidle' })
+    await gotoPortal(page, '/glaud')
     await page.getByRole('button', { name: 'Toggle menu', exact: true }).click()
     const backdrop = page.locator('.ag-modal-scrim')
     await expect(backdrop).toBeVisible()
@@ -113,7 +114,7 @@ for (const theme of ['light', 'dark'] as const) {
     await prepare(page, theme)
     await page.route('**/api/v1/glaud/state*', route => route.fulfill({ json: { code: 0, data: { ...glaudState, access: 'none' } } }))
     await page.route('**/api/v1/glaud/request', route => route.fulfill({ status: 503, json: { code: 503, message: 'Please try again.' } }))
-    await page.goto('/glaud', { waitUntil: 'networkidle' })
+    await gotoPortal(page, '/glaud')
     await expect(page.getByRole('button', { name: 'Send request' })).toBeEnabled()
     await audit(page, info, 'glaud-request')
     await page.getByRole('button', { name: 'Send request' }).click()

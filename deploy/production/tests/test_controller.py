@@ -210,6 +210,81 @@ class RunnerPreflightTests(unittest.TestCase):
         attempt.decide.assert_not_called()
 
 
+class ActivationOrderingTests(unittest.TestCase):
+    def test_schedule_uses_the_configured_delay_after_both_startup_acks(self):
+        with tempfile.TemporaryDirectory(prefix=".activation-order-", dir=HERE) as directory:
+            path = Path(directory)
+            attempt = mock.Mock(spec=dc.Attempt, path=path, t={"ack_delay": 2, "activation": 10})
+            attempt.decision.return_value = None
+            dc.save(path / "armed.json", {"expiry": {"wall": 2000, "mono": 1500, "created_mono": 400}})
+            for role, pid in (("runner", 101), ("watchdog", 102)):
+                dc.save(path / (role + "-ack.json"), {"pid": pid, "token": "fake-birth"})
+            # Without the two-ack readiness record activation must still refuse.
+            with mock.patch.object(dc, "verify_manifest"), mock.patch.object(dc, "gate"):
+                with self.assertRaises(dc.Failure):
+                    dc.activate(attempt)
+            self.assertFalse((path / "activation.json").exists())
+            dc.save(path / "ready.json", {"ready": True})
+            with mock.patch.object(dc, "verify_manifest"), mock.patch.object(dc, "gate"), \
+                    mock.patch.object(dc, "process_token", return_value="fake-birth"), \
+                    mock.patch.object(dc.time, "time", return_value=1000), \
+                    mock.patch.object(dc, "monotonic", return_value=500):
+                result = dc.activate(attempt)
+            self.assertEqual(result["not_before"], {"wall": 1002, "mono": 502, "created_mono": 500})
+            self.assertEqual(result["deadline"], {"wall": 1012, "mono": 512, "created_mono": 500})
+            self.assertEqual(result["ack_delay_seconds"], 2)
+            self.assertEqual(dc.read_json(path / "activation.json"),
+                             {key: result[key] for key in ("not_before", "deadline")})
+            # A delayed CLI response changes no schedule semantics. The former
+            # parent-clock assertion would incorrectly reject this valid result.
+            parent_receives_at = 1003
+            self.assertFalse(result["not_before"]["wall"] > parent_receives_at)
+
+    def assert_runner_waits_for_not_before(self, skip_delay=False):
+        with tempfile.TemporaryDirectory(prefix=".runner-order-", dir=HERE) as directory:
+            path = Path(directory)
+            clock = {"wall": 1000.0, "mono": 500.0}
+            start = {"wall": 1002, "mono": 502, "created_mono": 500}
+            deadline = {"wall": 1012, "mono": 512, "created_mono": 500}
+            attempt = mock.Mock(spec=dc.Attempt, path=path, t={"poll": 0.25})
+            attempt.register.return_value = {"pid": 101, "token": "fake-birth"}
+            reached = []
+            ack_present = []
+            attempt.decision.side_effect = lambda: {"decision": "committed"} if reached else None
+            def sleep(seconds):
+                self.assertTrue((path / "runner-ack.json").is_file(), "startup ACK precedes the activation wait")
+                clock["wall"] += seconds
+                clock["mono"] += seconds
+            def hook(name):
+                self.assertEqual(name, "before_backend_swap")
+                reached.append(clock["wall"])
+                ack_present.append((path / "runner-ack.json").is_file())
+            attempt.hook.side_effect = hook
+            dc.save(path / "activation.json", {"not_before": start, "deadline": deadline})
+            real_remaining = dc.remaining
+            def remaining(timer):
+                return 0 if skip_delay and timer == start else real_remaining(timer)
+            with mock.patch.object(dc, "verify_manifest"), \
+                    mock.patch.object(dc.time, "time", side_effect=lambda: clock["wall"]), \
+                    mock.patch.object(dc, "monotonic", side_effect=lambda: clock["mono"]), \
+                    mock.patch.object(dc.time, "sleep", side_effect=sleep), \
+                    mock.patch.object(dc, "remaining", side_effect=remaining):
+                dc.runner(attempt)
+            self.assertEqual(ack_present, [True])
+            self.assertEqual(len(reached), 1)
+            self.assertGreaterEqual(reached[0], start["wall"], "backend mutation started before not_before")
+            attempt.probe.assert_not_called()
+            attempt.swap_binary.assert_not_called()
+            attempt.decide.assert_not_called()
+
+    def test_runner_enforces_the_delay_after_writing_its_startup_ack(self):
+        self.assert_runner_waits_for_not_before()
+
+    def test_negative_control_detects_a_runner_that_skips_the_delay(self):
+        with self.assertRaisesRegex(AssertionError, "backend mutation started before not_before"):
+            self.assert_runner_waits_for_not_before(skip_delay=True)
+
+
 class ControllerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix=".fake-test-", dir=HERE))
@@ -748,11 +823,27 @@ class ControllerTests(unittest.TestCase):
         self.assertTrue((self.attempt.path / "runner-ack.json").is_file())
         self.assertTrue((self.attempt.path / "watchdog-ack.json").is_file())
         self.assertEqual(self.attempt.binary().stat().st_mtime_ns, old_stat.st_mtime_ns)
-        data = self.cli("activate", "--attempt", str(self.attempt.path))
-        self.assertGreater(data["not_before"]["wall"], time.time())
         self.assertEqual(dc.digest(self.attempt.binary()), self.attempt.c["old_binary_sha256"])
+        data = self.cli("activate", "--attempt", str(self.attempt.path))
+        # The subprocess may return after the deadline on a busy scheduler.
+        # Controlled-clock tests above verify the delay and mutation ordering.
+        self.assertEqual(data["ack_delay_seconds"], self.attempt.t["ack_delay"])
+        self.assertEqual(dc.read_json(self.attempt.path / "activation.json"),
+                         {key: data[key] for key in ("not_before", "deadline")})
         self.assertEqual(self.terminal(), "committed")
         self.cli("activate", "--attempt", str(self.attempt.path), success=False)
+
+    def test_delayed_activate_response_after_commit(self):
+        # Even a valid response delivered after commit must satisfy the test.
+        # The old post-response binary assertion rejected this legal ordering.
+        cli = self.cli
+        def delayed(*args, success=True):
+            data = cli(*args, success=success)
+            if args[0] == "activate" and success:
+                self.assertEqual(self.terminal(), "committed")
+            return data
+        with mock.patch.object(self, "cli", side_effect=delayed):
+            self.test_startup_ack_and_activation_delay()
 
     def test_global_lock_and_immutable_snapshots(self):
         self.prepare()

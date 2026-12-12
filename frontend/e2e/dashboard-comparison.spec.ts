@@ -1,3 +1,4 @@
+import { gotoPortal } from './page-readiness'
 import { test, expect } from '@playwright/test'
 import { prepare, keyActivityFixture } from './fixtures'
 import { assertPairedGeometry } from './paired-trend-geometry'
@@ -19,7 +20,7 @@ for (const locale of ['en', 'zh'] as const) for (const theme of ['light', 'dark'
     await page.route('**/api/v1/usage/stats**', route => route.fulfill({ json: { code: 0, data: stats } }))
     await page.route('**/api/v1/usage/dashboard/stats**', route => route.fulfill({ json: { code: 0, data: { ...stats, total_api_keys: 7, active_api_keys: 7, today_actual_cost: 719.97 / 7, rpm: 2, tpm: 216293, by_platform: [] } } }))
     await page.route('**/api/v1/usage/dashboard/snapshot-v2**', route => route.fulfill({ json: { code: 0, data: { trend, models: [], groups: [], key_activity_status: 'available', key_activity: keyActivityFixture() } } }))
-    await page.goto('/dashboard', { waitUntil: 'networkidle' })
+    await gotoPortal(page, '/dashboard')
     await expect(page.getByTestId('account-stat-grid')).toContainText('6.89B')
     await expect(page.getByTestId('account-stat-grid')).toContainText('13.21s')
     await expect(page.getByTestId('account-stat-grid')).toContainText('2,122.42')
@@ -93,7 +94,7 @@ for (const locale of ['en', 'zh'] as const) for (const theme of ['light', 'dark'
     await page.getByRole('button', { name: locale === 'zh' ? '刷新' : 'Refresh', exact: true }).last().click()
     await expect(comparison.locator('canvas')).toHaveCount(0)
     trend = points(7)
-    await page.goto('/usage', { waitUntil: 'networkidle' })
+    await gotoPortal(page, '/usage')
     await expect(page.locator('canvas').first()).toBeVisible()
     expect(runtimeErrors).toEqual([])
   })

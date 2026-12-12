@@ -1,3 +1,4 @@
+import { gotoPortal, reloadPortal } from './page-readiness'
 import { test, expect, type Page, type Request } from '@playwright/test'
 import { prepare, settings, user, subscriptionFixtures, keyActivityFixture, latestUsageDate } from './fixtures'
 import { assertPairedGeometry } from './paired-trend-geometry'
@@ -211,7 +212,7 @@ async function assertRecentErrorsLayout(page: Page) {
 
 async function openDashboard(page: Page, theme: 'light' | 'dark') {
   const fixture = await harness(page, theme)
-  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  await gotoPortal(page, '/dashboard')
   await expect(page.getByTestId('account-usage-page')).toBeVisible()
   await expect(page.getByTestId('account-insights-stats')).toBeVisible()
   // Dashboard charts intentionally disable animation in the component options, but
@@ -321,7 +322,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('subscription allowances share header and dashboard values without adding quota counters to expenses', async ({ page }, info) => {
   const fixture = await harness(page, 'light', 'en', true)
-  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  await gotoPortal(page, '/dashboard')
   const panel = page.getByTestId('dashboard-subscriptions')
   const mini = page.getByTestId('subscription-mini')
   await expect(panel).toBeVisible()
@@ -353,7 +354,7 @@ test('subscription allowances share header and dashboard values without adding q
 
 test('Chinese dashboard removes redundant copy and fits intermediate widths', async ({ page }, info) => {
   const fixture = await harness(page, 'dark', 'zh', true)
-  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  await gotoPortal(page, '/dashboard')
   await expect(page.getByTestId('active-keys-card')).toContainText('活跃密钥')
   await expect(page.getByTestId('total-keys-card')).toContainText('密钥总数')
   await expect(page.getByTestId('account-usage-page')).not.toContainText('仅显示你的账户')
@@ -384,7 +385,7 @@ test('figures at production scale are shortened and stay apart', async ({ page }
     total_cache_creation_tokens: 30000000, total_cache_read_tokens: 950000000, total_tokens: 1181869809,
     total_cost: 160.5, total_actual_cost: 139.27, average_duration_ms: 4200,
   } } }))
-  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  await gotoPortal(page, '/dashboard')
   const rolling = page.getByTestId('rolling-30d')
   await expect(rolling).toContainText('19.03K')
   await expect(rolling).toContainText('1.18B')
@@ -423,7 +424,7 @@ test('refresh selector persists all five values and pauses while hidden', async 
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await expect(page.locator('[data-testid="refresh-control"]')).toContainText('Next refresh')
-  await page.reload({ waitUntil: 'networkidle' })
+  await reloadPortal(page)
   await expect(refresh).toHaveAttribute('data-value', '300')
   await assertRenderedBoundary(page)
   assertBoundary(page, fixture.requests)
@@ -519,7 +520,7 @@ test('CSV export has BOM, headers, escaping, and no secret values', async ({ pag
 test('low balance uses purchase and redeem fallback, with an independent screenshot', async ({ page, browser }, info) => {
   const fixture = await harness(page, 'light')
   fixture.useLowBalance()
-  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  await gotoPortal(page, '/dashboard')
   await expect(page.getByTestId('balance-warning')).toBeVisible()
   await expect(page.getByTestId('account-balance')).toHaveText('¥140.00')
   if (info.project.name === 'desktop') await captureFullPage(page, `${SHOTS}/r9-low-balance.png`)
@@ -535,8 +536,8 @@ test('low balance uses purchase and redeem fallback, with an independent screens
   // payment config request is needed for the fallback path.
   await fallbackPage.route('**/api/v1/payment/config**', route => route.fulfill({ json: { code: 0, data: { enabled: false, payment_enabled: false } } }))
   await fallbackPage.evaluate(() => { if (window.__APP_CONFIG__) window.__APP_CONFIG__.payment_enabled = false })
-  await fallbackPage.reload({ waitUntil: 'networkidle' })
-  await fallbackPage.goto('/dashboard', { waitUntil: 'networkidle' })
+  await reloadPortal(fallbackPage)
+  await gotoPortal(fallbackPage, '/dashboard')
   await fallbackPage.getByTestId('service-top-up').click()
   await expect(fallbackPage).toHaveURL(/\/redeem$/)
   await assertRenderedBoundary(fallbackPage)
@@ -559,7 +560,7 @@ test('failed refresh keeps the last good snapshot and account switch cannot show
 
 test('dashboard requires a signed-in account', async ({ page }) => {
   await prepare(page, 'light', false)
-  await page.goto('/dashboard', { waitUntil: 'networkidle' })
+  await gotoPortal(page, '/dashboard', false)
   await expect(page).toHaveURL(/\/login/)
   await expect(page.getByTestId('account-usage-page')).toHaveCount(0)
   assertBoundary(page, [])
