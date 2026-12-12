@@ -22,6 +22,7 @@ const render = () => mount(DesktopAuthorizeView, { global: { stubs: { AgGlitchMa
 beforeEach(() => {
   vi.resetAllMocks()
   post.mockResolvedValue({ data: { status: 'available' } })
+  delete query.wallets
   Object.assign(query, valid)
   account.user = { id: 45, email: 'person@example.test' }
 })
@@ -149,6 +150,43 @@ describe('desktop consent', () => {
     expect(wrapper.text()).toContain('desktop.accountChanged')
     expect(wrapper.get('[data-testid=allow-device]').attributes('disabled')).toBeDefined()
     expect(post).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('shows the multi-wallet scope only on request and sends only the approved IDs', async () => {
+    query.wallets = '1'
+    getAvailable.mockResolvedValue([19, 20, 21].map(id => ({ id, platform: 'openai', status: 'active', name: 'Wallet ' + id })))
+    post.mockResolvedValueOnce({ data: { status: 'available' } }).mockRejectedValueOnce({ status: 503 })
+    const wrapper = render()
+    await flushPromises()
+    const choices = wrapper.findAll('[data-testid=desktop-wallets] input')
+    expect(choices).toHaveLength(2)
+    expect((choices[0].element as HTMLInputElement).checked).toBe(true)
+    await choices[0].setValue(false)
+    await wrapper.get('[data-testid=allow-device]').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/desktop/authorize', expect.objectContaining({ expected_user_id: 45, group_id: 19, wallet_ids: [21] }))
+    wrapper.unmount()
+  })
+
+  it('supports authorising just one wallet and rejects invalid scopes before consent', async () => {
+    expect(desktopRequest({ ...valid, wallets: ['1', '1'] })).toBeNull()
+    const req = desktopRequest({ ...valid, wallets: '1' })!
+    for (const walletIds of [[19], [0], [-8], [20, 20], Array.from({ length: 64 }, (_, i) => i + 50)]) {
+      await expect(desktopCallback(req, { userId: 45, groupId: 19, walletIds })).rejects.toThrow()
+    }
+    await expect(desktopCallback(desktopRequest(valid)!, { userId: 45, groupId: 19, walletIds: [20] })).rejects.toThrow()
+    expect(post).not.toHaveBeenCalled()
+    query.wallets = '1'
+    getAvailable.mockResolvedValue([19, 20].map(id => ({ id, platform: 'anthropic', status: 'active', name: 'Wallet ' + id })))
+    post.mockResolvedValueOnce({ data: { status: 'available' } }).mockRejectedValueOnce({ status: 503 })
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-testid=desktop-wallets] button').trigger('click')
+    await wrapper.get('[data-testid=allow-device]').trigger('click')
+    await flushPromises()
+    expect(post.mock.calls[1][1]).not.toHaveProperty('wallet_ids')
+    expect(post.mock.calls[1][1].group_id).toBe(19)
     wrapper.unmount()
   })
 
