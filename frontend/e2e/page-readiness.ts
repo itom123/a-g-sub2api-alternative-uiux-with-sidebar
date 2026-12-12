@@ -4,14 +4,27 @@ import { expect, type Page, type Request } from '@playwright/test'
  * requests forever. Fixtures prepare storage on /login before the target loads. */
 export function trackPageReads(page: Page) {
   const active = new Set<Request>()
+  let documentNavigation: Request | undefined
   const started = (request: Request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      documentNavigation = request
+      return
+    }
     const path = new URL(request.url()).pathname
     if ((path.startsWith('/api/') || path === '/setup/status')
       && path !== '/api/v1/currency' && !/\/(events|stream)(\/|$)/.test(path)) active.add(request)
   }
-  const finished = (request: Request) => active.delete(request)
+  const finished = (request: Request) => {
+    active.delete(request)
+    if (documentNavigation === request) documentNavigation = undefined
+  }
   const navigated = (frame: ReturnType<Page['mainFrame']>) => {
-    if (frame === page.mainFrame()) active.clear()
+    // Vue Router query synchronization also emits framenavigated. Only a
+    // committed document request can abandon the previous document's reads.
+    if (frame === page.mainFrame() && documentNavigation) {
+      active.clear()
+      documentNavigation = undefined
+    }
   }
   page.on('request', started)
   page.on('requestfinished', finished)

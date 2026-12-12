@@ -10,14 +10,19 @@ test('cancelled preparation reads cannot block the current document; current rea
   const mainFrame = {}
   const page = Object.assign(events, { mainFrame: () => mainFrame }) as unknown as Page
   const legacy = new Set<Request>()
-  events.on('request', request => legacy.add(request))
+  events.on('request', request => { if (new URL(request.url()).pathname.startsWith('/api/')) legacy.add(request) })
   events.on('requestfinished', request => legacy.delete(request))
   events.on('requestfailed', request => legacy.delete(request))
   const reads = trackPageReads(page)
-  const request = (path: string) => ({ url: () => `http://127.0.0.1/api/v1/${path}` }) as Request
+  const request = (path: string, navigation = false) => ({
+    url: () => `http://127.0.0.1${navigation ? path : `/api/v1/${path}`}`,
+    isNavigationRequest: () => navigation,
+    frame: () => mainFrame,
+  }) as unknown as Request
   events.emit('request', request('auth/me'))
   events.emit('request', request('admin/compliance'))
   expect(reads.pending()).toHaveLength(2)
+  events.emit('request', request('/admin/usage', true))
   events.emit('framenavigated', mainFrame)
   const current = request('admin/usage')
   events.emit('request', current)
@@ -31,6 +36,40 @@ test('cancelled preparation reads cannot block the current document; current rea
   expect(legacy.size).toBe(2)
   await waiting
   reads.dispose()
+})
+
+test('same-document query changes keep current reads pending until their response finishes', async ({ page }) => {
+  let release: (() => Promise<void>) | undefined
+  let requestStarted: () => void
+  const started = new Promise<void>(resolve => { requestStarted = resolve })
+  await page.route('**/e2e/readiness-history', route => route.fulfill({ contentType: 'text/html', body:
+    '<div id="app"><main class="ag-workspace"><p id="result">Loading</p></main></div><script>fetch("/api/v1/readiness-history").then(r=>r.text()).then(t=>document.querySelector("#result").textContent=t)</script>' }))
+  await page.route('**/api/v1/readiness-history', route => {
+    release = () => route.fulfill({ body: 'Loaded response' })
+    requestStarted()
+  })
+  const reads = trackPageReads(page)
+  let waiting: Promise<void> | undefined
+  let finished = false
+  try {
+    await page.goto('/e2e/readiness-history', { waitUntil: 'domcontentloaded' })
+    await started
+    await expect(page.locator('#result')).toHaveText('Loading')
+    waiting = reads().then(() => { finished = true })
+    const sameDocument = page.waitForEvent('framenavigated', frame => frame === page.mainFrame())
+    await page.evaluate(() => history.replaceState({}, '', '?sync=1'))
+    await sameDocument
+    expect(reads.pending(), 'Query synchronization must retain the current in-flight response').toEqual(['/api/v1/readiness-history'])
+    expect(finished).toBe(false)
+    await release!()
+    release = undefined
+    await waiting
+    await expect(page.locator('#result')).toHaveText('Loaded response')
+  } finally {
+    if (release) await release()
+    if (waiting) await waiting
+    reads.dispose()
+  }
 })
 
 test('navigation readiness waits for the current page response before measuring it', async ({ page }) => {
