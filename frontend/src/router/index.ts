@@ -349,6 +349,17 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/oauth/desktop/authorize',
+    name: 'DesktopAuthorize',
+    component: () => import('@/views/auth/DesktopAuthorizeView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'AG Desktop',
+      titleKey: 'desktop.title'
+    }
+  },
+  {
     path: '/oauth/mcp/authorize',
     name: 'MCPOAuthAuthorize',
     component: () => import('@/views/auth/MCPOAuthAuthorizeView.vue'),

@@ -4,6 +4,7 @@ import glaud from './glaud'
 import arcade from './arcade'
 import adminAccessKeys from './adminAccessKeys'
 import mcp from './mcp'
+import desktop from './desktop'
 import landing from './landing'
 import common from './common'
 import dashboard from './dashboard'
@@ -25,6 +26,7 @@ export default {
   arcade,
   adminAccessKeys,
   mcp,
+  desktop,
   ...landing,
   ...common,
   ...dashboard,
