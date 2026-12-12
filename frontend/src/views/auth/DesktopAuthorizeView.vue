@@ -15,9 +15,9 @@
         <p v-else-if="busy" role="status">{{ t('desktop.working') }}</p>
         <p v-else-if="!groups.length" role="status">{{ t('desktop.empty') }}</p>
         <div v-else>
-          <label class="mb-2 block text-xs" for="desktop-group">{{ t('desktop.group') }}</label>
+          <label class="mb-2 block text-xs" for="desktop-group">{{ t(request.wallets ? 'desktop.firstWallet' : 'desktop.group') }}</label>
           <Select
-            id="desktop-group" v-model="selected" :options="options" :aria-label="t('desktop.group')"
+            id="desktop-group" v-model="selected" :options="options" :aria-label="t(request.wallets ? 'desktop.firstWallet' : 'desktop.group')"
             aria-describedby="desktop-catalog" :error="catalog === 'empty' || catalog === 'failed'"
           />
           <div id="desktop-catalog" role="status" aria-live="polite" class="mt-2 text-sm">
@@ -29,11 +29,27 @@
               <button type="button" class="ml-1 underline" @click="recheck++">{{ t('desktop.retry') }}</button>
             </template>
           </div>
+          <fieldset v-if="request.wallets && groups.length > 1" :disabled="busy || !!failed" class="mt-4 min-w-0 space-y-1" data-testid="desktop-wallets">
+            <legend class="mb-2 text-sm font-semibold">{{ t('desktop.otherWallets') }}</legend>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span role="status">{{ t('desktop.walletCount', { count: additional.length + 1 }) }}</span>
+              <button type="button" class="underline" @click="included = additional.length ? [] : groups.map(g => g.id).filter(id => id !== selected).slice(0, 63)">
+                {{ t(additional.length ? 'desktop.primaryOnly' : 'desktop.selectAll') }}
+              </button>
+            </div>
+            <div class="max-h-44 overflow-y-auto">
+              <label v-for="g in groups.filter(g => g.id !== selected)" :key="g.id" class="flex min-h-9 items-center gap-2 py-1 text-sm">
+                <input v-model="included" type="checkbox" :value="g.id" :disabled="additional.length >= 63 && !included.includes(g.id)" />
+                <span class="break-all">{{ g.name }} · {{ t(g.subscription_type === 'subscription' ? 'desktop.plan' : 'desktop.wallet') }}</span>
+              </label>
+            </div>
+            <p v-if="groups.length > 64" class="text-xs">{{ t('desktop.maxWallets') }}</p>
+          </fieldset>
         </div>
-        <p class="text-sm">{{ t('desktop.terms') }}</p>
+        <p class="text-sm">{{ t(request.wallets ? 'desktop.walletTerms' : 'desktop.terms') }}</p>
         <div class="flex flex-wrap justify-end gap-3">
           <button type="button" class="btn btn-secondary" :disabled="busy" @click="decide(false)">{{ t('desktop.cancel') }}</button>
-          <button type="button" class="btn btn-primary" data-testid="allow-device" :disabled="busy || !!failed || !ready || !selected || !accountId" @click="decide(true)">{{ t('desktop.allow') }}</button>
+          <button type="button" class="btn btn-primary" data-testid="allow-device" :disabled="busy || !!failed || !ready || !selected || !accountId" @click="decide(true)">{{ t(request.wallets && additional.length ? 'desktop.allowWallets' : 'desktop.allow', { count: additional.length + 1 }) }}</button>
         </div>
       </template>
     </section>
@@ -65,6 +81,10 @@ const busy = ref(false)
 const failed = ref<'desktop.failed' | 'desktop.accountChanged' | null>(null)
 const selected = ref<number | null>(null)
 const groups = ref<Group[]>([])
+const included = ref<number[]>([])
+const additional = computed(() => request.value?.wallets
+  ? groups.value.filter(g => g.id !== selected.value && included.value.includes(g.id)).map(g => g.id)
+  : [])
 const catalog = ref<DesktopCatalog | 'checking' | 'failed'>('checking')
 const recheck = ref(0)
 const ready = computed(() => catalog.value === 'available' || catalog.value === 'after_grant')
@@ -76,6 +96,7 @@ watch([request, accountId], async ([q, userId], _, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => controller.abort())
   groups.value = []
+  included.value = []
   selected.value = null
   busy.value = false
   failed.value = userId ? null : 'desktop.accountChanged'
@@ -87,6 +108,7 @@ watch([request, accountId], async ([q, userId], _, onCleanup) => {
     groups.value = list.filter(g => g.status === 'active' &&
       (platformUsesGateway(g.platform, 'openai') || ['anthropic', 'composite'].includes(g.platform)))
     selected.value = groups.value[0]?.id ?? null
+    if (q.wallets && groups.value.length <= 64) included.value = groups.value.map(g => g.id)
   } catch {
     if (!controller.signal.aborted) failed.value = 'desktop.failed'
   } finally {
@@ -120,7 +142,7 @@ async function decide(allow: boolean) {
   const groupId = selected.value
   if (!q || busy.value) return
   const consent = userId && groupId && ready.value && !failed.value && groups.value.some(g => g.id === groupId)
-    ? { userId, groupId } : undefined
+    ? { userId, groupId, walletIds: additional.value } : undefined
   if (allow && !consent) return
   busy.value = true
   try {

@@ -52,6 +52,10 @@ func (f *testKeys) Create(_ context.Context, id int64, req service.CreateAPIKeyR
 	f.key = service.APIKey{ID: 12, UserID: id, GroupID: req.GroupID, Key: nonce(), Status: service.StatusActive}
 	return &f.key, nil
 }
+func (f *testKeys) Update(context.Context, int64, int64, service.UpdateAPIKeyRequest) (*service.APIKey, error) {
+	// Single-wallet authorizations never provision extra keys.
+	return nil, errAccess
+}
 func (f *testKeys) Delete(_ context.Context, id, uid int64) error {
 	if f.failDelete {
 		return errors.New("temporary storage issue")

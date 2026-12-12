@@ -73,9 +73,10 @@ func (b *Broker) Authorize(c *gin.Context) {
 	}
 	var req struct {
 		groupSelection
-		Challenge string `json:"code_challenge"`
-		Method    string `json:"code_challenge_method"`
-		Redirect  string `json:"redirect_uri"`
+		WalletIDs []int64 `json:"wallet_ids"`
+		Challenge string  `json:"code_challenge"`
+		Method    string  `json:"code_challenge_method"`
+		Redirect  string  `json:"redirect_uri"`
 	}
 	if !decode(c, &req) {
 		return
@@ -88,7 +89,7 @@ func (b *Broker) Authorize(c *gin.Context) {
 		return
 	}
 	middleware.SetAuditAction(c, "user.desktop.authorize")
-	code, err := b.authorize(c.Request.Context(), subject.UserID, req.GroupID, req.Challenge, req.Redirect)
+	code, err := b.authorize(c.Request.Context(), subject.UserID, req.GroupID, req.Challenge, req.Redirect, req.WalletIDs...)
 	if err != nil {
 		fail(c, err)
 		return
@@ -103,6 +104,8 @@ func (b *Broker) Token(c *gin.Context) {
 		Verifier string `json:"code_verifier"`
 		Redirect string `json:"redirect_uri"`
 		Refresh  string `json:"refresh_token"`
+		Access   string `json:"access_token"`
+		GroupID  int64  `json:"group_id"`
 	}
 	if !decode(c, &req) {
 		return
@@ -110,6 +113,15 @@ func (b *Broker) Token(c *gin.Context) {
 	var s *session
 	var err error
 	switch {
+	case req.Type == "wallet" && req.Code == "" && req.Verifier == "" && req.Redirect == "" && req.Refresh == "" && req.GroupID > 0 && req.Access != "":
+		var id int64
+		id, err = b.bindWallet(c.Request.Context(), req.Access, req.GroupID)
+		if err == nil {
+			c.JSON(http.StatusOK, gin.H{"group_id": req.GroupID, "key_id": id})
+			return
+		}
+	case req.Access != "" || req.GroupID != 0:
+		err = errRequest
 	case req.Type == "authorization_code" && req.Refresh == "":
 		s, err = b.exchange(c.Request.Context(), req.Code, req.Verifier, req.Redirect)
 	case req.Type == "refresh_token" && req.Code == "" && req.Verifier == "" && req.Redirect == "":

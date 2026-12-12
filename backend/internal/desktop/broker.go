@@ -1,4 +1,4 @@
-// Package desktop binds browser consent to one expiring, owner-scoped AG key.
+// Package desktop binds browser consent to expiring, owner-scoped AG wallet keys.
 // The desktop never receives the backing key. Redis stores grant metadata and proof digests.
 package desktop
 
@@ -43,6 +43,7 @@ type Keys interface {
 	DesktopIdentity(context.Context, int64, int64) (int64, string, *service.Group, error)
 	GetByID(context.Context, int64) (*service.APIKey, error)
 	Create(context.Context, int64, service.CreateAPIKeyRequest) (*service.APIKey, error)
+	Update(context.Context, int64, int64, service.UpdateAPIKeyRequest) (*service.APIKey, error)
 	Delete(context.Context, int64, int64) error
 }
 type Broker struct {
@@ -62,19 +63,21 @@ type grant struct {
 	Access, Refresh, Previous string
 	AccessEnd, Expires        int64
 	Revoked                   bool
+	Wallets                   []walletGrant `json:",omitempty"`
 }
 type session struct {
-	AccessToken   string `json:"access_token"`
-	RefreshToken  string `json:"refresh_token"`
-	ExpiresIn     int64  `json:"expires_in"`
-	GrantExpires  int64  `json:"grant_expires"`
-	UserID        int64  `json:"user_id"`
-	Label         string `json:"label"`
-	GroupID       int64  `json:"group_id"`
-	GroupName     string `json:"group_name"`
-	GroupPlatform string `json:"group_platform"`
-	KeyID         int64  `json:"key_id"`
-	Protocol      string `json:"protocol"`
+	AccessToken   string        `json:"access_token"`
+	RefreshToken  string        `json:"refresh_token"`
+	ExpiresIn     int64         `json:"expires_in"`
+	GrantExpires  int64         `json:"grant_expires"`
+	UserID        int64         `json:"user_id"`
+	Label         string        `json:"label"`
+	GroupID       int64         `json:"group_id"`
+	GroupName     string        `json:"group_name"`
+	GroupPlatform string        `json:"group_platform"`
+	KeyID         int64         `json:"key_id"`
+	Protocol      string        `json:"protocol"`
+	Wallets       []walletProof `json:"wallets,omitempty"`
 }
 
 func nonce() string {
@@ -126,7 +129,7 @@ func (b *Broker) subject(ctx context.Context, uid, gid int64) (consent, string, 
 	return consent{uid, version, gid, g.Platform}, label, g, nil
 }
 
-func (b *Broker) authorize(ctx context.Context, uid, gid int64, challenge, uri string) (string, error) {
+func (b *Broker) authorize(ctx context.Context, uid, gid int64, challenge, uri string, wallets ...int64) (string, error) {
 	if uid <= 0 || gid <= 0 || !encoded.MatchString(challenge) || !validLoopback(uri) {
 		return "", errRequest
 	}
@@ -134,8 +137,12 @@ func (b *Broker) authorize(ctx context.Context, uid, gid int64, challenge, uri s
 	if err != nil {
 		return "", err
 	}
+	additional, err := b.approveWallets(ctx, c, wallets)
+	if err != nil {
+		return "", err
+	}
 	code := nonce()
-	data, err := json.Marshal(c)
+	data, err := json.Marshal(ticket{consent: c, Wallets: additional})
 	if err != nil {
 		return "", err
 	}
@@ -152,7 +159,7 @@ func (g *grant) rotate(id, label, group string) session {
 	return session{
 		AccessToken: access, RefreshToken: refresh, ExpiresIn: g.AccessEnd - now, GrantExpires: g.Expires,
 		UserID: g.UserID, Label: label, GroupID: g.GroupID, GroupName: group, GroupPlatform: g.Platform,
-		KeyID: g.KeyID, Protocol: "openai-completions",
+		KeyID: g.KeyID, Protocol: "openai-completions", Wallets: g.rotateWallets(id),
 	}
 }
 func keyName(id string) string { return namespace + "grant:" + digest(id) }
@@ -167,7 +174,7 @@ func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*ses
 	if err != nil {
 		return nil, err
 	}
-	var c consent
+	var c ticket
 	if json.Unmarshal(data, &c) != nil || c.UserID <= 0 || c.GroupID <= 0 {
 		return nil, errInvalid
 	}
@@ -175,8 +182,11 @@ func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*ses
 	if err != nil {
 		return nil, err
 	}
-	if c != current {
+	if c.consent != current {
 		return nil, errInvalid
+	}
+	if err = b.checkTicket(ctx, &c); err != nil {
+		return nil, err
 	}
 	id := nonce()
 	days := grantDays
@@ -186,7 +196,7 @@ func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*ses
 	if err != nil {
 		return nil, err
 	}
-	g := grant{consent: c, KeyID: key.ID, Expires: time.Now().Add(grantDays * 24 * time.Hour).Unix()}
+	g := grant{consent: c.consent, Wallets: c.Wallets, KeyID: key.ID, Expires: time.Now().Add(grantDays * 24 * time.Hour).Unix()}
 	if key.ExpiresAt != nil {
 		g.Expires = min(g.Expires, key.ExpiresAt.Unix())
 	}
@@ -260,12 +270,19 @@ func (b *Broker) resolve(ctx context.Context, token string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if !matches(g.Access, token) || g.AccessEnd <= time.Now().Unix() {
+	w := g.wallet(token)
+	if g.AccessEnd <= time.Now().Unix() || (w == nil && !matches(g.Access, token)) {
 		return "", errInvalid
 	}
 	k, _, _, err := b.current(ctx, g)
 	if err != nil {
 		return "", err
+	}
+	if w != nil {
+		k, err = b.walletKey(ctx, w)
+		if err != nil {
+			return "", err
+		}
 	}
 	return k.Key, nil
 }
@@ -318,7 +335,7 @@ func (b *Broker) change(ctx context.Context, token string, revoke bool) (*sessio
 		return nil, err
 	}
 	if retired.Revoked {
-		if err = b.keys.Delete(ctx, retired.KeyID, retired.UserID); err != nil && !errors.Is(err, service.ErrAPIKeyNotFound) {
+		if err = b.deleteGrantKeys(ctx, retired); err != nil {
 			return nil, err
 		}
 		if err = b.db.Del(ctx, key).Err(); err != nil {
