@@ -42,10 +42,12 @@ export function markIconOnlyButtons(root: ParentNode = document): void {
 
 /** Keeps the marks current as views render and breakpoints change; returns a function that stops observing. */
 export function observeIconOnlyButtons(root: HTMLElement = document.body): () => void {
+  let stopped = false
   let scheduled = false
   let frame = 0
   const run = () => {
     scheduled = false
+    if (stopped) return
     markIconOnlyButtons(root)
     // Refresh buttons become the icon alone (utils/refreshButtons.ts); attribute writes only, as above.
     markRefreshButtons(root)
@@ -53,17 +55,24 @@ export function observeIconOnlyButtons(root: HTMLElement = document.body): () =>
     fitSegmentedControls(root)
   }
   const schedule = () => {
-    if (scheduled) return
+    if (stopped || scheduled) return
     scheduled = true
     frame = requestAnimationFrame(run)
   }
   const observer = new MutationObserver(schedule)
   observer.observe(root, { childList: true, subtree: true, characterData: true })
   window.addEventListener('resize', schedule)
+  // A webfont can widen labels without changing the group's width or DOM.
+  // Reuse the existing fit after initial fonts settle and after later loads.
+  const fonts = root.ownerDocument.fonts
+  fonts?.addEventListener('loadingdone', schedule)
+  void fonts?.ready.then(schedule)
   run()
   return () => {
+    stopped = true
     observer.disconnect()
     window.removeEventListener('resize', schedule)
+    fonts?.removeEventListener('loadingdone', schedule)
     if (scheduled) cancelAnimationFrame(frame)
     scheduled = false
   }

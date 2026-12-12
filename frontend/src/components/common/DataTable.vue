@@ -72,7 +72,7 @@
             >
               {{ column.fullLabel || column.label }}
             </span>
-            <div class="data-card-value min-w-0 max-w-full text-right text-sm text-gray-900 dark:text-gray-100">
+            <div class="data-card-value min-w-0 max-w-full [overflow-wrap:anywhere] text-right text-sm text-gray-900 dark:text-gray-100">
               <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]" :expanded="actionsExpanded" :mobile="true">
                 {{ column.formatter ? column.formatter(row[column.key], row) : row[column.key] }}
               </slot>

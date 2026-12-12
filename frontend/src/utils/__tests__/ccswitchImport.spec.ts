@@ -5,6 +5,16 @@ const base = { baseUrl: 'https://api.example.com', platform: 'openai', clientTyp
 const params = (input = base) => new URL(buildCcSwitchImportDeeplink(input)).searchParams
 
 describe('CC Switch credential routing and model policy', () => {
+  it.each(['http', 'websocket'] as const)('exports explicit %s transport without changing the scoped Codex model or auth', codexTransport => {
+    const result = new URL(buildCcSwitchImportDeeplink({ ...base, codexTransport })).searchParams
+    expect(result.get('app')).toBe('codex')
+    expect(result.get('model')).toBe('permitted-model')
+    const payload = JSON.parse(atob(result.get('config')!))
+    expect(payload.config).toContain(`supports_websockets = ${codexTransport === 'websocket'}`)
+    expect(payload.config).toContain('requires_openai_auth = false')
+    expect(payload.config).toContain('experimental_bearer_token = "sk-test"')
+    expect(payload.config).not.toContain('[features]')
+  })
   it('exports the selected model and preserves Codex authentication without global feature changes', () => {
     const result = params()
     expect(result.get('model')).toBe('permitted-model')
@@ -12,6 +22,7 @@ describe('CC Switch credential routing and model policy', () => {
     const payload = JSON.parse(atob(result.get('config')!))
     expect(payload.config).toContain('model = "permitted-model"')
     expect(payload.config).toContain('requires_openai_auth = false')
+    expect(payload.config).not.toContain('supports_websockets')
     expect(payload.config).toContain('experimental_bearer_token = "sk-test"')
     expect(payload.config).toContain('"x-openai-actor-authorization" = "local-image-extension"')
     expect(payload.config).not.toContain('[features]')

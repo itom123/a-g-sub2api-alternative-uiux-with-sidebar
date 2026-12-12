@@ -18,6 +18,14 @@
           <p v-if="!clients.length" role="status" class="ag-import-status">{{ t('ccSwitchImport.unsupported') }}</p>
           <p v-if="verifiedKey?.group?.platform === 'composite'" class="ag-import-caution">{{ t('ccSwitchImport.compositeNote') }}</p>
           <p v-if="client === 'claude-desktop'" class="ag-import-caution" data-testid="ccs-desktop-note">{{ t('ccSwitchImport.desktopNote') }}</p>
+          <template v-if="client === 'codex'">
+            <label class="ag-import-label" :for="`ccs-transport-${apiKey?.id}`">{{ t('ccSwitchImport.codexTransport') }}</label>
+            <select :id="`ccs-transport-${apiKey?.id}`" v-model="codexTransport" class="input" data-testid="ccs-transport" :disabled="busy">
+              <option value="">{{ t('ccSwitchImport.codexTransportDefault') }}</option>
+              <option value="http">{{ t('ccSwitchImport.codexTransportHttp') }}</option>
+              <option value="websocket">{{ t('ccSwitchImport.codexTransportWebSocket') }}</option>
+            </select>
+          </template>
         </li>
         <li class="ag-import-step" data-step="route">
           <label class="ag-import-label" :for="`ccs-route-${apiKey?.id}`">{{ t('ccSwitchImport.route') }}</label>
@@ -54,6 +62,7 @@
             <div><dt>{{ t('ccSwitchImport.previewProtocol') }}</dt><dd>{{ t(`ccSwitchImport.clients.${preview.app}`) }} · {{ preview.apiFormat === 'anthropic' ? 'Anthropic Messages' : client === 'gemini' ? 'Gemini API' : 'OpenAI Responses' }}</dd></div>
             <div><dt>{{ t('ccSwitchImport.previewEndpoint') }}</dt><dd>{{ preview.endpoint }}</dd></div>
             <div><dt>{{ t('ccSwitchImport.model') }}</dt><dd>{{ preview.model }}</dd></div>
+            <div v-if="client === 'codex'"><dt>{{ t('ccSwitchImport.codexTransport') }}</dt><dd>{{ t(codexTransport === 'http' ? 'ccSwitchImport.codexTransportHttp' : codexTransport === 'websocket' ? 'ccSwitchImport.codexTransportWebSocket' : 'ccSwitchImport.codexTransportDefault') }}</dd></div>
             <template v-if="client === 'claude'">
               <div data-testid="ccs-compaction-window"><dt>{{ t('ccSwitchImport.claudeCompactionWindow') }}</dt><dd>{{ claudeCompactionTokens }} tokens</dd></div>
               <div data-testid="ccs-model-context-limit"><dt>{{ t('ccSwitchImport.claudeModelContextLimit') }}</dt><dd>{{ t('ccSwitchImport.claudeModelContextLimitValue') }}</dd></div>
@@ -103,6 +112,7 @@ const { t } = useI18n()
 const claudeCompactionTokens = Number(CC_SWITCH_CLAUDE_AUTO_COMPACT_WINDOW).toLocaleString('en-US')
 const appStore = useAppStore()
 const client = ref<CcSwitchClientType>('claude')
+const codexTransport = ref<'' | 'http' | 'websocket'>('')
 const route = ref('')
 const model = ref('')
 const models = ref<string[]>([])
@@ -157,6 +167,7 @@ async function loadModels() {
 }
 watch(route, () => { if (verifiedKey.value) void loadModels() })
 watch(() => props.apiKey, () => {
+  codexTransport.value = ''
   model.value = ''; for (const role of CLAUDE_MODEL_ROLES) roleModels[role] = ''
   route.value = routes.value[0]?.endpoint || ''
   client.value = ccSwitchClients(props.apiKey?.group)[0] || 'claude'
@@ -167,7 +178,7 @@ async function importProvider() {
   if (!canImport.value || busy.value || !previous) return
   submitting.value = true
   const request = generation
-  const chosen = { client: client.value, route: route.value, model: model.value, roles: { ...roleModels } }
+  const chosen = { client: client.value, transport: codexTransport.value, route: route.value, model: model.value, roles: { ...roleModels } }
   const signal = AbortSignal.timeout(15000)
   try {
     // Recheck policy, key state and routes immediately before handing credentials to the client.
@@ -186,7 +197,8 @@ async function importProvider() {
     const deeplink = buildCcSwitchImportDeeplink({
       baseUrl: chosen.route, platform: key.group!.platform, clientType: chosen.client,
       providerName: `${settings.site_name || DEFAULT_SITE_NAME} · ${selectedRoute.value?.name || chosen.route} · ${t(`ccSwitchImport.clients.${chosen.client}`)}`,
-      apiKey: key.key, model: chosen.model, allowedModels: currentModels, roleModels: chosen.roles
+      apiKey: key.key, model: chosen.model, allowedModels: currentModels, roleModels: chosen.roles,
+      ...(chosen.client === 'codex' && chosen.transport ? { codexTransport: chosen.transport } : {})
     })
     window.open(deeplink, '_self')
     appStore.showSuccess(t('ccSwitchImport.handoff'))

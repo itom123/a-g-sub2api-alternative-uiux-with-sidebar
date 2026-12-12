@@ -398,6 +398,16 @@ require_text backend/internal/handler/model_plaza_handler.go 'redactPlazaProvide
 require_text backend/internal/handler/available_channel_handler.go 'redactChannelProviderPricing' "available-channel quotes obey the same disclosure policy"
 require_text frontend/src/features/pricing-controls/ReferencePricePreview.vue 'reference-price-preview' "reference maintenance keeps explicit preview/apply"
 
+# 37. Existing AG accounts authorize one scoped desktop grant through the browser.
+require_text backend/internal/server/router.go 'routes.RegisterDesktopRoutes(' "desktop authentication wraps the existing gateway middleware"
+require_text backend/internal/desktop/broker.go 'b.db.GetDel(ctx, codeKey(code, digest(verifier), uri))' "desktop one-time codes bind S256 proof and exact loopback redirect"
+require_text backend/internal/desktop/http.go 'req.ExpectedUserID != subject.UserID' "desktop consent rejects a changed browser account"
+require_text backend/internal/desktop/http.go 'case "GET /v1/models", "GET /v1/usage", "POST /v1/chat/completions":' "desktop credentials remain limited to the explicit model, usage and chat routes"
+require_text backend/internal/handler/gateway_handler.go 'desktop.IsDeviceRequest(c)' "desktop catalog retains its scoped gateway branch"
+require_text backend/internal/handler/gateway_handler.go 'h.gatewayService.DesktopModels(' "desktop catalog does not fall back to public static models"
+require_text backend/internal/service/desktop_identity.go 's.canUserBindGroup(ctx, u, group)' "desktop consent retains ordinary AG group binding permissions"
+require_text frontend/src/views/auth/DesktopAuthorizeView.vue 'userId === accountId.value' "desktop browser callback remains bound to the displayed account"
+
 # 36. The inactive host template preserves bounded handover and a short external stop.
 require_text deploy/production/launchd-run.sh 'set -euo pipefail' "wrapper retains strict shell semantics"
 require_text deploy/production/launchd-run.sh 'finish_drainer drain_preempted' "second handover bounds predecessor count"
@@ -440,6 +450,11 @@ else
 	echo "== Go guard tests"
 	# Every Test function in these files must exist and pass. Deleting a file or a test fails the guard.
 	GO_GUARD_FILES=(
+        # 37. Browser-approved scoped desktop credentials and model access.
+        backend/internal/desktop/broker_test.go
+        backend/internal/server/routes/desktop_test.go
+        backend/internal/service/desktop_identity_test.go
+        backend/internal/service/desktop_models_test.go
         backend/internal/service/pricing_visibility_test.go
         backend/internal/handler/pricing_visibility_test.go
         backend/internal/handler/admin/pricing_visibility_test.go
@@ -457,6 +472,7 @@ else
 		backend/internal/service/subscription_billing_boundary_test.go
 		backend/internal/service/admin_group_sharing_test.go
 		backend/internal/service/billing_cache_service_sharing_test.go
+		backend/internal/service/billing_cache_subscription_platform_quota_test.go
 		backend/internal/service/gateway_usage_billing_sharing_test.go
 		backend/internal/server/middleware/api_key_auth_sharing_test.go
 		# 2. Payments
@@ -535,6 +551,8 @@ else
 	echo
 	echo "== Frontend guard specs"
 	if (cd frontend && pnpm exec vitest run \
+        src/views/auth/__tests__/DesktopAuthorizeView.spec.ts \
+        src/router/__tests__/desktop-route.spec.ts \
         src/features/pricing-comparison/__tests__/pricingComparison.spec.ts \
         src/features/pricing-comparison/__tests__/PriceComparisonExplorer.spec.ts \
         src/components/modelPlaza/__tests__/ModelPlazaContent.spec.ts \

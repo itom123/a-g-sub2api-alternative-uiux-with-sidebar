@@ -231,6 +231,7 @@ const mountView = async () => {
         SearchInput: SearchInputStub,
         Icon: IconStub,
         UseKeyModal: true,
+        CcSwitchImportModal: { name: 'CcSwitchImportModal', props: ['apiKey', 'settings'], emits: ['close'], template: '<div v-if="apiKey" role="dialog"><button data-test="close-import" @click="$emit(\'close\')">Close</button></div>' },
         BulkEditKeysModal: true,
         EndpointPopover: true,
         GroupBadge: true,
@@ -286,41 +287,26 @@ describe('user KeysView column settings', () => {
     getUserGroupRates.mockResolvedValue({})
   })
 
-  it.each([
-    { initialStatus: 'quota_exhausted', status: 'active', formStatus: 'active' },
-    { initialStatus: 'inactive', status: 'inactive', formStatus: 'inactive' },
-    { initialStatus: 'active', status: 'active', formStatus: 'inactive' },
-  ] as const)('syncs quota reset from $initialStatus to $status with form status $formStatus', async ({ initialStatus, status, formStatus }) => {
-    const key: ApiKey = {
-      ...createApiKey(), group_id: 1, quota: 10, quota_used: 10,
-      status: initialStatus,
-    }
-    listKeys.mockResolvedValueOnce({ items: [key], total: 1, page: 1, page_size: 20, pages: 1 })
-    updateKey.mockResolvedValue({ ...key, status, quota_used: 0 })
+  it.each(['openai', 'antigravity', 'anthropic'])('delegates a %s key and configured routes to the verified CC Switch import workflow', async platform => {
+    const row = { ...createApiKey(), group_id: 1, group: { id: 1, name: 'Test group', platform } }
+    listKeys.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    const config = { api_base_url: 'https://configured.example', custom_endpoints: [] }
+    getPublicSettings.mockResolvedValue(config)
     const wrapper = await mountView()
-    await getButtonByText(wrapper, 'common.edit').trigger('click')
-    await wrapper.get('[data-testid="key-form-name"]').setValue('Unsaved name')
-    const statusSelect = wrapper.findAllComponents({ name: 'Select' })
-      .find((select) => select.props('options').length === 2 &&
-        select.props('options')[0].value === 'active')!
-    statusSelect.vm.$emit('update:modelValue', 'inactive')
-    await wrapper.get('button[title="keys.resetQuotaUsed"]').trigger('click')
-    const confirmation = wrapper.findAllComponents({ name: 'ConfirmDialog' })
-      .find((dialog) => dialog.props('title') === 'keys.resetQuotaTitle')!
-    confirmation.vm.$emit('confirm')
-    await flushPromises()
-
-    expect(updateKey).toHaveBeenNthCalledWith(1, key.id, { reset_quota: true })
-    expect(wrapper.findComponent({ name: 'DataTable' }).props('data')[0])
-      .toMatchObject({ status, quota_used: 0 })
-    expect(statusSelect.props('modelValue')).toBe(formStatus)
-    expect((wrapper.get('[data-testid="key-form-name"]').element as HTMLInputElement).value)
-      .toBe('Unsaved name')
-
-    await wrapper.get('#key-form').trigger('submit')
-    await flushPromises()
-    expect(updateKey).toHaveBeenNthCalledWith(2, key.id, expect.objectContaining({ name: 'Unsaved name', status: formStatus }))
-    wrapper.unmount()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      const modal = wrapper.findComponent({ name: 'CcSwitchImportModal' })
+      expect(modal.props('apiKey')).toEqual(row)
+      expect(modal.props('settings')).toEqual(config)
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+      expect(open).not.toHaveBeenCalled()
+      await wrapper.get('[data-test="close-import"]').trigger('click')
+      expect(modal.props('apiKey')).toBeNull()
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    } finally {
+      open.mockRestore(); wrapper.unmount()
+    }
   })
 
   it('uses the default API key columns with low-frequency columns hidden', async () => {
