@@ -327,3 +327,14 @@ red JP adoption result is retained as before evidence; no direct-path
 substitute, disabled health check or 503 waiver is used. In particular, the
 old-profile JP adoption's 20/30 failed new attempts remain before evidence;
 the new profile must deliver all 30, with exactly one execution and charge each.
+
+HR2 observes listener closure for up to 12 s (the app's 10 s early-stop bound
+plus 2 s margin), stopping if the old process exits. A socket sample that races
+with process exit is not accepted as proof of a pre-exit close. The close and
+all three request kinds arriving in the closed-listener interval are still
+mandatory. The former 1.5 s observation missed the existing scheduled-test
+runner's 3 s Stop wait during the first seconds of a minute. Reports add the
+signal's second of the minute and the measured early-stop log duration; no
+raw lifecycle log is uploaded. Fake pollers cover a 3.04 s close, no close and
+exit before/during observation. This changes observation only, not the app,
+the load cadence, the five-second grace or any delivery/billing assertion.
