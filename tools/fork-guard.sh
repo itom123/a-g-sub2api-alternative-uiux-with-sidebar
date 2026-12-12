@@ -472,6 +472,7 @@ else
 		backend/internal/service/subscription_billing_boundary_test.go
 		backend/internal/service/admin_group_sharing_test.go
 		backend/internal/service/billing_cache_service_sharing_test.go
+		backend/internal/service/billing_cache_subscription_platform_quota_test.go
 		backend/internal/service/gateway_usage_billing_sharing_test.go
 		backend/internal/server/middleware/api_key_auth_sharing_test.go
 		# 2. Payments

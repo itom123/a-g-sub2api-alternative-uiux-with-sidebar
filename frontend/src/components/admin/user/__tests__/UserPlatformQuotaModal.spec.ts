@@ -83,9 +83,9 @@ beforeEach(() => {
 })
 
 describe('UserPlatformQuotaModal', () => {
-  it.each([0, 4, 14, 17])('does not turn a negative limit in input %s into unlimited', async (index) => {
+  it.each([[0, '-1'], [4, '-1'], [14, '-1'], [17, '-1'], [0, '-0.2']])('does not accept negative limit in input %s with value %s', async (index, value) => {
     const w = await mountAndOpen()
-    await w.findAll('input[type=number]')[index].setValue('-1')
+    await w.findAll('input[type=number]')[Number(index)].setValue(value)
     await w.findAll('button').find(b => b.text() === 'admin.users.platformQuota.save')!.trigger('click')
     await flushPromises()
     expect(apiMocks.updatePlatformQuotas).not.toHaveBeenCalled()

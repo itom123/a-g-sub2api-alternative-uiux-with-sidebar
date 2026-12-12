@@ -49,7 +49,7 @@ func TestCheckUserPlatformQuotaEligibilityForRequest_SubscriptionModeSkips(t *te
 
 	group := &Group{ID: 10, Platform: PlatformComposite, SubscriptionType: "subscription", Status: StatusActive}
 	err := s.CheckUserPlatformQuotaEligibilityForRequest(
-		context.Background(), &User{ID: 42}, group, &UserSubscription{Status: SubscriptionStatusActive}, "openai")
+		context.Background(), &User{ID: 42}, group, &UserSubscription{GroupID: group.ID, Status: SubscriptionStatusActive}, "openai")
 
 	require.NoError(t, err)
 	require.False(t, fake.called, "subscription mode must bypass user×platform quota (same as CheckBillingEligibility)")
@@ -57,7 +57,7 @@ func TestCheckUserPlatformQuotaEligibilityForRequest_SubscriptionModeSkips(t *te
 
 func TestCheckUserPlatformQuotaEligibilityForRequest_SubscriptionGroupWithoutSubscriptionChecks(t *testing.T) {
 	// 订阅分组但 subscription 为 nil：与 CheckBillingEligibility 的 isSubscriptionMode
-	// 判定一致（group.IsSubscriptionType() && subscription != nil），回落 standard 检查。
+	// 判定一致（SubscriptionBillingGroup 返回 nil），回落余额检查。
 	fake := &fakeZeroQuotaCache{}
 	s := newPoolAttemptBillingService(&fakeQuotaRepo{}, fake, config.RunModeStandard)
 

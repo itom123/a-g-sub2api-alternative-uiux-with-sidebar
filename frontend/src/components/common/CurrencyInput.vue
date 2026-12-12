@@ -17,7 +17,7 @@ defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{ modelValue?: number | string | null; whole?: boolean; clampMin?: boolean }>(), { clampMin: true })
 const emit = defineEmits<{ 'update:modelValue': [value: any] }>()
 const attrs = useAttrs()
-const wholeValue = (value: number) => props.clampMin === false ? Math.round(value) : Math.max(Number(attrs.min ?? 0), Math.round(value))
+const wholeValue = (value: number) => props.clampMin === false ? (value < 0 ? value : Math.round(value)) : Math.max(Number(attrs.min ?? 0), Math.round(value))
 const displayValue = computed(() => {
   if (props.modelValue == null || props.modelValue === '' || !currencyRate.value) return ''
   const value = Number(toCny(props.modelValue).toPrecision(12))

@@ -44,6 +44,12 @@ Selection treats a pool at exactly its daily, weekly or monthly limit as exhaust
 matching billing preflight. It tries the next shared pool before considering an
 explicitly permitted balance fallback; a removed daily limit does not trigger fallback.
 
+Composite pool per-attempt platform checks retain the same billing mode as
+admission: `SubscriptionBillingGroup` exempts an eligible direct or shared
+subscription from wallet-only user/platform limits. Balance billing, authorized
+wallet overflow and unrelated subscriptions retain those limits. Regression:
+`billing_cache_subscription_platform_quota_test.go`.
+
 **Data (migrations):**
 - `262_group_subscription_sharing.sql`: `groups.subscription_source_group_ids` (jsonb, default `[]`) and
   `groups.subscription_overflow_to_balance` (bool, default false). The second column is kept for compatibility and is
