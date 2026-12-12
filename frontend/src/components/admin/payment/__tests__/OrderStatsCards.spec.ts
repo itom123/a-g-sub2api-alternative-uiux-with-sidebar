@@ -21,19 +21,20 @@ const stats = (over: Partial<DashboardStats> = {}): DashboardStats => ({
 const render = (value: DashboardStats, days = 30) => mount(OrderStatsCards, { props: { stats: value, days }, global: { plugins: [i18n] } })
 
 describe('OrderStatsCards', () => {
-  it('builds every card the same way: an icon with its label, a figure and a caption', () => {
+  it('uses consistent text labels, figures and captions without decorative heading icons', () => {
     const wrapper = render(stats())
     const cards = wrapper.findAll('.ag-pay-stat')
     expect(cards).toHaveLength(4)
     for (const card of cards) {
       const rows = card.findAll(':scope > p')
       expect(rows).toHaveLength(3)
-      expect(rows[0].findAll('svg')).toHaveLength(1)
+      expect(rows[0].findAll('svg')).toHaveLength(0)
+      expect(rows[0].text()).not.toBe('')
+      expect(rows[1].text()).not.toBe('')
       expect(rows[2].text()).not.toBe('')
     }
-    // Four different icons, never the same glyph twice.
-    const icons = cards.map((card) => card.get('svg path').attributes('d'))
-    expect(new Set(icons).size).toBe(4)
+    const labels = cards.map(card => card.get('.ag-pay-stat-label').text())
+    expect(new Set(labels).size).toBe(4)
   })
 
   it('never leaves a card blank: no income today reads as zero in the window currency', () => {
