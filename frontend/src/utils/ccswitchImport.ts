@@ -17,6 +17,7 @@ export interface CcSwitchImportDeeplinkInput {
   apiKey: string
   model: string
   allowedModels: string[]
+  codexTransport?: 'http' | 'websocket'
   roleModels?: Partial<Record<ClaudeModelRole, string>>
   usageScript?: string
 }
@@ -169,6 +170,8 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
     entries.push(['config', base64Utf8(JSON.stringify({ env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: CC_SWITCH_CLAUDE_AUTO_COMPACT_WINDOW } }))])
   }
   if (config.app === 'codex') {
+    // Keep AG's authenticated provider config; only set transport when explicitly chosen.
+    const transport = input.codexTransport ? `supports_websockets = ${input.codexTransport === 'websocket'}\n` : ''
     const codexConfig = `model_provider = "sub2api"
 model = ${JSON.stringify(config.model)}
 web_search = "live"
@@ -177,7 +180,7 @@ web_search = "live"
 name = "AG_>"
 base_url = ${JSON.stringify(config.endpoint)}
 wire_api = "responses"
-${buildCodexApiKeyAuthConfig(input.apiKey)}
+${transport}${buildCodexApiKeyAuthConfig(input.apiKey)}
 `
     entries.push(['config', base64Utf8(JSON.stringify({ config: codexConfig }))])
   }

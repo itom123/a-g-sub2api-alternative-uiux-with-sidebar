@@ -14,10 +14,10 @@ import { computed, useAttrs } from 'vue'
 import { currencyRate, fromCny, toCny } from '@/utils/currency'
 
 defineOptions({ inheritAttrs: false })
-const props = defineProps<{ modelValue?: number | string | null; whole?: boolean }>()
+const props = withDefaults(defineProps<{ modelValue?: number | string | null; whole?: boolean; clampMin?: boolean }>(), { clampMin: true })
 const emit = defineEmits<{ 'update:modelValue': [value: any] }>()
 const attrs = useAttrs()
-const wholeValue = (value: number) => Math.max(Number(attrs.min ?? 0), Math.round(value))
+const wholeValue = (value: number) => props.clampMin === false ? Math.round(value) : Math.max(Number(attrs.min ?? 0), Math.round(value))
 const displayValue = computed(() => {
   if (props.modelValue == null || props.modelValue === '' || !currencyRate.value) return ''
   const value = Number(toCny(props.modelValue).toPrecision(12))

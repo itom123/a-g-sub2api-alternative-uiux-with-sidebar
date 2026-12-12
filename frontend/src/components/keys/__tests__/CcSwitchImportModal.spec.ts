@@ -26,6 +26,21 @@ beforeEach(() => {
 afterEach(() => { mounted.forEach(wrapper => wrapper.unmount()); mounted.length = 0; vi.restoreAllMocks() })
 
 describe('CC Switch import workflow', () => {
+  it.each(['http', 'websocket'] as const)('hands off an explicit Codex %s choice after current key and model checks', async transport => {
+    const row = key(1, 'openai')
+    mocks.key.mockResolvedValue(row)
+    mocks.models.mockResolvedValue(['permitted-codex-model'])
+    const wrapper = render(row); await flushPromises()
+    expect(wrapper.get<HTMLSelectElement>('[data-testid="ccs-transport"]').element.value).toBe('')
+    await wrapper.get('[data-testid="ccs-transport"]').setValue(transport)
+    await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
+    expect(mocks.key).toHaveBeenCalledTimes(2)
+    expect(mocks.models).toHaveBeenCalledTimes(2)
+    const params = new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams
+    expect(params.get('app')).toBe('codex')
+    expect(params.get('model')).toBe('permitted-codex-model')
+    expect(JSON.parse(atob(params.get('config')!)).config).toContain(`supports_websockets = ${transport === 'websocket'}`)
+  })
   it('identifies an account key lookup failure before attempting gateway discovery', async () => {
     mocks.key.mockRejectedValue({ status: 401, message: 'private account response' })
     const wrapper = render(); await flushPromises()

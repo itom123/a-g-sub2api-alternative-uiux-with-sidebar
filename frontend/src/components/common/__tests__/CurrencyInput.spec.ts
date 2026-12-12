@@ -5,6 +5,14 @@ import { currencyRate } from '@/utils/currency'
 
 afterEach(() => { currencyRate.value = null })
 
+it('preserves invalid negative quota input for the form to reject when clamping is disabled', async () => {
+  currencyRate.value = { cnyPerUsd: 7, source: 'test', rateDate: '', updatedAt: '', nextRefreshAt: '' }
+  const wrapper = mount(CurrencyInput, { props: { modelValue: null, whole: true, clampMin: false }, attrs: { min: 0 } })
+  await wrapper.get('input').setValue('-7')
+  expect(wrapper.get('input').element.value).toBe('-7')
+  expect(wrapper.emitted('update:modelValue')?.[0]?.[0]).toBe(-1)
+})
+
 it('shows CNY but emits the original USD units without rounding', async () => {
   currencyRate.value = { cnyPerUsd: 7, source: 'ECB', rateDate: '2026-10-09', updatedAt: '', nextRefreshAt: '' }
   const wrapper = mount(CurrencyInput, { props: { modelValue: 10 }, attrs: { min: 0, step: 'any' } })

@@ -63,7 +63,7 @@ func TestLoadCNYDisplayMoneyOnlyTrustsUsableRates(t *testing.T) {
 
 func TestBalanceLowAlertSendsCNY(t *testing.T) {
 	svc, gateway := newAlertEmailCNYFixture("7")
-	svc.sendBalanceLowEmails(context.Background(), []string{"user@example.com"}, 1, "Alice", "user@example.com", 10, 20, "Site", "https://example.com/pay")
+	svc.sendBalanceLowEmails(context.Background(), []string{"user@example.com"}, 1, "Alice", "user@example.com", 10, 20, "Site", "https://example.com/pay", "")
 
 	data := gateway.onlyEvent(t).Data
 	require.Equal(t, "¥70.00", data["current_balance"])
@@ -72,7 +72,7 @@ func TestBalanceLowAlertSendsCNY(t *testing.T) {
 
 func TestBalanceLowAlertWithoutRateShowsDash(t *testing.T) {
 	svc, gateway := newAlertEmailCNYFixture("")
-	svc.sendBalanceLowEmails(context.Background(), []string{"user@example.com"}, 1, "Alice", "user@example.com", 10, 20, "Site", "https://example.com/pay")
+	svc.sendBalanceLowEmails(context.Background(), []string{"user@example.com"}, 1, "Alice", "user@example.com", 10, 20, "Site", "https://example.com/pay", "")
 
 	data := gateway.onlyEvent(t).Data
 	require.Equal(t, "-", data["current_balance"])

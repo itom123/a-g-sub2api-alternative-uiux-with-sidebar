@@ -1105,3 +1105,38 @@ and four pinned SDK controls. The baseline75 cases stay unchanged.
 - `tests/test_launchd_wrapper.py` proves lifecycle/restore cases with isolated
   synthetic children; actual backend HR3 and a hash-gated host approval remain
   required before installing the template or configuring more than five seconds.
+
+## 37. Browser-approved AG Desktop access
+
+The desktop uses the member's existing AG account and entitlements. Its browser
+consent selects one currently bindable, active service group; managed ClawHub
+groups are excluded. S256 PKCE binds the one-time code to the exact
+`http://127.0.0.1:<port>/ag/callback` redirect, the displayed browser account and
+its revocation version. A wrong proof cannot consume another grant's code.
+
+`backend/internal/desktop/` owns the short-lived opaque device credentials and
+Redis proof digests. The backing expiring AG API key remains on the server.
+Rotation, replay detection, revocation and current user/group/key checks remain
+fail-closed; an administrator's desktop credential is never a panel credential.
+The gateway wrapper only admits `GET /v1/models`, `GET /v1/usage` and
+`POST /v1/chat/completions`, then invokes the existing API-key middleware and
+billing/routing path. Ordinary API keys keep their existing authentication path.
+
+The desktop model catalog requires a concrete schedulable source in the chosen
+group and respects explicit Composite ownership/routes and the group allowlist;
+it does not use the ordinary model catalog's static compatibility fallback.
+New upstream platforms or model names do not grant desktop access on their own.
+
+Fork-owned files are `backend/internal/desktop/{broker,http}.go`,
+`backend/internal/service/desktop_{identity,models}.go`,
+`backend/internal/server/routes/desktop.go`, `frontend/src/api/desktop.ts`,
+`frontend/src/views/auth/DesktopAuthorizeView.vue` and their zh/en locales.
+Shared hooks are `server/router.go` (`RegisterDesktopRoutes`),
+`handler/gateway_handler.go` (`desktop.IsDeviceRequest` / `DesktopModels`) and
+the protected `/desktop/authorize` frontend route. Preserve these hooks when
+merging upstream gateway/catalog changes, including conflict-free changes.
+
+Guards run the existing broker, route, identity and model behavioral tests,
+`DesktopAuthorizeView.spec.ts` and `desktop-route.spec.ts`. They cover binding,
+wrong proof, replay/revocation, account changes, group access and scoped catalog
+behavior. No migration or separate account identity is introduced.

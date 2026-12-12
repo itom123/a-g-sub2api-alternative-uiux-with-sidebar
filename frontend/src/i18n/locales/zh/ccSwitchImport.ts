@@ -1,4 +1,5 @@
 export default {
+  codexTransport: 'Codex 传输方式', codexTransportDefault: '保留客户端默认设置', codexTransportHttp: 'HTTP 流式', codexTransportWebSocket: 'WebSocket',
   title: '导入 CC Switch', description: '选择目标应用、已配置的线路，以及当前 Key 可用的模型。',
   client: '目标应用', route: '地区／线路', model: '默认模型', chooseModel: '选择模型', defaultRoute: '默认线路',
   clients: { claude: 'Claude Code', 'claude-desktop': 'Claude Desktop（第三方推理）', codex: 'Codex', gemini: 'Gemini CLI', grokbuild: 'Grok Build' },
