@@ -1,0 +1,328 @@
+// Package desktop binds browser consent to one expiring, owner-scoped AG key.
+// The desktop never receives the backing key. Redis stores grant metadata and proof digests.
+package desktop
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/redis/go-redis/v9"
+)
+
+const (
+	codeLife      = 2 * time.Minute
+	accessLife    = 10 * time.Minute
+	grantDays     = 30
+	accessPrefix  = "agd1."
+	refreshPrefix = "agdr1."
+	namespace     = "ag:desktop:v1:"
+)
+
+var (
+	encoded    = regexp.MustCompile("^[A-Za-z0-9_-]{43}$")
+	errInvalid = errors.New("invalid desktop grant")
+	errAccess  = errors.New("no eligible service group")
+	errRequest = errors.New("invalid desktop request")
+)
+
+// Keys deliberately has no general user-management methods.
+type Keys interface {
+	DesktopIdentity(context.Context, int64, int64) (int64, string, *service.Group, error)
+	GetByID(context.Context, int64) (*service.APIKey, error)
+	Create(context.Context, int64, service.CreateAPIKeyRequest) (*service.APIKey, error)
+	Delete(context.Context, int64, int64) error
+}
+type Broker struct {
+	db   *redis.Client
+	keys Keys
+}
+
+func New(db *redis.Client, keys Keys) *Broker { return &Broker{db: db, keys: keys} }
+
+type consent struct {
+	UserID, Version, GroupID int64
+	Platform                 string
+}
+type grant struct {
+	consent
+	KeyID                     int64
+	Access, Refresh, Previous string
+	AccessEnd, Expires        int64
+	Revoked                   bool
+}
+type session struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	ExpiresIn    int64  `json:"expires_in"`
+	GrantExpires int64  `json:"grant_expires"`
+	UserID       int64  `json:"user_id"`
+	Label        string `json:"label"`
+	GroupID      int64  `json:"group_id"`
+	GroupName    string `json:"group_name"`
+	KeyID        int64  `json:"key_id"`
+	Protocol     string `json:"protocol"`
+}
+
+func nonce() string {
+	var raw [32]byte
+	_, _ = rand.Read(raw[:]) // crypto/rand.Read always fills the buffer or terminates the process.
+	return base64.RawURLEncoding.EncodeToString(raw[:])
+}
+func digest(s string) string {
+	hash := sha256.Sum256([]byte(s))
+	return base64.RawURLEncoding.EncodeToString(hash[:])
+}
+func matches(want, token string) bool {
+	return subtle.ConstantTimeCompare([]byte(want), []byte(digest(token))) == 1
+}
+
+func validLoopback(s string) bool {
+	u, err := url.Parse(s)
+	if err != nil {
+		return false
+	}
+	port, err := strconv.Atoi(u.Port())
+	return err == nil && port >= 1024 && port <= 65535 &&
+		s == "http://127.0.0.1:"+strconv.Itoa(port)+"/ag/callback"
+}
+
+// Binding both PKCE and the exact redirect to the lookup means a wrong proof
+// cannot consume somebody else's one-time code. Redis GETDEL makes redemption atomic.
+func codeKey(code, challenge, uri string) string {
+	return namespace + "code:" + digest(code+"|"+challenge+"|"+uri)
+}
+func (b *Broker) subject(ctx context.Context, uid, gid int64) (consent, string, string, error) {
+	version, label, g, err := b.keys.DesktopIdentity(ctx, uid, gid)
+	if errors.Is(err, service.ErrUserNotFound) {
+		return consent{}, "", "", errInvalid
+	}
+	if errors.Is(err, service.ErrGroupNotAllowed) {
+		return consent{}, "", "", errAccess
+	}
+	if err != nil {
+		return consent{}, "", "", err
+	}
+	if g == nil || g.ID != gid || !g.IsActive() || g.IsManagedOpenClaw() ||
+		(!domain.UsesOpenAIGateway(g.Platform) && g.Platform != service.PlatformAnthropic && g.Platform != service.PlatformComposite) {
+		return consent{}, "", "", errAccess
+	}
+	if strings.TrimSpace(label) == "" {
+		label = fmt.Sprintf("AG #%d", uid)
+	}
+	return consent{uid, version, gid, g.Platform}, label, g.Name, nil
+}
+
+func (b *Broker) authorize(ctx context.Context, uid, gid int64, challenge, uri string) (string, error) {
+	if uid <= 0 || gid <= 0 || !encoded.MatchString(challenge) || !validLoopback(uri) {
+		return "", errRequest
+	}
+	c, _, _, err := b.subject(ctx, uid, gid)
+	if err != nil {
+		return "", err
+	}
+	code := nonce()
+	data, err := json.Marshal(c)
+	if err != nil {
+		return "", err
+	}
+	if err = b.db.Set(ctx, codeKey(code, challenge, uri), data, codeLife).Err(); err != nil {
+		return "", err
+	}
+	return code, nil
+}
+func (g *grant) rotate(id, label, group string) session {
+	access, refresh := accessPrefix+id+"."+nonce(), refreshPrefix+id+"."+nonce()
+	g.Previous, g.Access, g.Refresh = g.Refresh, digest(access), digest(refresh)
+	now := time.Now().Unix()
+	g.AccessEnd = min(g.Expires, now+int64(accessLife/time.Second))
+	return session{access, refresh, g.AccessEnd - now, g.Expires, g.UserID, label, g.GroupID, group, g.KeyID, "openai-completions"}
+}
+func keyName(id string) string { return namespace + "grant:" + digest(id) }
+func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*session, error) {
+	if !encoded.MatchString(code) || !encoded.MatchString(verifier) || !validLoopback(uri) {
+		return nil, errRequest
+	}
+	data, err := b.db.GetDel(ctx, codeKey(code, digest(verifier), uri)).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return nil, errInvalid
+	}
+	if err != nil {
+		return nil, err
+	}
+	var c consent
+	if json.Unmarshal(data, &c) != nil || c.UserID <= 0 || c.GroupID <= 0 {
+		return nil, errInvalid
+	}
+	current, label, group, err := b.subject(ctx, c.UserID, c.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	if c != current {
+		return nil, errInvalid
+	}
+	id := nonce()
+	days := grantDays
+	key, err := b.keys.Create(ctx, c.UserID, service.CreateAPIKeyRequest{
+		Name: "AG Desktop · " + id[:8], GroupID: &c.GroupID, ExpiresInDays: &days,
+	})
+	if err != nil {
+		return nil, err
+	}
+	g := grant{consent: c, KeyID: key.ID, Expires: time.Now().Add(grantDays * 24 * time.Hour).Unix()}
+	if key.ExpiresAt != nil {
+		g.Expires = min(g.Expires, key.ExpiresAt.Unix())
+	}
+	pair := g.rotate(id, label, group)
+	payload, err := json.Marshal(g)
+	if err == nil {
+		err = b.db.Set(ctx, keyName(id), payload, time.Until(time.Unix(g.Expires, 0))).Err()
+	}
+	if err != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		return nil, errors.Join(err, b.keys.Delete(cleanup, key.ID, c.UserID))
+	}
+	return &pair, nil
+}
+
+func tokenID(token, prefix string) (string, error) {
+	if !strings.HasPrefix(token, prefix) || len(token) != len(prefix)+87 {
+		return "", errInvalid
+	}
+	id, proof, ok := strings.Cut(token[len(prefix):], ".")
+	if !ok || !encoded.MatchString(id) || !encoded.MatchString(proof) {
+		return "", errInvalid
+	}
+	return id, nil
+}
+func read(ctx context.Context, db redis.Cmdable, id string) (grant, error) {
+	var g grant
+	data, err := db.Get(ctx, keyName(id)).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return g, errInvalid
+	}
+	if err != nil {
+		return g, err
+	}
+	if json.Unmarshal(data, &g) != nil || g.Expires <= time.Now().Unix() || g.KeyID <= 0 || g.UserID <= 0 {
+		return g, errInvalid
+	}
+	return g, nil
+}
+func (b *Broker) current(ctx context.Context, g grant) (*service.APIKey, string, string, error) {
+	if g.Revoked {
+		return nil, "", "", errInvalid
+	}
+	k, err := b.keys.GetByID(ctx, g.KeyID)
+	if errors.Is(err, service.ErrAPIKeyNotFound) {
+		return nil, "", "", errInvalid
+	}
+	if err != nil {
+		return nil, "", "", err
+	}
+	if k == nil || k.ID != g.KeyID || k.UserID != g.UserID || k.GroupID == nil || *k.GroupID != g.GroupID ||
+		k.Key == "" || k.IsExpired() || (!k.IsActive() && k.Status != service.StatusAPIKeyQuotaExhausted) {
+		return nil, "", "", errInvalid
+	}
+	c, label, group, err := b.subject(ctx, g.UserID, g.GroupID)
+	if err != nil {
+		return nil, "", "", err
+	}
+	if c != g.consent {
+		return nil, "", "", errInvalid
+	}
+	return k, label, group, nil
+}
+func (b *Broker) resolve(ctx context.Context, token string) (string, error) {
+	id, err := tokenID(token, accessPrefix)
+	if err != nil {
+		return "", err
+	}
+	g, err := read(ctx, b.db, id)
+	if err != nil {
+		return "", err
+	}
+	if !matches(g.Access, token) || g.AccessEnd <= time.Now().Unix() {
+		return "", errInvalid
+	}
+	k, _, _, err := b.current(ctx, g)
+	if err != nil {
+		return "", err
+	}
+	return k.Key, nil
+}
+
+// A rotation and a revocation must never resurrect one another. Mark a grant
+// revoked before removing its backing record so a transient DB failure is safe
+// and a client can retry cleanup with its original proof.
+func (b *Broker) change(ctx context.Context, token string, revoke bool) (*session, error) {
+	id, err := tokenID(token, refreshPrefix)
+	if err != nil {
+		return nil, err
+	}
+	key := keyName(id)
+	var pair session
+	var retired grant
+	err = b.db.Watch(ctx, func(tx *redis.Tx) error {
+		g, e := read(ctx, tx, id)
+		if e != nil {
+			return e
+		}
+		replay := matches(g.Previous, token)
+		if !replay && !matches(g.Refresh, token) {
+			return errInvalid
+		}
+		if revoke || replay {
+			g.Revoked = true
+			retired = g
+		} else {
+			_, label, group, e := b.current(ctx, g)
+			if e != nil {
+				return e
+			}
+			pair = g.rotate(id, label, group)
+		}
+		data, e := json.Marshal(g)
+		if e != nil {
+			return e
+		}
+		ttl := time.Until(time.Unix(g.Expires, 0))
+		if ttl <= 0 {
+			return errInvalid
+		}
+		_, e = tx.TxPipelined(ctx, func(p redis.Pipeliner) error {
+			p.Set(ctx, key, data, ttl)
+			return nil
+		})
+		return e
+	}, key)
+	if err != nil {
+		return nil, err
+	}
+	if retired.Revoked {
+		if err = b.keys.Delete(ctx, retired.KeyID, retired.UserID); err != nil && !errors.Is(err, service.ErrAPIKeyNotFound) {
+			return nil, err
+		}
+		if err = b.db.Del(ctx, key).Err(); err != nil {
+			return nil, err
+		}
+		if !revoke {
+			return nil, errInvalid
+		}
+		return nil, nil
+	}
+	return &pair, nil
+}

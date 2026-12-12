@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/desktop"
 	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
@@ -1202,6 +1203,20 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 	if platform == service.PlatformOpenAI && apiKey != nil && apiKey.Group != nil &&
 		apiKey.Group.Platform == service.PlatformOpenAI && apiKey.Group.CodexModelsManifestConfig.Enabled {
 		h.pinnedOpenAIModels(c, apiKey.Group)
+		return
+	}
+
+	if desktop.IsDeviceRequest(c) {
+		if apiKey == nil || apiKey.Group == nil || apiKey.Group.Platform != platform {
+			h.errorResponse(c, http.StatusForbidden, "permission_error", "DESKTOP_GROUP_DENIED")
+			return
+		}
+		models, err := h.gatewayService.DesktopModels(c.Request.Context(), apiKey.Group)
+		if err != nil {
+			h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Desktop model discovery unavailable")
+			return
+		}
+		writeAllowlistedModelsList(c, platform, models)
 		return
 	}
 
