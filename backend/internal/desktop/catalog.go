@@ -41,11 +41,8 @@ func (b *Broker) CheckCatalog(source Catalog) gin.HandlerFunc {
 			fail(c, errInvalid)
 			return
 		}
-		var req struct {
-			ExpectedUserID int64 `json:"expected_user_id"`
-			GroupID        int64 `json:"group_id"`
-		}
-		if !decode(c, &req) || !matchesDisplayedAccount(c, subject.UserID, req.ExpectedUserID, req.GroupID) {
+		var req groupSelection
+		if !decode(c, &req) || !req.matchesDisplayedAccount(c, subject) {
 			return
 		}
 		ctx := c.Request.Context()

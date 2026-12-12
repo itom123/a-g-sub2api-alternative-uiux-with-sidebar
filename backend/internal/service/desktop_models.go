@@ -91,8 +91,9 @@ func desktopNativeModels(a *Account) []string {
 	}
 	out := names[:0]
 	for _, id := range names {
-		if !(claudeAccount && strings.HasPrefix(id, "claude-") ||
-			gptAccount && strings.HasPrefix(id, "gpt-") && !strings.HasPrefix(id, "gpt-image-")) {
+		isClaude := claudeAccount && strings.HasPrefix(id, "claude-")
+		isGPT := gptAccount && strings.HasPrefix(id, "gpt-") && !strings.HasPrefix(id, "gpt-image-")
+		if !isClaude && !isGPT {
 			continue
 		}
 		if len(mapping) > 0 {
