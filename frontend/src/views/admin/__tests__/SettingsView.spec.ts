@@ -2101,6 +2101,7 @@ describe("admin SettingsView platform quota matrix", () => {
   });
 
   it("预置 ollama_cloud/kimi 等新平台默认配额后不做修改直接保存，payload 仍包含（整体替换不丢行）", async () => {
+    // AG edits platform limits in whole CNY; this fixture isolates retained platform rows.
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
       default_platform_quotas: {
@@ -2109,8 +2110,8 @@ describe("admin SettingsView platform quota matrix", () => {
         kimi:         { daily: 1, weekly: null, monthly: null },
         zhipu:        { daily: null, weekly: 2, monthly: null },
         deepseek:     { daily: null, weekly: null, monthly: 4 },
-        minimax:      { daily: 0.5, weekly: null, monthly: null },
-        opencode_go:  { daily: 0.6, weekly: 6, monthly: 60 },
+        minimax:      { daily: 1, weekly: null, monthly: null },
+        opencode_go:  { daily: 1, weekly: 6, monthly: 60 },
       },
     });
 
@@ -2129,8 +2130,8 @@ describe("admin SettingsView platform quota matrix", () => {
     expect(quotas["kimi"]).toEqual({ daily: 1, weekly: null, monthly: null });
     expect(quotas["zhipu"]).toEqual({ daily: null, weekly: 2, monthly: null });
     expect(quotas["deepseek"]).toEqual({ daily: null, weekly: null, monthly: 4 });
-    expect(quotas["minimax"]).toEqual({ daily: 0.5, weekly: null, monthly: null });
-    expect(quotas["opencode_go"]).toEqual({ daily: 0.6, weekly: 6, monthly: 60 });
+    expect(quotas["minimax"]).toEqual({ daily: 1, weekly: null, monthly: null });
+    expect(quotas["opencode_go"]).toEqual({ daily: 1, weekly: 6, monthly: 60 });
     // 已知平台不受影响
     expect(quotas["anthropic"]).toEqual({ daily: 5, weekly: null, monthly: null });
   });
