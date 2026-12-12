@@ -1091,3 +1091,17 @@ and four pinned SDK controls. The baseline75 cases stay unchanged.
 - HR3 runs in a separate profile across the same four lanes; all 115 baseline
   cases remain. A five-minute SSE, partial upload and new requests are checked
   per task, alongside a real early-job lifecycle oracle and a 5 s cut control.
+
+## 36. Same-port wrapper handover
+
+- `deploy/production/launchd-run.sh` is an inactive, generic host template.
+  Existing run.sh/environment, backend shutdown/cleanup and controller listener
+  attestation are reused. No port, Caddy route or backend feature is added here.
+- Signature changes TERM the child and start its successor immediately, with
+  one bounded/reaped draining predecessor. A second swap may preempt the older
+  drainer; a crashed successor can be replaced from controller-restored bytes.
+- Wrapper TERM/INT/HUP always takes the short stop path, independent of a600s
+  handover grace. No long launchd exit timeout is introduced.
+- `tests/test_launchd_wrapper.py` proves lifecycle/restore cases with isolated
+  synthetic children; actual backend HR3 and a hash-gated host approval remain
+  required before installing the template or configuring more than five seconds.

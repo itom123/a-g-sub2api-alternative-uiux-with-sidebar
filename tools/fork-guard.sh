@@ -398,6 +398,12 @@ require_text backend/internal/handler/model_plaza_handler.go 'redactPlazaProvide
 require_text backend/internal/handler/available_channel_handler.go 'redactChannelProviderPricing' "available-channel quotes obey the same disclosure policy"
 require_text frontend/src/features/pricing-controls/ReferencePricePreview.vue 'reference-price-preview' "reference maintenance keeps explicit preview/apply"
 
+# 36. The inactive host template preserves bounded handover and a short external stop.
+require_text deploy/production/launchd-run.sh 'set -euo pipefail' "wrapper retains strict shell semantics"
+require_text deploy/production/launchd-run.sh 'finish_drainer drain_preempted' "second handover bounds predecessor count"
+require_text deploy/production/launchd-run.sh 'SHUTDOWN_GRACE_SECONDS' "wrapper shares the backend environment"
+require_text deploy/production/tests/test_launchd_wrapper.py 'test_successor_crash_controller_restore_starts_old_bytes_while_predecessor_drains' "wrapper rollback executes the controller restore path"
+require_text deploy/production/tests/test_launchd_wrapper.py 'test_external_stop_forces_ignoring_children_within_five_seconds' "wrapper external stop fits launchd default"
 # 26. Synthetic resilience gate survives upstream merges without weakening existing guards.
 require_text .github/workflows/resilience-harness.yml '727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b' "resilience harness pins Caddy archive checksum"
 require_text .github/workflows/resilience-harness.yml 'retention-days: 7' "resilience artifacts have bounded retention"
