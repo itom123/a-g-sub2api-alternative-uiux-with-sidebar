@@ -8,6 +8,8 @@ import zhCommon from "@/i18n/locales/zh/common";
 import zhSettings from "@/i18n/locales/zh/admin/settings";
 import SettingsView from "../SettingsView.vue";
 
+vi.mock("@/components/admin/settings/GlobalReasoningEffortSettings.vue", () => ({ default: { template: '<section data-testid="global-reasoning-effort-settings" />' } }));
+
 const {
   getSettings,
   updateSettings,

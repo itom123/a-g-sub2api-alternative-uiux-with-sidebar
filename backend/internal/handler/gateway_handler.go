@@ -871,7 +871,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 				streamAwareWrite := func(cc *gin.Context, status int, code, message string) {
 					h.handleStreamingAwareError(cc, status, code, message, streamStarted)
 				}
-				cappedBody, changed, policyErr := applyCompositePoolAnthropicReasoningEffortPolicy(schedAPIKey, account, attemptParsedReq.Body.Bytes())
+				cappedBody, changed, policyErr := applyCompositePoolAnthropicReasoningEffortPolicy(c, schedAPIKey, account, attemptParsedReq.Body.Bytes())
 				if policyErr != nil {
 					releaseCompositePoolSelection(selection)
 					h.gatewayService.ReleaseAccountSession(context.Background(), account, sessionKey)

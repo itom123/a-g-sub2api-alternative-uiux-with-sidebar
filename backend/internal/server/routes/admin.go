@@ -610,6 +610,8 @@ func registerSettingsRoutes(admin *gin.RouterGroup, h *handler.Handlers, stepUpA
 	{
 		adminSettings.GET("", h.Admin.Setting.GetSettings)
 		adminSettings.PUT("", h.Admin.Setting.UpdateSettings)
+		adminSettings.GET("/reasoning-effort", h.Admin.Setting.GetGlobalReasoningEffortSettings)
+		adminSettings.PUT("/reasoning-effort", h.Admin.Setting.UpdateGlobalReasoningEffortSettings)
 		adminSettings.GET("/pricing-visibility", h.Admin.Setting.GetProviderPricingVisibility)
 		adminSettings.PUT("/pricing-visibility", h.Admin.Setting.UpdateProviderPricingVisibility)
 		adminSettings.POST("/test-smtp", h.Admin.Setting.TestSMTPConnection)

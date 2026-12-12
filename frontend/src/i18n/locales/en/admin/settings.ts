@@ -1,5 +1,13 @@
 export default {
     settings: {
+      globalReasoning: {
+        title: 'Global reasoning effort mappings',
+        enabled: 'Enable global mappings',
+        hint: 'Applies to Anthropic / OpenAI requests in all groups. Group exceptions take priority; global rules use the first match from top to bottom, then the group ceiling. Leave type and model blank to match all models.',
+        moveUp: 'Move mapping up', moveDown: 'Move mapping down', drag: 'Drag to reorder', retry: 'Reload',
+        loadError: 'Could not load global mappings. Please retry.', saveError: 'Could not save global mappings. Check the rules and retry.',
+        saved: 'Saved for new requests. Existing sessions use the changes after reconnecting.',
+      },
       title: 'System Settings',
       description: 'Manage registration, email verification, default values, and SMTP settings',
       tabs: {

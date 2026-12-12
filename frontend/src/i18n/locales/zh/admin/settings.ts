@@ -1,5 +1,13 @@
 export default {
     settings: {
+      globalReasoning: {
+        title: '全局推理强度映射',
+        enabled: '启用全局映射',
+        hint: '适用于所有分组的 Anthropic / OpenAI 请求。分组单独规则优先；全局规则从上到下首次命中，只映射一次，再执行分组上限。类型和模型留空表示匹配全部模型。',
+        moveUp: '上移映射', moveDown: '下移映射', drag: '拖动排序', retry: '重新加载',
+        loadError: '无法加载全局映射，请重试。', saveError: '全局映射保存失败，请检查规则后重试。',
+        saved: '已保存，新请求生效。已有会话重新连接后生效。',
+      },
       title: '系统设置',
       description: '管理注册、邮箱验证、默认值和 SMTP 设置',
       tabs: {

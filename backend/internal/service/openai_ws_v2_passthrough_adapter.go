@@ -1060,7 +1060,8 @@ func (s *OpenAIGatewayService) proxyResponsesWebSocketV2Passthrough(
 					payload = litePayload
 				}
 				originalResponseCreate := payload
-				if next, policyErr := applyOpenAIWSReasoningEffortPolicy(payload, hooks); policyErr != nil {
+				policyModel := firstNonEmpty(usageMeta.requestModelForFrame(payload), capturedSessionModel)
+				if next, policyErr := applyOpenAIWSReasoningEffortPolicyForModel(payload, hooks, policyModel); policyErr != nil {
 					return payload, nil, NewOpenAIWSClientCloseError(coderws.StatusPolicyViolation, policyErr.Error(), policyErr)
 				} else {
 					payload = next
