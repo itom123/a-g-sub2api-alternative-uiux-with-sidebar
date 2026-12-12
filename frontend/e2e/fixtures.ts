@@ -378,6 +378,11 @@ export function response(path: string): unknown {
 }
 
 export async function prepare(page: Page, theme: 'light' | 'dark', authenticated = true, role: 'user' | 'admin' = 'user', locale: 'en' | 'zh' = 'en', subscriptions: UserSubscription[] = [], profileOverrides: Record<string, unknown> = {}, publicSettingsOverrides: Record<string, unknown> = {}) {
+  // Setup is outside /api/v1. Keep acceptance independent of an unstarted local
+  // backend; the setup wizard itself still receives its intended setup state.
+  await page.route('**/setup/status', route => route.fulfill({ json: { code: 0, data: {
+    needs_setup: new URL(route.request().frame().url()).pathname === '/setup', step: 'complete',
+  } } }))
   const currentUser = { ...user, ...profileOverrides, role }
   const currentSettings = { ...settings, ...publicSettingsOverrides }
   await page.addInitScript(({ theme, authenticated, user, settings, locale }) => {
