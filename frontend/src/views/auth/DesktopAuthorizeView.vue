@@ -16,12 +16,24 @@
         <p v-else-if="!groups.length" role="status">{{ t('desktop.empty') }}</p>
         <div v-else>
           <label class="mb-2 block text-xs" for="desktop-group">{{ t('desktop.group') }}</label>
-          <Select id="desktop-group" v-model="selected" :options="options" />
+          <Select
+            id="desktop-group" v-model="selected" :options="options" :aria-label="t('desktop.group')"
+            aria-describedby="desktop-catalog" :error="catalog === 'empty' || catalog === 'failed'"
+          />
+          <div id="desktop-catalog" role="status" aria-live="polite" class="mt-2 text-sm">
+            <template v-if="catalog === 'checking'">{{ t('desktop.checking') }}</template>
+            <template v-else-if="catalog === 'after_grant'">{{ t('desktop.afterGrant') }}</template>
+            <template v-else-if="catalog === 'available'">{{ t('desktop.available') }}</template>
+            <template v-else>
+              {{ t(catalog === 'empty' ? 'desktop.noModels' : 'desktop.checkFailed') }}
+              <button type="button" class="ml-1 underline" @click="recheck++">{{ t('desktop.retry') }}</button>
+            </template>
+          </div>
         </div>
         <p class="text-sm">{{ t('desktop.terms') }}</p>
         <div class="flex flex-wrap justify-end gap-3">
           <button type="button" class="btn btn-secondary" :disabled="busy" @click="decide(false)">{{ t('desktop.cancel') }}</button>
-          <button type="button" class="btn btn-primary" data-testid="allow-device" :disabled="busy || !!failed || !selected || !accountId" @click="decide(true)">{{ t('desktop.allow') }}</button>
+          <button type="button" class="btn btn-primary" data-testid="allow-device" :disabled="busy || !!failed || !ready || !selected || !accountId" @click="decide(true)">{{ t('desktop.allow') }}</button>
         </div>
       </template>
     </section>
@@ -32,7 +44,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
-import { desktopCallback, desktopRequest } from '@/api/desktop'
+import { desktopCallback, desktopCatalog, desktopRequest, type DesktopCatalog } from '@/api/desktop'
 import { getAvailable } from '@/api/groups'
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import Select from '@/components/common/Select.vue'
@@ -53,6 +65,9 @@ const busy = ref(false)
 const failed = ref<'desktop.failed' | 'desktop.accountChanged' | null>(null)
 const selected = ref<number | null>(null)
 const groups = ref<Group[]>([])
+const catalog = ref<DesktopCatalog | 'checking' | 'failed'>('checking')
+const recheck = ref(0)
+const ready = computed(() => catalog.value === 'available' || catalog.value === 'after_grant')
 const options = computed(() => groups.value.map(g => ({
   value: g.id,
   label: g.name + ' · ' + t(g.subscription_type === 'subscription' ? 'desktop.plan' : 'desktop.wallet')
@@ -79,12 +94,32 @@ watch([request, accountId], async ([q, userId], _, onCleanup) => {
   }
 }, { immediate: true })
 
+// Inspect just the selected group. A slow response from a previous selection
+// must never enable consent for the new one, even if cancellation races it.
+watch([selected, accountId, request, recheck], async ([groupId, userId, q], _, onCleanup) => {
+  catalog.value = 'checking'
+  if (!q || !userId || !groupId || !groups.value.some(g => g.id === groupId)) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  try {
+    const status = await desktopCatalog(userId, groupId, controller.signal)
+    if (!controller.signal.aborted) catalog.value = status
+  } catch (error) {
+    if (controller.signal.aborted) return
+    if (error && typeof error === 'object' && 'reason' in error && error.reason === 'DESKTOP_ACCOUNT_CHANGED') {
+      failed.value = 'desktop.accountChanged'
+    } else {
+      catalog.value = 'failed'
+    }
+  }
+}, { flush: 'sync' })
+
 async function decide(allow: boolean) {
   const q = request.value
   const userId = accountId.value
   const groupId = selected.value
   if (!q || busy.value) return
-  const consent = userId && groupId && !failed.value && groups.value.some(g => g.id === groupId)
+  const consent = userId && groupId && ready.value && !failed.value && groups.value.some(g => g.id === groupId)
     ? { userId, groupId } : undefined
   if (allow && !consent) return
   busy.value = true

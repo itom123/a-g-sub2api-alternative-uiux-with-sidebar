@@ -1382,6 +1382,12 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 	}
 }
 
+// DesktopModels keeps the browser's availability check and device listing on
+// the same catalogue. Only the device endpoint returns model identifiers.
+func (h *GatewayHandler) DesktopModels(ctx context.Context, group *service.Group) ([]string, error) {
+	return h.gatewayService.DesktopModels(ctx, group)
+}
+
 // Models lists visible models, or retrieves the exact list entry for a model path parameter.
 // GET /v1/models and /v1/models/:model (also exposed through root aliases)
 // Returns models based on account configurations (model_mapping whitelist)
@@ -1411,7 +1417,7 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 			h.errorResponse(c, http.StatusForbidden, "permission_error", "DESKTOP_GROUP_DENIED")
 			return
 		}
-		models, err := h.gatewayService.DesktopModels(c.Request.Context(), apiKey.Group)
+		models, err := h.DesktopModels(c.Request.Context(), apiKey.Group)
 		if err != nil {
 			h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Desktop model discovery unavailable")
 			return

@@ -45,6 +45,21 @@ func decode(c *gin.Context, v any) bool {
 	return true
 }
 
+// Another tab may have replaced the session while consent was open.
+func matchesDisplayedAccount(c *gin.Context, uid, expected, groupID int64) bool {
+	if expected <= 0 || groupID <= 0 {
+		fail(c, errRequest)
+		return false
+	}
+	if expected != uid {
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
+			"code": http.StatusConflict, "reason": "DESKTOP_ACCOUNT_CHANGED", "message": "DESKTOP_ACCOUNT_CHANGED",
+		})
+		return false
+	}
+	return true
+}
+
 func (b *Broker) Authorize(c *gin.Context) {
 	subject, ok := middleware.GetAuthSubjectFromContext(c)
 	if !ok {
@@ -61,16 +76,11 @@ func (b *Broker) Authorize(c *gin.Context) {
 	if !decode(c, &req) {
 		return
 	}
-	if req.Method != "S256" || req.ExpectedUserID <= 0 {
+	if req.Method != "S256" {
 		fail(c, errRequest)
 		return
 	}
-	// The browser can change accounts in another tab while consent is open.
-	// The displayed account must agree with the JWT, which remains authoritative.
-	if req.ExpectedUserID != subject.UserID {
-		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
-			"code": http.StatusConflict, "reason": "DESKTOP_ACCOUNT_CHANGED", "message": "DESKTOP_ACCOUNT_CHANGED",
-		})
+	if !matchesDisplayedAccount(c, subject.UserID, req.ExpectedUserID, req.GroupID) {
 		return
 	}
 	middleware.SetAuditAction(c, "user.desktop.authorize")
