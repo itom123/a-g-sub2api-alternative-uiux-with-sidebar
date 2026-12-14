@@ -102,6 +102,11 @@ func desktopImageModels(group *Group, accounts, claims []Account, routes []Compo
 		if platform != PlatformOpenAI && platform != PlatformGrok {
 			continue
 		}
+		// Images validates this name before account model_mapping applies.
+		// Only a Composite route can supply a different name before parsing.
+		if platform == PlatformOpenAI && validateCompatibleImagesModel(model) != nil {
+			continue
+		}
 		for i := range accounts {
 			a := &accounts[i]
 			if a.Platform != platform || !a.IsModelSupported(model) {

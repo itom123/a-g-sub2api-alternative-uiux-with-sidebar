@@ -1136,6 +1136,20 @@ The desktop model catalog requires a concrete schedulable source in the chosen
 group and respects explicit Composite ownership/routes and the group allowlist;
 it does not use the ordinary model catalog's static compatibility fallback.
 New upstream platforms or model names do not grant desktop access on their own.
+OpenAI Images validates the effective request name before account mapping, so
+an arbitrary account alias is not advertised just because its mapping target is
+an image model. An explicit Composite images/any route may supply a valid
+upstream name before parsing. Preserve this distinction, wildcard/ACL filtering
+and chat/image separation in the shared personal/managed catalog. Old personal
+grants cannot gain image scope on refresh; new managed image scope requires
+renewed device approval.
+
+Payment SDKs remain exclusive to payment flows. Keep the entire `@airwallex/`
+namespace in `vendor-airwallex` and Stripe in `vendor-stripe`; merging Airwallex
+into the preloaded shared vendor can execute its tracker on authorization pages.
+`frontend/tools/check-payment-isolation.mjs` checks the production manifest's
+static graph for bootstrap/login/authorization/reset/Harness and preserves SDK
+reachability from the actual payment routes. The frontend build runs this guard.
 
 Fork-owned files are `backend/internal/desktop/{broker,http}.go`,
 `backend/internal/service/desktop_{identity,models}.go`,

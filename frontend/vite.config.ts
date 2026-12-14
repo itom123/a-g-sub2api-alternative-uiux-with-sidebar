@@ -104,6 +104,7 @@ export default defineConfig(({ mode }) => {
   build: {
     outDir: '../backend/internal/web/dist',
     emptyOutDir: true,
+    manifest: true,
     rollupOptions: {
       output: {
         /**
@@ -140,6 +141,12 @@ export default defineConfig(({ mode }) => {
             // Stripe 仅在支付流程中按需加载，避免进入首页公共依赖。
             if (id.includes('/@stripe/stripe-js/')) {
               return 'vendor-stripe'
+            }
+
+            // Evaluating the Airwallex SDK/tracker can load external payment
+            // scripts. Keep the whole namespace out of shared eager chunks.
+            if (id.includes('/@airwallex/')) {
+              return 'vendor-airwallex'
             }
 
             // 其他小型第三方库合并

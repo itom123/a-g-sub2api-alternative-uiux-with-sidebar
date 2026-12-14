@@ -58,6 +58,41 @@ func TestDesktopImageScopeMustBeExplicitAndCurrent(t *testing.T) {
 	require.NotContains(t, string(encoded), "image_group_ids")
 }
 
+func TestOldDesktopGrantCannotDiscoverImagesAfterRefresh(t *testing.T) {
+	b, _ := stillFixture(t)
+	grant := multiConsent(t, b)
+	router := gin.New()
+	seen := 0
+	router.GET("/v1/models", gin.HandlerFunc(b.Gateway(func(c *gin.Context) {
+		seen++
+		require.True(t, IsDeviceRequest(c))
+		require.False(t, AllowsImageModels(c), "enabled groups never add scope to an old grant")
+		c.Status(http.StatusOK)
+	})))
+	assertOldScope := func(token string) {
+		t.Helper()
+		request := httptest.NewRequest(http.MethodGet, "/v1/models", nil)
+		request.Header.Set("Authorization", "Bearer "+token)
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		require.Equal(t, http.StatusOK, response.Code)
+	}
+	assertOldScope(grant.AccessToken)
+	for _, wallet := range grant.Wallets {
+		_, err := b.bindWallet(t.Context(), wallet.AccessToken, wallet.GroupID)
+		require.NoError(t, err)
+		assertOldScope(wallet.AccessToken)
+	}
+	fresh, err := b.change(t.Context(), grant.RefreshToken, false)
+	require.NoError(t, err)
+	require.Empty(t, fresh.ImageGroupIDs)
+	assertOldScope(fresh.AccessToken)
+	for _, wallet := range fresh.Wallets {
+		assertOldScope(wallet.AccessToken)
+	}
+	require.Equal(t, 2*(len(grant.Wallets)+1), seen)
+}
+
 func TestDesktopImageGatewayBindsGroupAndForwardsOnlyOneStill(t *testing.T) {
 	b, keys := stillFixture(t)
 	ctx := t.Context()

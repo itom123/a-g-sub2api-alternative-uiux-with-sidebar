@@ -402,7 +402,10 @@ require_text frontend/src/features/pricing-controls/ReferencePricePreview.vue 'r
 require_text backend/internal/server/router.go 'routes.RegisterDesktopRoutes(' "desktop authentication wraps the existing gateway middleware"
 require_text backend/internal/desktop/broker.go 'b.db.GetDel(ctx, codeKey(code, digest(verifier), uri))' "desktop one-time codes bind S256 proof and exact loopback redirect"
 require_text backend/internal/desktop/http.go 'req.ExpectedUserID != subject.UserID' "desktop consent rejects a changed browser account"
-require_text backend/internal/desktop/http.go 'case "GET /v1/models", "GET /v1/usage", "POST /v1/chat/completions":' "desktop credentials remain limited to the explicit model, usage and chat routes"
+require_text backend/internal/desktop/http.go 'case "GET /v1/models", "GET /v1/usage", "POST /v1/chat/completions", "POST /v1/images/generations":' "desktop credentials remain limited to the explicit model, usage, chat and consented image routes"
+require_text backend/internal/desktop/http.go 'b.imageRequest(c, accessPrefix+token)' "desktop image forwarding rechecks current explicit consent"
+require_text backend/internal/desktop/http.go 'b.imageModelsAllowed(c.Request.Context(), accessPrefix+token)' "desktop image discovery rechecks current explicit consent"
+require_text backend/internal/service/desktop_image_models.go 'validateCompatibleImagesModel(model) != nil' "desktop OpenAI image discovery excludes names the pre-mapping parser rejects"
 require_text backend/internal/handler/gateway_handler.go 'desktop.IsDeviceRequest(c)' "desktop catalog retains its scoped gateway branch"
 require_text backend/internal/handler/gateway_handler.go 'h.gatewayService.DesktopModels(' "desktop catalog does not fall back to public static models"
 require_text backend/internal/service/desktop_identity.go 's.canUserBindGroup(ctx, u, group)' "desktop consent retains ordinary AG group binding permissions"
@@ -452,9 +455,11 @@ else
 	GO_GUARD_FILES=(
         # 37. Browser-approved scoped desktop credentials and model access.
         backend/internal/desktop/broker_test.go
+        backend/internal/desktop/images_test.go
         backend/internal/server/routes/desktop_test.go
         backend/internal/service/desktop_identity_test.go
         backend/internal/service/desktop_models_test.go
+        backend/internal/service/desktop_image_models_test.go
         backend/internal/service/pricing_visibility_test.go
         backend/internal/handler/pricing_visibility_test.go
         backend/internal/handler/admin/pricing_visibility_test.go
