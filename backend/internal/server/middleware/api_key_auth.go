@@ -10,6 +10,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	pkgerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/gatewaypolicy"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/retryhint"
@@ -126,6 +127,7 @@ func apiKeyAuthWithSubscription(apiKeyService *service.APIKeyService, subscripti
 
 		// apiKey 已加载（含 User/Group）。即便后续因分组停用/Key 停用/用户停用/
 		// IP 限制等早退中断，也让 Ops 错误日志能回退取到 user/group/platform。
+		apiKey = scopedImageKey(c.Request.Context(), apiKey)
 		SetOpsFallbackAPIKey(c, apiKey)
 
 		// ── 3. 基础鉴权（始终执行） ─────────────────────────────────
@@ -363,6 +365,16 @@ func GetAPIKeyFromContext(c *gin.Context) (*service.APIKey, bool) {
 	}
 	apiKey, ok := value.(*service.APIKey)
 	return apiKey, ok
+}
+
+func scopedImageKey(ctx context.Context, key *service.APIKey) *service.APIKey {
+	if allow, scoped := gatewaypolicy.Images(ctx); scoped && !allow && key != nil && key.Group != nil {
+		copy, group := *key, *key.Group
+		group.AllowImageGeneration = false
+		copy.Group = &group
+		return &copy
+	}
+	return key
 }
 
 // SetOpsFallbackAPIKey 记录已加载的 API Key，供 Ops 错误日志在鉴权早退时回退使用。

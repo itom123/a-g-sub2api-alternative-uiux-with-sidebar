@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/gatewaypolicy"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -73,10 +74,11 @@ func (b *Broker) Authorize(c *gin.Context) {
 	}
 	var req struct {
 		groupSelection
-		WalletIDs []int64 `json:"wallet_ids"`
-		Challenge string  `json:"code_challenge"`
-		Method    string  `json:"code_challenge_method"`
-		Redirect  string  `json:"redirect_uri"`
+		WalletIDs     []int64 `json:"wallet_ids"`
+		ImageGroupIDs []int64 `json:"image_group_ids"`
+		Challenge     string  `json:"code_challenge"`
+		Method        string  `json:"code_challenge_method"`
+		Redirect      string  `json:"redirect_uri"`
 	}
 	if !decode(c, &req) {
 		return
@@ -89,7 +91,7 @@ func (b *Broker) Authorize(c *gin.Context) {
 		return
 	}
 	middleware.SetAuditAction(c, "user.desktop.authorize")
-	code, err := b.authorize(c.Request.Context(), subject.UserID, req.GroupID, req.Challenge, req.Redirect, req.WalletIDs...)
+	code, err := b.authorizeWithImages(c.Request.Context(), subject.UserID, req.GroupID, req.Challenge, req.Redirect, req.WalletIDs, req.ImageGroupIDs)
 	if err != nil {
 		fail(c, err)
 		return
@@ -166,7 +168,7 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 			return
 		}
 		switch c.Request.Method + " " + c.FullPath() {
-		case "GET /v1/models", "GET /v1/usage", "POST /v1/chat/completions":
+		case "GET /v1/models", "GET /v1/usage", "POST /v1/chat/completions", "POST /v1/images/generations":
 		default:
 			fail(c, errAccess)
 			return
@@ -180,7 +182,18 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 			fail(c, err)
 			return
 		}
+		if c.FullPath() == "/v1/images/generations" {
+			if err = b.imageRequest(c, accessPrefix+token); err != nil {
+				fail(c, err)
+				return
+			}
+		}
 		c.Set(deviceRequest, true)
+		allowImages := b.imageModelsAllowed(c.Request.Context(), accessPrefix+token)
+		c.Request = c.Request.WithContext(gatewaypolicy.WithImages(c.Request.Context(), allowImages))
+		if c.Request.Method == http.MethodGet && c.FullPath() == "/v1/models" {
+			c.Set("ag.desktop.image_models", allowImages)
+		}
 		c.Request.Header.Set("Authorization", "Bearer "+key)
 		defer c.Request.Header.Set("Authorization", header)
 		auth(c)

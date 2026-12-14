@@ -40,10 +40,20 @@
             <div class="max-h-44 overflow-y-auto">
               <label v-for="g in groups.filter(g => g.id !== selected)" :key="g.id" class="flex min-h-9 items-center gap-2 py-1 text-sm">
                 <input v-model="included" type="checkbox" :value="g.id" :disabled="additional.length >= 63 && !included.includes(g.id)" />
-                <span class="break-all">{{ g.name }} · {{ t(g.subscription_type === 'subscription' ? 'desktop.plan' : 'desktop.wallet') }}</span>
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ g.name }} · <span class="inline-block max-w-full">{{ t(g.subscription_type === 'subscription' ? 'desktop.plan' : 'desktop.wallet') }}</span></span>
               </label>
             </div>
             <p v-if="groups.length > 64" class="text-xs">{{ t('desktop.maxWallets') }}</p>
+          </fieldset>
+          <fieldset v-if="imageGroups.length" data-testid="desktop-images" class="mt-4 min-w-0 space-y-1" :disabled="busy || !!failed">
+            <legend class="mb-1 text-sm font-semibold">{{ t('desktop.imageAccess') }}</legend>
+            <p id="image-terms" class="text-xs">{{ t('desktop.imageTerms') }}</p>
+            <div class="max-h-32 overflow-y-auto">
+              <label v-for="g in imageGroups" :key="g.id" class="flex min-h-9 items-center gap-2 py-1 text-sm">
+                <input v-model="images" type="checkbox" :value="g.id" aria-describedby="image-terms" />
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ g.name }}</span>
+              </label>
+            </div>
           </fieldset>
         </div>
         <p class="text-sm">{{ t(request.wallets ? 'desktop.walletTerms' : 'desktop.terms') }}</p>
@@ -85,6 +95,15 @@ const included = ref<number[]>([])
 const additional = computed(() => request.value?.wallets
   ? groups.value.filter(g => g.id !== selected.value && included.value.includes(g.id)).map(g => g.id)
   : [])
+const images = ref<number[]>([])
+const imageGroups = computed(() => request.value?.images
+  ? groups.value.filter(g => g.allow_image_generation === true &&
+    ['openai', 'composite', 'grok'].includes(g.platform) &&
+    (g.id === selected.value || additional.value.includes(g.id)))
+  : [])
+watch(imageGroups, list => {
+  images.value = images.value.filter(id => list.some(g => g.id === id))
+}, { flush: 'sync' })
 const catalog = ref<DesktopCatalog | 'checking' | 'failed'>('checking')
 const recheck = ref(0)
 const ready = computed(() => catalog.value === 'available' || catalog.value === 'after_grant')
@@ -97,6 +116,7 @@ watch([request, accountId], async ([q, userId], _, onCleanup) => {
   onCleanup(() => controller.abort())
   groups.value = []
   included.value = []
+  images.value = []
   selected.value = null
   busy.value = false
   failed.value = userId ? null : 'desktop.accountChanged'
@@ -142,7 +162,7 @@ async function decide(allow: boolean) {
   const groupId = selected.value
   if (!q || busy.value) return
   const consent = userId && groupId && ready.value && !failed.value && groups.value.some(g => g.id === groupId)
-    ? { userId, groupId, walletIds: additional.value } : undefined
+    ? { userId, groupId, walletIds: additional.value, imageGroupIds: images.value } : undefined
   if (allow && !consent) return
   busy.value = true
   try {

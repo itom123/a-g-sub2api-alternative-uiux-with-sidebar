@@ -13,11 +13,11 @@ vi.mock('@/composables/useNavigationLoading', () => ({
 vi.mock('@/composables/useRoutePrefetch', () => ({ useRoutePrefetch: () => ({ triggerPrefetch: vi.fn() }) }))
 vi.mock('@/views/auth/LoginView.vue', () => ({ default: { template: '<div />' } }))
 vi.mock('@/views/auth/DesktopAuthorizeView.vue', () => ({ default: { template: '<div />' } }))
-vi.mock('@/router/title', () => ({ resolveRouteDocumentTitle: () => 'AG Desktop' }))
+vi.mock('@/router/title', () => ({ resolveRouteDocumentTitle: () => 'AG_>' }))
 
 afterEach(() => { vi.restoreAllMocks() })
 
-describe('AG Desktop login', () => {
+describe('AG_> login', () => {
   it('returns a non-admin user to the original validated consent request after sign-in', async () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     const { default: router } = await import('@/router')
@@ -36,6 +36,7 @@ describe('AG Desktop login', () => {
     auth.isAuthenticated = true
     await router.push(String(redirect))
     expect(router.currentRoute.value.name).toBe('DesktopAuthorize')
+    expect(router.currentRoute.value.meta.title).toBe('AG_>')
     expect(desktopRequest(router.currentRoute.value.query)).toEqual(desktopRequest(params))
   })
 })

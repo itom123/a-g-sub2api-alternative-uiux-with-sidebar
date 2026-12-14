@@ -163,6 +163,13 @@ func desktopChatModels(group *Group, accounts, claims []Account, routes []Compos
 	}
 	canServe := func(platform, model string) bool {
 		for _, a := range targets[platform] {
+			mapped := model
+			if target, ok := resolveRequestedModelInMapping(stringMappingFromRaw(a.Credentials["model_mapping"]), model); ok {
+				mapped = target
+			}
+			if isOpenAIImageGenerationModel(mapped) || isGeminiCompatibleImageModel(mapped) {
+				continue
+			}
 			if a.IsModelSupported(model) {
 				return true
 			}

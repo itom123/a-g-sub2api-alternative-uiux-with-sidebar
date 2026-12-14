@@ -135,6 +135,7 @@ func registerRoutes(
 	routes.RegisterMCPRoutes(v1, h, auditLog, stepUpAuth, settingService, panelRateLimiter, cfg.CORS.AllowedOrigins, redisClient)
 	routes.RegisterMCPOAuthRoutes(r, v1, h, redisClient)
 	apiKeyAuth = routes.RegisterDesktopRoutes(v1, redisClient, apiKeyService, jwtAuth, auditLog, settingService, panelRateLimiter, apiKeyAuth, h.Gateway)
+	apiKeyAuth = routes.RegisterManagedHarnessRoutes(v1, h.Harness, jwtAuth, auditLog, stepUpAuth, settingService, panelRateLimiter, apiKeyAuth, h.Gateway)
 	routes.RegisterGatewayRoutes(r, h, apiKeyAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg)
 	routes.RegisterPaymentRoutes(v1, h.Payment, h.PaymentWebhook, h.Admin.Payment, jwtAuth, adminAuth, auditLog, settingService, panelRateLimiter, redisClient)
 

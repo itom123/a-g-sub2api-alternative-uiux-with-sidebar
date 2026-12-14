@@ -59,6 +59,7 @@ type consent struct {
 }
 type grant struct {
 	consent
+	ImageGroupIDs             []int64 `json:",omitempty"`
 	KeyID                     int64
 	Access, Refresh, Previous string
 	AccessEnd, Expires        int64
@@ -66,6 +67,7 @@ type grant struct {
 	Wallets                   []walletGrant `json:",omitempty"`
 }
 type session struct {
+	ImageGroupIDs []int64       `json:"image_group_ids,omitempty"`
 	AccessToken   string        `json:"access_token"`
 	RefreshToken  string        `json:"refresh_token"`
 	ExpiresIn     int64         `json:"expires_in"`
@@ -130,6 +132,10 @@ func (b *Broker) subject(ctx context.Context, uid, gid int64) (consent, string, 
 }
 
 func (b *Broker) authorize(ctx context.Context, uid, gid int64, challenge, uri string, wallets ...int64) (string, error) {
+	return b.authorizeWithImages(ctx, uid, gid, challenge, uri, wallets, nil)
+}
+
+func (b *Broker) authorizeWithImages(ctx context.Context, uid, gid int64, challenge, uri string, wallets, images []int64) (string, error) {
 	if uid <= 0 || gid <= 0 || !encoded.MatchString(challenge) || !validLoopback(uri) {
 		return "", errRequest
 	}
@@ -141,8 +147,11 @@ func (b *Broker) authorize(ctx context.Context, uid, gid int64, challenge, uri s
 	if err != nil {
 		return "", err
 	}
+	if err = b.validateImages(ctx, c, additional, images); err != nil {
+		return "", err
+	}
 	code := nonce()
-	data, err := json.Marshal(ticket{consent: c, Wallets: additional})
+	data, err := json.Marshal(ticket{consent: c, Wallets: additional, ImageGroupIDs: images})
 	if err != nil {
 		return "", err
 	}
@@ -159,10 +168,14 @@ func (g *grant) rotate(id, label, group string) session {
 	return session{
 		AccessToken: access, RefreshToken: refresh, ExpiresIn: g.AccessEnd - now, GrantExpires: g.Expires,
 		UserID: g.UserID, Label: label, GroupID: g.GroupID, GroupName: group, GroupPlatform: g.Platform,
-		KeyID: g.KeyID, Protocol: "openai-completions", Wallets: g.rotateWallets(id),
+		KeyID: g.KeyID, Protocol: "openai-completions", Wallets: g.rotateWallets(id), ImageGroupIDs: g.ImageGroupIDs,
 	}
 }
 func keyName(id string) string { return namespace + "grant:" + digest(id) }
+
+// The record label is independent of the device proof and storage namespace.
+const issuedNamePrefix = "AG_> · "
+
 func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*session, error) {
 	if !encoded.MatchString(code) || !encoded.MatchString(verifier) || !validLoopback(uri) {
 		return nil, errRequest
@@ -191,12 +204,12 @@ func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*ses
 	id := nonce()
 	days := grantDays
 	key, err := b.keys.Create(ctx, c.UserID, service.CreateAPIKeyRequest{
-		Name: "AG Desktop · " + id[:8], GroupID: &c.GroupID, ExpiresInDays: &days,
+		Name: issuedNamePrefix + id[:8], GroupID: &c.GroupID, ExpiresInDays: &days,
 	})
 	if err != nil {
 		return nil, err
 	}
-	g := grant{consent: c.consent, Wallets: c.Wallets, KeyID: key.ID, Expires: time.Now().Add(grantDays * 24 * time.Hour).Unix()}
+	g := grant{consent: c.consent, Wallets: c.Wallets, ImageGroupIDs: c.ImageGroupIDs, KeyID: key.ID, Expires: time.Now().Add(grantDays * 24 * time.Hour).Unix()}
 	if key.ExpiresAt != nil {
 		g.Expires = min(g.Expires, key.ExpiresAt.Unix())
 	}

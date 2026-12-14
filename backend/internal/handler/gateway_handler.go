@@ -21,6 +21,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	pkgerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/geminicli"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/harnessidentity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
@@ -1388,6 +1389,10 @@ func (h *GatewayHandler) DesktopModels(ctx context.Context, group *service.Group
 	return h.gatewayService.DesktopModels(ctx, group)
 }
 
+func (h *GatewayHandler) DesktopImageModels(ctx context.Context, group *service.Group) ([]string, error) {
+	return h.gatewayService.DesktopImageModels(ctx, group)
+}
+
 // Models lists visible models, or retrieves the exact list entry for a model path parameter.
 // GET /v1/models and /v1/models/:model (also exposed through root aliases)
 // Returns models based on account configurations (model_mapping whitelist)
@@ -1406,13 +1411,26 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 		platform = forcedPlatform
 	}
 
+	managedIdentity, isManaged := harnessidentity.From(c.Request.Context())
 	if platform == service.PlatformOpenAI && apiKey != nil && apiKey.Group != nil &&
 		apiKey.Group.Platform == service.PlatformOpenAI && apiKey.Group.CodexModelsManifestConfig.Enabled {
+		if desktop.IsDeviceRequest(c) || isManaged {
+			images := []string{}
+			if desktop.AllowsImageModels(c) || (isManaged && managedIdentity.Images) {
+				var err error
+				images, err = h.DesktopImageModels(c.Request.Context(), apiKey.Group)
+				if err != nil {
+					h.errorResponse(c, 503, "api_error", "Desktop image discovery unavailable")
+					return
+				}
+			}
+			c.Set("ag.desktop.catalog_images", images)
+		}
 		h.pinnedOpenAIModels(c, apiKey.Group)
 		return
 	}
 
-	if desktop.IsDeviceRequest(c) {
+	if desktop.IsDeviceRequest(c) || isManaged {
 		if apiKey == nil || apiKey.Group == nil || apiKey.Group.Platform != platform {
 			h.errorResponse(c, http.StatusForbidden, "permission_error", "DESKTOP_GROUP_DENIED")
 			return
@@ -1420,6 +1438,15 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 		models, err := h.DesktopModels(c.Request.Context(), apiKey.Group)
 		if err != nil {
 			h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Desktop model discovery unavailable")
+			return
+		}
+		if desktop.AllowsImageModels(c) || (isManaged && managedIdentity.Images) {
+			images, imageErr := h.DesktopImageModels(c.Request.Context(), apiKey.Group)
+			if imageErr != nil {
+				h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Desktop image discovery unavailable")
+				return
+			}
+			writeDesktopCapabilityModels(c, platform, models, images)
 			return
 		}
 		writeAllowlistedModelsList(c, platform, models)
@@ -1649,6 +1676,31 @@ func writeAllowlistedModelsList(c *gin.Context, platform string, modelIDs []stri
 		return
 	}
 	writeModelsList(c, platform, modelIDs)
+}
+
+func writeDesktopCapabilityModels(c *gin.Context, platform string, chat, images []string) {
+	imageSet := make(map[string]bool, len(images))
+	for _, id := range images {
+		imageSet[id] = true
+	}
+	seen := map[string]bool{}
+	items := make([]gin.H, 0, len(chat)+len(images))
+	for _, id := range append(append([]string{}, chat...), images...) {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		entry := gin.H{"id": id, "object": "model", "owned_by": platform}
+		if imageSet[id] {
+			entry["supported_endpoints"] = []string{"/v1/images/generations"}
+			entry["supports_image_generation"] = true
+			entry["output_modalities"] = []string{"image"}
+		} else {
+			entry["supported_endpoints"] = []string{"/v1/chat/completions"}
+		}
+		items = append(items, entry)
+	}
+	c.JSON(http.StatusOK, gin.H{"object": "list", "data": items})
 }
 
 type grokReasoningEffortOption struct {

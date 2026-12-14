@@ -23,7 +23,9 @@ func RegisterDesktopRoutes(v1 *gin.RouterGroup, db *redis.Client, keys *service.
 	group := v1.Group("/desktop", func(c *gin.Context) { c.Header("Cache-Control", "private, no-store"); c.Next() })
 	rate := middleware.NewRateLimiter(db)
 	budget := middleware.RateLimitOptions{FailureMode: middleware.RateLimitFailClose, IPv6PrefixBits: 64}
-	group.GET("/capabilities", limits.PublicIP(), func(c *gin.Context) { c.JSON(200, gin.H{"version": 1, "pkce": "S256", "wallets": true}) })
+	group.GET("/capabilities", limits.PublicIP(), func(c *gin.Context) {
+		c.JSON(200, gin.H{"version": 1, "pkce": "S256", "wallets": true, "image_generation": true})
+	})
 	group.POST("/catalog", gin.HandlerFunc(jwt), panel.BackendModeUserGuard(settings), limits.Global(),
 		rate.LimitWithOptions("desktop-catalog", 60, time.Minute, budget), b.CheckCatalog(catalog))
 	group.POST("/authorize", gin.HandlerFunc(jwt), panel.BackendModeUserGuard(settings), limits.Global(), gin.HandlerFunc(audit),

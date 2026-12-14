@@ -59,7 +59,7 @@ func TestDesktopRegisteredCapabilitiesAndGateway(t *testing.T) {
 			require.Contains(t, w.Header().Get("Cache-Control"), "no-store", tc.path)
 		}
 		if tc.status == 200 {
-			require.JSONEq(t, `{"version":1,"pkce":"S256","wallets":true}`, w.Body.String())
+			require.JSONEq(t, `{"version":1,"pkce":"S256","wallets":true,"image_generation":true}`, w.Body.String())
 		}
 	}
 	require.Equal(t, 2, jwtCalls)

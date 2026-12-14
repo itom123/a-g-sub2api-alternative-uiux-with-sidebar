@@ -1128,8 +1128,8 @@ its revocation version. A wrong proof cannot consume another grant's code.
 Redis proof digests. The backing expiring AG API key remains on the server.
 Rotation, replay detection, revocation and current user/group/key checks remain
 fail-closed; an administrator's desktop credential is never a panel credential.
-The gateway wrapper only admits `GET /v1/models`, `GET /v1/usage` and
-`POST /v1/chat/completions`, then invokes the existing API-key middleware and
+The gateway wrapper admits `GET /v1/models`, `GET /v1/usage`,
+`POST /v1/chat/completions` and explicitly consented `POST /v1/images/generations`, then invokes the existing API-key middleware and
 billing/routing path. Ordinary API keys keep their existing authentication path.
 
 The desktop model catalog requires a concrete schedulable source in the chosen
@@ -1150,3 +1150,30 @@ Guards run the existing broker, route, identity and model behavioral tests,
 `DesktopAuthorizeView.spec.ts` and `desktop-route.spec.ts`. They cover binding,
 wrong proof, replay/revocation, account changes, group access and scoped catalog
 behavior. No migration or separate account identity is introduced.
+
+## 38. Customer-managed Harness employees and devices
+
+`backend/internal/harness/`, migration `908_fork_managed_harness.sql` and the
+`/harness` member page implement the boss's own employees, fixed composite key,
+per-installation pairing/credentials, shared PIN, quota and server-backed approval
+inbox. This is distinct from personal desktop grants and platform-admin tools.
+The installed software keeps AG_>; the web app is Harness / 智能体工作台.
+
+Managed credentials cannot access personal usage or owner APIs. Exact proof,
+paths, lifecycle/offline requirements and narrow employee DTOs are frozen in
+[HARNESS-MANAGED-V1-WIRE.md](HARNESS-MANAGED-V1-WIRE.md). Employee quota never
+contains owner balances/subscriptions. The new managed signing domain leaves
+personal identity/storage/signatures unchanged. Missing configuration disables
+managed capabilities; this source change does not enable a live group or deploy.
+
+Preserve the router/Wire hooks, `gatewaypolicy` request-local image restriction,
+`harnessidentity` trusted usage attribution, account-switch cleanup and the global
+`HarnessInbox`. Never remove these during a conflict-free upstream merge without
+checking the managed and personal behavioural tests. Existing shared key/group
+authentication, routing and settlement remain authoritative. Image discovery
+uses actual configured schedulable accounts/routes/ACLs; it is not a paid probe.
+
+Retire this fork layer only after an upstream replacement preserves existing
+personal installs, managed device/security epochs, owner isolation, shared key
+quotas, single-use approvals and financial privacy. Migrate durable identities
+explicitly; do not drop the new tables or silently convert a managed session.

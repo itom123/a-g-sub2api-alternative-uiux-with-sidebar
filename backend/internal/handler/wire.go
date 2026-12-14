@@ -1,13 +1,16 @@
 package handler
 
 import (
+	"database/sql"
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
+	"github.com/Wei-Shaw/sub2api/internal/harness"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/google/wire"
+	"github.com/redis/go-redis/v9"
 )
 
 // ProvideAdminHandlers creates the AdminHandlers struct
@@ -214,11 +217,13 @@ func ProvideHandlers(
 	openClawHandler *OpenClawHandler,
 	telegramHandler *TelegramHandler,
 	engagementHandler *engagement.Handler,
+	harnessBroker *harness.Broker,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
 ) *Handlers {
 	return &Handlers{
+		Harness:          harnessBroker,
 		Auth:             authHandler,
 		User:             userHandler,
 		MCPOAuth:         mcpOAuthHandler,
@@ -252,6 +257,7 @@ func ProvideHandlers(
 
 // ProviderSet is the Wire provider set for all handlers
 var ProviderSet = wire.NewSet(
+	ProvideManagedHarness,
 	// Top-level handlers
 	ProvideEngagementHandler,
 	NewAuthHandler,
@@ -324,3 +330,7 @@ var ProviderSet = wire.NewSet(
 	ProvideAdminHandlers,
 	ProvideHandlers,
 )
+
+func ProvideManagedHarness(db *sql.DB, cache *redis.Client, keys *service.APIKeyService) *harness.Broker {
+	return harness.New(db, cache, keys)
+}

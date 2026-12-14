@@ -55,6 +55,7 @@ const RULES: Rule[] = [
   { prefix: '/connections', section: 'apps' },
   { prefix: '/connect', section: 'apps', exact: true },
   { prefix: '/glaud', section: 'apps' },
+  { prefix: '/harness', section: 'apps' },
   { prefix: '/batch-image', section: 'apps' },
   { prefix: '/usage', section: 'usage' },
   { prefix: '/monitor', section: 'usage' },

@@ -24,3 +24,6 @@ deploy/glaud/systemd/* text eol=lf
 
 # Dockerfile
 Dockerfile text eol=lf
+
+# Frozen Harness protocol artifacts have reproducible cross-platform hashes.
+docs/fork/HARNESS-* text eol=lf

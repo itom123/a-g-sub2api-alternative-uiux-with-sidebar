@@ -18,7 +18,8 @@ const maxWallets = 64
 
 type ticket struct {
 	consent
-	Wallets []walletGrant `json:",omitempty"`
+	ImageGroupIDs []int64       `json:",omitempty"`
+	Wallets       []walletGrant `json:",omitempty"`
 }
 type walletGrant struct {
 	consent
@@ -72,7 +73,7 @@ func (b *Broker) checkTicket(ctx context.Context, t *ticket) error {
 		}
 	}
 	t.Wallets = live
-	return nil
+	return b.validateImages(ctx, t.consent, live, t.ImageGroupIDs)
 }
 
 func (g *grant) rotateWallets(id string) []walletProof {
@@ -151,7 +152,7 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 		}
 		owner = g.UserID
 		created, e = b.keys.Create(ctx, owner, service.CreateAPIKeyRequest{
-			Name:    fmt.Sprintf("AG Desktop · %s · #%d", id[:8], w.GroupID),
+			Name:    issuedNamePrefix + fmt.Sprintf("%s · #%d", id[:8], w.GroupID),
 			GroupID: &w.GroupID, ExpiresInDays: &days,
 		})
 		if e != nil {

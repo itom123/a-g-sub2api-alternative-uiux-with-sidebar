@@ -199,6 +199,12 @@ const routes: RouteRecordRaw[] = [
 
   // ==================== User Routes ====================
   {
+    path: '/harness',
+    name: 'Harness',
+    component: () => import('@/views/user/HarnessView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Harness', titleKey: 'harness.title' }
+  },
+  {
     path: '/',
     redirect: '/home'
   },
@@ -355,7 +361,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'AG Desktop',
+      title: 'AG_>',
       titleKey: 'desktop.title'
     }
   },

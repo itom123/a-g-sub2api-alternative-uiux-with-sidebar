@@ -20,6 +20,10 @@ func (h *GatewayHandler) pinnedOpenAIModels(c *gin.Context, group *service.Group
 		return
 	}
 	etag := c.GetHeader("If-None-Match")
+	imageCatalog, desktopCatalog := c.Get("ag.desktop.catalog_images")
+	if desktopCatalog {
+		etag = ""
+	}
 	if c.Param("model") != "" {
 		etag = "" // A collection ETag cannot validate a single-model representation.
 	}
@@ -38,7 +42,53 @@ func (h *GatewayHandler) pinnedOpenAIModels(c *gin.Context, group *service.Group
 		return
 	}
 	setOpsSelectedAccount(c, account.ID, account.Platform)
+	if desktopCatalog {
+		images, _ := imageCatalog.([]string)
+		body, err := desktopPinnedCatalogue(response.Body, images)
+		if err != nil {
+			writeOpenAIModelsError(c, 502, "api_error", "Invalid desktop model catalogue")
+			return
+		}
+		copy := *response
+		copy.Body, copy.ETag, copy.NotModified = body, "", false
+		response = &copy
+	}
 	writeOpenAIModelsResponse(c, response)
+}
+
+func desktopPinnedCatalogue(body []byte, images []string) ([]byte, error) {
+	var list struct {
+		Data []map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(body, &list); err != nil {
+		return nil, err
+	}
+	data := make([]map[string]any, 0, len(list.Data)+len(images))
+	seen := map[string]bool{}
+	for _, item := range list.Data {
+		id, _ := item["id"].(string)
+		image, _ := item["supports_image_generation"].(bool)
+		if modalities, ok := item["output_modalities"].([]any); ok {
+			for _, m := range modalities {
+				if m == "image" {
+					image = true
+				}
+			}
+		}
+		if id == "" || image || service.IsGPTImageGenerationModel(id) {
+			continue
+		}
+		seen[id] = true
+		data = append(data, item)
+	}
+	for _, id := range images {
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		data = append(data, map[string]any{"id": id, "object": "model", "owned_by": "openai", "supported_endpoints": []string{"/v1/images/generations"}, "supports_image_generation": true, "output_modalities": []string{"image"}})
+	}
+	return json.Marshal(map[string]any{"object": "list", "data": data})
 }
 
 func writeOpenAIModelsError(c *gin.Context, status int, errorType, message string) {
