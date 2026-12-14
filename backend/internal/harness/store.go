@@ -84,12 +84,7 @@ func validToken(token, prefix string) bool {
 	if !strings.HasPrefix(token, prefix) || len(token) != len(prefix)+43 {
 		return false
 	}
-	for _, c := range token[len(prefix):] {
-		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
-			return false
-		}
-	}
-	return true
+	return secretPattern.MatchString(token[len(prefix):])
 }
 
 func (b *Broker) employeeKey(ctx context.Context, e *employeeRecord) (*service.APIKey, error) {

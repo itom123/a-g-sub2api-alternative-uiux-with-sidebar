@@ -61,9 +61,16 @@ func proofFixture(t *testing.T) (*Broker, ed25519.PrivateKey) {
 	return &Broker{db: &sql.DB{}, cache: client, keys: &fixtureKeys{}, groupID: 31, pepper: strings.Repeat("synthetic-test-pepper-", 2), now: time.Now}, private
 }
 
+func fixturePublic(t *testing.T, private ed25519.PrivateKey) ed25519.PublicKey {
+	t.Helper()
+	public, ok := private.Public().(ed25519.PublicKey)
+	require.True(t, ok)
+	return public
+}
+
 func signedFixture(t *testing.T, b *Broker, private ed25519.PrivateKey, method, path string, body []byte) *http.Request {
 	t.Helper()
-	encoded := base64.RawURLEncoding.EncodeToString(private.Public().(ed25519.PublicKey))
+	encoded := base64.RawURLEncoding.EncodeToString(fixturePublic(t, private))
 	id, _, err := publicDeviceID(encoded)
 	require.NoError(t, err)
 	nonce, err := b.Challenge(t.Context(), id)
@@ -78,7 +85,7 @@ func signedFixture(t *testing.T, b *Broker, private ed25519.PrivateKey, method, 
 
 func TestHarnessProofBindsInstallationPathBodyAndNonce(t *testing.T) {
 	b, key := proofFixture(t)
-	pub := base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey))
+	pub := base64.RawURLEncoding.EncodeToString(fixturePublic(t, key))
 	body := []byte("{\"pin\":\"00123456\"}")
 	for _, mutation := range []string{"body", "method", "path", "query", "duplicate_device", "signature"} {
 		t.Run(mutation, func(t *testing.T) {

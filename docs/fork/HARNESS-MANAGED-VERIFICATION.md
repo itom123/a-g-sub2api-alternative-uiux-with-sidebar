@@ -22,6 +22,7 @@ Other relevant commands from backend:
 ~~~text
 go test -p 1 ./internal/harness ./internal/desktop ./internal/server/middleware ./internal/server/routes ./cmd/server -count=1
 go test -p 1 ./internal/service ./internal/handler -run 'TestHarness|TestDesktop|Test.*Image|TestOrdinaryPinned' -count=1
+golangci-lint run --timeout=30m
 ~~~
 
 Public proof-vector tests verify the fixture's exact signed bytes/signature. Image catalog tests cover native OAuth without explicit mapping, API-key aliases, images/any endpoint routes, wildcard ACLs, unavailable/ambiguous ownership, excluded native Gemini protocol and chat/image separation. Cached API-key/group policy is not mutated by a restricted request. Pinned chat metadata is preserved while image entries require explicit scope. Provider/funding/fragmented SSE errors and diagnostic headers use employee-safe output.

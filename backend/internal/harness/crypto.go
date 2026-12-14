@@ -20,6 +20,7 @@ import (
 var (
 	devicePattern = regexp.MustCompile(`^[a-f0-9]{32}$`)
 	pinPattern    = regexp.MustCompile(`^[0-9]{8}$`)
+	secretPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
 )
 
 func randomSecret() string {

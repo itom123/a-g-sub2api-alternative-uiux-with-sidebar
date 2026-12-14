@@ -13,6 +13,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
+	"github.com/Wei-Shaw/sub2api/internal/harness"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	"github.com/Wei-Shaw/sub2api/internal/repository"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
@@ -346,7 +347,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	handlerTelegramHandler := handler.NewTelegramHandler(telegramService)
 	engagementService := engagement.ProvideService(db)
 	engagementHandler := handler.ProvideEngagementHandler(engagementService)
-	broker := handler.ProvideManagedHarness(db, redisClient, apiKeyService)
+	broker := harness.Provide(db, redisClient, apiKeyService)
 	idempotencyCleanupService := service.ProvideIdempotencyCleanupService(idempotencyRepository, configConfig)
 	openAIQuotaAutoResetService := service.ProvideOpenAIQuotaAutoResetService(accountRepository, openAIQuotaService, rateLimitService, idempotencyCoordinator, auditLogService, settingService, leaderLockCache)
 	handlers := handler.ProvideHandlers(authHandler, userHandler, mcpoAuthHandler, apiKeyHandler, usageHandler, redeemHandler, subscriptionHandler, announcementHandler, channelMonitorUserHandler, channelMonitorV2Handler, adminHandlers, gatewayHandler, openAIGatewayHandler, handlerSettingHandler, totpHandler, passkeyHandler, handlerPaymentHandler, paymentWebhookHandler, availableChannelHandler, modelPlazaHandler, asyncImageHandler, batchImageHandler, glaudHandler, glaudSessionHandler, glaudMediaHandler, openClawHandler, handlerTelegramHandler, engagementHandler, broker, idempotencyCoordinator, idempotencyCleanupService, openAIQuotaAutoResetService)

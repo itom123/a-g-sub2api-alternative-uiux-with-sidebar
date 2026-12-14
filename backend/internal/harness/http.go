@@ -215,7 +215,7 @@ func (b *Broker) Inbox(ctx context.Context, uid int64) ([]Request, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	list := []Request{}
 	for rows.Next() {
 		r, e := scanRequest(rows)

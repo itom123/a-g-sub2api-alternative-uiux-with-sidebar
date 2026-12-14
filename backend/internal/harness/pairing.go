@@ -75,7 +75,7 @@ func (b *Broker) PairStart(ctx context.Context, r *http.Request, body []byte, in
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var requestID, employeeID, state string
 	var owner, security int64
 	var expires time.Time
@@ -181,7 +181,7 @@ func (b *Broker) RedeemPair(ctx context.Context, r *http.Request, body []byte, i
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	current, err := b.employee(ctx, tx, p.Employee, p.Owner, true)
 	if err != nil {
 		return nil, err

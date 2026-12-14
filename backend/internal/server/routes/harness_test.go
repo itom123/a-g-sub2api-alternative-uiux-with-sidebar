@@ -23,10 +23,10 @@ func TestHarnessOwnerRoutesAcceptOrdinaryJWTAndRejectStaleOwner(t *testing.T) {
 	t.Setenv("HARNESS_MANAGED_PIN_PEPPER", strings.Repeat("synthetic-test-", 3))
 	db, mock, err := sqlmock.New()
 	require.NoError(t, err)
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	cache := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: cache.Addr()})
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	broker := harness.New(db, client, &service.APIKeyService{})
 	next := func(c *gin.Context) { c.Next() }
 	// JWTAuth deliberately mirrors the real user middleware: no auth_method is set.

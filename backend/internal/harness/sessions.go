@@ -97,7 +97,7 @@ func (b *Broker) SignIn(ctx context.Context, r *http.Request, body []byte, token
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	current, err := b.employee(ctx, tx, e.ID, e.OwnerID, true)
 	if err != nil {
 		return nil, err
@@ -160,7 +160,7 @@ func (b *Broker) SetPIN(ctx context.Context, r *http.Request, body []byte, token
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	current, err := b.employee(ctx, tx, e.ID, e.OwnerID, true)
 	if err != nil {
 		return err
@@ -218,7 +218,7 @@ func (b *Broker) ResetRequest(ctx context.Context, r *http.Request, body []byte,
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	current, err := b.employee(ctx, tx, e.ID, e.OwnerID, true)
 	if err != nil {
 		return nil, err
@@ -271,7 +271,7 @@ func (b *Broker) Refresh(ctx context.Context, r *http.Request, body []byte, toke
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	current, err := b.employee(ctx, tx, e.ID, e.OwnerID, true)
 	if err != nil {
 		return nil, err
@@ -323,7 +323,7 @@ func (b *Broker) Retire(ctx context.Context, r *http.Request, body []byte, token
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	var locked string
 	if err = tx.QueryRowContext(ctx, `SELECT id::text FROM harness_employees WHERE id=$1 FOR UPDATE`, d.EmployeeID).Scan(&locked); err != nil {
 		return err

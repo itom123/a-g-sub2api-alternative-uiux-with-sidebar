@@ -176,7 +176,7 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var a Audit
 		if err = rows.Scan(&a.EmployeeID, &a.DeviceID, &a.Action, &a.At); err != nil {
@@ -217,7 +217,7 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 	if err != nil {
 		return "", err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if id == "" {
 		id = uuid.NewString()
 		_, err = tx.ExecContext(ctx, `INSERT INTO harness_employees(id,owner_id,name,team,status,api_key_id,group_id,key_fingerprint,images)
@@ -268,7 +268,7 @@ func (b *Broker) ChangeEmployeeStatus(ctx context.Context, owner int64, id strin
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	e, err := b.employee(ctx, tx, id, owner, true)
 	if err != nil {
 		return err
@@ -352,7 +352,7 @@ func (b *Broker) EditDevice(ctx context.Context, owner int64, id string, in Devi
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if _, err = b.employee(ctx, tx, before.EmployeeID, owner, true); err != nil {
 		return err
 	}
@@ -413,7 +413,7 @@ func (b *Broker) Decide(ctx context.Context, owner int64, id string, version int
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	p, err := scanRequestSecret(tx.QueryRowContext(ctx, "SELECT "+requestSecretColumns+" FROM harness_requests WHERE id=$1 AND owner_id=$2", id, owner))
 	if err != nil {
 		return nil, err

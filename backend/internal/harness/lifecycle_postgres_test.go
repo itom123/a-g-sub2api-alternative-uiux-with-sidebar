@@ -32,27 +32,30 @@ func localHarnessDatabase(t *testing.T) *sql.DB {
 	if bin == "" {
 		t.Skip("set HARNESS_TEST_PG_BIN for isolated PostgreSQL lifecycle tests")
 	}
+	require.True(t, filepath.IsAbs(bin), "the opt-in test requires an absolute local PostgreSQL binary directory")
 	suffix := ""
 	if strings.EqualFold(filepath.Ext(os.Args[0]), ".exe") {
 		suffix = ".exe"
 	}
 	temp := t.TempDir()
 	data := filepath.Join(temp, "db")
-	init := exec.Command(filepath.Join(bin, "initdb"+suffix), "-D", data, "--no-sync", "--locale=C", "-E", "UTF8", "-U", "postgres", "-A", "trust")
+	init := exec.Command(filepath.Join(bin, "initdb"+suffix), "-D", data, "--no-sync", "--locale=C", "-E", "UTF8", "-U", "postgres", "-A", "trust") // #nosec G702 -- Opt-in operator-selected local test binary, absolute path and fixed argv; no shell or application input.
 	if output, err := init.CombinedOutput(); err != nil {
 		t.Fatalf("isolated initdb failed: %v: %s", err, output)
 	}
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	require.NoError(t, err)
-	port := listener.Addr().(*net.TCPAddr).Port
+	endpoint, ok := listener.Addr().(*net.TCPAddr)
+	require.True(t, ok)
+	port := endpoint.Port
 	require.NoError(t, listener.Close())
 	log, err := os.Create(filepath.Join(temp, "postgres.log"))
 	require.NoError(t, err)
-	server := exec.Command(filepath.Join(bin, "postgres"+suffix), "-D", data, "-h", "127.0.0.1", "-p", strconv.Itoa(port), "-c", "shared_buffers=16MB", "-c", "fsync=off", "-c", "max_connections=20")
+	server := exec.Command(filepath.Join(bin, "postgres"+suffix), "-D", data, "-h", "127.0.0.1", "-p", strconv.Itoa(port), "-c", "shared_buffers=16MB", "-c", "fsync=off", "-c", "max_connections=20") // #nosec G702 -- Opt-in operator-selected local test binary, absolute path and fixed argv; no shell or application input.
 	server.Stdout, server.Stderr = log, log
 	require.NoError(t, server.Start())
 	t.Cleanup(func() {
-		stop := exec.Command(filepath.Join(bin, "pg_ctl"+suffix), "stop", "-D", data, "-m", "immediate", "-w", "-t", "10")
+		stop := exec.Command(filepath.Join(bin, "pg_ctl"+suffix), "stop", "-D", data, "-m", "immediate", "-w", "-t", "10") // #nosec G702 -- Stops only the isolated test cluster using the same operator-selected local binary directory.
 		if err := stop.Run(); err != nil {
 			_ = server.Process.Kill()
 		}
@@ -105,7 +108,7 @@ func pairFixture(t *testing.T, b *Broker, employee, alias string) (*Enrollment, 
 	require.NoError(t, err)
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	in := PairStart{Invitation: invite.Token, PublicKey: base64.RawURLEncoding.EncodeToString(key.Public().(ed25519.PublicKey)), ClientProtocol: 1, Alias: alias, Hostname: "fixture-pc", OS: "windows", AppVersion: "fixture-v1"}
+	in := PairStart{Invitation: invite.Token, PublicKey: base64.RawURLEncoding.EncodeToString(fixturePublic(t, key)), ClientProtocol: 1, Alias: alias, Hostname: "fixture-pc", OS: "windows", AppVersion: "fixture-v1"}
 	raw := jsonFixture(t, in)
 	request := signedFixture(t, b, key, "POST", BasePath+"/device/pair-start", raw)
 	ticket, err := b.PairStart(t.Context(), request, raw, in)
@@ -296,12 +299,13 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	require.NoError(t, err)
 	s2, err = signinFixture(t, b, k2, second.DeviceToken, "00876543")
 	require.NoError(t, err)
+	require.NoError(t, accessFixture(t, b, k2, s2.AccessToken))
 	// Revoke one computer only. Restoring it without fresh pairing is forbidden.
 	// An already-approved but unconsumed request is not a fresh approval after
 	// revocation and must not be able to reactivate this same installation.
 	oldInvite, err := b.Invite(t.Context(), 1, employee)
 	require.NoError(t, err)
-	oldStart := PairStart{Invitation: oldInvite.Token, PublicKey: base64.RawURLEncoding.EncodeToString(k2.Public().(ed25519.PublicKey)), ClientProtocol: 1, Alias: "Laptop", OS: "windows", AppVersion: "fixture-v1"}
+	oldStart := PairStart{Invitation: oldInvite.Token, PublicKey: base64.RawURLEncoding.EncodeToString(fixturePublic(t, k2)), ClientProtocol: 1, Alias: "Laptop", OS: "windows", AppVersion: "fixture-v1"}
 	raw = jsonFixture(t, oldStart)
 	oldTicket, err := b.PairStart(t.Context(), signedFixture(t, b, k2, "POST", BasePath+"/device/pair-start", raw), raw, oldStart)
 	require.NoError(t, err)

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"database/sql"
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
@@ -10,7 +9,6 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/google/wire"
-	"github.com/redis/go-redis/v9"
 )
 
 // ProvideAdminHandlers creates the AdminHandlers struct
@@ -257,7 +255,7 @@ func ProvideHandlers(
 
 // ProviderSet is the Wire provider set for all handlers
 var ProviderSet = wire.NewSet(
-	ProvideManagedHarness,
+	harness.Provide,
 	// Top-level handlers
 	ProvideEngagementHandler,
 	NewAuthHandler,
@@ -330,7 +328,3 @@ var ProviderSet = wire.NewSet(
 	ProvideAdminHandlers,
 	ProvideHandlers,
 )
-
-func ProvideManagedHarness(db *sql.DB, cache *redis.Client, keys *service.APIKeyService) *harness.Broker {
-	return harness.New(db, cache, keys)
-}

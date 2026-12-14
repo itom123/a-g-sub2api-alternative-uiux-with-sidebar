@@ -70,6 +70,11 @@ func New(db *sql.DB, cache *redis.Client, keys Keys) *Broker {
 		pepper: os.Getenv("HARNESS_MANAGED_PIN_PEPPER"), now: time.Now}
 }
 
+// Provide keeps infrastructure construction outside the HTTP handler layer.
+func Provide(db *sql.DB, cache *redis.Client, keys *service.APIKeyService) *Broker {
+	return New(db, cache, keys)
+}
+
 func (b *Broker) Enabled() bool {
 	return b != nil && b.db != nil && b.cache != nil && b.keys != nil && b.groupID > 0 && b.groupID <= 9007199254740991 && len(b.pepper) >= 32
 }
