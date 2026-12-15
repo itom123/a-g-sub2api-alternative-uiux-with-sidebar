@@ -1411,45 +1411,14 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 		platform = forcedPlatform
 	}
 
-	managedIdentity, isManaged := harnessidentity.From(c.Request.Context())
-	if platform == service.PlatformOpenAI && apiKey != nil && apiKey.Group != nil &&
-		apiKey.Group.Platform == service.PlatformOpenAI && apiKey.Group.CodexModelsManifestConfig.Enabled {
-		if desktop.IsDeviceRequest(c) || isManaged {
-			images := []string{}
-			if desktop.AllowsImageModels(c) || (isManaged && managedIdentity.Images) {
-				var err error
-				images, err = h.DesktopImageModels(c.Request.Context(), apiKey.Group)
-				if err != nil {
-					h.errorResponse(c, 503, "api_error", "Desktop image discovery unavailable")
-					return
-				}
-			}
-			c.Set("ag.desktop.catalog_images", images)
-		}
-		h.pinnedOpenAIModels(c, apiKey.Group)
+	identity, managed := harnessidentity.From(c.Request.Context())
+	if desktop.IsDeviceRequest(c) || managed {
+		h.desktopCatalog(c, apiKey, platform, identity, managed)
 		return
 	}
-
-	if desktop.IsDeviceRequest(c) || isManaged {
-		if apiKey == nil || apiKey.Group == nil || apiKey.Group.Platform != platform {
-			h.errorResponse(c, http.StatusForbidden, "permission_error", "DESKTOP_GROUP_DENIED")
-			return
-		}
-		models, err := h.DesktopModels(c.Request.Context(), apiKey.Group)
-		if err != nil {
-			h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Desktop model discovery unavailable")
-			return
-		}
-		if desktop.AllowsImageModels(c) || (isManaged && managedIdentity.Images) {
-			images, imageErr := h.DesktopImageModels(c.Request.Context(), apiKey.Group)
-			if imageErr != nil {
-				h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Desktop image discovery unavailable")
-				return
-			}
-			writeDesktopCapabilityModels(c, platform, models, images)
-			return
-		}
-		writeAllowlistedModelsList(c, platform, models)
+	if platform == service.PlatformOpenAI && apiKey != nil && apiKey.Group != nil &&
+		apiKey.Group.Platform == service.PlatformOpenAI && apiKey.Group.CodexModelsManifestConfig.Enabled {
+		h.pinnedOpenAIModels(c, apiKey.Group)
 		return
 	}
 
@@ -1676,31 +1645,6 @@ func writeAllowlistedModelsList(c *gin.Context, platform string, modelIDs []stri
 		return
 	}
 	writeModelsList(c, platform, modelIDs)
-}
-
-func writeDesktopCapabilityModels(c *gin.Context, platform string, chat, images []string) {
-	imageSet := make(map[string]bool, len(images))
-	for _, id := range images {
-		imageSet[id] = true
-	}
-	seen := map[string]bool{}
-	items := make([]gin.H, 0, len(chat)+len(images))
-	for _, id := range append(append([]string{}, chat...), images...) {
-		if seen[id] {
-			continue
-		}
-		seen[id] = true
-		entry := gin.H{"id": id, "object": "model", "owned_by": platform}
-		if imageSet[id] {
-			entry["supported_endpoints"] = []string{"/v1/images/generations"}
-			entry["supports_image_generation"] = true
-			entry["output_modalities"] = []string{"image"}
-		} else {
-			entry["supported_endpoints"] = []string{"/v1/chat/completions"}
-		}
-		items = append(items, entry)
-	}
-	c.JSON(http.StatusOK, gin.H{"object": "list", "data": items})
 }
 
 type grokReasoningEffortOption struct {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/Wei-Shaw/sub2api/internal/domain"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 )
 
@@ -17,28 +16,18 @@ func (s *GatewayService) DesktopImageModels(ctx context.Context, group *Group) (
 	if !group.AllowImageGeneration {
 		return []string{}, nil
 	}
-	accounts, err := s.accountRepo.ListSchedulableByGroupID(ctx, group.ID)
+	source, err := s.desktopSource(ctx, group)
 	if err != nil {
 		return nil, err
 	}
-	var routes []CompositeModelRoute
-	claims := accounts
-	if group.Platform == PlatformComposite {
-		claims, err = s.accountRepo.ListModelAvailabilityCandidates(ctx, &group.ID, domain.ConcretePlatformIDs(), false)
-		if err != nil {
-			return nil, err
-		}
-		if s.compositeResolver != nil && s.compositeResolver.repo != nil {
-			routes, err = s.compositeResolver.repo.ListByGroup(ctx, group.ID, false)
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-	return desktopImageModels(group, accounts, claims, routes), nil
+	return desktopImageModels(group, source.accounts, source.claims, source.routes), nil
 }
 
 func desktopImageModels(group *Group, accounts, claims []Account, routes []CompositeModelRoute) []string {
+	return desktopImageTargets(group, accounts, claims, routes, nil)
+}
+
+func desktopImageTargets(group *Group, accounts, claims []Account, routes []CompositeModelRoute, selected map[string]desktopTarget) []string {
 	if group == nil || !group.AllowImageGeneration {
 		return []string{}
 	}
@@ -125,6 +114,9 @@ func desktopImageModels(group *Group, accounts, claims []Account, routes []Compo
 			}
 			if platform == PlatformOpenAI && !a.SupportsOpenAIImageCapability(OpenAIImagesCapabilityNative) {
 				continue
+			}
+			if selected != nil {
+				selected[public] = desktopTarget{platform: platform, model: model, image: true}
 			}
 			out = append(out, public)
 			break

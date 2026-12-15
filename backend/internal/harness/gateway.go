@@ -45,6 +45,9 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 			auth(c)
 			return
 		}
+		if c.FullPath() == "/v1/models" {
+			c.Header("Cache-Control", "private, no-store")
+		}
 		if !b.Enabled() {
 			fail(c, Unavailable)
 			return
@@ -99,6 +102,14 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 		c.Request.Header.Del("X-Harness-Signature")
 		c.Request.Header.Del("X-Harness-Device")
 		writer := newPrivacyWriter(c)
+		if c.FullPath() == "/v1/models" {
+			writer.catalog = &service.DesktopCatalogScope{
+				UserID: e.OwnerID, KeyID: e.KeyID, GroupID: e.GroupID, Platform: key.Group.Platform,
+				EmployeeID: e.ID, DeviceID: d.ID, Expires: d.accessEnd,
+			}
+			writer.catalog.LimitExpiry(key.ExpiresAt)
+			c.Set(service.DesktopCatalogScopeKey, writer.catalog)
+		}
 		var requestModel struct {
 			Model string `json:"model"`
 		}

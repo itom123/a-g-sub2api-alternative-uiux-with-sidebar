@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -19,6 +20,7 @@ const managedResponseLimit = 32 << 20
 // arguments remain content; surrounding objects are reconstructed explicitly.
 type privacyWriter struct {
 	gin.ResponseWriter
+	catalog        *service.DesktopCatalogScope
 	pending        []byte
 	trustedHeaders http.Header
 	path, model    string

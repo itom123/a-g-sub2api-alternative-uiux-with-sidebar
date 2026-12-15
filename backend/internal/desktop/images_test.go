@@ -58,6 +58,40 @@ func TestDesktopImageScopeMustBeExplicitAndCurrent(t *testing.T) {
 	require.NotContains(t, string(encoded), "image_group_ids")
 }
 
+func TestDesktopCatalogUsesVerifiedSupervisedWallet(t *testing.T) {
+	b, keys, _, code, verifier, proof := supervisedFixture(t)
+	grant, err := b.exchangeDevice(t.Context(), code, verifier, callback, proof)
+	require.NoError(t, err)
+	require.True(t, grant.Managed)
+	second := grant.Wallets[0]
+	before := len(keys.keys)
+	router := gin.New()
+	router.GET("/v1/models", gin.HandlerFunc(b.Gateway(func(c *gin.Context) {
+		value, ok := c.Get(service.DesktopCatalogScopeKey)
+		require.True(t, ok)
+		scope := value.(*service.DesktopCatalogScope)
+		require.Equal(t, second.KeyID, scope.KeyID)
+		require.Equal(t, second.GroupID, scope.GroupID)
+		require.Equal(t, grant.DeviceID, scope.DeviceID)
+		require.Empty(t, scope.EmployeeID)
+		require.True(t, IsDeviceRequest(c))
+		c.Status(http.StatusOK)
+	})))
+	for _, body := range []string{"", "{}"} {
+		request := httptest.NewRequest(http.MethodGet, "/v1/models", strings.NewReader(body))
+		request.Header.Set("Authorization", "Bearer "+second.AccessToken)
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		require.Equal(t, "private, no-store", response.Header().Get("Cache-Control"))
+		if body == "" {
+			require.Equal(t, http.StatusOK, response.Code)
+		} else {
+			require.Equal(t, http.StatusBadRequest, response.Code)
+		}
+	}
+	require.Len(t, keys.keys, before)
+}
+
 func TestOldDesktopGrantCannotDiscoverImagesAfterRefresh(t *testing.T) {
 	b, _ := stillFixture(t)
 	grant := multiConsent(t, b)

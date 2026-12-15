@@ -358,6 +358,10 @@ func (b *Broker) resolve(ctx context.Context, token string) (string, error) {
 // Pausing blocks billable work. Keep a signed-in owner able to inspect the
 // model directory, ledger and device controls needed to resume.
 func (b *Broker) resolveRequest(ctx context.Context, token string, readOnly bool) (string, error) {
+	return b.resolveGateway(ctx, token, readOnly, nil)
+}
+
+func (b *Broker) resolveGateway(ctx context.Context, token string, readOnly bool, catalog *service.DesktopCatalogScope) (string, error) {
 	id, err := tokenID(token, accessPrefix)
 	if err != nil {
 		return "", err
@@ -386,6 +390,18 @@ func (b *Broker) resolveRequest(ctx context.Context, token string, readOnly bool
 		if err != nil {
 			return "", err
 		}
+	}
+	if catalog != nil {
+		platform := g.Platform
+		if w != nil {
+			platform = w.Platform
+		}
+		// An assigned personal key still belongs to the personal protocol.
+		*catalog = service.DesktopCatalogScope{
+			UserID: k.UserID, KeyID: k.ID, GroupID: gid, DeviceID: g.DeviceID, Platform: platform,
+			Expires: time.Unix(min(g.AccessEnd, g.Expires), 0),
+		}
+		catalog.LimitExpiry(k.ExpiresAt)
 	}
 	return k.Key, nil
 }

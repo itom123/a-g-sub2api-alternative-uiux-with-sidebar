@@ -73,6 +73,7 @@ func (b *Broker) access(ctx context.Context, r *http.Request, body []byte, token
 	if e.PINVersion != s.PINVersion || e.SecurityVersion != s.Security || e.Locked || e.ID != s.EmployeeID {
 		return nil, nil, nil, SessionExpired
 	}
+	d.accessEnd = s.Expires
 	return d, e, key, nil
 }
 

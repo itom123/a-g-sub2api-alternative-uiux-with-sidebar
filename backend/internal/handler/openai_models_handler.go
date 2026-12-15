@@ -20,10 +20,6 @@ func (h *GatewayHandler) pinnedOpenAIModels(c *gin.Context, group *service.Group
 		return
 	}
 	etag := c.GetHeader("If-None-Match")
-	imageCatalog, desktopCatalog := c.Get("ag.desktop.catalog_images")
-	if desktopCatalog {
-		etag = ""
-	}
 	if c.Param("model") != "" {
 		etag = "" // A collection ETag cannot validate a single-model representation.
 	}
@@ -42,17 +38,6 @@ func (h *GatewayHandler) pinnedOpenAIModels(c *gin.Context, group *service.Group
 		return
 	}
 	setOpsSelectedAccount(c, account.ID, account.Platform)
-	if desktopCatalog {
-		images, _ := imageCatalog.([]string)
-		body, err := desktopPinnedCatalogue(response.Body, images)
-		if err != nil {
-			writeOpenAIModelsError(c, 502, "api_error", "Invalid desktop model catalogue")
-			return
-		}
-		copy := *response
-		copy.Body, copy.ETag, copy.NotModified = body, "", false
-		response = &copy
-	}
 	writeOpenAIModelsResponse(c, response)
 }
 
@@ -60,13 +45,25 @@ func desktopPinnedCatalogue(body []byte, images []string) ([]byte, error) {
 	var list struct {
 		Data []map[string]any `json:"data"`
 	}
-	if err := json.Unmarshal(body, &list); err != nil {
-		return nil, err
+	if len(body) > 2<<20 || json.Unmarshal(body, &list) != nil || list.Data == nil {
+		return nil, errors.New("invalid desktop model list")
 	}
 	data := make([]map[string]any, 0, len(list.Data)+len(images))
 	seen := map[string]bool{}
 	for _, item := range list.Data {
 		id, _ := item["id"].(string)
+		// JSON decoding into structs accepts case-insensitive names. Never
+		// allow e.g. an extra "ID" to replace the filtered public alias.
+		for field := range item {
+			switch field {
+			case "id", "display_name", "supported_endpoints", "supports_image_generation",
+				"supports_tools", "supports_streaming", "supports_vision", "supports_reasoning",
+				"input_modalities", "output_modalities", "context_window", "max_context_window",
+				"max_output_tokens", "reasoning_efforts", "default_reasoning_effort":
+			default:
+				delete(item, field)
+			}
+		}
 		image, _ := item["supports_image_generation"].(bool)
 		if modalities, ok := item["output_modalities"].([]any); ok {
 			for _, m := range modalities {
@@ -75,7 +72,24 @@ func desktopPinnedCatalogue(body []byte, images []string) ([]byte, error) {
 				}
 			}
 		}
-		if id == "" || image || service.IsGPTImageGenerationModel(id) {
+		if id == "" || seen[id] {
+			return nil, errors.New("invalid desktop model id")
+		}
+		if endpoints, present := item["supported_endpoints"]; present {
+			chat := false
+			values, ok := endpoints.([]any)
+			if !ok {
+				return nil, errors.New("invalid desktop endpoints")
+			}
+			for _, endpoint := range values {
+				chat = chat || endpoint == "/v1/chat/completions"
+				image = image || endpoint == "/v1/images/generations"
+			}
+			if !chat {
+				continue
+			}
+		}
+		if image || service.IsGPTImageGenerationModel(id) {
 			continue
 		}
 		seen[id] = true

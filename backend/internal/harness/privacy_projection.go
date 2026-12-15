@@ -357,6 +357,14 @@ func (w *privacyWriter) projectResponse(raw []byte) ([]byte, error) {
 	}
 	switch w.path {
 	case "/v1/models":
+		// Re-encode only the verified request's typed employee projection.
+		// Neither a provider response nor a legacy writer may supply it.
+		if w.catalog != nil {
+			return w.catalog.ManagedResponse(raw)
+		}
+		if _, exists := in["ag_catalog"]; exists {
+			return nil, errPrivateResponse
+		}
 		var models []json.RawMessage
 		if json.Unmarshal(in["data"], &models) != nil || models == nil {
 			return nil, errPrivateResponse

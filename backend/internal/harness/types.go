@@ -198,6 +198,7 @@ type employeeRecord struct {
 
 type deviceRecord struct {
 	Device
+	accessEnd       time.Time
 	OwnerID         int64
 	PublicKey       string
 	SecretHash      string

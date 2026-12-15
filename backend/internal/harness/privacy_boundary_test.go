@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -175,6 +176,22 @@ func TestPrivateBoundaryErrorsHeadersAndEOF(t *testing.T) {
 	fail(c, PINLocked)
 	require.Equal(t, 429, rec.Code)
 	require.Contains(t, rec.Body.String(), string(PINLocked))
+}
+
+func TestPrivateCatalogueRequiresTrustedProjection(t *testing.T) {
+	for _, scope := range []*service.DesktopCatalogScope{nil, {EmployeeID: "unverified"}} {
+		w, rec := boundaryWriter("application/json")
+		w.path, w.catalog = "/v1/models", scope
+		w.Header().Set("ETag", "private")
+		_, err := w.Write([]byte(`{"object":"list","ag_catalog":{"mode":"managed","user_id":777},"data":[{"id":"x","pricing":{"status":"effective","rates":[{"amount":"PRIVATE"}]}}]}`))
+		require.NoError(t, err)
+		w.finish()
+		require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+		require.Empty(t, rec.Header().Get("ETag"))
+		require.Equal(t, "private, no-store", rec.Header().Get("Cache-Control"))
+		require.NotContains(t, rec.Body.String(), "PRIVATE")
+		require.NotContains(t, rec.Body.String(), "user_id")
+	}
 }
 
 func TestPrivateBoundaryImageAndCatalogueSuccess(t *testing.T) {

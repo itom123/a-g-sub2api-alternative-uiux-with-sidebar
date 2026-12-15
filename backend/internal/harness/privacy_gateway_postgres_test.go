@@ -1,17 +1,32 @@
 package harness
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
+
+type managedCatalogAccounts struct{ service.AccountRepository }
+
+func (managedCatalogAccounts) ListSchedulableByGroupID(context.Context, int64) ([]service.Account, error) {
+	return []service.Account{{
+		Platform: service.PlatformOpenAI, Type: service.AccountTypeAPIKey,
+		Credentials: map[string]any{"model_mapping": map[string]any{"fixture-chat": "PRIVATE_TARGET", "gpt-image-1": "gpt-image-1"}},
+	}}, nil
+}
+
+func (r managedCatalogAccounts) ListModelAvailabilityCandidates(ctx context.Context, group *int64, _ []string, _ bool) ([]service.Account, error) {
+	return r.ListSchedulableByGroupID(ctx, *group)
+}
 
 func TestManagedPrivacyBoundaryHTTPPostgresOnce(t *testing.T) {
 	b, _ := proofFixture(t)
@@ -53,6 +68,36 @@ func TestManagedPrivacyBoundaryHTTPPostgresOnce(t *testing.T) {
 	}))
 	defer upstream.Close()
 	engine := gin.New()
+	discovery := service.NewGatewayService(
+		managedCatalogAccounts{},
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil,
+	)
+	engine.GET("/v1/models", gin.HandlerFunc(b.Gateway(func(c *gin.Context) { c.Next() })), func(c *gin.Context) {
+		value, ok := c.Get(service.DesktopCatalogScopeKey)
+		require.True(t, ok)
+		scope := value.(*service.DesktopCatalogScope)
+		require.Equal(t, employee, scope.EmployeeID)
+		require.Equal(t, enrollment.DeviceID, scope.DeviceID)
+		require.Equal(t, int64(71), scope.KeyID)
+		require.WithinDuration(t, session.ExpiresAt, scope.Expires, time.Millisecond)
+		key := b.keys.(*fixtureKeys).key
+		body, err := discovery.DesktopCatalog(c.Request.Context(), nil, key, scope, "Fixture", false, nil, nil, time.Now())
+		require.NoError(t, err)
+		c.Data(http.StatusOK, "application/json", body)
+	})
+	catalogRequest := signedFixture(t, b, private, http.MethodGet, "/v1/models", nil)
+	catalogRequest.Header.Set("Authorization", "Bearer "+session.AccessToken)
+	catalogResponse := httptest.NewRecorder()
+	engine.ServeHTTP(catalogResponse, catalogRequest)
+	require.Equal(t, http.StatusOK, catalogResponse.Code)
+	require.Equal(t, "private, no-store", catalogResponse.Header().Get("Cache-Control"))
+	require.Contains(t, catalogResponse.Body.String(), `"mode":"managed"`)
+	require.Contains(t, catalogResponse.Body.String(), "fixture-chat")
+	for _, field := range []string{"PRIVATE_TARGET", "user_id", "key_id", "SYNTHETIC_KEY_ONLY", "gpt-image-1"} {
+		require.NotContains(t, catalogResponse.Body.String(), field)
+	}
+	require.Zero(t, calls.Load())
 	engine.POST("/v1/chat/completions", gin.HandlerFunc(b.Gateway(func(c *gin.Context) { c.Next() })), func(c *gin.Context) {
 		forward := func() error {
 			response, err := upstream.Client().Get(upstream.URL)

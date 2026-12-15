@@ -200,6 +200,15 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 			auth(c)
 			return
 		}
+		var catalog *service.DesktopCatalogScope
+		if c.FullPath() == "/v1/models" {
+			c.Header("Cache-Control", "private, no-store")
+			if c.Request.ContentLength != 0 || len(c.Request.TransferEncoding) != 0 {
+				fail(c, errRequest)
+				return
+			}
+			catalog = &service.DesktopCatalogScope{}
+		}
 		switch c.Request.Method + " " + c.FullPath() {
 		case "GET /v1/models", "GET /v1/usage", "POST /v1/chat/completions", "POST /v1/images/generations":
 		default:
@@ -210,7 +219,7 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 			fail(c, errRequest)
 			return
 		}
-		key, err := b.resolveRequest(c.Request.Context(), accessPrefix+token, c.Request.Method == http.MethodGet)
+		key, err := b.resolveGateway(c.Request.Context(), accessPrefix+token, c.Request.Method == http.MethodGet, catalog)
 		if err != nil {
 			fail(c, err)
 			return
@@ -226,6 +235,7 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 		c.Request = c.Request.WithContext(gatewaypolicy.WithImages(c.Request.Context(), allowImages))
 		if c.Request.Method == http.MethodGet && c.FullPath() == "/v1/models" {
 			c.Set("ag.desktop.image_models", allowImages)
+			c.Set(service.DesktopCatalogScopeKey, catalog)
 		}
 		c.Request.Header.Set("Authorization", "Bearer "+key)
 		defer c.Request.Header.Set("Authorization", header)
