@@ -202,7 +202,7 @@ const routes: RouteRecordRaw[] = [
     path: '/harness',
     name: 'Harness',
     component: () => import('@/views/user/HarnessView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: false, title: 'Harness', titleKey: 'harness.title' }
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'AG_> Harness', titleKey: 'harness.title', descriptionKey: 'harness.routeDescription' }
   },
   {
     path: '/',

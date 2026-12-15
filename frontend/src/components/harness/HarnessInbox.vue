@@ -17,8 +17,8 @@
       <div class="flex flex-wrap justify-end gap-3">
         <button class="btn btn-secondary" :disabled="busy" @click="dismiss">{{ t('harness.later') }}</button>
         <template v-if="current?.state === 'pending'">
-          <button class="btn btn-secondary" :disabled="busy || store.failed" data-testid="harness-deny" @click="decide('deny')">{{ t('harness.deny') }}</button>
-          <button class="btn btn-primary" :disabled="busy || store.failed" data-testid="harness-approve" @click="decide('approve')">{{ t('harness.approve') }}</button>
+          <button class="btn btn-secondary" :disabled="busy || !canDecide" data-testid="harness-deny" @click="decide('deny')">{{ t('harness.deny') }}</button>
+          <button class="btn btn-primary" :disabled="busy || !canDecide" data-testid="harness-approve" @click="decide('approve')">{{ t('harness.approve') }}</button>
         </template>
       </div>
     </template>
@@ -47,9 +47,13 @@ const previous = new Map<string, string>()
 const notifications = new Set<string>()
 const busy = ref(false)
 const error = ref('')
-const current = computed(() => store.requests.find(r => r.id === selected.value))
+const current = computed(() => store.owner === auth.harnessOwnerId
+  ? store.requests.find(r => r.id === selected.value) : undefined)
+const canDecide = computed(() => current.value?.state === 'pending' &&
+  Date.parse(current.value.expires_at) > Date.parse(store.serverTime) && !store.failed)
 watch(() => auth.harnessOwnerId, id => {
   generation++
+  stepUp.onCancel?.()
   selected.value = undefined
   error.value = ''
   busy.value = false
@@ -84,7 +88,7 @@ function dismiss() {
 async function decide(decision: 'approve' | 'deny') {
   const r = current.value, owner = auth.harnessOwnerId
   const version = generation
-  if (!r || !owner || busy.value || store.failed || r.state !== 'pending') return
+  if (!r || !owner || busy.value || !canDecide.value) return
   busy.value = true
   error.value = ''
   try {
@@ -103,7 +107,9 @@ async function decide(decision: 'approve' | 'deny') {
         error.value = t('harness.reviewRequest')
         return
       }
-      return decideHarnessRequest(owner, live, decision)
+      try { return await decideHarnessRequest(owner, live, decision) } catch (cause) {
+        if (version === generation && owner === auth.harnessOwnerId) throw cause
+      }
     })
     if (updated && version === generation && owner === auth.harnessOwnerId) store.update(updated)
   } catch (e) {
@@ -116,12 +122,12 @@ async function decide(decision: 'approve' | 'deny') {
 }
 function focus() { if (document.visibilityState === 'visible') void store.refresh() }
 onMounted(() => { window.addEventListener('focus', focus); document.addEventListener('visibilitychange', focus) })
-onBeforeUnmount(() => { generation++; store.reset(); window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', focus) })
+onBeforeUnmount(() => { generation++; stepUp.onCancel?.(); store.reset(); window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', focus) })
 </script>
 
 <style scoped>
-.harness-request-grid { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 12px 19px; font-size: 14px; }
+.harness-request-grid { display: grid; grid-template-columns: max-content minmax(0,1fr); gap: 12px 19px; font-size: var(--ag-type-body); }
 .harness-request-grid dt { opacity: .65; }
 .harness-request-grid dd { overflow-wrap: anywhere; }
-.harness-success { padding: 12px; border: 1px solid var(--ag-rule-soft,#d1d1d1); font-size: 14px; }
+.harness-success { padding: 12px; border: 1px solid var(--ag-rule); font-size: var(--ag-type-body); }
 </style>

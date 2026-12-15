@@ -151,14 +151,27 @@ export const useAuthStore = defineStore('auth', () => {
       clearTabSession()
       return
     }
-    // Ignore an ordinary same-account profile update or token rotation.
-    // A peer login can write the two entries in either order.
+    // Another tab may replace the token before it writes the profile.
+    // A matching cached ID alone cannot keep private access alive.
     const savedToken = localStorage.getItem(AUTH_TOKEN_KEY)
     const savedUser = localStorage.getItem(AUTH_USER_KEY)
-    if (!savedToken || !savedUser) return
+    if (!savedToken || !savedUser) {
+      if (acceptingProfile) clearTabSession()
+      return
+    }
     try {
       const { harness_owner: _ignored, ...cached } = JSON.parse(savedUser)
-      if (acceptingProfile && cached.id === user.value?.id && token.value) return
+      if (acceptingProfile && cached.id === user.value?.id && token.value) {
+        if (event.key === AUTH_TOKEN_KEY && savedToken !== token.value && harnessOwnerId.value !== null) {
+          // Keep the ordinary session intact during a same-account rotation.
+          // Re-establish the private projection only from the new live profile.
+          beginSession()
+          stopAutoRefresh()
+          stopTokenRefresh()
+          restoreProfile(savedToken, cached, true)
+        }
+        return
+      }
       clearTabSession()
       if (!Number.isSafeInteger(cached.id) || cached.id <= 0) return
       // The next normal profile refresh supplies any private owner signal.
@@ -551,9 +564,18 @@ export const useAuthStore = defineStore('auth', () => {
     const request = ++profile
     const access = admission
     const previous = user.value?.id
+    const initialToken = localStorage.getItem(AUTH_TOKEN_KEY)
     try {
       const response = await authAPI.getCurrentUser(profileController.signal)
       if (version !== session || request !== profile || !acceptingProfile) {
+        if (user.value) return user.value
+        throw new Error('Session changed')
+      }
+      // The storage event can follow a profile reply. Do not overwrite a
+      // replacement profile or publish the previous owner's admission.
+      if (initialToken !== localStorage.getItem(AUTH_TOKEN_KEY) &&
+          (admittedOwner.value !== null || response.data.harness_owner === true)) {
+        clearHarnessOwner()
         if (user.value) return user.value
         throw new Error('Session changed')
       }

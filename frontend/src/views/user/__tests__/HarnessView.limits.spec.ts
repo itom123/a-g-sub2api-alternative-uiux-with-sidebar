@@ -31,7 +31,7 @@ it('submits exact fractional USD limits and blocks a stale edit after key replac
   }
   api.get.mockImplementation(async (path: string) => ({
     data: path.endsWith('/capabilities')
-      ? { enabled: true, protocol: 1 }
+      ? { enabled: true, protocol: 1, client_protocol_min: 1, pin_digits: 8, approval_poll_seconds: 5 }
       : { employees: [{ ...employee }], keys: [], requests: [], audit: [] }
   }))
   api.post.mockRejectedValueOnce({ status: 409 })
