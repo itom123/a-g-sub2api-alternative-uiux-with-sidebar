@@ -39,14 +39,15 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Check Docker Compose simple mode environment
         run: /bin/sh deploy/tests/docker-compose-simple-mode-env-test.sh
       - uses: actions/setup-go@v6
         with:
           go-version-file: backend/go.mod
           check-latest: false
-          cache: true
-          cache-dependency-path: backend/go.sum
+          cache: false
       - name: Verify Go version
         run: |
           go version | grep -q 'go1.27.5'
@@ -61,11 +62,64 @@ jobs:
         env:
           ENGAGEMENT_TEST_DATABASE_URL: postgres://postgres:engagement-test-only@127.0.0.1:5432/engagement_test?sslmode=disable
         run: go test ./internal/engagement -count=1
+      - name: Require isolated PostgreSQL, catalogue and migration cases
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$EUID" -ne 0
+          work=$(mktemp -d "$RUNNER_TEMP/pg.XXXXXXXX")
+          mkdir "$work/bin"
+          pg=''
+          for dir in /usr/lib/postgresql/[0-9]*/bin; do
+            [[ $dir =~ ^/usr/lib/postgresql/[0-9]+/bin$ ]] || continue
+            for exe in initdb postgres pg_ctl; do
+              [[ -f $dir/$exe && -x $dir/$exe && ! -L $dir/$exe ]] || continue 2
+            done
+            pg=$dir
+          done
+          if [[ -z $pg ]]; then
+            echo "::error::A complete native PostgreSQL bin directory is required on the Ubuntu runner"
+            exit 1
+          fi
+          echo "Using $pg for isolated fixtures"
+          # Keep the real sibling paths for initdb/pg_ctl. Disable shared Unix sockets on each loopback server.
+          for exe in initdb pg_ctl; do printf '#!/bin/bash\nexec %q "$@"\n' "$pg/$exe" > "$work/bin/$exe"; done
+          printf '#!/bin/bash\nexec %q "$@" -k ""\n' "$pg/postgres" > "$work/bin/postgres"
+          chmod 700 "$work/bin/"*
+          # Keep compiler and assertion locations visible without printing raw fixture output.
+          cases=(TestHarnessLifecycleIsolatedPostgres TestManagedImageCatalogueIsolatedPostgres
+                 TestManagedPrivacyBoundaryHTTPPostgresOnce TestDeliveryV1IsolatedPostgres TestDeliveryInteropControls
+                 TestDesktopCatalogModelsRoute TestDesktopPinnedCatalogDiscardsUntrustedMetadata TestDesktopMigrationsBootstrapAndUpgrade)
+          pattern=$(IFS='|'; echo "${cases[*]}")
+          packages=(./internal/{harness,desktop,handler,repository})
+          clean=(env -i PATH="$PATH" HOME="$work" TMPDIR="$work" CI=true RUNNER_TRACKING_ID="${RUNNER_TRACKING_ID:-}"
+                 GOENV=off GOWORK=off GOTOOLCHAIN=local GOCACHE="$work/build" GOMODCACHE="$work/mod")
+          "${clean[@]}" GOPROXY=https://proxy.golang.org go list -mod=readonly -deps -test -tags=integration "${packages[@]}" >/dev/null
+          "${clean[@]}" GOPROXY=https://proxy.golang.org go mod verify
+          "${clean[@]}" GOPROXY=off DOCKER_HOST=unix:///var/run/docker.sock \
+            HARNESS_TEST_PG_BIN="$work/bin" DELIVERY_TEST_PG_BIN="$work/bin" \
+            go test -mod=readonly -tags=integration -count=1 -p=1 -parallel=1 -timeout=10m -json -run "^($pattern)$" "${packages[@]}" |
+            jq -r '
+              ((.Output // "") as $line |
+                ($line | scan("[A-Za-z0-9_-]+\\.go:[0-9]+(?::[0-9]+)?")) as $loc |
+                ([$line | scan("undefined|cannot use|syntax error|not used|redeclared|invalid operation|cannot find|not enough arguments|too many arguments|panic|timeout|initdb failed")][0] // .Action) as $reason |
+                "\($loc) \($reason)\n" | stderr | empty),
+              (select(.Action == "pass" or .Action == "skip" or .Action == "fail") |
+                [.Action,.Package,(.Test // "-")] | @tsv)' |
+            LC_ALL=C sort | tee "$work/results"
+          # Exact C-sorted action/package/test TSV. A dash marks a package result.
+          # 4 packages, 8 parents, 29 delivery, 1 cutover and 2 migration subtests.
+          echo "e9fcd890ef2bf018e9779b72aa77b8701598b6b242c0fff31339ab47cf5ff187  $work/results" | sha256sum -c -
+          git diff --quiet HEAD -- go.mod go.sum || { echo "::error::Go module files changed"; exit 1; }
 
   frontend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
@@ -74,13 +128,56 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '24'
-          cache: 'pnpm'
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          package-manager-cache: false
       - name: Install frontend dependencies
         working-directory: frontend
+        env:
+          npm_config_store_dir: ${{ runner.temp }}/frontend-pnpm
         run: pnpm install --frozen-lockfile
       - name: Frontend typecheck and critical vitest
         run: make test-frontend
+      - name: Require owner, Harness, consent and payment isolation suites
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d "$RUNNER_TEMP/specs.XXXXXXXX")
+          # Recheck all changed specs explicitly, including both key editors in the critical suite.
+          specs=(src/api/__tests__/harness.limits.spec.ts
+                 src/components/admin/user/__tests__/UserDesktopDevicesModal.spec.ts
+                 src/components/harness/__tests__/HarnessInbox.spec.ts
+                 src/components/keys/__tests__/BulkEditKeysModal.spec.ts
+                 src/router/__tests__/desktop-route.spec.ts
+                 src/stores/__tests__/harness.spec.ts
+                 src/views/auth/__tests__/DesktopAuthorizeView.spec.ts
+                 src/views/user/__tests__/HarnessView.limits.spec.ts
+                 src/views/user/__tests__/KeysView.spec.ts)
+          status=0
+          pnpm exec vitest run --no-cache --allowOnly=false --reporter=json --outputFile="$work/vitest.json" "${specs[@]}" || status=$?
+          test -s "$work/vitest.json" || { echo "::error::Vitest exited $status without a report"; exit 1; }
+          # Only emit reviewed paths and counts. Include every it.each row, reject skipped and missing cases.
+          jq -er --arg root "$PWD/" --args '
+            (.testResults | sort_by(.name)) as $files |
+            if ($files | map(.name)) != ($ARGS.positional | map($root + .) | sort) then
+              error("Vitest suite membership changed")
+            else
+              ($files[] | (.name | ltrimstr($root)) as $path |
+                (.assertionResults | map(select(.status == "passed")) | length) as $passed |
+                "\($path) \($passed)/\(.assertionResults | length) passed",
+                (.assertionResults | to_entries[] | select(.value.status != "passed") |
+                  "\($path) case \(.key + 1) did not pass")),
+              (.success and ($files | map(.assertionResults | length)) == [2,5,6,12,1,5,23,1,29] and
+               all($files[]; .status == "passed" and all(.assertionResults[]; .status == "passed")))
+            end
+          ' "${specs[@]}" < "$work/vitest.json"
+          test "$status" -eq 0
+          node --test --test-reporter=tap tools/check-payment-isolation.test.mjs |
+            awk '/^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$/ || /^not ok [0-9]+ - / { print }
+                 match($0, /check-payment-isolation([.]test)?[.]mjs:[0-9]+(:[0-9]+)?/) { print substr($0, RSTART, RLENGTH) }' |
+            tee "$work/payment.tap"
+          for line in 'tests 6' 'pass 6' 'fail 0' 'cancelled 0' 'skipped 0' 'todo 0'; do
+            grep -Fx "# $line" "$work/payment.tap" >/dev/null
+          done
       - name: Install browser for theme acceptance
         working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium
@@ -90,6 +187,38 @@ jobs:
       - name: Build production frontend
         working-directory: frontend
         run: pnpm run build
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          check-latest: false
+          cache: false
+      - name: Verify private asset rejection against the production frontend
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          dist=internal/web/dist
+          test -s "$dist/index.html"
+          test -n "$(find "$dist/assets" -type f -name '*.js' -size +0c -print -quit)"
+          test ! -e "$dist/.vite/manifest.json"
+          work=$(mktemp -d "$RUNNER_TEMP/embed.XXXXXXXX")
+          clean=(env -i PATH="$PATH" HOME="$work" TMPDIR="$work" CI=true RUNNER_TRACKING_ID="${RUNNER_TRACKING_ID:-}"
+                 GOENV=off GOWORK=off GOTOOLCHAIN=local GOCACHE="$work/build" GOMODCACHE="$work/mod")
+          "${clean[@]}" GOPROXY=https://proxy.golang.org go list -mod=readonly -deps -test -tags=embed ./internal/web >/dev/null
+          "${clean[@]}" GOPROXY=https://proxy.golang.org go mod verify
+          name=TestPrivateBuildAssetsNeverReachStaticOrSPAFallback
+          "${clean[@]}" GOPROXY=off go test -mod=readonly -tags=embed -count=1 -timeout=5m -json -run "^$name$" ./internal/web |
+            jq -r '
+              ((.Output // "") as $line |
+                ($line | scan("[A-Za-z0-9_-]+\\.go:[0-9]+(?::[0-9]+)?")) as $loc |
+                ([$line | scan("undefined|cannot use|syntax error|not used|redeclared|invalid operation|cannot find|not enough arguments|too many arguments|panic|timeout|initdb failed")][0] // .Action) as $reason |
+                "\($loc) \($reason)\n" | stderr | empty),
+              (select(.Action == "pass" or .Action == "skip" or .Action == "fail") |
+                [.Action,.Package,(.Test // "-")] | @tsv)' |
+            tee "$work/results"
+          pkg=github.com/Wei-Shaw/sub2api/internal/web
+          printf 'pass\t%s\t%s\n' "$pkg" "$name" "$pkg" - | diff -u - "$work/results"
+          git diff --quiet HEAD -- go.mod go.sum || { echo "::error::Go module files changed"; exit 1; }
       - name: Save production frontend
         uses: actions/upload-artifact@v4
         with:
@@ -148,3 +277,160 @@ jobs:
           python-version: '3.12'
       - name: Verify release gates, packages, canary and crash recovery
         run: python -m unittest discover -s deploy/production/tests -p 'test_*.py' -v
+
+  migrate-908-911:
+    needs: [shell, test, frontend, golangci-lint, release-helpers, production-deployment]
+    if: >-
+      github.event_name == 'push' && github.repository == 'itom123/a-g-sub2api-alternative-uiux-with-sidebar' &&
+      !github.event.created && !github.event.deleted && !github.event.forced && github.event.after == github.sha &&
+      ((github.ref == 'refs/heads/feat/managed-harness-employees-20261213' &&
+        github.event.before == '5d0e4c9b00a09bf0804abc5692c7cafbd547c6a3') ||
+       (github.ref == 'refs/heads/main' && github.event.before == '51422b15382e3c765141049abe0dab567e7a5b10'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          check-latest: false
+          cache: false
+      - name: Verify source and cross-build the standalone migration CLI
+        shell: bash
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import hashlib, json, os, struct, subprocess, tempfile
+          from pathlib import Path
+          def require(ok, what):
+              if not ok:
+                  raise SystemExit('Migration build rejected: ' + what)
+          def digest(data):
+              return hashlib.sha256(data).hexdigest()
+          def canonical(obj):
+              return digest(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode())
+          def rev(spec):
+              return subprocess.check_output(['git','rev-parse','--verify',spec]).decode().strip()
+
+          env = os.environ
+          sha, ref, repo = (env['GITHUB_'+k] for k in ('SHA','REF','REPOSITORY'))
+          require(repo == 'itom123/a-g-sub2api-alternative-uiux-with-sidebar' and
+                  ref in ('refs/heads/main','refs/heads/feat/managed-harness-employees-20261213'), 'origin')
+          require(sha == rev('HEAD') == env['WORKFLOW_SHA'], 'push and workflow identity')
+          wf = '.github/workflows/backend-ci.yml'
+          rows = subprocess.check_output(['git','ls-tree','-rz','HEAD']).split(b'\0')[:-1]
+          locked = b''.join(r+b'\0' for r in rows if r.split(b'\t',1)[1] != wf.encode())
+          # All Git entries except this workflow. Re-review the workflow itself independently.
+          require(digest(locked) == '6219c808d47afb010f0bbd8858c48e5e14b2a35328312d96f6897828d98eba20', 'reviewed tree')
+          require(not list(Path('docs/fork').glob('HARNESS-*-IMPLEMENTATION-PROMPT.md')), 'internal instructions')
+          tracked = {}
+          for row in rows:
+              meta, name = row.decode().split('\t',1)
+              mode, kind, blob = meta.split()
+              require(mode in ('100644','100755') and kind == 'blob', 'non-file entry')
+              tracked[name] = (mode, blob)
+          def inventory():
+              result = {}
+              for p in Path('.').rglob('*'):
+                  if p.parts[0] == '.git':
+                      continue
+                  require(not p.is_symlink(), 'checkout link')
+                  if p.is_dir():
+                      continue
+                  require(p.is_file() and p.as_posix() in tracked, 'unexpected file')
+                  data = p.read_bytes()
+                  mode = '100755' if p.stat().st_mode & 0o100 else '100644'
+                  blob = hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+                  require(tracked[p.as_posix()] == (mode, blob), 'checkout bytes or mode')
+                  result[p.as_posix()] = digest(data)
+              require(result.keys() == tracked.keys(), 'incomplete source')
+              return result
+          files = inventory()
+          tree = rev('HEAD:backend/migrations')
+          require(tree == 'e85e56783f96291b88b41e32483c1973ef808bea', 'migration tree')
+          sql = {p.name:p.read_bytes() for p in Path('backend/migrations').glob('*.sql')}
+          pairs = {k:[digest(v),digest(v.decode().strip().encode())] for k,v in sql.items()}
+          require(len(pairs) == 338 and canonical(pairs) == 'e20722a74262e30028af377d1249c172378df38a6d9b42fe03ab64435c356519', 'SQL inventory')
+          changes = {k:tracked['backend/migrations/'+k][1] for k in pairs if k.startswith(('908_','909_','910_','911_'))}
+          require(len(changes) == 4 and changes['910_fork_desktop_devices.sql'] == '672007439f16628c2f1c39329d7c9de19bbdbca7', 'SQL blobs')
+
+          work = tempfile.mkdtemp(dir=env['RUNNER_TEMP'])
+          target = dict(GOOS='darwin', GOARCH='arm64', GOARM64='v8.0', CGO_ENABLED='0')
+          clean = dict(target, PATH=env['PATH'], HOME=work, TMPDIR=work, RUNNER_TRACKING_ID=env.get('RUNNER_TRACKING_ID',''),
+                       GOENV='off', GOWORK='off', GOTOOLCHAIN='local', GOPROXY='https://proxy.golang.org',
+                       GOCACHE=work+'/build', GOMODCACHE=work+'/mod')
+          def go(*args):
+              return subprocess.check_output(['go',*args], cwd='backend', env=clean).decode().strip()
+          expected = dict(target, GOVERSION='go1.27.5', GOMOD=str(Path('backend/go.mod').resolve()), GOFLAGS='')
+          require(json.loads(go('env','-json',*expected)) == expected, 'toolchain and target')
+          for name in ('go.mod','go.sum'):
+              Path('backend',name).chmod(0o444)
+          template = '{{if eq .ImportPath "github.com/Wei-Shaw/sub2api/migrations"}}{{range .EmbedFiles}}{{println .}}{{end}}{{end}}'
+          embeds = go('list','-mod=readonly','-deps','-f',template,'./cmd/migrate')
+          require(sorted(embeds.splitlines()) == sorted(sql), 'embedded files')
+          go('mod','verify')
+          clean['GOPROXY'] = 'off'
+          out = Path(env['RUNNER_TEMP'])/'migrate'
+          out.mkdir(mode=0o700)
+          binary = out/'migrate-darwin-arm64'
+          go('build','-mod=readonly','-trimpath','-buildvcs=false','-pgo=off','-o',binary,'./cmd/migrate')
+          go('mod','verify')
+          require(inventory() == files, 'source drift')
+          data = binary.read_bytes()
+          magic, cpu, _, kind, ncmds, size = struct.unpack_from('<6I',data)
+          require((magic,cpu,kind) == (0xfeedfacf,0x0100000c,2) and 32+size <= len(data), 'arm64 Mach-O')
+          pos, platforms = 32, []
+          for _ in range(ncmds):
+              cmd, n = struct.unpack_from('<II',data,pos)
+              require(n >= 8 and pos+n <= 32+size, 'load command')
+              if cmd == 0x32:
+                  require(n >= 24, 'build version')
+                  platforms.append(struct.unpack_from('<I',data,pos+8)[0])
+              pos += n
+          require(pos == 32+size and platforms == [1], 'macOS platform')
+          info = go('version','-m',binary).splitlines()
+          # Darwin can select PIE by default. Both executable modes must still be macOS MH_EXECUTE.
+          modes = [line.split('\t')[-1] for line in info if line.startswith('\tbuild\t-buildmode=')]
+          require(modes in (['-buildmode=pie'], ['-buildmode=exe']), 'executable build mode')
+          if modes == ['-buildmode=pie']:
+              require(struct.unpack_from('<I',data,24)[0] & 0x200000, 'missing MH_PIE')
+          settings = [k+'='+v for k,v in target.items()] + ['-trimpath=true','-compiler=gc'] + modes
+          require(info[0].endswith(': go1.27.5') and '\tpath\tgithub.com/Wei-Shaw/sub2api/cmd/migrate' in info and
+                  all('\tbuild\t'+k in info for k in settings), 'Go metadata')
+          receipt = dict(repository=repo, ref=ref, before=env['BEFORE'], commit=sha, tree=rev('HEAD^{tree}'),
+                         purpose='main-needs-approval' if ref == 'refs/heads/main' else 'verification-only',
+                         run_id=env['GITHUB_RUN_ID'], attempt=env['GITHUB_RUN_ATTEMPT'], workflow_sha256=files[wf],
+                         source_tree_sha256=canonical(files), backend=rev('HEAD:backend'), migrations=tree,
+                         sql_blobs=changes, sql_pairs_sha256=canonical(pairs), go='go1.27.5', settings=settings,
+                         go_mod=files['backend/go.mod'], go_sum=files['backend/go.sum'],
+                         binary=binary.name, size=len(data), sha256=digest(data))
+          (out/'provenance.json').write_text(json.dumps(receipt, sort_keys=True, indent=2)+'\n')
+          PY
+          cd "$RUNNER_TEMP/migrate"
+          sha256sum migrate-darwin-arm64 provenance.json > SHA256SUMS
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: migrate-908-911-${{ github.ref == 'refs/heads/main' && 'main-candidate' || 'verify-only' }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/migrate/migrate-darwin-arm64
+            ${{ runner.temp }}/migrate/provenance.json
+            ${{ runner.temp }}/migrate/SHA256SUMS
+          retention-days: 3
+          if-no-files-found: error
+      - name: Require an artifact receipt
+        shell: bash
+        env:
+          ID: ${{ steps.upload.outputs.artifact-id }}
+          DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+        run: |
+          [[ $ID =~ ^[1-9][0-9]*$ && $DIGEST =~ ^(sha256:)?[0-9a-f]{64}$ ]]
+          echo "Artifact $ID digest $DIGEST"
