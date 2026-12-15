@@ -6,9 +6,13 @@ The web app is **Harness** / **智能体工作台**. The installed software rema
 
 The [v1 wire supplement](HARNESS-MANAGED-V1-WIRE.md) defines the transport and DTOs. The [synthetic fixture](HARNESS-MANAGED-V1.fixture.json) supplies the public proof vector, response examples and privacy sentinels. Protocol compatibility does not establish availability on a particular server.
 
-An owner uses an existing AG customer account to manage employee profiles. This requires no platform administrator role. Each employee has one assigned key belonging to that owner. Several approved Windows or macOS installations can use the same employee key and **share its aggregate quota**. Each installation is bound to one employee, with its own cryptographic identity and independently revocable device credential. The desktop has no employee switcher. Never send the underlying AG key or the owner's web session to an employee device.
+Managed Harness is restricted to privately admitted AG accounts. Access requires an active account on the server's owner list and current explicit membership of the configured active, exclusive Composite group with standard billing. An administrator role, subscription or key name cannot grant access. Ordinary AG accounts and personal desktop grants keep their existing behavior.
 
-The server selects an eligible composite group by configured ID. A display name alone cannot establish eligibility. Employees choose models within their assigned group. If the group or key is unavailable, the request fails without cross-group fallback.
+The browser shows management and starts checking the inbox only after a positive private account response. Losing eligibility blocks owner operations, employee pairing, sign-in, refresh and new managed requests. An installation can still prove its identity to lock, sign out or disconnect.
+
+An eligible owner manages employee profiles through their existing AG account. Each employee has one assigned key belonging to that owner. Several approved Windows or macOS installations can use the same employee key and **share its aggregate quota**. Each installation is bound to one employee, with its own cryptographic identity and independently revocable device credential. The desktop has no employee switcher. Never send the underlying AG key or the owner's web session to an employee device.
+
+The server selects the Composite group by its configured ID. Employees choose models within their assigned group. If the group or key is unavailable, the request fails without cross-group fallback.
 
 ## Key assignment
 

@@ -95,6 +95,8 @@ For a focused lint check of the Harness and authorization changes, the following
 pnpm exec eslint src/App.vue src/api/harness.ts src/components/harness src/stores/harness.ts src/stores/__tests__/harness.spec.ts src/views/user/HarnessView.vue src/i18n/locales/en/harness.ts src/i18n/locales/zh/harness.ts src/navigation/zones.ts
 ~~~
 
+Use isolated, synthetic identities to verify that missing or malformed admission, ordinary accounts, administrators without admission and users without the required membership cannot open management, start polling or trigger request expiry. Withdraw access during an inbox read and after pairing approval. Check that no late response restores access, no credential is released and signed self-retirement remains available. Verify that switching accounts in a second tab cannot redirect a pending read or write to that account.
+
 Check that two independent browser stores converge on the same approval and redemption state. Closing a dialog must leave the decision pending. Expired actions must be disabled. An account change must clear old requests and discard late responses. Check recovery from capability errors and initially unchecked, group-specific personal image consent.
 
 Verify that fractional USD limits retain their original values for comparison. Replacing a key must block stale submissions. Bulk edits must leave assigned limits for individual review and retry only unrelated failures.
