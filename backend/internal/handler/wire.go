@@ -220,6 +220,14 @@ func ProvideHandlers(
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
 ) *Handlers {
+	if harnessBroker != nil {
+		if authHandler != nil {
+			authHandler.harnessOwner = harnessBroker.OwnerEligible
+		}
+		if passkeyHandler != nil {
+			passkeyHandler.harnessOwner = harnessBroker.OwnerEligible
+		}
+	}
 	return &Handlers{
 		Harness:          harnessBroker,
 		Auth:             authHandler,
