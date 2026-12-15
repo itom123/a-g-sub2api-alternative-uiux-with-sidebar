@@ -1,66 +1,12 @@
-# Managed Harness verification and integration entry
+# Managed Harness v1 verification
 
-The managed wire is frozen in HARNESS-MANAGED-V1-WIRE.md. Tests use only synthetic identities, keys, PINs, quotas and upstream data. Fixture labels such as fixture-employee-a describe examples; the desktop lead's sample adapter substitutes a fixed synthetic UUID where a production UUID parser is exercised. Production identifiers remain typed UUIDs/32-hex/safe integers.
+Use the [managed contract](HARNESS-MANAGED-V1.md), [wire supplement](HARNESS-MANAGED-V1-WIRE.md) and [synthetic fixture](HARNESS-MANAGED-V1.fixture.json) together. These are reproduction instructions. Record the revision, commands, test names, skips, failures and environment for each run. A result from a different revision cannot establish the outcome for the version under review.
 
-## Reproduce the isolated service test
+Use only synthetic identities, keys, PINs, quotas and upstream responses. Where a parser requires a UUID, supply a fixed synthetic UUID in the test adapter. Preserve the fixture's exact signed bytes. Employee and request IDs are UUIDs, device IDs are 32 lowercase hexadecimal characters and group IDs are positive JavaScript-safe integers.
 
-Prerequisites: the repository's Go toolchain/dependencies and local PostgreSQL server binaries (the directory containing initdb, postgres and pg_ctl). The test does not accept an application DSN, use an existing database, or require production Redis/provider credentials.
+## Prepare an isolated test environment
 
-From backend on PowerShell:
-
-~~~powershell
-$env:HARNESS_TEST_PG_BIN = '<local PostgreSQL bin directory>'
-go test -p 1 ./internal/harness -run TestHarnessLifecycleIsolatedPostgres -count=1 -timeout 120s
-~~~
-
-Use the project's safe_run.py wrapper on the owner's Windows machine, as for other heavy Go checks. PostgreSQL is started in a fresh temporary directory on a random loopback port and stopped by test cleanup. Redis protocol/nonce/TTL operations use miniredis from the existing Go test dependencies. This entry is a broker/Gin/SQL integration fixture, not a running production-like web instance or a packaged desktop acceptance test.
-
-The lifecycle covers owner isolation, two approved installations sharing one employee key/PIN, concurrent browser decisions converging, one-time redemption, typed private quota, owner-only device usage reconciliation, refresh rotation/replay, shared ten-attempt PIN lock, approved reset followed by explicit sign-in, single-device revocation, employee pause/resume, stale approved requests after revocation, same-key-ID secret replacement, and retirement with an unusable key.
-
-Other relevant commands from backend:
-
-~~~text
-go test -p 1 ./internal/harness ./internal/desktop ./internal/server/middleware ./internal/server/routes ./cmd/server -count=1
-go test -p 1 ./internal/service ./internal/handler -run 'TestHarness|TestDesktop|Test.*Image|TestOrdinaryPinned' -count=1
-golangci-lint run --timeout=30m
-~~~
-
-Public proof-vector tests verify the fixture's exact signed bytes/signature. Image catalog tests cover native OAuth without explicit mapping, API-key aliases, images/any endpoint routes, wildcard ACLs, unavailable/ambiguous ownership, excluded native Gemini protocol and chat/image separation. Cached API-key/group policy is not mutated by a restricted request. Pinned chat metadata is preserved while image entries require explicit scope. Provider/funding/fragmented SSE errors and diagnostic headers use employee-safe output.
-
-## Web checks
-
-From frontend, use the package-manager version compatible with the existing lockfile (pnpm 9.15.9):
-
-~~~text
-pnpm exec vue-tsc --noEmit
-pnpm exec eslint src/App.vue src/api/harness.ts src/components/harness src/stores/harness.ts src/stores/__tests__/harness.spec.ts src/views/user/HarnessView.vue src/i18n/locales/en/harness.ts src/i18n/locales/zh/harness.ts src/navigation/zones.ts
-pnpm exec vitest run src/stores/__tests__/harness.spec.ts src/components/harness/__tests__/HarnessInbox.spec.ts src/views/auth/__tests__/DesktopAuthorizeView.spec.ts src/router/__tests__/desktop-route.spec.ts src/i18n/__tests__/localeKeyCompleteness.spec.ts --maxWorkers=1 --minWorkers=1
-pnpm exec vite build
-~~~
-
-Two independent Pinia/browser instances converge to approval/consumed success; closing a popup does not decide it; expiry reappears with actions disabled. Account changes discard old-owner responses and clear inbox/dialog state. Capability failures retry without persisting or exposing service errors. Existing personal image consent defaults remain unchecked and scoped to selected groups.
-
-## Evidence boundaries
-
-These checks do not verify actual paid-provider generation, native desktop key storage/PIN gating/DSH privacy, native OS packaging, real desktop-to-web reconnect timing, multi-browser background timer behaviour, production secret provisioning, migration/rollout on a live host, or forced cancellation of already accepted upstream work. Those are separate private integration/release gates owned by the existing desktop lead or deployment operator. This PR remains disabled for managed mode until its server-side group/pepper configuration is deliberately supplied.
-
-No deployed group, credential or provider is changed by these tests. Existing personal grants/history and the original dirty dashboard checkout are preserved. No full private desktop/supervisor branch is imported; the new public migration 908 is independent of the old private administrator experiment.
-
-## 2026-12-14 image alias and payment-isolation follow-up
-
-The desktop lead reported two failures against web revision 302b82cc: an OpenAI account mapping `studio-picture -> gpt-image-2` appeared in the personal image catalog for both an OpenAI group and a Composite group without an explicit images route, but the Images parser rejected that public name before account mapping. The new regression independently reproduced both failures before the fix. Discovery now calls the existing compatible-Images model validator on the effective pre-account name. Gateway validation, account mappings and live groups are unchanged. Native `gpt-image-2` and explicit Composite `poster-studio -> gpt-image-2` routes remain available; account aliases and routes whose upstream name is itself an invalid account alias are excluded.
-
-The service tests retain a valid-name ambiguity/explicit-route positive control and cover exact/prefix images/any routes, finite and wildcard ACLs and chat separation. The signed managed `/device/models` integration uses the real catalog with temporary PostgreSQL/miniredis, confirms the same filtering and independent employee/group image gates, then confirms that adding employee image scope invalidates the old session and requires pairing again. Personal old-grant tests check root and bound-wallet discovery before and after refresh; enabled groups never silently add consent.
-
-The authorization-page payment requests had a separate cause. Although `AirwallexPaymentView` imports its SDK only after a valid payment recovery snapshot, manual chunking merged it and its tracker into the eager shared vendor. The prior `vendor-misc-BffK60Bl.js` was preloaded by `index.html` and contained both `static.airwallex.com` and `checkout.airwallex.com`. The entire `@airwallex/` namespace now has a dedicated lazy vendor chunk, as Stripe already did. Actual payment views and SDK initialization/checkout lifecycle are preserved.
-
-The production manifest guard follows static dependencies of bootstrap, login, personal desktop authorization, password reset and Harness pairing/reset management. All five roots exclude both payment SDK chunks; inspection of their built static chunks also found neither Airwallex domain. Payment routes retain dynamic access to their SDKs. This protects both anonymous and signed-in authorization paths at the bundle boundary. It is build-graph evidence, not a fresh real-browser network trace. `pnpm build` now runs this guard after Vite; its five Node oracle tests reject transitive/shared or authorization-only leakage and broken payment reachability.
-
-The previous head's CI had 20 successful checks and one stale `fork-guard` assertion expecting the pre-image route list. The guard now requires the exact narrow list including consented Images, both current-consent checks and the catalog validation boundary; it also runs the image service and old-grant behavioral files. This preserves the guard's security purpose. No native desktop build, unrelated resilience fixture or production setting is changed.
-
-### Focused reproduction and explicit outbound blocking
-
-Before isolated Go/app experiments, set application-specific update/pricing destinations as well as generic proxy variables. A generic HTTP(S) proxy alone does not cover clients that build their own transport:
+Use the repository's Go toolchain and dependencies. For offline checks, have the required dependencies and tools available locally before starting. Use a disposable test shell. The following PowerShell settings direct update and pricing requests to loopback and disable Go module downloads in that shell.
 
 ~~~powershell
 $env:UPDATE_PROXY_URL = 'http://127.0.0.1:1'
@@ -76,17 +22,95 @@ $env:GOPROXY = 'off'
 $env:GOSUMDB = 'off'
 ~~~
 
-From backend, through the Windows safe runner where applicable:
+Some clients use their own transport and may attempt background update requests. These settings and a sample of TCP connections cannot prove network isolation, including DNS or UDP. Use an independently isolated environment if the run must have no external traffic.
+
+## Backend checks
+
+Run these commands from `backend`. The proof-vector test compares the public fixture's exact signing bytes and signature. Keep the fixture unchanged when testing an implementation.
 
 ~~~text
+go test -p 1 ./internal/harness -run '^TestHarnessSharedPublicProofVector$' -v -count=1
+go test -p 1 ./internal/pkg/desktopkeys -run '^TestVerifiedCutoverRequiresPastWholeUTCSeconds$' -v -count=1
+go test -p 1 ./internal/service -run '^(TestDesktopCatalogRevisionExpiryAndManagedIntegrity|TestDesktopChannelSelectsMappedAccountsAndHidesEmployeeRates)$' -v -count=1
+go test -p 1 ./internal/harness ./internal/desktop ./internal/server/middleware ./internal/server/routes ./cmd/server -count=1
+go test -p 1 ./internal/service ./internal/handler -run 'TestHarness|TestDesktop|Test.*Image|TestOrdinaryPinned' -count=1
 go test -p 1 ./internal/service -run 'TestDesktop(Image|Models|Composite|Native)' -count=1 -timeout 120s
 go test -p 1 ./internal/desktop -run 'TestOldDesktopGrantCannotDiscoverImagesAfterRefresh|TestDesktopImage' -count=1 -timeout 120s
-go test -p 1 ./internal/harness -run '^TestManagedImageCatalogueIsolatedPostgres$' -count=1 -timeout 120s
-golangci-lint run --timeout=15m --new-from-rev=302b82ccafdcacaa8bffcb5866d397774c53caf8 ./internal/service ./internal/harness ./internal/desktop
+go test -p 1 -tags=unit ./internal/service -run '^TestEndpointIsolationFinalAccountMapping$' -v -count=1
+golangci-lint run --timeout=30m
 ~~~
 
-The managed command requires the opt-in absolute `HARNESS_TEST_PG_BIN` described above. It starts a fresh loopback cluster; it neither reuses an operator's database nor instantiates update/pricing/upstream clients. For frontend use `pnpm test:payment-isolation`, TypeScript/ESLint, and the existing Airwallex payment/lifecycle, Stripe payment/lazy-loading and DesktopAuthorizeView specs (43 tests). A production `vite build` plus `node tools/check-payment-isolation.mjs` checks the real graph; `PORTAL_UI_ACCEPTANCE=1` permits the separately typechecked isolated build. From the repository root, `bash tools/fork-guard.sh --static-only` verifies the static fork invariants.
+For a focused lint comparison, use `golangci-lint run --timeout=15m --new-from-rev=<base-commit> ./internal/service ./internal/harness ./internal/desktop` with the actual comparison commit substituted. Record that base and the packages checked. This narrower result covers only new findings in those packages.
 
-Follow-up results: the focused Go regressions and signed managed PostgreSQL test pass; 43 payment/authorization tests and five graph-oracle tests pass; TypeScript, changed-file ESLint, production Vite graph validation and static fork guard pass. Pinned golangci-lint v2.14.0 reports zero new issues for the three changed Go packages relative to 302b82cc. Safe-run jobs reported zero WHEA events. These bounded checks supplement the earlier full checks; they do not repeat native integration or paid-provider acceptance.
+### Opt-in PostgreSQL checks
 
-No paid call is made by these tests. The lead's earlier 120/122 and filtered 120/120 receipts are attributed personal-client experiments, not reruns of this revision or native managed acceptance. Early exploratory runs had unrelated outbound update traffic; later sampled zero external TCP connections do not prove DNS/UDP isolation. The explicit settings above avoid relying on that sampling. Frozen business/wire/fixture/desktop-prompt hashes are unchanged. Full native integration and production rollout remain separate gates.
+Use an absolute path to a local PostgreSQL binary directory containing `initdb`, `postgres` and `pg_ctl`. The following tests create temporary clusters on random loopback ports and register cleanup. They use miniredis for Redis operations. Neither variable takes an application DSN. Run from `backend` in the same test shell after replacing the placeholder.
+
+~~~powershell
+$env:HARNESS_TEST_PG_BIN = '<absolute PostgreSQL bin directory>'
+$env:DELIVERY_TEST_PG_BIN = $env:HARNESS_TEST_PG_BIN
+go test -p 1 ./internal/harness -run '^TestHarnessLifecycleIsolatedPostgres$' -v -count=1 -timeout 120s
+go test -p 1 ./internal/harness -run '^TestManagedImageCatalogueIsolatedPostgres$' -v -count=1 -timeout 120s
+go test -p 1 ./internal/harness -run '^TestManagedPrivacyBoundaryHTTPPostgresOnce$' -v -count=1 -timeout 120s
+go test -p 1 ./internal/desktop -run '^TestDeliveryV1IsolatedPostgres$' -v -count=1 -timeout 120s
+~~~
+
+The first three tests skip without `HARNESS_TEST_PG_BIN`. The delivery test skips without `DELIVERY_TEST_PG_BIN`. Build tags alone do not opt in. Check the verbose output for each named test. A package can succeed when a required test skipped or the filter selected no tests.
+
+The migration test uses a separate integration harness with Docker, PostgreSQL and Redis containers. It requires the corresponding images. If Docker is unavailable, the harness can skip locally and fail in CI. From `backend`, run the following only with those prerequisites.
+
+~~~text
+go test -p 1 -tags=integration ./internal/repository -run '^TestDesktopMigrationsBootstrapAndUpgrade$' -v -count=1
+~~~
+
+### What to verify
+
+- Check owner isolation, concurrent browser decisions, single-use redemption, refresh rotation and replay. Verify that two independently approved installations share one employee PIN and one key quota. Reconcile owner-only usage by device and include unattributed traffic through the same key.
+- Check the [assignment rules](HARNESS-MANAGED-V1.md#key-assignment) in `TestHarnessLifecycleIsolatedPostgres/strict_age_and_verified_cutover_boundaries`. Check that a key aged exactly 720 hours and 5 minutes fails the default rule. A key created exactly five minutes after a verified cutoff fails the exception. Verify that each check passes one second beyond its boundary. Also check manual keys, missing or mismatched migration records and withdrawal of a cutoff before a pending edit is saved.
+- In `TestDeliveryV1IsolatedPostgres`, check `automatic_keys_require_atomic_registration` and `shared_limits_follow_the_reviewed_assignment`. A renamed registered key must stay excluded. A similar name on a manual key cannot establish issuance or ownership.
+- Exercise the shared ten-attempt PIN limit, per-device attempt counts, reset followed by explicit sign-in, device revocation, employee pause and resume, stale approvals, replacement under the same key ID and retirement with an unusable key.
+- Check privacy on successful responses, funding and provider errors, fragmented event streams and diagnostic headers. In managed `GET /v1/models`, verify `pricing.status` is `hidden` and `pricing.rates` is empty even when public pricing is visible. Distinguish hidden rates from the assigned key's quota. Reject private fields without discarding valid model content. Check that request-specific image restrictions leave cached key and group policy unchanged.
+- Compare advertised image entries with the name accepted by the Images parser **before** account mapping. A mapping to `gpt-image-2` alone cannot make an invalid public alias usable. Check native OAuth models, explicit composite image and any-endpoint routes, exact and prefix mappings, wildcard ACLs, ambiguous ownership, unsupported native Gemini routes and separation of chat and image models.
+- Verify managed `/device/models` against employee and group image permissions independently. Enabling managed image scope requires renewed pairing. Old personal grants must retain their previous scope through refresh, both at the root and in a bound wallet. Preserve pinned chat metadata.
+
+## Web and build checks
+
+Run from `frontend` with Node.js 24 and pnpm 9 (for example, 9.15.9) and dependencies matching the lockfile.
+
+~~~text
+pnpm run typecheck
+pnpm run lint:check
+pnpm exec vitest run src/stores/__tests__/harness.spec.ts src/components/harness/__tests__/HarnessInbox.spec.ts src/api/__tests__/harness.limits.spec.ts --maxWorkers=1 --minWorkers=1
+pnpm exec vitest run src/components/admin/user/__tests__/UserDesktopDevicesModal.spec.ts src/views/user/__tests__/KeysView.spec.ts --maxWorkers=1 --minWorkers=1
+pnpm exec vitest run src/views/user/__tests__/HarnessView.limits.spec.ts src/components/keys/__tests__/BulkEditKeysModal.spec.ts --maxWorkers=1 --minWorkers=1
+pnpm exec vitest run src/views/auth/__tests__/DesktopAuthorizeView.spec.ts src/router/__tests__/desktop-route.spec.ts src/i18n/__tests__/localeKeyCompleteness.spec.ts --maxWorkers=1 --minWorkers=1
+pnpm exec vitest run src/views/user/__tests__/AirwallexPaymentView.spec.ts src/views/user/__tests__/AirwallexPaymentView.lifecycle.spec.ts src/views/user/__tests__/StripePaymentView.spec.ts src/views/user/__tests__/stripeLazyLoading.spec.ts --maxWorkers=1 --minWorkers=1
+pnpm run test:payment-isolation
+pnpm run build
+~~~
+
+For a focused lint check of the Harness and authorization changes, the following command covers a subset of the full lint run.
+
+~~~text
+pnpm exec eslint src/App.vue src/api/harness.ts src/components/harness src/stores/harness.ts src/stores/__tests__/harness.spec.ts src/views/user/HarnessView.vue src/i18n/locales/en/harness.ts src/i18n/locales/zh/harness.ts src/navigation/zones.ts
+~~~
+
+Check that two independent browser stores converge on the same approval and redemption state. Closing a dialog must leave the decision pending. Expired actions must be disabled. An account change must clear old requests and discard late responses. Check recovery from capability errors and initially unchecked, group-specific personal image consent.
+
+Verify that fractional USD limits retain their original values for comparison. Replacing a key must block stale submissions. Bulk edits must leave assigned limits for individual review and retry only unrelated failures.
+
+The build runs the locale check, TypeScript, Vite and `node tools/check-payment-isolation.mjs`. The guard follows the static graph from bootstrap, login, personal desktop authorization, password reset and Harness. Both payment SDKs must stay out of those eager imports and remain reachable from their payment routes. The guard removes the build manifest on success. If running `pnpm exec vite build` separately, run the guard against that fresh manifest. For isolated UI acceptance, `PORTAL_UI_ACCEPTANCE=1` skips Vite's type-checking plugin and public settings injection. Run type checking separately for that mode.
+
+After the frontend build, run the embedded asset check from `backend`.
+
+~~~text
+go test -p 1 -tags=embed ./internal/web -run '^TestPrivateBuildAssetsNeverReachStaticOrSPAFallback$' -v -count=1
+~~~
+
+From the repository root, `bash tools/fork-guard.sh --static-only` checks static fork invariants. Record behavioural tests separately.
+
+## Evidence limits
+
+Synthetic broker, HTTP, SQL and store checks do not establish packaged desktop behaviour. A manifest check cannot show what a real browser requested. Verify native protected storage, PIN and engine gating, DSH and plugin privacy, Windows and macOS packaging, desktop reconnect timing, background browser throttling and English and Chinese layouts on desktop and mobile separately.
+
+These checks cannot establish paid-provider generation, live configuration, secret provisioning, production migration or rollout. They do not establish forced cancellation of work already accepted upstream. Report untested cases, skipped checks and failures explicitly.

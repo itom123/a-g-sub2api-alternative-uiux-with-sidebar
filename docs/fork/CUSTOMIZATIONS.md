@@ -1151,34 +1151,44 @@ into the preloaded shared vendor can execute its tracker on authorization pages.
 static graph for bootstrap/login/authorization/reset/Harness and preserves SDK
 reachability from the actual payment routes. The frontend build runs this guard.
 
-Fork-owned files are `backend/internal/desktop/{broker,http}.go`,
-`backend/internal/service/desktop_{identity,models}.go`,
+The personal desktop flow spans `backend/internal/desktop/`, including the
+broker, registry and delivery handlers, `backend/internal/service/desktop_{identity,models}.go`,
 `backend/internal/server/routes/desktop.go`, `frontend/src/api/desktop.ts`,
-`frontend/src/views/auth/DesktopAuthorizeView.vue` and their zh/en locales.
-Shared hooks are `server/router.go` (`RegisterDesktopRoutes`),
-`handler/gateway_handler.go` (`desktop.IsDeviceRequest` / `DesktopModels`) and
-the protected `/desktop/authorize` frontend route. Preserve these hooks when
-merging upstream gateway/catalog changes, including conflict-free changes.
+`frontend/src/views/auth/DesktopAuthorizeView.vue` and the English and
+Chinese locales. Preserve `RegisterDesktopRoutes` in `server/router.go`,
+`DesktopModels` and device dispatch in `handler/gateway_handler.go`,
+`handler/desktop_catalog.go` and the protected `/desktop/authorize` route
+when merging upstream gateway or catalog changes.
 
 Guards run the existing broker, route, identity and model behavioral tests,
 `DesktopAuthorizeView.spec.ts` and `desktop-route.spec.ts`. They cover binding,
 wrong proof, replay/revocation, account changes, group access and scoped catalog
-behavior. No migration or separate account identity is introduced.
+behavior. Desktop access reuses the existing account identity. Migration
+`909_fork_desktop_delivery_receipts.sql` adds delivery receipts and
+`910_fork_desktop_devices.sql` records user policies, installations and
+desktop-issued keys.
 
 ## 38. Customer-managed Harness employees and devices
 
-`backend/internal/harness/`, migration `908_fork_managed_harness.sql` and the
-`/harness` member page implement the boss's own employees, fixed composite key,
-per-installation pairing/credentials, shared PIN, quota and server-backed approval
-inbox. This is distinct from personal desktop grants and platform-admin tools.
-The installed software keeps AG_>; the web app is Harness / 智能体工作台.
+The `/harness` member page and `backend/internal/harness/` let an owner
+manage employees, assign an eligible composite-group key and approve each
+installation separately. An employee's devices share a PIN and one key
+quota. Pairing decisions use a server-backed inbox. Migration
+`908_fork_managed_harness.sql` introduces managed records and
+`911_fork_harness_device_pin_attempts.sql` adds per-device PIN attempt counts.
+See the [key assignment rules](HARNESS-MANAGED-V1.md#key-assignment) for
+the default age requirement, optional verified UTC cutoff and rollback constraint.
+Personal desktop grants and platform administration remain separate.
+The installed software keeps the name AG_>. The web app is Harness / 智能体工作台.
 
 Managed credentials cannot access personal usage or owner APIs. Exact proof,
 paths, lifecycle/offline requirements and narrow employee DTOs are frozen in
 [HARNESS-MANAGED-V1-WIRE.md](HARNESS-MANAGED-V1-WIRE.md). Employee quota never
-contains owner balances/subscriptions. The new managed signing domain leaves
-personal identity/storage/signatures unchanged. Missing configuration disables
-managed capabilities; this source change does not enable a live group or deploy.
+contains owner balances or subscriptions. Managed model listings hide prices
+and return no rates. The managed signing domain leaves personal identity,
+storage and signatures unchanged. Missing configuration disables managed
+capabilities. See the [verification guide](HARNESS-MANAGED-VERIFICATION.md)
+for prerequisites, test coverage and limitations.
 
 Preserve the router/Wire hooks, `gatewaypolicy` request-local image restriction,
 `harnessidentity` trusted usage attribution, account-switch cleanup and the global

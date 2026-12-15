@@ -1,6 +1,6 @@
 # Managed Harness v1 — frozen wire supplement
 
-Frozen for desktop integration: 14 December 2026. Read with HARNESS-MANAGED-V1.md and HARNESS-MANAGED-V1.fixture.json. This fixes the v1 transport and DTOs; it does not claim this unmerged build is deployed. Personal AG_> identity, OAuth client_id=ag-desktop, signing domain and storage keys remain unchanged.
+The v1 transport and DTOs were frozen on 14 December 2026. Read this supplement with the [managed contract](HARNESS-MANAGED-V1.md) and [synthetic fixture](HARNESS-MANAGED-V1.fixture.json). Personal AG_> identity, OAuth client_id=ag-desktop, signing domain and storage keys remain unchanged.
 
 ## Negotiation and credentials
 
@@ -82,7 +82,7 @@ Personal /v1/models keeps {object:"list",data:[...]}. Explicitly consented usabl
 
 ## Owner web, sync and offline state
 
-Owner routes require the boss's ordinary JWT browser session, never a platform admin role or the employee PIN. POSTs also require X-Harness-Owner matching that JWT's user ID to prevent stale-account writes. Existing optional site step-up policy still applies. GET /owner/state returns employees with nested devices, own eligible key choices, inbox/audit, observed_at and usage_from. GET /owner/requests returns {requests,server_time}. POST operation bodies are defined in frontend/src/api/harness.ts; all edits/decisions use optimistic version checks. No /admin/* route is exposed to customers.
+Owner routes require the owner's ordinary JWT browser session, never a platform admin role or the employee PIN. POSTs also require X-Harness-Owner matching that JWT's user ID to prevent stale-account writes. Existing optional site step-up policy still applies. GET /owner/state returns employees with nested devices, own eligible key choices, inbox/audit, observed_at and usage_from. GET /owner/requests returns {requests,server_time}. POST operation bodies are defined in frontend/src/api/harness.ts; all edits/decisions use optimistic version checks. No /admin/* route is exposed to customers.
 
 Every supported refreshed owner browser polls its server inbox every five seconds and on initial/focus/visibility refresh. First approval/denial wins; other browsers show the authoritative state. Approved-unredeemed requests expire; consumed requests show success. Closing a popup means later, never consent. Background throttling may delay delivery but cannot extend server expiry. A browser logging into another account clears requests/dialogs and drops late old-account responses.
 
@@ -94,6 +94,6 @@ Employee/key quota is aggregate. Owner-only 30-day device usage derives from tru
 
 ## Deployment gate
 
-Without HARNESS_MANAGED_GROUP_ID and a stable secret HARNESS_MANAGED_PIN_PEPPER of at least 32 bytes, managed capability is disabled and all managed auth fails closed. The configured group must be active, entitled to the owner and composite; no live group is changed by this build. Pepper loss/rotation invalidates PIN verification and requires owner-controlled reset; keep it in deployment secret storage, never Git or a client. Apply the new migration through the normal migration runner. Maintain clock/TLS/Redis availability; proof nonces fail closed if Redis is unavailable.
+Managed capability requires HARNESS_MANAGED_GROUP_ID and a stable HARNESS_MANAGED_PIN_PEPPER of at least 32 bytes. Missing configuration disables managed authentication. The configured group must be active, composite and available to the owner. Loss or rotation of the server-only pepper requires an owner-controlled PIN reset. Never include this secret in a client or repository.
 
-Web C owns the one isolated web branch/PR; A owns desktop integration/build and B coordination. No production deploy, paid provider call, merge or public binary distribution is implied by protocol freeze.
+The server depends on the managed schema migrations, TLS, accurate clocks and Redis. Proof nonce operations fail closed when Redis is unavailable. The [key assignment rules](HARNESS-MANAGED-V1.md#key-assignment) can restrict first assignment independently of ordinary API use. Protocol support alone does not establish deployment, client availability or live provider success.

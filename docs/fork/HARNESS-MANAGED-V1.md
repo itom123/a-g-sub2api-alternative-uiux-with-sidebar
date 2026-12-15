@@ -1,18 +1,35 @@
 # Managed Harness v1 — owner, employee and device contract
 
-Status: implementation contract, 13 December 2026. Web name: **Harness** / **智能体工作台**. Installed software remains **AG_>**. This contract does not rename OAuth client IDs, signing domains, installation storage, personal grants or existing API clients.
+The web app is **Harness** / **智能体工作台**. The installed software remains **AG_>**. This contract preserves existing OAuth client IDs, signing domains, installation storage, personal grants and API clients.
 
 ## Authority and identity
 
-The exact integration surface is frozen in [HARNESS-MANAGED-V1-WIRE.md](HARNESS-MANAGED-V1-WIRE.md), with a synthetic public proof vector, DTOs and privacy sentinels in [HARNESS-MANAGED-V1.fixture.json](HARNESS-MANAGED-V1.fixture.json). Freeze does not mean production availability.
+The [v1 wire supplement](HARNESS-MANAGED-V1-WIRE.md) defines the transport and DTOs. The [synthetic fixture](HARNESS-MANAGED-V1.fixture.json) supplies the public proof vector, response examples and privacy sentinels. Protocol compatibility does not establish availability on a particular server.
 
-An existing AG customer account is the owner (the boss), not a platform administrator. The owner manages employee app profiles; each employee has exactly one assigned owner-owned AG key. Several approved Windows/macOS installations belonging to that employee share that key and its aggregate quota. Each installation is fixed to one employee and has an independently revocable cryptographic identity and device credential. No desktop employee switcher. Never ship the underlying AG key or owner web session to an employee device.
+An owner uses an existing AG customer account to manage employee profiles. This requires no platform administrator role. Each employee has one assigned key belonging to that owner. Several approved Windows or macOS installations can use the same employee key and **share its aggregate quota**. Each installation is bound to one employee, with its own cryptographic identity and independently revocable device credential. The desktop has no employee switcher. Never send the underlying AG key or the owner's web session to an employee device.
 
-The managed application is restricted to a server-configured eligible group, initially the actual 交响 group record. Group identity is a configured ID, not an unchecked display-name match or a hardcoded global change to API access. Models remain selectable inside the assigned group. An unavailable group/key fails closed; no cross-group fallback.
+The server selects an eligible composite group by configured ID. A display name alone cannot establish eligibility. Employees choose models within their assigned group. If the group or key is unavailable, the request fails without cross-group fallback.
+
+## Key assignment
+
+A key can work for ordinary API calls and still be ineligible for its first assignment. The server checks the owner account, group, key status and expiry. A name cannot establish ownership or prove how a key was issued. A key listed in `desktop_issued_keys` stays excluded even after a rename. A name containing the key value also excludes that key from assignment.
+
+Both time checks below require a known key creation time and a record for `910_fork_desktop_devices.sql` with the expected checksum and an application time no later than the database clock. The migration records the schema change. It does not establish when legacy issuance stopped.
+
+- **Default.** An unregistered key must be **strictly older than 720 hours and 5 minutes**, measured from key creation. Equality is insufficient. This age check also applies to manually created keys, including those created after the migration.
+- **Optional verified cutoff.** An unregistered key can qualify regardless of age if it was created **more than five minutes after** a verified cutoff and no more than five minutes ahead of the database clock. The cutoff must be strictly later than the migration and no later than the current time. Missing, invalid or inapplicable cutoffs leave the default age check in force.
+
+The optional `DESKTOP_ISSUANCE_CUTOVER_AT` value must be a nonzero UTC timestamp in exactly `YYYY-MM-DDTHH:MM:SSZ` format, with whole seconds and a literal `Z`. It must represent a verified end to all legacy issuance, with combined clock error and cleanup delay confirmed to be at most five minutes.
+
+The server reads the cutoff when constructing the assignment services. **Before any legacy writes resume during rollback, remove the override from every running assignment service.** Changing the setting alone does not update existing instances. After legacy issuance stops again, any new exception requires a newly verified cutoff.
+
+The selector, employee edits and reactivation check eligibility. These rules leave ordinary key use unchanged. Replacing an assigned key requires renewed approval on every affected installation.
 
 ## Privacy invariant
 
-Employee credentials have no owner-panel, finance, subscription, other-employee or raw-key access. Employee payloads, errors, notifications, local cache, model/tool context and UI must contain **only the employee identity, its own device identity and assigned-key quota**. Never return the owner's account balance, even as a hidden field. Unlimited key quota is explicit; it does not mean the owner has unlimited funding. The web owner retains their private account management views.
+Employee credentials grant no access to the owner panel, finances, subscriptions, other employees or raw keys. Limit employee payloads, errors, notifications, caches, model and tool context, and UI to the employee's own authorized data. Never include owner account balances, even as hidden fields.
+
+In managed `GET /v1/models` responses, each model's `pricing.status` is `hidden`, `pricing.currency` is `USD` and `pricing.rates` is empty, regardless of public price visibility. Hidden rates do not imply free usage. The employee can still see the assigned key's shared allowance and usage. Unlimited key quota does not imply unlimited owner funding.
 
 One employee's devices consume one key quota. A quota response is not copied into multiple balances and summed. Actual request attribution records trusted employee and device IDs from validated credentials, never from an arbitrary client identity header. A device breakdown reconciles with employee/key totals.
 
@@ -25,7 +42,7 @@ The verifier uses a salted adaptive hash, a server-side secret, durable per-empl
 ## Lifecycle
 
 - **Lock:** gate the engine, credential use, IPC and protected UI; retain the installation registration. No new metered work while locked.
-- **Employee sign-out:** retire employee access/refresh sessions, retain device registration. Return through PIN sign-in, without the boss's browser on that computer.
+- **Employee sign-out:** retire employee access/refresh sessions, retain device registration. Return through PIN sign-in, without the owner's browser on that computer.
 - **Disconnect device:** revoke that installation and its grants. New owner-approved pairing is required. Other devices remain valid.
 - **Pause employee:** stop new work from all that employee's devices. The owner can separately pause/revoke an individual device.
 - **Assigned-key replacement/security event:** changing the key ID, key secret under the same ID, owner/group, or security revision invalidates all affected employee device grants. Renewed owner approval is mandatory. Ordinary access-token renewal is not a key replacement.
@@ -35,11 +52,11 @@ The verifier uses a salted adaptive hash, a server-side secret, durable per-empl
 
 The owner creates an employee-bound invitation in their own web account. The desktop uses it to create a pending pairing request, its installation public key/proof, bounded alias/hostname/OS/app-version metadata, a short visible matching code and a separate high-entropy redemption secret. The invitation routes the request to the correct owner; possession of the invitation or short code never itself grants model access.
 
-Every current-build, logged-in browser session for that owner reads the same durable approval inbox. A global Harness notification/dialog works outside the Harness page. A refreshed supported build starts synchronisation; older builds are not assumed to understand this feature. Cross-browser delivery must use the server, not only BroadcastChannel/localStorage. Bounded polling (five seconds while active), immediate initial/focus/reconnect refresh and a server-authoritative expiry are acceptable; publish the observed latency. Background-browser throttling must not relax expiry or permit late approval.
+Each supported browser signed in to the owner's account reads the same server-backed approval inbox, including outside the Harness page. Refresh on initial load, focus and return to a visible tab. Poll every five seconds while active and resume synchronization after reconnect. Older clients may lack inbox support. Local browser storage or messaging alone cannot deliver decisions across browsers. Background throttling can delay notification but cannot extend server expiry.
 
 Request state: `pending -> approved -> consumed`, or `pending -> denied/expired/cancelled`; approved but unredeemed requests can also expire or be cancelled. Approval and redemption are separate atomic, single-use transitions. The first valid decision wins across concurrent browsers. Every other browser disables actions and displays the actual terminal result, including success when the device has paired. Closing a dialog does not approve/deny; an untouched request expires. Idempotent duplicate actions return current state, never issue a second grant. Display expiry from server time. The same inbox semantics apply to PIN-reset requests.
 
-Each additional computer is approved separately and inherits the same employee key. The boss never signs into their own AG web account on an employee PC. The owner checks the matching code/device description before approval.
+The owner checks the matching code and device description in their own browser. Each additional computer needs separate approval and inherits the same employee key. The owner does not sign in on the employee's computer.
 
 ## Versioned HTTP surface
 
@@ -50,7 +67,7 @@ Base: `/api/v1/harness/managed/v1`. Personal `/api/v1/desktop/*` stays independe
 - Device routes under `/device`: challenge, pairing start/status/redeem, initial PIN setup/PIN sign-in, refresh, lock/sign-out, disconnect, PIN reset request/redeem, heartbeat/policy, models/capabilities and **key-scoped quota**. These use their dedicated device/session credentials plus installation proof, never owner JWTs.
 - Managed model bearer routes: only explicit group-scoped model listing and supported inference/image endpoints. Deny `/v1/usage`, root aliases, web management, subscription/payment/profile endpoints and unimplemented media operations. Quota uses the managed endpoint above. A personal bearer must not be silently interpreted as managed or vice versa.
 
-Implementation must document exact operation paths, proof bytes and DTO fields in the machine fixture before desktop integration. Cryptographic proof must bind method, exact path, a one-use server nonce and exact body digest; reject proof replay, alternate path/query, wrong installation and expired nonce. A new managed domain may be introduced without changing the existing personal Ed25519 domain. Access/refresh material must be independently revoked/rotated and checked against durable employee/device/key-security revisions.
+The [wire supplement](HARNESS-MANAGED-V1-WIRE.md) specifies operation paths, proof bytes and DTO fields. Installation proof binds the method, exact escaped path, a one-use server nonce and the digest of the exact transmitted body. Reject replay, alternate paths, query parameters, wrong installations and expired nonces. The managed signing domain is separate from the personal Ed25519 domain. Check employee, device and key security revisions and enforce independent revocation and refresh rotation.
 
 ## Required employee DTO boundary
 
@@ -64,14 +81,14 @@ Quota shape: `{employee_id, scope:"employee_key", shared_across_devices:true, un
 
 Owner/session and employee/device errors use the correct audience, with no other-owner existence leakage. Funding/provider failures map to a generic employee-safe code without an account balance. A reset permission is purpose-bound and cannot be used as a pairing or inference token.
 
-## Implementation ownership and release boundaries
+## Compatibility
 
-- Web/API track: isolated `feat/managed-harness-employees-20261213` from `origin/main`, web UI/API/schema/contract/tests, pushed PR. Do not edit `desktop/`, import full private desktop history, change old migrations/signature domains, merge or deploy automatically.
-- Desktop lead owns `desktop/`, integration, Windows/CLIENT-01 packaging and coordination with its screenshot-fix session. Queue managed integration after current build close-out. Shared protocol/fixture changes require notifying that lead; do not run a competing desktop build.
-- Reuse the reviewed device/image foundation by minimal source differences where needed; do not expose the old administrator-assignment experiment to customer sessions. Legacy personal installations, identity storage and history stay compatible.
-- Media capability and billing remain model/provider-specific. 交响 membership does not prove every image provider works. Existing simulated image tests are not paid-provider evidence.
-- This work authorises the web PR/push and coordinated private desktop build. It does not authorise production deployment, paid provider calls, public desktop distribution or merging unrelated work.
+Keep personal installations, identity storage, grants and history usable. Managed employee access and platform administration are separate. Personal image access requires explicit consent for the selected group. Refresh cannot expand an old grant. Adding managed image permission requires renewed device approval. Image availability and billing depend on the model, provider and applicable policy. A catalog entry alone cannot confirm successful generation.
 
 ## Acceptance gates
 
-Two owner accounts remain isolated. One employee uses a Windows desktop and macOS laptop with one key and independent credentials; revoking the laptop leaves the desktop valid; pausing the employee stops both; key replacement forces reapproval for both. Multiple independent owner browsers see pending requests and the same single terminal outcome under approval/denial/expiry races. PIN, reset, rotation, replay, stale-state and scope tests are required. No PIN can enrol a device. Employee responses must exclude all privacy sentinels in `HARNESS-MANAGED-V1.fixture.json`, including error/cached/revoked paths; owner quota may be unlimited without revealing account funding. Lock/sign-out/disconnect have distinct tested effects. Actual accepted usage is attributed and reconciled without double charges. Preserve personal-mode data and permissions. Validate English/Chinese, desktop/mobile management widths, Windows/macOS and explicitly label isolated/synthetic/live evidence.
+- Verify owner isolation across two accounts and simultaneous browsers. Check approval, denial and expiry races for a single authoritative outcome. Measure notification delay separately from server expiry.
+- Pair two installations for one employee, covering Windows and macOS. Verify that quota is shared, revoking one installation leaves the other valid, pausing the employee stops both and replacing the key requires both to pair again.
+- Exercise PIN setup, lockout, reset, sign-out, disconnect, refresh rotation, replay, stale state and scope restrictions. A PIN alone must never enrol a device.
+- Check employee responses, errors, caches and revoked paths against the privacy sentinels in the [fixture](HARNESS-MANAGED-V1.fixture.json). Even unlimited key quota must reveal no owner funding information. Reconcile accepted usage without double charges.
+- Check existing personal data and permissions, both English and Chinese interfaces and desktop and mobile management widths. Follow the [verification guide](HARNESS-MANAGED-VERIFICATION.md) and distinguish synthetic checks from native client and live service evidence.
