@@ -462,6 +462,34 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
   }, { theme, authenticated, user: currentUser })
 }
 
+// Opt in after prepare() so its /login document and the cached user stay ordinary.
+export async function mockHarnessOwner(page: Page) {
+  const me = '/api/v1/auth/me'
+  const base = '/api/v1/harness/managed/v1'
+  const now = new Date(fixtureNow).toISOString()
+  await page.route(url => url.pathname === me || url.pathname.startsWith(base + '/'), route => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() !== 'GET' || new URL(request.frame().url()).pathname !== '/harness' || !request.headers().authorization) {
+      return route.fallback()
+    }
+    const ok = (data: object) => route.fulfill({ json: { code: 0, data } })
+    if (path === me) return ok({ ...user, harness_owner: true })
+    // Capabilities are raw JSON. Only owner reads carry the account binding.
+    if (path === base + '/capabilities') {
+      return route.fulfill({ json: { enabled: true, protocol: 1, client_protocol_min: 1, pin_digits: 8, approval_poll_seconds: 5 } })
+    }
+    if (request.headers()['x-harness-owner'] !== String(user.id)) return route.fulfill({ status: 403 })
+    if (path === base + '/owner/requests') return ok({ requests: [], server_time: now })
+    if (path === base + '/owner/state') return ok({ employees: [], keys: [], requests: [], audit: [], observed_at: now })
+    return route.fallback()
+  })
+}
+
+export function hasStoredHarnessOwner(page: Page) {
+  return page.evaluate(() => [localStorage, sessionStorage].some(storage => /harness[_-]?owner/i.test(JSON.stringify(storage))))
+}
+
 /** Synthetic admin usage speed snapshot: three models, four users, varied speeds, one group without rated requests. */
 export function usagePerformanceFixture() {
   const rate = (p10: number | null, p50: number | null, samples: number) => ({ p10, p50, samples })

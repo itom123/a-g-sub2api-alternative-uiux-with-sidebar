@@ -227,4 +227,5 @@ h1 { font-size: 31px; font-weight: 700; line-height: 39px; } h2 { font-size: 19p
 .device-main { display: grid; gap: 5px; min-width: 0; }.device-main strong { overflow-wrap: anywhere; }.device-main span { font-size: 12px; opacity: .65; }.device-status { display: block; margin-bottom: 5px; }
 .audit-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 15px; font-size: 12px; }.audit-row time { opacity: .65; }
 @media(max-width:767px) { .harness-page { padding: 15px; gap: 19px; }.harness-summary { grid-template-columns: 1fr 1fr; }.harness-summary>div { padding: 12px; border-bottom: 1px solid var(--ag-rule-soft,#d1d1d1); }.harness-summary>div:nth-child(even) { border-right: 0; }.harness-device { grid-template-columns: 1fr; }.audit-row { grid-template-columns: 1fr; gap: 5px; border-top: 1px solid var(--ag-rule-soft,#d1d1d1); padding-top: 12px; } }
+@media(max-width:639px) { .harness-note { font-size: var(--ag-type-body, 15px); line-height: var(--ag-lead-body, 24px); } }
 </style>
