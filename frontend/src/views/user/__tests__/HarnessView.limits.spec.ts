@@ -4,9 +4,9 @@ import HarnessView from '../HarnessView.vue'
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('@/api/client', () => ({ apiClient: api }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 22 } }) }))
+vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: { id: 22 }, harnessOwnerId: 22 }) }))
 vi.mock('@/stores/harness', () => ({
-  useHarnessStore: () => ({ owner: 22, requests: [], failed: false, snapshotRevision: 0 })
+  useHarnessStore: () => ({ owner: 22, requests: [], failed: false, snapshotRevision: 0, checkDenial: () => false })
 }))
 vi.mock('@/composables/useStepUp', () => ({
   useStepUp: () => ({ run: (fn: () => unknown) => fn() }),

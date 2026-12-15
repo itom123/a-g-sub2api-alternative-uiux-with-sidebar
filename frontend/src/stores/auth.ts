@@ -92,6 +92,46 @@ export const useAuthStore = defineStore('auth', () => {
     return !!token.value && !!user.value
   })
 
+  // A cached profile may restore ordinary navigation, never owner access.
+  const admittedOwner = ref<number | null>(null)
+  const harnessOwnerId = computed(() =>
+    isAuthenticated.value && user.value?.id === admittedOwner.value ? admittedOwner.value : null)
+  let session = 0
+  let profile = 0
+  let admission = 0
+  let restoring: Promise<void> | undefined
+  let acceptingProfile = false
+
+  function clearHarnessOwner() {
+    admittedOwner.value = null
+    admission++
+  }
+
+  function beginSession() {
+    clearHarnessOwner()
+    acceptingProfile = false
+    restoring = undefined
+    const version = ++session
+    return () => session === version
+  }
+
+  function onAuthStorage(event: StorageEvent) {
+    if (event.key === null || (event.key === AUTH_TOKEN_KEY && !event.newValue)) {
+      beginSession()
+    } else if (event.key === AUTH_USER_KEY) {
+      try {
+        if (event.newValue && JSON.parse(event.newValue)?.id === user.value?.id) return
+      } catch { /* An unreadable profile cannot establish access. */ }
+      beginSession()
+      acceptingProfile = !!event.newValue
+    }
+  }
+
+  async function awaitHarnessOwner() {
+    await restoring
+    return harnessOwnerId.value
+  }
+
   const isAdmin = computed(() => {
     return user.value?.role === 'admin'
   })
@@ -107,6 +147,7 @@ export const useAuthStore = defineStore('auth', () => {
    * Also starts auto-refresh and immediately fetches latest user data
    */
   function checkAuth(): void {
+    beginSession()
     const savedToken = localStorage.getItem(AUTH_TOKEN_KEY)
     const savedUser = localStorage.getItem(AUTH_USER_KEY)
     const savedRefreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
@@ -116,12 +157,14 @@ export const useAuthStore = defineStore('auth', () => {
     if (savedToken && savedUser) {
       try {
         token.value = savedToken
-        user.value = JSON.parse(savedUser)
+        const { harness_owner: _ignored, ...cached } = JSON.parse(savedUser)
+        user.value = cached
+        acceptingProfile = true
         refreshTokenValue.value = savedRefreshToken
         tokenExpiresAt.value = savedExpiresAt ? parseInt(savedExpiresAt, 10) : null
 
         // Immediately refresh user data from backend (async, don't block)
-        refreshUser().catch((error) => {
+        restoring = refreshUser().then(() => undefined).catch((error) => {
           console.error('Failed to refresh user on init:', error)
         })
 
@@ -212,8 +255,10 @@ export const useAuthStore = defineStore('auth', () => {
       return
     }
 
+    const version = session
     try {
       const response = await authAPI.refreshToken()
+      if (version !== session) return
 
       // Update state
       token.value = response.access_token
@@ -244,8 +289,10 @@ export const useAuthStore = defineStore('auth', () => {
    * @throws Error if login fails
    */
   async function login(credentials: LoginRequest): Promise<LoginResponse> {
+    const current = beginSession()
     try {
-      const response = await authAPI.login(credentials)
+      const response = await authAPI.login(credentials, current)
+      if (!current()) throw new Error('Session changed')
 
       // If 2FA is required, return the response without setting auth state
       if (isTotp2FARequired(response)) {
@@ -258,7 +305,7 @@ export const useAuthStore = defineStore('auth', () => {
       return response
     } catch (error) {
       // Clear any partial state on error
-      clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       throw error
     }
   }
@@ -271,23 +318,27 @@ export const useAuthStore = defineStore('auth', () => {
    * @throws Error if 2FA verification fails
    */
   async function login2FA(tempToken: string, totpCode: string): Promise<User> {
+    const current = beginSession()
     try {
-      const response = await authAPI.login2FA({ temp_token: tempToken, totp_code: totpCode })
+      const response = await authAPI.login2FA({ temp_token: tempToken, totp_code: totpCode }, current)
+      if (!current()) throw new Error('Session changed')
       setAuthFromResponse(response)
       return user.value!
     } catch (error) {
-      clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       throw error
     }
   }
 
   async function loginWithPasskey(proof?: ActionCaptchaRequestProof): Promise<User> {
+    const current = beginSession()
     try {
       const response = await passkeyAPI.login(proof)
+      if (!current()) throw new Error('Session changed')
       setAuthFromResponse(response)
       return user.value!
     } catch (error) {
-      clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       throw error
     }
   }
@@ -312,6 +363,8 @@ export const useAuthStore = defineStore('auth', () => {
     }
     const { run_mode: _run_mode, ...userData } = response.user
     user.value = userData
+    acceptingProfile = true
+    admittedOwner.value = response.harness_owner === true ? userData.id : null
 
     // Persist to localStorage
     localStorage.setItem(AUTH_TOKEN_KEY, response.access_token)
@@ -335,8 +388,10 @@ export const useAuthStore = defineStore('auth', () => {
    * @throws Error if registration fails
    */
   async function register(userData: RegisterRequest): Promise<User> {
+    const current = beginSession()
     try {
-      const response = await authAPI.register(userData)
+      const response = await authAPI.register(userData, current)
+      if (!current()) throw new Error('Session changed')
 
       // Use the common helper to set auth state
       setAuthFromResponse(response)
@@ -344,7 +399,7 @@ export const useAuthStore = defineStore('auth', () => {
       return user.value!
     } catch (error) {
       // Clear any partial state on error
-      clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       throw error
     }
   }
@@ -355,6 +410,7 @@ export const useAuthStore = defineStore('auth', () => {
    * @param newToken - 后端签发的 JWT access token
    */
   async function setToken(newToken: string): Promise<User> {
+    const current = beginSession()
     // Clear any previous state first (avoid mixing sessions)
     // Note: Don't clear localStorage here as OAuth callback may have set refresh_token
     stopAutoRefresh()
@@ -377,7 +433,9 @@ export const useAuthStore = defineStore('auth', () => {
     }
 
     try {
+      acceptingProfile = true
       const userData = await refreshUser()
+      if (!current()) throw new Error('Session changed')
       startAutoRefresh()
 
       // Start proactive token refresh if we have refresh token and expiry info
@@ -389,7 +447,7 @@ export const useAuthStore = defineStore('auth', () => {
       clearPendingAuthSession()
       return userData
     } catch (error) {
-      clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       throw error
     }
   }
@@ -414,15 +472,16 @@ export const useAuthStore = defineStore('auth', () => {
    * Clears all authentication state and persisted data
    */
   async function logout(): Promise<void> {
+    const current = beginSession()
     try {
       // Call API logout (revokes refresh token on server)
-      await authAPI.logout()
+      await authAPI.logout(current)
     } catch (err) {
       // 服务端吊销失败（网络/5xx/超时）不应阻止本地登出，否则用户点了退出仍处于登录态。
       console.warn('Logout API call failed, clearing local session anyway', err)
     } finally {
       // Always clear local state (tokens, user data, refresh timers)
-      clearAuth()
+      if (current()) clearAuth()
     }
   }
 
@@ -437,19 +496,32 @@ export const useAuthStore = defineStore('auth', () => {
       throw new Error('Not authenticated')
     }
 
+    const version = session
+    const request = ++profile
+    const access = admission
+    const previous = user.value?.id
     try {
       const response = await authAPI.getCurrentUser()
+      if (version !== session || request !== profile || !acceptingProfile) {
+        if (user.value) return user.value
+        throw new Error('Session changed')
+      }
       if (response.data.run_mode) {
         runMode.value = response.data.run_mode
       }
-      const { run_mode: _run_mode, ...userData } = response.data
+      const { run_mode: _run_mode, harness_owner, ...userData } = response.data
+      if (previous !== undefined && previous !== userData.id) clearHarnessOwner()
       user.value = userData
+      admittedOwner.value = harness_owner === true && access === admission && (previous === undefined || previous === userData.id)
+        ? userData.id : null
 
       // Update localStorage
       localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userData))
 
       return userData
     } catch (error) {
+      if (version !== session || request !== profile) throw error
+      clearHarnessOwner()
       // If refresh fails with 401, clear auth state
       if ((error as { status?: number }).status === 401) {
         clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
@@ -463,6 +535,7 @@ export const useAuthStore = defineStore('auth', () => {
    * Internal helper function
    */
   function clearAuth(options?: { preservePendingAuthSession?: boolean }): void {
+    beginSession()
     // Stop auto-refresh
     stopAutoRefresh()
     // Stop token refresh
@@ -497,6 +570,10 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Computed
     isAuthenticated,
+    harnessOwnerId,
+    awaitHarnessOwner,
+    clearHarnessOwner,
+    onAuthStorage,
     isAdmin,
     isSimpleMode,
     hasPendingAuthSession,

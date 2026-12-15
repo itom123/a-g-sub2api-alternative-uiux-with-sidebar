@@ -5,7 +5,7 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import HarnessInbox from '../HarnessInbox.vue'
 import { useHarnessStore } from '@/stores/harness'
 
-const mock = vi.hoisted(() => ({ account: {} as { user?: { id: number } }, caps: vi.fn(), inbox: vi.fn(), decide: vi.fn() }))
+const mock = vi.hoisted(() => ({ account: {} as { user?: { id: number }; harnessOwnerId: number | null; clearHarnessOwner: () => void }, caps: vi.fn(), inbox: vi.fn(), decide: vi.fn() }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => mock.account }))
 vi.mock('@/api/harness', () => ({ getHarnessCapabilities: mock.caps, getHarnessInbox: mock.inbox, decideHarnessRequest: mock.decide }))
 vi.mock('@/composables/useStepUp', () => ({ useStepUp: () => ({ run: (fn: () => unknown) => fn() }), isStepUpCancelled: () => false }))
@@ -20,13 +20,26 @@ function render() {
 }
 beforeEach(() => {
  vi.resetAllMocks(); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); server = { ...pending }
- mock.account = reactive({ user: { id: 1 } })
+ mock.account = reactive({ user: { id: 1 }, harnessOwnerId: 1 as number | null, clearHarnessOwner: () => { mock.account.harnessOwnerId = null } })
  mock.caps.mockResolvedValue({ enabled: true, protocol: 1 })
  mock.inbox.mockImplementation(async () => ({ requests: [{ ...server }], server_time: '2026-12-14T00:00:00Z' }))
  mock.decide.mockImplementation(async () => { server = { ...server, state: 'approved', version: 3 }; return { ...server } })
 })
 afterEach(() => { for (const wrapper of mounted.splice(0)) wrapper.unmount(); vi.useRealTimers() })
 describe('Harness approval in independent owner browsers', () => {
+ it('hides the pending decision immediately when private owner access is lost', async () => {
+  mock.account.harnessOwnerId = null
+  const a = render(); await flushPromises()
+  expect(mock.caps).not.toHaveBeenCalled()
+  mock.account.harnessOwnerId = 1
+  await flushPromises()
+  expect(a.wrapper.text()).toContain(pending.matching_code)
+  mock.account.harnessOwnerId = null
+  await nextTick()
+  expect(a.wrapper.text()).not.toContain(pending.matching_code)
+  expect(a.store.requests).toEqual([])
+  expect(mock.decide).not.toHaveBeenCalled()
+ })
  it('converges to approval then one consumed success in both sessions', async () => {
   const a = render(), b = render(); await flushPromises()
   expect(a.wrapper.text()).toContain('ABCD-EFGH'); expect(b.wrapper.text()).toContain('ABCD-EFGH')

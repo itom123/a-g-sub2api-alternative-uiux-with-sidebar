@@ -1,5 +1,5 @@
 <template>
-  <AppLayout>
+  <AppLayout v-if="auth.harnessOwnerId">
     <div class="harness-page" data-testid="harness-page" data-zone="apps">
       <header class="harness-header">
         <div><p class="eyebrow">{{ t('harness.eyebrow') }}</p><h1>{{ t('harness.title') }}</h1><p class="muted">{{ t('harness.description') }}</p></div>
@@ -81,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -95,7 +95,7 @@ import { getHarnessCapabilities, getHarnessState, saveHarnessEmployee, reviewedL
 const { t, locale } = useI18n(), auth = useAuthStore(), inbox = useHarnessStore(), stepUp = useStepUp()
 const state = ref<HarnessState>(), loading = ref(false), busy = ref(false), error = ref(''), ready = ref(false)
 const query = ref(''), allDevices = ref(false), showPending = ref(false)
-const pending = computed(() => inbox.owner === auth.user?.id ? inbox.requests.filter(r => r.state === 'pending') : [])
+const pending = computed(() => inbox.owner === auth.harnessOwnerId ? inbox.requests.filter(r => r.state === 'pending') : [])
 const employees = computed(() => state.value?.employees.filter(e => [e.name, e.team, ...e.devices.flatMap(d => [d.alias, d.hostname])].join(' ').toLowerCase().includes(query.value.trim().toLowerCase())) ?? [])
 const deviceCount = computed(() => state.value?.employees.reduce((n, e) => n + e.devices.filter(d => d.status !== 'revoked').length, 0) ?? 0)
 const employeeDialog = ref(false), employeeDraft = ref<HarnessEmployeeEdit & { id?: string }>({ name: '', team: '', key_id: 0, status: 'active', images: false, version: 0 })
@@ -114,43 +114,61 @@ const money = (v: number) => new Intl.NumberFormat(locale.value, { style: 'curre
 const date = (v: string) => new Date(v).toLocaleString(locale.value)
 const employeeName = (id: string) => state.value?.employees.find(e => e.id === id)?.name ?? '—'
 const actionName = (action: string) => t('harness.actions.' + action.replace(/\./g, '_'))
-let loadVersion = 0
+let loadVersion = 0, accountVersion = 0
+let controller: AbortController | undefined
 async function load() {
-  const owner = auth.user?.id, version = ++loadVersion
-  if (!owner) { state.value = undefined; return }
+  const owner = auth.harnessOwnerId, version = ++loadVersion
+  controller?.abort()
+  if (!owner) { state.value = undefined; loading.value = false; return }
+  controller = new AbortController()
+  const { signal } = controller
   loading.value = true; error.value = ''
   try {
-    const caps = await getHarnessCapabilities()
-    if (version !== loadVersion || owner !== auth.user?.id) return
+    const caps = await getHarnessCapabilities(signal)
+    if (version !== loadVersion || owner !== auth.harnessOwnerId) return
     ready.value = caps.enabled === true && caps.protocol === 1
-    if (!ready.value) return
-    const data = await getHarnessState()
-    if (version === loadVersion && owner === auth.user?.id) state.value = data
-  } catch { if (version === loadVersion) error.value = t('harness.loadFailed') }
-  finally { if (version === loadVersion) loading.value = false }
+    if (!ready.value) { auth.clearHarnessOwner(); return }
+    const data = await getHarnessState(owner, signal)
+    if (version === loadVersion && owner === auth.harnessOwnerId) state.value = data
+  } catch (e) {
+    if (version === loadVersion && !inbox.checkDenial(e)) error.value = t('harness.loadFailed')
+  } finally { if (version === loadVersion) loading.value = false }
 }
-watch(() => auth.user?.id, () => { showPending.value = false; state.value = undefined; ready.value = false; employeeDialog.value = false; invitation.value = undefined; limitsEmployee.value = undefined; expectedLimits.value = undefined; deviceDraft.value = undefined; revoking.value = undefined; removingEmployee.value = undefined; error.value = ''; void load() })
+watch(() => auth.harnessOwnerId, () => {
+  accountVersion++
+  showPending.value = false; state.value = undefined; ready.value = false; busy.value = false
+  employeeDialog.value = false; invitation.value = undefined; limitsEmployee.value = undefined
+  expectedLimits.value = undefined; deviceDraft.value = undefined; revoking.value = undefined
+  removingEmployee.value = undefined; error.value = ''
+  void load()
+}, { immediate: true, flush: 'sync' })
+onBeforeUnmount(() => { accountVersion++; loadVersion++; controller?.abort() })
 watch(() => inbox.requests, () => { if (state.value) state.value.requests = inbox.requests })
 watch(() => inbox.snapshotRevision, () => {
   // Approval can update PIN state, but only redemption registers the device.
-  if (inbox.owner === auth.user?.id && ready.value) void load()
+  if (inbox.owner === auth.harnessOwnerId && ready.value) void load()
 })
 async function action(run: (owner: number) => Promise<unknown>) {
-  const owner = auth.user?.id
+  const owner = auth.harnessOwnerId, version = accountVersion
   if (!owner || busy.value) return false
+  const current = () => version === accountVersion && owner === auth.harnessOwnerId
   busy.value = true; error.value = ''
-  try { await stepUp.run(() => run(owner)); if (owner !== auth.user?.id) return false; await load(); return true }
-  catch (e) {
-    if (owner !== auth.user?.id || isStepUpCancelled(e)) return false
+  try {
+    await stepUp.run(async () => { if (current()) await run(owner) })
+    if (!current()) return false
+    await load()
+    return current()
+  } catch (e) {
+    if (!current() || isStepUpCancelled(e) || inbox.checkDenial(e)) return false
     const status = (e as { status?: number })?.status
     if (status === 409 || (status === 400 && limitsEmployee.value)) {
       expectedLimits.value = undefined
       await load()
-      if (owner === auth.user?.id) error.value = t('harness.reviewChanges')
+      if (current()) error.value = t('harness.reviewChanges')
     } else error.value = t('harness.actionFailed')
     return false
   }
-  finally { busy.value = false }
+  finally { if (current()) busy.value = false }
 }
 function editEmployee(e?: HarnessEmployee) {
   employeeDraft.value = e ? { id: e.id, name: e.name, team: e.team, key_id: e.key_id, status: e.status, images: e.images, version: e.version, reauthorize: false } : { name: '', team: '', key_id: 0, status: 'active', images: false, version: 0 }
@@ -181,9 +199,14 @@ async function saveDevice() { const d = deviceDraft.value; if (d && await action
 async function changeDevice(d: HarnessDevice, status: HarnessDevice['status']) { await action(owner => saveHarnessDevice(owner, d, d.alias, status)) }
 function removeDevice(d: HarnessDevice) { revoking.value = d }
 async function confirmRevoke() { const d = revoking.value; if (d && await action(owner => saveHarnessDevice(owner, d, d.alias, 'revoked'))) revoking.value = undefined }
-async function invite(e: HarnessEmployee) { await action(async owner => { const result = await inviteHarnessDevice(owner, e.id); if (owner === auth.user?.id) { invitation.value = result; copied.value = false } }) }
+async function invite(e: HarnessEmployee) {
+  const version = accountVersion
+  await action(async owner => {
+    const result = await inviteHarnessDevice(owner, e.id)
+    if (version === accountVersion && owner === auth.harnessOwnerId) { invitation.value = result; copied.value = false }
+  })
+}
 async function copyInvitation() { if (invitation.value) { try { await navigator.clipboard.writeText(invitation.value.invitation); copied.value = true } catch { error.value = t('harness.copyFailed') } } }
-onMounted(() => void load())
 </script>
 
 <style scoped>

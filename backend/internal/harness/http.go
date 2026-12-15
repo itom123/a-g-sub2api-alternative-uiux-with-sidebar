@@ -102,7 +102,15 @@ func owner(c *gin.Context) (int64, error) {
 	if !ok || s.UserID <= 0 || c.GetString("auth_method") != "jwt" {
 		return 0, Denied
 	}
-	if c.Request.Method != http.MethodGet && c.GetHeader("X-Harness-Owner") != strconv.FormatInt(s.UserID, 10) {
+	expected := strconv.FormatInt(s.UserID, 10)
+	if c.Request.Method == http.MethodGet {
+		// Older readers omitted this header. A supplied binding must match
+		// the JWT actually sent, even if a different tab changed accounts.
+		values := c.Request.Header.Values("X-Harness-Owner")
+		if len(values) > 0 && (len(values) != 1 || values[0] != expected) {
+			return 0, Denied
+		}
+	} else if c.GetHeader("X-Harness-Owner") != expected {
 		return 0, Denied
 	}
 	return s.UserID, nil

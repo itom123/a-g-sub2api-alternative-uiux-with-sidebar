@@ -12,6 +12,8 @@ const routerHarness = vi.hoisted(() => ({
 
 const authStore = vi.hoisted(() => ({
   checkAuth: vi.fn(),
+  awaitHarnessOwner: vi.fn(),
+  harnessOwnerId: null as number | null,
   isAuthenticated: true,
   isAdmin: false,
   isSimpleMode: false,
@@ -100,7 +102,7 @@ function runGuard(meta: Record<string, unknown>, path: string) {
     {
       path,
       fullPath: path,
-      name: 'FeatureRoute',
+      name: path === '/harness' ? 'Harness' : 'FeatureRoute',
       params: {},
       meta: { requiresAuth: true, ...meta },
     },
@@ -118,10 +120,36 @@ describe('feature route guard', () => {
   beforeEach(() => {
     authStore.isAuthenticated = true
     authStore.isAdmin = false
+    authStore.harnessOwnerId = null
+    authStore.awaitHarnessOwner.mockReset()
     authStore.isSimpleMode = false
     appStore.publicSettingsLoaded = false
     appStore.cachedPublicSettings = null
     appStore.fetchPublicSettings.mockReset()
+  })
+
+  it('denies a Harness deep link to ordinary and admin accounts before setting the title', async () => {
+    document.title = 'Existing page'
+    for (const admin of [false, true]) {
+      authStore.isAdmin = admin
+      const { navigation, next } = runGuard({}, '/harness')
+      await navigation
+      expect(next).toHaveBeenCalledWith(admin ? '/admin/dashboard' : '/dashboard')
+      expect(document.title).toBe('Existing page')
+    }
+    expect(subscriptionAccess).not.toHaveBeenCalled()
+  })
+
+  it('waits for the existing live owner signal before admitting a Harness deep link', async () => {
+    const pending = createDeferred<void>()
+    authStore.awaitHarnessOwner.mockReturnValueOnce(pending.promise)
+    const { navigation, next } = runGuard({}, '/harness')
+    expect(next).not.toHaveBeenCalled()
+    authStore.harnessOwnerId = 1
+    pending.resolve()
+    await navigation
+    expect(next).toHaveBeenCalledWith()
+    expect(appStore.fetchPublicSettings).not.toHaveBeenCalled()
   })
 
   it('waits for the first public-settings request before deciding payment access', async () => {
@@ -220,6 +248,8 @@ describe('subscription account access', () => {
   beforeEach(() => {
     authStore.isAuthenticated = true
     authStore.isAdmin = false
+    authStore.harnessOwnerId = null
+    authStore.awaitHarnessOwner.mockReset()
     authStore.isSimpleMode = false
     appStore.publicSettingsLoaded = true
     appStore.cachedPublicSettings = { subscription_enabled: true }

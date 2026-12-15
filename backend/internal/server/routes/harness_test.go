@@ -58,9 +58,13 @@ func TestHarnessOwnerRoutesRequirePrivateAdmissionBeforeExpiryAndStepUp(t *testi
 	})
 	router := gin.New()
 	RegisterManagedHarnessRoutes(router.Group("/api/v1"), broker, jwt, middleware.AuditLogMiddleware(next), middleware.StepUpAuthMiddleware(step), nil, nil, middleware.APIKeyAuthMiddleware(next), nil)
-	get := func(path string) *httptest.ResponseRecorder {
+	get := func(path string, bindings ...string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, harness.BasePath+path, nil))
+		req := httptest.NewRequest(http.MethodGet, harness.BasePath+path, nil)
+		for _, binding := range bindings {
+			req.Header.Add("X-Harness-Owner", binding)
+		}
+		router.ServeHTTP(rec, req)
 		return rec
 	}
 	post := func(owner string) int {
@@ -79,12 +83,19 @@ func TestHarnessOwnerRoutesRequirePrivateAdmissionBeforeExpiryAndStepUp(t *testi
 	require.Equal(t, 403, get("/owner/requests").Code, "public group is insufficient")
 	require.Equal(t, 403, post("7"))
 	keys.exclusive = true
+	before := keys.checks
+	require.Equal(t, 403, get("/owner/state", "8").Code)
+	require.Equal(t, 403, get("/owner/requests", "").Code)
+	require.Equal(t, 403, get("/owner/requests", "7", "8").Code)
+	require.Equal(t, before, keys.checks)
 	require.Equal(t, 403, post("8"))
 	require.Zero(t, stepUps)
 	mock.ExpectExec("UPDATE harness_requests").WithArgs(uid).WillReturnError(errors.New("fixture database unavailable"))
 	rec := get("/owner/state")
 	require.Equal(t, 503, rec.Code)
 	require.NotContains(t, rec.Body.String(), "fixture database unavailable")
+	mock.ExpectExec("UPDATE harness_requests").WithArgs(uid).WillReturnError(errors.New("fixture database unavailable"))
+	require.Equal(t, 503, get("/owner/requests", "7").Code)
 	require.Equal(t, 400, post("7"))
 	require.Equal(t, 1, stepUps)
 	require.NoError(t, mock.ExpectationsWereMet())

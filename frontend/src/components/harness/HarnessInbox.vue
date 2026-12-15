@@ -48,7 +48,7 @@ const notifications = new Set<string>()
 const busy = ref(false)
 const error = ref('')
 const current = computed(() => store.requests.find(r => r.id === selected.value))
-watch(() => auth.user?.id, id => {
+watch(() => auth.harnessOwnerId, id => {
   generation++
   selected.value = undefined
   error.value = ''
@@ -57,11 +57,11 @@ watch(() => auth.user?.id, id => {
   previous.clear()
   notifications.clear()
   void store.start(id ?? null)
-}, { immediate: true })
+}, { immediate: true, flush: 'sync' })
 watch(() => store.openId, id => {
   if (!id) return
   store.openId = undefined
-  if (busy.value || store.owner !== auth.user?.id || !store.requests.some(r => r.id === id && r.state === 'pending')) return
+  if (busy.value || store.owner !== auth.harnessOwnerId || !store.requests.some(r => r.id === id && r.state === 'pending')) return
   dismissed.delete(id)
   selected.value = id
   error.value = ''
@@ -82,7 +82,7 @@ function dismiss() {
   error.value = ''
 }
 async function decide(decision: 'approve' | 'deny') {
-  const r = current.value, owner = auth.user?.id
+  const r = current.value, owner = auth.harnessOwnerId
   const version = generation
   if (!r || !owner || busy.value || store.failed || r.state !== 'pending') return
   busy.value = true
@@ -90,10 +90,10 @@ async function decide(decision: 'approve' | 'deny') {
   try {
     const updated = await stepUp.run(async () => {
       // Step-up may pause and retry this callback. Recheck on every attempt.
-      if (version !== generation || owner !== auth.user?.id) return
+      if (version !== generation || owner !== auth.harnessOwnerId) return
       await store.refresh(true)
       const live = current.value
-      if (version !== generation || owner !== auth.user?.id || owner !== store.owner) return
+      if (version !== generation || owner !== auth.harnessOwnerId || owner !== store.owner) return
       if (store.failed || !live || live.id !== r.id || live.state !== 'pending' ||
           live.version !== r.version || live.device_id !== r.device_id || live.employee_id !== r.employee_id ||
           live.kind !== r.kind || live.matching_code !== r.matching_code || live.expires_at !== r.expires_at ||
@@ -105,9 +105,9 @@ async function decide(decision: 'approve' | 'deny') {
       }
       return decideHarnessRequest(owner, live, decision)
     })
-    if (updated && version === generation && owner === auth.user?.id) store.update(updated)
+    if (updated && version === generation && owner === auth.harnessOwnerId) store.update(updated)
   } catch (e) {
-    if (version !== generation) return
+    if (version !== generation || store.checkDenial(e)) return
     if (!isStepUpCancelled(e)) error.value = t('harness.actionFailed')
     await store.refresh(true)
   } finally {

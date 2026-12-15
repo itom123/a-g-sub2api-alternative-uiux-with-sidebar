@@ -1,8 +1,21 @@
 import { expect, it, vi } from 'vitest'
-import { reviewedLimits, saveHarnessLimits, type HarnessEmployee } from '@/api/harness'
+import { getHarnessInbox, getHarnessState, reviewedLimits, saveHarnessLimits, type HarnessEmployee } from '@/api/harness'
 
-const post = vi.hoisted(() => vi.fn())
-vi.mock('@/api/client', () => ({ apiClient: { post } }))
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+vi.mock('@/api/client', () => ({ apiClient: { get, post } }))
+
+it('binds owner reads to the account that initiated each request', async () => {
+  get.mockResolvedValue({ data: {} })
+  const { signal } = new AbortController()
+  await getHarnessState(22, signal)
+  await getHarnessInbox(23, signal)
+  expect(get).toHaveBeenCalledWith('/harness/managed/v1/owner/state', {
+    signal, headers: { 'X-Harness-Owner': '22' }
+  })
+  expect(get).toHaveBeenCalledWith('/harness/managed/v1/owner/requests', {
+    signal, headers: { 'X-Harness-Owner': '23' }
+  })
+})
 
 it('binds all shared limits to the displayed employee revision and owner', async () => {
   post.mockResolvedValue({ data: { ok: true } })

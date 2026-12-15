@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
-import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, watch } from 'vue'
 import Toast from '@/components/common/Toast.vue'
-import HarnessInbox from '@/components/harness/HarnessInbox.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
 import { resolveRouteDocumentTitle } from '@/router/title'
@@ -13,6 +12,7 @@ import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 
+const HarnessInbox = defineAsyncComponent(() => import('@/components/harness/HarnessInbox.vue'))
 const router = useRouter()
 const route = useRoute()
 const appStore = useAppStore()
@@ -21,6 +21,12 @@ const subscriptionStore = useSubscriptionStore()
 const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
 const adminSettingsStore = useAdminSettingsStore()
+
+watch(() => [route.name, authStore.harnessOwnerId] as const, ([name, owner]) => {
+  if (name === 'Harness' && !owner) {
+    void router.replace(authStore.isAuthenticated ? (authStore.isAdmin ? '/admin/dashboard' : '/dashboard') : '/login')
+  }
+}, { immediate: true })
 
 function updateDocumentTitle() {
   const customMenuItems = [
@@ -144,10 +150,12 @@ router.afterEach(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('admin-compliance-required', onAdminComplianceRequired)
+  window.removeEventListener('storage', authStore.onAuthStorage)
 })
 
 onMounted(async () => {
   window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
+  window.addEventListener('storage', authStore.onAuthStorage)
 
   // Check if setup is needed
   try {
@@ -173,6 +181,6 @@ onMounted(async () => {
   <RouterView />
   <Toast />
   <AnnouncementPopup />
-  <HarnessInbox />
+  <HarnessInbox v-if="authStore.harnessOwnerId" />
   <AdminComplianceDialog />
 </template>

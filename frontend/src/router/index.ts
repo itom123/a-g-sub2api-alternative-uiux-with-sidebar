@@ -919,6 +919,20 @@ router.beforeEach(async (to, _from, next) => {
     authInitialized = true
   }
 
+  // checkAuth already started the private profile refresh. Never use cached
+  // profile data, public capabilities or an admin role to admit a deep link.
+  if (to.name === 'Harness') {
+    if (!authStore.isAuthenticated) {
+      next({ path: '/login', query: { redirect: to.fullPath } })
+      return
+    }
+    await authStore.awaitHarnessOwner()
+    if (!authStore.harnessOwnerId) {
+      next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+      return
+    }
+  }
+
   // Set page title
   const appStore = useAppStore()
   const adminSettingsStore = useAdminSettingsStore()

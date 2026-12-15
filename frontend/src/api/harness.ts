@@ -17,11 +17,15 @@ export type HarnessInvitation = { request_id: string; invitation: string; expire
 export async function getHarnessCapabilities(signal?: AbortSignal) {
   return (await apiClient.get<HarnessCapabilities>(harnessBase + '/capabilities', { signal })).data
 }
-export async function getHarnessState(signal?: AbortSignal) {
-  return (await apiClient.get<HarnessState>(harnessBase + '/owner/state', { signal })).data
+export async function getHarnessState(owner: number, signal?: AbortSignal) {
+  return (await apiClient.get<HarnessState>(harnessBase + '/owner/state', {
+    signal, headers: { 'X-Harness-Owner': String(owner) }
+  })).data
 }
-export async function getHarnessInbox(signal?: AbortSignal) {
-  return (await apiClient.get<{ requests: HarnessRequest[]; server_time: string }>(harnessBase + '/owner/requests', { signal })).data
+export async function getHarnessInbox(owner: number, signal?: AbortSignal) {
+  return (await apiClient.get<{ requests: HarnessRequest[]; server_time: string }>(harnessBase + '/owner/requests', {
+    signal, headers: { 'X-Harness-Owner': String(owner) }
+  })).data
 }
 async function change<T>(owner: number, path: string, body: unknown) {
   return (await apiClient.post<T>(harnessBase + '/owner/' + path, body, { headers: { 'X-Harness-Owner': String(owner) } })).data
