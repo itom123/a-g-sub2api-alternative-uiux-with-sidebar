@@ -315,8 +315,12 @@ func readGrant(ctx context.Context, db redis.Cmdable, id string) (grant, string,
 		if value == nil {
 			continue
 		}
+		// Do not report successful idempotent logout if two records exist.
+		if key != "" {
+			return grant{}, "", errors.New("conflicting desktop grant records")
+		}
 		raw, ok := value.(string)
-		if !ok || key != "" || json.Unmarshal([]byte(raw), &g) != nil {
+		if !ok || json.Unmarshal([]byte(raw), &g) != nil {
 			return grant{}, "", errInvalid
 		}
 		key = slots[i]

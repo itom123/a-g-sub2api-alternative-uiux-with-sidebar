@@ -299,7 +299,11 @@ func TestSignedLegacyRotationAndRevocationStayIsolated(t *testing.T) {
 	// Two records must never allow fallback to a less restrictive one.
 	require.NoError(t, b.db.Set(ctx, keyName(id), payload, time.Hour).Err())
 	_, err = b.resolve(ctx, linked.AccessToken)
-	require.ErrorIs(t, err, errInvalid)
+	require.Error(t, err)
+	_, err = b.change(ctx, linked.RefreshToken, true)
+	require.Error(t, err)
+	require.NotErrorIs(t, err, errInvalid)
+	require.Len(t, keys.keys, 1)
 	// Simulate a signed record written into the old slot before isolation.
 	require.NoError(t, b.db.Del(ctx, signed).Err())
 	_, err = b.change(ctx, linked.RefreshToken, false)

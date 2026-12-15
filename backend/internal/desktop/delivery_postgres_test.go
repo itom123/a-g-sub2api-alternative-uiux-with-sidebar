@@ -113,6 +113,22 @@ func (g *deliveryGroups) GetByIDLite(ctx context.Context, id int64) (*service.Gr
 	return g.GetByID(ctx, id)
 }
 
+type issuanceInvalidations struct {
+	service.APIKeyCache
+	deletes   atomic.Int32
+	publishes atomic.Int32
+}
+
+func (c *issuanceInvalidations) DeleteAuthCache(context.Context, string) error {
+	c.deletes.Add(1)
+	return nil
+}
+
+func (c *issuanceInvalidations) PublishAuthCacheInvalidation(context.Context, string) error {
+	c.publishes.Add(1)
+	return nil
+}
+
 type deliveryCountingKeys struct {
 	*service.APIKeyService
 	creates atomic.Int32
@@ -141,7 +157,7 @@ type deliveryLab struct {
 
 func newDeliveryLab(t *testing.T, client *dbent.Client, db *sql.DB) *deliveryLab {
 	t.Helper()
-	_, err := db.Exec("TRUNCATE desktop_delivery_receipts,api_keys RESTART IDENTITY CASCADE")
+	_, err := db.Exec("TRUNCATE desktop_delivery_receipts,desktop_user_policies,api_keys RESTART IDENTITY CASCADE")
 	require.NoError(t, err)
 	cache := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: cache.Addr(), MaxRetries: -1})
@@ -378,23 +394,34 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		ctx := t.Context()
 		group := int64(31)
 		input := service.CreateAPIKeyRequest{Name: "AG Desktop · 00000001", GroupID: &group}
+		cache := &issuanceInvalidations{}
+		issuer := service.NewAPIKeyService(l.repo, deliveryUsers{}, l.groups, nil, nil, cache, l.cfg)
 		_, err := db.Exec("ALTER TABLE desktop_issued_keys ADD CONSTRAINT fixture_fail CHECK (false) NOT VALID")
 		require.NoError(t, err)
-		_, err = l.keys.CreateDesktopKey(ctx, 45, input)
+		_, err = issuer.CreateDesktopKey(ctx, 45, input)
 		require.Error(t, err)
 		require.Zero(t, l.count(t))
 		_, err = db.Exec("ALTER TABLE desktop_issued_keys DROP CONSTRAINT fixture_fail")
 		require.NoError(t, err)
 		tx, err := client.Tx(ctx)
 		require.NoError(t, err)
-		_, err = l.keys.CreateDesktopKey(dbent.NewTxContext(ctx, tx), 45, input)
+		_, err = issuer.CreateDesktopKey(dbent.NewTxContext(ctx, tx), 45, input)
 		require.NoError(t, err)
 		require.Zero(t, l.count(t), "an outer receipt transaction owns commit")
 		require.NoError(t, tx.Rollback())
+		require.Zero(t, cache.deletes.Load())
+		require.Zero(t, cache.publishes.Load())
 		manual, err := l.keys.Create(ctx, 45, input)
 		require.NoError(t, err)
-		auto, err := l.keys.CreateDesktopKey(ctx, 45, input)
+		tx, err = client.Tx(ctx)
 		require.NoError(t, err)
+		auto, err := issuer.CreateDesktopKey(dbent.NewTxContext(ctx, tx), 45, input)
+		require.NoError(t, err)
+		require.Zero(t, cache.deletes.Load())
+		require.Zero(t, cache.publishes.Load())
+		require.NoError(t, tx.Commit())
+		require.Equal(t, int32(1), cache.deletes.Load())
+		require.Equal(t, int32(1), cache.publishes.Load())
 		_, err = db.Exec("UPDATE api_keys SET name='renamed' WHERE id=$1", auto.ID)
 		require.NoError(t, err)
 		d := NewDevices(db)
@@ -414,6 +441,9 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		_, err = db.Exec("UPDATE api_keys SET created_at=NOW() WHERE id=$1", manual.ID)
 		require.NoError(t, err)
 		require.NoError(t, d.update(ctx, 45, edit))
+		limit := 8.0
+		_, err = l.keys.UpdateOwnerKey(ctx, manual.ID, 45, service.UpdateAPIKeyRequest{Quota: &limit}, nil, false)
+		require.ErrorIs(t, err, service.ErrAPIKeyLimitsChanged)
 	})
 	t.Run("shared_limits_follow_the_reviewed_assignment", func(t *testing.T) {
 		t.Setenv("HARNESS_MANAGED_GROUP_ID", "31")
@@ -432,7 +462,10 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		id, err := owner.EditEmployee(ctx, 45, "", edit)
 		require.NoError(t, err)
 		amount, zero := 12.5, 0.0
-		limits := harness.LimitsEdit{KeyID: first, Version: 1, Quota: &amount, FiveHours: &zero, Day: &zero, Week: &zero}
+		snapshot := func(quota, daily float64) *service.APIKeyLimitSnapshot {
+			return &service.APIKeyLimitSnapshot{Quota: &quota, RateLimit5h: &zero, RateLimit1d: &daily, RateLimit7d: &zero}
+		}
+		limits := harness.LimitsEdit{KeyID: first, Version: 1, Quota: &amount, FiveHours: &zero, Day: &zero, Week: &zero, ExpectedLimits: snapshot(20, 0)}
 		require.ErrorIs(t, owner.EditLimits(ctx, 46, id, limits), harness.Denied)
 		// A second browser reassigns the employee while the first form is open.
 		edit.KeyID, edit.Version = second, 1
@@ -442,6 +475,16 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		limits.Version++
 		require.ErrorIs(t, owner.EditLimits(ctx, 45, id, limits), harness.Conflict)
 		limits.KeyID = second
+		original, daily := 20.0, 3.125
+		editKey := service.UpdateAPIKeyRequest{Quota: &original, RateLimit5h: &zero, RateLimit1d: &daily, RateLimit7d: &zero}
+		_, err = l.keys.UpdateOwnerKey(ctx, first, 45, service.UpdateAPIKeyRequest{Quota: &original}, nil, false)
+		require.NoError(t, err, "an ordinary key can still be edited by an older client")
+		_, err = l.keys.UpdateOwnerKey(ctx, second, 45, editKey, nil, false)
+		require.ErrorIs(t, err, service.ErrAPIKeyLimitsChanged)
+		_, err = l.keys.UpdateOwnerKey(ctx, second, 45, editKey, limits.ExpectedLimits, false)
+		require.NoError(t, err)
+		require.ErrorIs(t, owner.EditLimits(ctx, 45, id, limits), harness.Conflict, "Keys changed the daily cap without advancing the employee version")
+		limits.ExpectedLimits = snapshot(20, daily)
 		require.NoError(t, l.keys.UpdateQuotaUsed(ctx, second, 1.25))
 		require.NoError(t, l.keys.UpdateQuotaUsed(ctx, second, 2.25))
 		results := make(chan error, 2)
@@ -456,6 +499,9 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, amount, updated.Quota)
 		require.Equal(t, 3.5, updated.QuotaUsed)
+		_, err = l.keys.UpdateOwnerKey(ctx, second, 45, editKey, limits.ExpectedLimits, false)
+		require.ErrorIs(t, err, service.ErrAPIKeyLimitsChanged, "Harness changed the same key")
+		limits.ExpectedLimits = snapshot(amount, 0)
 		limits.Version++
 		limits.Quota = &zero
 		require.ErrorIs(t, owner.EditLimits(ctx, 45, id, limits), harness.Invalid)
@@ -466,6 +512,7 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
  CHECK (action<>'employee.limits') NOT VALID`)
 		require.NoError(t, err)
 		limits.Version++
+		limits.ExpectedLimits = snapshot(0, 0)
 		limits.Unlimited, limits.Quota = false, &amount
 		require.Error(t, owner.EditLimits(ctx, 45, id, limits))
 		updated, err = l.keys.GetByID(ctx, second)

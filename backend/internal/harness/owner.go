@@ -337,6 +337,8 @@ func (b *Broker) ChangeEmployeeStatus(ctx context.Context, owner int64, id strin
 }
 
 type LimitsEdit struct {
+	ExpectedLimits *service.APIKeyLimitSnapshot `json:"expected_limits"`
+
 	KeyID     int64    `json:"key_id"`
 	Unlimited bool     `json:"unlimited"`
 	Version   int64    `json:"version"`
@@ -347,7 +349,7 @@ type LimitsEdit struct {
 }
 
 func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in LimitsEdit) error {
-	if in.Version <= 0 || owner <= 0 || in.KeyID <= 0 {
+	if in.Version <= 0 || owner <= 0 || in.KeyID <= 0 || !in.ExpectedLimits.Valid() {
 		return Invalid
 	}
 	// Missing fields must not silently remove a spending limit.
@@ -371,16 +373,20 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 	client := tx.Client()
 	// Serialize concurrent owner edits and key reassignment. Never reset the
 	// running usage counters, which are shared by all approved installations.
-	rows, err := client.QueryContext(ctx, `SELECT e.version,e.api_key_id,e.key_fingerprint
+	expected := in.ExpectedLimits
+	rows, err := client.QueryContext(ctx, `SELECT e.version,e.api_key_id,e.key_fingerprint,
+ k.quota=$4::numeric AND k.rate_limit_5h=$5::numeric AND k.rate_limit_1d=$6::numeric AND k.rate_limit_7d=$7::numeric
  FROM harness_employees e JOIN api_keys k ON k.id=e.api_key_id
  WHERE e.id=$1 AND e.owner_id=$2 AND e.status<>'deleted' AND e.group_id=$3
  AND k.user_id=e.owner_id AND k.group_id=e.group_id AND k.deleted_at IS NULL
- AND`+desktopkeys.Unissued+` FOR UPDATE OF e,k`, id, owner, b.groupID)
+ AND`+desktopkeys.Unissued+` FOR UPDATE OF e,k`, id, owner, b.groupID,
+		expected.Quota, expected.RateLimit5h, expected.RateLimit1d, expected.RateLimit7d)
 	if err != nil {
 		return err
 	}
 	var version, keyID int64
 	var fingerprint string
+	var unchanged bool
 	if !rows.Next() {
 		_ = rows.Close()
 		if err = rows.Err(); err != nil {
@@ -388,14 +394,14 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 		}
 		return Denied
 	}
-	if err = rows.Scan(&version, &keyID, &fingerprint); err != nil {
+	if err = rows.Scan(&version, &keyID, &fingerprint, &unchanged); err != nil {
 		_ = rows.Close()
 		return err
 	}
 	if err = rows.Close(); err != nil {
 		return err
 	}
-	if version != in.Version || keyID != in.KeyID {
+	if !unchanged || version != in.Version || keyID != in.KeyID {
 		return Conflict
 	}
 	key, err := b.keys.Update(ctx, keyID, owner, service.UpdateAPIKeyRequest{

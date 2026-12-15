@@ -1131,7 +1131,9 @@ func (s *APIKeyService) update(ctx context.Context, id int64, userID int64, req 
 
 	// Invalidate Redis rate limit cache so reset takes effect immediately
 	if resetRateLimit && s.rateLimitCacheInvalid != nil {
-		_ = s.rateLimitCacheInvalid.InvalidateAPIKeyRateLimit(ctx, apiKey.ID)
+		AfterAccountCommit(ctx, func(ctx context.Context) {
+			_ = s.rateLimitCacheInvalid.InvalidateAPIKeyRateLimit(ctx, apiKey.ID)
+		})
 	}
 
 	return apiKey, nil
