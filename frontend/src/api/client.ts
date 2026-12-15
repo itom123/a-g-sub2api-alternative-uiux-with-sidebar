@@ -167,9 +167,11 @@ apiClient.interceptors.response.use(
         })
       }
 
-      // 401: Try to refresh the token if we have a refresh token
-      // This handles TOKEN_EXPIRED, INVALID_TOKEN, TOKEN_REVOKED, etc.
-      if (status === 401 && !originalRequest._retry) {
+      // A rejected sign-in belongs to that attempt. Only its caller knows
+      // whether it still owns the session when the response arrives.
+      const signingIn = url === '/auth/login' || url === '/auth/login/2fa' || url === '/auth/register' ||
+        url === '/auth/passkey/login/begin' || url === '/auth/passkey/login/finish'
+      if (status === 401 && !signingIn && !originalRequest._retry) {
         const refreshToken = localStorage.getItem('refresh_token')
         const isAuthEndpoint =
           url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh')

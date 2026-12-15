@@ -13,6 +13,19 @@ import (
 // group. Pinned upstream discovery is handled before this branch. A listing
 // does not guarantee upstream availability for a later request.
 func (s *GatewayService) DesktopModels(ctx context.Context, group *Group) ([]string, error) {
+	source, err := s.desktopSource(ctx, group)
+	if err != nil {
+		return nil, err
+	}
+	return desktopChatModels(group, source.accounts, source.claims, source.routes), nil
+}
+
+type desktopModelSource struct {
+	accounts, claims []Account
+	routes           []CompositeModelRoute
+}
+
+func (s *GatewayService) desktopSource(ctx context.Context, group *Group) (*desktopModelSource, error) {
 	if group == nil || group.ID <= 0 || !group.IsActive() {
 		return nil, ErrGroupNotAllowed
 	}
@@ -21,7 +34,7 @@ func (s *GatewayService) DesktopModels(ctx context.Context, group *Group) ([]str
 		return nil, err
 	}
 	var routes []CompositeModelRoute
-	var claims []Account
+	claims := accounts
 	if group.Platform == PlatformComposite {
 		// Match resolveCompositeModelOwnership: a temporarily limited provider
 		// still claims its aliases. Load the configuration once for the catalog.
@@ -36,7 +49,7 @@ func (s *GatewayService) DesktopModels(ctx context.Context, group *Group) ([]str
 			}
 		}
 	}
-	return desktopChatModels(group, accounts, claims, routes), nil
+	return &desktopModelSource{accounts: accounts, claims: claims, routes: routes}, nil
 }
 
 // An empty mapping for a native subscription means the gateway accepts the
@@ -109,6 +122,10 @@ func desktopNativeModels(a *Account) []string {
 }
 
 func desktopChatModels(group *Group, accounts, claims []Account, routes []CompositeModelRoute) []string {
+	return desktopChatTargets(group, accounts, claims, routes, nil)
+}
+
+func desktopChatTargets(group *Group, accounts, claims []Account, routes []CompositeModelRoute, selected map[string]desktopTarget) []string {
 	composite := group.Platform == PlatformComposite
 	targets := make(map[string][]*Account)
 	owners := make(map[string]string)
@@ -163,6 +180,13 @@ func desktopChatModels(group *Group, accounts, claims []Account, routes []Compos
 	}
 	canServe := func(platform, model string) bool {
 		for _, a := range targets[platform] {
+			mapped := model
+			if target, ok := resolveRequestedModelInMapping(stringMappingFromRaw(a.Credentials["model_mapping"]), model); ok {
+				mapped = target
+			}
+			if isOpenAIImageGenerationModel(mapped) || isGeminiCompatibleImageModel(mapped) {
+				continue
+			}
 			if a.IsModelSupported(model) {
 				return true
 			}
@@ -192,6 +216,9 @@ func desktopChatModels(group *Group, accounts, claims []Account, routes []Compos
 			}
 		}
 		if canServe(platform, model) {
+			if selected != nil {
+				selected[name] = desktopTarget{platform: platform, model: model}
+			}
 			result = append(result, name)
 		}
 	}

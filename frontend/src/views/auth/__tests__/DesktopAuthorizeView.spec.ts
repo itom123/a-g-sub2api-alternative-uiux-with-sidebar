@@ -2,6 +2,21 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { desktopCallback, desktopRequest } from '@/api/desktop'
 import DesktopAuthorizeView from '../DesktopAuthorizeView.vue'
+import en from '@/i18n/locales/en/desktop'
+import zh from '@/i18n/locales/zh/desktop'
+
+it('explains shared assignments and device-specific removal in each consent flow', () => {
+  for (const text of [en.terms, en.walletTerms]) {
+    expect(text).toMatch(/shared/i)
+    expect(text).toMatch(/sign out/i)
+    expect(text).toContain('30 days')
+  }
+  for (const text of [zh.terms, zh.walletTerms]) {
+    expect(text).toContain('共用')
+    expect(text).toContain('退出登录')
+    expect(text).toContain('30 天')
+  }
+})
 
 const { post, getAvailable, query, account } = vi.hoisted(() => ({
   post: vi.fn(), getAvailable: vi.fn(), query: {} as Record<string, unknown>,
@@ -23,6 +38,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   post.mockResolvedValue({ data: { status: 'available' } })
   delete query.wallets
+  delete query.images
   Object.assign(query, valid)
   account.user = { id: 45, email: 'person@example.test' }
 })
@@ -167,6 +183,49 @@ describe('desktop consent', () => {
     await flushPromises()
     expect(post).toHaveBeenCalledWith('/desktop/authorize', expect.objectContaining({ expected_user_id: 45, group_id: 19, wallet_ids: [21] }))
     wrapper.unmount()
+  })
+
+  it('only offers eligible image groups and forgets permission when a group is removed', async () => {
+    query.wallets = '1'
+    query.images = '1'
+    getAvailable.mockResolvedValue([
+      { id: 19, name: 'Studio', status: 'active', platform: 'composite', allow_image_generation: true },
+      { id: 20, name: 'Text', status: 'active', platform: 'anthropic', allow_image_generation: true },
+      { id: 21, name: 'Art', status: 'active', platform: 'openai', allow_image_generation: true },
+      { id: 22, name: 'Chat', status: 'active', platform: 'openai', allow_image_generation: false }
+    ])
+    post.mockResolvedValueOnce({ data: { status: 'available' } }).mockRejectedValueOnce({ status: 503 })
+    const wrapper = render()
+    await flushPromises()
+    const choices = () => wrapper.findAll('[data-testid=desktop-images] input')
+    expect(choices()).toHaveLength(2)
+    expect(choices().every(el => !(el.element as HTMLInputElement).checked)).toBe(true)
+    await choices()[0].setValue(true)
+    await choices()[1].setValue(true)
+    const art = wrapper.findAll('[data-testid=desktop-wallets] input')[1]
+    await art.setValue(false)
+    expect(choices()).toHaveLength(1)
+    await art.setValue(true)
+    expect((choices()[1].element as HTMLInputElement).checked).toBe(false)
+    await wrapper.get('[data-testid=allow-device]').trigger('click')
+    await flushPromises()
+    expect(post).toHaveBeenCalledWith('/desktop/authorize', expect.objectContaining({ image_group_ids: [19], wallet_ids: [20, 21, 22] }))
+    wrapper.unmount()
+  })
+
+  it('keeps older clients chat-only and refuses a scope outside the approved groups', async () => {
+    getAvailable.mockResolvedValue([{ id: 19, name: 'Art', platform: 'openai', status: 'active', allow_image_generation: true }])
+    const wrapper = render()
+    await flushPromises()
+    expect(wrapper.find('[data-testid=desktop-images]').exists()).toBe(false)
+    wrapper.unmount()
+    expect(desktopRequest({ ...valid, images: ['1', '1'] })).toBeNull()
+    const req = desktopRequest({ ...valid, images: '1' })!
+    for (const imageGroupIds of [[19, 19], [0], [21]]) {
+      await expect(desktopCallback(req, { userId: 45, groupId: 19, imageGroupIds })).rejects.toThrow()
+    }
+    await expect(desktopCallback(desktopRequest(valid)!, { userId: 45, groupId: 19, imageGroupIds: [19] })).rejects.toThrow()
+    expect(post).toHaveBeenCalledTimes(1)
   })
 
   it('supports authorising just one wallet and rejects invalid scopes before consent', async () => {

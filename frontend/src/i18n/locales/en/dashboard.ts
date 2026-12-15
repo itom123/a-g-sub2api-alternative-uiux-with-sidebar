@@ -114,7 +114,8 @@ export default {
       apply: 'Apply to {count} keys',
       success: 'Updated {count} keys',
       partialFailure: 'Updated {success} keys; {failed} failed',
-      failureHint: 'These keys could not be updated. Adjust the settings and retry. Only failed keys will be retried.'
+      individualReview: 'Open each key below individually to review its current spending limits. These keys will be skipped on retry.',
+      failureHint: 'Adjust the settings and retry. Only the keys listed below will be retried.'
     },
     deleteKey: 'Delete API Key',
     deleteConfirmMessage: "Are you sure you want to delete '{name}'? This action cannot be undone.",

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/gatewaypolicy"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
@@ -16,6 +17,14 @@ import (
 func fail(c *gin.Context, err error) {
 	status, reason := http.StatusServiceUnavailable, "DESKTOP_UNAVAILABLE"
 	switch {
+	case errors.Is(err, errApproval):
+		status, reason = 403, "DESKTOP_APPROVAL_REQUIRED"
+	case errors.Is(err, errPaused):
+		status, reason = 403, "DESKTOP_KEY_LOCKED"
+	case errors.Is(err, errChanged):
+		status, reason = 401, "DESKTOP_ASSIGNMENT_CHANGED"
+	case errors.Is(err, errConflict):
+		status, reason = 409, "DESKTOP_DEVICE_CONFLICT"
 	case errors.Is(err, errRequest):
 		status, reason = 400, "DESKTOP_INVALID_REQUEST"
 	case errors.Is(err, errInvalid):
@@ -73,10 +82,11 @@ func (b *Broker) Authorize(c *gin.Context) {
 	}
 	var req struct {
 		groupSelection
-		WalletIDs []int64 `json:"wallet_ids"`
-		Challenge string  `json:"code_challenge"`
-		Method    string  `json:"code_challenge_method"`
-		Redirect  string  `json:"redirect_uri"`
+		WalletIDs     []int64 `json:"wallet_ids"`
+		ImageGroupIDs []int64 `json:"image_group_ids"`
+		Challenge     string  `json:"code_challenge"`
+		Method        string  `json:"code_challenge_method"`
+		Redirect      string  `json:"redirect_uri"`
 	}
 	if !decode(c, &req) {
 		return
@@ -89,7 +99,7 @@ func (b *Broker) Authorize(c *gin.Context) {
 		return
 	}
 	middleware.SetAuditAction(c, "user.desktop.authorize")
-	code, err := b.authorize(c.Request.Context(), subject.UserID, req.GroupID, req.Challenge, req.Redirect, req.WalletIDs...)
+	code, err := b.authorizeWithImages(c.Request.Context(), subject.UserID, req.GroupID, req.Challenge, req.Redirect, req.WalletIDs, req.ImageGroupIDs)
 	if err != nil {
 		fail(c, err)
 		return
@@ -99,13 +109,14 @@ func (b *Broker) Authorize(c *gin.Context) {
 
 func (b *Broker) Token(c *gin.Context) {
 	var req struct {
-		Type     string `json:"grant_type"`
-		Code     string `json:"code"`
-		Verifier string `json:"code_verifier"`
-		Redirect string `json:"redirect_uri"`
-		Refresh  string `json:"refresh_token"`
-		Access   string `json:"access_token"`
-		GroupID  int64  `json:"group_id"`
+		Device   *deviceProof `json:"device"`
+		Type     string       `json:"grant_type"`
+		Code     string       `json:"code"`
+		Verifier string       `json:"code_verifier"`
+		Redirect string       `json:"redirect_uri"`
+		Refresh  string       `json:"refresh_token"`
+		Access   string       `json:"access_token"`
+		GroupID  int64        `json:"group_id"`
 	}
 	if !decode(c, &req) {
 		return
@@ -113,6 +124,8 @@ func (b *Broker) Token(c *gin.Context) {
 	var s *session
 	var err error
 	switch {
+	case req.Device != nil && req.Type != "authorization_code" && req.Type != "refresh_token":
+		err = errRequest
 	case req.Type == "wallet" && req.Code == "" && req.Verifier == "" && req.Redirect == "" && req.Refresh == "" && req.GroupID > 0 && req.Access != "":
 		var id int64
 		id, err = b.bindWallet(c.Request.Context(), req.Access, req.GroupID)
@@ -123,9 +136,9 @@ func (b *Broker) Token(c *gin.Context) {
 	case req.Access != "" || req.GroupID != 0:
 		err = errRequest
 	case req.Type == "authorization_code" && req.Refresh == "":
-		s, err = b.exchange(c.Request.Context(), req.Code, req.Verifier, req.Redirect)
+		s, err = b.exchangeDevice(c.Request.Context(), req.Code, req.Verifier, req.Redirect, req.Device)
 	case req.Type == "refresh_token" && req.Code == "" && req.Verifier == "" && req.Redirect == "":
-		s, err = b.change(c.Request.Context(), req.Refresh, false)
+		s, err = b.rotateDevice(c.Request.Context(), req.Refresh, false, req.Device)
 	default:
 		err = errRequest
 	}
@@ -150,6 +163,28 @@ func (b *Broker) Revoke(c *gin.Context) {
 	c.Status(204)
 }
 
+// A grant can read or pause its own keys but never change assignments.
+func (b *Broker) Device(c *gin.Context) {
+	token, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+	if !ok || len(c.Request.Header.Values("Authorization")) != 1 || c.Request.URL.RawQuery != "" {
+		fail(c, errInvalid)
+		return
+	}
+	var edit *deviceEdit
+	if c.Request.Method == http.MethodPut {
+		edit = &deviceEdit{}
+		if !decode(c, edit) {
+			return
+		}
+	}
+	view, err := b.device(c.Request.Context(), token, edit)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, view)
+}
+
 const deviceRequest = "ag.desktop.verified"
 
 // IsDeviceRequest relies exclusively on the marker set after bearer validation.
@@ -165,8 +200,17 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 			auth(c)
 			return
 		}
+		var catalog *service.DesktopCatalogScope
+		if c.FullPath() == "/v1/models" {
+			c.Header("Cache-Control", "private, no-store")
+			if c.Request.ContentLength != 0 || len(c.Request.TransferEncoding) != 0 {
+				fail(c, errRequest)
+				return
+			}
+			catalog = &service.DesktopCatalogScope{}
+		}
 		switch c.Request.Method + " " + c.FullPath() {
-		case "GET /v1/models", "GET /v1/usage", "POST /v1/chat/completions":
+		case "GET /v1/models", "GET /v1/usage", "POST /v1/chat/completions", "POST /v1/images/generations":
 		default:
 			fail(c, errAccess)
 			return
@@ -175,12 +219,24 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 			fail(c, errRequest)
 			return
 		}
-		key, err := b.resolve(c.Request.Context(), accessPrefix+token)
+		key, err := b.resolveGateway(c.Request.Context(), accessPrefix+token, c.Request.Method == http.MethodGet, catalog)
 		if err != nil {
 			fail(c, err)
 			return
 		}
+		if c.FullPath() == "/v1/images/generations" {
+			if err = b.imageRequest(c, accessPrefix+token); err != nil {
+				fail(c, err)
+				return
+			}
+		}
 		c.Set(deviceRequest, true)
+		allowImages := b.imageModelsAllowed(c.Request.Context(), accessPrefix+token)
+		c.Request = c.Request.WithContext(gatewaypolicy.WithImages(c.Request.Context(), allowImages))
+		if c.Request.Method == http.MethodGet && c.FullPath() == "/v1/models" {
+			c.Set("ag.desktop.image_models", allowImages)
+			c.Set(service.DesktopCatalogScopeKey, catalog)
+		}
 		c.Request.Header.Set("Authorization", "Bearer "+key)
 		defer c.Request.Header.Set("Authorization", header)
 		auth(c)

@@ -487,7 +487,7 @@ func (h *UsageHandler) SearchAPIKeys(c *gin.Context) {
 	for i, k := range keys {
 		result[i] = SimpleAPIKey{
 			ID:     k.ID,
-			Name:   k.Name,
+			Name:   k.DisplayName(),
 			UserID: k.UserID,
 		}
 	}

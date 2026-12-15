@@ -110,9 +110,13 @@ func codexProviderQualifiedModelID(modelID string) string {
 // OpenAIModelsResponse carries either an OpenAI model list or a Codex manifest
 // together with upstream and client caching metadata.
 type OpenAIModelsResponse struct {
-	Body         []byte
-	ETag         string
-	upstreamETag string
+	desktopUntil time.Time
+	// Only populated for standard lists with repeated IDs. Immutable typed
+	// projection for AG, separate from the ordinary first-entry-wins body.
+	desktopMerged []byte
+	Body          []byte
+	ETag          string
+	upstreamETag  string
 	// sourceETags lists the upstream catalog ETags of every manifest merged
 	// into this one; empty when the manifest comes from a single upstream.
 	sourceETags                  []string
@@ -1765,20 +1769,25 @@ type openAIModelsCache struct {
 }
 
 func (c *openAIModelsCache) get(key string, now time.Time) (*OpenAIModelsResponse, openAIModelsCacheState) {
+	manifest, state, _ := c.getWithExpiry(key, now)
+	return manifest, state
+}
+
+func (c *openAIModelsCache) getWithExpiry(key string, now time.Time) (*OpenAIModelsResponse, openAIModelsCacheState, time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	entry, ok := c.entries[key]
 	if !ok {
-		return nil, openAIModelsCacheMiss
+		return nil, openAIModelsCacheMiss, time.Time{}
 	}
 	if !now.Before(entry.staleUntil) {
 		delete(c.entries, key)
-		return nil, openAIModelsCacheMiss
+		return nil, openAIModelsCacheMiss, time.Time{}
 	}
 	if now.Before(entry.expiresAt) {
-		return entry.manifest, openAIModelsCacheFresh
+		return entry.manifest, openAIModelsCacheFresh, entry.expiresAt
 	}
-	return entry.manifest, openAIModelsCacheStale
+	return entry.manifest, openAIModelsCacheStale, entry.expiresAt
 }
 
 func (c *openAIModelsCache) set(key string, manifest *OpenAIModelsResponse, now time.Time) {
@@ -1999,12 +2008,16 @@ func (s *OpenAIGatewayService) fetchCachedOpenAIModels(ctx context.Context, requ
 		return nil, err
 	}
 	cacheKey := buildOpenAIModelsCacheKey(request)
-	manifest, state := s.openAIModelsCache.get(cacheKey, time.Now())
+	desktopEnd, _ := ctx.Value(desktopModelsReadKey{}).(*time.Time)
+	manifest, state, until := s.openAIModelsCache.getWithExpiry(cacheKey, time.Now())
 	if state == openAIModelsCacheFresh {
+		if desktopEnd != nil {
+			*desktopEnd = until
+		}
 		return openAIModelsResponseForClient(manifest, ifNoneMatch), nil
 	}
 	resultCh := s.refreshCachedOpenAIModels(cacheKey, request, fetch)
-	if state == openAIModelsCacheStale {
+	if state == openAIModelsCacheStale && desktopEnd == nil {
 		return openAIModelsResponseForClient(manifest, ifNoneMatch), nil
 	}
 	select {
@@ -2017,6 +2030,15 @@ func (s *OpenAIGatewayService) fetchCachedOpenAIModels(ctx context.Context, requ
 		manifest, ok := result.Val.(*OpenAIModelsResponse)
 		if !ok || manifest == nil {
 			return nil, infraerrors.New(http.StatusInternalServerError, "OPENAI_CODEX_MODELS_REQUEST_FAILED", "invalid shared Codex models manifest result")
+		}
+		if desktopEnd != nil {
+			// Wait for the existing shared refresh and bound the desktop
+			// response to the lifetime of that exact cache generation.
+			current, state, until := s.openAIModelsCache.getWithExpiry(cacheKey, time.Now())
+			if current != manifest || state != openAIModelsCacheFresh {
+				return nil, errDesktopCatalog
+			}
+			*desktopEnd = until
 		}
 		return openAIModelsResponseForClient(manifest, ifNoneMatch), nil
 	}

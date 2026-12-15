@@ -199,6 +199,12 @@ const routes: RouteRecordRaw[] = [
 
   // ==================== User Routes ====================
   {
+    path: '/harness',
+    name: 'Harness',
+    component: () => import('@/views/user/HarnessView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Harness', titleKey: 'harness.title' }
+  },
+  {
     path: '/',
     redirect: '/home'
   },
@@ -355,7 +361,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'AG Desktop',
+      title: 'AG_>',
       titleKey: 'desktop.title'
     }
   },
@@ -911,6 +917,20 @@ router.beforeEach(async (to, _from, next) => {
   if (!authInitialized) {
     authStore.checkAuth()
     authInitialized = true
+  }
+
+  // checkAuth already started the private profile refresh. Never use cached
+  // profile data, public capabilities or an admin role to admit a deep link.
+  if (to.name === 'Harness') {
+    if (!authStore.isAuthenticated) {
+      next({ path: '/login', query: { redirect: to.fullPath } })
+      return
+    }
+    await authStore.awaitHarnessOwner()
+    if (!authStore.harnessOwnerId) {
+      next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+      return
+    }
   }
 
   // Set page title

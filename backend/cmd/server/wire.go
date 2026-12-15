@@ -10,6 +10,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/desktop"
 	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
@@ -83,6 +84,7 @@ func providePluginHostInfo(buildInfo handler.BuildInfo) service.PluginHostInfo {
 
 func provideCleanup(
 	entClient *ent.Client,
+	deliveryStore *desktop.DeliveryStore,
 	rdb *redis.Client,
 	opsMetricsCollector *service.OpsMetricsCollector,
 	opsAggregation *service.OpsAggregationService,
@@ -148,6 +150,7 @@ func provideCleanup(
 	}()
 	early := func() {
 		steps := []cleanupStep{
+			{"DesktopDelivery", func() error { deliveryStore.Stop(); return nil }},
 			{"GlaudMediaMaintenance", func() error { stopWorker(); <-workerDone; return nil }},
 			{"OpenAIQuotaAutoResetService", func() error {
 				if openAIAutoReset != nil {

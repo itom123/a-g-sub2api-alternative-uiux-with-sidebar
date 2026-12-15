@@ -44,7 +44,7 @@ func (f *testKeys) GetByID(_ context.Context, id int64) (*service.APIKey, error)
 	}
 	return &f.key, nil
 }
-func (f *testKeys) Create(_ context.Context, id int64, req service.CreateAPIKeyRequest) (*service.APIKey, error) {
+func (f *testKeys) CreateDesktopKey(_ context.Context, id int64, req service.CreateAPIKeyRequest) (*service.APIKey, error) {
 	if id != 45 || req.GroupID == nil || *req.GroupID != 7 || req.CustomKey != nil || *req.ExpiresInDays != grantDays {
 		return nil, errAccess
 	}

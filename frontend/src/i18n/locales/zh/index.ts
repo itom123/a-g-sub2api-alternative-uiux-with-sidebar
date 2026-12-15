@@ -5,6 +5,7 @@ import arcade from './arcade'
 import adminAccessKeys from './adminAccessKeys'
 import mcp from './mcp'
 import desktop from './desktop'
+import harness from './harness'
 import landing from './landing'
 import common from './common'
 import dashboard from './dashboard'
@@ -27,6 +28,7 @@ export default {
   adminAccessKeys,
   mcp,
   desktop,
+  harness,
   ...landing,
   ...common,
   ...dashboard,

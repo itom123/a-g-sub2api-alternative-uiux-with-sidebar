@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/harnessidentity"
+
 	"github.com/gin-gonic/gin"
 )
 
@@ -44,13 +46,16 @@ func ExtractClientSessionID(c *gin.Context) string {
 	if c == nil || c.Request == nil {
 		return ""
 	}
+	if managed := harnessidentity.SessionID(c.Request.Context()); managed != "" {
+		return managed
+	}
 	for _, header := range clientSessionIDHeaders {
-		if sessionID := sanitizeSessionID(c.GetHeader(header)); sessionID != "" {
+		if sessionID := sanitizeSessionID(c.GetHeader(header)); sessionID != "" && !strings.HasPrefix(sessionID, "harness-v1/") {
 			return sessionID
 		}
 	}
 	if isGrokRequestContext(c) {
-		if sessionID := sanitizeSessionID(c.GetHeader(grokConversationIDHeader)); sessionID != "" {
+		if sessionID := sanitizeSessionID(c.GetHeader(grokConversationIDHeader)); sessionID != "" && !strings.HasPrefix(sessionID, "harness-v1/") {
 			return sessionID
 		}
 	}

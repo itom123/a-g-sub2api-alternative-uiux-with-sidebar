@@ -231,8 +231,9 @@ type CreateAPIKeyRequest struct {
 	IPBlacklist []string `json:"ip_blacklist"` // IP 黑名单
 
 	// Quota fields
-	Quota         float64 `json:"quota"`           // Quota limit in USD (0 = unlimited)
-	ExpiresInDays *int    `json:"expires_in_days"` // Days until expiry (nil = never expires)
+	Quota         float64    `json:"quota"`           // Quota limit in USD (0 = unlimited)
+	ExpiresInDays *int       `json:"expires_in_days"` // Days until expiry (nil = never expires)
+	ExactExpiry   *time.Time `json:"-"`               // Internal transactional issuance may only shorten the ordinary cutoff.
 
 	// Rate limit fields (0 = unlimited)
 	RateLimit5h float64 `json:"rate_limit_5h"`
@@ -626,6 +627,22 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 
 // create is also used by the private Claw Hub provisioning path.
 func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIKeyRequest, managed bool) (*APIKey, error) {
+	return s.createWith(ctx, userID, req, managed, nil)
+}
+
+// CreateDesktopKey is only for automatically issued grant-owned keys. No
+// request field or label can switch an ordinary key into this lifecycle.
+func (s *APIKeyService) CreateDesktopKey(ctx context.Context, userID int64, req CreateAPIKeyRequest) (*APIKey, error) {
+	issuer, ok := s.apiKeyRepo.(interface {
+		CreateDesktopKey(context.Context, *APIKey) error
+	})
+	if !ok {
+		return nil, errors.New("desktop key issuance unavailable")
+	}
+	return s.createWith(ctx, userID, req, false, issuer.CreateDesktopKey)
+}
+
+func (s *APIKeyService) createWith(ctx context.Context, userID int64, req CreateAPIKeyRequest, managed bool, persist func(context.Context, *APIKey) error) (*APIKey, error) {
 	if err := validateCreateAPIKeyRequest(req); err != nil {
 		return nil, err
 	}
@@ -731,8 +748,15 @@ func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIK
 		expiresAt := time.Now().AddDate(0, 0, *req.ExpiresInDays)
 		apiKey.ExpiresAt = &expiresAt
 	}
+	if req.ExactExpiry != nil && (apiKey.ExpiresAt == nil || req.ExactExpiry.Before(*apiKey.ExpiresAt)) {
+		apiKey.ExpiresAt = req.ExactExpiry
+	}
 
-	if err := s.apiKeyRepo.Create(ctx, apiKey); err != nil {
+	desktop := persist != nil
+	if !desktop {
+		persist = s.apiKeyRepo.Create
+	}
+	if err := persist(ctx, apiKey); err != nil {
 		// 并发创建可能在校验之后抢到同一个 Key（唯一约束冲突），
 		// 对外仍返回同一个通用错误，避免泄露存在性。
 		if isCustomKey && errors.Is(err, ErrAPIKeyExists) {
@@ -743,7 +767,11 @@ func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIK
 		return nil, fmt.Errorf("create api key: %w", err)
 	}
 
-	s.InvalidateAuthCacheByKey(ctx, apiKey.Key)
+	if desktop {
+		AfterAccountCommit(ctx, func(ctx context.Context) { s.InvalidateAuthCacheByKey(ctx, key) })
+	} else {
+		s.InvalidateAuthCacheByKey(ctx, key)
+	}
 	s.compileAPIKeyIPRules(apiKey)
 
 	return apiKey, nil
@@ -1095,12 +1123,17 @@ func (s *APIKeyService) update(ctx context.Context, id int64, userID int64, req 
 		return nil, fmt.Errorf("update api key: %w", err)
 	}
 
-	s.InvalidateAuthCacheByKey(ctx, apiKey.Key)
+	// The employee version, audit row and shared key limits commit together.
+	// Invalidate only once the updated limits are visible to other sessions.
+	key := apiKey.Key
+	AfterAccountCommit(ctx, func(ctx context.Context) { s.InvalidateAuthCacheByKey(ctx, key) })
 	s.compileAPIKeyIPRules(apiKey)
 
 	// Invalidate Redis rate limit cache so reset takes effect immediately
 	if resetRateLimit && s.rateLimitCacheInvalid != nil {
-		_ = s.rateLimitCacheInvalid.InvalidateAPIKeyRateLimit(ctx, apiKey.ID)
+		AfterAccountCommit(ctx, func(ctx context.Context) {
+			_ = s.rateLimitCacheInvalid.InvalidateAPIKeyRateLimit(ctx, apiKey.ID)
+		})
 	}
 
 	return apiKey, nil
@@ -1125,8 +1158,10 @@ func (s *APIKeyService) Delete(ctx context.Context, id int64, userID int64) erro
 
 	// 删除成功后再清理缓存,避免"缓存已清但删除失败"的竞态。
 	// 注意:不清零创建相关计数,否则"删除后反复新建"即可绕过创建限流。
-	s.InvalidateAuthCacheByKey(ctx, key)
-	s.lastUsedTouchL1.Delete(id)
+	AfterAccountCommit(ctx, func(ctx context.Context) {
+		s.InvalidateAuthCacheByKey(ctx, key)
+		s.lastUsedTouchL1.Delete(id)
+	})
 
 	return nil
 }

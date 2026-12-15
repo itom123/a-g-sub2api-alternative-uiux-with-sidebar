@@ -48,6 +48,9 @@ type CreateAPIKeyRequest struct {
 
 // UpdateAPIKeyRequest represents the update API key request payload
 type UpdateAPIKeyRequest struct {
+	ExpectedLimits *service.APIKeyLimitSnapshot `json:"expected_limits"`
+	Unlimited      bool                         `json:"unlimited"`
+
 	Name        string    `json:"name"`
 	GroupID     *int64    `json:"group_id"`
 	Status      string    `json:"status" binding:"omitempty,oneof=active inactive"`
@@ -284,7 +287,7 @@ func (h *APIKeyHandler) Update(c *gin.Context) {
 		}
 	}
 
-	key, err := h.apiKeyService.Update(c.Request.Context(), keyID, subject.UserID, svcReq)
+	key, err := h.apiKeyService.UpdateOwnerKey(c.Request.Context(), keyID, subject.UserID, svcReq, req.ExpectedLimits, req.Unlimited)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

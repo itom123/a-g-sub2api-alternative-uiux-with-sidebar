@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { prepare } from './fixtures'
+import { hasStoredHarnessOwner, mockHarnessOwner, prepare } from './fixtures'
 import { rowActionRoutes } from './row-action-fixtures'
 import { iconPaths } from '../src/components/icons/iconPaths'
 import { trackPageReads } from './page-readiness'
@@ -34,6 +34,7 @@ for (const theme of ['light', 'dark'] as const) {
       const settled = trackPageReads(page)
       await page.route('**/setup/status', route => route.fulfill({ json: { code: 0, data: { needs_setup: false, step: 'complete' } } }))
       await prepare(page, theme, true, path.startsWith('/admin') ? 'admin' : 'user', theme === 'light' ? 'zh' : 'en')
+      if (path === '/harness') await mockHarnessOwner(page)
       if (path === '/admin/settings') await settingsContracts(page)
       await rowActionRoutes(page)
       // Some sidebar pages poll continuously. Wait for the actual workspace,
@@ -42,6 +43,11 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('main.ag-workspace')).toBeVisible()
       await expect(page.locator('main.ag-workspace')).not.toBeEmpty()
       await settled()
+      if (path === '/harness') {
+        await expect(page.getByTestId('harness-pending')).toBeVisible()
+        await expect(page.getByTestId('harness-page').getByRole('alert')).toHaveCount(0)
+        expect(await hasStoredHarnessOwner(page)).toBe(false)
+      }
       await page.evaluate(() => document.fonts.ready)
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       expect(new URL(page.url()).pathname, 'The actual page must render, not a guard redirect').toBe(path)

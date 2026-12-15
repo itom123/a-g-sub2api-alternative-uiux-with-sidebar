@@ -21,6 +21,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
 	pkgerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/geminicli"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/harnessidentity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
@@ -1388,6 +1389,10 @@ func (h *GatewayHandler) DesktopModels(ctx context.Context, group *service.Group
 	return h.gatewayService.DesktopModels(ctx, group)
 }
 
+func (h *GatewayHandler) DesktopImageModels(ctx context.Context, group *service.Group) ([]string, error) {
+	return h.gatewayService.DesktopImageModels(ctx, group)
+}
+
 // Models lists visible models, or retrieves the exact list entry for a model path parameter.
 // GET /v1/models and /v1/models/:model (also exposed through root aliases)
 // Returns models based on account configurations (model_mapping whitelist)
@@ -1406,23 +1411,14 @@ func (h *GatewayHandler) Models(c *gin.Context) {
 		platform = forcedPlatform
 	}
 
+	identity, managed := harnessidentity.From(c.Request.Context())
+	if desktop.IsDeviceRequest(c) || managed {
+		h.desktopCatalog(c, apiKey, platform, identity, managed)
+		return
+	}
 	if platform == service.PlatformOpenAI && apiKey != nil && apiKey.Group != nil &&
 		apiKey.Group.Platform == service.PlatformOpenAI && apiKey.Group.CodexModelsManifestConfig.Enabled {
 		h.pinnedOpenAIModels(c, apiKey.Group)
-		return
-	}
-
-	if desktop.IsDeviceRequest(c) {
-		if apiKey == nil || apiKey.Group == nil || apiKey.Group.Platform != platform {
-			h.errorResponse(c, http.StatusForbidden, "permission_error", "DESKTOP_GROUP_DENIED")
-			return
-		}
-		models, err := h.DesktopModels(c.Request.Context(), apiKey.Group)
-		if err != nil {
-			h.errorResponse(c, http.StatusServiceUnavailable, "api_error", "Desktop model discovery unavailable")
-			return
-		}
-		writeAllowlistedModelsList(c, platform, models)
 		return
 	}
 

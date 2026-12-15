@@ -1,7 +1,7 @@
 import { gotoPortal, reloadPortal } from './page-readiness'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Request } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { prepare } from './fixtures'
+import { hasStoredHarnessOwner, mockHarnessOwner, prepare } from './fixtures'
 import { audit } from './audit'
 
 // Discover component routes so newly added portal pages automatically join the audit.
@@ -17,8 +17,36 @@ for (const theme of ['light', 'dark'] as const) {
       const errors: string[] = []
       page.on('pageerror', error => errors.push(error.message))
       await prepare(page, theme, route.authenticated, route.path.startsWith('/admin') ? 'admin' : 'user')
+      if (route.path === '/harness') {
+        await test.step('An ordinary direct visit returns to the dashboard without Harness access', async () => {
+          let checkedProfile = false
+          const managedReads: string[] = []
+          const observe = (request: Request) => {
+            const path = new URL(request.url()).pathname
+            if (path === '/api/v1/auth/me' && new URL(request.frame().url()).pathname === '/harness') checkedProfile = true
+            if (path.startsWith('/api/v1/harness/')) managedReads.push(path)
+          }
+          page.on('request', observe)
+          try {
+            await gotoPortal(page, route.path)
+            expect(new URL(page.url()).pathname).toBe('/dashboard')
+            expect(checkedProfile).toBe(true)
+            await expect(page.locator('a[href="/harness"], [data-testid="harness-page"], [data-testid="harness-inbox"]')).toHaveCount(0)
+            expect(await hasStoredHarnessOwner(page)).toBe(false)
+            expect(managedReads).toEqual([])
+          } finally {
+            page.off('request', observe)
+          }
+        }, { timeout: 12_000 })
+        await mockHarnessOwner(page)
+      }
       // Standalone auth/payment/setup pages share #app, not AppLayout's main.
       await gotoPortal(page, route.path, false)
+      if (route.path === '/harness') {
+        await expect(page.getByTestId('harness-pending')).toBeVisible()
+        await expect(page.getByTestId('harness-page').getByRole('alert')).toHaveCount(0)
+        expect(await hasStoredHarnessOwner(page)).toBe(false)
+      }
       expect(errors, 'Uncaught startup errors').toEqual([])
       await expect(page.locator('#app')).not.toBeEmpty()
       await expect(page).toHaveURL(new RegExp(`${route.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\?|$)`))

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
@@ -33,6 +34,13 @@ func (s *OpenAIGatewayService) FetchOpenAIModelsList(ctx context.Context, accoun
 		if err != nil {
 			return nil, err
 		}
+		if ctx.Value(desktopModelsReadKey{}) != nil {
+			body, err := desktopPinnedRows(nil, [][]byte{response.Body}, true)
+			if err != nil {
+				return nil, err
+			}
+			return &OpenAIModelsResponse{Body: body}, nil
+		}
 		body, err := standardOpenAIModelsBody(response.Body, true)
 		if err != nil {
 			return nil, invalidOpenAIModelsList(err)
@@ -55,9 +63,19 @@ func (s *OpenAIGatewayService) FetchOpenAIModelsList(ctx context.Context, accoun
 		if err != nil || response.NotModified {
 			return response, err
 		}
-		body, err := standardOpenAIModelsBody(response.Body, false)
+		var duplicate bool
+		body, err := standardOpenAIModelsBodyWithDuplicates(response.Body, false, &duplicate)
 		if err != nil {
 			return nil, invalidOpenAIModelsList(err)
+		}
+		if duplicate {
+			// The parent is shared with ordinary requests. Capture denials
+			// before their standard first-wins conversion loses duplicates.
+			merged, mergeErr := desktopPinnedRows(nil, [][]byte{response.Body}, false)
+			if mergeErr != nil || len(merged) > openAIModelsCacheBodyLimit-len(body) {
+				merged = []byte{} // refuse only the desktop projection
+			}
+			response.desktopMerged = merged
 		}
 		response.Body = body
 		response.ETag = codexModelsManifestBodyETag(body)
@@ -68,6 +86,12 @@ func (s *OpenAIGatewayService) FetchOpenAIModelsList(ctx context.Context, accoun
 	}
 	if response.NotModified {
 		return nil, invalidOpenAIModelsList(fmt.Errorf("upstream returned 304 without a cached catalog"))
+	}
+	if ctx.Value(desktopModelsReadKey{}) != nil && response.desktopMerged != nil {
+		if len(response.desktopMerged) == 0 {
+			return nil, errDesktopCatalog
+		}
+		response.Body = slices.Clone(response.desktopMerged)
 	}
 	return response, nil
 }
@@ -102,6 +126,10 @@ func modelCatalogEntries(body []byte, field string) (map[string]json.RawMessage,
 // their upstream fields. Both keep display_name, which the admin picker and alias
 // projection read.
 func standardOpenAIModelsBody(body []byte, fromManifest bool) ([]byte, error) {
+	return standardOpenAIModelsBodyWithDuplicates(body, fromManifest, nil)
+}
+
+func standardOpenAIModelsBodyWithDuplicates(body []byte, fromManifest bool, duplicate *bool) ([]byte, error) {
 	field, idField := "data", "id"
 	if fromManifest {
 		field, idField = "models", "slug"
@@ -123,6 +151,9 @@ func standardOpenAIModelsBody(body []byte, fromManifest bool) ([]byte, error) {
 		}
 		id = strings.TrimSpace(id)
 		if _, ok := seen[id]; ok || strings.Contains(id, "*") {
+			if ok && duplicate != nil {
+				*duplicate = true
+			}
 			continue
 		}
 		seen[id] = struct{}{}
@@ -296,12 +327,23 @@ func ApplyPinnedCodexModelsMapping(response *OpenAIModelsResponse, account *Acco
 // FetchPinnedOpenAIModelsList includes explicitly enabled scheduler fallback.
 // An authoritative empty catalog is success, including after group filtering.
 func (s *OpenAIGatewayService) FetchPinnedOpenAIModelsList(ctx context.Context, group *Group, maxAccountSwitches int, ifNoneMatch string) (*OpenAIModelsResponse, *Account, error) {
+	return s.fetchPinnedModelList(ctx, group, maxAccountSwitches, ifNoneMatch, nil)
+}
+
+func (s *OpenAIGatewayService) fetchPinnedModelList(ctx context.Context, group *Group, maxAccountSwitches int, ifNoneMatch string, desktop *DesktopCatalogScope) (*OpenAIModelsResponse, *Account, error) {
 	fetch := func(ctx context.Context, account *Account) (*OpenAIModelsResponse, error) {
+		var until time.Time
+		if desktop != nil {
+			ctx = context.WithValue(ctx, desktopModelsReadKey{}, &until)
+		}
 		response, err := s.FetchOpenAIModelsList(ctx, account)
 		if err != nil {
 			return nil, err
 		}
 		response.Body, err = projectAccountModelsBody(response.Body, account, group, false)
+		if desktop != nil && err == nil {
+			response.desktopUntil = until
+		}
 		return response, err
 	}
 	results, err := s.fetchPinnedOpenAIModels(ctx, group, fetch)
@@ -310,6 +352,9 @@ func (s *OpenAIGatewayService) FetchPinnedOpenAIModelsList(ctx context.Context, 
 	}
 	if err != nil {
 		return nil, nil, err
+	}
+	if desktop != nil {
+		return mergeDesktopPinned(group, results, desktop)
 	}
 	models := make([]json.RawMessage, 0)
 	modelIDs := make([]string, 0)

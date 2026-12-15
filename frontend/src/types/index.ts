@@ -300,6 +300,7 @@ export interface PublicSettings {
 }
 
 export interface AuthResponse {
+  harness_owner?: true
   access_token: string
   refresh_token?: string  // New: Refresh Token for token renewal
   expires_in?: number     // New: Access Token expiry time in seconds
@@ -308,6 +309,7 @@ export interface AuthResponse {
 }
 
 export interface CurrentUserResponse extends User {
+  harness_owner?: true
   run_mode?: 'standard' | 'simple'
 }
 
@@ -807,6 +809,8 @@ export interface CreateApiKeyRequest {
 }
 
 export interface UpdateApiKeyRequest {
+  expected_limits?: Pick<ApiKey, 'quota' | 'rate_limit_5h' | 'rate_limit_1d' | 'rate_limit_7d'>
+  unlimited?: boolean
   name?: string
   group_id?: number | null
   status?: 'active' | 'inactive'

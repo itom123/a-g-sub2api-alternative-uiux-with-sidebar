@@ -691,7 +691,7 @@
                 <CurrencyInput
                   v-model.number="formData.quota"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="t('keys.quotaAmountPlaceholder')"
@@ -757,7 +757,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_5h"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"
@@ -803,7 +803,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_1d"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"
@@ -849,7 +849,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_7d"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"
@@ -899,6 +899,12 @@
             </div>
           </div>
         </div>
+
+        <label v-if="removingAllLimits" class="flex items-center gap-2">
+          <input v-model="confirmUnlimited" type="checkbox" required />
+          {{ t('harness.confirmUnlimited') }}
+        </label>
+        <p v-if="limitsConflict" role="alert" class="text-sm text-red-600">{{ t('harness.reviewChanges') }}</p>
 
         <!-- Expiration Section -->
         <div class="space-y-3">
@@ -1435,6 +1441,15 @@ const formData = ref({
   expiration_date: ''
 })
 
+const expectedLimits = ref<UpdateApiKeyRequest['expected_limits']>()
+const confirmUnlimited = ref(false)
+const limitsConflict = ref(false)
+const removingAllLimits = computed(() => {
+  const form = formData.value
+  return showEditModal.value && expectedLimits.value && Object.values(expectedLimits.value).some(v => v > 0)
+    && !form.quota && (!form.enable_rate_limit || !(form.rate_limit_5h || form.rate_limit_1d || form.rate_limit_7d))
+})
+
 // 自定义Key验证
 const customKeyError = computed(() => {
   if (!formData.value.use_custom_key || !formData.value.custom_key) {
@@ -1688,6 +1703,10 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
 }
 
 const editKey = (key: ApiKey) => {
+  const { quota, rate_limit_5h, rate_limit_1d, rate_limit_7d } = key
+  expectedLimits.value = { quota, rate_limit_5h, rate_limit_1d, rate_limit_7d }
+  confirmUnlimited.value = false
+  limitsConflict.value = false
   selectedKey.value = key
   const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
   const hasExpiration = !!key.expires_at
@@ -1856,7 +1875,19 @@ const handleSubmit = async () => {
   submitting.value = true
   try {
     if (showEditModal.value && selectedKey.value) {
+      const unlimited = quota === 0 && Object.values(rateLimitData).every(v => v === 0)
+      const original = expectedLimits.value
+      if (!original || !Object.values(original).every(v => Number.isFinite(v) && v >= 0) || limitsConflict.value) {
+        appStore.showError(t('harness.reviewChanges'))
+        return
+      }
+      if (unlimited && Object.values(original).some(v => v > 0) && !confirmUnlimited.value) {
+        appStore.showError(t('harness.confirmUnlimited'))
+        return
+      }
       const updates: UpdateApiKeyRequest = {
+        expected_limits: { ...original },
+        unlimited,
         name: formData.value.name,
         group_id: formData.value.group_id,
         ip_whitelist: ipWhitelist,
@@ -1889,6 +1920,12 @@ const handleSubmit = async () => {
     closeModals()
     loadApiKeys()
   } catch (error: any) {
+    if (showEditModal.value && (error?.status ?? error?.response?.status) === 409) {
+      limitsConflict.value = true
+      appStore.showError(t('harness.reviewChanges'))
+      await loadApiKeys()
+      return
+    }
     const errorMsg = error.response?.data?.detail || t('keys.failedToSave')
     appStore.showError(errorMsg)
   } finally {
@@ -1919,6 +1956,8 @@ const handleDelete = async () => {
 const closeModals = () => {
   showCreateModal.value = false
   showEditModal.value = false
+  expectedLimits.value = undefined
+  limitsConflict.value = false
   selectedKey.value = null
   formData.value = {
     name: '',

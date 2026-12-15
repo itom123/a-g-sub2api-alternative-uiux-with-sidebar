@@ -4,6 +4,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
+	"github.com/Wei-Shaw/sub2api/internal/harness"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
@@ -214,11 +215,21 @@ func ProvideHandlers(
 	openClawHandler *OpenClawHandler,
 	telegramHandler *TelegramHandler,
 	engagementHandler *engagement.Handler,
+	harnessBroker *harness.Broker,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
 ) *Handlers {
+	if harnessBroker != nil {
+		if authHandler != nil {
+			authHandler.harnessOwner = harnessBroker.OwnerEligible
+		}
+		if passkeyHandler != nil {
+			passkeyHandler.harnessOwner = harnessBroker.OwnerEligible
+		}
+	}
 	return &Handlers{
+		Harness:          harnessBroker,
 		Auth:             authHandler,
 		User:             userHandler,
 		MCPOAuth:         mcpOAuthHandler,
@@ -252,6 +263,7 @@ func ProvideHandlers(
 
 // ProviderSet is the Wire provider set for all handlers
 var ProviderSet = wire.NewSet(
+	harness.Provide,
 	// Top-level handlers
 	ProvideEngagementHandler,
 	NewAuthHandler,

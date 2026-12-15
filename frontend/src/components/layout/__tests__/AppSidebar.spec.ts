@@ -79,6 +79,10 @@ describe('AppSidebar account usage entry', () => {
 })
 
 describe('AppSidebar Telegram entry', () => {
+  it('only includes the Harness navigation entry with private owner access', () => {
+    expect(componentSource).toContain("...(authStore.harnessOwnerId ? [{ path: '/harness'")
+  })
+
   it('shows the user Telegram page only while the site bot is on', () => {
     expect(componentSource).toContain('const flagTelegram = () => telegramAvailable.value')
     expect(componentSource).toMatch(/path: '\/telegram'[^\n]*featureFlag: flagTelegram/)

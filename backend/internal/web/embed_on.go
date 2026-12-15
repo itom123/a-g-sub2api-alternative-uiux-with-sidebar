@@ -87,6 +87,10 @@ func (s *FrontendServer) InvalidateCache() {
 func (s *FrontendServer) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
+		if privateBuildAsset(path) {
+			c.AbortWithStatus(http.StatusNotFound)
+			return
+		}
 
 		// Skip API routes
 		if shouldBypassEmbeddedFrontend(path) {
@@ -317,6 +321,10 @@ func ServeEmbeddedFrontend() gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		path := c.Request.URL.Path
+		if privateBuildAsset(path) {
+			c.AbortWithStatus(http.StatusNotFound)
+			return
+		}
 
 		if shouldBypassEmbeddedFrontend(path) {
 			c.Next()
@@ -342,6 +350,17 @@ func ServeEmbeddedFrontend() gin.HandlerFunc {
 
 		serveIndexHTML(c, distFS)
 	}
+}
+
+// Defense in depth for builds made without the release graph checker. Apply
+// before local overrides and SPA fallback, including directory requests.
+func privateBuildAsset(requestPath string) bool {
+	for _, segment := range strings.Split(strings.ReplaceAll(requestPath, `\`, "/"), "/") {
+		if strings.EqualFold(segment, ".vite") {
+			return true
+		}
+	}
+	return false
 }
 
 // tryServeOverrideFile is a standalone version of tryServeOverride for legacy usage.

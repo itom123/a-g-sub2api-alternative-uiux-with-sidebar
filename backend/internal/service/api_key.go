@@ -1,6 +1,7 @@
 package service
 
 import (
+	"regexp"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
@@ -62,6 +63,18 @@ type APIKey struct {
 	Window5hStart *time.Time // Start of current 5h window
 	Window1dStart *time.Time // Start of current 1d window
 	Window7dStart *time.Time // Start of current 7d window
+}
+
+// Create and Update HTML-escape all key names before storage. Match only the
+// two exact device record formats, including the identifier and optional group.
+// Never decode arbitrary user text or change the backing name, grant or key.
+var desktopLabel = regexp.MustCompile(`^(?:AG Desktop|AG_&gt;) · ([A-Za-z0-9_-]{8}(?: · #[1-9][0-9]*)?)$`)
+
+func (k *APIKey) DisplayName() string {
+	if match := desktopLabel.FindStringSubmatch(k.Name); match != nil {
+		return "AG_> · " + match[1]
+	}
+	return k.Name
 }
 
 func (k *APIKey) IsActive() bool {

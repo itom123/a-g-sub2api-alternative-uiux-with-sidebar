@@ -45,14 +45,14 @@ func (s *scopedKeys) GetByID(_ context.Context, id int64) (*service.APIKey, erro
 	}
 	return k, nil
 }
-func (s *scopedKeys) Create(_ context.Context, uid int64, req service.CreateAPIKeyRequest) (*service.APIKey, error) {
+func (s *scopedKeys) CreateDesktopKey(_ context.Context, uid int64, req service.CreateAPIKeyRequest) (*service.APIKey, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if uid != s.uid || req.GroupID == nil || s.groups[*req.GroupID] == "" || req.ExpiresInDays == nil || *req.ExpiresInDays > grantDays || *req.ExpiresInDays < 1 || req.CustomKey != nil {
 		return nil, errRequest
 	}
 	s.next++
-	row := &service.APIKey{ID: s.next, GroupID: req.GroupID, UserID: uid, Status: service.StatusActive, Key: nonce()}
+	row := &service.APIKey{ID: s.next, GroupID: req.GroupID, UserID: uid, Status: service.StatusActive, Name: req.Name, Key: nonce()}
 	s.keys[s.next] = row
 	return row, nil
 }
@@ -122,6 +122,22 @@ func TestDesktopWalletConsentAndIdentity(t *testing.T) {
 	require.Empty(t, fresh.Wallets)
 	require.Len(t, k.keys, 1)
 }
+func TestDesktopRecordNameIsDisplayOnly(t *testing.T) {
+	for name, want := range map[string]string{
+		"AG Desktop · Ax4B5_-Z":           "AG_> · Ax4B5_-Z",
+		"AG_&gt; · Tx9q9qXZ · #18":        "AG_> · Tx9q9qXZ · #18",
+		"AG_> · Tx9q9qXZ":                 "AG_> · Tx9q9qXZ",
+		"AG Desktop · accounts group":     "AG Desktop · accounts group",
+		"AG_&gt; · Tx9q9qXZ · #0":         "AG_&gt; · Tx9q9qXZ · #0",
+		"AG_&gt; · Tx9q9qXZ &lt;test&gt;": "AG_&gt; · Tx9q9qXZ &lt;test&gt;",
+		"AGX&gt; · Tx9q9qXZ":              "AGX&gt; · Tx9q9qXZ",
+	} {
+		key := &service.APIKey{Name: name}
+		require.Equal(t, want, key.DisplayName())
+		require.Equal(t, name, key.Name)
+	}
+}
+
 func TestDesktopWalletRoutingRotationAndRemoval(t *testing.T) {
 	b, k := multiFixture(t)
 	ctx := t.Context()
@@ -158,6 +174,8 @@ func TestDesktopWalletRoutingRotationAndRemoval(t *testing.T) {
 	require.NotContains(t, string(response), root)
 	grantID, e := tokenID(s.AccessToken, accessPrefix)
 	require.NoError(t, e)
+	require.Equal(t, "AG_> · "+grantID[:8], k.keys[s.KeyID].Name)
+	require.Equal(t, "AG_> · "+grantID[:8]+" · #8", k.keys[id].Name)
 	stored, e := b.db.Get(ctx, keyName(grantID)).Result()
 	require.NoError(t, e)
 	for _, proof := range []string{key, root, w.AccessToken, s.Wallets[1].AccessToken, s.AccessToken, s.RefreshToken} {

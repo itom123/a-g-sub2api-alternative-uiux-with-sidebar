@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/apicompat"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/gatewaypolicy"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai_compat"
 	"github.com/Wei-Shaw/sub2api/internal/util/responseheaders"
@@ -108,6 +109,24 @@ func (s *OpenAIGatewayService) forwardAsChatCompletions(
 	defaultMappedModel string,
 	compatPromptCacheTenantIsolated bool,
 ) (*OpenAIForwardResult, error) {
+	// Resolve the account mapping before selecting any protocol or fallback.
+	// An innocuous public alias must not dispatch an image-only model through
+	// chat, even when the caller has a separate image-generation grant.
+	finalModel := normalizeOpenAIModelForUpstream(account, resolveOpenAIForwardModel(account, gjson.GetBytes(body, "model").String(), defaultMappedModel))
+	if isOpenAIImageGenerationModel(finalModel) {
+		err := errors.New("image-only models require /v1/images/generations")
+		writeChatCompletionsError(c, http.StatusBadRequest, "invalid_request_error", err.Error())
+		return nil, err
+	}
+	allowImages := GroupAllowsImageGeneration(apiKeyGroup(getAPIKeyFromContext(c)))
+	if allow, scoped := gatewaypolicy.Images(ctx); scoped && !allow {
+		allowImages = false
+	}
+	if !allowImages && (IsImageGenerationIntentForPlatform("/v1/chat/completions", finalModel, body, account.Platform) || isGeminiImageGenerationIntent(body, finalModel)) {
+		err := errors.New("image generation is not enabled for this group")
+		writeChatCompletionsError(c, http.StatusForbidden, "permission_error", imageGenerationPermissionMessage)
+		return nil, err
+	}
 	rememberOpenCodeInboundBody(c, body)
 	beginUpstreamResponseModelObservation(c)
 	ClearActualOpenAIUpstreamEndpoint(c)
