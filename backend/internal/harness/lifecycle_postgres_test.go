@@ -326,9 +326,13 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	other, err := b.OwnerSnapshot(t.Context(), 2)
 	require.ErrorIs(t, err, Denied)
 	require.Nil(t, other)
+	// Only the independently admitted owner receives this fixture membership.
+	_, err = db.Exec("INSERT INTO user_allowed_groups(user_id,group_id) VALUES(2,31)")
+	require.NoError(t, err)
 	otherOwner := *b
 	otherOwner.owners = parseOwnerIDs("2")
 	otherOwner.keys = &fixtureKeys{key: &service.APIKey{UserID: 2}, group: group}
+	require.NoError(t, otherOwner.lockOwner(t.Context(), db, 2))
 	other, err = otherOwner.OwnerSnapshot(t.Context(), 2)
 	require.NoError(t, err)
 	require.Empty(t, other.Employees)
