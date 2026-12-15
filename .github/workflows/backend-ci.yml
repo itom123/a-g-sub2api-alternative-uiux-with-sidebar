@@ -159,6 +159,7 @@ jobs:
           work=$(mktemp -d "$RUNNER_TEMP/specs.XXXXXXXX")
           # Recheck all changed specs explicitly, including both key editors in the critical suite.
           specs=(src/api/__tests__/auth.session.spec.ts
+                 src/api/__tests__/client.spec.ts
                  src/api/__tests__/harness.limits.spec.ts
                  src/components/admin/user/__tests__/UserDesktopDevicesModal.spec.ts
                  src/components/harness/__tests__/HarnessInbox.spec.ts
@@ -185,7 +186,7 @@ jobs:
                 "\($path) \($passed)/\(.assertionResults | length) passed",
                 (.assertionResults | to_entries[] | select(.value.status != "passed") |
                   "\($path) case \(.key + 1) did not pass")),
-              (.success and ($files | map(.assertionResults | length)) == [2,3,5,7,12,16,1,15,25,8,23,1,29] and
+              (.success and ($files | map(.assertionResults | length)) == [2,36,3,5,7,12,16,1,15,29,8,23,1,29] and
                all($files[]; .status == "passed" and all(.assertionResults[]; .status == "passed")))
             end
           ' "${specs[@]}" < "$work/vitest.json"
@@ -346,7 +347,7 @@ jobs:
           rows = subprocess.check_output(['git','ls-tree','-rz','HEAD']).split(b'\0')[:-1]
           locked = b''.join(r+b'\0' for r in rows if r.split(b'\t',1)[1] != wf.encode())
           # All Git entries except this workflow. Re-review the workflow itself independently.
-          require(digest(locked) == '4d89cfbbfe041123f6ead12a09ea263ee2b556d023a0236ee866404e57cf81dd', 'reviewed tree')
+          require(digest(locked) == 'efd0878f3032840749ead3f702c74aeac290cc5693e6ece5aab8980099b9e354', 'reviewed tree')
           require(not list(Path('docs/fork').glob('HARNESS-*-IMPLEMENTATION-PROMPT.md')), 'internal instructions')
           tracked = {}
           for row in rows:
