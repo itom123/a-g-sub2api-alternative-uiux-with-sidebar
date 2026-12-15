@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import type { UserSubscription } from '../src/types'
+import type { HarnessState } from '../src/api/harness'
 import type { OpsDashboardSnapshotV2Response, OpsLatencyHistogramResponse } from '../src/api/admin/ops'
 import type { PromptAuditConfig, PromptAuditRuntime } from '../src/features/prompt-audit/types'
 
@@ -463,7 +464,7 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
 }
 
 // Opt in after prepare() so its /login document and the cached user stay ordinary.
-export async function mockHarnessOwner(page: Page) {
+export async function mockHarnessOwner(page: Page, state?: HarnessState) {
   const me = '/api/v1/auth/me'
   const base = '/api/v1/harness/managed/v1'
   const now = new Date(fixtureNow).toISOString()
@@ -481,7 +482,7 @@ export async function mockHarnessOwner(page: Page) {
     }
     if (request.headers()['x-harness-owner'] !== String(user.id)) return route.fulfill({ status: 403 })
     if (path === base + '/owner/requests') return ok({ requests: [], server_time: now })
-    if (path === base + '/owner/state') return ok({ employees: [], keys: [], requests: [], audit: [], observed_at: now })
+    if (path === base + '/owner/state') return ok(state ?? { employees: [], keys: [], requests: [], audit: [], observed_at: now })
     return route.fallback()
   })
 }
