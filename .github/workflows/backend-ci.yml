@@ -304,7 +304,7 @@ jobs:
       github.event_name == 'push' && github.repository == 'itom123/a-g-sub2api-alternative-uiux-with-sidebar' &&
       !github.event.created && !github.event.deleted && !github.event.forced && github.event.after == github.sha &&
       ((github.ref == 'refs/heads/feat/managed-harness-employees-20261213' &&
-        github.event.before == '95bbe145310790fa7d4014b8b745fa469bcae87e') ||
+        github.event.before == '5e9821a8d6f00ca8bd0648f7be70efca1e63b5c7') ||
        (github.ref == 'refs/heads/main' && github.event.before == '51422b15382e3c765141049abe0dab567e7a5b10'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -347,7 +347,7 @@ jobs:
           rows = subprocess.check_output(['git','ls-tree','-rz','HEAD']).split(b'\0')[:-1]
           locked = b''.join(r+b'\0' for r in rows if r.split(b'\t',1)[1] != wf.encode())
           # All Git entries except this workflow. Re-review the workflow itself independently.
-          require(digest(locked) == '4b28e375a19e841c9fb3b2958dd8ce5d0950290b129041157a6bfbd4e2a10276', 'reviewed tree')
+          require(digest(locked) == 'de3f6b01cfb118a2203f5297ab2ae38c5025a1923a2a3a14f92adc4df0ef908b', 'reviewed tree')
           require(not list(Path('docs/fork').glob('HARNESS-*-IMPLEMENTATION-PROMPT.md')), 'internal instructions')
           tracked = {}
           for row in rows:
