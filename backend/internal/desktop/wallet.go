@@ -17,7 +17,7 @@ import (
 const maxWallets = 64
 
 type ticket struct {
-	ModeRevision  int64         `json:",omitempty"` // Pinned only for unbound delivery receipts.
+	ModeRevision int64 `json:",omitempty"` // Pinned only for unbound delivery receipts.
 	consent
 	ImageGroupIDs []int64       `json:",omitempty"`
 	Wallets       []walletGrant `json:",omitempty"`

@@ -483,7 +483,7 @@ func (p *desktopPricer) imagePrice(billing *BillingService, input CostInput) des
 		var cost *CostBreakdown
 		// Same precedence as calculateOpenAIImageCost, stopping before
 		// unverified defaults or the error-to-fallback conversion.
-		if !(countCard && resolved.Source == PricingSourceGroup) && apiKeyHasConfiguredImagePrice(p.key, size) {
+		if (!countCard || resolved.Source != PricingSourceGroup) && apiKeyHasConfiguredImagePrice(p.key, size) {
 			cost = billing.CalculateImageCost(input.Model, size, 1, imagePriceConfigFromAPIKey(p.key), input.RateMultiplier)
 		} else if countCard {
 			if input.Resolver.GetRequestTierPrice(resolved, size) == 0 && card.PerRequestPrice == nil {

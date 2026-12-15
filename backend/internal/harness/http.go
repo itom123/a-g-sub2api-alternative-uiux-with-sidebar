@@ -253,7 +253,7 @@ func (b *Broker) Inbox(ctx context.Context, uid int64) ([]Request, error) {
 func (b *Broker) DeviceHTTP(c *gin.Context, catalog Catalog) {
 	operation := c.Param("operation")
 	retire := operation == "challenge" || operation == "lock" || operation == "signout" || operation == "disconnect"
-	if !b.Enabled() && !(retire && b.retirementReady()) {
+	if !b.Enabled() && (!retire || !b.retirementReady()) {
 		fail(c, Unavailable)
 		return
 	}

@@ -333,7 +333,7 @@ func readGrant(ctx context.Context, db redis.Cmdable, id string) (grant, string,
 	// A previously signed personal grant can still occupy its legacy slot.
 	// Its proof requirements remain intact until the atomic move on rotation.
 	expected := g.runtimeKey(id)
-	if key != expected && !(key == keyName(id) && expected == signedRuntimeKey(id)) {
+	if key != expected && (key != keyName(id) || expected != signedRuntimeKey(id)) {
 		return grant{}, "", errInvalid
 	}
 	return g, key, nil
