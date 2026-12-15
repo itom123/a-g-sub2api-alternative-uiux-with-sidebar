@@ -8,6 +8,52 @@ permissions:
   contents: read
 
 jobs:
+  harness-release-replay:
+    if: >-
+      github.event_name == 'push' && github.repository == 'itom123/a-g-sub2api-alternative-uiux-with-sidebar' &&
+      github.ref == 'refs/heads/feat/ag-harness-web-20261215' && github.event.before == 'b91583648cb58d6325bc232225df0d3a0bb8f6ed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Verify the archived portal from bcbfce1c
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh api --hostname github.com repos/itom123/a-g-sub2api-alternative-uiux-with-sidebar/actions/artifacts/16929923063/zip > portal.zip
+          echo '8492e321d80c4b7e6fe7be33eed8782d288fdf2fbfc1f66bb4cd8a1f79ef6a6c  portal.zip' | sha256sum -c -
+          unzip -q portal.zip -d archived-portal
+          cd archived-portal
+          echo '6f80a28c7899943a8dd14cff5004ea2a3599943fb080f2ae21e542084ab40181  assets/HarnessView-BRVKNfBX.js' | sha256sum -c -
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 9
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Replay the archived portal with synthetic responses
+        working-directory: frontend
+        env:
+          npm_config_store_dir: ${{ runner.temp }}/replay-pnpm
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install chromium
+          pnpm exec playwright test --config tools/harness-replay/playwright.config.ts
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harness-release-replay
+          path: frontend/test-results/
+          retention-days: 3
+
   shell:
     runs-on: macos-15
     steps:
