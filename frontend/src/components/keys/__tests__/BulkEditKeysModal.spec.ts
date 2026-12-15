@@ -111,6 +111,33 @@ describe('BulkEditKeysModal', () => {
     })
   })
 
+  it('keeps assigned limits for individual review and retries only unrelated failures', async () => {
+    bulkUpdate.mockResolvedValueOnce({
+      succeededIds: [],
+      failures: [
+        { id: 1, error: { status: 409, reason: 'API_KEY_LIMITS_CHANGED' } },
+        { id: 2, error: { status: 503, message: 'Retry later' } }
+      ]
+    }).mockResolvedValueOnce({ succeededIds: [2], failures: [] })
+    const wrapper = mountModal()
+    await wrapper.get('[data-test="enable-quota"]').setValue(true)
+    await wrapper.get('[data-test="quota-input"]').setValue('3.125')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('keys.bulkEdit.individualReview')
+    expect(wrapper.text()).toContain('#1 First')
+    expect(wrapper.text()).toContain('#2 Second: Retry later')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(bulkUpdate).toHaveBeenLastCalledWith([2], { quota: 3.125 })
+    expect(wrapper.emitted('updated')).toEqual([[[2]]])
+    expect(wrapper.emitted('close')).toBeUndefined()
+    expect(wrapper.text()).toContain('#1 First')
+    expect(wrapper.find('[data-test="submit"]').exists()).toBe(false)
+    await wrapper.get('form').trigger('submit')
+    expect(bulkUpdate).toHaveBeenCalledTimes(2)
+  })
+
   it('reports individual failures and retries only failed keys', async () => {
     bulkUpdate.mockResolvedValueOnce({
       succeededIds: [1],

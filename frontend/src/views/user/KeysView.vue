@@ -691,7 +691,7 @@
                 <CurrencyInput
                   v-model.number="formData.quota"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="t('keys.quotaAmountPlaceholder')"
@@ -757,7 +757,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_5h"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"
@@ -803,7 +803,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_1d"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"
@@ -849,7 +849,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_7d"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"

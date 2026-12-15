@@ -66,7 +66,7 @@
     <BaseDialog :show="!!limitsEmployee" :title="t('harness.limits')" width="normal" @close="!busy && (limitsEmployee = undefined)">
       <form id="harness-limits-form" class="space-y-4" @submit.prevent="saveLimits">
         <p class="text-sm">{{ t('harness.sharedLimits') }}</p><label class="flex gap-2"><input v-model="unlimited" type="checkbox" />{{ t('harness.unlimited') }}</label>
-        <label v-for="field in limitFields" :key="field.key" class="block"><span class="input-label">{{ t(field.label) }} (USD)</span><input v-model.number="limitsDraft[field.key]" type="number" min="0" step="0.01" :disabled="unlimited" required class="input w-full" /></label>
+        <label v-for="field in limitFields" :key="field.key" class="block"><span class="input-label">{{ t(field.label) }} (USD)</span><input v-model.number="limitsDraft[field.key]" type="number" min="0" step="0.00000001" :disabled="unlimited" required class="input w-full" /></label>
         <p class="text-xs muted">{{ t('harness.zeroUnlimited') }}</p>
         <p v-if="error" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
       </form>

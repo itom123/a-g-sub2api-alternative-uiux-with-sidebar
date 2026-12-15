@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 
 import type { ApiKey } from '@/types'
 import { keysAPI } from '@/api'
+import { currencyRate } from '@/utils/currency'
 import KeysView from '../KeysView.vue'
 
 const {
@@ -212,8 +213,9 @@ const IconStub = {
   template: '<span data-test="icon">{{ name }}</span>',
 }
 
-const mountView = async () => {
+const mountView = async (attachTo?: HTMLElement) => {
   const wrapper = mount(KeysView, {
+    attachTo,
     global: {
       stubs: {
         AppLayout: AppLayoutStub,
@@ -287,26 +289,38 @@ describe('user KeysView column settings', () => {
     getUserGroupRates.mockResolvedValue({})
   })
 
-  it('submits the original four limits and reloads without replaying a stale form', async () => {
-    const row = { ...createApiKey(), group_id: 1, quota: 20, rate_limit_1d: 3.125 }
+  it('submits fractional limits with their USD originals and blocks stale resubmission', async () => {
+    const original = { quota: 20, rate_limit_5h: 0.00000001, rate_limit_1d: 3.12345678, rate_limit_7d: 3.125 }
+    const row = { ...createApiKey(), group_id: 1, ...original }
     listKeys.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
     updateKey.mockRejectedValueOnce({ status: 409 })
-    const wrapper = await mountView()
+    const previous = currencyRate.value
+    currencyRate.value = { cnyPerUsd: 7.125, source: 'test', rateDate: '2026-10-09', updatedAt: '', nextRefreshAt: '' }
+    const wrapper = await mountView(document.body)
     try {
       await getButtonByText(wrapper, 'common.edit').trigger('click')
       const calls = listKeys.mock.calls.length
-      await wrapper.get('#key-form').trigger('submit')
+      const form = wrapper.get('#key-form').element as HTMLFormElement
+      const fields = wrapper.findAll('#key-form input[type="number"]')
+      expect(fields).toHaveLength(4)
+      expect((fields[2].element as HTMLInputElement).valueAsNumber).toBeCloseTo(original.rate_limit_1d * 7.125, 8)
+      expect(form.checkValidity()).toBe(true)
+      await fields[0].setValue('85.5')
+      expect(form.checkValidity()).toBe(true)
+      const submit = wrapper.get('button[form="key-form"]').element as HTMLButtonElement
+      submit.click()
       await flushPromises()
       expect(updateKey).toHaveBeenCalledWith(row.id, expect.objectContaining({
-        unlimited: false,
-        expected_limits: { quota: 20, rate_limit_5h: 0, rate_limit_1d: 3.125, rate_limit_7d: 0 }
+        ...original, quota: 12, unlimited: false, expected_limits: original
       }))
       expect(listKeys.mock.calls.length).toBeGreaterThan(calls)
       expect(wrapper.text()).toContain('harness.reviewChanges')
-      await wrapper.get('#key-form').trigger('submit')
+      submit.click()
+      await flushPromises()
       expect(updateKey).toHaveBeenCalledTimes(1)
     } finally {
       wrapper.unmount()
+      currencyRate.value = previous
     }
   })
 

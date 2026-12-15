@@ -121,6 +121,12 @@
       <p v-if="validationError" role="alert" class="text-sm text-red-600 dark:text-red-400">
         {{ validationError }}
       </p>
+      <div v-if="individualReview.length" role="alert" class="space-y-2 text-sm text-red-600 dark:text-red-400">
+        <p>{{ t('keys.bulkEdit.individualReview') }}</p>
+        <ul class="max-h-40 space-y-1 overflow-y-auto">
+          <li v-for="key in individualReview" :key="key.id" class="break-words">#{{ key.id }} {{ key.name }}</li>
+        </ul>
+      </div>
       <div v-if="failures.length" role="alert" class="space-y-2 text-sm text-red-600 dark:text-red-400">
         <p>{{ t('keys.bulkEdit.failureHint') }}</p>
         <ul class="max-h-40 space-y-1 overflow-y-auto">
@@ -133,9 +139,10 @@
 
     <template #footer>
       <button type="button" class="btn btn-secondary" :disabled="submitting" @click="close">
-        {{ t('common.cancel') }}
+        {{ individualReview.length && !pendingKeys.length ? t('common.close') : t('common.cancel') }}
       </button>
       <button
+        v-if="pendingKeys.length"
         type="submit"
         form="bulk-edit-keys-form"
         class="btn btn-primary"
@@ -179,6 +186,7 @@ const { t } = useI18n()
 const appStore = useAppStore()
 const submitting = ref(false)
 const pendingKeys = ref<SelectedKey[]>([])
+const individualReview = ref<SelectedKey[]>([])
 const failures = ref<Array<{ id: number; name: string; message: string }>>([])
 const enabled = reactive<Record<EditableField, boolean>>({
   group_id: false,
@@ -240,6 +248,7 @@ watch(() => props.show, (show) => {
   if (!show) return
   pendingKeys.value = props.selectedKeys.map(({ id, name }) => ({ id, name }))
   failures.value = []
+  individualReview.value = []
   for (const field of Object.keys(enabled) as EditableField[]) enabled[field] = false
   for (const { key } of limitFields) limits[key] = ''
   for (const { key } of ipFields) ipLists[key] = ''
@@ -276,17 +285,23 @@ const submit = async () => {
   submitting.value = true
   try {
     const result = await keysAPI.bulkUpdate(pendingKeys.value.map((key) => key.id), updates)
-    failures.value = result.failures.map(({ id, error }) => ({
-      id,
-      name: pendingKeys.value.find((key) => key.id === id)?.name ?? '',
-      message: errorMessage(error)
-    }))
-    const failedIds = new Set(result.failures.map(({ id }) => id))
-    pendingKeys.value = pendingKeys.value.filter((key) => failedIds.has(key.id))
+    const retryable: typeof failures.value = []
+    for (const { id, error } of result.failures) {
+      const name = pendingKeys.value.find(key => key.id === id)?.name ?? ''
+      const cause = error as { reason?: string; code?: string } | null
+      if (cause?.reason === 'API_KEY_LIMITS_CHANGED' || cause?.code === 'API_KEY_LIMITS_CHANGED') {
+        individualReview.value.push({ id, name })
+      } else {
+        retryable.push({ id, name, message: errorMessage(error) })
+      }
+    }
+    failures.value = retryable
+    const failedIds = new Set(retryable.map(({ id }) => id))
+    pendingKeys.value = pendingKeys.value.filter(key => failedIds.has(key.id))
     if (result.succeededIds.length) emit('updated', result.succeededIds)
-    if (result.failures.length) {
+    if (failures.value.length || individualReview.value.length) {
       appStore.showError(t('keys.bulkEdit.partialFailure', {
-        success: result.succeededIds.length, failed: result.failures.length
+        success: result.succeededIds.length, failed: failures.value.length + individualReview.value.length
       }))
     } else {
       appStore.showSuccess(t('keys.bulkEdit.success', { count: result.succeededIds.length }))

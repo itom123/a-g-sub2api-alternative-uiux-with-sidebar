@@ -114,7 +114,8 @@ export default {
       apply: '应用到 {count} 个密钥',
       success: '已更新 {count} 个密钥',
       partialFailure: '已更新 {success} 个密钥，{failed} 个失败',
-      failureHint: '以下密钥更新失败，可修改设置后重试。再次提交只会更新失败的密钥。'
+      individualReview: '请逐一打开下列密钥，核对当前消费限额后再保存。批量重试时会跳过这些密钥。',
+      failureHint: '以下密钥更新失败，可修改设置后重试。再次提交只会重试下列密钥。'
     },
     deleteKey: '删除密钥',
     deleteConfirmMessage: "确定要删除 '{name}' 吗？此操作无法撤销。",
