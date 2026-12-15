@@ -4,54 +4,93 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 )
 
-// privacyWriter removes server/provider error details before they can reach an
-// employee. Successful model content is not interpreted as an owner account.
-// SSE is framed before forwarding, so fragmented error JSON cannot bypass it.
+const managedFrameLimit = 1 << 20
+const managedResponseLimit = 32 << 20
+
+// privacyWriter is the server-to-employee boundary. Model text and tool
+// arguments remain content; surrounding objects are reconstructed explicitly.
 type privacyWriter struct {
 	gin.ResponseWriter
-	pending   []byte
-	sentError bool
-	written   bool
+	pending        []byte
+	trustedHeaders http.Header
+	path, model    string
+	id             string
+	created        int64
+	sentError      bool
+	terminated     bool
+	written        bool
+}
+
+func newPrivacyWriter(c *gin.Context) *privacyWriter {
+	w := &privacyWriter{ResponseWriter: c.Writer, path: c.FullPath(), created: time.Now().Unix(), trustedHeaders: http.Header{}}
+	// Snapshot CORS already decided by server middleware, before downstream
+	// account auth or handlers can add/replace provider header values.
+	for name, values := range c.Writer.Header() {
+		if strings.HasPrefix(strings.ToLower(name), "access-control-") || strings.EqualFold(name, "vary") {
+			w.trustedHeaders[name] = append([]string(nil), values...)
+		}
+	}
+	return w
+}
+
+func (w *privacyWriter) responseID() string {
+	if w.id == "" {
+		w.id = "chatcmpl-managed-" + uuid.NewString()
+	}
+	return w.id
 }
 
 func privateError() []byte {
 	return []byte(`{"error":{"code":"MANAGED_ACCESS_UNAVAILABLE","type":"permission_error","message":"MANAGED_ACCESS_UNAVAILABLE"}}`)
 }
 
-func isErrorJSON(raw []byte) bool {
-	var v map[string]json.RawMessage
-	if json.Unmarshal(raw, &v) != nil || v == nil {
-		return true
-	}
-	for _, name := range []string{"balance", "account_balance", "owner_balance", "owner", "user", "subscription", "subscriptions", "other_employees", "total_account_usage", "raw_key", "api_key"} {
-		if _, exists := v[name]; exists {
-			return true
-		}
-	}
-	if _, message := v["message"]; message && v["choices"] == nil && v["data"] == nil {
-		return true
-	}
-	if e, ok := v["error"]; ok && !bytes.Equal(bytes.TrimSpace(e), []byte("null")) {
-		return true
-	}
-	var kind string
-	_ = json.Unmarshal(v["type"], &kind)
-	return kind == "error" || strings.HasSuffix(kind, ".failed")
+func (w *privacyWriter) stream() bool {
+	return strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream")
 }
 
-func safeEvent(frame []byte) []byte {
+func (w *privacyWriter) failStream() error {
+	w.pending = nil
+	w.terminated = true
+	if w.sentError {
+		return nil
+	}
+	w.sentError = true
+	w.cleanHeaders()
+	_, err := w.ResponseWriter.Write(append(append([]byte("event: error\ndata: "), privateError()...), []byte("\n\n")...))
+	return err
+}
+
+func (w *privacyWriter) failJSON() error {
+	w.pending = nil
+	w.terminated = true
+	if w.sentError {
+		return nil
+	}
+	w.sentError = true
+	w.ResponseWriter.WriteHeader(http.StatusServiceUnavailable)
+	w.Header().Set("Content-Type", "application/json")
+	w.cleanHeaders()
+	_, err := w.ResponseWriter.Write(privateError())
+	return err
+}
+
+func (w *privacyWriter) event(frame []byte) error {
 	var payload []byte
-	errorEvent := false
 	for _, line := range bytes.Split(frame, []byte("\n")) {
 		line = bytes.TrimSuffix(line, []byte("\r"))
 		if bytes.HasPrefix(line, []byte("event:")) {
 			kind := strings.TrimSpace(string(line[6:]))
-			errorEvent = kind == "error" || strings.HasSuffix(kind, ".failed")
+			if kind != "" && kind != "message" && kind != "chat.completion.chunk" {
+				return w.failStream()
+			}
 		}
 		if bytes.HasPrefix(line, []byte("data:")) {
 			if len(payload) > 0 {
@@ -61,63 +100,96 @@ func safeEvent(frame []byte) []byte {
 		}
 	}
 	if bytes.Equal(bytes.TrimSpace(payload), []byte("[DONE]")) {
-		return []byte("data: [DONE]\n\n")
+		w.terminated = true
+		_, err := w.ResponseWriter.Write([]byte("data: [DONE]\n\n"))
+		return err
 	}
-	if len(payload) == 0 && !errorEvent {
-		return []byte("\n\n")
+	if len(payload) == 0 {
+		_, err := w.ResponseWriter.Write([]byte(":\n\n"))
+		return err
 	}
-	if errorEvent || isErrorJSON(payload) {
-		return append(append([]byte("event: error\ndata: "), privateError()...), []byte("\n\n")...)
+	// Only the exact legacy concurrency ping is a heartbeat. Similar types
+	// with diagnostic extensions must still go through success projection.
+	var ping map[string]json.RawMessage
+	if json.Unmarshal(payload, &ping) == nil && len(ping) == 1 && bytes.Equal(bytes.TrimSpace(ping["type"]), []byte(`"ping"`)) {
+		_, err := w.ResponseWriter.Write([]byte(":\n\n"))
+		return err
 	}
-	var compact bytes.Buffer
-	if json.Compact(&compact, payload) != nil {
-		return append(append([]byte("event: error\ndata: "), privateError()...), []byte("\n\n")...)
+	projected, err := w.projectResponse(payload)
+	if err != nil {
+		return w.failStream()
 	}
-	return append(append([]byte("data: "), compact.Bytes()...), []byte("\n\n")...)
+	_, err = w.ResponseWriter.Write(append(append([]byte("data: "), projected...), []byte("\n\n")...))
+	return err
 }
 
 func (w *privacyWriter) Write(raw []byte) (int, error) {
 	n := len(raw)
 	w.written = true
-	w.cleanHeaders()
-	if w.Status() >= 400 {
-		if !w.sentError {
-			w.Header().Set("Content-Type", "application/json")
-			w.sentError = true
-			_, err := w.ResponseWriter.Write(privateError())
-			return n, err
-		}
+	if w.terminated {
 		return n, nil
 	}
-	w.pending = append(w.pending, raw...)
-	if strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream") {
+	w.cleanHeaders()
+	if w.Status() >= 400 {
+		return n, w.failJSON()
+	}
+	if !w.stream() {
+		if len(raw) > managedResponseLimit-len(w.pending) {
+			_ = w.failJSON()
+			return 0, errors.New("managed response too large")
+		}
+		w.pending = append(w.pending, raw...)
+		return n, nil
+	}
+	// Copy at most one incomplete frame, not a whole upstream chunk. A large
+	// write containing many valid frames remains valid. Ignored write errors
+	// cannot grow a terminal buffer. Scan only the newly appended tail.
+	for len(raw) > 0 && !w.terminated {
+		previous := len(w.pending)
+		take := min(len(raw), managedFrameLimit+4-previous)
+		w.pending = append(w.pending, raw[:take]...)
+		raw = raw[take:]
+		scan := max(0, previous-3)
 		for {
-			i, length := bytes.Index(w.pending, []byte("\n\n")), 2
-			if crlf := bytes.Index(w.pending, []byte("\r\n\r\n")); crlf >= 0 && (i < 0 || crlf < i) {
+			tail := w.pending[scan:]
+			i, length := bytes.Index(tail, []byte("\n\n")), 2
+			if crlf := bytes.Index(tail, []byte("\r\n\r\n")); crlf >= 0 && (i < 0 || crlf < i) {
 				i, length = crlf, 4
 			}
 			if i < 0 {
 				break
 			}
-			frame := safeEvent(w.pending[:i+length])
-			if _, err := w.ResponseWriter.Write(frame); err != nil {
+			i += scan
+			if i > managedFrameLimit {
+				_ = w.failStream()
+				return 0, errors.New("managed stream frame too large")
+			}
+			if err := w.event(w.pending[:i]); err != nil {
+				w.pending = nil
+				w.terminated = true
 				return 0, err
 			}
+			if w.terminated {
+				w.pending = nil
+				break
+			}
 			w.pending = w.pending[i+length:]
+			scan = 0
 		}
-		if len(w.pending) > 1<<20 {
+		if len(w.pending) > managedFrameLimit {
+			_ = w.failStream()
 			return 0, errors.New("managed stream frame too large")
 		}
-	} else if len(w.pending) > 32<<20 {
-		return 0, errors.New("managed response too large")
+		if len(w.pending) == 0 {
+			w.pending = nil
+		}
 	}
 	return n, nil
 }
 
 func (w *privacyWriter) WriteString(raw string) (int, error) { return w.Write([]byte(raw)) }
 
-// Buffering is a privacy boundary, not permission to retry a response that the
-// handler has already written. Preserve Gin's logical replay/commit fence.
+// Buffering never reopens the gateway's dispatch/billing retry fence.
 func (w *privacyWriter) Written() bool { return w.written || w.ResponseWriter.Written() }
 func (w *privacyWriter) Size() int {
 	if len(w.pending) > 0 {
@@ -127,29 +199,64 @@ func (w *privacyWriter) Size() int {
 }
 
 func (w *privacyWriter) cleanHeaders() {
-	// Provider diagnostics and billing headers are not an employee DTO. Length
-	// and encoding cannot survive buffering/replacing a response body either.
-	for key := range w.Header() {
-		low := strings.ToLower(key)
-		if low != "content-type" && low != "cache-control" && low != "vary" && low != "x-request-id" && !strings.HasPrefix(low, "access-control-") {
-			w.Header().Del(key)
-		}
+	contentType := "application/json"
+	if w.stream() {
+		contentType = "text/event-stream"
 	}
+	for name := range w.Header() {
+		delete(w.Header(), name) // Also remove noncanonical provider map keys.
+	}
+	for name, values := range w.trustedHeaders {
+		w.Header()[name] = append([]string(nil), values...)
+	}
+	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, no-store")
 }
 
-func (w *privacyWriter) WriteHeaderNow() { w.cleanHeaders(); w.ResponseWriter.WriteHeaderNow() }
-func (w *privacyWriter) Flush()          { w.cleanHeaders(); w.ResponseWriter.Flush() }
+func (w *privacyWriter) WriteHeader(code int) {
+	if code >= 400 {
+		code = http.StatusServiceUnavailable // Only downstream errors are wrapped.
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *privacyWriter) WriteHeaderNow() {
+	if w.Status() >= 400 {
+		w.ResponseWriter.WriteHeader(http.StatusServiceUnavailable)
+	}
+	w.cleanHeaders()
+	w.ResponseWriter.WriteHeaderNow()
+}
+
+func (w *privacyWriter) Flush() {
+	w.written = true
+	w.WriteHeaderNow()
+	w.ResponseWriter.Flush()
+}
 
 func (w *privacyWriter) finish() {
 	w.cleanHeaders()
+	if w.terminated {
+		w.pending = nil
+		return
+	}
+	if w.Status() >= 400 {
+		_ = w.failJSON()
+		return
+	}
 	if len(w.pending) == 0 {
 		return
 	}
-	if isErrorJSON(w.pending) {
-		_, _ = w.ResponseWriter.Write(privateError())
-	} else if !strings.HasPrefix(w.Header().Get("Content-Type"), "text/event-stream") {
-		_, _ = w.ResponseWriter.Write(w.pending)
+	if w.stream() {
+		// EOF inside a frame is a framed, terminal failure, never bare JSON.
+		_ = w.failStream()
+		return
 	}
+	projected, err := w.projectResponse(w.pending)
 	w.pending = nil
+	if err != nil {
+		_ = w.failJSON()
+		return
+	}
+	_, _ = w.ResponseWriter.Write(projected)
 }

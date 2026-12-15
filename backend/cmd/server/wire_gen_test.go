@@ -53,6 +53,7 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 
 	cleanup := provideCleanup(
 		nil, // entClient
+		nil, // deliveryStore
 		nil, // redis
 		&service.OpsMetricsCollector{},
 		&service.OpsAggregationService{},

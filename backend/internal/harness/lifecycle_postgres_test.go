@@ -230,7 +230,7 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	request = signedFixture(t, b, k1, "GET", "/v1/models", nil)
 	request.Header.Set("Authorization", "Bearer "+s1.AccessToken)
 	gateway.ServeHTTP(rec, request)
-	require.Equal(t, 402, rec.Code)
+	require.Equal(t, 503, rec.Code)
 	require.NotContains(t, rec.Body.String(), "PRIVATE_OWNER")
 	require.Empty(t, rec.Header().Get("X-Owner-Balance"))
 	// Owner reporting reconciles device and non-Harness calls, without trusting headers.

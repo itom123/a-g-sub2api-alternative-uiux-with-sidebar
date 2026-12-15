@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/desktop"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	middleware2 "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/server/routes"
@@ -36,6 +37,7 @@ func SetupRouter(
 	compositeResolver *service.CompositeRouteResolver,
 	cfg *config.Config,
 	redisClient *redis.Client,
+	deliveryStore *desktop.DeliveryStore,
 ) *gin.Engine {
 	middleware2.SetIngressRejectRecorder(opsService)
 	// Dedicated tenant hosts must not enter panel APIs, logs or SPA fallback.
@@ -92,7 +94,7 @@ func SetupRouter(
 	}
 
 	// 注册路由
-	registerRoutes(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient)
+	registerRoutes(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient, deliveryStore)
 
 	return r
 }
@@ -114,6 +116,7 @@ func registerRoutes(
 	compositeResolver *service.CompositeRouteResolver,
 	cfg *config.Config,
 	redisClient *redis.Client,
+	deliveryStore *desktop.DeliveryStore,
 ) {
 	// 通用路由（健康检查、状态等）
 	routes.RegisterCommonRoutes(r)
@@ -134,7 +137,7 @@ func registerRoutes(
 	routes.RegisterAdminRoutes(v1, h, adminAuth, auditLog, stepUpAuth, settingService, panelRateLimiter)
 	routes.RegisterMCPRoutes(v1, h, auditLog, stepUpAuth, settingService, panelRateLimiter, cfg.CORS.AllowedOrigins, redisClient)
 	routes.RegisterMCPOAuthRoutes(r, v1, h, redisClient)
-	apiKeyAuth = routes.RegisterDesktopRoutes(v1, redisClient, apiKeyService, jwtAuth, auditLog, settingService, panelRateLimiter, apiKeyAuth, h.Gateway)
+	apiKeyAuth = routes.RegisterDesktopRoutes(v1, redisClient, apiKeyService, jwtAuth, auditLog, settingService, panelRateLimiter, apiKeyAuth, h.Gateway, deliveryStore)
 	apiKeyAuth = routes.RegisterManagedHarnessRoutes(v1, h.Harness, jwtAuth, auditLog, stepUpAuth, settingService, panelRateLimiter, apiKeyAuth, h.Gateway)
 	routes.RegisterGatewayRoutes(r, h, apiKeyAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg)
 	routes.RegisterPaymentRoutes(v1, h.Payment, h.PaymentWebhook, h.Admin.Payment, jwtAuth, adminAuth, auditLog, settingService, panelRateLimiter, redisClient)

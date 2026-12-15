@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, unlinkSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const protectedEntries = [
@@ -40,8 +40,15 @@ export function checkPaymentIsolation(manifest) {
   }
 }
 
+// Vite's source-to-chunk manifest is a build input, not a public asset. Only
+// remove it after the graph check passes, leaving failed builds inspectable.
+export function checkAndRemoveBuildManifest(path) {
+  checkPaymentIsolation(JSON.parse(readFileSync(path, 'utf8')))
+  unlinkSync(path)
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const path = process.argv[2] ?? new URL('../../backend/internal/web/dist/.vite/manifest.json', import.meta.url)
-  checkPaymentIsolation(JSON.parse(readFileSync(path, 'utf8')))
+  checkAndRemoveBuildManifest(path)
   console.log('Payment SDKs are isolated from bootstrap, login, authorization, reset and Harness entries.')
 }

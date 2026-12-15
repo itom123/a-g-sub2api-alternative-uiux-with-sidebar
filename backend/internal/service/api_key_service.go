@@ -231,8 +231,9 @@ type CreateAPIKeyRequest struct {
 	IPBlacklist []string `json:"ip_blacklist"` // IP 黑名单
 
 	// Quota fields
-	Quota         float64 `json:"quota"`           // Quota limit in USD (0 = unlimited)
-	ExpiresInDays *int    `json:"expires_in_days"` // Days until expiry (nil = never expires)
+	Quota         float64    `json:"quota"`           // Quota limit in USD (0 = unlimited)
+	ExpiresInDays *int       `json:"expires_in_days"` // Days until expiry (nil = never expires)
+	ExactExpiry   *time.Time `json:"-"`               // Internal transactional issuance may only shorten the ordinary cutoff.
 
 	// Rate limit fields (0 = unlimited)
 	RateLimit5h float64 `json:"rate_limit_5h"`
@@ -730,6 +731,9 @@ func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIK
 	if req.ExpiresInDays != nil && *req.ExpiresInDays > 0 {
 		expiresAt := time.Now().AddDate(0, 0, *req.ExpiresInDays)
 		apiKey.ExpiresAt = &expiresAt
+	}
+	if req.ExactExpiry != nil && (apiKey.ExpiresAt == nil || req.ExactExpiry.Before(*apiKey.ExpiresAt)) {
+		apiKey.ExpiresAt = req.ExactExpiry
 	}
 
 	if err := s.apiKeyRepo.Create(ctx, apiKey); err != nil {

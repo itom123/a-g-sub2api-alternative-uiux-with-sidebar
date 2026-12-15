@@ -98,7 +98,12 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 		c.Request.Header.Del("X-Harness-Nonce")
 		c.Request.Header.Del("X-Harness-Signature")
 		c.Request.Header.Del("X-Harness-Device")
-		writer := &privacyWriter{ResponseWriter: c.Writer}
+		writer := newPrivacyWriter(c)
+		var requestModel struct {
+			Model string `json:"model"`
+		}
+		_ = json.Unmarshal(body, &requestModel)
+		writer.model = requestModel.Model
 		c.Writer = writer
 		defer func() { writer.finish(); c.Request.Header.Set("Authorization", original) }()
 		auth(c)

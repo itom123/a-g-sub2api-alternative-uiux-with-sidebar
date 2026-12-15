@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { checkPaymentIsolation } from './check-payment-isolation.mjs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { checkAndRemoveBuildManifest, checkPaymentIsolation } from './check-payment-isolation.mjs'
 
 function fixture() {
   const manifest = {
@@ -42,4 +45,21 @@ test('requires payment functionality and complete manifest roots', () => {
   assert.throws(() => checkPaymentIsolation(manifest), /lost its airwallex SDK/)
   delete manifest['src/views/auth/ResetPasswordView.vue']
   assert.throws(() => checkPaymentIsolation(manifest), /Missing manifest entry/)
+})
+
+test('removes the private manifest only after validating the build graph', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ag-manifest-'))
+  const path = join(directory, 'manifest.json')
+  try {
+    const manifest = fixture()
+    manifest['_shared.js'].imports = ['_airwallex.js']
+    writeFileSync(path, JSON.stringify(manifest))
+    assert.throws(() => checkAndRemoveBuildManifest(path), /eagerly loads/)
+    assert(existsSync(path), 'failed build remains inspectable')
+    writeFileSync(path, JSON.stringify(fixture()))
+    checkAndRemoveBuildManifest(path)
+    assert(!existsSync(path), 'passing build must not embed the manifest')
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })

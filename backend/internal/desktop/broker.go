@@ -47,8 +47,9 @@ type Keys interface {
 	Delete(context.Context, int64, int64) error
 }
 type Broker struct {
-	db   *redis.Client
-	keys Keys
+	db         *redis.Client
+	keys       Keys
+	deliveries *DeliveryStore
 }
 
 func New(db *redis.Client, keys Keys) *Broker { return &Broker{db: db, keys: keys} }
@@ -59,6 +60,8 @@ type consent struct {
 }
 type grant struct {
 	consent
+	DeliveryID                string  `json:",omitempty"`
+	DeliveryGrantID           string  `json:",omitempty"`
 	ImageGroupIDs             []int64 `json:",omitempty"`
 	KeyID                     int64
 	Access, Refresh, Previous string
@@ -173,6 +176,21 @@ func (g *grant) rotate(id, label, group string) session {
 }
 func keyName(id string) string { return namespace + "grant:" + digest(id) }
 
+// Separate runtime storage makes old-server rollback fail closed for receipts.
+func deliveryRuntimeKey(id string) string { return "ag:desktop:delivery:v1:grant:" + digest(id) }
+func grantData(ctx context.Context, db redis.Cmdable, id string) ([]byte, string, error) {
+	key := keyName(id)
+	data, err := db.Get(ctx, key).Bytes()
+	if errors.Is(err, redis.Nil) {
+		key = deliveryRuntimeKey(id)
+		data, err = db.Get(ctx, key).Bytes()
+	}
+	if errors.Is(err, redis.Nil) {
+		return nil, key, errInvalid
+	}
+	return data, key, err
+}
+
 // The record label is independent of the device proof and storage namespace.
 const issuedNamePrefix = "AG_> · "
 
@@ -238,7 +256,7 @@ func tokenID(token, prefix string) (string, error) {
 }
 func read(ctx context.Context, db redis.Cmdable, id string) (grant, error) {
 	var g grant
-	data, err := db.Get(ctx, keyName(id)).Bytes()
+	data, _, err := grantData(ctx, db, id)
 	if errors.Is(err, redis.Nil) {
 		return g, errInvalid
 	}
@@ -253,6 +271,14 @@ func read(ctx context.Context, db redis.Cmdable, id string) (grant, error) {
 func (b *Broker) current(ctx context.Context, g grant) (*service.APIKey, string, string, error) {
 	if g.Revoked {
 		return nil, "", "", errInvalid
+	}
+	if g.DeliveryID != "" {
+		if b.deliveries == nil {
+			return nil, "", "", errInvalid
+		}
+		if err := b.deliveries.validateActive(ctx, g); err != nil {
+			return nil, "", "", err
+		}
 	}
 	k, err := b.keys.GetByID(ctx, g.KeyID)
 	if errors.Is(err, service.ErrAPIKeyNotFound) {
@@ -308,7 +334,10 @@ func (b *Broker) change(ctx context.Context, token string, revoke bool) (*sessio
 	if err != nil {
 		return nil, err
 	}
-	key := keyName(id)
+	_, key, err := grantData(ctx, b.db, id)
+	if err != nil {
+		return nil, err
+	}
 	var pair session
 	var retired grant
 	err = b.db.Watch(ctx, func(tx *redis.Tx) error {
@@ -321,6 +350,11 @@ func (b *Broker) change(ctx context.Context, token string, revoke bool) (*sessio
 			return errInvalid
 		}
 		if revoke || replay {
+			if g.DeliveryID != "" {
+				if e = b.closeReceiptGrant(ctx, g); e != nil {
+					return e
+				}
+			}
 			g.Revoked = true
 			retired = g
 		} else {
