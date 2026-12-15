@@ -103,6 +103,9 @@ type channelCache struct {
 	// 冷路径（CRUD 操作）
 	byID     map[int64]*Channel
 	loadedAt time.Time
+
+	// A retry backoff entry is not evidence that the group has no channel.
+	loadFailed bool
 }
 
 // ChannelMappingResult 渠道映射查找结果
@@ -281,6 +284,7 @@ func expandMappingToCache(cache *channelCache, ch *Channel, gid int64, platform 
 // 通过回退 loadedAt 使剩余 TTL = channelErrorTTL。
 func (s *ChannelService) storeErrorCache() {
 	errorCache := newEmptyChannelCache()
+	errorCache.loadFailed = true
 	errorCache.loadedAt = time.Now().Add(-(channelCacheTTL - channelErrorTTL))
 	s.cache.Store(errorCache)
 }

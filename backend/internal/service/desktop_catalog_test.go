@@ -103,8 +103,8 @@ func TestDesktopCatalogRejectsTruncationAndHostileHints(t *testing.T) {
 	require.Empty(t, *reply.Data[1].ReasoningEfforts)
 	require.NotContains(t, string(body), "context_window")
 	require.NotContains(t, string(body), "max_output_tokens")
-	require.Empty(t, desktopLabel(strings.Repeat("😀", 76)))
-	require.Empty(t, desktopLabel("<b>bad</b>"))
+	require.Empty(t, desktopCatalogLabel(strings.Repeat("😀", 76)))
+	require.Empty(t, desktopCatalogLabel("<b>bad</b>"))
 	require.Equal(t, now.UTC().Add(time.Minute).Format(desktopTimeLayout), reply.Catalog.ValidUntil)
 }
 
@@ -112,12 +112,13 @@ func TestDesktopUnitDisclosureUsesSettlementPrices(t *testing.T) {
 	// Synthetic inputs to the actual billing resolver. A user replacement
 	// rate, a peak subscription factor and independent image pricing differ.
 	input, output, read, write, request, image, user := 2e-6, 6e-6, 0.5e-6, 3e-6, 0.4, 0.25, 1.5
+	flatFlex := 1.0
 	group := &Group{
 		ID: 7, Platform: PlatformOpenAI, RateMultiplier: 12, SubscriptionType: SubscriptionTypeSubscription,
 		PeakRateEnabled: true, PeakStart: "00:00", PeakEnd: "23:59", PeakRateMultiplier: 2,
 		ImageRateIndependent: true, ImageRateMultiplier: 4, ImagePrice1K: &image, ImageCountBilling: true,
 		ModelPricing: []ChannelModelPricing{
-			{Models: []string{"unit-token"}, BillingMode: BillingModeToken, InputPrice: &input, OutputPrice: &output, CacheReadPrice: &read, CacheWritePrice: &write},
+			{Models: []string{"unit-token"}, BillingMode: BillingModeToken, InputPrice: &input, OutputPrice: &output, CacheReadPrice: &read, CacheWritePrice: &write, FlexMultiplier: &flatFlex},
 			{Models: []string{"unit-request"}, BillingMode: BillingModePerRequest, PerRequestPrice: &request},
 		},
 	}

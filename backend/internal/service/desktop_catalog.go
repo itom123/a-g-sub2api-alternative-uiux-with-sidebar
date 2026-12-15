@@ -99,7 +99,7 @@ type desktopRow struct {
 	Pricing                 desktopPricing `json:"pricing"`
 }
 
-func desktopLabel(value string) string {
+func desktopCatalogLabel(value string) string {
 	value = strings.TrimSpace(value)
 	if !utf8.ValidString(value) || len(value) > 600 || len(utf16.Encode([]rune(value))) > 150 ||
 		strings.ContainsAny(value, "<>") || strings.ContainsFunc(value, func(r rune) bool {
@@ -117,9 +117,9 @@ func (s *APIKeyService) DesktopCatalogName(ctx context.Context, scope *DesktopCa
 	if err != nil || group == nil || !group.IsActive() || group.ID != scope.GroupID || group.Platform != scope.Platform {
 		return "", errDesktopCatalog
 	}
-	name := desktopLabel(group.I18n.LocalizeName(language, group.Name))
+	name := desktopCatalogLabel(group.I18n.LocalizeName(language, group.Name))
 	if name == "" {
-		name = desktopLabel(group.Name)
+		name = desktopCatalogLabel(group.Name)
 	}
 	if name == "" {
 		return "", errDesktopCatalog
@@ -137,7 +137,7 @@ func (s *DesktopCatalogScope) encode(group *Group, name string, rows []desktopRo
 	}
 	c := desktopCatalog{
 		Version: 1, Mode: "personal", DeviceID: s.DeviceID, GroupID: s.GroupID,
-		GroupName: desktopLabel(name), GroupPlatform: s.Platform,
+		GroupName: desktopCatalogLabel(name), GroupPlatform: s.Platform,
 		MaxReasoningEffort: NormalizeMaxReasoningEffort(group.MaxReasoningEffort),
 		Availability:       "configured_not_live_verified",
 	}
@@ -262,6 +262,9 @@ func (s *GatewayService) DesktopCatalog(ctx context.Context, openAI *OpenAIGatew
 		if !ok || !desktopModelID.MatchString(id) || ctx.Err() != nil {
 			return nil, errDesktopCatalog
 		}
+		if group.Platform == PlatformComposite && !source.confirmsDesktopTarget(id, target) {
+			continue
+		}
 		mapping, accounts, allowed, err := pricer.route(ctx, source, target)
 		if err != nil {
 			return nil, err
@@ -272,13 +275,15 @@ func (s *GatewayService) DesktopCatalog(ctx context.Context, openAI *OpenAIGatew
 		target.model = mapping.MappedModel
 		hints := metadata[id]
 		if !target.image {
-			if mapping.Mapped && mapping.MappedModel != id {
-				// The public pin confirms admission, not the capabilities of
-				// a different model selected by the channel.
+			remapped := mapping.Mapped && mapping.MappedModel != id
+			if remapped {
 				hints = metadata[mapping.MappedModel]
 				hints.DisplayName = ""
 			}
 			hints = intersectDesktopHints(hints, desktopSavedHints(accounts, id, snapshots, target.model))
+			if remapped {
+				hints = restrictMappedDesktopHints(hints, metadata[id])
+			}
 		}
 		row := hints.project(ctx, group, id, target, accounts, scope.EmployeeID != "")
 		pricing, allowed := pricer.price(ctx, id, target, mapping, accounts)
@@ -288,7 +293,43 @@ func (s *GatewayService) DesktopCatalog(ctx context.Context, openAI *OpenAIGatew
 		row.Pricing = pricing
 		rows = append(rows, row)
 	}
+	// Mapping and the pricing resolver must have read the same snapshots.
+	for service, snapshot := range pricer.channels {
+		if service.cache.Load() != snapshot {
+			return nil, errDesktopCatalog
+		}
+	}
 	return scope.encode(group, name, rows, now)
+}
+
+// Only narrow the existing listing. A multi-platform pool cannot be
+// represented by one vendor, capability set and price before scheduling.
+func (s *desktopModelSource) confirmsDesktopTarget(id string, target desktopTarget) bool {
+	endpoint := CompositeRouteEndpointChatCompletions
+	if target.image {
+		endpoint = CompositeRouteEndpointImages
+	}
+	if route, ok := matchCompositeRoute(s.routes, id, endpoint); ok {
+		return target.platform == route.TargetPlatform
+	}
+	best, matches := CompositeClaimNone, false
+	for i := range s.claims {
+		a := &s.claims[i]
+		if !isConcreteRequestPlatform(a.Platform) {
+			continue
+		}
+		strength := CompositeAccountClaimStrength(a, id)
+		if strength > best {
+			best, matches = strength, a.Platform == target.platform
+		} else if strength == best && a.Platform != target.platform {
+			matches = false
+		}
+	}
+	if best == CompositeClaimNone {
+		platform, ok := DetectModelPlatform(id)
+		return ok && platform == target.platform
+	}
+	return matches
 }
 
 func (s *desktopModelSource) candidates(target desktopTarget) []*Account {

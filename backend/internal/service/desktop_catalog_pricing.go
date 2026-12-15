@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -53,6 +54,7 @@ type desktopPricer struct {
 	visibility *ProviderPricingVisibility
 	now        time.Time
 	factors    map[*userGroupRateResolver]desktopFactors
+	channels   map[*ChannelService]*channelCache
 	fastLoaded bool
 	fastPolicy *OpenAIFastPolicySettings
 }
@@ -77,6 +79,41 @@ func (p *desktopPricer) multipliers(ctx context.Context, r *userGroupRateResolve
 	return f
 }
 
+// Ordinary gateway reads can continue during channel backoff. A catalogue
+// cannot turn that fallback into a verified price or model admission.
+func (p *desktopPricer) observeChannels(ctx context.Context, service *ChannelService) error {
+	if service == nil || p.channels[service] != nil {
+		return nil
+	}
+	cache, err := service.loadCache(ctx)
+	if err != nil {
+		return err
+	}
+	if cache.loadFailed {
+		return errDesktopCatalog
+	}
+	if p.channels == nil {
+		p.channels = make(map[*ChannelService]*channelCache)
+	}
+	p.channels[service] = cache
+	if p.scope != nil {
+		end := cache.loadedAt.Add(channelCacheTTL)
+		p.scope.LimitExpiry(&end)
+	}
+	return nil
+}
+
+// Chat Completions (including raw passthrough) sets BillingModel explicitly.
+// Images returns the channel request as Model and only maps UpstreamModel.
+func desktopForwardModels(a *Account, request string, image bool) (string, string) {
+	if image || !domain.UsesOpenAIGateway(a.Platform) {
+		upstream := a.GetMappedModel(request)
+		return forwardResultBillingModel(request, upstream), upstream
+	}
+	model := resolveOpenAIForwardModel(a, request, "")
+	return model, normalizeOpenAIModelForUpstream(a, model)
+}
+
 // Resolve the scheduling input once, before projecting either capabilities
 // or prices. A mapping can select an entirely different account pool.
 func (p *desktopPricer) route(ctx context.Context, source *desktopModelSource, target desktopTarget) (ChannelMappingResult, []*Account, bool, error) {
@@ -91,8 +128,16 @@ func (p *desktopPricer) route(ctx context.Context, source *desktopModelSource, t
 		channels = resolver.channelService
 	}
 	mapping := ChannelMappingResult{MappedModel: target.model}
+	if resolver != nil && resolver.channelService != channels {
+		if err := p.observeChannels(ctx, resolver.channelService); err != nil {
+			return mapping, nil, false, err
+		}
+	}
 	var lookup *channelLookup
 	if channels != nil {
+		if err := p.observeChannels(ctx, channels); err != nil {
+			return mapping, nil, false, err
+		}
 		var err error
 		lookup, err = channels.lookupGroupChannel(ctx, group.ID)
 		if err != nil {
@@ -106,22 +151,28 @@ func (p *desktopPricer) route(ctx context.Context, source *desktopModelSource, t
 			}
 		}
 	}
-	target.model = mapping.MappedModel
+	// Images selects accounts with the pre-channel routing model, then
+	// forwards the mapped request. Chat selects with the mapped name.
+	if !target.image {
+		target.model = mapping.MappedModel
+	}
 	candidates := source.candidates(target)
 	eligible := make([]*Account, 0, len(candidates))
 	for _, a := range candidates {
-		upstream := a.GetMappedModel(target.model)
-		if openAI {
-			_, upstream = resolveOpenAIForwardMappedModels(a, target.model, false)
-		}
+		_, upstream := desktopForwardModels(a, mapping.MappedModel, target.image)
 		if lookup != nil && mapping.BillingModelSource == BillingModelSourceUpstream && checkRestricted(lookup, group.ID, upstream) {
 			continue
 		}
 		if target.image != (isOpenAIImageGenerationModel(upstream) || isGeminiCompatibleImageModel(upstream)) {
 			continue
 		}
-		if target.image && target.platform == PlatformOpenAI && !a.SupportsOpenAIImageCapability(OpenAIImagesCapabilityNative) {
-			continue
+		if target.image && target.platform == PlatformOpenAI {
+			req := OpenAIImagesRequest{RequiredCapability: OpenAIImagesCapabilityNative}
+			if !a.SupportsOpenAIImageCapability(req.RequiredCapabilityForModel(mapping.MappedModel)) ||
+				validateCompatibleImagesModel(mapping.MappedModel) != nil ||
+				isGeminiCompatibleImageModel(upstream) && a.Type != AccountTypeAPIKey {
+				continue
+			}
 		}
 		eligible = append(eligible, a)
 	}
@@ -151,22 +202,32 @@ func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarg
 	if mapping.BillingModelSource == BillingModelSourceResponse {
 		return desktopPrice("variable"), true
 	}
-	var model, serviceTier string
+	var model string
+	var serviceTiers []string
 	var longContext, uncertainTier bool
-	for i, account := range accounts {
+	for _, account := range accounts {
 		request := mapping.MappedModel
-		upstream := account.GetMappedModel(request)
+		concrete, upstream := desktopForwardModels(account, request, target.image)
 		var candidate string
 		if openAI {
-			var concrete string
-			concrete, upstream = resolveOpenAIForwardMappedModels(account, request, false)
+			if target.image && target.platform != PlatformOpenAI && (mapping.Mapped || request != id || upstream != request) {
+				return desktopPrice("variable"), true
+			}
 			candidate = p.openAIBillingID(ctx, account, mapping, id, concrete, upstream)
-			if !target.image && account.IsOpenAI() {
-				tier, known := p.chatBillingTier(ctx, account, upstream)
-				if !known || i != 0 && serviceTier != tier {
+			if !target.image {
+				requested, known := p.chatOutboundTier(ctx, account, upstream)
+				if !known {
 					uncertainTier = true
+				} else {
+					// Include no observation (also unknown or conflicting)
+					// and every normalized OpenAI response processing tier.
+					for _, observed := range [...]string{"", "default", "scale", "flex", OpenAIFastTierPriority} {
+						tier := p.customerTier(account, requested, observed)
+						if !slices.Contains(serviceTiers, tier) {
+							serviceTiers = append(serviceTiers, tier)
+						}
+					}
 				}
-				serviceTier = tier
 			}
 			if gate := openAILongContextBillingGate(account); gate != nil && *gate {
 				longContext = true
@@ -204,7 +265,7 @@ func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarg
 	}
 	input := CostInput{
 		Ctx: ctx, Group: group, GroupID: &group.ID, Model: model, PricingAt: p.now,
-		Resolver: resolver, Resolved: resolved, RequestCount: 1, RateMultiplier: f.text, ServiceTier: serviceTier,
+		Resolver: resolver, Resolved: resolved, RequestCount: 1, RateMultiplier: f.text,
 	}
 	if target.image {
 		input.RateMultiplier = f.image
@@ -233,12 +294,14 @@ func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarg
 	if longContext {
 		input.LongContextBillingEnabled = &longContext
 	}
-	return desktopTokenPrice(billing, input), true
+	if len(serviceTiers) > 0 {
+		input.ServiceTier, serviceTiers = serviceTiers[0], serviceTiers[1:]
+	}
+	return desktopTokenPrice(billing, input, serviceTiers...), true
 }
 
-// Use the actual no-tier chat policy, including user-scoped rules. A
-// provider-authoritative downgrade is unknown before a response arrives.
-func (p *desktopPricer) chatBillingTier(ctx context.Context, account *Account, upstream string) (string, bool) {
+// Use the actual no-tier chat policy, including user-scoped rules.
+func (p *desktopPricer) chatOutboundTier(ctx context.Context, account *Account, upstream string) (string, bool) {
 	group := p.key.Group
 	if (group.ForceOpenAIFast || group.ForceOpenAIUltrafast) && !IsGroupContextValid(group) {
 		return "", false
@@ -265,21 +328,20 @@ func (p *desktopPricer) chatBillingTier(ctx context.Context, account *Account, u
 	if err != nil {
 		return "", false
 	}
-	tier := gjson.GetBytes(body, "service_tier").String()
-	if tier == "" {
-		return "", true
-	}
 	if account.IsShadow() {
 		return "", false
 	}
+	return gjson.GetBytes(body, "service_tier").String(), true
+}
+
+// RecordUsage resolves the response first. Free Fast then substitutes the
+// standard customer charge only for the remaining priority requests.
+func (p *desktopPricer) customerTier(account *Account, requested, observed string) string {
+	tier := ResolveOpenAIServiceTierBilling(account, requested, observed).Billing
 	if groupBillsOpenAIFastAtStandard(p.key, account, tier) {
-		return "", true
+		return ""
 	}
-	resolution := ResolveOpenAIServiceTierBilling(account, tier, "default")
-	if resolution.Downgraded {
-		return "", false
-	}
-	return resolution.Billing, true
+	return tier
 }
 
 // The public alias, mapped request and forwarded ID have different billing
@@ -330,7 +392,7 @@ func (p *desktopPricer) limitTimePricing(config *ChannelTimePricing) bool {
 	return true
 }
 
-func desktopTokenPrice(billing *BillingService, input CostInput) desktopPricing {
+func desktopTokenPrice(billing *BillingService, input CostInput, alternateTiers ...string) desktopPricing {
 	missing := desktopPrice("unavailable")
 	resolved := input.Resolved
 	fields := explicitContextPricingFields(resolved, 1)
@@ -349,17 +411,36 @@ func desktopTokenPrice(billing *BillingService, input CostInput) desktopPricing 
 	// Probe the same error-bearing calculation as settlement. A confirmed
 	// zero multiplier still requires an identified, complete underlying pair.
 	zero := input.RateMultiplier == 0
-	if zero {
-		input.RateMultiplier = 1
-	}
+	var variable bool
 	tier, err := probeContextTier(contextSegment{}, resolved, func(tokens UsageTokens) (*CostBreakdown, error) {
 		input.Tokens = tokens
 		cost, err := billing.CalculateCostUnified(input)
 		if err != nil || cost == nil || !desktopAmountValid(cost.ActualCost) {
 			return nil, errDesktopCatalog
 		}
+		// Compare the actual customer charge before rounding unit rates.
+		for _, serviceTier := range alternateTiers {
+			alternate := input
+			alternate.ServiceTier = serviceTier
+			other, err := billing.CalculateCostUnified(alternate)
+			if err != nil || other == nil || !desktopAmountValid(other.ActualCost) || other.ActualCost != cost.ActualCost {
+				variable = true
+				return nil, errDesktopCatalog
+			}
+		}
+		if zero {
+			base := input
+			base.RateMultiplier = 1
+			cost, err = billing.CalculateCostUnified(base)
+			if err != nil || cost == nil || !desktopAmountValid(cost.ActualCost) {
+				return nil, errDesktopCatalog
+			}
+		}
 		return cost, nil
 	})
+	if variable {
+		return desktopPrice("variable")
+	}
 	if err != nil || tier.Input == nil || tier.Output == nil {
 		return missing
 	}

@@ -81,6 +81,42 @@ func intersectDesktopHints(a, b desktopHints) desktopHints {
 	return a
 }
 
+// A public pin may restrict a channel target even when the target's own
+// row was filtered out. It cannot supply positive capabilities on its own.
+func restrictMappedDesktopHints(target, public desktopHints) desktopHints {
+	if public.ID == "" {
+		return target
+	}
+	if target.ID == "" {
+		target.ID = public.ID
+	}
+	denial := func(flag *bool) *bool {
+		if flag != nil && !*flag {
+			return flag
+		}
+		return nil
+	}
+	public.Tools, public.Streaming = denial(public.Tools), denial(public.Streaming)
+	public.Vision, public.Images = denial(public.Vision), denial(public.Images)
+	public.Reasoning = denial(public.Reasoning)
+	if target.Input == nil && public.Input != nil {
+		target.Input = []string{}
+	}
+	if target.Output == nil && public.Output != nil {
+		target.Output = []string{}
+	}
+	if target.ReasoningEfforts == nil && public.ReasoningEfforts != nil {
+		target.ReasoningEfforts = []string{}
+	}
+	if desktopContextLimit(target.ContextWindow) == 0 && desktopContextLimit(target.MaxContextWindow) == 0 {
+		public.ContextWindow, public.MaxContextWindow = 0, 0
+	}
+	if desktopContextLimit(target.MaxOutputTokens) == 0 {
+		public.MaxOutputTokens = 0
+	}
+	return intersectDesktopHints(target, public)
+}
+
 func desktopSavedHints(accounts []*Account, id string, snapshots map[*Account]*UpstreamModelMetadataSnapshot, request string) desktopHints {
 	var hints desktopHints
 	for _, account := range accounts {
@@ -136,13 +172,9 @@ func desktopPolicyModels(id, request string, a *Account) []string {
 	if request != "" && request != id {
 		names = append(names, request)
 	}
-	upstream := a.GetMappedModel(request)
-	if domain.UsesOpenAIGateway(a.Platform) {
-		concrete, forwarded := resolveOpenAIForwardMappedModels(a, request, false)
-		if concrete != "" && !slices.Contains(names, concrete) {
-			names = append(names, concrete)
-		}
-		upstream = forwarded
+	concrete, upstream := desktopForwardModels(a, request, false)
+	if concrete != "" && !slices.Contains(names, concrete) {
+		names = append(names, concrete)
 	}
 	if upstream != "" && !slices.Contains(names, upstream) {
 		names = append(names, upstream)
@@ -155,8 +187,8 @@ func (h desktopHints) project(ctx context.Context, group *Group, id string, targ
 	if managed {
 		row.OwnedBy = "managed"
 	}
-	if spec, ok := domain.LookupPlatform(target.platform); ok && desktopPlatform.MatchString(spec.ID) && desktopLabel(spec.DisplayName) != "" {
-		row.VendorID, row.VendorName = spec.ID, desktopLabel(spec.DisplayName)
+	if spec, ok := domain.LookupPlatform(target.platform); ok && desktopPlatform.MatchString(spec.ID) && desktopCatalogLabel(spec.DisplayName) != "" {
+		row.VendorID, row.VendorName = spec.ID, desktopCatalogLabel(spec.DisplayName)
 	}
 	if target.image {
 		enabled := true
@@ -165,7 +197,7 @@ func (h desktopHints) project(ctx context.Context, group *Group, id string, targ
 		return row
 	}
 	row.SupportedEndpoints = []string{"/v1/chat/completions"}
-	row.DisplayName = desktopLabel(h.DisplayName)
+	row.DisplayName = desktopCatalogLabel(h.DisplayName)
 	row.SupportsTools, row.SupportsStreaming, row.SupportsVision = h.Tools, h.Streaming, h.Vision
 	if h.Images != nil && !*h.Images {
 		row.SupportsImageGeneration = h.Images
@@ -177,6 +209,10 @@ func (h desktopHints) project(ctx context.Context, group *Group, id string, targ
 	}
 	row.OutputModalities = desktopModalities(h.Output, "text", "audio")
 	row.ContextWindow, row.MaxContextWindow = desktopContextLimit(h.ContextWindow), desktopContextLimit(h.MaxContextWindow)
+	if row.ContextWindow > 0 && row.MaxContextWindow > 0 {
+		limit := min(row.ContextWindow, row.MaxContextWindow)
+		row.ContextWindow, row.MaxContextWindow = limit, limit
+	}
 	row.MaxOutputTokens = desktopContextLimit(h.MaxOutputTokens)
 	row.SupportsReasoning = h.Reasoning
 	if h.Reasoning != nil && !*h.Reasoning {
