@@ -125,8 +125,8 @@ func (r *apiKeyRepository) GetByID(ctx context.Context, id int64) (*service.APIK
 //   - 不加载完整的 API Key 实体及其关联数据（User、Group 等）
 //   - 适用于删除等只需 key 与用户 ID 的场景
 func (r *apiKeyRepository) GetKeyAndOwnerID(ctx context.Context, id int64) (string, int64, error) {
-	m, err := r.activeQuery().
-		Where(apikey.IDEQ(id)).
+	m, err := clientFromContext(ctx, r.client).APIKey.Query().
+		Where(apikey.IDEQ(id), apikey.DeletedAtIsNil()).
 		Select(apikey.FieldKey, apikey.FieldUserID).
 		Only(ctx)
 	if err != nil {

@@ -21,6 +21,7 @@ import (
 
 	"database/sql"
 	dbent "github.com/Wei-Shaw/sub2api/ent"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 )
@@ -482,7 +483,31 @@ func runDeliveryAcceptance(t *testing.T, client *dbent.Client, db *sql.DB) {
 		require.True(t, pending)
 		_, err = db.Exec("DROP TRIGGER delivery_test_fail_delete ON api_keys; DROP FUNCTION delivery_test_fail_delete()")
 		require.NoError(t, err)
-		require.NoError(t, l.b.SweepDeliveries(t.Context()))
+		_, err = db.Exec("UPDATE desktop_delivery_receipts SET retain_until=$2 WHERE id=$1", in.ID, time.Now().Unix()-1)
+		require.NoError(t, err)
+		cache := &issuanceInvalidations{}
+		keys := service.NewAPIKeyService(l.repo, deliveryUsers{}, l.groups, nil, nil, cache, l.cfg)
+		sweeper := New(l.redis, keys).WithDeliveryStore(l.store)
+		// Suppress the prune after tombstoning to force a late rollback.
+		_, err = db.Exec(`CREATE FUNCTION skip_prune() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$;
+ CREATE TRIGGER skip_prune BEFORE DELETE ON desktop_delivery_receipts FOR EACH ROW EXECUTE FUNCTION skip_prune()`)
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_, _ = db.Exec("DROP TRIGGER IF EXISTS skip_prune ON desktop_delivery_receipts; DROP FUNCTION IF EXISTS skip_prune()")
+		})
+		require.ErrorIs(t, sweeper.SweepDeliveries(t.Context()), deliveryUnknown)
+		require.Equal(t, 2, l.count(t))
+		require.Zero(t, cache.deletes.Load())
+		require.Zero(t, cache.publishes.Load())
+		require.NoError(t, db.QueryRow("SELECT cleanup_pending FROM desktop_delivery_receipts WHERE id=$1", in.ID).Scan(&pending))
+		require.True(t, pending)
+		_, err = db.Exec("DROP TRIGGER skip_prune ON desktop_delivery_receipts; DROP FUNCTION skip_prune()")
+		require.NoError(t, err)
+		require.NoError(t, sweeper.SweepDeliveries(t.Context()))
+		require.ErrorIs(t, db.QueryRow("SELECT cleanup_pending FROM desktop_delivery_receipts WHERE id=$1", in.ID).Scan(&pending), sql.ErrNoRows)
+		require.NoError(t, sweeper.SweepDeliveries(t.Context()))
+		require.Equal(t, int32(1), cache.deletes.Load())
+		require.Equal(t, int32(1), cache.publishes.Load())
 		require.Equal(t, 1, l.count(t))
 		deliveryOldValid(t, l, old)
 	})

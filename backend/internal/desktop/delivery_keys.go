@@ -172,11 +172,25 @@ func (b *Broker) cleanupDelivery(ctx context.Context, id string) error {
 			r.Cleanup = false
 			r.Updated = s.clock()
 		}
-		if r.RetainUntil > 0 && r.RetainUntil <= s.clock() {
-			_, err := client.ExecContext(ctx, "DELETE FROM desktop_delivery_receipts WHERE id=$1 AND cleanup_pending=false", r.ID)
+		// A retry may finish after retention. Persist the cleared flag before
+		// the guarded delete, in the same transaction as the key tombstones.
+		if err := deliverySave(ctx, client, r, false); err != nil {
 			return err
 		}
-		return deliverySave(ctx, client, r, false)
+		if r.RetainUntil > 0 && r.RetainUntil <= s.clock() {
+			result, err := client.ExecContext(ctx, "DELETE FROM desktop_delivery_receipts WHERE id=$1 AND cleanup_pending=false", r.ID)
+			if err != nil {
+				return err
+			}
+			n, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if n != 1 {
+				return deliveryUnknown
+			}
+		}
+		return nil
 	})
 }
 func (b *Broker) SweepDeliveries(ctx context.Context) error {

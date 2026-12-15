@@ -69,7 +69,9 @@ func TestDesktopCatalogUsesVerifiedSupervisedWallet(t *testing.T) {
 	router.GET("/v1/models", gin.HandlerFunc(b.Gateway(func(c *gin.Context) {
 		value, ok := c.Get(service.DesktopCatalogScopeKey)
 		require.True(t, ok)
-		scope := value.(*service.DesktopCatalogScope)
+		scope, ok := value.(*service.DesktopCatalogScope)
+		require.True(t, ok)
+		require.NotNil(t, scope)
 		require.Equal(t, second.KeyID, scope.KeyID)
 		require.Equal(t, second.GroupID, scope.GroupID)
 		require.Equal(t, grant.DeviceID, scope.DeviceID)

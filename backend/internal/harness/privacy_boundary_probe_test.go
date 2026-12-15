@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// This probe also compiles with the exact baseline writer in a standalone
-// private module. EXPECT_LEGACY_LEAKS is used only for that recorded reproduction.
+// EXPECT_LEGACY_LEAKS is only for comparison with the legacy writer.
+// The default assertions require the managed privacy boundary.
 func TestPrivateBoundaryReproduction(t *testing.T) {
 	legacy := os.Getenv("EXPECT_LEGACY_LEAKS") == "1"
 	t.Run("nested_body", func(t *testing.T) {

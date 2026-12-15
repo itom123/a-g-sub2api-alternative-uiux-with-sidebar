@@ -76,12 +76,17 @@ func TestManagedPrivacyBoundaryHTTPPostgresOnce(t *testing.T) {
 	engine.GET("/v1/models", gin.HandlerFunc(b.Gateway(func(c *gin.Context) { c.Next() })), func(c *gin.Context) {
 		value, ok := c.Get(service.DesktopCatalogScopeKey)
 		require.True(t, ok)
-		scope := value.(*service.DesktopCatalogScope)
+		scope, ok := value.(*service.DesktopCatalogScope)
+		require.True(t, ok)
+		require.NotNil(t, scope)
 		require.Equal(t, employee, scope.EmployeeID)
 		require.Equal(t, enrollment.DeviceID, scope.DeviceID)
 		require.Equal(t, int64(71), scope.KeyID)
 		require.WithinDuration(t, session.ExpiresAt, scope.Expires, time.Millisecond)
-		key := b.keys.(*fixtureKeys).key
+		fixture, ok := b.keys.(*fixtureKeys)
+		require.True(t, ok)
+		require.NotNil(t, fixture)
+		key := fixture.key
 		body, err := discovery.DesktopCatalog(c.Request.Context(), nil, key, scope, "Fixture", false, nil, nil, time.Now())
 		require.NoError(t, err)
 		c.Data(http.StatusOK, "application/json", body)

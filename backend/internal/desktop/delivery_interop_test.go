@@ -246,8 +246,8 @@ func interopLab(t *testing.T) (*deliveryLab, *httptest.Server, <-chan struct{}) 
 	return lab, server, stop
 }
 
-// Opt-in, long-lived entry point for A's native desktop interop driver. No
-// production DSN/config/OAuth session is accepted. Stop cleanly via HTTP.
+// Opt-in native desktop interoperability fixture. No production DSN,
+// configuration or OAuth session is accepted. Stop cleanly via HTTP.
 func TestDeliveryInteropLab(t *testing.T) {
 	if os.Getenv("AG_DELIVERY_INTEROP") != "1" {
 		return

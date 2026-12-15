@@ -1158,8 +1158,10 @@ func (s *APIKeyService) Delete(ctx context.Context, id int64, userID int64) erro
 
 	// 删除成功后再清理缓存,避免"缓存已清但删除失败"的竞态。
 	// 注意:不清零创建相关计数,否则"删除后反复新建"即可绕过创建限流。
-	s.InvalidateAuthCacheByKey(ctx, key)
-	s.lastUsedTouchL1.Delete(id)
+	AfterAccountCommit(ctx, func(ctx context.Context) {
+		s.InvalidateAuthCacheByKey(ctx, key)
+		s.lastUsedTouchL1.Delete(id)
+	})
 
 	return nil
 }
