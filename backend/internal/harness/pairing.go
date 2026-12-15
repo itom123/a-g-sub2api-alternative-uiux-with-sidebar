@@ -87,6 +87,9 @@ func (b *Broker) PairStart(ctx context.Context, r *http.Request, body []byte, in
 	if err != nil {
 		return nil, err
 	}
+	if err = b.lockOwner(ctx, tx, owner); err != nil {
+		return nil, err
+	}
 	if state != "invited" {
 		return nil, Used
 	}
@@ -97,7 +100,7 @@ func (b *Broker) PairStart(ctx context.Context, r *http.Request, body []byte, in
 	if err != nil {
 		return nil, err
 	}
-	if e.Status != "active" || e.SecurityVersion != security {
+	if e.GroupID != b.groupID || e.Status != "active" || e.SecurityVersion != security {
 		return nil, Reauthorize
 	}
 	// Existing installation identities cannot silently change employee/owner.
@@ -141,6 +144,9 @@ func (b *Broker) PairStatus(ctx context.Context, r *http.Request, body []byte, i
 	}
 	if err = b.checkProof(ctx, r, body, p.Public); err != nil {
 		return nil, err
+	}
+	if !b.OwnerEligible(ctx, p.Owner) {
+		return nil, AccessUnavailable
 	}
 	state := p.State
 	if (state == "pending" || state == "approved") && !b.now().Before(p.Expires) {
@@ -202,7 +208,7 @@ func (b *Broker) RedeemPair(ctx context.Context, r *http.Request, body []byte, i
 	if p.State != "approved" {
 		return nil, Used
 	}
-	if p.Kind != "pairing" || current.Status != "active" || current.SecurityVersion != p.Security || current.Fingerprint != e.Fingerprint {
+	if p.Kind != "pairing" || current.GroupID != b.groupID || current.Status != "active" || current.SecurityVersion != p.Security || current.Fingerprint != e.Fingerprint {
 		return nil, Reauthorize
 	}
 	token := "hgd1." + randomSecret()

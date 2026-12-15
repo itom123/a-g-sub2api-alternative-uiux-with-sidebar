@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
@@ -63,6 +64,7 @@ type Broker struct {
 	cache   *redis.Client
 	keys    Keys
 	groupID int64
+	owners  map[int64]struct{}
 	cutover *time.Time
 	pepper  string
 	now     func() time.Time
@@ -71,6 +73,7 @@ type Broker struct {
 func New(db *sql.DB, cache *redis.Client, keys Keys, client *dbent.Client) *Broker {
 	gid, _ := strconv.ParseInt(os.Getenv("HARNESS_MANAGED_GROUP_ID"), 10, 64)
 	return &Broker{db: db, client: client, cache: cache, keys: keys, groupID: gid, cutover: desktopkeys.Cutover(),
+		owners: parseOwnerIDs(os.Getenv("HARNESS_MANAGED_OWNER_IDS")),
 		pepper: os.Getenv("HARNESS_MANAGED_PIN_PEPPER"), now: time.Now}
 }
 
@@ -79,8 +82,65 @@ func Provide(db *sql.DB, cache *redis.Client, keys *service.APIKeyService, clien
 	return New(db, cache, keys, client)
 }
 
+// Any malformed member disables admission for this entire process. Never log
+// or return the configured IDs. A reload requires replacing the instance.
+func parseOwnerIDs(raw string) map[int64]struct{} {
+	if len(raw) == 0 || len(raw) > 1024 {
+		return nil
+	}
+	ids := strings.Split(raw, ",")
+	if len(ids) > 64 {
+		return nil
+	}
+	owners := make(map[int64]struct{}, len(ids))
+	for _, value := range ids {
+		id, err := strconv.ParseInt(value, 10, 64)
+		if err != nil || id <= 0 || id > 9007199254740991 || strconv.FormatInt(id, 10) != value {
+			return nil
+		}
+		if _, exists := owners[id]; exists {
+			return nil
+		}
+		owners[id] = struct{}{}
+	}
+	return owners
+}
+
+func (b *Broker) retirementReady() bool {
+	return b != nil && b.db != nil && b.cache != nil
+}
+
 func (b *Broker) Enabled() bool {
-	return b != nil && b.db != nil && b.cache != nil && b.keys != nil && b.groupID > 0 && b.groupID <= 9007199254740991 && len(b.pepper) >= 32
+	return b.retirementReady() && b.keys != nil && b.groupID > 0 && b.groupID <= 9007199254740991 &&
+		len(b.pepper) >= 32 && len(b.owners) > 0
+}
+
+func (b *Broker) admitted(uid int64) bool {
+	if !b.Enabled() {
+		return false
+	}
+	_, ok := b.owners[uid]
+	return ok
+}
+
+func (b *Broker) ownerGroup(ctx context.Context, uid int64) *service.Group {
+	if !b.admitted(uid) {
+		return nil
+	}
+	// For exclusive standard groups DesktopIdentity requires the current
+	// active user's explicit group membership, independent of subscriptions.
+	_, _, group, err := b.keys.DesktopIdentity(ctx, uid, b.groupID)
+	if err != nil || group == nil || group.ID != b.groupID || !group.IsActive() || !group.IsExclusive ||
+		group.Platform != service.PlatformComposite || group.SubscriptionType != service.SubscriptionTypeStandard {
+		return nil
+	}
+	return group
+}
+
+// OwnerEligible is a private projection of current access. No positive result
+// is cached or used as authority for a later owner or employee request.
+func (b *Broker) OwnerEligible(ctx context.Context, uid int64) bool {
+	return b.ownerGroup(ctx, uid) != nil
 }
 
 func safeCode(err error) Code {

@@ -109,7 +109,7 @@ func (b *Broker) SignIn(ctx context.Context, r *http.Request, body []byte, token
 	if err != nil {
 		return nil, err
 	}
-	if current.SecurityVersion != d.SecurityVersion || current.Status != "active" {
+	if current.GroupID != b.groupID || current.SecurityVersion != d.SecurityVersion || current.Status != "active" {
 		return nil, Reauthorize
 	}
 	if err = transactionDevice(ctx, tx, d, current); err != nil {
@@ -184,7 +184,7 @@ func (b *Broker) SetPIN(ctx context.Context, r *http.Request, body []byte, token
 	if err != nil {
 		return err
 	}
-	if current.SecurityVersion != d.SecurityVersion || current.Status != "active" {
+	if current.GroupID != b.groupID || current.SecurityVersion != d.SecurityVersion || current.Status != "active" {
 		return Reauthorize
 	}
 	if in.RequestID != "" || in.PollToken != "" {
@@ -245,7 +245,7 @@ func (b *Broker) ResetRequest(ctx context.Context, r *http.Request, body []byte,
 	if err != nil {
 		return nil, err
 	}
-	if current.Status != "active" || current.SecurityVersion != d.SecurityVersion {
+	if current.GroupID != b.groupID || current.Status != "active" || current.SecurityVersion != d.SecurityVersion {
 		return nil, Reauthorize
 	}
 	if err = transactionDevice(ctx, tx, d, current); err != nil {
@@ -315,7 +315,7 @@ func (b *Broker) Refresh(ctx context.Context, r *http.Request, body []byte, toke
 		}
 		return nil, SessionExpired
 	}
-	if s.Revoked || s.RefreshHash != digest(token) || !b.now().Before(s.RefreshExpires) || current.Locked || current.Status != "active" || current.PINVersion != s.PINVersion || current.SecurityVersion != s.Security {
+	if s.Revoked || s.RefreshHash != digest(token) || !b.now().Before(s.RefreshExpires) || current.Locked || current.GroupID != b.groupID || current.Status != "active" || current.PINVersion != s.PINVersion || current.SecurityVersion != s.Security {
 		return nil, SessionExpired
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO harness_refresh_replay(refresh_hash,session_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, s.RefreshHash, s.ID)

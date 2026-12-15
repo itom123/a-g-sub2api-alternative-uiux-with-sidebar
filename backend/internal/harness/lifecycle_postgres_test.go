@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -78,13 +79,15 @@ func localHarnessDatabase(t *testing.T) *sql.DB {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	_, err = db.Exec(`CREATE TABLE users(id BIGINT PRIMARY KEY);
- CREATE TABLE groups(id BIGINT PRIMARY KEY,name TEXT,status TEXT,platform TEXT,deleted_at TIMESTAMPTZ);
+	_, err = db.Exec(`CREATE TABLE users(id BIGINT PRIMARY KEY,status TEXT DEFAULT 'active',deleted_at TIMESTAMPTZ);
+ CREATE TABLE groups(id BIGINT PRIMARY KEY,name TEXT,status TEXT,platform TEXT,deleted_at TIMESTAMPTZ,is_exclusive BOOLEAN DEFAULT true,subscription_type TEXT DEFAULT 'standard');
+ CREATE TABLE user_allowed_groups(user_id BIGINT,group_id BIGINT,PRIMARY KEY(user_id,group_id));
+ INSERT INTO user_allowed_groups VALUES(1,31);
  CREATE TABLE schema_migrations(filename TEXT PRIMARY KEY,checksum TEXT,applied_at TIMESTAMPTZ);
  CREATE TABLE api_keys(id BIGINT PRIMARY KEY,user_id BIGINT,group_id BIGINT,name TEXT,key TEXT DEFAULT 'synthetic',created_at TIMESTAMPTZ DEFAULT NOW(),quota NUMERIC DEFAULT 0,quota_used NUMERIC DEFAULT 0,status TEXT,deleted_at TIMESTAMPTZ,expires_at TIMESTAMPTZ);
  CREATE TABLE usage_logs(id BIGSERIAL PRIMARY KEY,user_id BIGINT,api_key_id BIGINT,session_id TEXT,actual_cost NUMERIC,created_at TIMESTAMPTZ DEFAULT NOW());
- INSERT INTO users VALUES(1),(2);
- INSERT INTO groups VALUES(31,'fixture composite','active','composite',NULL);
+ INSERT INTO users(id) VALUES(1),(2);
+ INSERT INTO groups(id,name,status,platform,deleted_at) VALUES(31,'fixture composite','active','composite',NULL);
  INSERT INTO api_keys(id,user_id,group_id,name,status,created_at) VALUES(71,1,31,'fixture key','active',NOW()-INTERVAL '31 days');`)
 	require.NoError(t, err)
 	_, err = db.Exec("INSERT INTO schema_migrations VALUES ($1,$2,NOW()-INTERVAL '1 hour')", desktopkeys.Migration, desktopkeys.Checksum)
@@ -193,7 +196,7 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	db := localHarnessDatabase(t)
 	b, _ := proofFixture(t)
 	b.db = db
-	group := &service.Group{ID: 31, Name: "fixture composite", Platform: service.PlatformComposite, Status: service.StatusActive, AllowImageGeneration: true}
+	group := &service.Group{ID: 31, Name: "fixture composite", Platform: service.PlatformComposite, Status: service.StatusActive, IsExclusive: true, SubscriptionType: service.SubscriptionTypeStandard, AllowImageGeneration: true}
 	keys := &fixtureKeys{group: group, key: &service.APIKey{ID: 71, UserID: 1, GroupID: &group.ID, Group: group, Key: "SYNTHETIC_KEY_ONLY", Status: service.StatusActive, Quota: 20, QuotaUsed: 3.5, User: &service.User{Balance: 9137.42, Email: "PRIVATE_OWNER_SUBSCRIPTION_7281"}}}
 	b.keys = keys
 	edit := EmployeeEdit{Name: "Fixture employee", Team: "Fixture team", KeyID: 71, Status: "active"}
@@ -321,10 +324,56 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	require.Equal(t, 3.5, snapshot.Employees[0].Quota.Used)
 	require.Equal(t, 0.75, snapshot.Employees[0].Unattributed30d)
 	other, err := b.OwnerSnapshot(t.Context(), 2)
+	require.ErrorIs(t, err, Denied)
+	require.Nil(t, other)
+	otherOwner := *b
+	otherOwner.owners = parseOwnerIDs("2")
+	otherOwner.keys = &fixtureKeys{key: &service.APIKey{UserID: 2}, group: group}
+	other, err = otherOwner.OwnerSnapshot(t.Context(), 2)
 	require.NoError(t, err)
 	require.Empty(t, other.Employees)
 	require.Empty(t, other.Keys)
 	require.Empty(t, other.Requests)
+	t.Run("owner_loss_denies_sessions_and_preserves_proof_only_retirement", func(t *testing.T) {
+		// Simulate a membership change after the service preflight.
+		_, err := db.Exec("DELETE FROM user_allowed_groups WHERE user_id=1 AND group_id=31")
+		require.NoError(t, err)
+		denied, err := signinFixture(t, b, k1, first.DeviceToken, in.PIN)
+		require.ErrorIs(t, err, AccessUnavailable)
+		require.Nil(t, denied)
+		denied, err = refreshFixture(t, b, k2, s2.RefreshToken)
+		require.ErrorIs(t, err, AccessUnavailable)
+		require.Nil(t, denied)
+		_, err = db.Exec("INSERT INTO user_allowed_groups VALUES(1,31)")
+		require.NoError(t, err)
+		group.IsExclusive = false
+		require.ErrorIs(t, accessFixture(t, b, k1, s1.AccessToken), AccessUnavailable)
+		_, err = b.Inbox(t.Context(), 1)
+		require.ErrorIs(t, err, Denied)
+		group.IsExclusive = true
+		disabled := *b
+		disabled.owners = nil
+		require.False(t, disabled.Enabled())
+		require.ErrorIs(t, accessFixture(t, &disabled, k1, s1.AccessToken), AccessUnavailable)
+		third, k3 := pairFixture(t, b, employee, "Retirement")
+		s3, err := signinFixture(t, b, k3, third.DeviceToken, in.PIN)
+		require.NoError(t, err)
+		router := gin.New()
+		router.POST(BasePath+"/device/:operation", func(c *gin.Context) { disabled.DeviceHTTP(c, nil) })
+		for _, op := range []string{"lock", "signout", "disconnect"} {
+			body := []byte("{}")
+			r := signedFixture(t, &disabled, k3, "POST", BasePath+"/device/"+op, body)
+			r.Header.Set("Authorization", "Bearer "+third.DeviceToken)
+			r.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, r)
+			require.Equal(t, http.StatusOK, rec.Code)
+		}
+		require.ErrorIs(t, accessFixture(t, b, k3, s3.AccessToken), SessionExpired)
+		_, err = signinFixture(t, b, k3, third.DeviceToken, in.PIN)
+		require.ErrorIs(t, err, Revoked)
+		require.NoError(t, accessFixture(t, b, k1, s1.AccessToken))
+	})
 	// Refresh rotation detects even an older-than-immediate predecessor.
 	r1, err := refreshFixture(t, b, k1, s1.RefreshToken)
 	require.NoError(t, err)
@@ -415,6 +464,22 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	}
 	_, err = b.Decide(t.Context(), 1, oldTicket.ID, version, "approve")
 	require.NoError(t, err)
+	t.Run("approved_pairing_cannot_release_after_owner_loss", func(t *testing.T) {
+		poll := PairPoll{ID: oldTicket.ID, Token: oldTicket.PollToken}
+		body := jsonFixture(t, poll)
+		disabled := *b
+		disabled.owners = parseOwnerIDs("2")
+		status, err := disabled.PairStatus(t.Context(), signedFixture(t, &disabled, k2, "POST", BasePath+"/device/pair-status", body), body, poll)
+		require.ErrorIs(t, err, AccessUnavailable)
+		require.Nil(t, status)
+		_, err = db.Exec("DELETE FROM user_allowed_groups WHERE user_id=1 AND group_id=31")
+		require.NoError(t, err)
+		enrollment, err := b.RedeemPair(t.Context(), signedFixture(t, b, k2, "POST", BasePath+"/device/pair-redeem", body), body, poll)
+		require.ErrorIs(t, err, AccessUnavailable)
+		require.Nil(t, enrollment)
+		_, err = db.Exec("INSERT INTO user_allowed_groups VALUES(1,31)")
+		require.NoError(t, err)
+	})
 	d2, err := b.deviceByID(t.Context(), second.DeviceID)
 	require.NoError(t, err)
 	require.NoError(t, b.EditDevice(t.Context(), 1, d2.ID, DeviceEdit{Alias: d2.Alias, Status: "revoked", Version: d2.Version}))

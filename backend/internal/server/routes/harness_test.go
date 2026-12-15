@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -17,7 +18,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestHarnessOwnerRoutesAcceptOrdinaryJWTAndRejectStaleOwner(t *testing.T) {
+type harnessRouteKeys struct {
+	harness.Keys
+	exclusive bool
+	checks    int
+}
+
+func (k *harnessRouteKeys) DesktopIdentity(_ context.Context, _ int64, gid int64) (int64, string, *service.Group, error) {
+	k.checks++
+	return 0, "", &service.Group{ID: gid, Status: service.StatusActive, Platform: service.PlatformComposite,
+		IsExclusive: k.exclusive, SubscriptionType: service.SubscriptionTypeStandard}, nil
+}
+
+func TestHarnessOwnerRoutesRequirePrivateAdmissionBeforeExpiryAndStepUp(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	t.Setenv("HARNESS_MANAGED_GROUP_ID", "31")
 	t.Setenv("HARNESS_MANAGED_PIN_PEPPER", strings.Repeat("synthetic-test-", 3))
@@ -27,26 +40,52 @@ func TestHarnessOwnerRoutesAcceptOrdinaryJWTAndRejectStaleOwner(t *testing.T) {
 	cache := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: cache.Addr()})
 	defer func() { _ = client.Close() }()
-	broker := harness.New(db, client, &service.APIKeyService{}, nil)
+	t.Setenv("HARNESS_MANAGED_OWNER_IDS", "7")
+	keys := &harnessRouteKeys{}
+	broker := harness.New(db, client, keys, nil)
+	uid := int64(8)
+	stepUps := 0
+	step := func(c *gin.Context) {
+		stepUps++
+		c.Next()
+	}
 	next := func(c *gin.Context) { c.Next() }
 	// JWTAuth deliberately mirrors the real user middleware: no auth_method is set.
 	jwt := middleware.JWTAuthMiddleware(func(c *gin.Context) {
-		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: 7})
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: uid})
 		c.Set(string(middleware.ContextKeyUserRole), service.RoleUser)
 		c.Next()
 	})
 	router := gin.New()
-	RegisterManagedHarnessRoutes(router.Group("/api/v1"), broker, jwt, middleware.AuditLogMiddleware(next), middleware.StepUpAuthMiddleware(next), nil, nil, middleware.APIKeyAuthMiddleware(next), nil)
-	mock.ExpectExec("UPDATE harness_requests").WithArgs(int64(7)).WillReturnError(errors.New("fixture database unavailable"))
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, harness.BasePath+"/owner/state", nil))
-	require.Equal(t, 503, rec.Code, "a regular authenticated customer reaches their own broker, not an admin/owner denial")
+	RegisterManagedHarnessRoutes(router.Group("/api/v1"), broker, jwt, middleware.AuditLogMiddleware(next), middleware.StepUpAuthMiddleware(step), nil, nil, middleware.APIKeyAuthMiddleware(next), nil)
+	get := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, harness.BasePath+path, nil))
+		return rec
+	}
+	post := func(owner string) int {
+		rec := httptest.NewRecorder()
+		request := httptest.NewRequest(http.MethodPost, harness.BasePath+"/owner/invitations", strings.NewReader("{"))
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("X-Harness-Owner", owner)
+		router.ServeHTTP(rec, request)
+		return rec.Code
+	}
+	require.Equal(t, 403, get("/owner/state").Code)
+	require.Equal(t, 403, get("/owner/requests").Code)
+	require.Equal(t, 403, post("8"))
+	require.Zero(t, keys.checks)
+	uid = 7
+	require.Equal(t, 403, get("/owner/requests").Code, "public group is insufficient")
+	require.Equal(t, 403, post("7"))
+	keys.exclusive = true
+	require.Equal(t, 403, post("8"))
+	require.Zero(t, stepUps)
+	mock.ExpectExec("UPDATE harness_requests").WithArgs(uid).WillReturnError(errors.New("fixture database unavailable"))
+	rec := get("/owner/state")
+	require.Equal(t, 503, rec.Code)
 	require.NotContains(t, rec.Body.String(), "fixture database unavailable")
-	rec = httptest.NewRecorder()
-	request := httptest.NewRequest(http.MethodPost, harness.BasePath+"/owner/invitations", strings.NewReader("{}"))
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Harness-Owner", "8")
-	router.ServeHTTP(rec, request)
-	require.Equal(t, 403, rec.Code)
+	require.Equal(t, 400, post("7"))
+	require.Equal(t, 1, stepUps)
 	require.NoError(t, mock.ExpectationsWereMet())
 }

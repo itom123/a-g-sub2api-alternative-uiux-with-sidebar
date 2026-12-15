@@ -45,10 +45,43 @@ func (f *fixtureKeys) Update(_ context.Context, _ int64, owner int64, in service
 	return f.key, nil
 }
 func (f *fixtureKeys) DesktopIdentity(_ context.Context, owner, group int64) (int64, string, *service.Group, error) {
-	if owner != f.key.UserID || group != f.group.ID {
+	if f.key == nil || f.group == nil || owner != f.key.UserID || group != f.group.ID {
 		return 0, "", nil, Denied
 	}
 	return owner, "fixture-identity", f.group, nil
+}
+
+func TestHarnessPrivateOwnerAdmissionRequiresCurrentExclusiveMembership(t *testing.T) {
+	b, _ := proofFixture(t)
+	group := &service.Group{ID: 31, Status: service.StatusActive, Platform: service.PlatformComposite,
+		IsExclusive: true, SubscriptionType: service.SubscriptionTypeStandard}
+	keys := &fixtureKeys{key: &service.APIKey{UserID: 1}, group: group}
+	b.keys = keys
+	for _, raw := range []string{"", "0", "-1", "01", "+1", "1, 2", "1,", "1,1", "1,x", "9007199254740992", strings.Repeat("1", 1025)} {
+		b.owners = parseOwnerIDs(raw)
+		require.False(t, b.Enabled())
+		require.False(t, b.OwnerEligible(t.Context(), 1))
+	}
+	b.owners = parseOwnerIDs("1,3")
+	require.True(t, b.OwnerEligible(t.Context(), 1))
+	require.False(t, b.OwnerEligible(t.Context(), 3), "private admission alone is insufficient")
+	b.owners = parseOwnerIDs("3")
+	require.False(t, b.OwnerEligible(t.Context(), 1), "group access alone is insufficient")
+	b.owners = parseOwnerIDs("1")
+	for _, change := range []func(*service.Group){
+		func(g *service.Group) { g.Status = "disabled" },
+		func(g *service.Group) { g.IsExclusive = false },
+		func(g *service.Group) { g.Platform = service.PlatformOpenAI },
+		func(g *service.Group) { g.SubscriptionType = service.SubscriptionTypeSubscription },
+		func(g *service.Group) { g.ID++ },
+	} {
+		changed := *group
+		change(&changed)
+		keys.group = &changed
+		require.False(t, b.OwnerEligible(t.Context(), 1))
+	}
+	keys.group = nil
+	require.False(t, b.OwnerEligible(t.Context(), 1))
 }
 
 func proofFixture(t *testing.T) (*Broker, ed25519.PrivateKey) {
@@ -58,7 +91,7 @@ func proofFixture(t *testing.T) (*Broker, ed25519.PrivateKey) {
 	t.Cleanup(func() { _ = client.Close() })
 	_, private, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	return &Broker{db: &sql.DB{}, cache: client, keys: &fixtureKeys{}, groupID: 31, pepper: strings.Repeat("synthetic-test-pepper-", 2), now: time.Now}, private
+	return &Broker{db: &sql.DB{}, cache: client, keys: &fixtureKeys{}, groupID: 31, owners: parseOwnerIDs("1"), pepper: strings.Repeat("synthetic-test-pepper-", 2), now: time.Now}, private
 }
 
 func fixturePublic(t *testing.T, private ed25519.PrivateKey) ed25519.PublicKey {

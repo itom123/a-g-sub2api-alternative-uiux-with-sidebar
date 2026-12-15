@@ -116,11 +116,18 @@ func (b *Broker) Capabilities(c *gin.Context) {
 		"gateway_paths": []string{"GET /v1/models", "POST /v1/chat/completions", "POST /v1/images/generations"}})
 }
 
-func (b *Broker) OwnerHTTP(c *gin.Context) {
-	if !b.Enabled() {
-		fail(c, Unavailable)
+// RequireOwnerWrite runs before step-up. Each operation checks its own
+// binding again, including at the transaction that changes permissions.
+func (b *Broker) RequireOwnerWrite(c *gin.Context) {
+	uid, err := owner(c)
+	if err != nil || !b.OwnerEligible(c.Request.Context(), uid) {
+		fail(c, Denied)
 		return
 	}
+	c.Next()
+}
+
+func (b *Broker) OwnerHTTP(c *gin.Context) {
 	uid, err := owner(c)
 	if err != nil {
 		fail(c, err)
@@ -130,10 +137,6 @@ func (b *Broker) OwnerHTTP(c *gin.Context) {
 	kind := c.Param("operation")
 	if c.Request.Method == http.MethodGet {
 		if kind == "requests" {
-			if err = b.expireRequests(ctx, uid); err != nil {
-				fail(c, err)
-				return
-			}
 			list, er := b.Inbox(ctx, uid)
 			if er != nil {
 				fail(c, er)
@@ -210,6 +213,12 @@ func (b *Broker) OwnerHTTP(c *gin.Context) {
 }
 
 func (b *Broker) Inbox(ctx context.Context, uid int64) ([]Request, error) {
+	if !b.OwnerEligible(ctx, uid) {
+		return nil, Denied
+	}
+	if err := b.expireRequests(ctx, uid); err != nil {
+		return nil, err
+	}
 	rows, err := b.db.QueryContext(ctx, "SELECT "+requestColumns+` FROM harness_requests r JOIN harness_employees e ON e.id=r.employee_id
  WHERE r.owner_id=$1 AND r.updated_at>NOW()-INTERVAL '1 day' AND r.state<>'invited' ORDER BY r.updated_at DESC,r.id`, uid)
 	if err != nil {
@@ -224,15 +233,22 @@ func (b *Broker) Inbox(ctx context.Context, uid int64) ([]Request, error) {
 		}
 		list = append(list, *r)
 	}
-	return list, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	if !b.OwnerEligible(ctx, uid) {
+		return nil, Denied
+	}
+	return list, nil
 }
 
 func (b *Broker) DeviceHTTP(c *gin.Context, catalog Catalog) {
-	if !b.Enabled() {
+	operation := c.Param("operation")
+	retire := operation == "challenge" || operation == "lock" || operation == "signout" || operation == "disconnect"
+	if !b.Enabled() && !(retire && b.retirementReady()) {
 		fail(c, Unavailable)
 		return
 	}
-	operation := c.Param("operation")
 	read := operation == "policy" || operation == "quota" || operation == "models"
 	if (read && c.Request.Method != http.MethodGet) || (!read && c.Request.Method != http.MethodPost) {
 		fail(c, Invalid)

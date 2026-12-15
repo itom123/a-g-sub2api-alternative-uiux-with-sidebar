@@ -87,13 +87,16 @@ func deliveryTestDatabase(t *testing.T) (*sql.DB, string) {
 	return db, dsn
 }
 
-type deliveryUsers struct{ service.UserRepository }
+type deliveryUsers struct {
+	service.UserRepository
+	allowed []int64
+}
 
-func (deliveryUsers) GetByID(_ context.Context, id int64) (*service.User, error) {
+func (u deliveryUsers) GetByID(_ context.Context, id int64) (*service.User, error) {
 	if id != 45 {
 		return nil, service.ErrUserNotFound
 	}
-	return &service.User{ID: 45, Email: "fixture@example.invalid", Username: "SYNTHETIC PERSONAL ACCOUNT", PasswordHash: "SYNTHETIC_ONLY", Status: service.StatusActive, TokenVersion: 5, TokenVersionResolved: true, Balance: 9137.42}, nil
+	return &service.User{ID: 45, AllowedGroups: u.allowed, Email: "fixture@example.invalid", Username: "SYNTHETIC PERSONAL ACCOUNT", PasswordHash: "SYNTHETIC_ONLY", Status: service.StatusActive, TokenVersion: 5, TokenVersionResolved: true, Balance: 9137.42}, nil
 }
 
 type deliveryGroups struct {
@@ -461,9 +464,20 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		t.Setenv("DESKTOP_ISSUANCE_CUTOVER_AT", time.Now().Add(-30*time.Minute).UTC().Format(time.RFC3339))
 		t.Setenv("HARNESS_MANAGED_GROUP_ID", "31")
 		t.Setenv("HARNESS_MANAGED_PIN_PEPPER", strings.Repeat("synthetic-test-", 3))
+		t.Setenv("HARNESS_MANAGED_OWNER_IDS", "45")
 		l := newDeliveryLab(t, client, db)
-		owner := harness.New(db, l.redis, l.keys, client)
 		ctx := t.Context()
+		_, err := db.Exec("UPDATE groups SET is_exclusive=true WHERE id=31")
+		require.NoError(t, err)
+		t.Cleanup(func() {
+			_, _ = db.Exec("DELETE FROM user_allowed_groups WHERE user_id=45 AND group_id=31; UPDATE groups SET is_exclusive=false WHERE id=31")
+		})
+		require.NoError(t, client.UserAllowedGroup.Create().SetUserID(45).SetGroupID(31).Exec(ctx))
+		exclusive := *l.groups.groups[31]
+		exclusive.IsExclusive = true
+		groups := &deliveryGroups{groups: map[int64]*service.Group{31: &exclusive}}
+		keys := service.NewAPIKeyService(l.repo, deliveryUsers{allowed: []int64{31}}, groups, nil, nil, nil, l.cfg)
+		owner := harness.New(db, l.redis, keys, client)
 		group := int64(31)
 		create := func(name string) int64 {
 			k, err := l.keys.Create(ctx, 45, service.CreateAPIKeyRequest{Name: name, GroupID: &group, Quota: 20})

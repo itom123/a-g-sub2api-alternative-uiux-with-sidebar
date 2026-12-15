@@ -42,8 +42,8 @@ type Snapshot struct {
 }
 
 func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, error) {
-	if !b.Enabled() {
-		return nil, Unavailable
+	if !b.OwnerEligible(ctx, owner) {
+		return nil, Denied
 	}
 	if err := b.expireRequests(ctx, owner); err != nil {
 		return nil, err
@@ -191,7 +191,13 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 		}
 		out.Audit = append(out.Audit, a)
 	}
-	return out, rows.Err()
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	if !b.OwnerEligible(ctx, owner) {
+		return nil, Denied
+	}
+	return out, nil
 }
 
 type EmployeeEdit struct {
@@ -223,12 +229,12 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 		(in.Status != "active" && in.Status != "paused" && in.Status != "deleted") {
 		return "", Invalid
 	}
-	k, err := b.keys.GetByID(ctx, in.KeyID)
-	if err != nil || k == nil || k.UserID != owner || k.GroupID == nil || *k.GroupID != b.groupID || k.IsExpired() || (!k.IsActive() && k.Status != service.StatusAPIKeyQuotaExhausted) {
+	g := b.ownerGroup(ctx, owner)
+	if g == nil || in.Images && !g.AllowImageGeneration {
 		return "", Denied
 	}
-	_, _, g, err := b.keys.DesktopIdentity(ctx, owner, b.groupID)
-	if err != nil || g == nil || !g.IsActive() || g.Platform != service.PlatformComposite || in.Images && !g.AllowImageGeneration {
+	k, err := b.keys.GetByID(ctx, in.KeyID)
+	if err != nil || k == nil || k.UserID != owner || k.GroupID == nil || *k.GroupID != b.groupID || k.IsExpired() || (!k.IsActive() && k.Status != service.StatusAPIKeyQuotaExhausted) {
 		return "", Denied
 	}
 	tx, err := b.db.BeginTx(ctx, nil)
@@ -245,6 +251,8 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 		if e.Version != in.Version {
 			return "", Conflict
 		}
+	} else if err = b.lockOwner(ctx, tx, owner); err != nil {
+		return "", err
 	}
 	if err = b.lockAssignableKey(ctx, tx, k.ID, owner, b.groupID); err != nil {
 		return "", err
@@ -311,8 +319,7 @@ func (b *Broker) ChangeEmployeeStatus(ctx context.Context, owner int64, id strin
 		if er != nil || k == nil || k.UserID != owner || k.GroupID == nil || *k.GroupID != b.groupID || e.GroupID != b.groupID || k.IsExpired() || (!k.IsActive() && k.Status != service.StatusAPIKeyQuotaExhausted) || digest(k.Key) != e.Fingerprint {
 			return Reauthorize
 		}
-		_, _, g, er := b.keys.DesktopIdentity(ctx, owner, b.groupID)
-		if er != nil || g == nil || !g.IsActive() || g.Platform != service.PlatformComposite {
+		if !b.OwnerEligible(ctx, owner) {
 			return AccessUnavailable
 		}
 	}
@@ -364,6 +371,9 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 	if !b.Enabled() || b.client == nil {
 		return Unavailable
 	}
+	if !b.OwnerEligible(ctx, owner) {
+		return Denied
+	}
 	tx, err := b.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -377,10 +387,15 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 	rows, err := client.QueryContext(ctx, `SELECT e.version,e.api_key_id,e.key_fingerprint,
  k.quota=$4::numeric AND k.rate_limit_5h=$5::numeric AND k.rate_limit_1d=$6::numeric AND k.rate_limit_7d=$7::numeric
  FROM harness_employees e JOIN api_keys k ON k.id=e.api_key_id
+ JOIN users u ON u.id=e.owner_id AND u.status='active' AND u.deleted_at IS NULL
+ JOIN user_allowed_groups a ON a.user_id=u.id AND a.group_id=e.group_id
+ JOIN groups g ON g.id=a.group_id AND g.status='active' AND g.deleted_at IS NULL
  WHERE e.id=$1 AND e.owner_id=$2 AND e.status<>'deleted' AND e.group_id=$3
+ AND g.is_exclusive AND g.platform=$8 AND g.subscription_type=$9
  AND k.user_id=e.owner_id AND k.group_id=e.group_id AND k.deleted_at IS NULL
- AND`+desktopkeys.Unissued+` FOR UPDATE OF e,k`, id, owner, b.groupID,
-		expected.Quota, expected.RateLimit5h, expected.RateLimit1d, expected.RateLimit7d)
+ AND`+desktopkeys.Unissued+` FOR UPDATE OF e,k FOR SHARE OF u,a,g`, id, owner, b.groupID,
+		expected.Quota, expected.RateLimit5h, expected.RateLimit1d, expected.RateLimit7d,
+		service.PlatformComposite, service.SubscriptionTypeStandard)
 	if err != nil {
 		return err
 	}

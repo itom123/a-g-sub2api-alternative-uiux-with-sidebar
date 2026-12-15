@@ -9,7 +9,7 @@ import (
 )
 
 func (b *Broker) Challenge(ctx context.Context, id string) (string, error) {
-	if !b.Enabled() || !devicePattern.MatchString(id) {
+	if !b.retirementReady() || !devicePattern.MatchString(id) {
 		return "", Unavailable
 	}
 	nonce := randomSecret()

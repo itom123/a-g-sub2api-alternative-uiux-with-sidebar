@@ -39,7 +39,7 @@ func (r *imageCatalogRoutes) ListByGroup(context.Context, int64, bool) ([]servic
 func TestManagedImageCatalogueIsolatedPostgres(t *testing.T) {
 	b, _ := proofFixture(t)
 	b.db = localHarnessDatabase(t)
-	group := &service.Group{ID: 31, Platform: service.PlatformComposite, Status: service.StatusActive, AllowImageGeneration: true}
+	group := &service.Group{ID: 31, Platform: service.PlatformComposite, Status: service.StatusActive, IsExclusive: true, SubscriptionType: service.SubscriptionTypeStandard, AllowImageGeneration: true}
 	b.keys = &fixtureKeys{group: group, key: &service.APIKey{ID: 71, UserID: 1, GroupID: &group.ID, Group: group, Key: "SYNTHETIC_KEY_ONLY", Status: service.StatusActive}}
 	edit := EmployeeEdit{Name: "Fixture employee", KeyID: 71, Status: "active", Images: true}
 	employee, err := b.EditEmployee(t.Context(), 1, "", edit)

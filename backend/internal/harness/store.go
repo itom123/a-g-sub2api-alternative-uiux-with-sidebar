@@ -35,9 +35,34 @@ func scanEmployee(row rowScanner) (*employeeRecord, error) {
 	return e, err
 }
 
+// Hold the entitlement through the commit that releases a credential. A
+// concurrent removal either commits first and denies the grant, or waits for
+// commit and is enforced again on the very next request. Retirement uses its
+// own proof-only path and never takes this lock.
+func (b *Broker) lockOwner(ctx context.Context, q rowQuery, owner int64) error {
+	if !b.admitted(owner) {
+		return AccessUnavailable
+	}
+	var ok int
+	err := q.QueryRowContext(ctx, `SELECT 1 FROM users u
+ JOIN user_allowed_groups a ON a.user_id=u.id
+ JOIN groups g ON g.id=a.group_id
+ WHERE u.id=$1 AND g.id=$2 AND u.status='active' AND u.deleted_at IS NULL
+ AND g.status='active' AND g.deleted_at IS NULL AND g.is_exclusive
+ AND g.platform=$3 AND g.subscription_type=$4 FOR SHARE OF u,a,g`,
+		owner, b.groupID, service.PlatformComposite, service.SubscriptionTypeStandard).Scan(&ok)
+	if err != nil {
+		return AccessUnavailable
+	}
+	return nil
+}
+
 func (b *Broker) employee(ctx context.Context, q rowQuery, id string, owner int64, lock bool) (*employeeRecord, error) {
 	suffix := ""
 	if lock {
+		if err := b.lockOwner(ctx, q, owner); err != nil {
+			return nil, err
+		}
 		suffix = " FOR UPDATE OF e"
 	}
 	return scanEmployee(q.QueryRowContext(ctx, "SELECT "+employeeColumns+employeeJoin+
@@ -95,6 +120,10 @@ func (b *Broker) employeeKey(ctx context.Context, e *employeeRecord) (*service.A
 	if e.Status != "active" {
 		return nil, Paused
 	}
+	g := b.ownerGroup(ctx, e.OwnerID)
+	if g == nil {
+		return nil, AccessUnavailable
+	}
 	k, err := b.keys.GetByID(ctx, e.KeyID)
 	if err != nil && !errors.Is(err, service.ErrAPIKeyNotFound) {
 		return nil, AccessUnavailable
@@ -115,10 +144,6 @@ func (b *Broker) employeeKey(ctx context.Context, e *employeeRecord) (*service.A
 	}
 	if k.Key == "" || k.IsExpired() || (!k.IsActive() && k.Status != service.StatusAPIKeyQuotaExhausted) {
 		return nil, b.invalidateBinding(ctx, e)
-	}
-	_, _, g, err := b.keys.DesktopIdentity(ctx, e.OwnerID, e.GroupID)
-	if err != nil || g == nil || !g.IsActive() || g.Platform != service.PlatformComposite {
-		return nil, AccessUnavailable
 	}
 	k.Group = g
 	return k, nil
