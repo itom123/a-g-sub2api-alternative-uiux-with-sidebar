@@ -195,8 +195,8 @@ export async function register(userData: RegisterRequest, isCurrent?: () => bool
  * Get current authenticated user
  * @returns User profile data
  */
-export async function getCurrentUser() {
-  return apiClient.get<CurrentUserResponse>('/auth/me')
+export async function getCurrentUser(signal?: AbortSignal) {
+  return apiClient.get<CurrentUserResponse>('/auth/me', { signal })
 }
 
 /**

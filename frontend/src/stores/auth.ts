@@ -4,7 +4,7 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, computed, readonly } from 'vue'
+import { ref, computed, onScopeDispose, readonly } from 'vue'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
 import type {
   User,
@@ -101,6 +101,7 @@ export const useAuthStore = defineStore('auth', () => {
   let admission = 0
   let restoring: Promise<void> | undefined
   let acceptingProfile = false
+  let profileController = new AbortController()
 
   function clearHarnessOwner() {
     admittedOwner.value = null
@@ -108,6 +109,8 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function beginSession() {
+    profileController.abort()
+    profileController = new AbortController()
     clearHarnessOwner()
     acceptingProfile = false
     restoring = undefined
@@ -115,16 +118,67 @@ export const useAuthStore = defineStore('auth', () => {
     return () => session === version
   }
 
-  function onAuthStorage(event: StorageEvent) {
-    if (event.key === null || (event.key === AUTH_TOKEN_KEY && !event.newValue)) {
-      beginSession()
-    } else if (event.key === AUTH_USER_KEY) {
-      try {
-        if (event.newValue && JSON.parse(event.newValue)?.id === user.value?.id) return
-      } catch { /* An unreadable profile cannot establish access. */ }
-      beginSession()
-      acceptingProfile = !!event.newValue
+  function beginSignIn() {
+    const current = beginSession()
+    // A peer can write a replacement before its storage event reaches us.
+    const original = localStorage.getItem(AUTH_TOKEN_KEY)
+    const ownsStorage = () => current() && original === localStorage.getItem(AUTH_TOKEN_KEY)
+    return {
+      current,
+      ownsStorage,
+      failed() {
+        if (ownsStorage()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      }
     }
+  }
+
+  function clearTabSession() {
+    beginSession()
+    stopAutoRefresh()
+    stopTokenRefresh()
+    token.value = null
+    refreshTokenValue.value = null
+    tokenExpiresAt.value = null
+    user.value = null
+    runMode.value = 'standard'
+    pendingAuthSession.value = null
+  }
+
+  function onAuthStorage(event: StorageEvent) {
+    if (event.storageArea && event.storageArea !== localStorage) return
+    if (event.key !== null && event.key !== AUTH_TOKEN_KEY && event.key !== AUTH_USER_KEY) return
+    if (event.key === null || !event.newValue) {
+      clearTabSession()
+      return
+    }
+    // Ignore an ordinary same-account profile update or token rotation.
+    // A peer login can write the two entries in either order.
+    const savedToken = localStorage.getItem(AUTH_TOKEN_KEY)
+    const savedUser = localStorage.getItem(AUTH_USER_KEY)
+    if (!savedToken || !savedUser) return
+    try {
+      const { harness_owner: _ignored, ...cached } = JSON.parse(savedUser)
+      if (acceptingProfile && cached.id === user.value?.id && token.value) return
+      clearTabSession()
+      if (!Number.isSafeInteger(cached.id) || cached.id <= 0) return
+      // The next normal profile refresh supplies any private owner signal.
+      restoreProfile(savedToken, cached, false)
+    } catch {
+      clearTabSession()
+    }
+  }
+
+  // Store construction precedes the router's initial checkAuth. Expose the
+  // same listener to App so mounting it cannot register a second callback.
+  if (typeof window !== 'undefined') {
+    window.addEventListener('storage', onAuthStorage)
+    onScopeDispose(() => {
+      window.removeEventListener('storage', onAuthStorage)
+      session++
+      profileController.abort()
+      stopAutoRefresh()
+      stopTokenRefresh()
+    })
   }
 
   async function awaitHarnessOwner() {
@@ -141,6 +195,23 @@ export const useAuthStore = defineStore('auth', () => {
 
   // ==================== Actions ====================
 
+  function restoreProfile(savedToken: string, cached: User, immediately: boolean) {
+    token.value = savedToken
+    user.value = cached
+    acceptingProfile = true
+    refreshTokenValue.value = localStorage.getItem(REFRESH_TOKEN_KEY)
+    const expires = localStorage.getItem(TOKEN_EXPIRES_AT_KEY)
+    tokenExpiresAt.value = expires ? parseInt(expires, 10) : null
+    if (immediately) {
+      const version = session
+      restoring = refreshUser().then(() => undefined).catch((error) => {
+        if (version === session) console.error('Failed to refresh user on init:', error)
+      })
+    }
+    startAutoRefresh()
+    if (refreshTokenValue.value && tokenExpiresAt.value !== null) scheduleTokenRefreshAt(tokenExpiresAt.value)
+  }
+
   /**
    * Initialize auth state from localStorage
    * Call this on app startup to restore session
@@ -150,32 +221,12 @@ export const useAuthStore = defineStore('auth', () => {
     beginSession()
     const savedToken = localStorage.getItem(AUTH_TOKEN_KEY)
     const savedUser = localStorage.getItem(AUTH_USER_KEY)
-    const savedRefreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
-    const savedExpiresAt = localStorage.getItem(TOKEN_EXPIRES_AT_KEY)
     pendingAuthSession.value = getPersistedPendingAuthSession()
 
     if (savedToken && savedUser) {
       try {
-        token.value = savedToken
         const { harness_owner: _ignored, ...cached } = JSON.parse(savedUser)
-        user.value = cached
-        acceptingProfile = true
-        refreshTokenValue.value = savedRefreshToken
-        tokenExpiresAt.value = savedExpiresAt ? parseInt(savedExpiresAt, 10) : null
-
-        // Immediately refresh user data from backend (async, don't block)
-        restoring = refreshUser().then(() => undefined).catch((error) => {
-          console.error('Failed to refresh user on init:', error)
-        })
-
-        // Start auto-refresh interval for user data
-        startAutoRefresh()
-
-        // Start proactive token refresh if we have refresh token and expiry info
-        // Note: use !== null to handle case when tokenExpiresAt.value is 0 (expired)
-        if (savedRefreshToken && tokenExpiresAt.value !== null) {
-          scheduleTokenRefreshAt(tokenExpiresAt.value)
-        }
+        restoreProfile(savedToken, cached, true)
       } catch (error) {
         console.error('Failed to parse saved user data:', error)
         clearAuth({ preservePendingAuthSession: true })
@@ -289,10 +340,10 @@ export const useAuthStore = defineStore('auth', () => {
    * @throws Error if login fails
    */
   async function login(credentials: LoginRequest): Promise<LoginResponse> {
-    const current = beginSession()
+    const attempt = beginSignIn()
     try {
-      const response = await authAPI.login(credentials, current)
-      if (!current()) throw new Error('Session changed')
+      const response = await authAPI.login(credentials, attempt.ownsStorage)
+      if (!attempt.current()) throw new Error('Session changed')
 
       // If 2FA is required, return the response without setting auth state
       if (isTotp2FARequired(response)) {
@@ -305,7 +356,7 @@ export const useAuthStore = defineStore('auth', () => {
       return response
     } catch (error) {
       // Clear any partial state on error
-      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      attempt.failed()
       throw error
     }
   }
@@ -318,27 +369,27 @@ export const useAuthStore = defineStore('auth', () => {
    * @throws Error if 2FA verification fails
    */
   async function login2FA(tempToken: string, totpCode: string): Promise<User> {
-    const current = beginSession()
+    const attempt = beginSignIn()
     try {
-      const response = await authAPI.login2FA({ temp_token: tempToken, totp_code: totpCode }, current)
-      if (!current()) throw new Error('Session changed')
+      const response = await authAPI.login2FA({ temp_token: tempToken, totp_code: totpCode }, attempt.ownsStorage)
+      if (!attempt.current()) throw new Error('Session changed')
       setAuthFromResponse(response)
       return user.value!
     } catch (error) {
-      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      attempt.failed()
       throw error
     }
   }
 
   async function loginWithPasskey(proof?: ActionCaptchaRequestProof): Promise<User> {
-    const current = beginSession()
+    const attempt = beginSignIn()
     try {
       const response = await passkeyAPI.login(proof)
-      if (!current()) throw new Error('Session changed')
+      if (!attempt.ownsStorage()) throw new Error('Session changed')
       setAuthFromResponse(response)
       return user.value!
     } catch (error) {
-      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      attempt.failed()
       throw error
     }
   }
@@ -388,10 +439,10 @@ export const useAuthStore = defineStore('auth', () => {
    * @throws Error if registration fails
    */
   async function register(userData: RegisterRequest): Promise<User> {
-    const current = beginSession()
+    const attempt = beginSignIn()
     try {
-      const response = await authAPI.register(userData, current)
-      if (!current()) throw new Error('Session changed')
+      const response = await authAPI.register(userData, attempt.ownsStorage)
+      if (!attempt.current()) throw new Error('Session changed')
 
       // Use the common helper to set auth state
       setAuthFromResponse(response)
@@ -399,7 +450,7 @@ export const useAuthStore = defineStore('auth', () => {
       return user.value!
     } catch (error) {
       // Clear any partial state on error
-      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      attempt.failed()
       throw error
     }
   }
@@ -501,7 +552,7 @@ export const useAuthStore = defineStore('auth', () => {
     const access = admission
     const previous = user.value?.id
     try {
-      const response = await authAPI.getCurrentUser()
+      const response = await authAPI.getCurrentUser(profileController.signal)
       if (version !== session || request !== profile || !acceptingProfile) {
         if (user.value) return user.value
         throw new Error('Session changed')
@@ -535,16 +586,7 @@ export const useAuthStore = defineStore('auth', () => {
    * Internal helper function
    */
   function clearAuth(options?: { preservePendingAuthSession?: boolean }): void {
-    beginSession()
-    // Stop auto-refresh
-    stopAutoRefresh()
-    // Stop token refresh
-    stopTokenRefresh()
-
-    token.value = null
-    refreshTokenValue.value = null
-    tokenExpiresAt.value = null
-    user.value = null
+    clearTabSession()
     localStorage.removeItem(AUTH_TOKEN_KEY)
     localStorage.removeItem(AUTH_USER_KEY)
     localStorage.removeItem(REFRESH_TOKEN_KEY)
@@ -573,7 +615,7 @@ export const useAuthStore = defineStore('auth', () => {
     harnessOwnerId,
     awaitHarnessOwner,
     clearHarnessOwner,
-    onAuthStorage,
+    onAuthStorage: computed(() => onAuthStorage),
     isAdmin,
     isSimpleMode,
     hasPendingAuthSession,

@@ -60,7 +60,90 @@ describe('useAuthStore', () => {
   })
 
   afterEach(() => {
+    useAuthStore().$dispose()
     vi.useRealTimers()
+  })
+
+  describe('session changes across tabs', () => {
+    const notify = (key: string, newValue: string | null) =>
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+
+    it.each(['same', 'different'])('restores the %s account after peer logout only with a fresh owner signal', async (variant) => {
+      const store = useAuthStore()
+      mockLogin.mockResolvedValueOnce({ ...fakeAuthResponse, harness_owner: true })
+      await store.login({} as Parameters<typeof store.login>[0])
+      expect(store.harnessOwnerId).toBe(fakeUser.id)
+      localStorage.removeItem('auth_token')
+      notify('auth_token', null)
+      expect(store.isAuthenticated).toBe(false)
+      expect(store.user).toBeNull()
+      expect(store.token).toBeNull()
+      expect(store.harnessOwnerId).toBeNull()
+      // The receiving tab cannot remove the other tab's remaining keys.
+      expect(localStorage.getItem('auth_user')).toBe(JSON.stringify(fakeUser))
+      localStorage.clear()
+      notify('auth_user', null)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(mockGetCurrentUser).not.toHaveBeenCalled()
+      const next = variant === 'same' ? fakeUser : fakeAdminUser
+      const profile = JSON.stringify({ ...next, harness_owner: true })
+      localStorage.setItem('auth_token', fakeAuthResponse.access_token)
+      notify('auth_token', fakeAuthResponse.access_token)
+      localStorage.setItem('auth_user', profile)
+      notify('auth_user', profile)
+      expect(store.user?.id).toBe(next.id)
+      expect(store.user).not.toHaveProperty('harness_owner')
+      expect(store.harnessOwnerId).toBeNull()
+      expect(mockGetCurrentUser).not.toHaveBeenCalled()
+      mockGetCurrentUser.mockResolvedValueOnce({ data: { ...next, harness_owner: true } })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(1)
+      expect(store.harnessOwnerId).toBe(next.id)
+      expect(localStorage.getItem('auth_user')).toBe(JSON.stringify(next))
+    })
+
+    it('observes a tab switch during startup and drops the superseded profile', async () => {
+      localStorage.setItem('auth_token', fakeAuthResponse.access_token)
+      localStorage.setItem('auth_user', JSON.stringify(fakeUser))
+      let finish!: (value: unknown) => void
+      mockGetCurrentUser.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      const store = useAuthStore()
+      store.checkAuth()
+      const ready = store.awaitHarnessOwner()
+      const signal = mockGetCurrentUser.mock.calls[0][0] as AbortSignal
+      const replacement = JSON.stringify(fakeAdminUser)
+      localStorage.setItem('auth_token', 'user-b-access')
+      localStorage.setItem('auth_user', replacement)
+      notify('auth_user', replacement)
+      expect(signal.aborted).toBe(true)
+      finish({ data: { ...fakeUser, harness_owner: true } })
+      expect(await ready).toBeNull()
+      expect(store.user?.id).toBe(fakeAdminUser.id)
+      expect(localStorage.getItem('auth_user')).toBe(replacement)
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(1)
+      mockGetCurrentUser.mockResolvedValueOnce({ data: fakeAdminUser })
+      await store.refreshUser()
+      expect(store.harnessOwnerId).toBeNull()
+    })
+
+    it('leaves cleanup to the current sign-in even before a peer change event arrives', async () => {
+      const store = useAuthStore()
+      const input = {} as Parameters<typeof store.login>[0]
+      let fail!: (value: unknown) => void
+      mockLogin.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+      const stale = store.login(input)
+      const replacement = JSON.stringify(fakeAdminUser)
+      localStorage.setItem('auth_token', 'user-b-access')
+      localStorage.setItem('auth_user', replacement)
+      fail({ status: 401 })
+      await expect(stale).rejects.toMatchObject({ status: 401 })
+      expect(localStorage.getItem('auth_token')).toBe('user-b-access')
+      expect(localStorage.getItem('auth_user')).toBe(replacement)
+      mockLogin2FA.mockRejectedValueOnce({ status: 401 })
+      await expect(store.login2FA('', '')).rejects.toMatchObject({ status: 401 })
+      expect(localStorage.getItem('auth_token')).toBeNull()
+      expect(localStorage.getItem('auth_user')).toBeNull()
+    })
   })
 
   describe('private Harness access', () => {
@@ -368,6 +451,7 @@ describe('useAuthStore', () => {
         suggested_display_name: 'OIDC Nick'
       })
 
+      firstStore.$dispose()
       setActivePinia(createPinia())
       const restoredStore = useAuthStore()
       restoredStore.checkAuth()
