@@ -59,8 +59,11 @@ func intersectDesktopHints(a, b desktopHints) desktopHints {
 	}
 	limit := func(x, y int64) int64 {
 		x, y = desktopContextLimit(x), desktopContextLimit(y)
-		if x == 0 || y == 0 {
-			return max(x, y)
+		if x == 0 {
+			return y
+		}
+		if y == 0 {
+			return x
 		}
 		return min(x, y)
 	}

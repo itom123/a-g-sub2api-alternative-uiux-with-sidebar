@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -94,8 +95,14 @@ func TestDesktopRegisteredCapabilitiesAndGateway(t *testing.T) {
 		{"GET", "/v1/models", "X-Api-Key", "ordinary", 402},
 		{"GET", "/v1/models", "Authorization", "Bearer agd1.invalid", 401},
 	} {
-		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader("{}"))
-		req.Header.Set("Content-Type", "application/json")
+		var body io.Reader
+		if tc.method == http.MethodPost {
+			body = strings.NewReader("{}")
+		}
+		req := httptest.NewRequest(tc.method, tc.path, body)
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
 		if tc.header != "" {
 			req.Header.Set(tc.header, tc.value)
 		}
@@ -109,6 +116,15 @@ func TestDesktopRegisteredCapabilitiesAndGateway(t *testing.T) {
 			require.JSONEq(t, `{"version":1,"pkce":"S256","wallets":true,"image_generation":true}`, w.Body.String())
 		}
 	}
+	// A body on a desktop models GET is rejected before bearer validation.
+	malformed := httptest.NewRequest(http.MethodGet, "/v1/models", strings.NewReader("{}"))
+	malformed.Header.Set("Content-Type", "application/json")
+	malformed.Header.Set("Authorization", "Bearer agd1.invalid")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, malformed)
+	require.Equal(t, http.StatusBadRequest, w.Code)
+	require.Contains(t, w.Body.String(), "DESKTOP_INVALID_REQUEST")
+	require.Equal(t, "private, no-store", w.Header().Get("Cache-Control"))
 	require.Equal(t, 2, jwtCalls)
 	require.Equal(t, 2, gatewayCalls)
 }
