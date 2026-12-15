@@ -2,6 +2,7 @@
 package routes
 
 import (
+	"github.com/Wei-Shaw/sub2api/internal/desktop"
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -19,6 +20,7 @@ func RegisterAdminRoutes(
 	stepUpAuth middleware.StepUpAuthMiddleware,
 	settingService *service.SettingService,
 	panelRateLimiter *middleware.PanelRateLimiter,
+	devices ...*desktop.Devices,
 ) {
 	// 插件 UI 使用短时能力 URL，仅提供经过安装校验的静态资源。
 	v1.GET("/plugin-ui/:token/*path", h.Admin.Plugin.ServeUIAsset)
@@ -32,6 +34,10 @@ func RegisterAdminRoutes(
 	admin.Use(middleware.AdminComplianceGuard(settingService))
 	// 受限密钥的账户操作走独立资源校验，普通管理员保持原处理器。
 	admin.Use(h.Admin.Account.ScopedAdminKeyAccounts)
+	if len(devices) > 0 && devices[0] != nil && stepUpAuth != nil {
+		admin.GET("/users/:id/desktop-devices", devices[0].Admin)
+		admin.PUT("/users/:id/desktop-devices", gin.HandlerFunc(stepUpAuth), devices[0].Admin)
+	}
 	{
 		if h.Engagement != nil {
 			h.Engagement.RegisterAdmin(admin.Group("/engagement", panelRateLimiter.Heavy()))

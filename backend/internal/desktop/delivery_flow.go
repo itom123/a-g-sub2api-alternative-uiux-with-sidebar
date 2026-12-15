@@ -68,6 +68,13 @@ func (b *Broker) deliveryPrepare(ctx context.Context, in deliveryInput) (*delive
 		if err = b.checkTicket(ctx, &approved); err != nil {
 			return err
 		}
+		// Delivery v1 has no installation proof. A supervised account must
+		// use signed exchange. Pin personal mode across prepare and ACK.
+		policy, err := b.issuance(ctx, &approved, "")
+		if err != nil {
+			return err
+		}
+		approved.ModeRevision = policy.ModeRevision
 		if err = deliveryOwnerLock(ctx, client, approved.UserID); err != nil {
 			return err
 		}
@@ -148,6 +155,9 @@ func (b *Broker) deliveryView(ctx context.Context, r *deliveryRecord, secret str
 	if err != nil || current.DeliveryID != r.ID || current.DeliveryGrantID != r.GrantID || current.Revoked {
 		return view
 	}
+	if _, err = b.checkPolicy(ctx, current, 0); err != nil {
+		return view
+	}
 	if _, _, _, err = b.current(ctx, current); err != nil {
 		return view
 	}
@@ -193,6 +203,9 @@ func (b *Broker) deliveryAck(ctx context.Context, in deliveryInput) (*deliveryVi
 		if !s.enabled {
 			return deliveryUnavailable
 		}
+		if _, err := b.checkPolicy(ctx, grant{consent: r.Ticket.consent, ModeRevision: r.Ticket.ModeRevision}, 0); err != nil {
+			return err
+		}
 		if r.Phase == "pending" {
 			current, _, _, err := b.subject(ctx, r.Ticket.UserID, r.Ticket.GroupID)
 			if err != nil {
@@ -217,11 +230,16 @@ func (b *Broker) deliveryAck(ctx context.Context, in deliveryInput) (*deliveryVi
 			if key == nil || key.ID <= 0 || key.UserID != r.OwnerID || key.GroupID == nil || *key.GroupID != r.Ticket.GroupID {
 				return errAccess
 			}
+			if b.devices != nil {
+				if err = b.devices.markIssued(ctx, key.ID); err != nil {
+					return err
+				}
+			}
 			expires := expiry.Unix()
 			if key.ExpiresAt != nil {
 				expires = min(expires, key.ExpiresAt.Unix())
 			}
-			g := &grant{consent: approved.consent, DeliveryID: r.ID, DeliveryGrantID: r.GrantID, KeyID: key.ID, Expires: expires, Wallets: approved.Wallets, ImageGroupIDs: approved.ImageGroupIDs}
+			g := &grant{consent: approved.consent, ModeRevision: approved.ModeRevision, DeliveryID: r.ID, DeliveryGrantID: r.GrantID, KeyID: key.ID, Expires: expires, Wallets: approved.Wallets, ImageGroupIDs: approved.ImageGroupIDs}
 			g.initializeDelivery(r, in.Secret, s.clock())
 			r.Phase = "activating"
 			r.Grant = g

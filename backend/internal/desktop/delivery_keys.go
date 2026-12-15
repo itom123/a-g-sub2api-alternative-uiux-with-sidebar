@@ -30,6 +30,9 @@ func (b *Broker) bindDeliveryWallet(ctx context.Context, token string, groupID i
 		if live.DeliveryID != r.ID || live.Revoked || wallet == nil || wallet.GroupID != groupID || live.AccessEnd <= b.deliveries.clock() {
 			return errInvalid
 		}
+		if _, e = b.checkPolicy(ctx, live, groupID); e != nil {
+			return e
+		}
 		if _, _, _, e = b.current(ctx, live); e != nil {
 			return e
 		}
@@ -76,6 +79,11 @@ func (b *Broker) bindDeliveryWallet(ctx context.Context, token string, groupID i
 		if created == nil || created.ID <= 0 || created.UserID != r.OwnerID || created.GroupID == nil || *created.GroupID != groupID || created.ExpiresAt == nil || created.ExpiresAt.After(expiry) {
 			return errAccess
 		}
+		if b.devices != nil {
+			if e = b.devices.markIssued(ctx, created.ID); e != nil {
+				return e
+			}
+		}
 		r.Grant.Wallets[found].KeyID = created.ID
 		r.KeyIDs = append(r.KeyIDs, created.ID)
 		r.Updated = b.deliveries.clock()
@@ -103,6 +111,9 @@ func (b *Broker) bindDeliveryWallet(ctx context.Context, token string, groupID i
 			wallet := live.wallet(token)
 			if live.DeliveryID != initial.DeliveryID || wallet == nil || wallet.GroupID != groupID || live.Revoked || live.AccessEnd <= b.deliveries.clock() {
 				return errInvalid
+			}
+			if _, e = b.checkPolicy(ctx, live, groupID); e != nil {
+				return e
 			}
 			if e = b.deliveries.validateActive(ctx, live); e != nil {
 				return e

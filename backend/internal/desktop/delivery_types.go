@@ -200,7 +200,7 @@ func deliverySafe(err error) error {
 	if errors.Is(err, errInvalid) || errors.Is(err, errAccess) {
 		return err
 	}
-	for _, allowed := range []error{service.ErrGroupNotAllowed, service.ErrAPIKeyCountExceeded, service.ErrAPIKeyCreateLimited, service.ErrAPIKeyRateLimited} {
+	for _, allowed := range []error{errApproval, errChanged, service.ErrGroupNotAllowed, service.ErrAPIKeyCountExceeded, service.ErrAPIKeyCreateLimited, service.ErrAPIKeyRateLimited} {
 		if errors.Is(err, allowed) {
 			return allowed
 		}

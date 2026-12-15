@@ -17,6 +17,7 @@ import (
 const maxWallets = 64
 
 type ticket struct {
+	ModeRevision  int64         `json:",omitempty"` // Pinned only for unbound delivery receipts.
 	consent
 	ImageGroupIDs []int64       `json:",omitempty"`
 	Wallets       []walletGrant `json:",omitempty"`
@@ -137,6 +138,9 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 		if g.AccessEnd <= time.Now().Unix() || w == nil || w.GroupID != groupID {
 			return errInvalid
 		}
+		if _, e = b.checkPolicy(ctx, g, w.GroupID); e != nil {
+			return e
+		}
 		if _, _, _, e = b.current(ctx, g); e != nil {
 			return e
 		}
@@ -144,6 +148,9 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 			linked = w.KeyID
 			_, e = b.walletKey(ctx, w)
 			return e
+		}
+		if g.Managed {
+			return errAccess
 		}
 		scope, _, _, e := b.subject(ctx, g.UserID, w.GroupID)
 		if e != nil {
@@ -167,6 +174,11 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 		}
 		if created == nil || created.ID <= 0 || created.UserID != g.UserID || created.GroupID == nil || *created.GroupID != w.GroupID {
 			return errAccess
+		}
+		if b.devices != nil {
+			if e = b.devices.markIssued(ctx, created.ID); e != nil {
+				return e
+			}
 		}
 		// The existing create API accepts whole days. Clamp the new key to
 		// the exact grant expiry without extending an earlier policy cutoff.
@@ -212,6 +224,10 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 }
 
 func (b *Broker) deleteGrantKeys(ctx context.Context, g grant) error {
+	// Supervisor-selected keys predate the grant and may be in use elsewhere.
+	if g.Managed {
+		return nil
+	}
 	// Keep the revoked record until all deletes succeed. Every retry tolerates
 	// keys already removed, including keys disabled or deleted on the site.
 	var failures []error

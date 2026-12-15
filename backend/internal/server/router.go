@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"log"
 	"sync/atomic"
 	"time"
@@ -37,6 +38,7 @@ func SetupRouter(
 	compositeResolver *service.CompositeRouteResolver,
 	cfg *config.Config,
 	redisClient *redis.Client,
+	db *sql.DB,
 	deliveryStore *desktop.DeliveryStore,
 ) *gin.Engine {
 	middleware2.SetIngressRejectRecorder(opsService)
@@ -94,7 +96,7 @@ func SetupRouter(
 	}
 
 	// 注册路由
-	registerRoutes(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient, deliveryStore)
+	registerRoutes(r, handlers, jwtAuth, optionalJWTAuth, adminAuth, apiKeyAuth, auditLog, stepUpAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg, redisClient, db, deliveryStore)
 
 	return r
 }
@@ -116,6 +118,7 @@ func registerRoutes(
 	compositeResolver *service.CompositeRouteResolver,
 	cfg *config.Config,
 	redisClient *redis.Client,
+	db *sql.DB,
 	deliveryStore *desktop.DeliveryStore,
 ) {
 	// 通用路由（健康检查、状态等）
@@ -134,10 +137,11 @@ func registerRoutes(
 	routes.RegisterArcadeRoutes(v1, redisClient, cfg.JWT.Secret, optionalJWTAuth, panelRateLimiter)
 	routes.RegisterIPCheckRoutes(v1, redisClient, panelRateLimiter)
 	routes.RegisterModelPlazaRoutes(v1, h, optionalJWTAuth, settingService, panelRateLimiter)
-	routes.RegisterAdminRoutes(v1, h, adminAuth, auditLog, stepUpAuth, settingService, panelRateLimiter)
+	devices := desktop.NewDevices(db)
+	routes.RegisterAdminRoutes(v1, h, adminAuth, auditLog, stepUpAuth, settingService, panelRateLimiter, devices)
 	routes.RegisterMCPRoutes(v1, h, auditLog, stepUpAuth, settingService, panelRateLimiter, cfg.CORS.AllowedOrigins, redisClient)
 	routes.RegisterMCPOAuthRoutes(r, v1, h, redisClient)
-	apiKeyAuth = routes.RegisterDesktopRoutes(v1, redisClient, apiKeyService, jwtAuth, auditLog, settingService, panelRateLimiter, apiKeyAuth, h.Gateway, deliveryStore)
+	apiKeyAuth = routes.RegisterDesktopRoutes(v1, redisClient, apiKeyService, jwtAuth, auditLog, settingService, panelRateLimiter, apiKeyAuth, h.Gateway, devices, deliveryStore)
 	apiKeyAuth = routes.RegisterManagedHarnessRoutes(v1, h.Harness, jwtAuth, auditLog, stepUpAuth, settingService, panelRateLimiter, apiKeyAuth, h.Gateway)
 	routes.RegisterGatewayRoutes(r, h, apiKeyAuth, apiKeyService, subscriptionService, opsService, settingService, compositeResolver, cfg)
 	routes.RegisterPaymentRoutes(v1, h.Payment, h.PaymentWebhook, h.Admin.Payment, jwtAuth, adminAuth, auditLog, settingService, panelRateLimiter, redisClient)

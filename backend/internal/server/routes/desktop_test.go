@@ -32,7 +32,7 @@ func TestDesktopRegisteredCapabilitiesAndGateway(t *testing.T) {
 		c.AbortWithStatus(http.StatusPaymentRequired)
 	}
 	gateway := RegisterDesktopRoutes(r.Group("/api/v1"), db, &service.APIKeyService{}, jwt, audit,
-		nil, panel.NewPanelRateLimiter(db, nil), legacy, nil)
+		nil, panel.NewPanelRateLimiter(db, nil), legacy, nil, nil, nil)
 	r.GET("/v1/models", gin.HandlerFunc(gateway), func(c *gin.Context) { t.Fatal("request bypassed key middleware") })
 	for _, tc := range []struct {
 		method, path, header, value string

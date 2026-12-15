@@ -49,6 +49,7 @@ type Keys interface {
 type Broker struct {
 	db         *redis.Client
 	keys       Keys
+	devices    registry
 	deliveries *DeliveryStore
 }
 
@@ -60,17 +61,22 @@ type consent struct {
 }
 type grant struct {
 	consent
-	DeliveryID                string  `json:",omitempty"`
-	DeliveryGrantID           string  `json:",omitempty"`
-	ImageGroupIDs             []int64 `json:",omitempty"`
-	KeyID                     int64
-	Access, Refresh, Previous string
-	AccessEnd, Expires        int64
-	Revoked                   bool
-	Wallets                   []walletGrant `json:",omitempty"`
+	DeliveryID                   string  `json:",omitempty"`
+	DeliveryGrantID              string  `json:",omitempty"`
+	ImageGroupIDs                []int64 `json:",omitempty"`
+	DeviceID                     string  `json:",omitempty"`
+	Managed                      bool    `json:",omitempty"`
+	ModeRevision, AccessRevision int64   `json:",omitempty"`
+	KeyID                        int64
+	Access, Refresh, Previous    string
+	AccessEnd, Expires           int64
+	Revoked                      bool
+	Wallets                      []walletGrant `json:",omitempty"`
 }
 type session struct {
 	ImageGroupIDs []int64       `json:"image_group_ids,omitempty"`
+	DeviceID      string        `json:"device_id,omitempty"`
+	Managed       bool          `json:"managed,omitempty"`
 	AccessToken   string        `json:"access_token"`
 	RefreshToken  string        `json:"refresh_token"`
 	ExpiresIn     int64         `json:"expires_in"`
@@ -169,6 +175,7 @@ func (g *grant) rotate(id, label, group string) session {
 	now := time.Now().Unix()
 	g.AccessEnd = min(g.Expires, now+int64(accessLife/time.Second))
 	return session{
+		DeviceID: g.DeviceID, Managed: g.Managed,
 		AccessToken: access, RefreshToken: refresh, ExpiresIn: g.AccessEnd - now, GrantExpires: g.Expires,
 		UserID: g.UserID, Label: label, GroupID: g.GroupID, GroupName: group, GroupPlatform: g.Platform,
 		KeyID: g.KeyID, Protocol: "openai-completions", Wallets: g.rotateWallets(id), ImageGroupIDs: g.ImageGroupIDs,
@@ -195,6 +202,13 @@ func grantData(ctx context.Context, db redis.Cmdable, id string) ([]byte, string
 const issuedNamePrefix = "AG_> · "
 
 func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*session, error) {
+	return b.exchangeDevice(ctx, code, verifier, uri, nil)
+}
+func (b *Broker) exchangeDevice(ctx context.Context, code, verifier, uri string, proof *deviceProof) (*session, error) {
+	deviceID, err := proof.verify(code)
+	if err != nil {
+		return nil, err
+	}
 	if !encoded.MatchString(code) || !encoded.MatchString(verifier) || !validLoopback(uri) {
 		return nil, errRequest
 	}
@@ -219,24 +233,45 @@ func (b *Broker) exchange(ctx context.Context, code, verifier, uri string) (*ses
 	if err = b.checkTicket(ctx, &c); err != nil {
 		return nil, err
 	}
-	id := nonce()
-	days := grantDays
-	key, err := b.keys.Create(ctx, c.UserID, service.CreateAPIKeyRequest{
-		Name: issuedNamePrefix + id[:8], GroupID: &c.GroupID, ExpiresInDays: &days,
-	})
+	policy, err := b.issuance(ctx, &c, deviceID)
 	if err != nil {
 		return nil, err
 	}
-	g := grant{consent: c.consent, Wallets: c.Wallets, ImageGroupIDs: c.ImageGroupIDs, KeyID: key.ID, Expires: time.Now().Add(grantDays * 24 * time.Hour).Unix()}
+	id := nonce()
+	g := grant{consent: c.consent, Wallets: c.Wallets, ImageGroupIDs: c.ImageGroupIDs, Expires: time.Now().Add(grantDays * 24 * time.Hour).Unix(),
+		DeviceID: deviceID, Managed: policy.Managed, ModeRevision: policy.ModeRevision, AccessRevision: policy.AccessRevision}
+	var key *service.APIKey
+	if g.Managed {
+		g.KeyID = policy.Assignments[c.GroupID]
+		key, _, _, err = b.current(ctx, g)
+	} else {
+		days := grantDays
+		key, err = b.keys.Create(ctx, c.UserID, service.CreateAPIKeyRequest{
+			Name: issuedNamePrefix + id[:8], GroupID: &c.GroupID, ExpiresInDays: &days,
+		})
+	}
+	if err != nil {
+		return nil, err
+	}
+	if key == nil || key.ID <= 0 || key.UserID != c.UserID || key.GroupID == nil || *key.GroupID != c.GroupID {
+		return nil, errAccess
+	}
+	g.KeyID = key.ID
 	if key.ExpiresAt != nil {
 		g.Expires = min(g.Expires, key.ExpiresAt.Unix())
 	}
 	pair := g.rotate(id, label, group.Name)
 	payload, err := json.Marshal(g)
+	if err == nil && !g.Managed && b.devices != nil {
+		err = b.devices.markIssued(ctx, key.ID)
+	}
 	if err == nil {
 		err = b.db.Set(ctx, keyName(id), payload, time.Until(time.Unix(g.Expires, 0))).Err()
 	}
 	if err != nil {
+		if g.Managed {
+			return nil, err
+		}
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		return nil, errors.Join(err, b.keys.Delete(cleanup, key.ID, c.UserID))
@@ -301,6 +336,12 @@ func (b *Broker) current(ctx context.Context, g grant) (*service.APIKey, string,
 	return k, label, group.Name, nil
 }
 func (b *Broker) resolve(ctx context.Context, token string) (string, error) {
+	return b.resolveRequest(ctx, token, false)
+}
+
+// Pausing blocks billable work. Keep a signed-in owner able to inspect the
+// model directory, ledger and device controls needed to resume.
+func (b *Broker) resolveRequest(ctx context.Context, token string, readOnly bool) (string, error) {
 	id, err := tokenID(token, accessPrefix)
 	if err != nil {
 		return "", err
@@ -312,6 +353,13 @@ func (b *Broker) resolve(ctx context.Context, token string) (string, error) {
 	w := g.wallet(token)
 	if g.AccessEnd <= time.Now().Unix() || (w == nil && !matches(g.Access, token)) {
 		return "", errInvalid
+	}
+	gid := g.GroupID
+	if w != nil {
+		gid = w.GroupID
+	}
+	if _, err = b.checkPolicy(ctx, g, gid); err != nil && (!readOnly || !errors.Is(err, errPaused)) {
+		return "", err
 	}
 	k, _, _, err := b.current(ctx, g)
 	if err != nil {
@@ -330,9 +378,20 @@ func (b *Broker) resolve(ctx context.Context, token string) (string, error) {
 // revoked before removing its backing record so a transient DB failure is safe
 // and a client can retry cleanup with its original proof.
 func (b *Broker) change(ctx context.Context, token string, revoke bool) (*session, error) {
+	return b.rotateDevice(ctx, token, revoke, nil)
+}
+
+// A saved legacy grant can opt in at its next rotation. It may not change
+// the subject, entitlement, expiry, current key or an existing installation.
+// Logout still works with the refresh token even after loss of the signing key.
+func (b *Broker) rotateDevice(ctx context.Context, token string, revoke bool, proof *deviceProof) (*session, error) {
 	id, err := tokenID(token, refreshPrefix)
 	if err != nil {
 		return nil, err
+	}
+	deviceID, err := proof.verify(digest("AG Desktop refresh v1\n" + token))
+	if err != nil || (deviceID != "" && (b.devices == nil || revoke)) {
+		return nil, errRequest
 	}
 	_, key, err := grantData(ctx, b.db, id)
 	if err != nil {
@@ -349,6 +408,9 @@ func (b *Broker) change(ctx context.Context, token string, revoke bool) (*sessio
 		if !replay && !matches(g.Refresh, token) {
 			return errInvalid
 		}
+		if !revoke && g.DeviceID != "" && deviceID != g.DeviceID {
+			return errInvalid
+		}
 		if revoke || replay {
 			if g.DeliveryID != "" {
 				if e = b.closeReceiptGrant(ctx, g); e != nil {
@@ -358,9 +420,21 @@ func (b *Broker) change(ctx context.Context, token string, revoke bool) (*sessio
 			g.Revoked = true
 			retired = g
 		} else {
+			if _, e = b.checkPolicy(ctx, g, 0); e != nil {
+				return e
+			}
 			_, label, group, e := b.current(ctx, g)
 			if e != nil {
 				return e
+			}
+			if g.DeviceID == "" && deviceID != "" {
+				if e = b.devices.enroll(ctx, g.UserID, deviceID); e != nil {
+					return e
+				}
+				g.DeviceID = deviceID
+				if _, e = b.checkPolicy(ctx, g, 0); e != nil {
+					return e
+				}
 			}
 			pair = g.rotate(id, label, group)
 		}
