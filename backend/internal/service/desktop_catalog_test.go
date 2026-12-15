@@ -135,7 +135,7 @@ func TestDesktopUnitDisclosureUsesSettlementPrices(t *testing.T) {
 	account := desktopAccount(PlatformOpenAI, "unit-token", "unit-request", "unit-unknown", "gpt-image-1")
 	price := func(id string, media bool) desktopPricing {
 		t.Helper()
-		got, show := pricer.price(t.Context(), id, desktopTarget{platform: PlatformOpenAI, model: id, image: media}, []*Account{&account})
+		got, show := pricer.price(t.Context(), id, desktopTarget{platform: PlatformOpenAI, model: id, image: media}, ChannelMappingResult{MappedModel: id}, []*Account{&account})
 		require.True(t, show)
 		return got
 	}

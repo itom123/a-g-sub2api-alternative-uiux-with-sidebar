@@ -110,6 +110,23 @@ func desktopLabel(value string) string {
 	return value
 }
 
+// Both labels come from the same current record. Never truncate a group
+// name, substitute a different group or change ordinary billing DTOs.
+func (s *APIKeyService) DesktopCatalogName(ctx context.Context, scope *DesktopCatalogScope, language string) (string, error) {
+	group, err := s.groupRepo.GetByIDLite(ctx, scope.GroupID)
+	if err != nil || group == nil || !group.IsActive() || group.ID != scope.GroupID || group.Platform != scope.Platform {
+		return "", errDesktopCatalog
+	}
+	name := desktopLabel(group.I18n.LocalizeName(language, group.Name))
+	if name == "" {
+		name = desktopLabel(group.Name)
+	}
+	if name == "" {
+		return "", errDesktopCatalog
+	}
+	return name, nil
+}
+
 const desktopTimeLayout = "2006-01-02T15:04:05.000Z"
 
 func (s *DesktopCatalogScope) encode(group *Group, name string, rows []desktopRow, now time.Time) ([]byte, error) {
@@ -245,13 +262,26 @@ func (s *GatewayService) DesktopCatalog(ctx context.Context, openAI *OpenAIGatew
 		if !ok || !desktopModelID.MatchString(id) || ctx.Err() != nil {
 			return nil, errDesktopCatalog
 		}
-		hints, pinnedRow := metadata[id]
-		accounts := source.candidates(target)
-		if !pinnedRow && !target.image {
-			hints = desktopSavedHints(accounts, id, snapshots)
+		mapping, accounts, allowed, err := pricer.route(ctx, source, target)
+		if err != nil {
+			return nil, err
 		}
-		row := hints.project(group, id, target, scope.EmployeeID != "")
-		pricing, allowed := pricer.price(ctx, id, target, accounts)
+		if !allowed {
+			continue
+		}
+		target.model = mapping.MappedModel
+		hints := metadata[id]
+		if !target.image {
+			if mapping.Mapped && mapping.MappedModel != id {
+				// The public pin confirms admission, not the capabilities of
+				// a different model selected by the channel.
+				hints = metadata[mapping.MappedModel]
+				hints.DisplayName = ""
+			}
+			hints = intersectDesktopHints(hints, desktopSavedHints(accounts, id, snapshots, target.model))
+		}
+		row := hints.project(ctx, group, id, target, accounts, scope.EmployeeID != "")
+		pricing, allowed := pricer.price(ctx, id, target, mapping, accounts)
 		if !allowed {
 			continue
 		}

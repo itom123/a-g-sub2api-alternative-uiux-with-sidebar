@@ -1,7 +1,7 @@
 package service
 
 import (
-	"reflect"
+	"context"
 	"slices"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
@@ -26,30 +26,87 @@ type desktopHints struct {
 	DefaultReasoningEffort string   `json:"default_reasoning_effort"`
 }
 
-func desktopSavedHints(accounts []*Account, id string, snapshots map[*Account]*UpstreamModelMetadataSnapshot) desktopHints {
+// Intersect each field separately. An unknown field cannot cancel an
+// explicit denial, including an empty list. Never pick an account by order.
+func intersectDesktopHints(a, b desktopHints) desktopHints {
+	if a.ID == "" {
+		return b
+	}
+	if b.ID == "" {
+		return a
+	}
+	flag := func(x, y *bool) *bool {
+		if x == nil || y != nil && !*y {
+			return y
+		}
+		return x
+	}
+	common := func(x, y []string) []string {
+		if x == nil {
+			return y
+		}
+		if y == nil {
+			return x
+		}
+		out := []string{}
+		for _, v := range x {
+			if slices.Contains(y, v) && !slices.Contains(out, v) {
+				out = append(out, v)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	limit := func(x, y int64) int64 {
+		x, y = desktopContextLimit(x), desktopContextLimit(y)
+		if x == 0 || y == 0 {
+			return max(x, y)
+		}
+		return min(x, y)
+	}
+	if a.DisplayName != b.DisplayName {
+		a.DisplayName = ""
+	}
+	if a.DefaultReasoningEffort != b.DefaultReasoningEffort {
+		a.DefaultReasoningEffort = ""
+	}
+	a.Tools, a.Streaming = flag(a.Tools, b.Tools), flag(a.Streaming, b.Streaming)
+	a.Vision, a.Images = flag(a.Vision, b.Vision), flag(a.Images, b.Images)
+	a.Reasoning = flag(a.Reasoning, b.Reasoning)
+	a.Input, a.Output = common(a.Input, b.Input), common(a.Output, b.Output)
+	a.ReasoningEfforts = common(a.ReasoningEfforts, b.ReasoningEfforts)
+	a.ContextWindow = limit(a.ContextWindow, b.ContextWindow)
+	a.MaxContextWindow = limit(a.MaxContextWindow, b.MaxContextWindow)
+	a.MaxOutputTokens = limit(a.MaxOutputTokens, b.MaxOutputTokens)
+	return a
+}
+
+func desktopSavedHints(accounts []*Account, id string, snapshots map[*Account]*UpstreamModelMetadataSnapshot, request string) desktopHints {
 	var hints desktopHints
-	for i, account := range accounts {
+	for _, account := range accounts {
 		snapshot, loaded := snapshots[account]
 		if !loaded {
 			snapshot = account.GetUpstreamModelMetadataSnapshot()
 			snapshots[account] = snapshot
 		}
 		if snapshot == nil {
-			return desktopHints{}
+			continue
 		}
-		m, ok := snapshot.Models[id]
-		if !ok || m.ID != "" && m.ID != id {
-			return desktopHints{}
+		for _, name := range desktopPolicyModels(id, request, account) {
+			m, ok := snapshot.Models[name]
+			if !ok || m.ID != "" && m.ID != name {
+				continue
+			}
+			next := desktopHints{
+				ID: id, Reasoning: m.Reasoning, Input: m.InputModalities,
+				ContextWindow: m.ContextWindow, MaxContextWindow: m.MaxContextWindow, MaxOutputTokens: m.MaxOutputTokens,
+				ReasoningEfforts: m.SupportedReasoningLevels, DefaultReasoningEffort: m.DefaultReasoningLevel,
+			}
+			if name == id {
+				next.DisplayName = m.DisplayName
+			}
+			hints = intersectDesktopHints(hints, next)
 		}
-		next := desktopHints{
-			ID: id, DisplayName: m.DisplayName, Reasoning: m.Reasoning, Input: m.InputModalities,
-			ContextWindow: m.ContextWindow, MaxContextWindow: m.MaxContextWindow, MaxOutputTokens: m.MaxOutputTokens,
-			ReasoningEfforts: m.SupportedReasoningLevels, DefaultReasoningEffort: m.DefaultReasoningLevel,
-		}
-		if i > 0 && !reflect.DeepEqual(hints, next) {
-			return desktopHints{}
-		}
-		hints = next
 	}
 	return hints
 }
@@ -74,7 +131,26 @@ func desktopModalities(values []string, allowed ...string) *[]string {
 	return &result
 }
 
-func (h desktopHints) project(group *Group, id string, target desktopTarget, managed bool) desktopRow {
+func desktopPolicyModels(id, request string, a *Account) []string {
+	names := []string{id}
+	if request != "" && request != id {
+		names = append(names, request)
+	}
+	upstream := a.GetMappedModel(request)
+	if domain.UsesOpenAIGateway(a.Platform) {
+		concrete, forwarded := resolveOpenAIForwardMappedModels(a, request, false)
+		if concrete != "" && !slices.Contains(names, concrete) {
+			names = append(names, concrete)
+		}
+		upstream = forwarded
+	}
+	if upstream != "" && !slices.Contains(names, upstream) {
+		names = append(names, upstream)
+	}
+	return names
+}
+
+func (h desktopHints) project(ctx context.Context, group *Group, id string, target desktopTarget, accounts []*Account, managed bool) desktopRow {
 	row := desktopRow{ID: id, Object: "model", OwnedBy: group.Platform}
 	if managed {
 		row.OwnedBy = "managed"
@@ -95,6 +171,10 @@ func (h desktopHints) project(group *Group, id string, target desktopTarget, man
 		row.SupportsImageGeneration = h.Images
 	}
 	row.InputModalities = desktopModalities(h.Input, "text", "image")
+	if row.InputModalities != nil && !slices.Contains(*row.InputModalities, "image") {
+		no := false
+		row.SupportsVision = &no
+	}
 	row.OutputModalities = desktopModalities(h.Output, "text", "audio")
 	row.ContextWindow, row.MaxContextWindow = desktopContextLimit(h.ContextWindow), desktopContextLimit(h.MaxContextWindow)
 	row.MaxOutputTokens = desktopContextLimit(h.MaxOutputTokens)
@@ -103,9 +183,51 @@ func (h desktopHints) project(group *Group, id string, target desktopTarget, man
 		row.ReasoningEfforts = &[]string{}
 		return row
 	}
+	mappings := InheritGlobalReasoningEffortMappings(ctx, group.ReasoningEffortMappings)
+	models := []string{id}
+	if target.model != id {
+		models = append(models, target.model)
+	}
+	for _, account := range accounts {
+		for _, model := range desktopPolicyModels(id, target.model, account) {
+			if !slices.Contains(models, model) {
+				models = append(models, model)
+			}
+		}
+	}
+	if h.ReasoningEfforts == nil && (len(mappings) != 0 || group.MaxReasoningEffort != "") {
+		// Bound ID-only client fallback using the gateway's existing reference
+		// levels. An unknown reference under policy must not revive a denial.
+		for _, model := range models {
+			var reference []configuredCodexReasoningLevel
+			switch {
+			case target.platform == PlatformOpenAI && isOpenAICodexReasoningGPTModel(model):
+				reference = configuredCodexGPTReasoningLevels(model)
+			case target.platform == PlatformAnthropic:
+				reference = configuredCodexClaudeReasoningLevels(model)
+			}
+			if len(reference) == 0 {
+				continue
+			}
+			options := make([]string, 0, len(reference))
+			for _, option := range reference {
+				if h.ReasoningEfforts == nil || slices.Contains(h.ReasoningEfforts, option.Effort) {
+					options = append(options, option.Effort)
+				}
+			}
+			h.ReasoningEfforts = options
+		}
+		if h.ReasoningEfforts == nil {
+			h.ReasoningEfforts = []string{}
+		}
+	}
 	if h.ReasoningEfforts != nil {
 		levels := []string{}
 		limit, bounded := reasoningEffortRank(group.MaxReasoningEffort)
+		if target.platform == PlatformAnthropic && NormalizeMaxReasoningEffort(group.MaxReasoningEffort) == "minimal" {
+			limit, _ = reasoningEffortRank("low")
+		}
+	nextLevel:
 		for _, level := range h.ReasoningEfforts {
 			if level != "none" {
 				level = NormalizeMaxReasoningEffort(level)
@@ -113,11 +235,19 @@ func (h desktopHints) project(group *Group, id string, target desktopTarget, man
 			if level == "" || slices.Contains(levels, level) {
 				continue
 			}
-			mapped, _ := mapReasoningEffort(level, group.ReasoningEffortMappings, id)
 			rank, known := reasoningEffortRank(level)
 			// Never advertise a choice that will be denied or rewritten.
-			if mapped != level || known && bounded && rank > limit {
+			if known && bounded && rank > limit {
 				continue
+			}
+			for _, model := range models {
+				mapped, _ := mapReasoningEffort(level, mappings, model)
+				if target.platform == PlatformAnthropic && mapped == "minimal" {
+					mapped = "low"
+				}
+				if mapped != level {
+					continue nextLevel
+				}
 			}
 			levels = append(levels, level)
 			if level == h.DefaultReasoningEffort {

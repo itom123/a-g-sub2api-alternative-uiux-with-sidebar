@@ -96,6 +96,15 @@ func TestDesktopCatalogModelsRoute(t *testing.T) {
 	require.Equal(t, []any{"/v1/chat/completions"}, reply.Data[0]["supported_endpoints"])
 	require.Equal(t, "hidden", reply.Data[0]["pricing"].(map[string]any)["status"])
 	require.Contains(t, get("en", 200).Body.String(), "Group A")
+	for _, invalid := range []string{"<invalid>", strings.Repeat("😀", 76)} {
+		group.I18n["zh"] = service.GroupLocaleText{Name: invalid}
+		require.Contains(t, get("zh", 200).Body.String(), `"group_name":"Group A"`)
+	}
+	group.Name = "<unrepresentable>"
+	get("zh", 503)
+	group.I18n["zh"] = service.GroupLocaleText{Name: "工作组"}
+	require.Contains(t, get("zh", 200).Body.String(), "工作组")
+	group.Name = "Group A"
 
 	managed, personal, images, scope.EmployeeID = true, false, true, employee
 	raw := get("en", 200).Body.Bytes()

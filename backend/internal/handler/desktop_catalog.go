@@ -29,8 +29,8 @@ func (h *GatewayHandler) desktopCatalog(c *gin.Context, key *service.APIKey, pla
 		return
 	}
 	ctx := c.Request.Context()
-	info, err := h.apiKeyService.GetBillingGroupInfo(ctx, scope.GroupID, c.GetHeader("Accept-Language"))
-	if err != nil || info == nil {
+	name, err := h.apiKeyService.DesktopCatalogName(ctx, scope, c.GetHeader("Accept-Language"))
+	if err != nil {
 		unavailable()
 		return
 	}
@@ -40,7 +40,7 @@ func (h *GatewayHandler) desktopCatalog(c *gin.Context, key *service.APIKey, pla
 			unavailable()
 			return
 		}
-		response, account, err := h.openAIGatewayService.FetchPinnedOpenAIModelsList(ctx, key.Group, h.maxAccountSwitches, "")
+		response, account, err := h.openAIGatewayService.FetchPinnedDesktopModels(ctx, key.Group, h.maxAccountSwitches, scope)
 		if err != nil || account == nil || response == nil || response.NotModified {
 			unavailable()
 			return
@@ -53,13 +53,13 @@ func (h *GatewayHandler) desktopCatalog(c *gin.Context, key *service.APIKey, pla
 		}
 	}
 	var visibility *service.ProviderPricingVisibility
-	if h.settingService != nil {
+	if !managed && h.settingService != nil {
 		if policy, err := h.settingService.GetProviderPricingVisibility(ctx); err == nil {
 			visibility = &policy
 		}
 	}
 	images := !managed && desktop.AllowsImageModels(c) || managed && employee.Images
-	body, err := h.gatewayService.DesktopCatalog(ctx, h.openAIGatewayService, key, scope, info.Name, images, pinned, visibility, time.Now())
+	body, err := h.gatewayService.DesktopCatalog(ctx, h.openAIGatewayService, key, scope, name, images, pinned, visibility, time.Now())
 	if err != nil || ctx.Err() != nil {
 		unavailable()
 		return

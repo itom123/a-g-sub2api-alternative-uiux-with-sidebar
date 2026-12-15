@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/domain"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/ctxkey"
+	"github.com/tidwall/gjson"
 )
 
 type desktopRate struct {
@@ -51,6 +53,8 @@ type desktopPricer struct {
 	visibility *ProviderPricingVisibility
 	now        time.Time
 	factors    map[*userGroupRateResolver]desktopFactors
+	fastLoaded bool
+	fastPolicy *OpenAIFastPolicySettings
 }
 
 type desktopFactors struct {
@@ -73,67 +77,83 @@ func (p *desktopPricer) multipliers(ctx context.Context, r *userGroupRateResolve
 	return f
 }
 
-// The bool distinguishes a channel restriction from a missing unit price.
-// Never remove a configured model simply because pricing is unavailable.
-func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarget, accounts []*Account) (desktopPricing, bool) {
+// Resolve the scheduling input once, before projecting either capabilities
+// or prices. A mapping can select an entirely different account pool.
+func (p *desktopPricer) route(ctx context.Context, source *desktopModelSource, target desktopTarget) (ChannelMappingResult, []*Account, bool, error) {
 	ctx = WithResolvedTargetPlatform(ctx, target.platform)
 	group := p.key.Group
-	billing, resolver, rates := p.gateway.billingService, p.gateway.resolver, p.gateway.userGroupRateResolver
-	channels := p.gateway.channelService
+	channels, resolver := p.gateway.channelService, p.gateway.resolver
 	openAI := domain.UsesOpenAIGateway(target.platform)
 	if openAI && p.openAI != nil {
-		billing, resolver, rates = p.openAI.billingService, p.openAI.resolver, p.openAI.userGroupRateResolver
-		channels = p.openAI.channelService
+		channels, resolver = p.openAI.channelService, p.openAI.resolver
 	}
-	unavailable := desktopPrice("unavailable")
-	hidden := p.visibility == nil || p.visibility.Hidden(target.platform) || p.visibility.Hidden(group.Platform)
-	if hidden {
-		unavailable = desktopPrice("hidden")
-	}
-	mapping := ChannelMappingResult{MappedModel: target.model}
-	var lookup *channelLookup
 	if channels == nil && resolver != nil {
 		channels = resolver.channelService
 	}
+	mapping := ChannelMappingResult{MappedModel: target.model}
+	var lookup *channelLookup
 	if channels != nil {
 		var err error
 		lookup, err = channels.lookupGroupChannel(ctx, group.ID)
 		if err != nil {
-			return unavailable, true
+			return mapping, nil, false, err
 		}
 		if lookup != nil {
 			mapping = resolveMapping(lookup, group.ID, target.model)
 			precheck := billingModelForRestriction(mapping.BillingModelSource, target.model, mapping.MappedModel)
 			if precheck != "" && checkRestricted(lookup, group.ID, precheck) {
-				return desktopPricing{}, false
-			}
-			if mapping.BillingModelSource == BillingModelSourceUpstream && lookup.channel.RestrictModels {
-				eligible := make([]*Account, 0, len(accounts))
-				for _, a := range accounts {
-					upstream := a.GetMappedModel(mapping.MappedModel)
-					if openAI {
-						_, upstream = resolveOpenAIForwardMappedModels(a, mapping.MappedModel, false)
-					}
-					if !checkRestricted(lookup, group.ID, upstream) {
-						eligible = append(eligible, a)
-					}
-				}
-				if len(eligible) == 0 {
-					return desktopPricing{}, false
-				}
-				accounts = eligible
+				return mapping, nil, false, nil
 			}
 		}
 	}
-	if hidden || billing == nil || resolver == nil || openAI && p.openAI == nil || len(accounts) == 0 {
+	target.model = mapping.MappedModel
+	candidates := source.candidates(target)
+	eligible := make([]*Account, 0, len(candidates))
+	for _, a := range candidates {
+		upstream := a.GetMappedModel(target.model)
+		if openAI {
+			_, upstream = resolveOpenAIForwardMappedModels(a, target.model, false)
+		}
+		if lookup != nil && mapping.BillingModelSource == BillingModelSourceUpstream && checkRestricted(lookup, group.ID, upstream) {
+			continue
+		}
+		if target.image != (isOpenAIImageGenerationModel(upstream) || isGeminiCompatibleImageModel(upstream)) {
+			continue
+		}
+		if target.image && target.platform == PlatformOpenAI && !a.SupportsOpenAIImageCapability(OpenAIImagesCapabilityNative) {
+			continue
+		}
+		eligible = append(eligible, a)
+	}
+	// Pinned discovery can be authoritative without local schedulable rows.
+	allowed := len(eligible) != 0 || !mapping.Mapped && len(candidates) == 0
+	return mapping, eligible, allowed, nil
+}
+
+func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarget, mapping ChannelMappingResult, accounts []*Account) (desktopPricing, bool) {
+	ctx = WithResolvedTargetPlatform(ctx, target.platform)
+	group := p.key.Group
+	billing, resolver, rates := p.gateway.billingService, p.gateway.resolver, p.gateway.userGroupRateResolver
+	openAI := domain.UsesOpenAIGateway(target.platform)
+	if openAI && p.openAI != nil {
+		billing, resolver, rates = p.openAI.billingService, p.openAI.resolver, p.openAI.userGroupRateResolver
+	}
+	// Public provider visibility is not an employee disclosure grant.
+	hidden := p.scope != nil && p.scope.EmployeeID != "" || p.visibility == nil ||
+		p.visibility.Hidden(target.platform) || p.visibility.Hidden(group.Platform)
+	unavailable := desktopPrice("unavailable")
+	if hidden {
+		return desktopPrice("hidden"), true
+	}
+	if billing == nil || resolver == nil || openAI && p.openAI == nil || len(accounts) == 0 {
 		return unavailable, true
 	}
 	if mapping.BillingModelSource == BillingModelSourceResponse {
 		return desktopPrice("variable"), true
 	}
-	var model string
-	var longContext bool
-	for _, account := range accounts {
+	var model, serviceTier string
+	var longContext, uncertainTier bool
+	for i, account := range accounts {
 		request := mapping.MappedModel
 		upstream := account.GetMappedModel(request)
 		var candidate string
@@ -141,6 +161,13 @@ func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarg
 			var concrete string
 			concrete, upstream = resolveOpenAIForwardMappedModels(account, request, false)
 			candidate = p.openAIBillingID(ctx, account, mapping, id, concrete, upstream)
+			if !target.image && account.IsOpenAI() {
+				tier, known := p.chatBillingTier(ctx, account, upstream)
+				if !known || i != 0 && serviceTier != tier {
+					uncertainTier = true
+				}
+				serviceTier = tier
+			}
 			if gate := openAILongContextBillingGate(account); gate != nil && *gate {
 				longContext = true
 			}
@@ -177,7 +204,7 @@ func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarg
 	}
 	input := CostInput{
 		Ctx: ctx, Group: group, GroupID: &group.ID, Model: model, PricingAt: p.now,
-		Resolver: resolver, Resolved: resolved, RequestCount: 1, RateMultiplier: f.text,
+		Resolver: resolver, Resolved: resolved, RequestCount: 1, RateMultiplier: f.text, ServiceTier: serviceTier,
 	}
 	if target.image {
 		input.RateMultiplier = f.image
@@ -200,13 +227,59 @@ func (p *desktopPricer) price(ctx context.Context, id string, target desktopTarg
 		}
 		return result, true
 	}
-	if resolved.Mode != BillingModeToken {
+	if resolved.Mode != BillingModeToken || uncertainTier {
 		return desktopPrice("variable"), true
 	}
 	if longContext {
 		input.LongContextBillingEnabled = &longContext
 	}
 	return desktopTokenPrice(billing, input), true
+}
+
+// Use the actual no-tier chat policy, including user-scoped rules. A
+// provider-authoritative downgrade is unknown before a response arrives.
+func (p *desktopPricer) chatBillingTier(ctx context.Context, account *Account, upstream string) (string, bool) {
+	group := p.key.Group
+	if (group.ForceOpenAIFast || group.ForceOpenAIUltrafast) && !IsGroupContextValid(group) {
+		return "", false
+	}
+	ctx = context.WithValue(ctx, ctxkey.Group, group)
+	ctx = context.WithValue(ctx, ctxkey.UserID, p.key.UserID)
+	if p.openAI.settingService != nil {
+		if !p.fastLoaded {
+			p.fastLoaded = true
+			p.fastPolicy = openAIFastPolicySettingsFromContext(ctx)
+			if p.fastPolicy == nil {
+				settings, err := p.openAI.settingService.GetOpenAIFastPolicySettings(ctx)
+				if err == nil {
+					p.fastPolicy = settings
+				}
+			}
+		}
+		if p.fastPolicy == nil {
+			return "", false
+		}
+		ctx = withOpenAIFastPolicyContext(ctx, p.fastPolicy)
+	}
+	body, err := p.openAI.applyOpenAIFastPolicyToBody(ctx, account, upstream, []byte("{}"))
+	if err != nil {
+		return "", false
+	}
+	tier := gjson.GetBytes(body, "service_tier").String()
+	if tier == "" {
+		return "", true
+	}
+	if account.IsShadow() {
+		return "", false
+	}
+	if groupBillsOpenAIFastAtStandard(p.key, account, tier) {
+		return "", true
+	}
+	resolution := ResolveOpenAIServiceTierBilling(account, tier, "default")
+	if resolution.Downgraded {
+		return "", false
+	}
+	return resolution.Billing, true
 }
 
 // The public alias, mapped request and forwarded ID have different billing
