@@ -35,6 +35,7 @@ import { useStepUp, isStepUpCancelled } from '@/composables/useStepUp'
 import { useAuthStore } from '@/stores/auth'
 import { useHarnessStore } from '@/stores/harness'
 import { decideHarnessRequest } from '@/api/harness'
+import { verificationHint } from './workspace'
 
 const { t, locale } = useI18n()
 const auth = useAuthStore()
@@ -113,7 +114,13 @@ async function decide(decision: 'approve' | 'deny') {
     })
     if (updated && version === generation && owner === auth.harnessOwnerId) store.update(updated)
   } catch (e) {
-    if (version !== generation || store.checkDenial(e)) return
+    if (version !== generation || owner !== auth.harnessOwnerId) return
+    const hint = verificationHint(e)
+    if (hint) {
+      error.value = t(hint)
+      return
+    }
+    if (store.checkDenial(e)) return
     if (!isStepUpCancelled(e)) error.value = t('harness.actionFailed')
     await store.refresh(true)
   } finally {

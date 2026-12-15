@@ -9,6 +9,17 @@ export function supportsOwnerWorkspace(c: HarnessCapabilities | undefined) {
 }
 
 export type WorkspaceMode = 'personal' | 'setup' | 'team' | 'inactive' | 'history'
+
+// Only writes pass through step-up middleware. An unknown 403 or a failed
+// read must still go through the normal admission checks.
+export function verificationHint(cause: unknown) {
+  const error = cause as { status?: number; code?: unknown; reason?: unknown } | null
+  if (error?.status !== 403) return
+  const marker = typeof error.code === 'string' ? error.code : error.reason
+  if (marker === 'STEP_UP_TOTP_NOT_ENABLED') return 'harness.enableVerification'
+  if (marker === 'STEP_UP_REQUIRED') return 'harness.verifyAgain'
+}
+
 export type ManagedComputer = { employee: HarnessEmployee; device: HarnessDevice }
 
 // Only owner/state registrations belong here. Personal desktop grants and

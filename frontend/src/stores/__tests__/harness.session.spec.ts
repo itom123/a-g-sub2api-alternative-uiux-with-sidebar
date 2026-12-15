@@ -99,3 +99,45 @@ it('does not start or reschedule privileged polling with a newer client requirem
   expect(api.caps).toHaveBeenCalledTimes(1)
   expect(api.inbox).not.toHaveBeenCalled()
 })
+
+it('clears private data on temporary profile failure and requires a fresh positive response', async () => {
+  const { auth, store } = await open()
+  api.profile.mockRejectedValueOnce({ status: 503 }).mockRejectedValueOnce({ status: 0 })
+  for (const status of [503, 0]) {
+    await expect(auth.refreshUser()).rejects.toMatchObject({ status })
+    expect(auth.harnessRecheckNeeded).toBe(true)
+    expect(auth.harnessOwnerId).toBeNull()
+    expect(store.requests).toEqual([])
+  }
+  await vi.advanceTimersByTimeAsync(15000)
+  expect(api.inbox).toHaveBeenCalledTimes(1)
+  expect(JSON.stringify(localStorage)).not.toContain('harness')
+  api.profile.mockResolvedValueOnce({ data: { ...profile, harness_owner: true } })
+  await auth.refreshUser()
+  expect(auth.harnessOwnerId).toBe(profile.id)
+  expect(auth.harnessRecheckNeeded).toBe(false)
+})
+
+it('never offers a private recheck after denial or an ordinary profile failure', async () => {
+  const { auth } = await open()
+  api.profile.mockRejectedValueOnce({ status: 429 }).mockResolvedValueOnce({ data: profile })
+  await expect(auth.refreshUser()).rejects.toMatchObject({ status: 429 })
+  expect(auth.harnessRecheckNeeded).toBe(true)
+  await auth.refreshUser()
+  expect(auth.harnessRecheckNeeded).toBe(false)
+  api.profile.mockRejectedValueOnce({ status: 503 })
+  await expect(auth.refreshUser()).rejects.toMatchObject({ status: 503 })
+  expect(auth.harnessOwnerId).toBeNull()
+  expect(auth.harnessRecheckNeeded).toBe(false)
+})
+
+it('discards a pending private recheck on peer logout', async () => {
+  const { auth } = await open()
+  api.profile.mockRejectedValueOnce({ status: 503 })
+  await expect(auth.refreshUser()).rejects.toMatchObject({ status: 503 })
+  expect(auth.harnessRecheckNeeded).toBe(true)
+  localStorage.removeItem('auth_token')
+  window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token', newValue: null }))
+  expect(auth.harnessRecheckNeeded).toBe(false)
+  expect(auth.isAuthenticated).toBe(false)
+})

@@ -32,6 +32,14 @@ type Audit struct {
 	At         time.Time `json:"at"`
 }
 
+// AssignmentGroup is only returned in the privately authorized owner snapshot.
+// An empty eligible-key list still needs a real group name for setup.
+type AssignmentGroup struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Images bool   `json:"images"`
+}
+
 type Snapshot struct {
 	Employees  []Employee  `json:"employees"`
 	Keys       []KeyOption `json:"keys"`
@@ -39,6 +47,8 @@ type Snapshot struct {
 	Audit      []Audit     `json:"audit"`
 	ObservedAt time.Time   `json:"observed_at"`
 	UsageFrom  time.Time   `json:"usage_from"`
+
+	AssignmentGroup AssignmentGroup `json:"assignment_group"`
 }
 
 func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, error) {
@@ -194,9 +204,11 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 	if err = rows.Err(); err != nil {
 		return nil, err
 	}
-	if !b.OwnerEligible(ctx, owner) {
+	group := b.ownerGroup(ctx, owner)
+	if group == nil {
 		return nil, Denied
 	}
+	out.AssignmentGroup = AssignmentGroup{ID: group.ID, Name: group.Name, Images: group.AllowImageGeneration}
 	return out, nil
 }
 

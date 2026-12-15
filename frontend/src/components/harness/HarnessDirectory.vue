@@ -50,7 +50,7 @@
               <th scope="col">{{ t('harness.assignedKey') }}</th>
               <th scope="col">{{ t('harness.usage30d') }}</th>
               <th scope="col">{{ t('harness.allowance') }}</th>
-              <th scope="col">{{ t('harness.tabs.computers') }}</th>
+              <th scope="col">{{ t('harness.employeeActions') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -84,7 +84,8 @@
                       {{ t('harness.manage', { count: computersOf(e).filter(d => d.status !== 'revoked').length }) }}
                       <span class="sr-only">{{ e.name }}</span>
                     </button>
-                    <button v-if="e.status === 'active'" class="btn btn-primary btn-sm" :disabled="busy" @click="emit('invite', e)">
+                    <button v-if="e.status === 'active' && !(expanded === e.id && isNew(e))"
+                            type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="emit('invite', e)">
                       {{ t('harness.pairDevice') }}
                     </button>
                   </div>
@@ -95,10 +96,37 @@
               </tr>
               <tr v-if="expanded === e.id" :id="'employee-' + e.id" class="details">
                 <td colspan="5">
+                  <section v-if="isNew(e)" data-testid="harness-employee-created" class="created" tabindex="-1"
+                           aria-labelledby="created-heading">
+                    <div>
+                      <strong id="created-heading" role="status">{{ t('harness.created', { name: e.name }) }}</strong>
+                      <p v-if="e.status === 'paused'">{{ t('harness.pausedNext') }}</p>
+                      <p v-else-if="openByPerson.has(e.id)">{{ t('harness.states.' + openByPerson.get(e.id)?.state) }}</p>
+                      <p v-else>{{ t('harness.nextStep', { key: e.key_name }) }}</p>
+                    </div>
+                    <div class="ag-toolbar">
+                      <button v-if="reviewedLimits(e)" type="button" data-testid="harness-next-limits"
+                              class="btn btn-secondary btn-sm" :disabled="busy" @click="emit('limits', e)">
+                        {{ t('harness.setLimits') }}
+                      </button>
+                      <template v-else>
+                        <span>{{ t('harness.quotaUnknown') }}</span>
+                        <RefreshButton :disabled="busy" @refresh="emit('refresh')" />
+                      </template>
+                      <button v-if="e.status === 'active' && openByPerson.has(e.id)" type="button"
+                              class="btn btn-primary btn-sm" @click="showRequests(e.id)">
+                        {{ t('harness.tabs.approvals') }}
+                      </button>
+                      <button v-else-if="e.status === 'active'" type="button" data-testid="harness-next-pair"
+                              class="btn btn-primary btn-sm" :disabled="busy" @click="emit('invite', e)">
+                        {{ t('harness.pairDevice') }}
+                      </button>
+                    </div>
+                  </section>
                   <div class="detail-heading">
                     <div>
                       <strong>{{ e.name }}</strong> · {{ t(e.pin_set ? 'harness.pinSet' : 'harness.pinUnset') }}
-                      <p>{{ t('harness.pinHint') }}</p>
+                      <p v-if="e.pin_set">{{ t('harness.pinHint') }}</p>
                     </div>
                     <div class="ag-toolbar">
                       <button class="btn btn-secondary btn-sm" :disabled="busy" @click="emit('edit', e)">{{ t('harness.editEmployee') }}</button>
@@ -163,7 +191,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { HarnessAudit, HarnessDevice, HarnessEmployee, HarnessRequest } from '@/api/harness'
+import { reviewedLimits, type HarnessAudit, type HarnessDevice, type HarnessEmployee, type HarnessRequest } from '@/api/harness'
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SearchInput from '@/components/common/SearchInput.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -174,12 +203,14 @@ import { computersOf, date, employeeMatches, includesQuery, money, type workspac
 
 const props = defineProps<{
   model: ReturnType<typeof workspaceOf>
+  createdId?: string
   requests: HarnessRequest[]
   events: HarnessAudit[]
   busy: boolean
   reviewable: boolean
 }>()
 const emit = defineEmits<{
+  refresh: []
   edit: [employee: HarnessEmployee]
   limits: [employee: HarnessEmployee]
   remove: [employee: HarnessEmployee]
@@ -260,6 +291,9 @@ function clear() {
 function toggleAll() {
   selected.value = selection.value.length === people.value.length ? [] : people.value.map(e => e.id)
 }
+function isNew(e: HarnessEmployee) {
+  return props.createdId === e.id && !computersOf(e).length
+}
 function employeeStatus(e: HarnessEmployee) {
   if (e.status === 'paused') return t('harness.employeeStates.paused')
   if (props.model.enrolled.has(e.id)) return t('harness.enrolled')
@@ -291,7 +325,13 @@ function showEmployee(id: string) {
   clear()
   choose('employees')
   expanded.value = id
-  void nextTick(() => document.getElementById('employee-' + id)?.scrollIntoView?.({ block: 'nearest' }))
+  void nextTick(() => {
+    const row = document.getElementById('employee-' + id)
+    const next = row?.querySelector<HTMLElement>('.created')
+    next?.focus({ preventScroll: true })
+    if (next) next.scrollIntoView?.({ block: 'center' })
+    else row?.scrollIntoView?.({ block: 'nearest' })
+  })
 }
 defineExpose({ showRequests, showEmployee })
 </script>
@@ -317,7 +357,11 @@ defineExpose({ showRequests, showEmployee })
 .roster .ag-status { margin-top: var(--ag-g-5); white-space: normal; }
 .roster .expanded { background: var(--ag-zone-tint); }
 .request-link { text-decoration: underline; text-underline-offset: 3px; text-align: start; margin-top: var(--ag-g-9); }
-.detail-heading, .entry { display: flex; gap: var(--ag-g-15); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.created, .detail-heading, .entry { display: flex; gap: var(--ag-g-15); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.created { background: var(--ag-zone-tint); padding: var(--ag-box-y) var(--ag-box-x); margin-bottom: var(--ag-g-12); }
+.created > div:first-child { flex: 1 1 18rem; }
+.created p { margin-top: var(--ag-g-5); }
+.created .ag-toolbar, .roster .ag-toolbar { flex-wrap: wrap; min-width: 0; }
 .detail-heading { padding: var(--ag-g-9) 0 var(--ag-g-15); }
 .detail-heading > div:first-child { flex: 1 1 20rem; }
 .entry { display: grid; grid-template-columns: 1fr 1fr 2fr auto; }
@@ -328,14 +372,16 @@ defineExpose({ showRequests, showEmployee })
 @container (max-width: 980px) {
   .roster, .roster tbody { display: block; }
   .roster thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .roster tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--ag-rule); }
+  .roster tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--ag-rule); }
   .roster tr td { display: block; min-width: 0; border: 0; }
   .roster td:last-child { grid-column: 1 / -1; }
   .roster td[data-label]::before { display: block; content: attr(data-label); opacity: .72; font-size: var(--ag-type-caption); }
   .entry { grid-template-columns: repeat(2, minmax(0,1fr)); }
 }
 @container (max-width: 560px) {
-  .roster tr, .entry { grid-template-columns: minmax(0, 1fr); }
+  .roster tbody tr, .entry { grid-template-columns: minmax(0, 1fr); }
+  .created .ag-toolbar { width: 100%; }
+  .created .btn { flex: 1 1 auto; }
   .tabs-row { column-gap: var(--ag-g-15); }
   .filter, .search { width: 100%; flex-basis: 100%; }
   .entry { gap: var(--ag-g-9); }

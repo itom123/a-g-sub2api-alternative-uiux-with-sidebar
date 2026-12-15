@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"database/sql"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/desktopkeys"
+	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
@@ -192,6 +194,32 @@ func refreshFixture(t *testing.T, b *Broker, key ed25519.PrivateKey, token strin
 	return b.Refresh(t.Context(), request, raw, token)
 }
 
+func requireAssignmentRejection(t *testing.T, b *Broker, edit EmployeeEdit, groupName string) {
+	t.Helper()
+	submit := func(uid int64) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(rec)
+		c.Request = httptest.NewRequest(http.MethodPost, BasePath+"/owner/employees", bytes.NewReader(jsonFixture(t, edit)))
+		c.Request.Header.Set("Content-Type", "application/json")
+		c.Request.Header.Set("X-Harness-Owner", strconv.FormatInt(uid, 10))
+		c.Set(string(middleware.ContextKeyUser), middleware.AuthSubject{UserID: uid})
+		c.Set("auth_method", service.AuditAuthMethodJWT)
+		c.Params = gin.Params{{Key: "operation", Value: "employees"}}
+		b.OwnerHTTP(c)
+		return rec
+	}
+	blocked := submit(1)
+	require.Equal(t, http.StatusConflict, blocked.Code)
+	require.Contains(t, blocked.Body.String(), string(AssignmentBlocked))
+	require.NotContains(t, blocked.Body.String(), groupName)
+	denied := submit(2)
+	require.Equal(t, http.StatusForbidden, denied.Code)
+	require.Contains(t, denied.Body.String(), string(Denied))
+	after, err := b.OwnerSnapshot(t.Context(), 1)
+	require.NoError(t, err)
+	require.Empty(t, after.Employees)
+}
+
 func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	db := localHarnessDatabase(t)
 	b, _ := proofFixture(t)
@@ -205,6 +233,8 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	snapshot, err := b.OwnerSnapshot(t.Context(), 1)
 	require.NoError(t, err)
 	require.Empty(t, snapshot.Keys, "a renamed personal grant cannot back an employee")
+	require.Equal(t, AssignmentGroup{ID: group.ID, Name: group.Name, Images: true}, snapshot.AssignmentGroup)
+	requireAssignmentRejection(t, b, edit, group.Name)
 	_, err = b.EditEmployee(t.Context(), 1, "", edit)
 	require.ErrorIs(t, err, Denied)
 	_, err = db.Exec("DELETE FROM desktop_issued_keys WHERE key_id=71")

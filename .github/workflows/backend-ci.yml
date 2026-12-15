@@ -8,52 +8,6 @@ permissions:
   contents: read
 
 jobs:
-  harness-release-replay:
-    if: >-
-      github.event_name == 'push' && github.repository == 'itom123/a-g-sub2api-alternative-uiux-with-sidebar' &&
-      github.ref == 'refs/heads/feat/ag-harness-web-20261215' && github.event.before == 'b91583648cb58d6325bc232225df0d3a0bb8f6ed'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - name: Verify the archived portal from bcbfce1c
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP"
-          gh api --hostname github.com repos/itom123/a-g-sub2api-alternative-uiux-with-sidebar/actions/artifacts/16929923063/zip > portal.zip
-          echo '8492e321d80c4b7e6fe7be33eed8782d288fdf2fbfc1f66bb4cd8a1f79ef6a6c  portal.zip' | sha256sum -c -
-          unzip -q portal.zip -d archived-portal
-          cd archived-portal
-          echo '6f80a28c7899943a8dd14cff5004ea2a3599943fb080f2ae21e542084ab40181  assets/HarnessView-BRVKNfBX.js' | sha256sum -c -
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 9
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
-          package-manager-cache: false
-      - name: Replay the archived portal with synthetic responses
-        working-directory: frontend
-        env:
-          npm_config_store_dir: ${{ runner.temp }}/replay-pnpm
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install chromium
-          pnpm exec playwright test --config tools/harness-replay/playwright.config.ts
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: harness-release-replay
-          path: frontend/test-results/
-          retention-days: 3
-
   shell:
     runs-on: macos-15
     steps:
@@ -219,6 +173,7 @@ jobs:
                  src/stores/__tests__/harness.spec.ts
                  src/views/auth/__tests__/DesktopAuthorizeView.spec.ts
                  src/views/user/__tests__/HarnessView.limits.spec.ts
+                 src/views/user/__tests__/HarnessView.onboarding.spec.ts
                  src/views/user/__tests__/HarnessView.workspace.spec.ts
                  src/views/user/__tests__/KeysView.spec.ts)
           status=0
@@ -235,7 +190,7 @@ jobs:
                 "\($path) \($passed)/\(.assertionResults | length) passed",
                 (.assertionResults | to_entries[] | select(.value.status != "passed") |
                   "\($path) case \(.key + 1) did not pass")),
-              (.success and ($files | map(.assertionResults | length)) == [2,36,3,5,7,18,12,16,1,15,29,5,8,23,1,15,29] and
+              (.success and ($files | map(.assertionResults | length)) == [2,36,3,5,7,18,12,16,1,15,29,8,8,23,1,13,15,29] and
                all($files[]; .status == "passed" and all(.assertionResults[]; .status == "passed")))
             end
           ' "${specs[@]}" < "$work/vitest.json"
@@ -256,6 +211,20 @@ jobs:
       - name: Build production frontend
         working-directory: frontend
         run: pnpm run build
+      - name: Verify the built employee workspace with isolated fixtures
+        working-directory: frontend
+        env:
+          PORTAL_BASE_URL: https://portal.invalid
+        run: pnpm exec playwright test e2e/harness-workspace.spec.ts --reporter=list --output=test-results/production-harness
+      - name: Save employee workspace review images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-workspace-review
+          path: |
+            frontend/test-results/harness-workspace-*/**/*.png
+            frontend/test-results/production-harness/**/*.png
+          retention-days: 3
       - uses: actions/setup-go@v6
         with:
           go-version: '1.27.5'

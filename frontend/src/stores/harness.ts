@@ -36,7 +36,8 @@ export const useHarnessStore = defineStore('harness', () => {
   watch(() => auth.harnessOwnerId, reset, { flush: 'sync' })
   function checkDenial(error: unknown) {
     const cause = error as { status?: number; code?: string } | null
-    if (cause?.status !== 401 && cause?.status !== 403 && cause?.code !== 'MANAGED_NOT_AVAILABLE') return false
+    if (cause?.status !== 401 && cause?.status !== 403 &&
+        cause?.code !== 'MANAGED_NOT_AVAILABLE' && cause?.code !== 'MANAGED_ACCESS_UNAVAILABLE') return false
     auth.clearHarnessOwner()
     reset()
     return true

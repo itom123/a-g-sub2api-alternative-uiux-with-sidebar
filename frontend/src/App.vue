@@ -22,12 +22,12 @@ const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
 const adminSettingsStore = useAdminSettingsStore()
 
-watch(() => [route.name, authStore.harnessOwnerId] as const, async ([name, owner]) => {
+watch(() => [route.name, authStore.harnessOwnerId, authStore.harnessRecheckNeeded] as const, async ([name, owner]) => {
   if (name === 'Harness' && !owner) {
     // Private content disappears synchronously. A peer token rotation can
     // restore this same route after a fresh /auth/me starts during the event.
     await authStore.awaitHarnessOwner()
-    if (route.name !== 'Harness' || authStore.harnessOwnerId) return
+    if (route.name !== 'Harness' || authStore.harnessOwnerId || (authStore.isAuthenticated && authStore.harnessRecheckNeeded)) return
     void router.replace(authStore.isAuthenticated ? (authStore.isAdmin ? '/admin/dashboard' : '/dashboard') : '/login')
   }
 }, { immediate: true })

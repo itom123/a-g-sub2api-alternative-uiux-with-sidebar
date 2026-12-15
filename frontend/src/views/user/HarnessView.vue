@@ -7,12 +7,19 @@
           <h1>{{ t('harness.title') }}</h1>
           <p>{{ t('harness.description') }}</p>
         </div>
-        <RefreshButton size="md" :loading="loading" :disabled="loading || busy" @refresh="refresh" />
+        <div class="ag-toolbar heading-actions">
+          <RefreshButton size="md" :loading="loading" :disabled="loading || busy" @refresh="refresh" />
+          <button v-if="model" type="button" data-testid="harness-add-employee" class="btn btn-primary"
+                  :disabled="blocked" @click="editEmployee()">
+            <Icon name="userPlus" size="sm" aria-hidden="true" />
+            {{ t(model.mode === 'personal' && model.available.length ? 'harness.firstEmployee' : 'harness.addEmployee') }}
+          </button>
+        </div>
       </header>
 
       <p v-if="loading && !state" class="notice" role="status">{{ t('common.loading') }}</p>
       <p v-if="loadError" class="notice" role="alert">{{ t(state ? 'harness.stale' : 'harness.loadFailed') }}</p>
-      <p v-if="error" class="notice" role="alert">{{ error }}</p>
+      <p v-if="error && !employeeDialog" class="notice" role="alert">{{ error }}</p>
       <p v-if="inbox.failed" class="notice" role="alert">{{ t('harness.syncFailed') }}</p>
       <p v-if="report" class="notice" role="status">{{ report }}</p>
 
@@ -25,11 +32,9 @@
           </div>
           <div class="ag-toolbar">
             <RouterLink v-if="model.mode === 'personal'" class="btn btn-secondary btn-sm" to="/dashboard">{{ t('dashboard.title') }}</RouterLink>
-            <RouterLink class="btn btn-secondary btn-sm" to="/keys">{{ t('harness.manageKeys') }}</RouterLink>
-            <button v-if="model.available.length" class="btn btn-primary btn-sm" :disabled="blocked" @click="editEmployee()">
-              <Icon name="userPlus" size="sm" aria-hidden="true" />
-              {{ t(model.people.length || model.mode === 'history' ? 'harness.addEmployee' : 'harness.firstEmployee') }}
-            </button>
+            <RouterLink class="btn btn-secondary btn-sm" to="/keys" target="_blank" rel="noopener noreferrer">
+              {{ t('harness.manageKeys') }}
+            </RouterLink>
           </div>
         </section>
 
@@ -73,55 +78,24 @@
             <li><strong>{{ t('harness.reviewTitle') }}</strong><p>{{ t('harness.reviewStep') }}</p></li>
           </ol>
         </section>
-        <details v-if="!model.available.length" class="key-help">
-          <summary>{{ t('harness.keyHelp') }}</summary>
-          <p>{{ t('harness.assignmentHold') }}</p>
-        </details>
+        <p v-if="createdId && !model.people.some(e => e.id === createdId)" class="notice" role="status">
+          {{ t('harness.createdSync') }}
+        </p>
 
-        <HarnessDirectory v-if="model.mode !== 'personal' || requests.length" ref="directory" :model="model" :events="state.audit"
+        <HarnessDirectory v-if="model.mode !== 'personal' || requests.length" ref="directory" :model="model" :created-id="createdId" :events="state.audit"
           :requests="requests" :busy="blocked" :reviewable="inbox.owner === auth.harnessOwnerId && !inbox.failed && inbox.enabled === true"
-          @edit="editEmployee" @invite="invite" @limits="editLimits" @remove="removingEmployee = $event"
+          @refresh="load" @edit="editEmployee" @invite="invite" @limits="editLimits" @remove="removingEmployee = $event"
           @toggle-employee="toggleEmployee" @batch="reviewBatch" @review="inbox.reopen"
           @rename="editDevice" @revoke="revoking = $event" @toggle-device="toggleDevice" />
         <p class="privacy">{{ t('harness.privacy') }}</p>
       </template>
     </div>
 
-    <BaseDialog :show="employeeDialog" :title="employeeDraft.id ? t('harness.editEmployee') : t('harness.addEmployee')" width="normal" @close="!busy && (employeeDialog = false)">
-      <form id="harness-employee-form" class="space-y-4" @submit.prevent="saveEmployee">
-        <label class="block">
-          <span class="input-label">{{ t('harness.name') }}</span>
-          <input v-model.trim="employeeDraft.name" required maxlength="80" class="input w-full" />
-        </label>
-        <label class="block">
-          <span class="input-label">{{ t('harness.team') }}</span>
-          <input v-model.trim="employeeDraft.team" maxlength="80" class="input w-full" />
-        </label>
-        <label class="block">
-          <span class="input-label">{{ t('harness.assignedKey') }}</span>
-          <select v-model.number="employeeDraft.key_id" required class="input w-full">
-            <option :value="0" disabled>{{ t('harness.chooseKey') }}</option>
-            <option v-for="k in choices" :key="k.id" :value="k.id">{{ k.name }} · {{ k.group_name }}</option>
-          </select>
-        </label>
-        <p v-if="!selectedKey && (employeeDraft.id || !choices.length)" class="notice">
-          {{ t(choices.length ? 'harness.replaceKey' : 'harness.noKeys') }} <RouterLink to="/keys" class="underline">{{ t('harness.manageKeys') }}</RouterLink>
-        </p>
-        <p v-if="selectedKey" class="hint">{{ t('harness.scopeHint', { group: selectedKey.group_name }) }}</p>
-        <details><summary>{{ t('harness.keyHelp') }}</summary><p class="hint">{{ t('harness.assignmentHold') }}</p></details>
-        <label v-if="imagesSupported || employeeDraft.images" class="check">
-          <input v-model="employeeDraft.images" type="checkbox" />
-          {{ t('harness.allowImages') }}
-        </label>
-        <label class="check"><input v-model="employeePaused" type="checkbox" />{{ t('harness.pauseEmployee') }}</label>
-        <label v-if="employeeDraft.id" class="check"><input v-model="employeeDraft.reauthorize" type="checkbox" />{{ t('harness.requirePairing') }}</label>
-        <p class="notice">{{ t('harness.keyChangeHint') }}</p>
-        <p v-if="error" role="alert">{{ error }}</p>
-      </form>
-      <template #footer>
-        <button class="btn btn-primary" form="harness-employee-form" type="submit" :disabled="blocked || !employeeDraft.name || !selectedKey">{{ t('common.save') }}</button>
-      </template>
-    </BaseDialog>
+    <HarnessEmployeeForm v-model="employeeDraft" :show="employeeDialog" :person="editingPerson" :choices="choices"
+                         :group-name="state?.assignment_group?.name" :assigned-group="assignedGroup"
+                         :images-supported="imagesSupported" :busy="busy" :loading="loading" :blocked="blocked || writeUncertain"
+                         :error="writeUncertain ? t('harness.checkWrite') : error" :stale="loadError" @refresh="reviewEmployeeWrite" @cancel="cancelEmployee"
+                         @reset="resetEmployee" @save="saveEmployee" />
     <BaseDialog :show="!!limitsEmployee" :title="t('harness.limits')" width="normal" @close="!busy && (limitsEmployee = undefined)">
       <form id="harness-limits-form" class="space-y-4" @submit.prevent="saveLimits">
         <strong>{{ limitsEmployee?.name }} · {{ limitsEmployee?.key_name }}</strong>
@@ -134,7 +108,10 @@
         <p class="hint">{{ t('harness.zeroUnlimited') }}</p>
         <p v-if="error" role="alert">{{ error }}</p>
       </form>
-      <template #footer><button class="btn btn-primary" form="harness-limits-form" type="submit" :disabled="blocked || !validLimits">{{ t('common.save') }}</button></template>
+      <template #footer>
+        <button type="button" class="btn btn-secondary" :disabled="busy" @click="limitsEmployee = undefined">{{ t('common.cancel') }}</button>
+        <button class="btn btn-primary" form="harness-limits-form" type="submit" :disabled="blocked || !validLimits">{{ t('common.save') }}</button>
+      </template>
     </BaseDialog>
     <BaseDialog :show="!!deviceDraft" :title="t('harness.rename')" width="normal" @close="!busy && (deviceDraft = undefined)">
       <form id="harness-device-form" @submit.prevent="saveDevice">
@@ -172,6 +149,13 @@
     </BaseDialog>
     <TotpStepUpDialog :controller="stepUp" />
   </AppLayout>
+  <main v-else-if="auth.isAuthenticated && auth.harnessRecheckNeeded" class="ag-page" data-testid="harness-recheck">
+    <p role="alert">{{ t('harness.recheck') }}</p>
+    <div class="ag-toolbar">
+      <button type="button" class="btn btn-primary" :disabled="checking" @click="checkProfile">{{ t('harness.checkAccess') }}</button>
+      <RouterLink class="btn btn-secondary" :to="auth.isAdmin ? '/admin/dashboard' : '/dashboard'">{{ t('dashboard.title') }}</RouterLink>
+    </div>
+  </main>
 </template>
 
 <script setup lang="ts">
@@ -184,7 +168,8 @@ import RefreshButton from '@/components/common/RefreshButton.vue'
 import Icon from '@/components/icons/Icon.vue'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import HarnessDirectory from '@/components/harness/HarnessDirectory.vue'
-import { date as formatDate, mergeRequests, supportsOwnerWorkspace, workspaceOf } from '@/components/harness/workspace'
+import HarnessEmployeeForm from '@/components/harness/HarnessEmployeeForm.vue'
+import { date as formatDate, mergeRequests, supportsOwnerWorkspace, verificationHint, workspaceOf } from '@/components/harness/workspace'
 import { useAuthStore } from '@/stores/auth'
 import { useHarnessStore } from '@/stores/harness'
 import { useStepUp, isStepUpCancelled } from '@/composables/useStepUp'
@@ -201,6 +186,8 @@ const inbox = useHarnessStore()
 const stepUp = useStepUp()
 const directory = ref<InstanceType<typeof HarnessDirectory>>()
 const state = ref<HarnessState>()
+const checking = ref(false)
+const writeUncertain = ref(false)
 const imagesSupported = ref(false)
 const loading = ref(false)
 const loadError = ref(false)
@@ -226,15 +213,21 @@ type Draft = HarnessEmployeeEdit & { id?: string }
 const emptyDraft = (): Draft => ({ name: '', team: '', key_id: 0, status: 'active', images: false, version: 0 })
 const employeeDialog = ref(false)
 const employeeDraft = ref<Draft>(emptyDraft())
-const employeePaused = computed({
-  get: () => employeeDraft.value.status === 'paused',
-  set: (v: boolean) => { employeeDraft.value.status = v ? 'paused' : 'active' }
-})
+// A cancelled draft lives only in this mounted owner session. Never restore
+// a newer server revision under an older, unreviewed employee edit.
+const drafts = new Map<string | undefined, Draft>()
+const createdId = ref('')
+const editingPerson = computed(() => model.value?.people.find(e => e.id === employeeDraft.value.id))
 const choices = computed(() => {
   const available = model.value?.available ?? []
-  const person = model.value?.people.find(e => e.id === employeeDraft.value.id)
+  const person = editingPerson.value
   const current = person && state.value?.keys.find(k => k.id === person.key_id)
   return current ? [current, ...available] : available
+})
+const assignedGroup = computed(() => {
+  const keys = state.value?.keys ?? []
+  const groups = new Set(keys.map(k => k.group_id))
+  return groups.size === 1 ? keys[0].group_name : ''
 })
 const selectedKey = computed(() => choices.value.find(k => k.id === employeeDraft.value.key_id))
 const removingEmployee = ref<HarnessEmployee>()
@@ -267,6 +260,17 @@ const copied = ref(false)
 let loadVersion = 0
 let accountVersion = 0
 let controller: AbortController | undefined
+async function checkProfile() {
+  if (checking.value || !auth.isAuthenticated || !auth.harnessRecheckNeeded) return
+  checking.value = true
+  try {
+    await auth.refreshUser()
+  } catch {
+    // Only the auth store can restore admission or end the session.
+  } finally {
+    checking.value = false
+  }
+}
 async function load() {
   const owner = auth.harnessOwnerId
   const version = ++loadVersion
@@ -282,28 +286,38 @@ async function load() {
     if (!supportsOwnerWorkspace(caps)) { auth.clearHarnessOwner(); return }
     const data = await getHarnessState(owner, signal)
     if (!current()) return
-    imagesSupported.value = caps.features?.images === true
+    imagesSupported.value = caps.features?.images === true && data.assignment_group?.images !== false
     state.value = data
     loadError.value = false
+    return true
   } catch (cause) {
     if (current() && !inbox.checkDenial(cause)) loadError.value = true
   } finally {
     if (current()) loading.value = false
   }
 }
+async function reviewEmployeeWrite() {
+  const version = accountVersion
+  if (await load() && version === accountVersion && writeUncertain.value) {
+    writeUncertain.value = false
+    error.value = t('harness.reviewRoster')
+  }
+}
 function refresh() {
   error.value = ''
   report.value = ''
   if (inbox.owner === auth.harnessOwnerId) void inbox.refresh()
-  void load()
+  void reviewEmployeeWrite()
 }
 watch(() => auth.harnessOwnerId, () => {
   accountVersion++
   stepUp.onCancel?.()
   state.value = undefined
-  busy.value = loadError.value = imagesSupported.value = false
+  busy.value = loadError.value = imagesSupported.value = writeUncertain.value = false
   employeeDialog.value = unlimited.value = copied.value = false
   employeeDraft.value = emptyDraft()
+  drafts.clear()
+  createdId.value = ''
   limitsDraft.value = emptyLimits()
   invitation.value = limitsEmployee.value = expectedLimits.value = undefined
   deviceDraft.value = revoking.value = removingEmployee.value = batch.value = undefined
@@ -346,15 +360,32 @@ async function action(run: Write | Write[]) {
     await load()
     return current()
   } catch (cause) {
-    if (!current() || inbox.checkDenial(cause)) return false
-    const status = (cause as { status?: number })?.status
-    if (Array.isArray(run)) {
+    if (!current()) return false
+    if (isStepUpCancelled(cause)) {
+      if (Array.isArray(run) && completed) await load()
+      return false
+    }
+    const hint = verificationHint(cause)
+    if (!hint && inbox.checkDenial(cause)) return false
+    const { status, code } = (cause ?? {}) as { status?: number; code?: string }
+    if (hint) {
+      error.value = t(hint)
+      if (Array.isArray(run)) await load()
+    } else if (Array.isArray(run)) {
       await load()
+    } else if (employeeDialog.value && (!status || status >= 500)) {
+      // A lost response can follow a committed insert. Only an explicit
+      // refresh may unlock this draft. A background poll cannot do it.
+      writeUncertain.value = true
+      error.value = t('harness.checkWrite')
     } else if (status === 409 || (status === 400 && limitsEmployee.value)) {
       expectedLimits.value = undefined
       await load()
-      if (current()) error.value = t('harness.reviewChanges')
-    } else if (!isStepUpCancelled(cause)) error.value = t('harness.actionFailed')
+      if (current()) {
+        const assignment = code === 'MANAGED_ASSIGNMENT_UNAVAILABLE' || (employeeDialog.value && !employeeDraft.value.id)
+        error.value = t(assignment ? 'harness.assignmentChanged' : 'harness.reviewChanges')
+      }
+    } else error.value = t('harness.actionFailed')
     return false
   } finally {
     if (current()) {
@@ -364,24 +395,57 @@ async function action(run: Write | Write[]) {
     }
   }
 }
-function editEmployee(e?: HarnessEmployee) {
-  error.value = ''
-  employeeDraft.value = e
+function draftFor(e?: HarnessEmployee): Draft {
+  return e
     ? { id: e.id, name: e.name, team: e.team, key_id: e.key_id, status: e.status, images: e.images, version: e.version, reauthorize: false }
     : emptyDraft()
+}
+function editEmployee(e?: HarnessEmployee) {
+  error.value = ''
+  employeeDraft.value = drafts.get(e?.id) ?? draftFor(e)
   employeeDialog.value = true
 }
+function cancelEmployee() {
+  if (busy.value) return
+  const draft = employeeDraft.value
+  const original = draftFor(editingPerson.value)
+  if ((Object.keys(original) as (keyof Draft)[]).some(k => draft[k] !== original[k])) {
+    drafts.set(draft.id, { ...draft })
+  } else {
+    drafts.delete(draft.id)
+  }
+  employeeDialog.value = false
+}
+function resetEmployee() {
+  drafts.delete(employeeDraft.value.id)
+  employeeDraft.value = draftFor(editingPerson.value)
+}
 async function saveEmployee() {
-  if (!selectedKey.value || !employeeDraft.value.name) return
+  if (writeUncertain.value || !selectedKey.value || !employeeDraft.value.name) return
   const { id, ...edit } = employeeDraft.value
   const version = accountVersion
   let saved = ''
-  if (await action(async owner => { saved = (await saveHarnessEmployee(owner, id, edit)).id })) {
+  if (await action(async owner => {
+    const result = await saveHarnessEmployee(owner, id, edit)
+    if (!result?.id) throw new Error('Missing employee confirmation')
+    saved = result.id
+  })) {
+    if (version !== accountVersion) return
+    drafts.delete(id)
     employeeDialog.value = false
-    await nextTick()
-    if (version === accountVersion && !id && saved) directory.value?.showEmployee(saved)
+    employeeDraft.value = emptyDraft()
+    if (!id && saved) createdId.value = saved
   }
 }
+watch(() => model.value?.people.find(e => e.id === createdId.value)?.id, async (id, previous) => {
+  if (!id) {
+    if (previous) createdId.value = ''
+    return
+  }
+  const version = accountVersion
+  await nextTick()
+  if (version === accountVersion && createdId.value === id) directory.value?.showEmployee(id)
+})
 function toggleEmployee(e: HarnessEmployee) {
   void action(owner => changeHarnessEmployeeStatus(owner, e, e.status === 'paused' ? 'active' : 'paused'))
 }
@@ -458,12 +522,8 @@ async function copyInvitation() {
 <style scoped>
 .harness-page { width: 100%; max-width: none; padding: 4px 0 48px; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 .harness-page, .ag-page-heading > div, .overview > div { min-width: 0; overflow-wrap: anywhere; }
-.ag-page-heading { flex-wrap: nowrap; }
-@media (max-width: 359px) {
-  .ag-page-heading { position: relative; display: block; }
-  .ag-page-heading .ag-refresh { position: absolute; inset-inline-end: 0; top: -5px; }
-  .ag-page-heading .eyebrow { padding-inline-end: var(--ag-g-50); }
-}
+.ag-page-heading { flex-wrap: wrap; }
+.heading-actions { flex: 0 0 auto; max-width: 100%; }
 .ag-page-heading .eyebrow, .kicker {
   margin: 0 0 var(--ag-g-9);
   font-size: var(--ag-type-caption);
@@ -476,7 +536,7 @@ async function copyInvitation() {
 .overview h2 { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); font-weight: 600; }
 .overview p:last-child { margin-top: var(--ag-g-7); max-width: 72ch; }
 .setup h2 { font-size: var(--ag-type-title); font-weight: 600; }
-.setup-heading span, .privacy, .key-help { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.setup-heading span, .privacy { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .setup ol { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--ag-g-24); margin-top: var(--ag-g-19); list-style: decimal-leading-zero; }
 .setup li { margin-inline-start: 4ch; }
 .setup li::marker { font-weight: 600; }
@@ -498,18 +558,18 @@ async function copyInvitation() {
 .readings strong { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); font-weight: 500; }
 .readings span, .readings small, .hint { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); opacity: .75; }
 .notice { padding: var(--ag-box-y) var(--ag-box-x); background: var(--ag-paper-2); border-inline-start: 3px solid var(--ag-rule); }
-.privacy, .key-help p { opacity: .75; }
+.privacy { opacity: .75; }
 .check { display: flex; align-items: center; gap: var(--ag-g-9); }
-summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1120px) {
   .readings { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .setup ol { grid-template-columns: minmax(0,1fr); gap: var(--ag-g-15); }
 }
 @media (max-width: 639px) {
   .overview, .setup { padding: var(--ag-box-y) var(--ag-box-x); }
-  .overview .ag-toolbar { width: 100%; }
+  .heading-actions, .overview .ag-toolbar { width: 100%; }
+  .heading-actions .btn { flex: 1; }
   .overview .btn { flex: 1 1 auto; }
-  .privacy, .hint, .key-help { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+  .privacy, .hint { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
   .readings > * { padding: var(--ag-g-12); min-height: 0; }
   .setup-heading { gap: var(--ag-g-5); }
 }

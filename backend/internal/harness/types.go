@@ -33,6 +33,7 @@ const (
 	Expired           Code = "MANAGED_REQUEST_EXPIRED"
 	Used              Code = "MANAGED_REQUEST_USED"
 	Conflict          Code = "MANAGED_REVISION_CONFLICT"
+	AssignmentBlocked Code = "MANAGED_ASSIGNMENT_UNAVAILABLE"
 	Revoked           Code = "MANAGED_DEVICE_REVOKED"
 	Paused            Code = "MANAGED_EMPLOYEE_PAUSED"
 	Reauthorize       Code = "MANAGED_REAUTHORIZE_REQUIRED"

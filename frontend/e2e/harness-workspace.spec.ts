@@ -1,8 +1,53 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { join } from 'node:path'
 import type { HarnessDevice, HarnessState } from '../src/api/harness'
 import { audit } from './audit'
 import { hasStoredHarnessOwner, mockHarnessOwner, prepare, user } from './fixtures'
 import { gotoPortal, reloadPortal } from './page-readiness'
+
+const owner = '/api/v1/harness/managed/v1/owner/'
+const key = { id: 51, name: 'Studio', group_id: 8, group_name: 'Composite', limit: 50, used: 9 }
+const employee = { name: 'Example member', team: 'Studio', key_id: key.id, status: 'active', images: false, version: 0 } as const
+
+function emptyState(): HarnessState {
+  return {
+    employees: [], keys: [key], requests: [], audit: [], observed_at: new Date().toISOString(),
+    assignment_group: { id: key.group_id, name: key.group_name, images: false },
+  }
+}
+
+// Replay the same tests against the production bundle, without a server.
+// Page-level synthetic API routes take precedence over this asset-only route.
+test.beforeEach(async ({ context, baseURL }) => {
+  if (baseURL !== 'https://portal.invalid') return
+  const root = join(process.cwd(), '../backend/internal/web/dist')
+  await context.route('**/*', route => {
+    const u = new URL(route.request().url())
+    if (u.origin !== baseURL || route.request().method() !== 'GET') return route.abort()
+    if (route.request().resourceType() === 'document') return route.fulfill({ path: join(root, 'index.html') })
+    if (!/^\/(?:assets\/)?[\w.-]+$/.test(u.pathname) || u.pathname.includes('..')) return route.abort()
+    return route.fulfill({ path: join(root, u.pathname) })
+  })
+})
+
+async function capture(page: Page, info: TestInfo, name: string) {
+  await expect(page.locator('.modal-enter-active, .modal-leave-active')).toHaveCount(0)
+  await expect.poll(() => page.locator('.modal-overlay, .modal-content').evaluateAll(nodes =>
+    nodes.every(node => getComputedStyle(node).opacity === '1'))).toBe(true)
+  await page.screenshot({ path: info.outputPath(name + '.png'), animations: 'disabled', scale: 'css' })
+}
+
+async function fillEmployee(page: Page) {
+  await page.getByTestId('harness-employee-name').fill(employee.name)
+  await page.getByTestId('harness-employee-team').fill(employee.team)
+  await page.getByTestId('harness-employee-key').selectOption(String(key.id))
+}
+
+function hold() {
+  let release!: () => void
+  const wait = new Promise<void>(resolve => { release = resolve })
+  return { wait, release }
+}
 
 const languages = [
   { locale: 'en', title: 'AG_> Harness', first: 'Add first employee', computers: 'Computers' },
@@ -14,11 +59,36 @@ for (const theme of ['light', 'dark'] as const) {
     test(`Harness ${locale} ${theme} · first employee, two paired computers and account change`, async ({ page, context }, info) => {
       const errors: string[] = []
       page.on('pageerror', error => errors.push(error.message))
-      const now = new Date().toISOString()
-      const key = { id: 51, name: 'Studio', group_id: 8, group_name: 'Composite', limit: 50, used: 9 }
-      const state: HarnessState = { employees: [], keys: [key], requests: [], audit: [], observed_at: now }
+      const state = emptyState()
+      const now = state.observed_at
+      let writes = 0
+      let invites = 0
+      const save = hold()
       await prepare(page, theme, true, 'user', locale)
       await mockHarnessOwner(page, state)
+      await page.route(url => url.pathname === owner + 'employees', async route => {
+        writes++
+        const request = route.request()
+        expect(request.method()).toBe('POST')
+        expect(request.headers()['x-harness-owner']).toBe(String(user.id))
+        expect(request.postDataJSON()).toEqual(employee)
+        await save.wait
+        state.employees.push({
+          ...employee, id: 'member-a', key_name: key.name, group_id: key.group_id, group_name: key.group_name,
+          pin_set: false, version: 1, security_version: 1, devices: [], usage_30d: 9, unattributed_30d: 9,
+          quota: { employee_id: 'member-a', scope: 'employee_key', shared_across_devices: true, unlimited: false,
+            used: key.used, limit: key.limit, remaining: 41, windows: [], currency: 'USD', observed_at: now },
+        })
+        await route.fulfill({ json: { code: 0, data: { id: 'member-a' } } })
+      })
+      await page.route(url => url.pathname === owner + 'invitations', route => {
+        invites++
+        expect(route.request().method()).toBe('POST')
+        expect(route.request().headers()['x-harness-owner']).toBe(String(user.id))
+        expect(route.request().postDataJSON()).toEqual({ employee_id: 'member-a' })
+        return route.fulfill({ json: { code: 0, data: { request_id: 'example-invite', invitation: 'example-pairing',
+          expires_at: new Date(Date.now() + 300000).toISOString() } } })
+      })
       await gotoPortal(page, '/harness')
       const workspace = page.getByTestId('harness-page')
       await expect(workspace).toHaveAttribute('data-mode', 'personal')
@@ -26,8 +96,37 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('#app-sidebar a[href="/harness"] .sidebar-label')).toHaveText(title)
       await expect(page.getByTestId('header-breadcrumb').locator('.ag-breadcrumb-page:visible')).toHaveText(title)
       await expect(workspace.locator('h1')).toHaveText(title)
-      await workspace.getByRole('button', { name: first, exact: true }).click()
+      const add = workspace.getByRole('button', { name: first, exact: true })
+      expect(await add.evaluate(el => (el as HTMLButtonElement).form === null)).toBe(true)
+      await add.click()
       await expect(page.locator('#harness-employee-form')).toBeVisible()
+      expect(writes).toBe(0)
+      await fillEmployee(page)
+      await capture(page, info, 'open')
+      const submit = page.getByTestId('harness-employee-save')
+      try {
+        await submit.click()
+        await expect.poll(() => writes).toBe(1)
+        await expect(submit).toBeDisabled()
+        await page.keyboard.press('Enter')
+      } finally {
+        save.release()
+      }
+      await expect(page.getByTestId('harness-employee-created')).toContainText(employee.name)
+      await expect(workspace).toHaveAttribute('data-mode', 'setup')
+      await expect(page.getByTestId('harness-next-limits')).toBeEnabled()
+      await expect(page).toHaveURL('/harness')
+      expect(invites).toBe(0)
+      await capture(page, info, 'created')
+      await page.getByTestId('harness-next-pair').click()
+      await expect(page.getByRole('dialog').locator('input[readonly]')).toHaveValue('example-pairing')
+      await capture(page, info, 'pair')
+      expect(invites).toBe(1)
+      expect(writes).toBe(1)
+      await reloadPortal(page)
+      await expect(workspace).toHaveAttribute('data-mode', 'setup')
+      await expect(workspace.locator('tbody')).toContainText(employee.name)
+      await expect(workspace.locator('tbody')).toContainText(key.name)
 
       // The next owner snapshot contains one person with two redeemed registrations.
       const device: HarnessDevice = {
@@ -35,13 +134,10 @@ for (const theme of ['light', 'dark'] as const) {
         app_version: '1.0', status: 'active', version: 1, registered_at: now, last_seen: now,
         usage_30d: 4, requests_30d: 8, reauthorize_required: false,
       }
-      state.employees.push({
-        id: device.employee_id, name: 'Example member', team: 'Studio', status: 'active', key_id: key.id, key_name: key.name,
-        group_id: key.group_id, group_name: key.group_name, images: false, pin_set: true, version: 2, security_version: 1,
+      Object.assign(state.employees[0], {
+        pin_set: true, version: 2,
         devices: [device, { ...device, id: 'workstation-2', alias: 'Studio laptop', hostname: 'studio-2', os: 'macos' }],
-        usage_30d: 9, unattributed_30d: 1,
-        quota: { employee_id: device.employee_id, scope: 'employee_key', shared_across_devices: true, unlimited: false,
-          used: key.used, limit: key.limit, remaining: 41, windows: [], currency: 'USD', observed_at: now },
+        unattributed_30d: 1,
       })
       await reloadPortal(page)
       await expect(workspace).toHaveAttribute('data-mode', 'team')
@@ -52,6 +148,7 @@ for (const theme of ['light', 'dark'] as const) {
       await audit(page, info, 'team')
       await workspace.getByRole('tab', { name: computers, exact: true }).click()
       await expect(workspace.locator('.computer')).toHaveCount(2)
+      expect(writes).toBe(1)
       expect(await hasStoredHarnessOwner(page)).toBe(false)
 
       // Use a same-origin document without launching a second app or contacting a service.
@@ -71,4 +168,184 @@ for (const theme of ['light', 'dark'] as const) {
       await peer.close()
     })
   }
+}
+
+async function startOwner(page: Page, state = emptyState()) {
+  await page.clock.install()
+  await prepare(page, 'dark', true, 'user', 'zh')
+  await mockHarnessOwner(page, state)
+  await gotoPortal(page, '/harness')
+  await expect(page.getByTestId('harness-page')).toHaveAttribute('data-mode', 'personal')
+}
+
+test('A missing assignment can be resolved in the first employee form without losing the draft', async ({ page }, info) => {
+  const state = emptyState()
+  state.keys = []
+  let writes = 0
+  page.on('request', request => { if (request.method() === 'POST' && request.url().includes(owner)) writes++ })
+  await startOwner(page, state)
+  const add = page.getByTestId('harness-add-employee')
+  await add.click()
+  await expect(page.getByTestId('harness-employee-form')).toContainText(key.group_name)
+  await expect(page.getByTestId('harness-manage-keys')).toHaveAttribute('href', '/keys')
+  await expect(page.getByTestId('harness-manage-keys')).toHaveAttribute('target', '_blank')
+  const name = page.getByTestId('harness-employee-name')
+  await name.fill(employee.name)
+  await name.press('Enter')
+  await expect(page.getByTestId('harness-employee-save')).toBeDisabled()
+  await capture(page, info, 'missing')
+  await page.getByTestId('harness-employee-cancel').click()
+  await expect(name).toHaveCount(0)
+  await add.click()
+  await expect(name).toHaveValue(employee.name)
+  state.keys = [key]
+  await page.getByTestId('harness-refresh-keys').click()
+  await expect(page.getByTestId('harness-employee-key')).toBeEnabled()
+  await expect(page.getByTestId('harness-employee-save')).toBeDisabled()
+  await page.getByTestId('harness-employee-key').selectOption(String(key.id))
+  await expect(page.getByTestId('harness-employee-save')).toBeEnabled()
+  await expect(name).toHaveValue(employee.name)
+  await expect(page).toHaveURL('/harness')
+  expect(writes).toBe(0)
+})
+
+for (const result of ['transient', 'revoked', 'inbox-denied'] as const) {
+  test('Background check while opening a draft · ' + result, async ({ page }) => {
+    let writes = 0
+    page.on('request', request => { if (request.method() === 'POST' && request.url().includes(owner)) writes++ })
+    await startOwner(page)
+    const pending = hold()
+    let waiting = false
+    const inbox = result === 'inbox-denied'
+    await page.route(url => url.pathname === (inbox ? owner + 'requests' : '/api/v1/auth/me'), async route => {
+      waiting = true
+      await pending.wait
+      if (inbox) return route.fulfill({ status: 403, json: { code: 'MANAGED_OWNER_DENIED' } })
+      if (result === 'transient') return route.fulfill({ status: 503, json: { code: 'SERVICE_UNAVAILABLE' } })
+      return route.fulfill({ json: { code: 0, data: user } })
+    }, { times: 1 })
+    try {
+      await page.clock.fastForward(inbox ? 6000 : 61000)
+      await expect.poll(() => waiting).toBe(true)
+      await page.getByTestId('harness-add-employee').click()
+      await fillEmployee(page)
+    } finally {
+      pending.release()
+    }
+    await expect(page.getByTestId('harness-page')).toHaveCount(0)
+    await expect(page.getByTestId('harness-employee-form')).toHaveCount(0)
+    await expect(page.locator('a[href="/harness"], [data-testid="harness-inbox"]')).toHaveCount(0)
+    if (result === 'transient') {
+      await expect(page).toHaveURL('/harness')
+      await page.getByTestId('harness-recheck').getByRole('button').click()
+      await page.getByTestId('harness-add-employee').click()
+      await expect(page.getByTestId('harness-employee-name')).toHaveValue('')
+    } else {
+      await expect(page).toHaveURL('/dashboard')
+      await expect(page.getByTestId('harness-recheck')).toHaveCount(0)
+    }
+    expect(await hasStoredHarnessOwner(page)).toBe(false)
+    expect(writes).toBe(0)
+  })
+}
+
+for (const [status, code, message] of [
+  [403, 'STEP_UP_TOTP_NOT_ENABLED', '双重验证'],
+  [409, 'MANAGED_ASSIGNMENT_UNAVAILABLE', '分配未保存'],
+  [0, 'lost response', '暂时无法确认保存结果'],
+] as const) {
+  test('An employee write overlaps a profile refresh · ' + code, async ({ page }, info) => {
+    const state = emptyState()
+    await startOwner(page, state)
+    const pending = hold()
+    let waiting = false
+    let writes = 0
+    await page.route(url => url.pathname === '/api/v1/auth/me', async route => {
+      waiting = true
+      await pending.wait
+      return route.fallback()
+    }, { times: 1 })
+    await page.route(url => url.pathname === owner + 'employees', route => {
+      writes++
+      expect(route.request().postDataJSON()).toEqual(employee)
+      if (!status) return route.abort('failed')
+      if (status === 409) state.keys = []
+      return route.fulfill({ status, json: { code, message: 'private fixture detail' } })
+    })
+    const save = page.getByTestId('harness-employee-save')
+    try {
+      await page.getByTestId('harness-add-employee').click()
+      await fillEmployee(page)
+      await page.clock.fastForward(61000)
+      await expect.poll(() => waiting).toBe(true)
+      await save.click()
+      await expect(page.getByTestId('harness-employee-error')).toContainText(message)
+    } finally {
+      pending.release()
+    }
+    await expect(page.getByTestId('harness-employee-name')).toHaveValue(employee.name)
+    await expect(page.getByTestId('harness-employee-team')).toHaveValue(employee.team)
+    await expect(page.getByTestId('harness-employee-form')).not.toContainText('private fixture detail')
+    await capture(page, info, 'rejected')
+    if (status === 409) await expect(page.getByTestId('harness-employee-key')).toBeDisabled()
+    if (!status) {
+      await expect(save).toBeDisabled()
+      await page.getByTestId('harness-employee-name').press('Enter')
+      await page.getByTestId('harness-employee-cancel').click()
+      await expect(page.getByTestId('harness-employee-form')).toHaveCount(0)
+      await page.getByTestId('harness-add-employee').click()
+      await expect(save).toBeDisabled()
+      await page.getByTestId('harness-refresh-keys').click()
+      await expect(page.getByTestId('harness-employee-error')).toContainText('先核对员工名册')
+    }
+    await expect(page).toHaveURL('/harness')
+    expect(writes).toBe(1)
+  })
+}
+
+test('Cancelling a verification challenge keeps the assignment and does not submit again', async ({ page }) => {
+  await startOwner(page)
+  let writes = 0
+  await page.route(url => url.pathname === owner + 'employees', route => {
+    writes++
+    return route.fulfill({ status: 403, json: { code: 'STEP_UP_REQUIRED' } })
+  })
+  await page.getByTestId('harness-add-employee').click()
+  await fillEmployee(page)
+  await page.getByTestId('harness-employee-save').click()
+  const challenge = page.locator('div.fixed.inset-0').filter({ has: page.locator('input[autocomplete="one-time-code"]') })
+  await challenge.getByRole('button').click()
+  await expect(challenge).toHaveCount(0)
+  await expect(page.getByTestId('harness-employee-name')).toHaveValue(employee.name)
+  await expect(page.getByTestId('harness-employee-key')).toHaveValue(String(key.id))
+  await expect(page.getByTestId('harness-employee-save')).toBeEnabled()
+  await expect(page).toHaveURL('/harness')
+  expect(writes).toBe(1)
+})
+
+for (const outcome of ['denied', 'access-unavailable', 'committed-then-denied'] as const) {
+  test('Owner denial clears the employee form · ' + outcome, async ({ page }) => {
+    await startOwner(page)
+    let writes = 0
+    let confirmed = false
+    const denied = { status: 403, json: { code: 'MANAGED_OWNER_DENIED' } }
+    await page.route(url => url.pathname === owner + 'employees', route => {
+      writes++
+      if (outcome === 'denied') return route.fulfill(denied)
+      if (outcome === 'access-unavailable') return route.fulfill({ status: 503, json: { code: 'MANAGED_ACCESS_UNAVAILABLE' } })
+      confirmed = true
+      return route.fulfill({ json: { code: 0, data: { id: 'member-a' } } })
+    })
+    await page.route(url => url.pathname === owner + 'state', route => confirmed ? route.fulfill(denied) : route.fallback())
+    await page.getByTestId('harness-add-employee').click()
+    await fillEmployee(page)
+    await page.getByTestId('harness-employee-save').click()
+    await expect(page).toHaveURL('/dashboard')
+    await expect(page.getByTestId('harness-employee-form')).toHaveCount(0)
+    await expect(page.getByTestId('harness-page')).toHaveCount(0)
+    await expect(page.getByTestId('harness-recheck')).toHaveCount(0)
+    expect(await hasStoredHarnessOwner(page)).toBe(false)
+    expect(writes).toBe(1)
+    expect(confirmed).toBe(outcome === 'committed-then-denied')
+  })
 }
