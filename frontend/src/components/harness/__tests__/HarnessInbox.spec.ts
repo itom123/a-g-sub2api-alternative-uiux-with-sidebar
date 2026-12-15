@@ -36,6 +36,8 @@ describe('Harness approval in independent owner browsers', () => {
   expect(b.wrapper.find('[data-testid=harness-approve]').exists()).toBe(false)
   server = { ...server, state: 'consumed', version: 4 }
   await Promise.all([a.store.refresh(), b.store.refresh()]); await nextTick()
+  expect(a.store.snapshotRevision).toBe(2)
+  expect(b.store.snapshotRevision).toBe(2)
   expect(a.wrapper.text()).toContain('harness.states.consumed'); expect(b.wrapper.text()).toContain('harness.states.consumed')
  })
  it('closing a request does not decide it, and later expiry is still shown', async () => {
@@ -46,6 +48,34 @@ describe('Harness approval in independent owner browsers', () => {
   await a.store.refresh(); await nextTick()
   expect(a.wrapper.text()).toContain('harness.states.expired')
   expect(a.wrapper.find('[data-testid=harness-approve]').exists()).toBe(false)
+ })
+ it('reopens the selected dismissed request after a fresh read, with no automatic decision', async () => {
+  const second = { ...pending, id: 'second', device_id: 'second-device', matching_code: 'NEXT-CODE', kind: 'pin_reset' }
+  mock.inbox.mockResolvedValue({ requests: [pending, second], server_time: '2026-12-14T00:00:00Z' })
+  const a = render(); await flushPromises()
+  await a.wrapper.get('button').trigger('click')
+  await a.wrapper.get('button').trigger('click')
+  expect(a.wrapper.find('[data-testid=harness-inbox]').exists()).toBe(false)
+  await a.store.reopen(second.id); await nextTick()
+  expect(a.wrapper.text()).toContain('NEXT-CODE')
+  expect(a.wrapper.text()).toContain('harness.resetExplanation')
+  expect(mock.decide).not.toHaveBeenCalled()
+ })
+ it('requires a new review when the code changes before approval', async () => {
+  const a = render(); await flushPromises()
+  server = { ...server, matching_code: 'NEXT-CODE', version: 3 }
+  await a.wrapper.get('[data-testid=harness-approve]').trigger('click')
+  await flushPromises()
+  expect(mock.decide).not.toHaveBeenCalled()
+  expect(a.wrapper.text()).toContain('NEXT-CODE')
+  expect(a.wrapper.text()).toContain('harness.reviewRequest')
+ })
+ it('does not decide an expired request even if the state still says pending', async () => {
+  const a = render(); await flushPromises()
+  mock.inbox.mockResolvedValueOnce({ requests: [pending], server_time: pending.expires_at })
+  await a.wrapper.get('[data-testid=harness-approve]').trigger('click')
+  await flushPromises()
+  expect(mock.decide).not.toHaveBeenCalled()
  })
  it('does not announce every historical terminal request on first load', async () => {
   server = { ...server, state: 'consumed', version: 4 }

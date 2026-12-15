@@ -13,15 +13,23 @@
           <div><span>{{ t('harness.employees') }}</span><strong>{{ state.employees.length }}</strong></div>
           <div><span>{{ t('harness.devices') }}</span><strong>{{ deviceCount }}</strong></div>
           <div><span>{{ t('harness.group') }}</span><strong>{{ state.keys[0]?.group_name || '—' }}</strong></div>
-          <div><span>{{ t('harness.pending') }}</span><strong>{{ inbox.requests.filter(r => r.state === 'pending').length }}</strong></div>
+          <div><button type="button" class="text-left underline" data-testid="harness-pending" :aria-expanded="showPending" :disabled="!pending.length" @click="showPending = !showPending">
+            <span>{{ t('harness.pending') }}</span><strong>{{ pending.length }}</strong>
+          </button></div>
         </section>
+        <section v-if="showPending && pending.length" class="space-y-2" :aria-label="t('harness.pending')">
+          <button v-for="r in pending" :key="r.id" type="button" class="btn btn-secondary w-full flex-wrap" :disabled="busy" @click="inbox.reopen(r.id)">
+            {{ r.employee_name }} · {{ r.alias || r.hostname || r.device_id.slice(-8) }} · {{ t('harness.expires') }} {{ date(r.expires_at) }}
+          </button>
+        </section>
+        <p v-if="inbox.failed" class="harness-notice" role="alert">{{ t('harness.syncFailed') }}</p>
         <p class="harness-note">{{ t('harness.privacy') }}</p>
         <div class="harness-toolbar"><label class="flex-1"><span class="sr-only">{{ t('harness.search') }}</span><input v-model="query" class="input w-full" :placeholder="t('harness.search')" /></label><label class="flex items-center gap-2 text-sm"><input v-model="allDevices" type="checkbox" />{{ t('harness.allDevices') }}</label></div>
         <p v-if="!state.employees.length" class="harness-empty">{{ t('harness.empty') }}</p>
         <section v-for="e in employees" :key="e.id" class="harness-employee">
           <header class="employee-header">
             <div><h2>{{ e.name }} <span v-if="e.team" class="muted text-sm">/ {{ e.team }}</span></h2><p class="muted text-xs">{{ e.key_name }} · {{ e.group_name }} · {{ t('harness.employeeStates.' + e.status) }}</p></div>
-            <div class="flex flex-wrap gap-2"><button class="btn btn-secondary btn-sm" :disabled="busy" @click="editEmployee(e)">{{ t('harness.edit') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="changeEmployee(e, e.status === 'paused' ? 'active' : 'paused')">{{ e.status === 'paused' ? t('harness.resume') : t('harness.pause') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy || !e.quota" @click="editLimits(e)">{{ t('harness.limits') }}</button><button class="btn btn-primary btn-sm" :disabled="busy || e.status !== 'active'" @click="invite(e)">{{ t('harness.pairDevice') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="removingEmployee = e">{{ t('harness.removeEmployee') }}</button></div>
+            <div class="flex flex-wrap gap-2"><button class="btn btn-secondary btn-sm" :disabled="busy" @click="editEmployee(e)">{{ t('harness.edit') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="changeEmployee(e, e.status === 'paused' ? 'active' : 'paused')">{{ e.status === 'paused' ? t('harness.resume') : t('harness.pause') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy || !reviewedLimits(e)" @click="editLimits(e)">{{ t('harness.limits') }}</button><button class="btn btn-primary btn-sm" :disabled="busy || e.status !== 'active'" @click="invite(e)">{{ t('harness.pairDevice') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="removingEmployee = e">{{ t('harness.removeEmployee') }}</button></div>
           </header>
           <div class="employee-allowance" v-if="e.quota">
             <div><span>{{ t('harness.allowance') }}</span><strong>{{ e.quota.unlimited ? t('harness.unlimited') : e.quota.limit == null ? t('harness.windowLimited') : money(e.quota.limit) }}</strong></div>
@@ -46,6 +54,7 @@
         <label class="block"><span class="input-label">{{ t('harness.name') }}</span><input v-model="employeeDraft.name" required maxlength="80" class="input w-full" /></label>
         <label class="block"><span class="input-label">{{ t('harness.team') }}</span><input v-model="employeeDraft.team" maxlength="80" class="input w-full" /></label>
         <label class="block"><span class="input-label">{{ t('harness.assignedKey') }}</span><select v-model.number="employeeDraft.key_id" required class="input w-full"><option :value="0" disabled>{{ t('harness.chooseKey') }}</option><option v-for="k in state?.keys" :key="k.id" :value="k.id">{{ k.name }} · {{ k.group_name }}</option></select></label>
+        <p class="text-sm muted">{{ t('harness.assignmentHold') }}</p>
         <p v-if="!state?.keys.length" class="text-sm">{{ t('harness.noKeys') }} <RouterLink to="/keys" class="underline">{{ t('harness.manageKeys') }}</RouterLink></p>
         <label class="flex gap-2 items-center"><input v-model="employeeDraft.images" type="checkbox" />{{ t('harness.allowImages') }}</label>
         <label class="flex gap-2 items-center"><input v-model="employeePaused" type="checkbox" />{{ t('harness.pauseEmployee') }}</label>
@@ -81,19 +90,22 @@ import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useHarnessStore } from '@/stores/harness'
 import { useStepUp, isStepUpCancelled } from '@/composables/useStepUp'
-import { getHarnessCapabilities, getHarnessState, saveHarnessEmployee, saveHarnessLimits, saveHarnessDevice, inviteHarnessDevice, changeHarnessEmployeeStatus, type HarnessState, type HarnessEmployee, type HarnessEmployeeEdit, type HarnessDevice, type HarnessLimits, type HarnessInvitation } from '@/api/harness'
+import { getHarnessCapabilities, getHarnessState, saveHarnessEmployee, reviewedLimits, saveHarnessLimits, saveHarnessDevice, inviteHarnessDevice, changeHarnessEmployeeStatus, type HarnessState, type HarnessEmployee, type HarnessEmployeeEdit, type HarnessDevice, type HarnessLimits, type HarnessInvitation } from '@/api/harness'
 
 const { t, locale } = useI18n(), auth = useAuthStore(), inbox = useHarnessStore(), stepUp = useStepUp()
 const state = ref<HarnessState>(), loading = ref(false), busy = ref(false), error = ref(''), ready = ref(false)
-const query = ref(''), allDevices = ref(false)
+const query = ref(''), allDevices = ref(false), showPending = ref(false)
+const pending = computed(() => inbox.owner === auth.user?.id ? inbox.requests.filter(r => r.state === 'pending') : [])
 const employees = computed(() => state.value?.employees.filter(e => [e.name, e.team, ...e.devices.flatMap(d => [d.alias, d.hostname])].join(' ').toLowerCase().includes(query.value.trim().toLowerCase())) ?? [])
 const deviceCount = computed(() => state.value?.employees.reduce((n, e) => n + e.devices.filter(d => d.status !== 'revoked').length, 0) ?? 0)
 const employeeDialog = ref(false), employeeDraft = ref<HarnessEmployeeEdit & { id?: string }>({ name: '', team: '', key_id: 0, status: 'active', images: false, version: 0 })
 const employeePaused = computed({ get: () => employeeDraft.value.status === 'paused', set: (v: boolean) => { employeeDraft.value.status = v ? 'paused' : 'active' } })
 const removingEmployee = ref<HarnessEmployee>()
+const expectedLimits = ref<HarnessLimits>()
 const limitsEmployee = ref<HarnessEmployee>(), limitsDraft = ref<HarnessLimits>({ quota: 0, rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 }), unlimited = ref(false)
 const limitFields: { key: keyof HarnessLimits; label: string }[] = [{ key: 'quota', label: 'harness.totalLimit' }, { key: 'rate_limit_5h', label: 'harness.windows.5h' }, { key: 'rate_limit_1d', label: 'harness.windows.1d' }, { key: 'rate_limit_7d', label: 'harness.windows.7d' }]
 const validLimits = computed(() => {
+  if (!expectedLimits.value) return false
   const values = Object.values(limitsDraft.value)
   return unlimited.value || (values.every(v => Number.isFinite(v) && v >= 0) && values.some(v => v > 0))
 })
@@ -117,14 +129,27 @@ async function load() {
   } catch { if (version === loadVersion) error.value = t('harness.loadFailed') }
   finally { if (version === loadVersion) loading.value = false }
 }
-watch(() => auth.user?.id, () => { state.value = undefined; ready.value = false; employeeDialog.value = false; invitation.value = undefined; limitsEmployee.value = undefined; deviceDraft.value = undefined; revoking.value = undefined; removingEmployee.value = undefined; error.value = ''; void load() })
-watch(() => inbox.requests, () => { if (state.value) state.value.requests = inbox.requests }, { deep: true })
+watch(() => auth.user?.id, () => { showPending.value = false; state.value = undefined; ready.value = false; employeeDialog.value = false; invitation.value = undefined; limitsEmployee.value = undefined; expectedLimits.value = undefined; deviceDraft.value = undefined; revoking.value = undefined; removingEmployee.value = undefined; error.value = ''; void load() })
+watch(() => inbox.requests, () => { if (state.value) state.value.requests = inbox.requests })
+watch(() => inbox.snapshotRevision, () => {
+  // Approval can update PIN state, but only redemption registers the device.
+  if (inbox.owner === auth.user?.id && ready.value) void load()
+})
 async function action(run: (owner: number) => Promise<unknown>) {
   const owner = auth.user?.id
   if (!owner || busy.value) return false
   busy.value = true; error.value = ''
   try { await stepUp.run(() => run(owner)); if (owner !== auth.user?.id) return false; await load(); return true }
-  catch (e) { if (owner === auth.user?.id && !isStepUpCancelled(e)) error.value = t('harness.actionFailed'); return false }
+  catch (e) {
+    if (owner !== auth.user?.id || isStepUpCancelled(e)) return false
+    const status = (e as { status?: number })?.status
+    if (status === 409 || (status === 400 && limitsEmployee.value)) {
+      expectedLimits.value = undefined
+      await load()
+      if (owner === auth.user?.id) error.value = t('harness.reviewChanges')
+    } else error.value = t('harness.actionFailed')
+    return false
+  }
   finally { busy.value = false }
 }
 function editEmployee(e?: HarnessEmployee) {
@@ -135,19 +160,21 @@ async function saveEmployee() { const { id, ...edit } = employeeDraft.value; if 
 async function changeEmployee(e: HarnessEmployee, status: HarnessEmployee['status']) { return action(owner => changeHarnessEmployeeStatus(owner, e, status)) }
 async function confirmRemoveEmployee() { const e = removingEmployee.value; if (e && await changeEmployee(e, 'deleted')) removingEmployee.value = undefined }
 function editLimits(e: HarnessEmployee) {
-  if (!e.quota) return
+  const original = reviewedLimits(e)
+  if (!original) return
   error.value = ''
-  const window = (name: string) => e.quota?.windows.find(w => w.name === name)?.limit ?? 0
-  limitsDraft.value = { quota: e.quota?.limit ?? 0, rate_limit_5h: window('5h'), rate_limit_1d: window('1d'), rate_limit_7d: window('7d') }
+  expectedLimits.value = original
+  limitsDraft.value = { ...original }
   unlimited.value = e.quota?.unlimited === true; limitsEmployee.value = e
 }
 async function saveLimits() {
   const e = limitsEmployee.value
-  if (!e?.quota || !validLimits.value) return
+  const original = expectedLimits.value
+  if (!e?.quota || !validLimits.value || !original) return
   const values = unlimited.value
     ? { quota: 0, rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0, unlimited: true }
     : { ...limitsDraft.value, unlimited: false }
-  if (await action(owner => saveHarnessLimits(owner, e, values))) limitsEmployee.value = undefined
+  if (await action(owner => saveHarnessLimits(owner, e, values, original))) limitsEmployee.value = undefined
 }
 function editDevice(d: HarnessDevice) { deviceDraft.value = d; deviceAlias.value = d.alias }
 async function saveDevice() { const d = deviceDraft.value; if (d && await action(owner => saveHarnessDevice(owner, d, deviceAlias.value, d.status))) deviceDraft.value = undefined }

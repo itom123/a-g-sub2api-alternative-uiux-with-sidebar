@@ -29,13 +29,30 @@ async function change<T>(owner: number, path: string, body: unknown) {
 export function saveHarnessEmployee(owner: number, id: string | undefined, edit: HarnessEmployeeEdit) {
   return change<{ id: string }>(owner, 'employees' + (id ? '/' + encodeURIComponent(id) : ''), edit)
 }
+// Only positive windows are returned. Missing projection data is distinct
+// from an explicitly disabled limit on a complete snapshot.
+export function reviewedLimits(e: HarnessEmployee): HarnessLimits | undefined {
+  const q = e.quota
+  if (!q || q.employee_id !== e.id || !Array.isArray(q.windows) || q.limit === undefined) return
+  const values: HarnessLimits = { quota: q.limit ?? 0, rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 }
+  const seen = new Set<string>()
+  for (const w of q.windows) {
+    if (!['5h', '1d', '7d'].includes(w.name) || seen.has(w.name) || !(w.limit > 0)) return
+    seen.add(w.name)
+    values[`rate_limit_${w.name}` as keyof HarnessLimits] = w.limit
+  }
+  if (!Object.values(values).every(v => Number.isFinite(v) && v >= 0)) return
+  if (q.unlimited !== Object.values(values).every(v => v === 0)) return
+  return values
+}
 export function saveHarnessLimits(
   owner: number,
   employee: Pick<HarnessEmployee, 'id' | 'version' | 'key_id'>,
-  edit: HarnessLimits & { unlimited: boolean }
+  edit: HarnessLimits & { unlimited: boolean },
+  expectedLimits: HarnessLimits
 ) {
   return change(owner, 'limits/' + encodeURIComponent(employee.id), {
-    ...edit, version: employee.version, key_id: employee.key_id
+    ...edit, expected_limits: { ...expectedLimits }, version: employee.version, key_id: employee.key_id
   })
 }
 export function changeHarnessEmployeeStatus(owner: number, e: HarnessEmployee, status: HarnessEmployee['status']) {

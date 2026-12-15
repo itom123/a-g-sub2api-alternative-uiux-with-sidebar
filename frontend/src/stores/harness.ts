@@ -13,7 +13,10 @@ export const useHarnessStore = defineStore('harness', () => {
   let controller: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let generation = 0
-  let busy = false
+  let inFlight: Promise<void> | undefined
+  let decisionVersion = 0
+  const openId = ref<string>()
+  const snapshotRevision = ref(0)
   function reset() {
     generation++
     controller?.abort()
@@ -23,27 +26,54 @@ export const useHarnessStore = defineStore('harness', () => {
     failed.value = false
     serverTime.value = ''
     owner.value = null
-    busy = false
+    inFlight = undefined
+    openId.value = undefined
+    snapshotRevision.value = 0
   }
-  async function refresh() {
-    if (!enabled.value || owner.value == null || busy) return
-    const version = generation
-    busy = true
+  function replace(rows: HarnessRequest[]) {
+    const previous = new Map(requests.value.map(r => [r.id, r]))
+    if (rows.some(r => {
+      const before = previous.get(r.id)
+      return before ? before.state !== r.state || before.version !== r.version
+        : !!serverTime.value && (r.state === 'approved' || r.state === 'consumed')
+    })) snapshotRevision.value++
+    requests.value = rows
+  }
+  async function fetchInbox(version: number) {
+    const decisions = decisionVersion
     try {
       const data = await getHarnessInbox(controller?.signal)
-      if (version !== generation) return
-      requests.value = data.requests
+      if (version !== generation || decisions !== decisionVersion) return
+      replace(data.requests)
       serverTime.value = data.server_time
       failed.value = false
     } catch {
-      if (version === generation) failed.value = true
+      if (version === generation && decisions === decisionVersion) failed.value = true
     } finally {
       if (version === generation) {
-        busy = false
+        inFlight = undefined
         clearTimeout(timer)
         timer = setTimeout(() => void refresh(), 5000)
       }
     }
+  }
+  async function refresh(fresh = false): Promise<void> {
+    if (!enabled.value || owner.value == null) return
+    if (inFlight) {
+      if (!fresh) return inFlight
+      const version = generation
+      await inFlight
+      if (version !== generation) return
+      return refresh()
+    }
+    inFlight = fetchInbox(generation)
+    return inFlight
+  }
+  async function reopen(id: string) {
+    const version = generation
+    await refresh(true)
+    if (version !== generation || failed.value || !requests.value.some(r => r.id === id && r.state === 'pending')) return
+    openId.value = id
   }
   async function start(id: number | null) {
     reset()
@@ -64,9 +94,10 @@ export const useHarnessStore = defineStore('harness', () => {
     }
   }
   function update(r: HarnessRequest) {
-    const i = requests.value.findIndex(row => row.id === r.id)
-    if (i >= 0) requests.value[i] = r
-    else requests.value.unshift(r)
+    const before = requests.value.find(row => row.id === r.id)
+    if (before && before.version > r.version) return
+    decisionVersion++
+    replace(before ? requests.value.map(row => row.id === r.id ? r : row) : [r, ...requests.value])
   }
-  return { requests, enabled, owner, failed, serverTime, start, reset, refresh, update }
+  return { requests, enabled, owner, failed, serverTime, start, reset, refresh, update, reopen, openId, snapshotRevision }
 })

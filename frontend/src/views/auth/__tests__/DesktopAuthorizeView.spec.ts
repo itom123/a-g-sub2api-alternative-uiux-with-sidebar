@@ -2,6 +2,21 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { desktopCallback, desktopRequest } from '@/api/desktop'
 import DesktopAuthorizeView from '../DesktopAuthorizeView.vue'
+import en from '@/i18n/locales/en/desktop'
+import zh from '@/i18n/locales/zh/desktop'
+
+it('explains shared assignments and device-specific removal in each consent flow', () => {
+  for (const text of [en.terms, en.walletTerms]) {
+    expect(text).toMatch(/shared/i)
+    expect(text).toMatch(/sign out/i)
+    expect(text).toContain('30 days')
+  }
+  for (const text of [zh.terms, zh.walletTerms]) {
+    expect(text).toContain('共用')
+    expect(text).toContain('退出登录')
+    expect(text).toContain('30 天')
+  }
+})
 
 const { post, getAvailable, query, account } = vi.hoisted(() => ({
   post: vi.fn(), getAvailable: vi.fn(), query: {} as Record<string, unknown>,

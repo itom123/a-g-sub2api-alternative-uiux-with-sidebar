@@ -20,6 +20,24 @@ describe('Harness owner inbox', () => {
     expect(store.owner).toBe(2); expect(store.requests).toEqual([])
     store.reset(); expect(store.owner).toBeNull()
   })
+  it('ignores a stale poll that finishes after a decision and clears reopening on sign-out', async () => {
+    const store = useHarnessStore()
+    const pending = { id: 'request', version: 1, state: 'pending' }
+    api.inbox.mockResolvedValue({ requests: [pending], server_time: '2026-12-14T00:00:00Z' })
+    await store.start(1)
+    await store.reopen('request')
+    expect(store.openId).toBe('request')
+    let finish!: (value: unknown) => void
+    api.inbox.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const poll = store.refresh()
+    store.update({ ...store.requests[0], state: 'approved', version: 2 })
+    finish({ requests: [pending], server_time: '2026-12-14T00:00:01Z' })
+    await poll
+    expect(store.requests[0].state).toBe('approved')
+    expect(store.snapshotRevision).toBe(1)
+    store.reset()
+    expect(store.openId).toBeUndefined()
+  })
   it('polls from the server and stops on sign-out', async () => {
     const store = useHarnessStore()
     await store.start(1)

@@ -26,6 +26,7 @@
           </dl>
           <div v-if="managed">
             <h4 class="font-semibold">{{ tr('keys') }}</h4>
+            <p class="caption">{{ t('harness.assignmentHold') }}</p>
             <p v-if="!groups.length" class="caption">{{ tr('noKeys') }}</p>
             <label v-for="group in groups" :key="group.id" class="pair assignment">
               <span class="truncate" :title="group.name">{{ group.name }}</span>

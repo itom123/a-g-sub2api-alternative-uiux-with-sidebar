@@ -807,6 +807,8 @@ export interface CreateApiKeyRequest {
 }
 
 export interface UpdateApiKeyRequest {
+  expected_limits?: Pick<ApiKey, 'quota' | 'rate_limit_5h' | 'rate_limit_1d' | 'rate_limit_7d'>
+  unlimited?: boolean
   name?: string
   group_id?: number | null
   status?: 'active' | 'inactive'

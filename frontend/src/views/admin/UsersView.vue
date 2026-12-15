@@ -700,9 +700,7 @@
                 @click="desktopUser = user; closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <svg aria-hidden="true" class="h-4 w-4 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M2 4h20v13H2zM8 21h8M12 17v4M5 8l3 2-3 2m5 0h5" />
-                </svg>
+                <Icon name="terminal" size="sm" class="text-gray-400" :stroke-width="2" />
                 {{ t('admin.users.desktop.title') }}
               </button>
 

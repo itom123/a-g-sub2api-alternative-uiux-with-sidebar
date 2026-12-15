@@ -287,6 +287,29 @@ describe('user KeysView column settings', () => {
     getUserGroupRates.mockResolvedValue({})
   })
 
+  it('submits the original four limits and reloads without replaying a stale form', async () => {
+    const row = { ...createApiKey(), group_id: 1, quota: 20, rate_limit_1d: 3.125 }
+    listKeys.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    updateKey.mockRejectedValueOnce({ status: 409 })
+    const wrapper = await mountView()
+    try {
+      await getButtonByText(wrapper, 'common.edit').trigger('click')
+      const calls = listKeys.mock.calls.length
+      await wrapper.get('#key-form').trigger('submit')
+      await flushPromises()
+      expect(updateKey).toHaveBeenCalledWith(row.id, expect.objectContaining({
+        unlimited: false,
+        expected_limits: { quota: 20, rate_limit_5h: 0, rate_limit_1d: 3.125, rate_limit_7d: 0 }
+      }))
+      expect(listKeys.mock.calls.length).toBeGreaterThan(calls)
+      expect(wrapper.text()).toContain('harness.reviewChanges')
+      await wrapper.get('#key-form').trigger('submit')
+      expect(updateKey).toHaveBeenCalledTimes(1)
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it.each(['openai', 'antigravity', 'anthropic'])('delegates a %s key and configured routes to the verified CC Switch import workflow', async platform => {
     const row = { ...createApiKey(), group_id: 1, group: { id: 1, name: 'Test group', platform } }
     listKeys.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })

@@ -40,6 +40,7 @@ const { t, locale } = useI18n()
 const auth = useAuthStore()
 const store = useHarnessStore()
 const stepUp = useStepUp()
+let generation = 0
 const selected = ref<string>()
 const dismissed = new Set<string>()
 const previous = new Map<string, string>()
@@ -48,12 +49,23 @@ const busy = ref(false)
 const error = ref('')
 const current = computed(() => store.requests.find(r => r.id === selected.value))
 watch(() => auth.user?.id, id => {
+  generation++
   selected.value = undefined
+  error.value = ''
+  busy.value = false
   dismissed.clear()
   previous.clear()
   notifications.clear()
   void store.start(id ?? null)
 }, { immediate: true })
+watch(() => store.openId, id => {
+  if (!id) return
+  store.openId = undefined
+  if (busy.value || store.owner !== auth.user?.id || !store.requests.some(r => r.id === id && r.state === 'pending')) return
+  dismissed.delete(id)
+  selected.value = id
+  error.value = ''
+})
 watch(() => store.requests, rows => {
   for (const row of rows) {
     const before = previous.get(row.id)
@@ -71,20 +83,40 @@ function dismiss() {
 }
 async function decide(decision: 'approve' | 'deny') {
   const r = current.value, owner = auth.user?.id
-  if (!r || !owner || busy.value || r.state !== 'pending') return
+  const version = generation
+  if (!r || !owner || busy.value || store.failed || r.state !== 'pending') return
   busy.value = true
   error.value = ''
   try {
-    const updated = await stepUp.run(() => decideHarnessRequest(owner, r, decision))
-    if (owner === auth.user?.id) store.update(updated)
+    const updated = await stepUp.run(async () => {
+      // Step-up may pause and retry this callback. Recheck on every attempt.
+      if (version !== generation || owner !== auth.user?.id) return
+      await store.refresh(true)
+      const live = current.value
+      if (version !== generation || owner !== auth.user?.id || owner !== store.owner) return
+      if (store.failed || !live || live.id !== r.id || live.state !== 'pending' ||
+          live.version !== r.version || live.device_id !== r.device_id || live.employee_id !== r.employee_id ||
+          live.kind !== r.kind || live.matching_code !== r.matching_code || live.expires_at !== r.expires_at ||
+          live.alias !== r.alias || live.hostname !== r.hostname || live.os !== r.os ||
+          live.employee_name !== r.employee_name || live.app_version !== r.app_version ||
+          !(Date.parse(live.expires_at) > Date.parse(store.serverTime))) {
+        error.value = t('harness.reviewRequest')
+        return
+      }
+      return decideHarnessRequest(owner, live, decision)
+    })
+    if (updated && version === generation && owner === auth.user?.id) store.update(updated)
   } catch (e) {
+    if (version !== generation) return
     if (!isStepUpCancelled(e)) error.value = t('harness.actionFailed')
-    await store.refresh()
-  } finally { busy.value = false }
+    await store.refresh(true)
+  } finally {
+    if (version === generation) busy.value = false
+  }
 }
 function focus() { if (document.visibilityState === 'visible') void store.refresh() }
 onMounted(() => { window.addEventListener('focus', focus); document.addEventListener('visibilitychange', focus) })
-onBeforeUnmount(() => { store.reset(); window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', focus) })
+onBeforeUnmount(() => { generation++; store.reset(); window.removeEventListener('focus', focus); document.removeEventListener('visibilitychange', focus) })
 </script>
 
 <style scoped>
