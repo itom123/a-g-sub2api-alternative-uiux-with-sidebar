@@ -94,13 +94,18 @@ jobs:
                  TestDesktopCatalogModelsRoute TestDesktopPinnedCatalogDiscardsUntrustedMetadata TestDesktopMigrationsBootstrapAndUpgrade)
           pattern=$(IFS='|'; echo "${cases[*]}")
           packages=(./internal/{harness,desktop,handler,repository})
+          # The current-user signal requires the unit tag. Admission and route cases are untagged.
+          owners=(TestHarnessPrivateOwnerAdmissionRequiresCurrentExclusiveMembership
+                  TestHarnessOwnerRoutesRequirePrivateAdmissionBeforeExpiryAndStepUp
+                  TestHarnessOwnerSignalIsPrivatePositiveOnlyAndNeverPartOfUser)
+          owner_pattern=$(IFS='|'; echo "${owners[*]}")
+          owner_packages=(./internal/{harness,server/routes,handler})
           clean=(env -i PATH="$PATH" HOME="$work" TMPDIR="$work" CI=true RUNNER_TRACKING_ID="${RUNNER_TRACKING_ID:-}"
                  GOENV=off GOWORK=off GOTOOLCHAIN=local GOCACHE="$work/build" GOMODCACHE="$work/mod")
           "${clean[@]}" GOPROXY=https://proxy.golang.org go list -mod=readonly -deps -test -tags=integration "${packages[@]}" >/dev/null
+          "${clean[@]}" GOPROXY=https://proxy.golang.org go list -mod=readonly -deps -test -tags=unit "${owner_packages[@]}" >/dev/null
           "${clean[@]}" GOPROXY=https://proxy.golang.org go mod verify
-          "${clean[@]}" GOPROXY=off DOCKER_HOST=unix:///var/run/docker.sock \
-            HARNESS_TEST_PG_BIN="$work/bin" DELIVERY_TEST_PG_BIN="$work/bin" \
-            go test -mod=readonly -tags=integration -count=1 -p=1 -parallel=1 -timeout=10m -json -run "^($pattern)$" "${packages[@]}" |
+          collect_results() {
             jq -r '
               ((.Output // "") as $line |
                 ($line | scan("[A-Za-z0-9_-]+\\.go:[0-9]+(?::[0-9]+)?")) as $loc |
@@ -108,10 +113,20 @@ jobs:
                 "\($loc) \($reason)\n" | stderr | empty),
               (select(.Action == "pass" or .Action == "skip" or .Action == "fail") |
                 [.Action,.Package,(.Test // "-")] | @tsv)' |
-            LC_ALL=C sort | tee "$work/results"
+            LC_ALL=C sort | tee "$1"
+          }
+          "${clean[@]}" GOPROXY=off DOCKER_HOST=unix:///var/run/docker.sock \
+            HARNESS_TEST_PG_BIN="$work/bin" DELIVERY_TEST_PG_BIN="$work/bin" \
+            go test -mod=readonly -tags=integration -count=1 -p=1 -parallel=1 -timeout=10m -json -run "^($pattern)$" "${packages[@]}" |
+            collect_results "$work/results"
           # Exact C-sorted action/package/test TSV. A dash marks a package result.
-          # 4 packages, 8 parents, 29 delivery, 1 cutover and 2 migration subtests.
-          echo "e9fcd890ef2bf018e9779b72aa77b8701598b6b242c0fff31339ab47cf5ff187  $work/results" | sha256sum -c -
+          # 4 packages, 8 parents, 29 delivery, 3 lifecycle and 2 migration subtests.
+          echo "449648b9d9e1c73a140149c2db53dd9efb6259fc1fa7f6e0c8034c256f7df3a4  $work/results" | sha256sum -c -
+          # Require each of the 3 owner tests and all 3 package results separately.
+          "${clean[@]}" GOPROXY=off \
+            go test -mod=readonly -tags=unit -count=1 -p=1 -parallel=1 -timeout=10m -json -run "^($owner_pattern)$" "${owner_packages[@]}" |
+            collect_results "$work/owners"
+          echo "8254c43bbc33bb26166ffedf808b5ecbf4aa3766c0c36711669d542e70b9c9e8  $work/owners" | sha256sum -c -
           git diff --quiet HEAD -- go.mod go.sum || { echo "::error::Go module files changed"; exit 1; }
 
   frontend:
@@ -143,11 +158,15 @@ jobs:
           set -euo pipefail
           work=$(mktemp -d "$RUNNER_TEMP/specs.XXXXXXXX")
           # Recheck all changed specs explicitly, including both key editors in the critical suite.
-          specs=(src/api/__tests__/harness.limits.spec.ts
+          specs=(src/api/__tests__/auth.session.spec.ts
+                 src/api/__tests__/harness.limits.spec.ts
                  src/components/admin/user/__tests__/UserDesktopDevicesModal.spec.ts
                  src/components/harness/__tests__/HarnessInbox.spec.ts
                  src/components/keys/__tests__/BulkEditKeysModal.spec.ts
+                 src/components/layout/__tests__/AppSidebar.spec.ts
                  src/router/__tests__/desktop-route.spec.ts
+                 src/router/__tests__/feature-access.spec.ts
+                 src/stores/__tests__/auth.spec.ts
                  src/stores/__tests__/harness.spec.ts
                  src/views/auth/__tests__/DesktopAuthorizeView.spec.ts
                  src/views/user/__tests__/HarnessView.limits.spec.ts
@@ -166,7 +185,7 @@ jobs:
                 "\($path) \($passed)/\(.assertionResults | length) passed",
                 (.assertionResults | to_entries[] | select(.value.status != "passed") |
                   "\($path) case \(.key + 1) did not pass")),
-              (.success and ($files | map(.assertionResults | length)) == [2,5,6,12,1,5,23,1,29] and
+              (.success and ($files | map(.assertionResults | length)) == [2,3,5,7,12,16,1,15,25,8,23,1,29] and
                all($files[]; .status == "passed" and all(.assertionResults[]; .status == "passed")))
             end
           ' "${specs[@]}" < "$work/vitest.json"
@@ -327,7 +346,7 @@ jobs:
           rows = subprocess.check_output(['git','ls-tree','-rz','HEAD']).split(b'\0')[:-1]
           locked = b''.join(r+b'\0' for r in rows if r.split(b'\t',1)[1] != wf.encode())
           # All Git entries except this workflow. Re-review the workflow itself independently.
-          require(digest(locked) == '6219c808d47afb010f0bbd8858c48e5e14b2a35328312d96f6897828d98eba20', 'reviewed tree')
+          require(digest(locked) == '4d89cfbbfe041123f6ead12a09ea263ee2b556d023a0236ee866404e57cf81dd', 'reviewed tree')
           require(not list(Path('docs/fork').glob('HARNESS-*-IMPLEMENTATION-PROMPT.md')), 'internal instructions')
           tracked = {}
           for row in rows:
