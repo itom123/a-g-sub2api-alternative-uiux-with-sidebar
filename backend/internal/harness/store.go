@@ -16,7 +16,8 @@ type rowQuery interface {
 
 const employeeColumns = `e.id::text,e.owner_id,e.name,e.team,e.status,e.api_key_id,e.group_id,
  e.key_fingerprint,e.images,e.security_version,e.version,e.pin_hash,e.pin_version,e.pin_failed,e.pin_locked,
- COALESCE(k.name,''),COALESCE(g.name,'')`
+ CASE WHEN position(k.key in k.name)=0 THEN k.name ELSE '' END,COALESCE(g.name,''),
+ EXISTS (SELECT 1 FROM desktop_issued_keys i WHERE i.key_id=e.api_key_id)`
 
 const employeeJoin = ` FROM harness_employees e LEFT JOIN api_keys k ON k.id=e.api_key_id
  LEFT JOIN groups g ON g.id=e.group_id `
@@ -25,7 +26,7 @@ func scanEmployee(row rowScanner) (*employeeRecord, error) {
 	e := &employeeRecord{}
 	err := row.Scan(&e.ID, &e.OwnerID, &e.Name, &e.Team, &e.Status, &e.KeyID, &e.GroupID,
 		&e.Fingerprint, &e.Images, &e.SecurityVersion, &e.Version, &e.PINHash, &e.PINVersion, &e.Failed, &e.Locked,
-		&e.KeyName, &e.GroupName)
+		&e.KeyName, &e.GroupName, &e.issued)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, Denied
 	}
@@ -88,6 +89,9 @@ func validToken(token, prefix string) bool {
 }
 
 func (b *Broker) employeeKey(ctx context.Context, e *employeeRecord) (*service.APIKey, error) {
+	if e.issued {
+		return nil, Reauthorize
+	}
 	if e.Status != "active" {
 		return nil, Paused
 	}

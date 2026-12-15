@@ -5,6 +5,7 @@ package repository
 import (
 	"testing"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/desktopkeys"
 	"github.com/Wei-Shaw/sub2api/migrations"
 	"github.com/stretchr/testify/require"
 )
@@ -26,6 +27,10 @@ func TestDesktopMigrationsBootstrapAndUpgrade(t *testing.T) {
 				"SELECT COUNT(*) FROM schema_migrations WHERE filename=$1", file).Scan(&count))
 			require.Equal(t, 1, count, file)
 		}
+		var checksum string
+		require.NoError(t, integrationDB.QueryRowContext(t.Context(),
+			"SELECT checksum FROM schema_migrations WHERE filename=$1", desktopkeys.Migration).Scan(&checksum))
+		require.Equal(t, desktopkeys.Checksum, checksum)
 		for _, table := range []string{"harness_employees", "harness_devices", "harness_requests", "harness_sessions",
 			"harness_refresh_replay", "harness_audit", "desktop_delivery_receipts", "desktop_user_policies",
 			"desktop_installations", "desktop_issued_keys"} {
@@ -69,9 +74,10 @@ func TestDesktopMigrationsBootstrapAndUpgrade(t *testing.T) {
  (SELECT * FROM api_keys EXCEPT SELECT * FROM before_keys)
  UNION ALL (SELECT * FROM before_keys EXCEPT SELECT * FROM api_keys))`).Scan(&unchanged))
 		require.True(t, unchanged)
-		var issued string
-		require.NoError(t, tx.QueryRowContext(ctx, "SELECT string_agg(key_id::text,',' ORDER BY key_id) FROM desktop_issued_keys").Scan(&issued))
-		require.Equal(t, "1,2,3", issued)
+		// Even an exact generated-looking name can belong to a manual key.
+		var issued int
+		require.NoError(t, tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM desktop_issued_keys").Scan(&issued))
+		require.Zero(t, issued)
 		var created int
 		require.NoError(t, tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM harness_employees) +
  (SELECT COUNT(*) FROM desktop_delivery_receipts) + (SELECT COUNT(*) FROM desktop_user_policies)`).Scan(&created))

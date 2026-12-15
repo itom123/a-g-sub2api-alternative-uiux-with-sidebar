@@ -2,18 +2,19 @@ package harness
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"math"
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/desktopkeys"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/google/uuid"
 )
 
-// The issuance row survives renames. The exact label also covers the short
-// interval between ordinary personal key creation and recording that row.
-const employeeKeyEligibility = ` NOT EXISTS (SELECT 1 FROM desktop_issued_keys i WHERE i.key_id=k.id)
- AND k.name !~ '^(AG Desktop|AG_>|AG_&gt;) · [a-zA-Z0-9_-]{8}( · #[1-9][0-9]*)?$'`
+const employeeKeyEligibility = ` k.status IN ('active','quota_exhausted')
+ AND (k.expires_at IS NULL OR k.expires_at>NOW()) AND` + desktopkeys.Assignable
 
 type KeyOption struct {
 	ID        int64   `json:"id"`
@@ -69,7 +70,7 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 	for _, e := range records {
 		// Paused employees still have a key quota; key lookup never serializes
 		// the owner's User object or the raw key.
-		if k, e1 := b.keys.GetByID(ctx, e.KeyID); e1 == nil && k != nil && k.UserID == owner {
+		if k, e1 := b.keys.GetByID(ctx, e.KeyID); !e.issued && e1 == nil && k != nil && k.UserID == owner {
 			if limits, e2 := b.keys.GetRateLimitData(ctx, k.ID); e2 == nil && (limits != nil || !k.HasRateLimits()) {
 				q := employeeQuota(e.ID, k, limits, b.now())
 				e.Quota = &q
@@ -141,9 +142,8 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 	}
 	rows, err = b.db.QueryContext(ctx, `SELECT k.id,k.name,k.group_id,g.name,k.quota,k.quota_used
  FROM api_keys k JOIN groups g ON g.id=k.group_id AND g.status='active' AND g.deleted_at IS NULL
- WHERE k.user_id=$1 AND k.group_id=$2 AND k.deleted_at IS NULL AND k.status IN ('active','quota_exhausted')
- AND`+employeeKeyEligibility+`
- AND (k.expires_at IS NULL OR k.expires_at>NOW()) ORDER BY k.id`, owner, b.groupID)
+ WHERE k.user_id=$1 AND k.group_id=$2 AND k.deleted_at IS NULL
+ AND`+employeeKeyEligibility+` ORDER BY k.id`, owner, b.groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -204,6 +204,17 @@ type EmployeeEdit struct {
 	Reauthorize bool   `json:"reauthorize"`
 }
 
+func lockAssignableKey(ctx context.Context, tx *sql.Tx, id, owner, group int64) error {
+	var ok bool
+	err := tx.QueryRowContext(ctx, `SELECT TRUE FROM api_keys k
+ WHERE k.id=$1 AND k.user_id=$2 AND k.group_id=$3 AND k.deleted_at IS NULL
+ AND`+employeeKeyEligibility+` FOR SHARE OF k`, id, owner, group).Scan(&ok)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Denied
+	}
+	return err
+}
+
 func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in EmployeeEdit) (string, error) {
 	if !b.Enabled() {
 		return "", Unavailable
@@ -225,30 +236,24 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 		return "", err
 	}
 	defer func() { _ = tx.Rollback() }()
-	// An automatically issued personal key is deleted with its grant. It
-	// cannot also back an employee, even after being renamed in the panel.
-	var assignable bool
-	err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM api_keys k
- WHERE k.id=$1 AND k.user_id=$2 AND k.group_id=$3 AND k.deleted_at IS NULL
- AND`+employeeKeyEligibility+`)`, k.ID, owner, b.groupID).Scan(&assignable)
-	if err != nil {
-		return "", err
+	var e *employeeRecord
+	if id != "" {
+		e, err = b.employee(ctx, tx, id, owner, true)
+		if err != nil {
+			return "", err
+		}
+		if e.Version != in.Version {
+			return "", Conflict
+		}
 	}
-	if !assignable {
-		return "", Denied
+	if err = lockAssignableKey(ctx, tx, k.ID, owner, b.groupID); err != nil {
+		return "", err
 	}
 	if id == "" {
 		id = uuid.NewString()
 		_, err = tx.ExecContext(ctx, `INSERT INTO harness_employees(id,owner_id,name,team,status,api_key_id,group_id,key_fingerprint,images)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, id, owner, in.Name, in.Team, in.Status, k.ID, b.groupID, digest(k.Key), in.Images)
 	} else {
-		e, e1 := b.employee(ctx, tx, id, owner, true)
-		if e1 != nil {
-			return "", e1
-		}
-		if e.Version != in.Version {
-			return "", Conflict
-		}
 		changed := in.Reauthorize || e.KeyID != k.ID || e.GroupID != b.groupID || e.Fingerprint != digest(k.Key) || (!e.Images && in.Images) || in.Status == "deleted"
 		_, err = tx.ExecContext(ctx, `UPDATE harness_employees SET name=$1,team=$2,status=$3,api_key_id=$4,
  key_fingerprint=$5,images=$6,security_version=security_version+CASE WHEN $7 THEN 1 ELSE 0 END,
@@ -296,6 +301,9 @@ func (b *Broker) ChangeEmployeeStatus(ctx context.Context, owner int64, id strin
 		return Conflict
 	}
 	if in.Status == "active" {
+		if err = lockAssignableKey(ctx, tx, e.KeyID, owner, b.groupID); err != nil {
+			return err
+		}
 		// Resume never reinstates an unusable or replaced key.
 		// employeeKey can persist an invalid epoch; avoid a nested write while this
 		// employee is locked. Read and validate the actual binding here instead.
@@ -367,7 +375,7 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
  FROM harness_employees e JOIN api_keys k ON k.id=e.api_key_id
  WHERE e.id=$1 AND e.owner_id=$2 AND e.status<>'deleted' AND e.group_id=$3
  AND k.user_id=e.owner_id AND k.group_id=e.group_id AND k.deleted_at IS NULL
- FOR UPDATE OF e,k`, id, owner, b.groupID)
+ AND`+desktopkeys.Unissued+` FOR UPDATE OF e,k`, id, owner, b.groupID)
 	if err != nil {
 		return err
 	}

@@ -87,7 +87,7 @@ func (b *Broker) deliveryPrepare(ctx context.Context, in deliveryInput) (*delive
 		}
 		grantID := nonce()
 		for tries := 0; tries < 8; tries++ {
-			old, err := b.db.Exists(ctx, keyName(grantID), deliveryRuntimeKey(grantID), supervisedRuntimeKey(grantID)).Result()
+			old, err := b.db.Exists(ctx, grantSlots(grantID)...).Result()
 			if err != nil {
 				return err
 			}
@@ -223,17 +223,12 @@ func (b *Broker) deliveryAck(ctx context.Context, in deliveryInput) (*deliveryVi
 			}
 			days := grantDays
 			expiry := time.Unix(s.clock()+grantDays*86400, 0)
-			key, err := b.keys.Create(ctx, r.OwnerID, service.CreateAPIKeyRequest{Name: issuedNamePrefix + r.GrantID[:8], GroupID: &r.Ticket.GroupID, ExpiresInDays: &days, ExactExpiry: &expiry})
+			key, err := b.keys.CreateDesktopKey(ctx, r.OwnerID, service.CreateAPIKeyRequest{Name: issuedNamePrefix + r.GrantID[:8], GroupID: &r.Ticket.GroupID, ExpiresInDays: &days, ExactExpiry: &expiry})
 			if err != nil {
 				return err
 			}
 			if key == nil || key.ID <= 0 || key.UserID != r.OwnerID || key.GroupID == nil || *key.GroupID != r.Ticket.GroupID {
 				return errAccess
-			}
-			if b.devices != nil {
-				if err = b.devices.markIssued(ctx, key.ID); err != nil {
-					return err
-				}
 			}
 			expires := expiry.Unix()
 			if key.ExpiresAt != nil {

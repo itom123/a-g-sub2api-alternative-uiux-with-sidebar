@@ -45,7 +45,7 @@ func (s *scopedKeys) GetByID(_ context.Context, id int64) (*service.APIKey, erro
 	}
 	return k, nil
 }
-func (s *scopedKeys) Create(_ context.Context, uid int64, req service.CreateAPIKeyRequest) (*service.APIKey, error) {
+func (s *scopedKeys) CreateDesktopKey(_ context.Context, uid int64, req service.CreateAPIKeyRequest) (*service.APIKey, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if uid != s.uid || req.GroupID == nil || s.groups[*req.GroupID] == "" || req.ExpiresInDays == nil || *req.ExpiresInDays > grantDays || *req.ExpiresInDays < 1 || req.CustomKey != nil {

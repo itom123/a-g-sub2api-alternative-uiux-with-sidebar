@@ -27,6 +27,7 @@ import (
 	_ "github.com/Wei-Shaw/sub2api/ent/runtime"
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/harness"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/desktopkeys"
 	"github.com/Wei-Shaw/sub2api/internal/repository"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/alicebob/miniredis/v2"
@@ -117,9 +118,9 @@ type deliveryCountingKeys struct {
 	creates atomic.Int32
 }
 
-func (k *deliveryCountingKeys) Create(ctx context.Context, id int64, in service.CreateAPIKeyRequest) (*service.APIKey, error) {
+func (k *deliveryCountingKeys) CreateDesktopKey(ctx context.Context, id int64, in service.CreateAPIKeyRequest) (*service.APIKey, error) {
 	k.creates.Add(1)
-	return k.APIKeyService.Create(ctx, id, in)
+	return k.APIKeyService.CreateDesktopKey(ctx, id, in)
 }
 
 type deliveryLab struct {
@@ -281,6 +282,10 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		_, err = db.Exec(string(schema))
 		require.NoError(t, err)
 	}
+	_, err = db.Exec("CREATE TABLE schema_migrations(filename TEXT PRIMARY KEY,checksum TEXT,applied_at TIMESTAMPTZ)")
+	require.NoError(t, err)
+	_, err = db.Exec("INSERT INTO schema_migrations VALUES ($1,$2,NOW()-INTERVAL '1 hour')", desktopkeys.Migration, desktopkeys.Checksum)
+	require.NoError(t, err)
 	t.Run("happy_path_no_key_before_ack", func(t *testing.T) {
 		lab := newDeliveryLab(t, client, db)
 		in := lab.prepareInput(t, true)
@@ -331,7 +336,7 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		_, err := l.b.bindWallet(ctx, wallet.AccessToken, wallet.GroupID)
 		require.NoError(t, err)
 		var issued int
-		require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM desktop_issued_keys").Scan(&issued))
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM desktop_issued_keys i JOIN api_keys k ON k.id=i.key_id WHERE k.deleted_at IS NULL").Scan(&issued))
 		require.Equal(t, 2, issued)
 		_, err = db.ExecContext(ctx, "UPDATE api_keys SET name='renamed synthetic fixture'")
 		require.NoError(t, err)
@@ -367,6 +372,48 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		require.Equal(t, 200, l.model(t, personal.Session.AccessToken))
 		l.cancel(t, fresh)
 		require.Zero(t, l.count(t))
+	})
+	t.Run("automatic_keys_require_atomic_registration", func(t *testing.T) {
+		l := newDeliveryLab(t, client, db)
+		ctx := t.Context()
+		group := int64(31)
+		input := service.CreateAPIKeyRequest{Name: "AG Desktop · 00000001", GroupID: &group}
+		_, err := db.Exec("ALTER TABLE desktop_issued_keys ADD CONSTRAINT fixture_fail CHECK (false) NOT VALID")
+		require.NoError(t, err)
+		_, err = l.keys.CreateDesktopKey(ctx, 45, input)
+		require.Error(t, err)
+		require.Zero(t, l.count(t))
+		_, err = db.Exec("ALTER TABLE desktop_issued_keys DROP CONSTRAINT fixture_fail")
+		require.NoError(t, err)
+		tx, err := client.Tx(ctx)
+		require.NoError(t, err)
+		_, err = l.keys.CreateDesktopKey(dbent.NewTxContext(ctx, tx), 45, input)
+		require.NoError(t, err)
+		require.Zero(t, l.count(t), "an outer receipt transaction owns commit")
+		require.NoError(t, tx.Rollback())
+		manual, err := l.keys.Create(ctx, 45, input)
+		require.NoError(t, err)
+		auto, err := l.keys.CreateDesktopKey(ctx, 45, input)
+		require.NoError(t, err)
+		_, err = db.Exec("UPDATE api_keys SET name='renamed' WHERE id=$1", auto.ID)
+		require.NoError(t, err)
+		d := NewDevices(db)
+		view, err := d.list(ctx, 45)
+		require.NoError(t, err)
+		require.Len(t, view.Keys, 1)
+		require.Equal(t, manual.ID, view.Keys[0].ID)
+		id := strings.Repeat("1", 32)
+		require.NoError(t, d.enroll(ctx, 45, id))
+		managed := true
+		edit := supervisorEdit{Managed: &managed, Revision: &view.Revision, DeviceID: id, Keys: &[]int64{auto.ID}}
+		require.ErrorIs(t, d.update(ctx, 45, edit), errAccess)
+		_, err = db.Exec("UPDATE api_keys SET created_at=NOW()-INTERVAL '1 day' WHERE id=$1", manual.ID)
+		require.NoError(t, err)
+		edit.Keys = &[]int64{manual.ID}
+		require.ErrorIs(t, d.update(ctx, 45, edit), errAccess)
+		_, err = db.Exec("UPDATE api_keys SET created_at=NOW() WHERE id=$1", manual.ID)
+		require.NoError(t, err)
+		require.NoError(t, d.update(ctx, 45, edit))
 	})
 	t.Run("shared_limits_follow_the_reviewed_assignment", func(t *testing.T) {
 		t.Setenv("HARNESS_MANAGED_GROUP_ID", "31")

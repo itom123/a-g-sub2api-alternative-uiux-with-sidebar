@@ -42,7 +42,7 @@ var (
 type Keys interface {
 	DesktopIdentity(context.Context, int64, int64) (int64, string, *service.Group, error)
 	GetByID(context.Context, int64) (*service.APIKey, error)
-	Create(context.Context, int64, service.CreateAPIKeyRequest) (*service.APIKey, error)
+	CreateDesktopKey(context.Context, int64, service.CreateAPIKeyRequest) (*service.APIKey, error)
 	Update(context.Context, int64, int64, service.UpdateAPIKeyRequest) (*service.APIKey, error)
 	Delete(context.Context, int64, int64) error
 }
@@ -190,21 +190,24 @@ func deliveryRuntimeKey(id string) string { return "ag:desktop:delivery:v1:grant
 // supervisor assignment whose key is owned independently of this grant.
 func supervisedRuntimeKey(id string) string { return "ag:desktop:supervised:v1:grant:" + digest(id) }
 
-func grantData(ctx context.Context, db redis.Cmdable, id string) ([]byte, string, error) {
-	key := keyName(id)
-	data, err := db.Get(ctx, key).Bytes()
-	if errors.Is(err, redis.Nil) {
-		key = deliveryRuntimeKey(id)
-		data, err = db.Get(ctx, key).Bytes()
+// An old server must not be able to rotate away device or policy checks.
+func signedRuntimeKey(id string) string { return "ag:desktop:signed:v1:grant:" + digest(id) }
+
+func grantSlots(id string) []string {
+	return []string{keyName(id), signedRuntimeKey(id), deliveryRuntimeKey(id), supervisedRuntimeKey(id)}
+}
+
+func (g grant) runtimeKey(id string) string {
+	switch {
+	case g.DeliveryID != "":
+		return deliveryRuntimeKey(id)
+	case g.Managed:
+		return supervisedRuntimeKey(id)
+	case g.DeviceID != "" || g.ModeRevision != 0:
+		return signedRuntimeKey(id)
+	default:
+		return keyName(id)
 	}
-	if errors.Is(err, redis.Nil) {
-		key = supervisedRuntimeKey(id)
-		data, err = db.Get(ctx, key).Bytes()
-	}
-	if errors.Is(err, redis.Nil) {
-		return nil, key, errInvalid
-	}
-	return data, key, err
 }
 
 // The record label is independent of the device proof and storage namespace.
@@ -255,7 +258,7 @@ func (b *Broker) exchangeDevice(ctx context.Context, code, verifier, uri string,
 		key, _, _, err = b.current(ctx, g)
 	} else {
 		days := grantDays
-		key, err = b.keys.Create(ctx, c.UserID, service.CreateAPIKeyRequest{
+		key, err = b.keys.CreateDesktopKey(ctx, c.UserID, service.CreateAPIKeyRequest{
 			Name: issuedNamePrefix + id[:8], GroupID: &c.GroupID, ExpiresInDays: &days,
 		})
 	}
@@ -271,15 +274,8 @@ func (b *Broker) exchangeDevice(ctx context.Context, code, verifier, uri string,
 	}
 	pair := g.rotate(id, label, group.Name)
 	payload, err := json.Marshal(g)
-	if err == nil && !g.Managed && b.devices != nil {
-		err = b.devices.markIssued(ctx, key.ID)
-	}
 	if err == nil {
-		runtimeKey := keyName(id)
-		if g.Managed {
-			runtimeKey = supervisedRuntimeKey(id)
-		}
-		err = b.db.Set(ctx, runtimeKey, payload, time.Until(time.Unix(g.Expires, 0))).Err()
+		err = b.db.Set(ctx, g.runtimeKey(id), payload, time.Until(time.Unix(g.Expires, 0))).Err()
 	}
 	if err != nil {
 		if g.Managed {
@@ -309,12 +305,32 @@ func read(ctx context.Context, db redis.Cmdable, id string) (grant, error) {
 
 func readGrant(ctx context.Context, db redis.Cmdable, id string) (grant, string, error) {
 	var g grant
-	data, key, err := grantData(ctx, db, id)
+	slots := grantSlots(id)
+	values, err := db.MGet(ctx, slots...).Result()
 	if err != nil {
-		return g, key, err
+		return g, "", err
 	}
-	if json.Unmarshal(data, &g) != nil || g.Expires <= time.Now().Unix() || g.KeyID <= 0 || g.UserID <= 0 {
-		return g, key, errInvalid
+	var key string
+	for i, value := range values {
+		if value == nil {
+			continue
+		}
+		raw, ok := value.(string)
+		if !ok || key != "" || json.Unmarshal([]byte(raw), &g) != nil {
+			return grant{}, "", errInvalid
+		}
+		key = slots[i]
+	}
+	if key == "" || g.Expires <= time.Now().Unix() || g.KeyID <= 0 || g.UserID <= 0 ||
+		(g.Managed && (g.DeviceID == "" || g.DeliveryID != "")) ||
+		(g.DeliveryID != "" && g.DeliveryGrantID != id) {
+		return grant{}, "", errInvalid
+	}
+	// A previously signed personal grant can still occupy its legacy slot.
+	// Its proof requirements remain intact until the atomic move on rotation.
+	expected := g.runtimeKey(id)
+	if key != expected && !(key == keyName(id) && expected == signedRuntimeKey(id)) {
+		return grant{}, "", errInvalid
 	}
 	return g, key, nil
 }
@@ -425,14 +441,11 @@ func (b *Broker) rotateDevice(ctx context.Context, token string, revoke bool, pr
 	if err != nil || (deviceID != "" && (b.devices == nil || revoke)) {
 		return nil, errRequest
 	}
-	_, key, err := grantData(ctx, b.db, id)
-	if err != nil {
-		return nil, err
-	}
+	var retiredKey string
 	var pair session
 	var retired grant
 	err = b.db.Watch(ctx, func(tx *redis.Tx) error {
-		g, e := read(ctx, tx, id)
+		g, key, e := readGrant(ctx, tx, id)
 		if e != nil {
 			return e
 		}
@@ -478,12 +491,17 @@ func (b *Broker) rotateDevice(ctx context.Context, token string, revoke bool, pr
 		if ttl <= 0 {
 			return errInvalid
 		}
+		target := g.runtimeKey(id)
+		retiredKey = target
 		_, e = tx.TxPipelined(ctx, func(p redis.Pipeliner) error {
-			p.Set(ctx, key, data, ttl)
+			p.Set(ctx, target, data, ttl)
+			if target != key {
+				p.Del(ctx, key)
+			}
 			return nil
 		})
 		return e
-	}, key)
+	}, grantSlots(id)...)
 	if err != nil {
 		return nil, err
 	}
@@ -491,7 +509,7 @@ func (b *Broker) rotateDevice(ctx context.Context, token string, revoke bool, pr
 		if err = b.deleteGrantKeys(ctx, retired); err != nil {
 			return nil, err
 		}
-		if err = b.db.Del(ctx, key).Err(); err != nil {
+		if err = b.db.Del(ctx, retiredKey).Err(); err != nil {
 			return nil, err
 		}
 		if !revoke {

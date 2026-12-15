@@ -27,7 +27,3 @@ CREATE TABLE IF NOT EXISTS desktop_installations (
 CREATE TABLE IF NOT EXISTS desktop_issued_keys (
     key_id BIGINT PRIMARY KEY REFERENCES api_keys(id) ON DELETE CASCADE
 );
-INSERT INTO desktop_issued_keys(key_id)
-SELECT id FROM api_keys
-WHERE deleted_at IS NULL AND name ~ '^(AG Desktop|AG_>|AG_&gt;) · [a-zA-Z0-9_-]{8}( · #[1-9][0-9]*)?$'
-ON CONFLICT DO NOTHING;

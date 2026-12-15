@@ -76,10 +76,12 @@ func interopLab(t *testing.T) (*deliveryLab, *httptest.Server, <-chan struct{}) 
 		_, err = db.Exec("UPDATE groups SET id=$1 WHERE id=$2", id, group.ID)
 		require.NoError(t, err)
 	}
-	schema, err := os.ReadFile(filepath.Join("..", "..", "migrations", "909_fork_desktop_delivery_receipts.sql"))
-	require.NoError(t, err)
-	_, err = db.Exec(string(schema))
-	require.NoError(t, err)
+	for _, file := range []string{"909_fork_desktop_delivery_receipts.sql", "910_fork_desktop_devices.sql"} {
+		schema, err := os.ReadFile(filepath.Join("..", "..", "migrations", file))
+		require.NoError(t, err)
+		_, err = db.Exec(string(schema))
+		require.NoError(t, err)
+	}
 	lab := newDeliveryLab(t, client, db)
 	fault := &interopFault{hits: map[string]int{}}
 	lab.store.hook = fault.point

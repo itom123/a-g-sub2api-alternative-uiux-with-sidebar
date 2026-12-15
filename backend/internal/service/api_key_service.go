@@ -627,6 +627,22 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 
 // create is also used by the private Claw Hub provisioning path.
 func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIKeyRequest, managed bool) (*APIKey, error) {
+	return s.createWith(ctx, userID, req, managed, nil)
+}
+
+// CreateDesktopKey is only for automatically issued grant-owned keys. No
+// request field or label can switch an ordinary key into this lifecycle.
+func (s *APIKeyService) CreateDesktopKey(ctx context.Context, userID int64, req CreateAPIKeyRequest) (*APIKey, error) {
+	issuer, ok := s.apiKeyRepo.(interface {
+		CreateDesktopKey(context.Context, *APIKey) error
+	})
+	if !ok {
+		return nil, errors.New("desktop key issuance unavailable")
+	}
+	return s.createWith(ctx, userID, req, false, issuer.CreateDesktopKey)
+}
+
+func (s *APIKeyService) createWith(ctx context.Context, userID int64, req CreateAPIKeyRequest, managed bool, persist func(context.Context, *APIKey) error) (*APIKey, error) {
 	if err := validateCreateAPIKeyRequest(req); err != nil {
 		return nil, err
 	}
@@ -736,7 +752,11 @@ func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIK
 		apiKey.ExpiresAt = req.ExactExpiry
 	}
 
-	if err := s.apiKeyRepo.Create(ctx, apiKey); err != nil {
+	desktop := persist != nil
+	if !desktop {
+		persist = s.apiKeyRepo.Create
+	}
+	if err := persist(ctx, apiKey); err != nil {
 		// 并发创建可能在校验之后抢到同一个 Key（唯一约束冲突），
 		// 对外仍返回同一个通用错误，避免泄露存在性。
 		if isCustomKey && errors.Is(err, ErrAPIKeyExists) {
@@ -747,7 +767,11 @@ func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIK
 		return nil, fmt.Errorf("create api key: %w", err)
 	}
 
-	s.InvalidateAuthCacheByKey(ctx, apiKey.Key)
+	if desktop {
+		AfterAccountCommit(ctx, func(ctx context.Context) { s.InvalidateAuthCacheByKey(ctx, key) })
+	} else {
+		s.InvalidateAuthCacheByKey(ctx, key)
+	}
 	s.compileAPIKeyIPRules(apiKey)
 
 	return apiKey, nil

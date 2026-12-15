@@ -59,7 +59,6 @@ type devicePolicy struct {
 }
 
 type registry interface {
-	markIssued(context.Context, int64) error
 	enroll(context.Context, int64, string) error
 	policy(context.Context, int64, string) (devicePolicy, error)
 	save(context.Context, int64, string, int64, string, []int64) error

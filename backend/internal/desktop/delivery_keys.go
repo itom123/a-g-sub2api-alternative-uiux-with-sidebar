@@ -72,17 +72,12 @@ func (b *Broker) bindDeliveryWallet(ctx context.Context, token string, groupID i
 			return errInvalid
 		}
 		expiry := time.Unix(r.GrantExpires, 0)
-		created, e := b.keys.Create(ctx, r.OwnerID, service.CreateAPIKeyRequest{Name: issuedNamePrefix + r.GrantID[:8] + " · #" + strconv.FormatInt(groupID, 10), GroupID: &wallet.GroupID, ExpiresInDays: &days, ExactExpiry: &expiry})
+		created, e := b.keys.CreateDesktopKey(ctx, r.OwnerID, service.CreateAPIKeyRequest{Name: issuedNamePrefix + r.GrantID[:8] + " · #" + strconv.FormatInt(groupID, 10), GroupID: &wallet.GroupID, ExpiresInDays: &days, ExactExpiry: &expiry})
 		if e != nil {
 			return e
 		}
 		if created == nil || created.ID <= 0 || created.UserID != r.OwnerID || created.GroupID == nil || *created.GroupID != groupID || created.ExpiresAt == nil || created.ExpiresAt.After(expiry) {
 			return errAccess
-		}
-		if b.devices != nil {
-			if e = b.devices.markIssued(ctx, created.ID); e != nil {
-				return e
-			}
 		}
 		r.Grant.Wallets[found].KeyID = created.ID
 		r.KeyIDs = append(r.KeyIDs, created.ID)
@@ -131,7 +126,7 @@ func (b *Broker) bindDeliveryWallet(ctx context.Context, token string, groupID i
 				return nil
 			})
 			return e
-		}, deliveryRuntimeKey(rootID))
+		}, grantSlots(rootID)...)
 		if !errors.Is(err, redis.TxFailedErr) {
 			break
 		}

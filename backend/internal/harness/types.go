@@ -188,6 +188,7 @@ func employeeQuota(id string, key *service.APIKey, limits *service.APIKeyRateLim
 
 type employeeRecord struct {
 	Employee
+	issued      bool
 	OwnerID     int64
 	Fingerprint string
 	PINHash     string

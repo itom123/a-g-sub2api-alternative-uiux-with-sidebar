@@ -119,7 +119,7 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 	if err != nil {
 		return 0, err
 	}
-	initial, key, err := readGrant(ctx, b.db, id)
+	initial, err := read(ctx, b.db, id)
 	if err != nil {
 		return 0, err
 	}
@@ -129,9 +129,12 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 	var created *service.APIKey
 	var owner, linked int64
 	err = b.db.Watch(ctx, func(tx *redis.Tx) error {
-		g, e := read(ctx, tx, id)
+		g, key, e := readGrant(ctx, tx, id)
 		if e != nil {
 			return e
+		}
+		if g.DeliveryID != "" {
+			return errInvalid
 		}
 		w := g.wallet(token)
 		if g.AccessEnd <= time.Now().Unix() || w == nil || w.GroupID != groupID {
@@ -164,9 +167,10 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 			return errInvalid
 		}
 		owner = g.UserID
-		created, e = b.keys.Create(ctx, owner, service.CreateAPIKeyRequest{
+		deadline := time.Unix(g.Expires, 0).UTC()
+		created, e = b.keys.CreateDesktopKey(ctx, owner, service.CreateAPIKeyRequest{
 			Name:    issuedNamePrefix + fmt.Sprintf("%s · #%d", id[:8], w.GroupID),
-			GroupID: &w.GroupID, ExpiresInDays: &days,
+			GroupID: &w.GroupID, ExpiresInDays: &days, ExactExpiry: &deadline,
 		})
 		if e != nil {
 			return e
@@ -174,14 +178,7 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 		if created == nil || created.ID <= 0 || created.UserID != g.UserID || created.GroupID == nil || *created.GroupID != w.GroupID {
 			return errAccess
 		}
-		if b.devices != nil {
-			if e = b.devices.markIssued(ctx, created.ID); e != nil {
-				return e
-			}
-		}
-		// The existing create API accepts whole days. Clamp the new key to
-		// the exact grant expiry without extending an earlier policy cutoff.
-		deadline := time.Unix(g.Expires, 0).UTC()
+		// Never publish a link that outlives the original grant.
 		if created.ExpiresAt == nil || created.ExpiresAt.After(deadline) {
 			updated, updateErr := b.keys.Update(ctx, created.ID, owner, service.UpdateAPIKeyRequest{ExpiresAt: &deadline})
 			if updateErr != nil {
@@ -208,7 +205,7 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 			return nil
 		})
 		return e
-	}, key)
+	}, grantSlots(id)...)
 	if err != nil && created != nil && created.ID > 0 && created.UserID == owner && owner > 0 {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()

@@ -36,7 +36,7 @@ func (s *DeliveryStore) Start(b *Broker) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	ready := s.schemaReady(ctx)
+	ready := s.schemaReady(ctx, false)
 	cancel()
 	if !ready {
 		return

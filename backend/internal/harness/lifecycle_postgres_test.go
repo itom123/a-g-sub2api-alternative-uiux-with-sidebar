@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/pkg/desktopkeys"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	_ "github.com/lib/pq"
@@ -79,11 +80,14 @@ func localHarnessDatabase(t *testing.T) *sql.DB {
 	}
 	_, err = db.Exec(`CREATE TABLE users(id BIGINT PRIMARY KEY);
  CREATE TABLE groups(id BIGINT PRIMARY KEY,name TEXT,status TEXT,platform TEXT,deleted_at TIMESTAMPTZ);
- CREATE TABLE api_keys(id BIGINT PRIMARY KEY,user_id BIGINT,group_id BIGINT,name TEXT,quota NUMERIC DEFAULT 0,quota_used NUMERIC DEFAULT 0,status TEXT,deleted_at TIMESTAMPTZ,expires_at TIMESTAMPTZ);
+ CREATE TABLE schema_migrations(filename TEXT PRIMARY KEY,checksum TEXT,applied_at TIMESTAMPTZ);
+ CREATE TABLE api_keys(id BIGINT PRIMARY KEY,user_id BIGINT,group_id BIGINT,name TEXT,key TEXT DEFAULT 'synthetic',created_at TIMESTAMPTZ DEFAULT NOW(),quota NUMERIC DEFAULT 0,quota_used NUMERIC DEFAULT 0,status TEXT,deleted_at TIMESTAMPTZ,expires_at TIMESTAMPTZ);
  CREATE TABLE usage_logs(id BIGSERIAL PRIMARY KEY,user_id BIGINT,api_key_id BIGINT,session_id TEXT,actual_cost NUMERIC,created_at TIMESTAMPTZ DEFAULT NOW());
  INSERT INTO users VALUES(1),(2);
  INSERT INTO groups VALUES(31,'fixture composite','active','composite',NULL);
  INSERT INTO api_keys(id,user_id,group_id,name,status) VALUES(71,1,31,'fixture key','active');`)
+	require.NoError(t, err)
+	_, err = db.Exec("INSERT INTO schema_migrations VALUES ($1,$2,NOW()-INTERVAL '1 hour')", desktopkeys.Migration, desktopkeys.Checksum)
 	require.NoError(t, err)
 	migration, err := os.ReadFile(filepath.Join("..", "..", "migrations", "908_fork_managed_harness.sql"))
 	require.NoError(t, err)
@@ -201,6 +205,26 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	_, err = b.EditEmployee(t.Context(), 1, "", edit)
 	require.ErrorIs(t, err, Denied)
 	_, err = db.Exec("DELETE FROM desktop_issued_keys WHERE key_id=71")
+	require.NoError(t, err)
+	for _, stamp := range []string{"-1 day", "-1 hour", "-58 minutes"} {
+		_, err = db.Exec("UPDATE api_keys SET created_at=NOW()+$1::interval WHERE id=71", stamp)
+		require.NoError(t, err)
+		snapshot, err = b.OwnerSnapshot(t.Context(), 1)
+		require.NoError(t, err)
+		require.Empty(t, snapshot.Keys)
+		_, err = b.EditEmployee(t.Context(), 1, "", edit)
+		require.ErrorIs(t, err, Denied)
+	}
+	_, err = db.Exec("UPDATE api_keys SET created_at=NOW()-INTERVAL '31 days',name='AG Desktop · 00000001' WHERE id=71")
+	require.NoError(t, err)
+	snapshot, err = b.OwnerSnapshot(t.Context(), 1)
+	require.NoError(t, err)
+	require.Len(t, snapshot.Keys, 1, "an ordinary old key does not become issued by name")
+	_, err = db.Exec("UPDATE schema_migrations SET checksum='wrong'")
+	require.NoError(t, err)
+	_, err = b.EditEmployee(t.Context(), 1, "", edit)
+	require.ErrorIs(t, err, Denied)
+	_, err = db.Exec("UPDATE schema_migrations SET checksum=$1", desktopkeys.Checksum)
 	require.NoError(t, err)
 	_, err = b.EditEmployee(t.Context(), 2, "", edit)
 	require.ErrorIs(t, err, Denied)

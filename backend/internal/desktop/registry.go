@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"time"
 
-	dbent "github.com/Wei-Shaw/sub2api/ent"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/desktopkeys"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/gin-gonic/gin"
@@ -31,17 +31,6 @@ func (b *Broker) WithDevices(d *Devices) *Broker {
 		b.devices = d
 	}
 	return b
-}
-
-func (d *Devices) markIssued(ctx context.Context, keyID int64) error {
-	const insert = `INSERT INTO desktop_issued_keys(key_id) VALUES($1) ON CONFLICT DO NOTHING`
-	// Receipt allocation and the inventory exclusion must commit together.
-	if tx := dbent.TxFromContext(ctx); tx != nil {
-		_, err := tx.Client().ExecContext(ctx, insert, keyID)
-		return err
-	}
-	_, err := d.db.ExecContext(ctx, insert, keyID)
-	return err
 }
 
 func (d *Devices) enroll(ctx context.Context, uid int64, id string) error {
@@ -70,7 +59,9 @@ func (d *Devices) policy(ctx context.Context, uid int64, id string) (devicePolic
 	err := d.db.QueryRowContext(ctx, `SELECT u.managed,u.mode_revision,COALESCE(d.device_id,''),COALESCE(d.note,''),
    COALESCE(d.access_revision,0),COALESCE(d.revision,0),COALESCE(d.assignments,'{}'::jsonb),COALESCE(d.paused,'[]'::jsonb)
    FROM desktop_user_policies u LEFT JOIN desktop_installations d ON d.user_id=u.user_id AND d.device_id=$2
-   WHERE u.user_id=$1`, uid, id).Scan(&p.Managed, &p.ModeRevision, &p.DeviceID, &p.Note, &p.AccessRevision, &p.Revision, &assignments, &paused)
+   WHERE u.user_id=$1 AND (NOT u.managed OR NOT EXISTS (
+     SELECT 1 FROM jsonb_each_text(d.assignments) a
+     JOIN desktop_issued_keys i ON i.key_id::text=a.value))`, uid, id).Scan(&p.Managed, &p.ModeRevision, &p.DeviceID, &p.Note, &p.AccessRevision, &p.Revision, &assignments, &paused)
 	if errors.Is(err, sql.ErrNoRows) && id == "" {
 		return p, nil
 	} // unchanged pre-enrollment grants
@@ -134,17 +125,12 @@ type supervisorEdit struct {
 
 // Only references to active personal keys of this account can be assigned.
 // Automatic desktop credentials have their own lifecycle and cannot be lent
-// to another installation. Keep both issued name prefixes for historical
-// records without an issuance row. starts_with treats the underscore literally.
-// No key value is read into the panel response.
+// to another installation. No key value enters the panel response.
 const availableKeys = `SELECT k.id,k.group_id,g.name,k.name FROM api_keys k
  JOIN groups g ON g.id=k.group_id AND g.deleted_at IS NULL AND g.status='active'
  WHERE k.user_id=$1 AND k.deleted_at IS NULL AND k.status='active'
  AND (k.expires_at IS NULL OR k.expires_at>NOW())
- AND NOT EXISTS (SELECT 1 FROM desktop_issued_keys i WHERE i.key_id=k.id)
- AND NOT starts_with(k.name,'AG Desktop · ')
- AND NOT starts_with(k.name,'AG_&gt; · ')
- AND NOT starts_with(k.name,'` + issuedNamePrefix + `') AND position(k.key in k.name)=0`
+ AND` + desktopkeys.Assignable
 
 func (d *Devices) list(ctx context.Context, uid int64) (supervisorView, error) {
 	v := supervisorView{UserID: uid, Devices: []deviceRow{}, Keys: []keyRow{}}

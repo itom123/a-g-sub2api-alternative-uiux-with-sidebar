@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/redis/go-redis/v9"
@@ -19,8 +20,6 @@ type deviceFixture struct {
 	unavailable error
 	signing     ed25519.PrivateKey
 }
-
-func (f *deviceFixture) markIssued(context.Context, int64) error { return f.unavailable }
 
 func (f *deviceFixture) enroll(_ context.Context, uid int64, id string) error {
 	if f.unavailable != nil {
@@ -98,6 +97,10 @@ func TestDesktopDeviceProofIsBoundToOneLogin(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, id, s.DeviceID)
 	require.False(t, s.Managed)
+	grantID, err := tokenID(s.RefreshToken, refreshPrefix)
+	require.NoError(t, err)
+	require.ErrorIs(t, b.db.Get(ctx, keyName(grantID)).Err(), redis.Nil)
+	require.NoError(t, b.db.Get(ctx, signedRuntimeKey(grantID)).Err())
 	_, err = b.exchangeDevice(ctx, code, v, callback, p)
 	require.ErrorIs(t, err, errInvalid)
 	require.Len(t, keys.keys, 1)
@@ -253,10 +256,15 @@ func TestDesktopEnrolRememberedSessionWithoutGrantingNewKeys(t *testing.T) {
 	_, id, signer := signInstallation(t, nonce())
 	f := &deviceFixture{devicePolicy: devicePolicy{DeviceID: id}, signing: signer}
 	b.devices = f
+	grantID, err := tokenID(old.RefreshToken, refreshPrefix)
+	require.NoError(t, err)
+	require.NoError(t, b.db.Get(ctx, keyName(grantID)).Err())
 	proof := f.rotation(old.RefreshToken)
 	linked, err := b.rotateDevice(ctx, old.RefreshToken, false, proof)
 	require.NoError(t, err)
 	require.Equal(t, id, linked.DeviceID)
+	require.ErrorIs(t, b.db.Get(ctx, keyName(grantID)).Err(), redis.Nil)
+	require.NoError(t, b.db.Get(ctx, signedRuntimeKey(grantID)).Err())
 	require.Equal(t, old.KeyID, linked.KeyID)
 	require.Equal(t, old.GrantExpires, linked.GrantExpires)
 	require.Len(t, keys.keys, 1)
@@ -272,6 +280,41 @@ func TestDesktopEnrolRememberedSessionWithoutGrantingNewKeys(t *testing.T) {
 	_, err = b.change(ctx, ok.RefreshToken, true)
 	require.NoError(t, err)
 	require.Empty(t, keys.keys)
+}
+
+func TestSignedLegacyRotationAndRevocationStayIsolated(t *testing.T) {
+	ctx := t.Context()
+	b, keys := multiFixture(t)
+	s := multiConsent(t, b)
+	id, err := tokenID(s.RefreshToken, refreshPrefix)
+	require.NoError(t, err)
+	_, device, signer := signInstallation(t, nonce())
+	f := &deviceFixture{devicePolicy: devicePolicy{DeviceID: device}, signing: signer}
+	b.devices = f
+	linked, err := b.rotateDevice(ctx, s.RefreshToken, false, f.rotation(s.RefreshToken))
+	require.NoError(t, err)
+	signed := signedRuntimeKey(id)
+	payload, err := b.db.Get(ctx, signed).Result()
+	require.NoError(t, err)
+	// Two records must never allow fallback to a less restrictive one.
+	require.NoError(t, b.db.Set(ctx, keyName(id), payload, time.Hour).Err())
+	_, err = b.resolve(ctx, linked.AccessToken)
+	require.ErrorIs(t, err, errInvalid)
+	// Simulate a signed record written into the old slot before isolation.
+	require.NoError(t, b.db.Del(ctx, signed).Err())
+	_, err = b.change(ctx, linked.RefreshToken, false)
+	require.ErrorIs(t, err, errInvalid)
+	next, err := b.rotateDevice(ctx, linked.RefreshToken, false, f.rotation(linked.RefreshToken))
+	require.NoError(t, err)
+	w := next.Wallets[0]
+	_, err = b.bindWallet(ctx, w.AccessToken, w.GroupID)
+	require.NoError(t, err)
+	require.ErrorIs(t, b.db.Get(ctx, keyName(id)).Err(), redis.Nil)
+	require.NoError(t, b.db.Get(ctx, signed).Err())
+	_, err = b.change(ctx, linked.RefreshToken, true)
+	require.NoError(t, err)
+	require.Empty(t, keys.keys)
+	require.ErrorIs(t, b.db.Get(ctx, signed).Err(), redis.Nil)
 }
 
 func TestDesktopNoteOnlyAllowsDisplayText(t *testing.T) {

@@ -78,6 +78,32 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 	return translatePersistenceError(err, nil, service.ErrAPIKeyExists)
 }
 
+// CreateDesktopKey joins the receipt transaction when present. Personal
+// grants own a short transaction so no selector can see an unmarked key.
+func (r *apiKeyRepository) CreateDesktopKey(ctx context.Context, key *service.APIKey) error {
+	tx := dbent.TxFromContext(ctx)
+	own := tx == nil
+	if own {
+		var err error
+		tx, err = r.client.Tx(ctx)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = tx.Rollback() }()
+		ctx = dbent.NewTxContext(ctx, tx)
+	}
+	if err := r.Create(ctx, key); err != nil {
+		return err
+	}
+	if _, err := tx.Client().ExecContext(ctx, "INSERT INTO desktop_issued_keys(key_id) VALUES ($1)", key.ID); err != nil {
+		return err
+	}
+	if own {
+		return tx.Commit()
+	}
+	return nil
+}
+
 func (r *apiKeyRepository) GetByID(ctx context.Context, id int64) (*service.APIKey, error) {
 	m, err := clientFromContext(ctx, r.client).APIKey.Query().
 		Where(apikey.DeletedAtIsNil(), apikey.IDEQ(id)).

@@ -117,11 +117,15 @@ func (s *DeliveryStore) with(ctx context.Context, id string, fn func(context.Con
 	}
 	return tx.Commit()
 }
-func (s *DeliveryStore) schemaReady(ctx context.Context) bool {
+func (s *DeliveryStore) schemaReady(ctx context.Context, forIssuance bool) bool {
 	if s == nil || s.client == nil {
 		return false
 	}
-	rows, err := s.client.QueryContext(ctx, "SELECT to_regclass('desktop_delivery_receipts') IS NOT NULL")
+	query := "SELECT to_regclass('desktop_delivery_receipts') IS NOT NULL"
+	if forIssuance {
+		query += " AND to_regclass('desktop_issued_keys') IS NOT NULL"
+	}
+	rows, err := s.client.QueryContext(ctx, query)
 	if err != nil {
 		return false
 	}
@@ -130,7 +134,7 @@ func (s *DeliveryStore) schemaReady(ctx context.Context) bool {
 	return rows.Next() && rows.Scan(&ready) == nil && ready
 }
 func (b *Broker) DeliveryReady(ctx context.Context) bool {
-	return b.deliveries != nil && b.deliveries.enabled && b.deliveries.schemaReady(ctx)
+	return b.deliveries != nil && b.deliveries.enabled && b.deliveries.schemaReady(ctx, true)
 }
 func (s *DeliveryStore) validateActive(ctx context.Context, g grant) error {
 	if s == nil || s.client == nil {
