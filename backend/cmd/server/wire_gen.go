@@ -348,7 +348,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	handlerTelegramHandler := handler.NewTelegramHandler(telegramService)
 	engagementService := engagement.ProvideService(db)
 	engagementHandler := handler.ProvideEngagementHandler(engagementService)
-	broker := harness.Provide(db, redisClient, apiKeyService)
+	broker := harness.Provide(db, redisClient, apiKeyService, client)
 	idempotencyCleanupService := service.ProvideIdempotencyCleanupService(idempotencyRepository, configConfig)
 	openAIQuotaAutoResetService := service.ProvideOpenAIQuotaAutoResetService(accountRepository, openAIQuotaService, rateLimitService, idempotencyCoordinator, auditLogService, settingService, leaderLockCache)
 	handlers := handler.ProvideHandlers(authHandler, userHandler, mcpoAuthHandler, apiKeyHandler, usageHandler, redeemHandler, subscriptionHandler, announcementHandler, channelMonitorUserHandler, channelMonitorV2Handler, adminHandlers, gatewayHandler, openAIGatewayHandler, handlerSettingHandler, totpHandler, passkeyHandler, handlerPaymentHandler, paymentWebhookHandler, availableChannelHandler, modelPlazaHandler, asyncImageHandler, batchImageHandler, glaudHandler, glaudSessionHandler, glaudMediaHandler, openClawHandler, handlerTelegramHandler, engagementHandler, broker, idempotencyCoordinator, idempotencyCleanupService, openAIQuotaAutoResetService)

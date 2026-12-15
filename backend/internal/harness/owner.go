@@ -5,9 +5,15 @@ import (
 	"math"
 	"time"
 
+	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/google/uuid"
 )
+
+// The issuance row survives renames. The exact label also covers the short
+// interval between ordinary personal key creation and recording that row.
+const employeeKeyEligibility = ` NOT EXISTS (SELECT 1 FROM desktop_issued_keys i WHERE i.key_id=k.id)
+ AND k.name !~ '^(AG Desktop|AG_>|AG_&gt;) · [a-zA-Z0-9_-]{8}( · #[1-9][0-9]*)?$'`
 
 type KeyOption struct {
 	ID        int64   `json:"id"`
@@ -136,6 +142,7 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 	rows, err = b.db.QueryContext(ctx, `SELECT k.id,k.name,k.group_id,g.name,k.quota,k.quota_used
  FROM api_keys k JOIN groups g ON g.id=k.group_id AND g.status='active' AND g.deleted_at IS NULL
  WHERE k.user_id=$1 AND k.group_id=$2 AND k.deleted_at IS NULL AND k.status IN ('active','quota_exhausted')
+ AND`+employeeKeyEligibility+`
  AND (k.expires_at IS NULL OR k.expires_at>NOW()) ORDER BY k.id`, owner, b.groupID)
 	if err != nil {
 		return nil, err
@@ -218,6 +225,18 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 		return "", err
 	}
 	defer func() { _ = tx.Rollback() }()
+	// An automatically issued personal key is deleted with its grant. It
+	// cannot also back an employee, even after being renamed in the panel.
+	var assignable bool
+	err = tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM api_keys k
+ WHERE k.id=$1 AND k.user_id=$2 AND k.group_id=$3 AND k.deleted_at IS NULL
+ AND`+employeeKeyEligibility+`)`, k.ID, owner, b.groupID).Scan(&assignable)
+	if err != nil {
+		return "", err
+	}
+	if !assignable {
+		return "", Denied
+	}
 	if id == "" {
 		id = uuid.NewString()
 		_, err = tx.ExecContext(ctx, `INSERT INTO harness_employees(id,owner_id,name,team,status,api_key_id,group_id,key_fingerprint,images)
@@ -310,28 +329,81 @@ func (b *Broker) ChangeEmployeeStatus(ctx context.Context, owner int64, id strin
 }
 
 type LimitsEdit struct {
-	Quota     float64 `json:"quota"`
-	FiveHours float64 `json:"rate_limit_5h"`
-	Day       float64 `json:"rate_limit_1d"`
-	Week      float64 `json:"rate_limit_7d"`
+	KeyID     int64    `json:"key_id"`
+	Unlimited bool     `json:"unlimited"`
+	Version   int64    `json:"version"`
+	Quota     *float64 `json:"quota"`
+	FiveHours *float64 `json:"rate_limit_5h"`
+	Day       *float64 `json:"rate_limit_1d"`
+	Week      *float64 `json:"rate_limit_7d"`
 }
 
 func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in LimitsEdit) error {
-	for _, v := range []float64{in.Quota, in.FiveHours, in.Day, in.Week} {
-		if v < 0 || math.IsNaN(v) || math.IsInf(v, 0) {
+	if in.Version <= 0 || owner <= 0 || in.KeyID <= 0 {
+		return Invalid
+	}
+	// Missing fields must not silently remove a spending limit.
+	for _, v := range []*float64{in.Quota, in.FiveHours, in.Day, in.Week} {
+		if v == nil || *v < 0 || math.IsNaN(*v) || math.IsInf(*v, 0) {
 			return Invalid
 		}
 	}
-	e, err := b.employee(ctx, b.db, id, owner, false)
+	if in.Unlimited != (*in.Quota == 0 && *in.FiveHours == 0 && *in.Day == 0 && *in.Week == 0) {
+		return Invalid
+	}
+	if !b.Enabled() || b.client == nil {
+		return Unavailable
+	}
+	tx, err := b.client.Tx(ctx)
 	if err != nil {
 		return err
 	}
-	_, err = b.keys.Update(ctx, e.KeyID, owner, service.UpdateAPIKeyRequest{Quota: &in.Quota, RateLimit5h: &in.FiveHours, RateLimit1d: &in.Day, RateLimit7d: &in.Week})
+	defer func() { _ = tx.Rollback() }()
+	ctx = dbent.NewTxContext(ctx, tx)
+	client := tx.Client()
+	// Serialize concurrent owner edits and key reassignment. Never reset the
+	// running usage counters, which are shared by all approved installations.
+	rows, err := client.QueryContext(ctx, `SELECT e.version,e.api_key_id,e.key_fingerprint
+ FROM harness_employees e JOIN api_keys k ON k.id=e.api_key_id
+ WHERE e.id=$1 AND e.owner_id=$2 AND e.status<>'deleted' AND e.group_id=$3
+ AND k.user_id=e.owner_id AND k.group_id=e.group_id AND k.deleted_at IS NULL
+ FOR UPDATE OF e,k`, id, owner, b.groupID)
 	if err != nil {
+		return err
+	}
+	var version, keyID int64
+	var fingerprint string
+	if !rows.Next() {
+		_ = rows.Close()
+		if err = rows.Err(); err != nil {
+			return err
+		}
 		return Denied
 	}
-	_, err = b.db.ExecContext(ctx, `INSERT INTO harness_audit(owner_id,employee_id,action) VALUES($1,$2,'employee.limits')`, owner, id)
-	return err
+	if err = rows.Scan(&version, &keyID, &fingerprint); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
+	if version != in.Version || keyID != in.KeyID {
+		return Conflict
+	}
+	key, err := b.keys.Update(ctx, keyID, owner, service.UpdateAPIKeyRequest{
+		Quota: in.Quota, RateLimit5h: in.FiveHours, RateLimit1d: in.Day, RateLimit7d: in.Week,
+	})
+	if err != nil || key == nil || key.ID != keyID || key.UserID != owner || key.GroupID == nil ||
+		*key.GroupID != b.groupID || key.Key == "" || digest(key.Key) != fingerprint {
+		return Denied
+	}
+	if _, err = client.ExecContext(ctx, `UPDATE harness_employees SET version=version+1,updated_at=NOW() WHERE id=$1 AND owner_id=$2`, id, owner); err != nil {
+		return err
+	}
+	if _, err = client.ExecContext(ctx, `INSERT INTO harness_audit(owner_id,employee_id,action) VALUES($1,$2,'employee.limits')`, owner, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 type DeviceEdit struct {

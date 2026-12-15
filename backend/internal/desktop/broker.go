@@ -185,11 +185,20 @@ func keyName(id string) string { return namespace + "grant:" + digest(id) }
 
 // Separate runtime storage makes old-server rollback fail closed for receipts.
 func deliveryRuntimeKey(id string) string { return "ag:desktop:delivery:v1:grant:" + digest(id) }
+
+// Legacy servers delete backing keys on logout. They must never see a new
+// supervisor assignment whose key is owned independently of this grant.
+func supervisedRuntimeKey(id string) string { return "ag:desktop:supervised:v1:grant:" + digest(id) }
+
 func grantData(ctx context.Context, db redis.Cmdable, id string) ([]byte, string, error) {
 	key := keyName(id)
 	data, err := db.Get(ctx, key).Bytes()
 	if errors.Is(err, redis.Nil) {
 		key = deliveryRuntimeKey(id)
+		data, err = db.Get(ctx, key).Bytes()
+	}
+	if errors.Is(err, redis.Nil) {
+		key = supervisedRuntimeKey(id)
 		data, err = db.Get(ctx, key).Bytes()
 	}
 	if errors.Is(err, redis.Nil) {
@@ -266,7 +275,11 @@ func (b *Broker) exchangeDevice(ctx context.Context, code, verifier, uri string,
 		err = b.devices.markIssued(ctx, key.ID)
 	}
 	if err == nil {
-		err = b.db.Set(ctx, keyName(id), payload, time.Until(time.Unix(g.Expires, 0))).Err()
+		runtimeKey := keyName(id)
+		if g.Managed {
+			runtimeKey = supervisedRuntimeKey(id)
+		}
+		err = b.db.Set(ctx, runtimeKey, payload, time.Until(time.Unix(g.Expires, 0))).Err()
 	}
 	if err != nil {
 		if g.Managed {
@@ -290,19 +303,22 @@ func tokenID(token, prefix string) (string, error) {
 	return id, nil
 }
 func read(ctx context.Context, db redis.Cmdable, id string) (grant, error) {
+	g, _, err := readGrant(ctx, db, id)
+	return g, err
+}
+
+func readGrant(ctx context.Context, db redis.Cmdable, id string) (grant, string, error) {
 	var g grant
-	data, _, err := grantData(ctx, db, id)
-	if errors.Is(err, redis.Nil) {
-		return g, errInvalid
-	}
+	data, key, err := grantData(ctx, db, id)
 	if err != nil {
-		return g, err
+		return g, key, err
 	}
 	if json.Unmarshal(data, &g) != nil || g.Expires <= time.Now().Unix() || g.KeyID <= 0 || g.UserID <= 0 {
-		return g, errInvalid
+		return g, key, errInvalid
 	}
-	return g, nil
+	return g, key, nil
 }
+
 func (b *Broker) current(ctx context.Context, g grant) (*service.APIKey, string, string, error) {
 	if g.Revoked {
 		return nil, "", "", errInvalid

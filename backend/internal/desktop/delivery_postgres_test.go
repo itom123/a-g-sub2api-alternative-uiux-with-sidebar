@@ -26,6 +26,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	_ "github.com/Wei-Shaw/sub2api/ent/runtime"
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/harness"
 	"github.com/Wei-Shaw/sub2api/internal/repository"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/alicebob/miniredis/v2"
@@ -273,10 +274,13 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		_, err = db.Exec("UPDATE groups SET id=$1 WHERE id=$2", id, createdGroup.ID)
 		require.NoError(t, err)
 	}
-	schema, err := os.ReadFile(filepath.Join("..", "..", "migrations", "909_fork_desktop_delivery_receipts.sql"))
-	require.NoError(t, err)
-	_, err = db.Exec(string(schema))
-	require.NoError(t, err)
+	for _, file := range []string{"908_fork_managed_harness.sql", "909_fork_desktop_delivery_receipts.sql",
+		"910_fork_desktop_devices.sql", "911_fork_harness_device_pin_attempts.sql"} {
+		schema, err := os.ReadFile(filepath.Join("..", "..", "migrations", file))
+		require.NoError(t, err)
+		_, err = db.Exec(string(schema))
+		require.NoError(t, err)
+	}
 	t.Run("happy_path_no_key_before_ack", func(t *testing.T) {
 		lab := newDeliveryLab(t, client, db)
 		in := lab.prepareInput(t, true)
@@ -310,4 +314,119 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 	runDeliveryAcceptance(t, client, db)
 	runDeliveryMoreAcceptance(t, client, db)
 	runDeliveryHardCrashAcceptance(t, client, db, dsn)
+	t.Run("personal_receipts_and_signed_policy", func(t *testing.T) {
+		l := newDeliveryLab(t, client, db)
+		devices := NewDevices(db)
+		l.b.WithDevices(devices)
+		ctx := t.Context()
+		in := l.prepareInput(t, true)
+		l.prepare(t, in)
+		l.dropResponse(t, "/api/v1/desktop/delivery/v1/ack", deliveryControl(in))
+		require.Equal(t, "active", l.state(t, in).Phase)
+		active := l.ack(t, in)
+		require.Equal(t, int32(1), l.keys.creates.Load())
+		require.NotNil(t, active.Session)
+		require.Empty(t, active.Session.DeviceID)
+		wallet := active.Session.Wallets[0]
+		_, err := l.b.bindWallet(ctx, wallet.AccessToken, wallet.GroupID)
+		require.NoError(t, err)
+		var issued int
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM desktop_issued_keys").Scan(&issued))
+		require.Equal(t, 2, issued)
+		_, err = db.ExecContext(ctx, "UPDATE api_keys SET name='renamed synthetic fixture'")
+		require.NoError(t, err)
+		panel, err := devices.list(ctx, 45)
+		require.NoError(t, err)
+		require.Empty(t, panel.Keys)
+		pending := l.prepareInput(t, false)
+		l.prepare(t, pending)
+		managed := true
+		require.NoError(t, devices.update(ctx, 45, supervisorEdit{Managed: &managed, Revision: &panel.Revision, Keys: &[]int64{}}))
+		_, err = l.b.deliveryPrepare(ctx, l.prepareInput(t, false))
+		require.ErrorIs(t, err, errApproval)
+		_, err = l.b.deliveryAck(ctx, deliveryControl(pending))
+		require.ErrorIs(t, err, errChanged)
+		require.False(t, l.state(t, in).RuntimeAvailable)
+		_, err = l.b.bindWallet(ctx, wallet.AccessToken, wallet.GroupID)
+		require.ErrorIs(t, err, errChanged)
+		require.Equal(t, 401, l.model(t, active.Session.AccessToken))
+		require.Zero(t, l.dispatched.Load())
+		managed = false
+		panel.Revision++
+		require.NoError(t, devices.update(ctx, 45, supervisorEdit{Managed: &managed, Revision: &panel.Revision, Keys: &[]int64{}}))
+		_, err = l.b.deliveryAck(ctx, deliveryControl(pending))
+		require.ErrorIs(t, err, errChanged, "an undo cannot revive a pending receipt")
+		require.Equal(t, 401, l.model(t, active.Session.AccessToken))
+		l.cancel(t, pending)
+		l.cancel(t, in)
+		require.Zero(t, l.count(t))
+		fresh := l.prepareInput(t, false)
+		l.prepare(t, fresh)
+		personal := l.ack(t, fresh)
+		require.NotNil(t, personal.Session)
+		require.Equal(t, 200, l.model(t, personal.Session.AccessToken))
+		l.cancel(t, fresh)
+		require.Zero(t, l.count(t))
+	})
+	t.Run("shared_limits_follow_the_reviewed_assignment", func(t *testing.T) {
+		t.Setenv("HARNESS_MANAGED_GROUP_ID", "31")
+		t.Setenv("HARNESS_MANAGED_PIN_PEPPER", strings.Repeat("synthetic-test-", 3))
+		l := newDeliveryLab(t, client, db)
+		owner := harness.New(db, l.redis, l.keys, client)
+		ctx := t.Context()
+		group := int64(31)
+		create := func(name string) int64 {
+			k, err := l.keys.Create(ctx, 45, service.CreateAPIKeyRequest{Name: name, GroupID: &group, Quota: 20})
+			require.NoError(t, err)
+			return k.ID
+		}
+		first, second := create("fixture one"), create("fixture two")
+		edit := harness.EmployeeEdit{Name: "Fixture employee", Status: "active", KeyID: first}
+		id, err := owner.EditEmployee(ctx, 45, "", edit)
+		require.NoError(t, err)
+		amount, zero := 12.5, 0.0
+		limits := harness.LimitsEdit{KeyID: first, Version: 1, Quota: &amount, FiveHours: &zero, Day: &zero, Week: &zero}
+		require.ErrorIs(t, owner.EditLimits(ctx, 46, id, limits), harness.Denied)
+		// A second browser reassigns the employee while the first form is open.
+		edit.KeyID, edit.Version = second, 1
+		_, err = owner.EditEmployee(ctx, 45, id, edit)
+		require.NoError(t, err)
+		require.ErrorIs(t, owner.EditLimits(ctx, 45, id, limits), harness.Conflict)
+		limits.Version++
+		require.ErrorIs(t, owner.EditLimits(ctx, 45, id, limits), harness.Conflict)
+		limits.KeyID = second
+		require.NoError(t, l.keys.UpdateQuotaUsed(ctx, second, 1.25))
+		require.NoError(t, l.keys.UpdateQuotaUsed(ctx, second, 2.25))
+		results := make(chan error, 2)
+		for range 2 {
+			go func() { results <- owner.EditLimits(ctx, 45, id, limits) }()
+		}
+		require.ElementsMatch(t, []error{nil, harness.Conflict}, []error{<-results, <-results})
+		old, err := l.keys.GetByID(ctx, first)
+		require.NoError(t, err)
+		require.Equal(t, 20.0, old.Quota)
+		updated, err := l.keys.GetByID(ctx, second)
+		require.NoError(t, err)
+		require.Equal(t, amount, updated.Quota)
+		require.Equal(t, 3.5, updated.QuotaUsed)
+		limits.Version++
+		limits.Quota = &zero
+		require.ErrorIs(t, owner.EditLimits(ctx, 45, id, limits), harness.Invalid)
+		limits.Unlimited = true
+		require.NoError(t, owner.EditLimits(ctx, 45, id, limits))
+		// Deliberately reject the audit insert. The limit and revision must roll back.
+		_, err = db.ExecContext(ctx, `ALTER TABLE harness_audit ADD CONSTRAINT fixture_reject_limits
+ CHECK (action<>'employee.limits') NOT VALID`)
+		require.NoError(t, err)
+		limits.Version++
+		limits.Unlimited, limits.Quota = false, &amount
+		require.Error(t, owner.EditLimits(ctx, 45, id, limits))
+		updated, err = l.keys.GetByID(ctx, second)
+		require.NoError(t, err)
+		require.Zero(t, updated.Quota)
+		require.Equal(t, 3.5, updated.QuotaUsed)
+		var revision int64
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT version FROM harness_employees WHERE id=$1", id).Scan(&revision))
+		require.Equal(t, limits.Version, revision)
+	})
 }

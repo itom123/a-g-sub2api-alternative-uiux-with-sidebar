@@ -79,8 +79,8 @@ func (r *apiKeyRepository) Create(ctx context.Context, key *service.APIKey) erro
 }
 
 func (r *apiKeyRepository) GetByID(ctx context.Context, id int64) (*service.APIKey, error) {
-	m, err := r.activeQuery().
-		Where(apikey.IDEQ(id)).
+	m, err := clientFromContext(ctx, r.client).APIKey.Query().
+		Where(apikey.DeletedAtIsNil(), apikey.IDEQ(id)).
 		WithUser().
 		WithGroup().
 		Only(ctx)

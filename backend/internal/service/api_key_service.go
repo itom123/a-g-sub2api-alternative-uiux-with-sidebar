@@ -1099,7 +1099,10 @@ func (s *APIKeyService) update(ctx context.Context, id int64, userID int64, req 
 		return nil, fmt.Errorf("update api key: %w", err)
 	}
 
-	s.InvalidateAuthCacheByKey(ctx, apiKey.Key)
+	// The employee version, audit row and shared key limits commit together.
+	// Invalidate only once the updated limits are visible to other sessions.
+	key := apiKey.Key
+	AfterAccountCommit(ctx, func(ctx context.Context) { s.InvalidateAuthCacheByKey(ctx, key) })
 	s.compileAPIKeyIPRules(apiKey)
 
 	// Invalidate Redis rate limit cache so reset takes effect immediately

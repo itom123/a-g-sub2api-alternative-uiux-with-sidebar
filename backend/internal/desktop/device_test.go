@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/Wei-Shaw/sub2api/internal/service"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 )
 
@@ -126,6 +127,10 @@ func TestDesktopDeviceAssignmentIntersectsConsentAndPreservesOwnerKeys(t *testin
 	s, err := b.exchangeDevice(ctx, code, v, callback, p)
 	require.NoError(t, err)
 	require.True(t, s.Managed)
+	id, err := tokenID(s.AccessToken, accessPrefix)
+	require.NoError(t, err)
+	require.ErrorIs(t, b.db.Get(ctx, keyName(id)).Err(), redis.Nil, "legacy logout must not see supervisor-owned keys")
+	require.NoError(t, b.db.Get(ctx, supervisedRuntimeKey(id)).Err())
 	require.Equal(t, int64(51), s.KeyID)
 	require.Len(t, s.Wallets, 1)
 	second := s.Wallets[0]
@@ -170,6 +175,24 @@ func TestDesktopDeviceAssignmentIntersectsConsentAndPreservesOwnerKeys(t *testin
 	_, err = b.resolve(ctx, rotated.AccessToken)
 	require.ErrorIs(t, err, errInvalid)
 	require.Len(t, k.keys, 2)
+}
+
+func TestSupervisionRemovesImageScopeForUnassignedGroups(t *testing.T) {
+	b, k, f, _, _, _ := supervisedFixture(t)
+	b.keys = &stillKeys{k, map[int64]bool{7: true, 9: true}}
+	v := nonce()
+	code, err := b.authorizeWithImages(t.Context(), 45, 7, digest(v), callback, []int64{8, 9}, []int64{7, 9})
+	require.NoError(t, err)
+	s, err := b.exchangeDevice(t.Context(), code, v, callback, signDevicePayload(f.signing, code))
+	require.NoError(t, err)
+	require.Equal(t, []int64{7}, s.ImageGroupIDs)
+	require.Len(t, s.Wallets, 1)
+	require.Equal(t, int64(8), s.Wallets[0].GroupID)
+	require.True(t, b.imageModelsAllowed(t.Context(), s.AccessToken))
+	require.False(t, b.imageModelsAllowed(t.Context(), s.Wallets[0].AccessToken))
+	s, err = b.rotateDevice(t.Context(), s.RefreshToken, false, f.rotation(s.RefreshToken))
+	require.NoError(t, err)
+	require.Equal(t, []int64{7}, s.ImageGroupIDs)
 }
 
 func TestDesktopDeviceAssignmentRequiresMatchingOwnerGroupAndDevice(t *testing.T) {

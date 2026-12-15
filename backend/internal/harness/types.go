@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"time"
 
+	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/redis/go-redis/v9"
 )
@@ -57,6 +58,7 @@ type Catalog interface {
 
 type Broker struct {
 	db      *sql.DB
+	client  *dbent.Client
 	cache   *redis.Client
 	keys    Keys
 	groupID int64
@@ -64,15 +66,15 @@ type Broker struct {
 	now     func() time.Time
 }
 
-func New(db *sql.DB, cache *redis.Client, keys Keys) *Broker {
+func New(db *sql.DB, cache *redis.Client, keys Keys, client *dbent.Client) *Broker {
 	gid, _ := strconv.ParseInt(os.Getenv("HARNESS_MANAGED_GROUP_ID"), 10, 64)
-	return &Broker{db: db, cache: cache, keys: keys, groupID: gid,
+	return &Broker{db: db, client: client, cache: cache, keys: keys, groupID: gid,
 		pepper: os.Getenv("HARNESS_MANAGED_PIN_PEPPER"), now: time.Now}
 }
 
 // Provide keeps infrastructure construction outside the HTTP handler layer.
-func Provide(db *sql.DB, cache *redis.Client, keys *service.APIKeyService) *Broker {
-	return New(db, cache, keys)
+func Provide(db *sql.DB, cache *redis.Client, keys *service.APIKeyService, client *dbent.Client) *Broker {
+	return New(db, cache, keys, client)
 }
 
 func (b *Broker) Enabled() bool {

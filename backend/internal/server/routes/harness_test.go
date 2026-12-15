@@ -27,7 +27,7 @@ func TestHarnessOwnerRoutesAcceptOrdinaryJWTAndRejectStaleOwner(t *testing.T) {
 	cache := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: cache.Addr()})
 	defer func() { _ = client.Close() }()
-	broker := harness.New(db, client, &service.APIKeyService{})
+	broker := harness.New(db, client, &service.APIKeyService{}, nil)
 	next := func(c *gin.Context) { c.Next() }
 	// JWTAuth deliberately mirrors the real user middleware: no auth_method is set.
 	jwt := middleware.JWTAuthMiddleware(func(c *gin.Context) {

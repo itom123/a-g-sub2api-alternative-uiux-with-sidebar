@@ -92,6 +92,14 @@ func localHarnessDatabase(t *testing.T) *sql.DB {
 	// The migration is restart-safe.
 	_, err = db.Exec(string(migration))
 	require.NoError(t, err)
+	devices, err := os.ReadFile(filepath.Join("..", "..", "migrations", "910_fork_desktop_devices.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(devices))
+	require.NoError(t, err)
+	attempts, err := os.ReadFile(filepath.Join("..", "..", "migrations", "911_fork_harness_device_pin_attempts.sql"))
+	require.NoError(t, err)
+	_, err = db.Exec(string(attempts))
+	require.NoError(t, err)
 	return db
 }
 
@@ -185,7 +193,16 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	keys := &fixtureKeys{group: group, key: &service.APIKey{ID: 71, UserID: 1, GroupID: &group.ID, Group: group, Key: "SYNTHETIC_KEY_ONLY", Status: service.StatusActive, Quota: 20, QuotaUsed: 3.5, User: &service.User{Balance: 9137.42, Email: "PRIVATE_OWNER_SUBSCRIPTION_7281"}}}
 	b.keys = keys
 	edit := EmployeeEdit{Name: "Fixture employee", Team: "Fixture team", KeyID: 71, Status: "active"}
-	_, err := b.EditEmployee(t.Context(), 2, "", edit)
+	_, err := db.Exec("INSERT INTO desktop_issued_keys(key_id) VALUES(71)")
+	require.NoError(t, err)
+	snapshot, err := b.OwnerSnapshot(t.Context(), 1)
+	require.NoError(t, err)
+	require.Empty(t, snapshot.Keys, "a renamed personal grant cannot back an employee")
+	_, err = b.EditEmployee(t.Context(), 1, "", edit)
+	require.ErrorIs(t, err, Denied)
+	_, err = db.Exec("DELETE FROM desktop_issued_keys WHERE key_id=71")
+	require.NoError(t, err)
+	_, err = b.EditEmployee(t.Context(), 2, "", edit)
 	require.ErrorIs(t, err, Denied)
 	employee, err := b.EditEmployee(t.Context(), 1, "", edit)
 	require.NoError(t, err)
@@ -234,12 +251,18 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	require.NotContains(t, rec.Body.String(), "PRIVATE_OWNER")
 	require.Empty(t, rec.Header().Get("X-Owner-Balance"))
 	// Owner reporting reconciles device and non-Harness calls, without trusting headers.
-	_, err = db.Exec("INSERT INTO usage_logs(user_id,api_key_id,session_id,actual_cost) VALUES(1,71,$1,1.25),(1,71,NULL,0.75)", "harness-v1/"+employee+"/"+first.DeviceID)
+	_, err = db.Exec("INSERT INTO usage_logs(user_id,api_key_id,session_id,actual_cost) VALUES(1,71,$1,1.25),(1,71,$2,1.50),(1,71,NULL,0.75)",
+		"harness-v1/"+employee+"/"+first.DeviceID, "harness-v1/"+employee+"/"+second.DeviceID)
 	require.NoError(t, err)
-	snapshot, err := b.OwnerSnapshot(t.Context(), 1)
+	snapshot, err = b.OwnerSnapshot(t.Context(), 1)
 	require.NoError(t, err)
 	require.Len(t, snapshot.Employees, 1)
-	require.Equal(t, 2.0, snapshot.Employees[0].Usage30d)
+	require.Equal(t, 3.5, snapshot.Employees[0].Usage30d)
+	require.Len(t, snapshot.Employees[0].Devices, 2)
+	require.ElementsMatch(t, []float64{1.25, 1.50}, []float64{snapshot.Employees[0].Devices[0].Usage30d, snapshot.Employees[0].Devices[1].Usage30d})
+	require.NotNil(t, snapshot.Employees[0].Quota)
+	require.True(t, snapshot.Employees[0].Quota.Shared)
+	require.Equal(t, 3.5, snapshot.Employees[0].Quota.Used)
 	require.Equal(t, 0.75, snapshot.Employees[0].Unattributed30d)
 	other, err := b.OwnerSnapshot(t.Context(), 2)
 	require.NoError(t, err)
@@ -256,7 +279,15 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	require.ErrorIs(t, accessFixture(t, b, k1, r2.AccessToken), SessionExpired)
 	s1, err = signinFixture(t, b, k1, first.DeviceToken, "00123456")
 	require.NoError(t, err)
-	// Ten failures are shared across computers; successful pairing does not reset them.
+	// A sibling's successful sign-in resets the employee streak only.
+	_, err = signinFixture(t, b, k1, first.DeviceToken, "99999999")
+	require.ErrorIs(t, err, PINInvalid)
+	s2, err = signinFixture(t, b, k2, second.DeviceToken, "00123456")
+	require.NoError(t, err)
+	var deviceFailures int
+	require.NoError(t, db.QueryRow("SELECT pin_failed FROM harness_devices WHERE id=$1", first.DeviceID).Scan(&deviceFailures))
+	require.Equal(t, 1, deviceFailures)
+	// Ten failures are shared across computers. Successful pairing does not reset them.
 	for i := 0; i < 10; i++ {
 		key, token := k1, first.DeviceToken
 		if i%2 == 1 {
@@ -295,11 +326,21 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	err = b.SetPIN(t.Context(), signedFixture(t, b, k1, "POST", BasePath+"/device/pin-set", raw), raw, first.DeviceToken, in)
 	require.NoError(t, err)
 	require.ErrorIs(t, accessFixture(t, b, k1, s1.AccessToken), SessionExpired)
+	require.NoError(t, db.QueryRow("SELECT SUM(pin_failed) FROM harness_devices WHERE employee_id=$1", employee).Scan(&deviceFailures))
+	require.Zero(t, deviceFailures)
 	s1, err = signinFixture(t, b, k1, first.DeviceToken, "00876543")
 	require.NoError(t, err)
 	s2, err = signinFixture(t, b, k2, second.DeviceToken, "00876543")
 	require.NoError(t, err)
 	require.NoError(t, accessFixture(t, b, k2, s2.AccessToken))
+	// A successful sign-in clears this installation's own streak.
+	_, err = db.Exec("UPDATE harness_devices SET pin_failed=9 WHERE id=$1", second.DeviceID)
+	require.NoError(t, err)
+	s2, err = signinFixture(t, b, k2, second.DeviceToken, "00876543")
+	require.NoError(t, err)
+	require.NoError(t, accessFixture(t, b, k2, s2.AccessToken))
+	require.NoError(t, db.QueryRow("SELECT pin_failed FROM harness_devices WHERE id=$1", second.DeviceID).Scan(&deviceFailures))
+	require.Zero(t, deviceFailures)
 	// Revoke one computer only. Restoring it without fresh pairing is forbidden.
 	// An already-approved but unconsumed request is not a fresh approval after
 	// revocation and must not be able to reactivate this same installation.

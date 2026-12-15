@@ -29,8 +29,14 @@ async function change<T>(owner: number, path: string, body: unknown) {
 export function saveHarnessEmployee(owner: number, id: string | undefined, edit: HarnessEmployeeEdit) {
   return change<{ id: string }>(owner, 'employees' + (id ? '/' + encodeURIComponent(id) : ''), edit)
 }
-export function saveHarnessLimits(owner: number, id: string, edit: HarnessLimits) {
-  return change(owner, 'limits/' + encodeURIComponent(id), edit)
+export function saveHarnessLimits(
+  owner: number,
+  employee: Pick<HarnessEmployee, 'id' | 'version' | 'key_id'>,
+  edit: HarnessLimits & { unlimited: boolean }
+) {
+  return change(owner, 'limits/' + encodeURIComponent(employee.id), {
+    ...edit, version: employee.version, key_id: employee.key_id
+  })
 }
 export function changeHarnessEmployeeStatus(owner: number, e: HarnessEmployee, status: HarnessEmployee['status']) {
   return change(owner, 'employee-status/' + encodeURIComponent(e.id), { status, version: e.version })

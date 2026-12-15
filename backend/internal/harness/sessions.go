@@ -88,6 +88,12 @@ func (b *Broker) issueSession(ctx context.Context, tx *sql.Tx, e *employeeRecord
 	return s, err
 }
 
+const pinAttemptLimit = 10
+
+func pinAttemptsExhausted(employee, device int) bool {
+	return employee >= pinAttemptLimit || device >= pinAttemptLimit
+}
+
 func (b *Broker) SignIn(ctx context.Context, r *http.Request, body []byte, token, pin string) (*Session, error) {
 	d, e, err := b.enrolled(ctx, r, body, token)
 	if err != nil {
@@ -108,27 +114,39 @@ func (b *Broker) SignIn(ctx context.Context, r *http.Request, body []byte, token
 	if err = transactionDevice(ctx, tx, d, current); err != nil {
 		return nil, err
 	}
-	if current.Locked || current.Failed >= 10 {
+	if current.Locked || current.Failed >= pinAttemptLimit {
 		return nil, PINLocked
 	}
 	if current.PINHash == "" {
 		return nil, PINRequired
 	}
 	if !b.verifyPIN(current.PINHash, pin) {
-		_, err = tx.ExecContext(ctx, `UPDATE harness_employees SET pin_failed=pin_failed+1,pin_locked=(pin_failed+1>=10) WHERE id=$1`, e.ID)
+		// The employee and installation are already locked in that order.
+		// A success on a sibling device cannot clear this device's failures.
+		var failures int
+		err = tx.QueryRowContext(ctx, `UPDATE harness_devices SET pin_failed=pin_failed+1
+ WHERE id=$1 AND employee_id=$2 RETURNING pin_failed`, d.ID, e.ID).Scan(&failures)
+		if err != nil {
+			return nil, err
+		}
+		locked := pinAttemptsExhausted(current.Failed+1, failures)
+		_, err = tx.ExecContext(ctx, `UPDATE harness_employees SET pin_failed=pin_failed+1,pin_locked=$2 WHERE id=$1`, e.ID, locked)
 		if err != nil {
 			return nil, err
 		}
 		if err = tx.Commit(); err != nil {
 			return nil, err
 		}
-		if current.Failed+1 >= 10 {
+		if locked {
 			return nil, PINLocked
 		}
 		return nil, PINInvalid
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE harness_employees SET pin_failed=0 WHERE id=$1`, e.ID)
 	if err != nil {
+		return nil, err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE harness_devices SET pin_failed=0 WHERE id=$1 AND employee_id=$2 AND pin_failed<>0`, d.ID, e.ID); err != nil {
 		return nil, err
 	}
 	s, err := b.issueSession(ctx, tx, current, d)
@@ -194,6 +212,9 @@ func (b *Broker) SetPIN(ctx context.Context, r *http.Request, body []byte, token
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE harness_employees SET pin_hash=$1,pin_version=pin_version+1,pin_failed=0,pin_locked=FALSE,version=version+1,updated_at=NOW() WHERE id=$2`, hash, e.ID)
 	if err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE harness_devices SET pin_failed=0 WHERE employee_id=$1 AND pin_failed<>0`, e.ID); err != nil {
 		return err
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE harness_sessions SET revoked=TRUE WHERE employee_id=$1`, e.ID)

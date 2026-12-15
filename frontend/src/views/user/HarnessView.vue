@@ -21,7 +21,7 @@
         <section v-for="e in employees" :key="e.id" class="harness-employee">
           <header class="employee-header">
             <div><h2>{{ e.name }} <span v-if="e.team" class="muted text-sm">/ {{ e.team }}</span></h2><p class="muted text-xs">{{ e.key_name }} · {{ e.group_name }} · {{ t('harness.employeeStates.' + e.status) }}</p></div>
-            <div class="flex flex-wrap gap-2"><button class="btn btn-secondary btn-sm" :disabled="busy" @click="editEmployee(e)">{{ t('harness.edit') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="changeEmployee(e, e.status === 'paused' ? 'active' : 'paused')">{{ e.status === 'paused' ? t('harness.resume') : t('harness.pause') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="editLimits(e)">{{ t('harness.limits') }}</button><button class="btn btn-primary btn-sm" :disabled="busy || e.status !== 'active'" @click="invite(e)">{{ t('harness.pairDevice') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="removingEmployee = e">{{ t('harness.removeEmployee') }}</button></div>
+            <div class="flex flex-wrap gap-2"><button class="btn btn-secondary btn-sm" :disabled="busy" @click="editEmployee(e)">{{ t('harness.edit') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="changeEmployee(e, e.status === 'paused' ? 'active' : 'paused')">{{ e.status === 'paused' ? t('harness.resume') : t('harness.pause') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy || !e.quota" @click="editLimits(e)">{{ t('harness.limits') }}</button><button class="btn btn-primary btn-sm" :disabled="busy || e.status !== 'active'" @click="invite(e)">{{ t('harness.pairDevice') }}</button><button class="btn btn-secondary btn-sm" :disabled="busy" @click="removingEmployee = e">{{ t('harness.removeEmployee') }}</button></div>
           </header>
           <div class="employee-allowance" v-if="e.quota">
             <div><span>{{ t('harness.allowance') }}</span><strong>{{ e.quota.unlimited ? t('harness.unlimited') : e.quota.limit == null ? t('harness.windowLimited') : money(e.quota.limit) }}</strong></div>
@@ -57,10 +57,11 @@
     <BaseDialog :show="!!limitsEmployee" :title="t('harness.limits')" width="normal" @close="!busy && (limitsEmployee = undefined)">
       <form id="harness-limits-form" class="space-y-4" @submit.prevent="saveLimits">
         <p class="text-sm">{{ t('harness.sharedLimits') }}</p><label class="flex gap-2"><input v-model="unlimited" type="checkbox" />{{ t('harness.unlimited') }}</label>
-        <label v-for="field in limitFields" :key="field.key" class="block"><span class="input-label">{{ t(field.label) }} (USD)</span><input v-model.number="limitsDraft[field.key]" type="number" min="0" step="0.01" :disabled="unlimited" class="input w-full" /></label>
+        <label v-for="field in limitFields" :key="field.key" class="block"><span class="input-label">{{ t(field.label) }} (USD)</span><input v-model.number="limitsDraft[field.key]" type="number" min="0" step="0.01" :disabled="unlimited" required class="input w-full" /></label>
         <p class="text-xs muted">{{ t('harness.zeroUnlimited') }}</p>
+        <p v-if="error" role="alert" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
       </form>
-      <template #footer><button class="btn btn-primary" form="harness-limits-form" type="submit" :disabled="busy">{{ t('common.save') }}</button></template>
+      <template #footer><button class="btn btn-primary" form="harness-limits-form" type="submit" :disabled="busy || !validLimits">{{ t('common.save') }}</button></template>
     </BaseDialog>
     <BaseDialog :show="!!deviceDraft" :title="t('harness.rename')" width="normal" @close="!busy && (deviceDraft = undefined)"><form id="harness-device-form" @submit.prevent="saveDevice"><label class="input-label">{{ t('harness.deviceAlias') }}</label><input v-model="deviceAlias" maxlength="80" class="input w-full" /></form><template #footer><button class="btn btn-primary" form="harness-device-form" type="submit" :disabled="busy">{{ t('common.save') }}</button></template></BaseDialog>
     <BaseDialog :show="!!invitation" :title="t('harness.invitation')" width="normal" @close="invitation = undefined"><div v-if="invitation" class="space-y-4"><p class="text-sm">{{ t('harness.inviteHint') }}</p><input :value="invitation.invitation" readonly class="input w-full font-mono" :aria-label="t('harness.invitation')" /><p class="text-xs">{{ t('harness.expires') }} {{ date(invitation.expires_at) }}</p><button class="btn btn-secondary" @click="copyInvitation">{{ copied ? t('harness.copied') : t('harness.copy') }}</button></div></BaseDialog>
@@ -92,6 +93,10 @@ const employeePaused = computed({ get: () => employeeDraft.value.status === 'pau
 const removingEmployee = ref<HarnessEmployee>()
 const limitsEmployee = ref<HarnessEmployee>(), limitsDraft = ref<HarnessLimits>({ quota: 0, rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 }), unlimited = ref(false)
 const limitFields: { key: keyof HarnessLimits; label: string }[] = [{ key: 'quota', label: 'harness.totalLimit' }, { key: 'rate_limit_5h', label: 'harness.windows.5h' }, { key: 'rate_limit_1d', label: 'harness.windows.1d' }, { key: 'rate_limit_7d', label: 'harness.windows.7d' }]
+const validLimits = computed(() => {
+  const values = Object.values(limitsDraft.value)
+  return unlimited.value || (values.every(v => Number.isFinite(v) && v >= 0) && values.some(v => v > 0))
+})
 const deviceDraft = ref<HarnessDevice>(), deviceAlias = ref(''), revoking = ref<HarnessDevice>(), invitation = ref<HarnessInvitation>(), copied = ref(false)
 const money = (v: number) => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'USD', maximumFractionDigits: 4 }).format(v)
 const date = (v: string) => new Date(v).toLocaleString(locale.value)
@@ -130,11 +135,20 @@ async function saveEmployee() { const { id, ...edit } = employeeDraft.value; if 
 async function changeEmployee(e: HarnessEmployee, status: HarnessEmployee['status']) { return action(owner => changeHarnessEmployeeStatus(owner, e, status)) }
 async function confirmRemoveEmployee() { const e = removingEmployee.value; if (e && await changeEmployee(e, 'deleted')) removingEmployee.value = undefined }
 function editLimits(e: HarnessEmployee) {
+  if (!e.quota) return
+  error.value = ''
   const window = (name: string) => e.quota?.windows.find(w => w.name === name)?.limit ?? 0
   limitsDraft.value = { quota: e.quota?.limit ?? 0, rate_limit_5h: window('5h'), rate_limit_1d: window('1d'), rate_limit_7d: window('7d') }
   unlimited.value = e.quota?.unlimited === true; limitsEmployee.value = e
 }
-async function saveLimits() { const e = limitsEmployee.value; if (!e) return; const values = unlimited.value ? { quota: 0, rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0 } : { ...limitsDraft.value }; if (await action(owner => saveHarnessLimits(owner, e.id, values))) limitsEmployee.value = undefined }
+async function saveLimits() {
+  const e = limitsEmployee.value
+  if (!e?.quota || !validLimits.value) return
+  const values = unlimited.value
+    ? { quota: 0, rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 0, unlimited: true }
+    : { ...limitsDraft.value, unlimited: false }
+  if (await action(owner => saveHarnessLimits(owner, e, values))) limitsEmployee.value = undefined
+}
 function editDevice(d: HarnessDevice) { deviceDraft.value = d; deviceAlias.value = d.alias }
 async function saveDevice() { const d = deviceDraft.value; if (d && await action(owner => saveHarnessDevice(owner, d, deviceAlias.value, d.status))) deviceDraft.value = undefined }
 async function changeDevice(d: HarnessDevice, status: HarnessDevice['status']) { await action(owner => saveHarnessDevice(owner, d, d.alias, status)) }

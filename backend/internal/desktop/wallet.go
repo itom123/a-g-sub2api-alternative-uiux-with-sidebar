@@ -119,14 +119,13 @@ func (b *Broker) bindWallet(ctx context.Context, token string, groupID int64) (i
 	if err != nil {
 		return 0, err
 	}
-	initial, err := read(ctx, b.db, id)
+	initial, key, err := readGrant(ctx, b.db, id)
 	if err != nil {
 		return 0, err
 	}
 	if initial.DeliveryID != "" {
 		return b.bindDeliveryWallet(ctx, token, groupID, initial)
 	}
-	key := keyName(id)
 	var created *service.APIKey
 	var owner, linked int64
 	err = b.db.Watch(ctx, func(tx *redis.Tx) error {

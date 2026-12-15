@@ -128,6 +128,26 @@ func TestHarnessPINPreservesZeroesAndRejectsNonASCIIDigits(t *testing.T) {
 	require.False(t, b.verifyPIN(hash, "00123456"))
 }
 
+func TestHarnessPINAttemptLimitOnEitherCounter(t *testing.T) {
+	require.False(t, pinAttemptsExhausted(9, 9))
+	require.True(t, pinAttemptsExhausted(10, 5))
+	require.True(t, pinAttemptsExhausted(1, 10))
+}
+
+func TestHarnessLimitEditsRequireAllFieldsAndExplicitUnlimited(t *testing.T) {
+	b, _ := proofFixture(t)
+	zero := 0.0
+	in := LimitsEdit{KeyID: 71, Version: 1, Quota: &zero, FiveHours: &zero, Day: &zero}
+	require.ErrorIs(t, b.EditLimits(t.Context(), 1, "fixture", in), Invalid)
+	in.Week = &zero
+	require.ErrorIs(t, b.EditLimits(t.Context(), 1, "fixture", in), Invalid)
+	in.Unlimited = true
+	in.Version = 0
+	require.ErrorIs(t, b.EditLimits(t.Context(), 1, "fixture", in), Invalid)
+	in.Version, in.KeyID = 1, 0
+	require.ErrorIs(t, b.EditLimits(t.Context(), 1, "fixture", in), Invalid)
+}
+
 func TestHarnessQuotaIsOnlyOwnSharedKeyAllowance(t *testing.T) {
 	at := time.Now()
 	key := &service.APIKey{Quota: 20, QuotaUsed: 3.5}

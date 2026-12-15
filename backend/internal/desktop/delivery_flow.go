@@ -87,7 +87,7 @@ func (b *Broker) deliveryPrepare(ctx context.Context, in deliveryInput) (*delive
 		}
 		grantID := nonce()
 		for tries := 0; tries < 8; tries++ {
-			old, err := b.db.Exists(ctx, keyName(grantID), deliveryRuntimeKey(grantID)).Result()
+			old, err := b.db.Exists(ctx, keyName(grantID), deliveryRuntimeKey(grantID), supervisedRuntimeKey(grantID)).Result()
 			if err != nil {
 				return err
 			}
