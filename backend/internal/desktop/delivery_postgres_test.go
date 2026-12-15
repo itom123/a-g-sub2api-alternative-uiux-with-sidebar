@@ -424,6 +424,14 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		require.Equal(t, int32(1), cache.publishes.Load())
 		_, err = db.Exec("UPDATE api_keys SET name='renamed' WHERE id=$1", auto.ID)
 		require.NoError(t, err)
+		for _, value := range []string{"", "invalid", time.Now().Add(-2 * time.Hour).UTC().Format(time.RFC3339),
+			time.Now().Add(time.Hour).UTC().Format(time.RFC3339)} {
+			t.Setenv("DESKTOP_ISSUANCE_CUTOVER_AT", value)
+			view, err := NewDevices(db).list(ctx, 45)
+			require.NoError(t, err)
+			require.Empty(t, view.Keys)
+		}
+		t.Setenv("DESKTOP_ISSUANCE_CUTOVER_AT", time.Now().Add(-30*time.Minute).UTC().Format(time.RFC3339))
 		d := NewDevices(db)
 		view, err := d.list(ctx, 45)
 		require.NoError(t, err)
@@ -440,12 +448,15 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		require.ErrorIs(t, d.update(ctx, 45, edit), errAccess)
 		_, err = db.Exec("UPDATE api_keys SET created_at=NOW() WHERE id=$1", manual.ID)
 		require.NoError(t, err)
+		t.Setenv("DESKTOP_ISSUANCE_CUTOVER_AT", "")
+		require.ErrorIs(t, NewDevices(db).update(ctx, 45, edit), errAccess)
 		require.NoError(t, d.update(ctx, 45, edit))
 		limit := 8.0
 		_, err = l.keys.UpdateOwnerKey(ctx, manual.ID, 45, service.UpdateAPIKeyRequest{Quota: &limit}, nil, false)
 		require.ErrorIs(t, err, service.ErrAPIKeyLimitsChanged)
 	})
 	t.Run("shared_limits_follow_the_reviewed_assignment", func(t *testing.T) {
+		t.Setenv("DESKTOP_ISSUANCE_CUTOVER_AT", time.Now().Add(-30*time.Minute).UTC().Format(time.RFC3339))
 		t.Setenv("HARNESS_MANAGED_GROUP_ID", "31")
 		t.Setenv("HARNESS_MANAGED_PIN_PEPPER", strings.Repeat("synthetic-test-", 3))
 		l := newDeliveryLab(t, client, db)

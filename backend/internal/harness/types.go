@@ -12,6 +12,7 @@ import (
 	"time"
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/desktopkeys"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/redis/go-redis/v9"
 )
@@ -62,13 +63,14 @@ type Broker struct {
 	cache   *redis.Client
 	keys    Keys
 	groupID int64
+	cutover *time.Time
 	pepper  string
 	now     func() time.Time
 }
 
 func New(db *sql.DB, cache *redis.Client, keys Keys, client *dbent.Client) *Broker {
 	gid, _ := strconv.ParseInt(os.Getenv("HARNESS_MANAGED_GROUP_ID"), 10, 64)
-	return &Broker{db: db, client: client, cache: cache, keys: keys, groupID: gid,
+	return &Broker{db: db, client: client, cache: cache, keys: keys, groupID: gid, cutover: desktopkeys.Cutover(),
 		pepper: os.Getenv("HARNESS_MANAGED_PIN_PEPPER"), now: time.Now}
 }
 

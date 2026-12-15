@@ -18,13 +18,16 @@ import (
 
 // Devices is deliberately separate from the short-lived Redis grant. Evicting
 // a cache entry must never reset a supervisor restriction to the open default.
-type Devices struct{ db *sql.DB }
+type Devices struct {
+	db      *sql.DB
+	cutover *time.Time
+}
 
 func NewDevices(db *sql.DB) *Devices {
 	if db == nil {
 		return nil
 	}
-	return &Devices{db: db}
+	return &Devices{db: db, cutover: desktopkeys.Cutover()}
 }
 func (b *Broker) WithDevices(d *Devices) *Broker {
 	if d != nil {
@@ -128,7 +131,7 @@ type supervisorEdit struct {
 // to another installation. No key value enters the panel response.
 const availableKeys = `SELECT k.id,k.group_id,g.name,k.name FROM api_keys k
  JOIN groups g ON g.id=k.group_id AND g.deleted_at IS NULL AND g.status='active'
- WHERE k.user_id=$1 AND k.deleted_at IS NULL AND k.status='active'
+ WHERE k.user_id=$2 AND k.deleted_at IS NULL AND k.status='active'
  AND (k.expires_at IS NULL OR k.expires_at>NOW())
  AND` + desktopkeys.Assignable
 
@@ -174,7 +177,7 @@ func (d *Devices) list(ctx context.Context, uid int64) (supervisorView, error) {
 	if err = rows.Close(); err != nil {
 		return v, err
 	}
-	keys, err := tx.QueryContext(ctx, availableKeys+" ORDER BY g.name,k.id", uid)
+	keys, err := tx.QueryContext(ctx, availableKeys+" ORDER BY g.name,k.id", d.cutover, uid)
 	if err != nil {
 		return v, err
 	}
@@ -231,7 +234,7 @@ func (d *Devices) update(ctx context.Context, uid int64, req supervisorEdit) err
 			return errRequest
 		}
 		var k keyRow
-		err = tx.QueryRowContext(ctx, availableKeys+" AND k.id=$2 FOR SHARE OF k", uid, id).Scan(&k.ID, &k.GroupID, &k.Group, &k.Name)
+		err = tx.QueryRowContext(ctx, availableKeys+" AND k.id=$3 FOR SHARE OF k", d.cutover, uid, id).Scan(&k.ID, &k.GroupID, &k.Group, &k.Name)
 		if errors.Is(err, sql.ErrNoRows) {
 			return errAccess
 		}

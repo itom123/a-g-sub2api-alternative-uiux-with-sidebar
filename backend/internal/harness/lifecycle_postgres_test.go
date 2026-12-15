@@ -85,7 +85,7 @@ func localHarnessDatabase(t *testing.T) *sql.DB {
  CREATE TABLE usage_logs(id BIGSERIAL PRIMARY KEY,user_id BIGINT,api_key_id BIGINT,session_id TEXT,actual_cost NUMERIC,created_at TIMESTAMPTZ DEFAULT NOW());
  INSERT INTO users VALUES(1),(2);
  INSERT INTO groups VALUES(31,'fixture composite','active','composite',NULL);
- INSERT INTO api_keys(id,user_id,group_id,name,status) VALUES(71,1,31,'fixture key','active');`)
+ INSERT INTO api_keys(id,user_id,group_id,name,status,created_at) VALUES(71,1,31,'fixture key','active',NOW()-INTERVAL '31 days');`)
 	require.NoError(t, err)
 	_, err = db.Exec("INSERT INTO schema_migrations VALUES ($1,$2,NOW()-INTERVAL '1 hour')", desktopkeys.Migration, desktopkeys.Checksum)
 	require.NoError(t, err)
@@ -206,7 +206,7 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	require.ErrorIs(t, err, Denied)
 	_, err = db.Exec("DELETE FROM desktop_issued_keys WHERE key_id=71")
 	require.NoError(t, err)
-	for _, stamp := range []string{"-1 day", "-1 hour", "-58 minutes"} {
+	for _, stamp := range []string{"-1 day", "-1 hour", "-58 minutes", "-20 minutes", "-1 minute"} {
 		_, err = db.Exec("UPDATE api_keys SET created_at=NOW()+$1::interval WHERE id=71", stamp)
 		require.NoError(t, err)
 		snapshot, err = b.OwnerSnapshot(t.Context(), 1)
@@ -215,6 +215,38 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 		_, err = b.EditEmployee(t.Context(), 1, "", edit)
 		require.ErrorIs(t, err, Denied)
 	}
+	t.Run("strict_age_and_verified_cutover_boundaries", func(t *testing.T) {
+		tx, err := db.Begin()
+		require.NoError(t, err)
+		defer func() { _ = tx.Rollback() }()
+		var cutoff time.Time
+		require.NoError(t, tx.QueryRow("SELECT NOW()-INTERVAL '30 minutes'").Scan(&cutoff))
+		for _, tc := range []struct {
+			stamp string
+			at    *time.Time
+			allow bool
+		}{
+			{"720 hours 5 minutes", nil, false},
+			{"720 hours 5 minutes 1 second", nil, true},
+			{"25 minutes", &cutoff, false},
+			{"24 minutes 59 seconds", &cutoff, true},
+			{"24 minutes 59 seconds", nil, false},
+		} {
+			_, err = tx.Exec("UPDATE api_keys SET created_at=NOW()-$1::interval WHERE id=71", tc.stamp)
+			require.NoError(t, err)
+			var allow bool
+			require.NoError(t, tx.QueryRow("SELECT EXISTS (SELECT 1 FROM api_keys k WHERE k.id=71 AND"+desktopkeys.Assignable+")", tc.at).Scan(&allow))
+			require.Equal(t, tc.allow, allow, tc.stamp)
+		}
+	})
+	verified := time.Now().UTC().Add(-30 * time.Minute)
+	b.cutover = &verified
+	snapshot, err = b.OwnerSnapshot(t.Context(), 1)
+	require.NoError(t, err)
+	require.Len(t, snapshot.Keys, 1)
+	b.cutover = nil // A stale editor cannot use the withdrawn cutoff.
+	_, err = b.EditEmployee(t.Context(), 1, "", edit)
+	require.ErrorIs(t, err, Denied)
 	_, err = db.Exec("UPDATE api_keys SET created_at=NOW()-INTERVAL '31 days',name='AG Desktop · 00000001' WHERE id=71")
 	require.NoError(t, err)
 	snapshot, err = b.OwnerSnapshot(t.Context(), 1)

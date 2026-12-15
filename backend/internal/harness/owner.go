@@ -142,8 +142,8 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 	}
 	rows, err = b.db.QueryContext(ctx, `SELECT k.id,k.name,k.group_id,g.name,k.quota,k.quota_used
  FROM api_keys k JOIN groups g ON g.id=k.group_id AND g.status='active' AND g.deleted_at IS NULL
- WHERE k.user_id=$1 AND k.group_id=$2 AND k.deleted_at IS NULL
- AND`+employeeKeyEligibility+` ORDER BY k.id`, owner, b.groupID)
+ WHERE k.user_id=$2 AND k.group_id=$3 AND k.deleted_at IS NULL
+ AND`+employeeKeyEligibility+` ORDER BY k.id`, b.cutover, owner, b.groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -204,11 +204,11 @@ type EmployeeEdit struct {
 	Reauthorize bool   `json:"reauthorize"`
 }
 
-func lockAssignableKey(ctx context.Context, tx *sql.Tx, id, owner, group int64) error {
+func (b *Broker) lockAssignableKey(ctx context.Context, tx *sql.Tx, id, owner, group int64) error {
 	var ok bool
 	err := tx.QueryRowContext(ctx, `SELECT TRUE FROM api_keys k
- WHERE k.id=$1 AND k.user_id=$2 AND k.group_id=$3 AND k.deleted_at IS NULL
- AND`+employeeKeyEligibility+` FOR SHARE OF k`, id, owner, group).Scan(&ok)
+ WHERE k.id=$2 AND k.user_id=$3 AND k.group_id=$4 AND k.deleted_at IS NULL
+ AND`+employeeKeyEligibility+` FOR SHARE OF k`, b.cutover, id, owner, group).Scan(&ok)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Denied
 	}
@@ -246,7 +246,7 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 			return "", Conflict
 		}
 	}
-	if err = lockAssignableKey(ctx, tx, k.ID, owner, b.groupID); err != nil {
+	if err = b.lockAssignableKey(ctx, tx, k.ID, owner, b.groupID); err != nil {
 		return "", err
 	}
 	if id == "" {
@@ -301,7 +301,7 @@ func (b *Broker) ChangeEmployeeStatus(ctx context.Context, owner int64, id strin
 		return Conflict
 	}
 	if in.Status == "active" {
-		if err = lockAssignableKey(ctx, tx, e.KeyID, owner, b.groupID); err != nil {
+		if err = b.lockAssignableKey(ctx, tx, e.KeyID, owner, b.groupID); err != nil {
 			return err
 		}
 		// Resume never reinstates an unusable or replaced key.

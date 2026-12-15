@@ -45,7 +45,7 @@ export default {
   "chooseKey": "Select a key",
   "confirmUnlimited": "I confirm that all spending limits on this key will be removed.",
   "reviewChanges": "Your changes were not saved. Review your draft, then close and reopen the form for the latest values.",
-  "assignmentHold": "Desktop-issued keys cannot be assigned. Some keys created near the service upgrade may also be temporarily unavailable while earlier device access expires. Ordinary key use is unchanged.",
+  "assignmentHold": "Keys registered to a desktop grant cannot be assigned. Other eligible keys must be older than 30 days and 5 minutes, unless created more than 5 minutes after a verified service cutover. Ordinary key use is unchanged.",
   "reviewRequest": "The request changed or could not be verified. Review the current device and matching code before deciding again.",
   "noKeys": "No eligible key is available in the managed group.",
   "manageKeys": "Manage keys",
