@@ -295,7 +295,8 @@ func TestDeliveryV1IsolatedPostgres(t *testing.T) {
 		require.NoError(t, err)
 	}
 	for _, file := range []string{"908_fork_managed_harness.sql", "909_fork_desktop_delivery_receipts.sql",
-		"910_fork_desktop_devices.sql", "911_fork_harness_device_pin_attempts.sql"} {
+		"910_fork_desktop_devices.sql", "911_fork_harness_device_pin_attempts.sql",
+		"912_fork_harness_device_keys.sql"} {
 		schema, err := os.ReadFile(filepath.Join("..", "..", "migrations", file))
 		require.NoError(t, err)
 		_, err = db.Exec(string(schema))
