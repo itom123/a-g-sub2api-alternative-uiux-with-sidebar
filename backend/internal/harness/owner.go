@@ -115,7 +115,9 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 	rows, err = b.db.QueryContext(ctx, `SELECT e.id::text,COALESCE(d.id,''),COUNT(u.id),COALESCE(SUM(u.actual_cost),0)
  FROM harness_employees e JOIN usage_logs u ON u.user_id=e.owner_id AND u.api_key_id=e.api_key_id
  LEFT JOIN harness_devices d ON d.employee_id=e.id AND d.owner_id=e.owner_id
- AND u.session_id='harness-v1/'||e.id::text||'/'||d.id
+ AND (u.session_id='harness-v1/'||e.id::text||'/'||d.id OR EXISTS (
+ SELECT 1 FROM harness_device_keys dk WHERE dk.device_id=d.id AND dk.employee_id=e.id AND dk.billing_key_id=e.api_key_id
+ AND u.session_id='harness-v1/'||e.id::text||'/'||d.id||'/'||dk.id::text))
  WHERE e.owner_id=$1 AND e.status<>'deleted' AND u.created_at >= $2 AND u.created_at < $3
  GROUP BY e.id,d.id`, owner, out.UsageFrom, out.ObservedAt)
 	if err != nil {
@@ -213,13 +215,17 @@ func (b *Broker) OwnerSnapshot(ctx context.Context, owner int64) (*Snapshot, err
 }
 
 type EmployeeEdit struct {
-	Name        string `json:"name"`
-	Team        string `json:"team"`
-	KeyID       int64  `json:"key_id"`
-	Status      string `json:"status"`
-	Images      bool   `json:"images"`
-	Version     int64  `json:"version"`
-	Reauthorize bool   `json:"reauthorize"`
+	Name        string                       `json:"name"`
+	Team        string                       `json:"team"`
+	KeyID       int64                        `json:"key_id"`
+	Status      string                       `json:"status"`
+	Images      bool                         `json:"images"`
+	Version     int64                        `json:"version"`
+	Reauthorize bool                         `json:"reauthorize"`
+	KeyMode     string                       `json:"key_mode,omitempty"`
+	GroupID     int64                        `json:"group_id,omitempty"`
+	Limits      *service.APIKeyLimitSnapshot `json:"limits,omitempty"`
+	ExpiresAt   *time.Time                   `json:"expires_at,omitempty"`
 }
 
 func (b *Broker) lockAssignableKey(ctx context.Context, tx *sql.Tx, id, owner, group int64) error {
@@ -237,7 +243,7 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 	if !b.Enabled() {
 		return "", Unavailable
 	}
-	if !label(in.Name, 80, false) || !label(in.Team, 80, true) || in.KeyID <= 0 ||
+	if !label(in.Name, 80, false) || !label(in.Team, 80, true) ||
 		(in.Status != "active" && in.Status != "paused" && in.Status != "deleted") {
 		return "", Invalid
 	}
@@ -245,8 +251,14 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 	if g == nil || in.Images && !g.AllowImageGeneration {
 		return "", Denied
 	}
+	if id == "" && in.KeyMode == "dedicated" {
+		return b.createLedgerEmployee(ctx, owner, in)
+	}
+	if in.KeyID <= 0 || in.KeyMode != "" || in.GroupID != 0 || in.Limits != nil || in.ExpiresAt != nil {
+		return "", Invalid
+	}
 	k, err := b.keys.GetByID(ctx, in.KeyID)
-	if err != nil || k == nil || k.UserID != owner || k.GroupID == nil || *k.GroupID != b.groupID || k.IsExpired() || (!k.IsActive() && k.Status != service.StatusAPIKeyQuotaExhausted) {
+	if err != nil || k == nil || k.UserID != owner || k.GroupID == nil || *k.GroupID != b.groupID || k.IsExpired() {
 		return "", Denied
 	}
 	tx, err := b.db.BeginTx(ctx, nil)
@@ -266,7 +278,15 @@ func (b *Broker) EditEmployee(ctx context.Context, owner int64, id string, in Em
 	} else if err = b.lockOwner(ctx, tx, owner); err != nil {
 		return "", err
 	}
-	if err = b.lockAssignableKey(ctx, tx, k.ID, owner, b.groupID); err != nil {
+	if (e != nil && e.KeyLocked && k.ID != e.KeyID) || !usableBillingKey(k, id, e != nil && e.DeviceKeysOnly) {
+		return "", Denied
+	}
+	if e != nil && e.DeviceKeysOnly {
+		err = lockBillingKey(ctx, tx, e)
+	} else {
+		err = b.lockAssignableKey(ctx, tx, k.ID, owner, b.groupID)
+	}
+	if err != nil {
 		return "", err
 	}
 	if id == "" {
@@ -321,14 +341,19 @@ func (b *Broker) ChangeEmployeeStatus(ctx context.Context, owner int64, id strin
 		return Conflict
 	}
 	if in.Status == "active" {
-		if err = b.lockAssignableKey(ctx, tx, e.KeyID, owner, b.groupID); err != nil {
+		if e.DeviceKeysOnly {
+			err = lockBillingKey(ctx, tx, e)
+		} else {
+			err = b.lockAssignableKey(ctx, tx, e.KeyID, owner, b.groupID)
+		}
+		if err != nil {
 			return err
 		}
 		// Resume never reinstates an unusable or replaced key.
 		// employeeKey can persist an invalid epoch; avoid a nested write while this
 		// employee is locked. Read and validate the actual binding here instead.
 		k, er := b.keys.GetByID(ctx, e.KeyID)
-		if er != nil || k == nil || k.UserID != owner || k.GroupID == nil || *k.GroupID != b.groupID || e.GroupID != b.groupID || k.IsExpired() || (!k.IsActive() && k.Status != service.StatusAPIKeyQuotaExhausted) || digest(k.Key) != e.Fingerprint {
+		if er != nil || k == nil || k.UserID != owner || k.GroupID == nil || *k.GroupID != b.groupID || e.GroupID != b.groupID || k.IsExpired() || !usableBillingKey(k, e.ID, e.DeviceKeysOnly) || digest(k.Key) != e.Fingerprint {
 			return Reauthorize
 		}
 		if !b.OwnerEligible(ctx, owner) {
@@ -396,7 +421,7 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 	// Serialize concurrent owner edits and key reassignment. Never reset the
 	// running usage counters, which are shared by all approved installations.
 	expected := in.ExpectedLimits
-	rows, err := client.QueryContext(ctx, `SELECT e.version,e.api_key_id,e.key_fingerprint,
+	rows, err := client.QueryContext(ctx, `SELECT e.version,e.api_key_id,e.key_fingerprint,e.device_keys_only,
  k.quota=$4::numeric AND k.rate_limit_5h=$5::numeric AND k.rate_limit_1d=$6::numeric AND k.rate_limit_7d=$7::numeric
  FROM harness_employees e JOIN api_keys k ON k.id=e.api_key_id
  JOIN users u ON u.id=e.owner_id AND u.status='active' AND u.deleted_at IS NULL
@@ -413,7 +438,7 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 	}
 	var version, keyID int64
 	var fingerprint string
-	var unchanged bool
+	var unchanged, dedicated bool
 	if !rows.Next() {
 		_ = rows.Close()
 		if err = rows.Err(); err != nil {
@@ -421,7 +446,7 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 		}
 		return Denied
 	}
-	if err = rows.Scan(&version, &keyID, &fingerprint, &unchanged); err != nil {
+	if err = rows.Scan(&version, &keyID, &fingerprint, &dedicated, &unchanged); err != nil {
 		_ = rows.Close()
 		return err
 	}
@@ -431,9 +456,22 @@ func (b *Broker) EditLimits(ctx context.Context, owner int64, id string, in Limi
 	if !unchanged || version != in.Version || keyID != in.KeyID {
 		return Conflict
 	}
-	key, err := b.keys.Update(ctx, keyID, owner, service.UpdateAPIKeyRequest{
-		Quota: in.Quota, RateLimit5h: in.FiveHours, RateLimit1d: in.Day, RateLimit7d: in.Week,
-	})
+	var key *service.APIKey
+	if dedicated {
+		editor, ok := b.keys.(interface {
+			UpdateHarnessLimits(context.Context, int64, int64, string, service.APIKeyLimitSnapshot) (*service.APIKey, error)
+		})
+		if !ok {
+			return Unavailable
+		}
+		key, err = editor.UpdateHarnessLimits(ctx, keyID, owner, id, service.APIKeyLimitSnapshot{
+			Quota: in.Quota, RateLimit5h: in.FiveHours, RateLimit1d: in.Day, RateLimit7d: in.Week,
+		})
+	} else {
+		key, err = b.keys.Update(ctx, keyID, owner, service.UpdateAPIKeyRequest{
+			Quota: in.Quota, RateLimit5h: in.FiveHours, RateLimit1d: in.Day, RateLimit7d: in.Week,
+		})
+	}
 	if err != nil || key == nil || key.ID != keyID || key.UserID != owner || key.GroupID == nil ||
 		*key.GroupID != b.groupID || key.Key == "" || digest(key.Key) != fingerprint {
 		return Denied
@@ -480,7 +518,7 @@ func (b *Broker) EditDevice(ctx context.Context, owner int64, id string, in Devi
 		return Reauthorize
 	}
 	if in.Status != "active" {
-		_, err = tx.ExecContext(ctx, `UPDATE harness_requests SET state='cancelled',version=version+1,updated_at=NOW() WHERE device_id=$1 AND state IN ('pending','approved')`, id)
+		_, err = tx.ExecContext(ctx, `UPDATE harness_requests SET state='cancelled',version=version+1,updated_at=NOW() WHERE (device_id=$1 OR replace_device_id=$1) AND state IN ('invited','pending','approved')`, id)
 		if err != nil {
 			return err
 		}
@@ -505,6 +543,19 @@ type Invitation struct {
 }
 
 func (b *Broker) Invite(ctx context.Context, owner int64, employee string) (*Invitation, error) {
+	return b.inviteDevice(ctx, owner, employee, "", 0)
+}
+
+func (b *Broker) inviteDevice(ctx context.Context, owner int64, employee, target string, version int64) (*Invitation, error) {
+	if (target == "") != (version == 0) || version < 0 {
+		return nil, Invalid
+	}
+	if target != "" {
+		d, err := b.deviceByID(ctx, target)
+		if err != nil || d.OwnerID != owner || d.EmployeeID != employee || d.Version != version {
+			return nil, Conflict
+		}
+	}
 	e, err := b.employee(ctx, b.db, employee, owner, false)
 	if err != nil {
 		return nil, err
@@ -513,8 +564,8 @@ func (b *Broker) Invite(ctx context.Context, owner int64, employee string) (*Inv
 		return nil, err
 	}
 	i := &Invitation{ID: uuid.NewString(), Token: "hgi1." + randomSecret(), ExpiresAt: b.now().Add(5 * time.Minute)}
-	_, err = b.db.ExecContext(ctx, `INSERT INTO harness_requests(id,owner_id,employee_id,kind,state,invite_hash,security_version,expires_at)
- VALUES($1,$2,$3,'pairing','invited',$4,$5,$6)`, i.ID, owner, e.ID, digest(i.Token), e.SecurityVersion, i.ExpiresAt)
+	_, err = b.db.ExecContext(ctx, `INSERT INTO harness_requests(id,owner_id,employee_id,kind,state,invite_hash,security_version,expires_at,replace_device_id,replace_version)
+ VALUES($1,$2,$3,'pairing','invited',$4,$5,$6,$7,$8)`, i.ID, owner, e.ID, digest(i.Token), e.SecurityVersion, i.ExpiresAt, target, version)
 	return i, err
 }
 

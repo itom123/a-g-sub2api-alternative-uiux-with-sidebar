@@ -25,6 +25,7 @@ type Code string
 func (c Code) Error() string { return string(c) }
 
 const (
+	UpgradeRequired   Code = "MANAGED_DEVICE_KEY_UPGRADE_REQUIRED"
 	Invalid           Code = "MANAGED_INVALID_REQUEST"
 	Unavailable       Code = "MANAGED_NOT_AVAILABLE"
 	Denied            Code = "MANAGED_OWNER_DENIED"
@@ -165,6 +166,8 @@ type Employee struct {
 	PINSet          bool     `json:"pin_set"`
 	Version         int64    `json:"version"`
 	SecurityVersion int64    `json:"security_version"`
+	DeviceKeysOnly  bool     `json:"device_keys_only,omitempty"`
+	KeyLocked       bool     `json:"key_locked,omitempty"`
 	Devices         []Device `json:"devices"`
 	Quota           *Quota   `json:"quota,omitempty"`
 	Usage30d        float64  `json:"usage_30d"`
@@ -172,36 +175,39 @@ type Employee struct {
 }
 
 type Device struct {
-	ID           string    `json:"id"`
-	EmployeeID   string    `json:"employee_id"`
-	Alias        string    `json:"alias"`
-	Hostname     string    `json:"hostname"`
-	OS           string    `json:"os"`
-	AppVersion   string    `json:"app_version"`
-	Status       string    `json:"status"`
-	Version      int64     `json:"version"`
-	RegisteredAt time.Time `json:"registered_at"`
-	LastSeen     time.Time `json:"last_seen"`
-	Usage30d     float64   `json:"usage_30d"`
-	Requests30d  int64     `json:"requests_30d"`
-	Reauthorize  bool      `json:"reauthorize_required"`
+	ID           string     `json:"id"`
+	EmployeeID   string     `json:"employee_id"`
+	Alias        string     `json:"alias"`
+	Hostname     string     `json:"hostname"`
+	OS           string     `json:"os"`
+	AppVersion   string     `json:"app_version"`
+	Status       string     `json:"status"`
+	Version      int64      `json:"version"`
+	RegisteredAt time.Time  `json:"registered_at"`
+	LastSeen     time.Time  `json:"last_seen"`
+	Usage30d     float64    `json:"usage_30d"`
+	Requests30d  int64      `json:"requests_30d"`
+	Reauthorize  bool       `json:"reauthorize_required"`
+	KeyMode      string     `json:"key_mode"`
+	IssuedAt     *time.Time `json:"issued_at,omitempty"`
 }
 
 type Request struct {
-	ID           string    `json:"id"`
-	EmployeeID   string    `json:"employee_id"`
-	EmployeeName string    `json:"employee_name"`
-	DeviceID     string    `json:"device_id"`
-	Kind         string    `json:"kind"`
-	State        string    `json:"state"`
-	Code         string    `json:"matching_code"`
-	Alias        string    `json:"alias"`
-	Hostname     string    `json:"hostname"`
-	OS           string    `json:"os"`
-	AppVersion   string    `json:"app_version"`
-	ExpiresAt    time.Time `json:"expires_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
-	Version      int64     `json:"version"`
+	ID              string    `json:"id"`
+	EmployeeID      string    `json:"employee_id"`
+	EmployeeName    string    `json:"employee_name"`
+	DeviceID        string    `json:"device_id"`
+	Kind            string    `json:"kind"`
+	State           string    `json:"state"`
+	Code            string    `json:"matching_code"`
+	Alias           string    `json:"alias"`
+	Hostname        string    `json:"hostname"`
+	OS              string    `json:"os"`
+	AppVersion      string    `json:"app_version"`
+	ExpiresAt       time.Time `json:"expires_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+	Version         int64     `json:"version"`
+	ReplaceDeviceID string    `json:"replace_device_id,omitempty"`
 }
 
 // Quota is a deliberately narrow allowlist. Never embed a User/APIKey object.
@@ -262,6 +268,7 @@ type employeeRecord struct {
 
 type deviceRecord struct {
 	Device
+	Generation      string
 	accessEnd       time.Time
 	OwnerID         int64
 	PublicKey       string

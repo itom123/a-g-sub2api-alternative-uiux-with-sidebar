@@ -2,6 +2,8 @@
 
 The web app is **Harness** / **智能体工作台**. The installed software remains **AG_>**. This contract preserves existing OAuth client IDs, signing domains, installation storage, personal grants and API clients.
 
+For services advertising `features.device_keys_v2`, use [managed device keys](HARNESS-DEVICE-KEYS.md) for new pairing, employee creation, credential retirement and rollback. The manual assignment rules below continue to apply to legacy bindings.
+
 ## Authority and identity
 
 The [v1 wire supplement](HARNESS-MANAGED-V1-WIRE.md) defines the transport and DTOs. The [synthetic fixture](HARNESS-MANAGED-V1.fixture.json) supplies the public proof vector, response examples and privacy sentinels. Protocol compatibility does not establish availability on a particular server.

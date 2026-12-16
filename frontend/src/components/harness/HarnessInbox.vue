@@ -2,6 +2,7 @@
   <BaseDialog :show="!!current" :title="t('harness.requestTitle')" width="narrow" @close="dismiss">
     <section v-if="current" class="space-y-4" data-testid="harness-inbox" aria-live="polite">
       <p class="text-sm">{{ current.kind === 'pairing' ? t('harness.pairExplanation') : t('harness.resetExplanation') }}</p>
+      <p v-if="current.replace_device_id">{{ t('harness.rotateHint', { device: current.replace_device_id.slice(-8) }) }}</p>
       <dl class="harness-request-grid">
         <dt>{{ t('harness.employee') }}</dt><dd>{{ current.employee_name }}</dd>
         <dt>{{ t('harness.device') }}</dt><dd>{{ current.alias || current.hostname || current.device_id.slice(-8) }} · {{ current.os }}</dd>
@@ -100,7 +101,7 @@ async function decide(decision: 'approve' | 'deny') {
       const live = current.value
       if (version !== generation || owner !== auth.harnessOwnerId || owner !== store.owner) return
       if (store.failed || !live || live.id !== r.id || live.state !== 'pending' ||
-          live.version !== r.version || live.device_id !== r.device_id || live.employee_id !== r.employee_id ||
+          live.replace_device_id !== r.replace_device_id || live.version !== r.version || live.device_id !== r.device_id || live.employee_id !== r.employee_id ||
           live.kind !== r.kind || live.matching_code !== r.matching_code || live.expires_at !== r.expires_at ||
           live.alias !== r.alias || live.hostname !== r.hostname || live.os !== r.os ||
           live.employee_name !== r.employee_name || live.app_version !== r.app_version ||

@@ -19,6 +19,7 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/harnessidentity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
@@ -768,6 +769,7 @@ func (s *APIKeyService) createWith(ctx context.Context, userID int64, req Create
 	}
 
 	if desktop {
+		key = apiKey.Key
 		AfterAccountCommit(ctx, func(ctx context.Context) { s.InvalidateAuthCacheByKey(ctx, key) })
 	} else {
 		s.InvalidateAuthCacheByKey(ctx, key)
@@ -918,6 +920,9 @@ func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, erro
 	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes || !utf8.ValidString(key) {
 		return nil, ErrAPIKeyNotFound
 	}
+	if strings.HasPrefix(key, harnessidentity.LedgerPrefix) {
+		return s.harnessLedgerForAuth(ctx, key)
+	}
 	cacheKey := s.authCacheKey(key)
 
 	if entry, ok := s.getAuthCacheEntry(ctx, cacheKey); ok {
@@ -983,7 +988,9 @@ func (s *APIKeyService) update(ctx context.Context, id int64, userID int64, req 
 	}
 
 	// 验证所有权
-	if apiKey.UserID != userID {
+	ledger, _ := ctx.Value(ledgerEditKey{}).(string)
+	if apiKey.UserID != userID || (apiKey.Status == harnessidentity.LedgerStatus && (ledger == "" || ledger != apiKey.Key)) ||
+		(ledger != "" && apiKey.Status != harnessidentity.LedgerStatus) {
 		return nil, ErrInsufficientPerms
 	}
 
@@ -1130,7 +1137,7 @@ func (s *APIKeyService) update(ctx context.Context, id int64, userID int64, req 
 	s.compileAPIKeyIPRules(apiKey)
 
 	// Invalidate Redis rate limit cache so reset takes effect immediately
-	if resetRateLimit && s.rateLimitCacheInvalid != nil {
+	if (resetRateLimit || ledger != "") && s.rateLimitCacheInvalid != nil {
 		AfterAccountCommit(ctx, func(ctx context.Context) {
 			_ = s.rateLimitCacheInvalid.InvalidateAPIKeyRateLimit(ctx, apiKey.ID)
 		})
@@ -1147,7 +1154,7 @@ func (s *APIKeyService) Delete(ctx context.Context, id int64, userID int64) erro
 	}
 
 	// 验证当前用户是否为该 API Key 的所有者
-	if ownerID != userID {
+	if ownerID != userID || strings.HasPrefix(key, harnessidentity.LedgerPrefix) {
 		return ErrInsufficientPerms
 	}
 
@@ -1401,7 +1408,7 @@ func (s *APIKeyService) UpdateQuotaUsed(ctx context.Context, apiKeyID int64, cos
 	}
 
 	// If quota is set and now exhausted, update status
-	if apiKey.Quota > 0 && newQuotaUsed >= apiKey.Quota {
+	if apiKey.Quota > 0 && newQuotaUsed >= apiKey.Quota && !isEmployeeLedger(apiKey) {
 		apiKey.Status = StatusAPIKeyQuotaExhausted
 		// 只写 status：这条位于计费热路径，若整行回写会把刚刚原子递增的
 		// quota_used 与限流用量按快照覆盖掉。

@@ -23,7 +23,7 @@ func fail(c *gin.Context, err error) {
 		status = 400
 	case ProofInvalid, SessionExpired, PINInvalid:
 		status = 401
-	case Conflict, Used, AssignmentBlocked:
+	case Conflict, Used, AssignmentBlocked, UpgradeRequired:
 		status = 409
 	case LimitReached, PINLocked:
 		status = 429
@@ -120,7 +120,7 @@ func (b *Broker) Capabilities(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
 	c.JSON(200, gin.H{"protocol": 1, "client_protocol_min": 1, "enabled": b.Enabled(), "pin_digits": 8,
 		"approval_poll_seconds": 5, "heartbeat_seconds": 60, "presence_stale_seconds": 180,
-		"features":      gin.H{"employee_key_quota": true, "owner_inbox": true, "images": true},
+		"features":      gin.H{"employee_key_quota": true, "owner_inbox": true, "images": true, "device_keys_v2": true},
 		"gateway_paths": []string{"GET /v1/models", "POST /v1/chat/completions", "POST /v1/images/generations"}})
 }
 
@@ -202,10 +202,12 @@ func (b *Broker) OwnerHTTP(c *gin.Context) {
 		}
 	case "invitations":
 		var in struct {
-			EmployeeID string `json:"employee_id"`
+			EmployeeID      string `json:"employee_id"`
+			ReplaceDeviceID string `json:"replace_device_id,omitempty"`
+			ReplaceVersion  int64  `json:"replace_version,omitempty"`
 		}
 		if err = decode(raw, &in); err == nil {
-			result, err = b.Invite(ctx, uid, in.EmployeeID)
+			result, err = b.inviteDevice(ctx, uid, in.EmployeeID, in.ReplaceDeviceID, in.ReplaceVersion)
 		}
 	case "decisions":
 		var in struct {
@@ -257,13 +259,14 @@ func (b *Broker) Inbox(ctx context.Context, uid int64) ([]Request, error) {
 }
 
 func (b *Broker) DeviceHTTP(c *gin.Context, catalog Catalog) {
+	c.Header("Cache-Control", "private, no-store")
 	operation := c.Param("operation")
 	retire := operation == "challenge" || operation == "lock" || operation == "signout" || operation == "disconnect"
 	if !b.Enabled() && (!retire || !b.retirementReady()) {
 		fail(c, Unavailable)
 		return
 	}
-	read := operation == "policy" || operation == "quota" || operation == "models"
+	read := operation == "binding" || operation == "allowance" || operation == "policy" || operation == "quota" || operation == "models"
 	if (read && c.Request.Method != http.MethodGet) || (!read && c.Request.Method != http.MethodPost) {
 		fail(c, Invalid)
 		return
@@ -329,6 +332,8 @@ func (b *Broker) DeviceHTTP(c *gin.Context, catalog Catalog) {
 		if err = decode(raw, &in); err == nil {
 			err = b.Retire(ctx, c.Request, raw, token, c.Param("operation") == "disconnect")
 		}
+	case "binding":
+		result, err = b.binding(ctx, c.Request, token)
 	case "policy", "heartbeat":
 		if c.Request.Method != http.MethodGet {
 			var in struct{}
@@ -346,19 +351,20 @@ func (b *Broker) DeviceHTTP(c *gin.Context, catalog Catalog) {
 				"images":           e.Images,
 				"security_version": e.SecurityVersion, "policy_version": e.Version, "server_time": b.now()}
 		}
-	case "quota", "models":
+	case "quota", "allowance", "models":
 		var d *deviceRecord
 		var e *employeeRecord
 		var key *service.APIKey
 		d, e, key, err = b.access(ctx, c.Request, raw, token)
-		_ = d
-		if err == nil && c.Param("operation") == "quota" {
+		if err == nil && operation != "models" {
 			var limits *service.APIKeyRateLimitData
 			limits, err = b.keys.GetRateLimitData(ctx, key.ID)
 			if err == nil && limits == nil && key.HasRateLimits() {
 				err = Unavailable
 			}
-			if err == nil {
+			if err == nil && operation == "allowance" {
+				result = deviceAllowance(d, e, key, limits, b.now())
+			} else if err == nil {
 				result = employeeQuota(e.ID, key, limits, b.now())
 			}
 		} else if err == nil {

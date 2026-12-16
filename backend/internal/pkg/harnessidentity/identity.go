@@ -4,12 +4,31 @@ package harnessidentity
 
 import "context"
 
+// A ledger reference is deliberately outside the API bearer alphabet.
+const (
+	LedgerStatus = "harness_ledger"
+	LedgerPrefix = "harness:ledger:"
+)
+
+func LedgerKey(employee string) string { return LedgerPrefix + employee }
+
 type identityKey struct{}
 
 type Identity struct {
-	EmployeeID string
-	DeviceID   string
-	Images     bool
+	EmployeeID   string
+	DeviceID     string
+	Images       bool
+	Generation   string
+	BillingKeyID int64
+}
+
+func WithDeviceKey(ctx context.Context, generation string, billingKeyID int64) context.Context {
+	id, ok := From(ctx)
+	if !ok || generation == "" || billingKeyID <= 0 {
+		return ctx
+	}
+	id.Generation, id.BillingKeyID = generation, billingKeyID
+	return context.WithValue(ctx, identityKey{}, id)
 }
 
 func WithImages(ctx context.Context, employee, device string, images bool) context.Context {
@@ -33,5 +52,9 @@ func SessionID(ctx context.Context) string {
 	if !ok {
 		return ""
 	}
-	return "harness-v1/" + id.EmployeeID + "/" + id.DeviceID
+	session := "harness-v1/" + id.EmployeeID + "/" + id.DeviceID
+	if id.Generation != "" {
+		session += "/" + id.Generation
+	}
+	return session
 }

@@ -37,6 +37,15 @@ func imageRequestValid(body []byte) bool {
 	return in.Size == "1024x1024" || in.Size == "1536x1024" || in.Size == "1024x1536"
 }
 
+// Report only this employee's own configured limits. Upstream, owner and
+// provider errors continue through the existing private response boundary.
+func allowanceExhausted(key *service.APIKey) bool {
+	return key.IsQuotaExhausted() ||
+		(key.RateLimit5h > 0 && key.EffectiveUsage5h() >= key.RateLimit5h) ||
+		(key.RateLimit1d > 0 && key.EffectiveUsage1d() >= key.RateLimit1d) ||
+		(key.RateLimit7d > 0 && key.EffectiveUsage7d() >= key.RateLimit7d)
+}
+
 func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKeyAuthMiddleware {
 	return func(c *gin.Context) {
 		token := bearer(c)
@@ -80,6 +89,10 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 			return
 		}
 		if c.Request.Method == http.MethodPost {
+			if allowanceExhausted(key) {
+				fail(c, LimitReached)
+				return
+			}
 			if c.ContentType() != "application/json" || !json.Valid(body) {
 				fail(c, Invalid)
 				return
@@ -96,6 +109,7 @@ func (b *Broker) Gateway(auth middleware.APIKeyAuthMiddleware) middleware.APIKey
 		}
 		original := c.GetHeader("Authorization")
 		ctx := harnessidentity.WithImages(c.Request.Context(), e.ID, d.ID, e.Images)
+		ctx = harnessidentity.WithDeviceKey(ctx, d.Generation, e.KeyID)
 		c.Request = c.Request.WithContext(gatewaypolicy.WithImages(ctx, e.Images))
 		c.Request.Header.Set("Authorization", "Bearer "+key.Key)
 		c.Request.Header.Del("X-Harness-Nonce")

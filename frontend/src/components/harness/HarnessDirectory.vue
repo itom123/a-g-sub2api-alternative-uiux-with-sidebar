@@ -65,7 +65,7 @@
                   <span class="ag-status">{{ employeeStatus(e) }}</span>
                 </td>
                 <td :data-label="t('harness.assignedKey')">
-                  <strong>{{ e.key_name || '—' }}</strong>
+                  <strong>{{ e.device_keys_only ? t('harness.employeeBudget') : e.key_name || '—' }}</strong>
                   <p class="caption">{{ e.group_name || '—' }}</p>
                   <p class="caption">{{ t(e.images ? 'harness.imagesOn' : 'harness.imagesOff') }}</p>
                 </td>
@@ -102,6 +102,7 @@
                       <strong id="created-heading" role="status">{{ t('harness.created', { name: e.name }) }}</strong>
                       <p v-if="e.status === 'paused'">{{ t('harness.pausedNext') }}</p>
                       <p v-else-if="openByPerson.has(e.id)">{{ t('harness.states.' + openByPerson.get(e.id)?.state) }}</p>
+                      <p v-else-if="e.device_keys_only">{{ t('harness.dedicatedStep') }}</p>
                       <p v-else>{{ t('harness.nextStep', { key: e.key_name }) }}</p>
                     </div>
                     <div class="ag-toolbar">
@@ -214,7 +215,7 @@ const emit = defineEmits<{
   edit: [employee: HarnessEmployee]
   limits: [employee: HarnessEmployee]
   remove: [employee: HarnessEmployee]
-  invite: [employee: HarnessEmployee]
+  invite: [employee: HarnessEmployee, target?: HarnessDevice]
   toggleEmployee: [employee: HarnessEmployee]
   batch: [employees: HarnessEmployee[], status: 'active' | 'paused']
   review: [id: string]
@@ -223,6 +224,7 @@ const emit = defineEmits<{
   revoke: [device: HarnessDevice]
 }>()
 const deviceActions = {
+  rotate: (e: HarnessEmployee, d: HarnessDevice) => emit('invite', e, d),
   rename: (d: HarnessDevice) => emit('rename', d),
   toggle: (d: HarnessDevice) => emit('toggleDevice', d),
   revoke: (d: HarnessDevice) => emit('revoke', d)
