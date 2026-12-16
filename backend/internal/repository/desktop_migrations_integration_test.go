@@ -16,6 +16,7 @@ func TestDesktopMigrationsBootstrapAndUpgrade(t *testing.T) {
 		"909_fork_desktop_delivery_receipts.sql",
 		"910_fork_desktop_devices.sql",
 		"911_fork_harness_device_pin_attempts.sql",
+		"912_fork_harness_device_keys.sql",
 	}
 	t.Run("empty_bootstrap_and_restart", func(t *testing.T) {
 		// TestMain applied the complete embedded migration set to an empty
@@ -33,7 +34,7 @@ func TestDesktopMigrationsBootstrapAndUpgrade(t *testing.T) {
 		require.Equal(t, desktopkeys.Checksum, checksum)
 		for _, table := range []string{"harness_employees", "harness_devices", "harness_requests", "harness_sessions",
 			"harness_refresh_replay", "harness_audit", "desktop_delivery_receipts", "desktop_user_policies",
-			"desktop_installations", "desktop_issued_keys"} {
+			"desktop_installations", "desktop_issued_keys", "harness_device_keys", "harness_retired_credentials"} {
 			var present bool
 			require.NoError(t, integrationDB.QueryRowContext(t.Context(), "SELECT to_regclass($1) IS NOT NULL", table).Scan(&present))
 			require.True(t, present, table)
@@ -62,13 +63,26 @@ func TestDesktopMigrationsBootstrapAndUpgrade(t *testing.T) {
 			for _, file := range files {
 				data, err := migrations.FS.ReadFile(file)
 				require.NoError(t, err)
+				if file == "912_fork_harness_device_keys.sql" {
+					_, err = tx.ExecContext(ctx, `INSERT INTO harness_employees(id,owner_id,name,api_key_id,group_id,key_fingerprint)
+ VALUES('00000000-0000-4000-8000-000000000001',1,'Before upgrade',1,31,'synthetic') ON CONFLICT DO NOTHING;
+ INSERT INTO harness_devices(id,employee_id,owner_id,public_key,secret_hash,security_version,os,app_version)
+ SELECT repeat('b',32),'00000000-0000-4000-8000-000000000001',1,'fixture','synthetic',1,'windows','legacy'
+ WHERE NOT EXISTS(SELECT 1 FROM harness_devices)`)
+					require.NoError(t, err)
+				}
 				_, err = tx.ExecContext(ctx, string(data))
 				require.NoError(t, err, file)
 			}
 		}
 		var attempts int
 		require.NoError(t, tx.QueryRowContext(ctx, "SELECT COUNT(pin_failed) FROM harness_devices").Scan(&attempts))
-		require.Zero(t, attempts)
+		require.Equal(t, 1, attempts)
+		var legacy bool
+		require.NoError(t, tx.QueryRowContext(ctx, `SELECT NOT e.device_keys_only AND d.device_key_id IS NULL
+ AND NOT EXISTS(SELECT 1 FROM harness_device_keys)
+ FROM harness_employees e JOIN harness_devices d ON d.employee_id=e.id`).Scan(&legacy))
+		require.True(t, legacy)
 		var unchanged bool
 		require.NoError(t, tx.QueryRowContext(ctx, `SELECT NOT EXISTS (
  (SELECT * FROM api_keys EXCEPT SELECT * FROM before_keys)
@@ -79,7 +93,7 @@ func TestDesktopMigrationsBootstrapAndUpgrade(t *testing.T) {
 		require.NoError(t, tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM desktop_issued_keys").Scan(&issued))
 		require.Zero(t, issued)
 		var created int
-		require.NoError(t, tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM harness_employees) +
+		require.NoError(t, tx.QueryRowContext(ctx, `SELECT (SELECT COUNT(*) FROM harness_employees WHERE id<>'00000000-0000-4000-8000-000000000001') +
  (SELECT COUNT(*) FROM desktop_delivery_receipts) + (SELECT COUNT(*) FROM desktop_user_policies)`).Scan(&created))
 		require.Zero(t, created)
 	})

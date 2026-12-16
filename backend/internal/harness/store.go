@@ -17,7 +17,8 @@ type rowQuery interface {
 const employeeColumns = `e.id::text,e.owner_id,e.name,e.team,e.status,e.api_key_id,e.group_id,
  e.key_fingerprint,e.images,e.security_version,e.version,e.pin_hash,e.pin_version,e.pin_failed,e.pin_locked,
  CASE WHEN position(k.key in k.name)=0 THEN k.name ELSE '' END,COALESCE(g.name,''),
- EXISTS (SELECT 1 FROM desktop_issued_keys i WHERE i.key_id=e.api_key_id)`
+ EXISTS (SELECT 1 FROM desktop_issued_keys i WHERE i.key_id=e.api_key_id),e.device_keys_only,
+ e.device_keys_only OR EXISTS (SELECT 1 FROM harness_device_keys dk WHERE dk.employee_id=e.id)`
 
 const employeeJoin = ` FROM harness_employees e LEFT JOIN api_keys k ON k.id=e.api_key_id
  LEFT JOIN groups g ON g.id=e.group_id `
@@ -26,7 +27,7 @@ func scanEmployee(row rowScanner) (*employeeRecord, error) {
 	e := &employeeRecord{}
 	err := row.Scan(&e.ID, &e.OwnerID, &e.Name, &e.Team, &e.Status, &e.KeyID, &e.GroupID,
 		&e.Fingerprint, &e.Images, &e.SecurityVersion, &e.Version, &e.PINHash, &e.PINVersion, &e.Failed, &e.Locked,
-		&e.KeyName, &e.GroupName, &e.issued)
+		&e.KeyName, &e.GroupName, &e.issued, &e.DeviceKeysOnly, &e.KeyLocked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, Denied
 	}
@@ -34,6 +35,13 @@ func scanEmployee(row rowScanner) (*employeeRecord, error) {
 	e.Devices = []Device{}
 	return e, err
 }
+
+const ownerLockSQL = `SELECT 1 FROM users u
+ JOIN user_allowed_groups a ON a.user_id=u.id
+ JOIN groups g ON g.id=a.group_id
+ WHERE u.id=$1 AND g.id=$2 AND u.status='active' AND u.deleted_at IS NULL
+ AND g.status='active' AND g.deleted_at IS NULL AND g.is_exclusive
+ AND g.platform=$3 AND g.subscription_type=$4 FOR SHARE OF u,a,g`
 
 // Hold the entitlement through the commit that releases a credential. A
 // concurrent removal either commits first and denies the grant, or waits for
@@ -44,12 +52,7 @@ func (b *Broker) lockOwner(ctx context.Context, q rowQuery, owner int64) error {
 		return AccessUnavailable
 	}
 	var ok int
-	err := q.QueryRowContext(ctx, `SELECT 1 FROM users u
- JOIN user_allowed_groups a ON a.user_id=u.id
- JOIN groups g ON g.id=a.group_id
- WHERE u.id=$1 AND g.id=$2 AND u.status='active' AND u.deleted_at IS NULL
- AND g.status='active' AND g.deleted_at IS NULL AND g.is_exclusive
- AND g.platform=$3 AND g.subscription_type=$4 FOR SHARE OF u,a,g`,
+	err := q.QueryRowContext(ctx, ownerLockSQL,
 		owner, b.groupID, service.PlatformComposite, service.SubscriptionTypeStandard).Scan(&ok)
 	if err != nil {
 		return AccessUnavailable
@@ -70,12 +73,17 @@ func (b *Broker) employee(ctx context.Context, q rowQuery, id string, owner int6
 }
 
 const deviceColumns = `id,employee_id::text,owner_id,public_key,secret_hash,security_version,
- alias,hostname,os,app_version,status,version,registered_at,last_seen`
+ alias,hostname,os,app_version,status,version,registered_at,last_seen,COALESCE(device_key_id::text,''),
+ (SELECT issued_at FROM harness_device_keys WHERE id=harness_devices.device_key_id)`
 
 func scanDevice(row rowScanner) (*deviceRecord, error) {
 	d := &deviceRecord{}
 	err := row.Scan(&d.ID, &d.EmployeeID, &d.OwnerID, &d.PublicKey, &d.SecretHash, &d.SecurityVersion,
-		&d.Alias, &d.Hostname, &d.OS, &d.AppVersion, &d.Status, &d.Version, &d.RegisteredAt, &d.LastSeen)
+		&d.Alias, &d.Hostname, &d.OS, &d.AppVersion, &d.Status, &d.Version, &d.RegisteredAt, &d.LastSeen, &d.Generation, &d.IssuedAt)
+	d.KeyMode = "legacy"
+	if d.Generation != "" {
+		d.KeyMode = "dedicated"
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, Revoked
 	}
@@ -93,7 +101,7 @@ func transactionDevice(ctx context.Context, tx *sql.Tx, before *deviceRecord, e 
 	if err != nil {
 		return err
 	}
-	if d.Status != "active" || d.SecretHash != before.SecretHash || d.SecurityVersion != e.SecurityVersion {
+	if d.Status != "active" || d.SecretHash != before.SecretHash || d.Generation != before.Generation || d.SecurityVersion != e.SecurityVersion {
 		return Reauthorize
 	}
 	return nil
@@ -142,7 +150,7 @@ func (b *Broker) employeeKey(ctx context.Context, e *employeeRecord) (*service.A
 		}
 		return nil, Reauthorize
 	}
-	if k.Key == "" || k.IsExpired() || (!k.IsActive() && k.Status != service.StatusAPIKeyQuotaExhausted) {
+	if k.Key == "" || k.IsExpired() || !usableBillingKey(k, e.ID, e.DeviceKeysOnly) {
 		return nil, b.invalidateBinding(ctx, e)
 	}
 	k.Group = g
@@ -172,6 +180,9 @@ func (b *Broker) liveDevice(ctx context.Context, d *deviceRecord) (*employeeReco
 	if d.SecurityVersion != e.SecurityVersion {
 		return nil, nil, Reauthorize
 	}
+	if _, err := b.deviceCredential(ctx, b.db, d, e, ""); err != nil {
+		return nil, nil, err
+	}
 	k, err := b.employeeKey(ctx, e)
 	return e, k, err
 }
@@ -189,12 +200,12 @@ func (b *Broker) expireRequests(ctx context.Context, owner int64) error {
 }
 
 const requestColumns = `r.id::text,r.employee_id::text,e.name,r.device_id,r.kind,r.state,r.matching_code,
- r.alias,r.hostname,r.os,r.app_version,r.expires_at,r.updated_at,r.version`
+ r.alias,r.hostname,r.os,r.app_version,r.expires_at,r.updated_at,r.version,r.replace_device_id`
 
 func scanRequest(row rowScanner) (*Request, error) {
 	r := &Request{}
 	err := row.Scan(&r.ID, &r.EmployeeID, &r.EmployeeName, &r.DeviceID, &r.Kind, &r.State, &r.Code,
-		&r.Alias, &r.Hostname, &r.OS, &r.AppVersion, &r.ExpiresAt, &r.UpdatedAt, &r.Version)
+		&r.Alias, &r.Hostname, &r.OS, &r.AppVersion, &r.ExpiresAt, &r.UpdatedAt, &r.Version, &r.ReplaceDeviceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, Denied
 	}

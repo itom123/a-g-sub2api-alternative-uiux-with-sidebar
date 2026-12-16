@@ -172,6 +172,7 @@ jobs:
                  src/stores/__tests__/harness.session.spec.ts
                  src/stores/__tests__/harness.spec.ts
                  src/views/auth/__tests__/DesktopAuthorizeView.spec.ts
+                 src/views/user/__tests__/HarnessView.deviceKeys.spec.ts
                  src/views/user/__tests__/HarnessView.limits.spec.ts
                  src/views/user/__tests__/HarnessView.onboarding.spec.ts
                  src/views/user/__tests__/HarnessView.workspace.spec.ts
@@ -190,7 +191,7 @@ jobs:
                 "\($path) \($passed)/\(.assertionResults | length) passed",
                 (.assertionResults | to_entries[] | select(.value.status != "passed") |
                   "\($path) case \(.key + 1) did not pass")),
-              (.success and ($files | map(.assertionResults | length)) == [2,36,3,5,7,18,12,16,1,15,29,8,8,23,1,13,15,29] and
+              (.success and ($files | map(.assertionResults | length)) == [2,36,3,5,7,18,12,16,1,15,29,8,8,23,4,1,13,15,29] and
                all($files[]; .status == "passed" and all(.assertionResults[]; .status == "passed")))
             end
           ' "${specs[@]}" < "$work/vitest.json"

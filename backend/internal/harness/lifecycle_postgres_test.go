@@ -30,7 +30,7 @@ import (
 
 // The optional local integration target starts its own disposable PostgreSQL.
 // It never reads an application DSN or connects to an existing database.
-func localHarnessDatabase(t *testing.T) *sql.DB {
+func localHarnessDatabase(t *testing.T, beforeDeviceKeys ...func(*sql.DB)) *sql.DB {
 	t.Helper()
 	bin := os.Getenv("HARNESS_TEST_PG_BIN")
 	if bin == "" {
@@ -86,7 +86,7 @@ func localHarnessDatabase(t *testing.T) *sql.DB {
  CREATE TABLE user_allowed_groups(user_id BIGINT,group_id BIGINT,PRIMARY KEY(user_id,group_id));
  INSERT INTO user_allowed_groups VALUES(1,31);
  CREATE TABLE schema_migrations(filename TEXT PRIMARY KEY,checksum TEXT,applied_at TIMESTAMPTZ);
- CREATE TABLE api_keys(id BIGINT PRIMARY KEY,user_id BIGINT,group_id BIGINT,name TEXT,key TEXT DEFAULT 'synthetic',created_at TIMESTAMPTZ DEFAULT NOW(),quota NUMERIC DEFAULT 0,quota_used NUMERIC DEFAULT 0,status TEXT,deleted_at TIMESTAMPTZ,expires_at TIMESTAMPTZ);
+ CREATE TABLE api_keys(id BIGINT PRIMARY KEY,user_id BIGINT,group_id BIGINT,name TEXT,key TEXT DEFAULT 'SYNTHETIC_KEY_ONLY',rate_limit_5h NUMERIC DEFAULT 0,rate_limit_1d NUMERIC DEFAULT 0,rate_limit_7d NUMERIC DEFAULT 0,updated_at TIMESTAMPTZ DEFAULT NOW(),created_at TIMESTAMPTZ DEFAULT NOW(),quota NUMERIC DEFAULT 0,quota_used NUMERIC DEFAULT 0,status TEXT,deleted_at TIMESTAMPTZ,expires_at TIMESTAMPTZ);
  CREATE TABLE usage_logs(id BIGSERIAL PRIMARY KEY,user_id BIGINT,api_key_id BIGINT,session_id TEXT,actual_cost NUMERIC,created_at TIMESTAMPTZ DEFAULT NOW());
  INSERT INTO users(id) VALUES(1),(2);
  INSERT INTO groups(id,name,status,platform,deleted_at) VALUES(31,'fixture composite','active','composite',NULL);
@@ -109,6 +109,15 @@ func localHarnessDatabase(t *testing.T) *sql.DB {
 	require.NoError(t, err)
 	_, err = db.Exec(string(attempts))
 	require.NoError(t, err)
+	for _, seed := range beforeDeviceKeys {
+		seed(db)
+	}
+	deviceKeys, err := os.ReadFile(filepath.Join("..", "..", "migrations", "912_fork_harness_device_keys.sql"))
+	require.NoError(t, err)
+	for range 2 {
+		_, err = db.Exec(string(deviceKeys))
+		require.NoError(t, err)
+	}
 	return db
 }
 
@@ -125,7 +134,7 @@ func pairFixture(t *testing.T, b *Broker, employee, alias string) (*Enrollment, 
 	require.NoError(t, err)
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	require.NoError(t, err)
-	in := PairStart{Invitation: invite.Token, PublicKey: base64.RawURLEncoding.EncodeToString(fixturePublic(t, key)), ClientProtocol: 1, Alias: alias, Hostname: "fixture-pc", OS: "windows", AppVersion: "fixture-v1"}
+	in := PairStart{Invitation: invite.Token, PublicKey: base64.RawURLEncoding.EncodeToString(fixturePublic(t, key)), ClientProtocol: 1, DeviceKeyVersion: 2, Alias: alias, Hostname: "fixture-pc", OS: "windows", AppVersion: "fixture-v1"}
 	raw := jsonFixture(t, in)
 	request := signedFixture(t, b, key, "POST", BasePath+"/device/pair-start", raw)
 	ticket, err := b.PairStart(t.Context(), request, raw, in)
@@ -221,7 +230,10 @@ func requireAssignmentRejection(t *testing.T, b *Broker, edit EmployeeEdit, grou
 }
 
 func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
-	db := localHarnessDatabase(t)
+	var legacyKey ed25519.PrivateKey
+	var legacyToken string
+	db := localHarnessDatabase(t, func(db *sql.DB) { legacyKey, legacyToken = seedLegacyHistory(t, db) })
+	verifyLegacyHistory(t, db, legacyKey, legacyToken)
 	b, _ := proofFixture(t)
 	b.db = db
 	group := &service.Group{ID: 31, Name: "fixture composite", Platform: service.PlatformComposite, Status: service.StatusActive, IsExclusive: true, SubscriptionType: service.SubscriptionTypeStandard, AllowImageGeneration: true}
@@ -483,9 +495,11 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	// Revoke one computer only. Restoring it without fresh pairing is forbidden.
 	// An already-approved but unconsumed request is not a fresh approval after
 	// revocation and must not be able to reactivate this same installation.
-	oldInvite, err := b.Invite(t.Context(), 1, employee)
+	target, err := b.deviceByID(t.Context(), second.DeviceID)
 	require.NoError(t, err)
-	oldStart := PairStart{Invitation: oldInvite.Token, PublicKey: base64.RawURLEncoding.EncodeToString(fixturePublic(t, k2)), ClientProtocol: 1, Alias: "Laptop", OS: "windows", AppVersion: "fixture-v1"}
+	oldInvite, err := b.inviteDevice(t.Context(), 1, employee, target.ID, target.Version)
+	require.NoError(t, err)
+	oldStart := PairStart{Invitation: oldInvite.Token, PublicKey: base64.RawURLEncoding.EncodeToString(fixturePublic(t, k2)), ClientProtocol: 1, DeviceKeyVersion: 2, Alias: "Laptop", OS: "windows", AppVersion: "fixture-v1"}
 	raw = jsonFixture(t, oldStart)
 	oldTicket, err := b.PairStart(t.Context(), signedFixture(t, b, k2, "POST", BasePath+"/device/pair-start", raw), raw, oldStart)
 	require.NoError(t, err)
@@ -560,4 +574,5 @@ func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
 	var live int
 	require.NoError(t, db.QueryRow("SELECT COUNT(*) FROM harness_devices WHERE employee_id=$1 AND status<>'revoked'", employee).Scan(&live))
 	require.Zero(t, live)
+	verifyDeviceKeyLifecycle(t, b)
 }

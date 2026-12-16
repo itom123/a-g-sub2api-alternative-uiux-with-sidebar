@@ -349,3 +349,69 @@ for (const outcome of ['denied', 'access-unavailable', 'committed-then-denied'] 
     expect(confirmed).toBe(outcome === 'committed-then-denied')
   })
 }
+
+for (const { locale } of languages) {
+  test(`Device keys · ${locale} · first employee without a general key and targeted replacement`, async ({ page }, info) => {
+    const state = emptyState()
+    state.keys = []
+    let writes = 0
+    let rotations = 0
+    await prepare(page, locale === 'en' ? 'light' : 'dark', true, 'user', locale)
+    await mockHarnessOwner(page, state)
+    await page.route(url => url.pathname === '/api/v1/harness/managed/v1/capabilities', route =>
+      route.fulfill({ json: { enabled: true, protocol: 1, client_protocol_min: 1, pin_digits: 8, approval_poll_seconds: 5,
+        features: { owner_inbox: true, employee_key_quota: true, images: false, device_keys_v2: true } } }))
+    await page.route(url => url.pathname === owner + 'employees', route => {
+      writes++
+      expect(route.request().headers()['x-harness-owner']).toBe(String(user.id))
+      expect(route.request().postDataJSON()).toEqual({
+        name: employee.name, team: '', status: 'active', images: false, version: 0, key_mode: 'dedicated',
+        group_id: key.group_id, limits: { quota: 0, rate_limit_5h: 0, rate_limit_1d: 0, rate_limit_7d: 15 },
+      })
+      state.employees.push({
+        ...employee, team: '', id: 'member-a', key_name: 'Employee allowance', group_id: key.group_id,
+        group_name: key.group_name, device_keys_only: true, key_locked: true, pin_set: false,
+        version: 1, security_version: 1, devices: [], usage_30d: 0, unattributed_30d: 0,
+        quota: { employee_id: 'member-a', scope: 'employee_key', shared_across_devices: true, unlimited: false,
+          used: 0, limit: null, remaining: null, windows: [{ name: '7d', limit: 15, used: 0, remaining: 15 }],
+          currency: 'USD', observed_at: state.observed_at },
+      })
+      return route.fulfill({ json: { code: 0, data: { id: 'member-a' } } })
+    })
+    await page.route(url => url.pathname === owner + 'invitations', route => {
+      rotations++
+      expect(route.request().postDataJSON()).toEqual({ employee_id: 'member-a', replace_device_id: 'workstation-1', replace_version: 3 })
+      return route.fulfill({ json: { code: 0, data: { request_id: 'replacement', invitation: 'example-pairing',
+        expires_at: new Date(Date.now() + 300000).toISOString() } } })
+    })
+    await gotoPortal(page, '/harness')
+    await page.getByTestId('harness-add-employee').click()
+    await page.getByTestId('harness-employee-name').fill(employee.name)
+    await expect(page.getByTestId('harness-employee-key')).toHaveCount(0)
+    const save = page.getByTestId('harness-employee-save')
+    await expect(save).toBeDisabled()
+    await page.getByTestId('harness-confirm-group').check()
+    await page.getByTestId('harness-employee-form').locator('.assignment summary').click()
+    await page.getByTestId('harness-initial-rate_limit_7d').fill('15')
+    await capture(page, info, 'dedicated-employee')
+    await save.click()
+    await expect(page.getByTestId('harness-employee-created')).toContainText(employee.name)
+    await expect(page.getByTestId('harness-next-pair')).toBeEnabled()
+    expect(writes).toBe(1)
+    expect(rotations).toBe(0)
+    state.employees[0].devices.push({
+      id: 'workstation-1', employee_id: 'member-a', alias: 'Desk', hostname: 'example-1', os: 'windows',
+      app_version: '2', status: 'active', version: 3, registered_at: state.observed_at, last_seen: state.observed_at,
+      usage_30d: 0, requests_30d: 0, reauthorize_required: false, key_mode: 'dedicated', issued_at: state.observed_at,
+    })
+    await reloadPortal(page)
+    await page.locator('#harness-tab-computers').click()
+    await page.getByTestId('harness-rotate').click()
+    await expect(page.getByRole('dialog')).toContainText('tation-1')
+    await capture(page, info, 'dedicated-rotation')
+    await expect(page).toHaveURL('/harness')
+    expect(rotations).toBe(1)
+    expect(writes).toBe(1)
+    expect(await hasStoredHarnessOwner(page)).toBe(false)
+  })
+}

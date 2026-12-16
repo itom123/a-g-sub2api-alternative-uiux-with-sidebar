@@ -9,13 +9,14 @@ import (
 )
 
 type PairStart struct {
-	Invitation     string `json:"invitation"`
-	PublicKey      string `json:"public_key"`
-	ClientProtocol int    `json:"client_protocol"`
-	Alias          string `json:"alias"`
-	Hostname       string `json:"hostname"`
-	OS             string `json:"os"`
-	AppVersion     string `json:"app_version"`
+	Invitation       string `json:"invitation"`
+	PublicKey        string `json:"public_key"`
+	ClientProtocol   int    `json:"client_protocol"`
+	Alias            string `json:"alias"`
+	Hostname         string `json:"hostname"`
+	OS               string `json:"os"`
+	AppVersion       string `json:"app_version"`
+	DeviceKeyVersion int    `json:"device_key_version"`
 }
 
 type PairTicket struct {
@@ -27,30 +28,34 @@ type PairTicket struct {
 }
 
 type PairPoll struct {
-	ID    string `json:"request_id"`
-	Token string `json:"poll_token"`
+	ID      string `json:"request_id"`
+	Token   string `json:"poll_token"`
+	Recover bool   `json:"recover,omitempty"`
 }
 
 type requestSecret struct {
-	ID       string
-	Owner    int64
-	Employee string
-	Device   string
-	Public   string
-	State    string
-	Kind     string
-	Code     string
-	Expires  time.Time
-	Security int64
-	Alias    string
-	Hostname string
-	OS       string
-	App      string
+	ID               string
+	Owner            int64
+	Employee         string
+	Device           string
+	Public           string
+	State            string
+	Kind             string
+	Code             string
+	Expires          time.Time
+	Security         int64
+	Alias            string
+	Hostname         string
+	OS               string
+	App              string
+	DeviceKeyVersion int
+	ReplaceVersion   int64
+	ReplaceDevice    string
 }
 
 func scanRequestSecret(row rowScanner) (*requestSecret, error) {
 	r := &requestSecret{}
-	err := row.Scan(&r.ID, &r.Owner, &r.Employee, &r.Device, &r.Public, &r.State, &r.Kind, &r.Code, &r.Expires, &r.Security, &r.Alias, &r.Hostname, &r.OS, &r.App)
+	err := row.Scan(&r.ID, &r.Owner, &r.Employee, &r.Device, &r.Public, &r.State, &r.Kind, &r.Code, &r.Expires, &r.Security, &r.Alias, &r.Hostname, &r.OS, &r.App, &r.DeviceKeyVersion, &r.ReplaceVersion, &r.ReplaceDevice)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, Expired
 	}
@@ -58,9 +63,12 @@ func scanRequestSecret(row rowScanner) (*requestSecret, error) {
 }
 
 const requestSecretColumns = `id::text,owner_id,employee_id::text,device_id,public_key,state,kind,matching_code,
- expires_at,security_version,alias,hostname,os,app_version`
+ expires_at,security_version,alias,hostname,os,app_version,device_key_version,replace_version,replace_device_id`
 
 func (b *Broker) PairStart(ctx context.Context, r *http.Request, body []byte, in PairStart) (*PairTicket, error) {
+	if in.DeviceKeyVersion != 2 {
+		return nil, UpgradeRequired
+	}
 	if in.ClientProtocol != 1 || !validToken(in.Invitation, "hgi1.") || !label(in.Alias, 80, true) || !label(in.Hostname, 80, true) || !label(in.AppVersion, 40, false) || (in.OS != "windows" && in.OS != "macos") {
 		return nil, Invalid
 	}
@@ -76,11 +84,11 @@ func (b *Broker) PairStart(ctx context.Context, r *http.Request, body []byte, in
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	var requestID, employeeID, state string
-	var owner, security int64
+	var requestID, employeeID, state, target string
+	var owner, security, replaceVersion int64
 	var expires time.Time
-	err = tx.QueryRowContext(ctx, `SELECT id::text,employee_id::text,owner_id,security_version,state,expires_at
- FROM harness_requests WHERE invite_hash=$1 AND kind='pairing' FOR UPDATE`, digest(in.Invitation)).Scan(&requestID, &employeeID, &owner, &security, &state, &expires)
+	err = tx.QueryRowContext(ctx, `SELECT id::text,employee_id::text,owner_id,security_version,state,expires_at,replace_device_id,replace_version
+ FROM harness_requests WHERE invite_hash=$1 AND kind='pairing' FOR UPDATE`, digest(in.Invitation)).Scan(&requestID, &employeeID, &owner, &security, &state, &expires, &target, &replaceVersion)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, Expired
 	}
@@ -105,15 +113,16 @@ func (b *Broker) PairStart(ctx context.Context, r *http.Request, body []byte, in
 	}
 	// Existing installation identities cannot silently change employee/owner.
 	var priorEmployee string
-	err = tx.QueryRowContext(ctx, `SELECT employee_id::text FROM harness_devices WHERE id=$1`, id).Scan(&priorEmployee)
+	var version int64
+	err = tx.QueryRowContext(ctx, `SELECT employee_id::text,version FROM harness_devices WHERE id=$1`, id).Scan(&priorEmployee, &version)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	if err == nil && priorEmployee != employeeID {
+	if err == nil && (priorEmployee != employeeID || target != id || replaceVersion != version) {
 		return nil, Denied
 	}
 	ticket := &PairTicket{ID: requestID, PollToken: "hgp1." + randomSecret(), Code: matchingCode(), ExpiresAt: expires, Interval: 5}
-	_, err = tx.ExecContext(ctx, `UPDATE harness_requests SET state='pending',poll_hash=$1,device_id=$2,public_key=$3,
+	_, err = tx.ExecContext(ctx, `UPDATE harness_requests SET state='pending',device_key_version=2,poll_hash=$1,device_id=$2,public_key=$3,
  matching_code=$4,alias=$5,hostname=$6,os=$7,app_version=$8,version=version+1,updated_at=NOW() WHERE id=$9`,
 		digest(ticket.PollToken), id, in.PublicKey, ticket.Code, in.Alias, in.Hostname, in.OS, in.AppVersion, requestID)
 	if err != nil {
@@ -205,22 +214,47 @@ func (b *Broker) RedeemPair(ctx context.Context, r *http.Request, body []byte, i
 	if p.State == "denied" {
 		return nil, PairDenied
 	}
-	if p.State != "approved" {
+	if p.DeviceKeyVersion != 2 {
+		return nil, UpgradeRequired
+	}
+	recovering := in.Recover && p.State == "consumed"
+	if p.State != "approved" && !recovering {
 		return nil, Used
 	}
 	if p.Kind != "pairing" || current.GroupID != b.groupID || current.Status != "active" || current.SecurityVersion != p.Security || current.Fingerprint != e.Fingerprint {
 		return nil, Reauthorize
 	}
-	token := "hgd1." + randomSecret()
+	if err = lockBillingKey(ctx, tx, current); err != nil {
+		return nil, err
+	}
+	enrollment := func(token string) *Enrollment {
+		return &Enrollment{Protocol: 1, Mode: "managed", EmployeeID: current.ID, EmployeeName: current.Name, DeviceID: p.Device, Alias: p.Alias,
+			DeviceToken: token, GroupID: current.GroupID, GroupName: current.GroupName, PINSet: current.PINSet}
+	}
+	if recovering {
+		d, readErr := scanDevice(tx.QueryRowContext(ctx, "SELECT "+deviceColumns+" FROM harness_devices WHERE id=$1 FOR UPDATE", p.Device))
+		if readErr != nil || d.EmployeeID != current.ID || d.PublicKey != p.Public || d.SecurityVersion != current.SecurityVersion {
+			return nil, Revoked
+		}
+		token, readErr := b.deviceCredential(ctx, tx, d, current, p.ID)
+		if readErr != nil {
+			return nil, readErr
+		}
+		return enrollment(token), tx.Commit()
+	}
+	generation, token, rotated, err := b.issueDeviceKey(ctx, tx, current, p)
+	if err != nil {
+		return nil, err
+	}
 	// The WHERE prevents an installation from being transferred to another
 	// employee by a racing pairing. A transfer requires a new identity.
-	result, err := tx.ExecContext(ctx, `INSERT INTO harness_devices(id,employee_id,owner_id,public_key,secret_hash,security_version,alias,hostname,os,app_version)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
- ON CONFLICT(id) DO UPDATE SET secret_hash=EXCLUDED.secret_hash,security_version=EXCLUDED.security_version,
+	result, err := tx.ExecContext(ctx, `INSERT INTO harness_devices(id,employee_id,owner_id,public_key,secret_hash,security_version,alias,hostname,os,app_version,device_key_id)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+ ON CONFLICT(id) DO UPDATE SET device_key_id=EXCLUDED.device_key_id,secret_hash=EXCLUDED.secret_hash,security_version=EXCLUDED.security_version,
  alias=EXCLUDED.alias,hostname=EXCLUDED.hostname,os=EXCLUDED.os,app_version=EXCLUDED.app_version,
  status='active',version=harness_devices.version+1,last_seen=NOW()
- WHERE harness_devices.employee_id=EXCLUDED.employee_id AND harness_devices.owner_id=EXCLUDED.owner_id AND harness_devices.public_key=EXCLUDED.public_key`,
-		p.Device, p.Employee, p.Owner, p.Public, digest(token), p.Security, p.Alias, p.Hostname, p.OS, p.App)
+ WHERE harness_devices.id=$13 AND harness_devices.version=$12 AND harness_devices.employee_id=EXCLUDED.employee_id AND harness_devices.owner_id=EXCLUDED.owner_id AND harness_devices.public_key=EXCLUDED.public_key`,
+		p.Device, p.Employee, p.Owner, p.Public, digest(token), p.Security, p.Alias, p.Hostname, p.OS, p.App, generation, p.ReplaceVersion, p.ReplaceDevice)
 	if err != nil {
 		return nil, err
 	}
@@ -242,6 +276,19 @@ func (b *Broker) RedeemPair(ctx context.Context, r *http.Request, body []byte, i
 	if err = audit(ctx, tx, p.Owner, p.Employee, p.Device, "pairing.consumed"); err != nil {
 		return nil, err
 	}
-	out := &Enrollment{Protocol: 1, Mode: "managed", EmployeeID: e.ID, EmployeeName: e.Name, DeviceID: p.Device, Alias: p.Alias, DeviceToken: token, GroupID: e.GroupID, GroupName: e.GroupName, PINSet: e.PINSet}
-	return out, tx.Commit()
+	action := "device.key.issued"
+	if rotated {
+		action = "device.key.rotated"
+	}
+	if p.ReplaceVersion > 0 {
+		// A reset approval from the previous generation cannot cross the switch.
+		if _, err = tx.ExecContext(ctx, `UPDATE harness_requests SET state='cancelled',version=version+1,updated_at=NOW()
+ WHERE device_id=$1 AND kind='pin_reset' AND state IN ('pending','approved')`, p.ReplaceDevice); err != nil {
+			return nil, err
+		}
+	}
+	if err = audit(ctx, tx, p.Owner, p.Employee, p.Device, action); err != nil {
+		return nil, err
+	}
+	return enrollment(token), tx.Commit()
 }

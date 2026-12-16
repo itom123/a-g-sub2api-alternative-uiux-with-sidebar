@@ -15,6 +15,7 @@ type sessionRecord struct {
 	ID                  string
 	DeviceID            string
 	EmployeeID          string
+	Generation          string
 	Security            int64
 	PINVersion          int64
 	Expires             time.Time
@@ -25,11 +26,11 @@ type sessionRecord struct {
 }
 
 const sessionColumns = `id::text,device_id,employee_id::text,security_version,pin_version,expires_at,
- refresh_expires_at,revoked,refresh_hash,previous_refresh_hash`
+ refresh_expires_at,revoked,refresh_hash,previous_refresh_hash,COALESCE(device_key_id::text,'')`
 
 func scanSession(row rowScanner) (*sessionRecord, error) {
 	s := &sessionRecord{}
-	err := row.Scan(&s.ID, &s.DeviceID, &s.EmployeeID, &s.Security, &s.PINVersion, &s.Expires, &s.RefreshExpires, &s.Revoked, &s.RefreshHash, &s.PreviousRefreshHash)
+	err := row.Scan(&s.ID, &s.DeviceID, &s.EmployeeID, &s.Security, &s.PINVersion, &s.Expires, &s.RefreshExpires, &s.Revoked, &s.RefreshHash, &s.PreviousRefreshHash, &s.Generation)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, SessionExpired
 	}
@@ -70,7 +71,7 @@ func (b *Broker) access(ctx context.Context, r *http.Request, body []byte, token
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if e.PINVersion != s.PINVersion || e.SecurityVersion != s.Security || e.Locked || e.ID != s.EmployeeID {
+	if e.PINVersion != s.PINVersion || e.SecurityVersion != s.Security || e.Locked || e.ID != s.EmployeeID || s.Generation != d.Generation {
 		return nil, nil, nil, SessionExpired
 	}
 	d.accessEnd = s.Expires
@@ -84,8 +85,8 @@ func (b *Broker) issueSession(ctx context.Context, tx *sql.Tx, e *employeeRecord
 	if _, err := tx.ExecContext(ctx, `UPDATE harness_sessions SET revoked=TRUE WHERE device_id=$1`, d.ID); err != nil {
 		return nil, err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO harness_sessions(id,device_id,employee_id,access_hash,refresh_hash,security_version,pin_version,expires_at,refresh_expires_at)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`, uuid.NewString(), d.ID, e.ID, digest(s.AccessToken), digest(s.RefreshToken), e.SecurityVersion, e.PINVersion, s.ExpiresAt, s.RefreshExpiresAt)
+	_, err := tx.ExecContext(ctx, `INSERT INTO harness_sessions(id,device_id,employee_id,access_hash,refresh_hash,security_version,pin_version,expires_at,refresh_expires_at,device_key_id)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,'')::uuid)`, uuid.NewString(), d.ID, e.ID, digest(s.AccessToken), digest(s.RefreshToken), e.SecurityVersion, e.PINVersion, s.ExpiresAt, s.RefreshExpiresAt, d.Generation)
 	return s, err
 }
 
@@ -315,7 +316,7 @@ func (b *Broker) Refresh(ctx context.Context, r *http.Request, body []byte, toke
 		}
 		return nil, SessionExpired
 	}
-	if s.Revoked || s.RefreshHash != digest(token) || !b.now().Before(s.RefreshExpires) || current.Locked || current.GroupID != b.groupID || current.Status != "active" || current.PINVersion != s.PINVersion || current.SecurityVersion != s.Security {
+	if s.Revoked || s.Generation != d.Generation || s.EmployeeID != d.EmployeeID || s.RefreshHash != digest(token) || !b.now().Before(s.RefreshExpires) || current.Locked || current.GroupID != b.groupID || current.Status != "active" || current.PINVersion != s.PINVersion || current.SecurityVersion != s.Security {
 		return nil, SessionExpired
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO harness_refresh_replay(refresh_hash,session_id) VALUES($1,$2) ON CONFLICT DO NOTHING`, s.RefreshHash, s.ID)
@@ -357,7 +358,7 @@ func (b *Broker) Retire(ctx context.Context, r *http.Request, body []byte, token
 	action := "employee.signout"
 	if disconnect {
 		action = "device.disconnect"
-		_, err = tx.ExecContext(ctx, `UPDATE harness_requests SET state='cancelled',version=version+1,updated_at=NOW() WHERE device_id=$1 AND state IN ('pending','approved')`, d.ID)
+		_, err = tx.ExecContext(ctx, `UPDATE harness_requests SET state='cancelled',version=version+1,updated_at=NOW() WHERE (device_id=$1 OR replace_device_id=$1) AND state IN ('invited','pending','approved')`, d.ID)
 		if err != nil {
 			return err
 		}

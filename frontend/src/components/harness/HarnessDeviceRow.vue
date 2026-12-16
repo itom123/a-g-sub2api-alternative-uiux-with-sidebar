@@ -10,6 +10,9 @@
       <p>{{ t('harness.deviceStates.' + device.status) }}</p>
       <p v-if="employee.status === 'paused'">{{ t('harness.personPaused') }}</p>
       <p v-if="device.status !== 'revoked' && device.reauthorize_required">{{ t('harness.reauthorizeRequired') }}</p>
+      <p v-if="device.key_mode">{{ t(device.key_mode === 'dedicated' ? 'harness.deviceAccess' : 'harness.legacyAccess') }}</p>
+      <p v-if="device.issued_at">{{ t('harness.issued') }} {{ date(device.issued_at, locale) }}</p>
+      <p v-if="suggestRotation">{{ t('harness.rotationReminder') }}</p>
       <p class="caption">{{ t('harness.lastSeen') }} {{ date(device.last_seen, locale) }}</p>
     </div>
     <div>
@@ -18,6 +21,8 @@
     </div>
     <div class="ag-toolbar">
       <button class="btn btn-secondary btn-sm" :disabled="busy" @click="emit('rename', device)">{{ t('harness.rename') }}</button>
+      <button v-if="device.key_mode && employee.status === 'active'" class="btn btn-secondary btn-sm" type="button"
+              data-testid="harness-rotate" :disabled="busy" @click="emit('rotate', employee, device)">{{ t('harness.rotate') }}</button>
       <template v-if="device.status !== 'revoked'">
         <button class="btn btn-secondary btn-sm" :disabled="busy" @click="emit('toggle', device)">
           {{ t(device.status === 'paused' ? 'harness.resume' : 'harness.pause') }}
@@ -32,11 +37,13 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { date, money, type ManagedComputer } from './workspace'
-import type { HarnessDevice } from '@/api/harness'
+import type { HarnessDevice, HarnessEmployee } from '@/api/harness'
 
 const props = defineProps<ManagedComputer & { busy: boolean; showPerson?: boolean }>()
-const emit = defineEmits<{ rename: [device: HarnessDevice]; toggle: [device: HarnessDevice]; revoke: [device: HarnessDevice] }>()
+const emit = defineEmits<{ rotate: [employee: HarnessEmployee, device: HarnessDevice]; rename: [device: HarnessDevice]; toggle: [device: HarnessDevice]; revoke: [device: HarnessDevice] }>()
 const { t, locale } = useI18n()
+const suggestRotation = computed(() => props.device.status !== 'revoked' && props.device.issued_at &&
+  Date.now() - Date.parse(props.device.issued_at) >= 30 * 86400000)
 const label = computed(() => props.device.alias || props.device.hostname || t('harness.unnamed'))
 </script>
 

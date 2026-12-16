@@ -12,7 +12,7 @@
           <button v-if="model" type="button" data-testid="harness-add-employee" class="btn btn-primary"
                   :disabled="blocked" @click="editEmployee()">
             <Icon name="userPlus" size="sm" aria-hidden="true" />
-            {{ t(model.mode === 'personal' && model.available.length ? 'harness.firstEmployee' : 'harness.addEmployee') }}
+            {{ t(model.mode === 'personal' && (deviceKeys || model.available.length) ? 'harness.firstEmployee' : 'harness.addEmployee') }}
           </button>
         </div>
       </header>
@@ -32,7 +32,7 @@
           </div>
           <div class="ag-toolbar">
             <RouterLink v-if="model.mode === 'personal'" class="btn btn-secondary btn-sm" to="/dashboard">{{ t('dashboard.title') }}</RouterLink>
-            <RouterLink class="btn btn-secondary btn-sm" to="/keys" target="_blank" rel="noopener noreferrer">
+            <RouterLink v-if="!deviceKeys" class="btn btn-secondary btn-sm" to="/keys" target="_blank" rel="noopener noreferrer">
               {{ t('harness.manageKeys') }}
             </RouterLink>
           </div>
@@ -71,8 +71,9 @@
           </div>
           <ol>
             <li>
-              <strong>{{ t('harness.assign') }}</strong>
-              <p>{{ model.available.length ? t('harness.keyCount', { count: model.available.length }) : t('harness.noKeys') }}</p>
+              <strong>{{ t(deviceKeys ? 'harness.confirmGroup' : 'harness.assign') }}</strong>
+              <p v-if="deviceKeys">{{ t('harness.dedicatedStep') }}</p>
+              <p v-else>{{ model.available.length ? t('harness.keyCount', { count: model.available.length }) : t('harness.noKeys') }}</p>
             </li>
             <li><strong>{{ t('harness.inviteTitle') }}</strong><p>{{ t('harness.inviteStep') }}</p></li>
             <li><strong>{{ t('harness.reviewTitle') }}</strong><p>{{ t('harness.reviewStep') }}</p></li>
@@ -92,13 +93,13 @@
     </div>
 
     <HarnessEmployeeForm v-model="employeeDraft" :show="employeeDialog" :person="editingPerson" :choices="choices"
-                         :group-name="state?.assignment_group?.name" :assigned-group="assignedGroup"
+                         :device-keys="deviceKeys" :group-id="state?.assignment_group?.id" :group-name="state?.assignment_group?.name" :assigned-group="assignedGroup"
                          :images-supported="imagesSupported" :busy="busy" :loading="loading" :blocked="blocked || writeUncertain"
-                         :error="writeUncertain ? t('harness.checkWrite') : error" :stale="loadError" @refresh="reviewEmployeeWrite" @cancel="cancelEmployee"
+                         :error="writeUncertain ? t(deviceKeys ? 'harness.dedicatedUncertain' : 'harness.checkWrite') : error" :stale="loadError" @refresh="reviewEmployeeWrite" @cancel="cancelEmployee"
                          @reset="resetEmployee" @save="saveEmployee" />
     <BaseDialog :show="!!limitsEmployee" :title="t('harness.limits')" width="normal" @close="!busy && (limitsEmployee = undefined)">
       <form id="harness-limits-form" class="space-y-4" @submit.prevent="saveLimits">
-        <strong>{{ limitsEmployee?.name }} · {{ limitsEmployee?.key_name }}</strong>
+        <strong>{{ limitsEmployee?.name }} · {{ limitsEmployee?.device_keys_only ? t('harness.employeeBudget') : limitsEmployee?.key_name }}</strong>
         <p>{{ t('harness.sharedLimits') }}</p>
         <label class="check"><input v-model="unlimited" type="checkbox" />{{ t('harness.unlimited') }}</label>
         <label v-for="field in limitFields" :key="field.key" class="block">
@@ -123,6 +124,8 @@
     <BaseDialog :show="!!invitation" :title="t('harness.invitation')" width="normal" @close="invitation = undefined">
       <div v-if="invitation" class="space-y-4">
         <strong>{{ invitation.name }}</strong>
+        <p v-if="invitation.target">{{ t('harness.rotateHint', { device: invitation.target }) }}</p>
+        <p v-if="deviceKeys">{{ t('harness.newPair') }}</p>
         <p>{{ t('harness.inviteHint') }}</p>
         <input :value="invitation.invitation" readonly autocomplete="off" class="input w-full font-mono" :aria-label="t('harness.invitation')" />
         <p>{{ t('harness.expires') }} {{ date(invitation.expires_at) }}</p>
@@ -132,13 +135,13 @@
     </BaseDialog>
     <BaseDialog :show="!!revoking" :title="t('harness.revoke')" width="normal" @close="!busy && (revoking = undefined)">
       <strong>{{ revoking?.alias || revoking?.hostname }} · {{ revoking?.id.slice(-8) }}</strong>
-      <p>{{ t('harness.revokeHint') }}</p>
+      <p>{{ t(revoking?.key_mode === 'dedicated' ? 'harness.permanentRevoke' : 'harness.revokeHint') }}</p>
       <p v-if="error" role="alert">{{ error }}</p>
       <template #footer><button class="btn btn-danger" :disabled="blocked" @click="confirmRevoke">{{ t('harness.confirmRevoke') }}</button></template>
     </BaseDialog>
     <BaseDialog :show="!!removingEmployee" :title="t('harness.removeEmployee')" width="normal" @close="!busy && (removingEmployee = undefined)">
-      <strong>{{ removingEmployee?.name }} · {{ removingEmployee?.key_name }}</strong>
-      <p>{{ t('harness.removeEmployeeHint') }}</p>
+      <strong>{{ removingEmployee?.name }} · {{ removingEmployee?.device_keys_only ? t('harness.employeeBudget') : removingEmployee?.key_name }}</strong>
+      <p>{{ t(removingEmployee?.device_keys_only ? 'harness.removeDedicated' : 'harness.removeEmployeeHint') }}</p>
       <p v-if="error" role="alert">{{ error }}</p>
       <template #footer><button class="btn btn-danger" :disabled="blocked" @click="confirmRemoveEmployee">{{ t('harness.removeEmployee') }}</button></template>
     </BaseDialog>
@@ -189,6 +192,7 @@ const state = ref<HarnessState>()
 const checking = ref(false)
 const writeUncertain = ref(false)
 const imagesSupported = ref(false)
+const deviceKeys = ref(false)
 const loading = ref(false)
 const loadError = ref(false)
 const busy = ref(false)
@@ -254,7 +258,7 @@ const validLimits = computed(() => {
 const deviceDraft = ref<HarnessDevice>()
 const deviceAlias = ref('')
 const revoking = ref<HarnessDevice>()
-const invitation = ref<HarnessInvitation & { name: string }>()
+const invitation = ref<HarnessInvitation & { name: string; target?: string }>()
 const copied = ref(false)
 
 let loadVersion = 0
@@ -286,6 +290,7 @@ async function load() {
     if (!supportsOwnerWorkspace(caps)) { auth.clearHarnessOwner(); return }
     const data = await getHarnessState(owner, signal)
     if (!current()) return
+    deviceKeys.value = caps.features?.device_keys_v2 === true
     imagesSupported.value = caps.features?.images === true && data.assignment_group?.images !== false
     state.value = data
     loadError.value = false
@@ -313,7 +318,7 @@ watch(() => auth.harnessOwnerId, () => {
   accountVersion++
   stepUp.onCancel?.()
   state.value = undefined
-  busy.value = loadError.value = imagesSupported.value = writeUncertain.value = false
+  busy.value = loadError.value = deviceKeys.value = imagesSupported.value = writeUncertain.value = false
   employeeDialog.value = unlimited.value = copied.value = false
   employeeDraft.value = emptyDraft()
   drafts.clear()
@@ -383,7 +388,7 @@ async function action(run: Write | Write[]) {
       await load()
       if (current()) {
         const assignment = code === 'MANAGED_ASSIGNMENT_UNAVAILABLE' || (employeeDialog.value && !employeeDraft.value.id)
-        error.value = t(assignment ? 'harness.assignmentChanged' : 'harness.reviewChanges')
+        error.value = t(assignment ? (deviceKeys.value ? 'harness.dedicatedError' : 'harness.assignmentChanged') : 'harness.reviewChanges')
       }
     } else error.value = t('harness.actionFailed')
     return false
@@ -398,11 +403,14 @@ async function action(run: Write | Write[]) {
 function draftFor(e?: HarnessEmployee): Draft {
   return e
     ? { id: e.id, name: e.name, team: e.team, key_id: e.key_id, status: e.status, images: e.images, version: e.version, reauthorize: false }
-    : emptyDraft()
+    : deviceKeys.value
+      ? { ...emptyDraft(), key_mode: 'dedicated', group_id: 0, limits: emptyLimits() }
+      : emptyDraft()
 }
 function editEmployee(e?: HarnessEmployee) {
   error.value = ''
-  employeeDraft.value = drafts.get(e?.id) ?? draftFor(e)
+  const previous = drafts.get(e?.id)
+  employeeDraft.value = previous && (e || (previous.key_mode === 'dedicated') === deviceKeys.value) ? previous : draftFor(e)
   employeeDialog.value = true
 }
 function cancelEmployee() {
@@ -421,8 +429,11 @@ function resetEmployee() {
   employeeDraft.value = draftFor(editingPerson.value)
 }
 async function saveEmployee() {
-  if (writeUncertain.value || !selectedKey.value || !employeeDraft.value.name) return
+  if (blocked.value || writeUncertain.value || !employeeDraft.value.name) return
   const { id, ...edit } = employeeDraft.value
+  if (!id && deviceKeys.value) {
+    if (edit.key_mode !== 'dedicated' || !edit.group_id || edit.group_id !== state.value?.assignment_group?.id) return
+  } else if (edit.key_mode || (editingPerson.value?.key_locked ? edit.key_id !== editingPerson.value.key_id : !selectedKey.value)) return
   const version = accountVersion
   let saved = ''
   if (await action(async owner => {
@@ -497,12 +508,13 @@ async function confirmRevoke() {
   const d = revoking.value
   if (d && await action(owner => saveHarnessDevice(owner, d, d.alias, 'revoked'))) revoking.value = undefined
 }
-async function invite(e: HarnessEmployee) {
+async function invite(e: HarnessEmployee, target?: HarnessDevice) {
+  if (target && (!deviceKeys.value || e.id !== target.employee_id)) return
   const version = accountVersion
   await action(async owner => {
-    const result = await inviteHarnessDevice(owner, e.id)
+    const result = target ? await inviteHarnessDevice(owner, e.id, target) : await inviteHarnessDevice(owner, e.id)
     if (version === accountVersion && owner === auth.harnessOwnerId) {
-      invitation.value = { ...result, name: e.name }
+      invitation.value = { ...result, name: e.name, target: target?.id.slice(-8) }
       copied.value = false
     }
   })
