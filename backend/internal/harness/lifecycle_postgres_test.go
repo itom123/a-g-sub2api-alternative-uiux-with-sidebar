@@ -30,7 +30,7 @@ import (
 
 // The optional local integration target starts its own disposable PostgreSQL.
 // It never reads an application DSN or connects to an existing database.
-func localHarnessDatabase(t *testing.T) *sql.DB {
+func localHarnessDatabase(t *testing.T, beforeDeviceKeys ...func(*sql.DB)) *sql.DB {
 	t.Helper()
 	bin := os.Getenv("HARNESS_TEST_PG_BIN")
 	if bin == "" {
@@ -109,6 +109,9 @@ func localHarnessDatabase(t *testing.T) *sql.DB {
 	require.NoError(t, err)
 	_, err = db.Exec(string(attempts))
 	require.NoError(t, err)
+	for _, seed := range beforeDeviceKeys {
+		seed(db)
+	}
 	deviceKeys, err := os.ReadFile(filepath.Join("..", "..", "migrations", "912_fork_harness_device_keys.sql"))
 	require.NoError(t, err)
 	for range 2 {
@@ -227,7 +230,10 @@ func requireAssignmentRejection(t *testing.T, b *Broker, edit EmployeeEdit, grou
 }
 
 func TestHarnessLifecycleIsolatedPostgres(t *testing.T) {
-	db := localHarnessDatabase(t)
+	var legacyKey ed25519.PrivateKey
+	var legacyToken string
+	db := localHarnessDatabase(t, func(db *sql.DB) { legacyKey, legacyToken = seedLegacyHistory(t, db) })
+	verifyLegacyHistory(t, db, legacyKey, legacyToken)
 	b, _ := proofFixture(t)
 	b.db = db
 	group := &service.Group{ID: 31, Name: "fixture composite", Platform: service.PlatformComposite, Status: service.StatusActive, IsExclusive: true, SubscriptionType: service.SubscriptionTypeStandard, AllowImageGeneration: true}

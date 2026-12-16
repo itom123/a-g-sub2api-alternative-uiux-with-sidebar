@@ -83,6 +83,8 @@ type allowance struct {
 	ExpiresAt  *time.Time        `json:"expires_at,omitempty"`
 	IssuedAt   *time.Time        `json:"issued_at,omitempty"`
 	Windows    []allowanceWindow `json:"windows"`
+
+	HistoryLocator string `json:"history_locator_v1,omitempty"`
 }
 
 func deviceAllowance(d *deviceRecord, e *employeeRecord, key *service.APIKey, limits *service.APIKeyRateLimitData, now time.Time) allowance {

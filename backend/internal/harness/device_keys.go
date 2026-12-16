@@ -56,37 +56,41 @@ func (b *Broker) deviceCredential(ctx context.Context, q rowQuery, d *deviceReco
 
 // The employee and request are already locked. Serializing on the installation
 // makes two concurrent approvals for the same previous version mutually exclusive.
-func (b *Broker) issueDeviceKey(ctx context.Context, tx *sql.Tx, e *employeeRecord, p *requestSecret) (string, string, error) {
+func (b *Broker) issueDeviceKey(ctx context.Context, tx *sql.Tx, e *employeeRecord, p *requestSecret) (string, string, bool, error) {
+	rotated := false
 	if p.ReplaceDevice != "" {
 		prior, err := scanDevice(tx.QueryRowContext(ctx, "SELECT "+deviceColumns+" FROM harness_devices WHERE id=$1 FOR UPDATE", p.ReplaceDevice))
 		if err != nil || prior.EmployeeID != e.ID || prior.OwnerID != e.OwnerID || prior.Version != p.ReplaceVersion {
-			return "", "", Conflict
+			return "", "", false, Conflict
 		}
+		// The existing audit event distinguishes an actual rotation from
+		// a fresh grant for a paused, superseded or already retired target.
+		rotated = prior.Status == "active" && prior.SecurityVersion == e.SecurityVersion
 		if p.Device != prior.ID {
 			// A reinstall may have lost its signing identity. Retain the old
 			// installation and usage while retiring only its authorization.
 			if _, err = tx.ExecContext(ctx, `UPDATE harness_devices SET status='revoked',version=version+1 WHERE id=$1`, prior.ID); err != nil {
-				return "", "", err
+				return "", "", false, err
 			}
 			if _, err = tx.ExecContext(ctx, `UPDATE harness_sessions SET revoked=TRUE WHERE device_id=$1`, prior.ID); err != nil {
-				return "", "", err
+				return "", "", false, err
 			}
 		} else if prior.PublicKey != p.Public {
-			return "", "", Denied
+			return "", "", false, Denied
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE harness_device_keys SET retired_at=NOW()
  WHERE device_id=$1 AND employee_id=$2 AND retired_at IS NULL`, prior.ID, e.ID); err != nil {
-			return "", "", err
+			return "", "", false, err
 		}
 	} else if p.ReplaceVersion != 0 {
-		return "", "", Conflict
+		return "", "", false, Conflict
 	}
 	generation := uuid.NewString()
 	verifier, token := b.deriveDeviceKey(e, p.Device, generation, p.ID)
 	_, err := tx.ExecContext(ctx, `INSERT INTO harness_device_keys(id,request_id,device_id,employee_id,owner_id,group_id,billing_key_id,verifier)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, generation, p.ID, p.Device, e.ID, e.OwnerID, e.GroupID, e.KeyID, verifier)
 	if err != nil {
-		return "", "", err
+		return "", "", false, err
 	}
-	return generation, token, nil
+	return generation, token, rotated, nil
 }

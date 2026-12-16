@@ -242,7 +242,7 @@ func (b *Broker) RedeemPair(ctx context.Context, r *http.Request, body []byte, i
 		}
 		return enrollment(token), tx.Commit()
 	}
-	generation, token, err := b.issueDeviceKey(ctx, tx, current, p)
+	generation, token, rotated, err := b.issueDeviceKey(ctx, tx, current, p)
 	if err != nil {
 		return nil, err
 	}
@@ -277,8 +277,10 @@ func (b *Broker) RedeemPair(ctx context.Context, r *http.Request, body []byte, i
 		return nil, err
 	}
 	action := "device.key.issued"
-	if p.ReplaceVersion > 0 {
+	if rotated {
 		action = "device.key.rotated"
+	}
+	if p.ReplaceVersion > 0 {
 		// A reset approval from the previous generation cannot cross the switch.
 		if _, err = tx.ExecContext(ctx, `UPDATE harness_requests SET state='cancelled',version=version+1,updated_at=NOW()
  WHERE device_id=$1 AND kind='pin_reset' AND state IN ('pending','approved')`, p.ReplaceDevice); err != nil {

@@ -363,7 +363,9 @@ func (b *Broker) DeviceHTTP(c *gin.Context, catalog Catalog) {
 				err = Unavailable
 			}
 			if err == nil && operation == "allowance" {
-				result = deviceAllowance(d, e, key, limits, b.now())
+				a := deviceAllowance(d, e, key, limits, b.now())
+				a.HistoryLocator = b.historyLocator(ctx, d, e, token)
+				result = a
 			} else if err == nil {
 				result = employeeQuota(e.ID, key, limits, b.now())
 			}
