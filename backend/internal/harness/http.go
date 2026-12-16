@@ -23,7 +23,7 @@ func fail(c *gin.Context, err error) {
 		status = 400
 	case ProofInvalid, SessionExpired, PINInvalid:
 		status = 401
-	case Conflict, Used:
+	case Conflict, Used, AssignmentBlocked:
 		status = 409
 	case LimitReached, PINLocked:
 		status = 429
@@ -177,6 +177,12 @@ func (b *Broker) OwnerHTTP(c *gin.Context) {
 		if err = decode(raw, &in); err == nil {
 			var id string
 			id, err = b.EditEmployee(ctx, uid, c.Param("id"), in)
+			// The selected key or image permission may have changed since
+			// owner/state. Keep a real loss of admission indistinguishable
+			// from any other owner denial. Never retry a write here.
+			if err != nil && safeCode(err) == Denied && b.OwnerEligible(ctx, uid) {
+				err = AssignmentBlocked
+			}
 			result = gin.H{"id": id}
 		}
 	case "limits":

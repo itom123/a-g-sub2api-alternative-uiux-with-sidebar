@@ -94,6 +94,9 @@ export const useAuthStore = defineStore('auth', () => {
 
   // A cached profile may restore ordinary navigation, never owner access.
   const admittedOwner = ref<number | null>(null)
+  // Allows an already open page to offer a retry with all private state
+  // removed. It never grants access, participates in routing in, or persists.
+  const harnessRecheckNeeded = ref(false)
   const harnessOwnerId = computed(() =>
     isAuthenticated.value && user.value?.id === admittedOwner.value ? admittedOwner.value : null)
   let session = 0
@@ -104,6 +107,7 @@ export const useAuthStore = defineStore('auth', () => {
   let profileController = new AbortController()
 
   function clearHarnessOwner() {
+    harnessRecheckNeeded.value = false
     admittedOwner.value = null
     admission++
   }
@@ -151,14 +155,27 @@ export const useAuthStore = defineStore('auth', () => {
       clearTabSession()
       return
     }
-    // Ignore an ordinary same-account profile update or token rotation.
-    // A peer login can write the two entries in either order.
+    // Another tab may replace the token before it writes the profile.
+    // A matching cached ID alone cannot keep private access alive.
     const savedToken = localStorage.getItem(AUTH_TOKEN_KEY)
     const savedUser = localStorage.getItem(AUTH_USER_KEY)
-    if (!savedToken || !savedUser) return
+    if (!savedToken || !savedUser) {
+      if (acceptingProfile) clearTabSession()
+      return
+    }
     try {
       const { harness_owner: _ignored, ...cached } = JSON.parse(savedUser)
-      if (acceptingProfile && cached.id === user.value?.id && token.value) return
+      if (acceptingProfile && cached.id === user.value?.id && token.value) {
+        if (event.key === AUTH_TOKEN_KEY && savedToken !== token.value && (harnessOwnerId.value !== null || harnessRecheckNeeded.value)) {
+          // Keep the ordinary session intact during a same-account rotation.
+          // Re-establish the private projection only from the new live profile.
+          beginSession()
+          stopAutoRefresh()
+          stopTokenRefresh()
+          restoreProfile(savedToken, cached, true)
+        }
+        return
+      }
       clearTabSession()
       if (!Number.isSafeInteger(cached.id) || cached.id <= 0) return
       // The next normal profile refresh supplies any private owner signal.
@@ -551,9 +568,18 @@ export const useAuthStore = defineStore('auth', () => {
     const request = ++profile
     const access = admission
     const previous = user.value?.id
+    const initialToken = localStorage.getItem(AUTH_TOKEN_KEY)
     try {
       const response = await authAPI.getCurrentUser(profileController.signal)
       if (version !== session || request !== profile || !acceptingProfile) {
+        if (user.value) return user.value
+        throw new Error('Session changed')
+      }
+      // The storage event can follow a profile reply. Do not overwrite a
+      // replacement profile or publish the previous owner's admission.
+      if (initialToken !== localStorage.getItem(AUTH_TOKEN_KEY) &&
+          (admittedOwner.value !== null || harnessRecheckNeeded.value || response.data.harness_owner === true)) {
+        clearHarnessOwner()
         if (user.value) return user.value
         throw new Error('Session changed')
       }
@@ -561,6 +587,7 @@ export const useAuthStore = defineStore('auth', () => {
         runMode.value = response.data.run_mode
       }
       const { run_mode: _run_mode, harness_owner, ...userData } = response.data
+      harnessRecheckNeeded.value = false
       if (previous !== undefined && previous !== userData.id) clearHarnessOwner()
       user.value = userData
       admittedOwner.value = harness_owner === true && access === admission && (previous === undefined || previous === userData.id)
@@ -572,9 +599,14 @@ export const useAuthStore = defineStore('auth', () => {
       return userData
     } catch (error) {
       if (version !== session || request !== profile) throw error
+      const status = (error as { status?: number } | null)?.status
+      const recheck = access === admission && !!initialToken && initialToken === localStorage.getItem(AUTH_TOKEN_KEY) &&
+        (harnessOwnerId.value !== null || harnessRecheckNeeded.value) &&
+        (status === 0 || status === 429 || (status !== undefined && status >= 500))
       clearHarnessOwner()
+      harnessRecheckNeeded.value = recheck
       // If refresh fails with 401, clear auth state
-      if ((error as { status?: number }).status === 401) {
+      if (status === 401) {
         clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       }
       throw error
@@ -613,6 +645,7 @@ export const useAuthStore = defineStore('auth', () => {
     // Computed
     isAuthenticated,
     harnessOwnerId,
+    harnessRecheckNeeded,
     awaitHarnessOwner,
     clearHarnessOwner,
     onAuthStorage: computed(() => onAuthStorage),

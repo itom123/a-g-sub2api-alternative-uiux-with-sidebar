@@ -21,7 +21,7 @@ function render() {
 beforeEach(() => {
  vi.resetAllMocks(); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); server = { ...pending }
  mock.account = reactive({ user: { id: 1 }, harnessOwnerId: 1 as number | null, clearHarnessOwner: () => { mock.account.harnessOwnerId = null } })
- mock.caps.mockResolvedValue({ enabled: true, protocol: 1 })
+ mock.caps.mockResolvedValue({ enabled: true, protocol: 1, client_protocol_min: 1, pin_digits: 8, approval_poll_seconds: 5 })
  mock.inbox.mockImplementation(async () => ({ requests: [{ ...server }], server_time: '2026-12-14T00:00:00Z' }))
  mock.decide.mockImplementation(async () => { server = { ...server, state: 'approved', version: 3 }; return { ...server } })
 })

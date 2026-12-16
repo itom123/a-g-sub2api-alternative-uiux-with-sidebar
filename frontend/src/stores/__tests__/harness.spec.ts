@@ -9,7 +9,7 @@ vi.mock('@/stores/auth', () => ({ useAuthStore: () => account.current }))
 vi.mock('@/api/harness', () => ({ getHarnessCapabilities: api.caps, getHarnessInbox: api.inbox }))
 beforeEach(() => {
   account.current = reactive({ harnessOwnerId: 1 as number | null, clearHarnessOwner: () => { account.current.harnessOwnerId = null } })
-  vi.resetAllMocks(); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); setActivePinia(createPinia()); api.caps.mockResolvedValue({ enabled: true, protocol: 1 }); api.inbox.mockResolvedValue({ requests: [], server_time: '2026-12-14T00:00:00Z' }) })
+  vi.resetAllMocks(); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); setActivePinia(createPinia()); api.caps.mockResolvedValue({ enabled: true, protocol: 1, client_protocol_min: 1, pin_digits: 8, approval_poll_seconds: 5 }); api.inbox.mockResolvedValue({ requests: [], server_time: '2026-12-14T00:00:00Z' }) })
 afterEach(() => { vi.useRealTimers() })
 
 describe('Harness owner inbox', () => {

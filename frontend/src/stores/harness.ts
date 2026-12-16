@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { useAuthStore } from './auth'
+import { supportsOwnerWorkspace } from '@/components/harness/workspace'
 import { getHarnessCapabilities, getHarnessInbox, type HarnessRequest } from '@/api/harness'
 
 // All browsers use the owner-scoped server inbox. No approval authority or
@@ -35,7 +36,8 @@ export const useHarnessStore = defineStore('harness', () => {
   watch(() => auth.harnessOwnerId, reset, { flush: 'sync' })
   function checkDenial(error: unknown) {
     const cause = error as { status?: number; code?: string } | null
-    if (cause?.status !== 401 && cause?.status !== 403 && cause?.code !== 'MANAGED_NOT_AVAILABLE') return false
+    if (cause?.status !== 401 && cause?.status !== 403 &&
+        cause?.code !== 'MANAGED_NOT_AVAILABLE' && cause?.code !== 'MANAGED_ACCESS_UNAVAILABLE') return false
     auth.clearHarnessOwner()
     reset()
     return true
@@ -45,7 +47,7 @@ export const useHarnessStore = defineStore('harness', () => {
     if (rows.some(r => {
       const before = previous.get(r.id)
       return before ? before.state !== r.state || before.version !== r.version
-        : !!serverTime.value && (r.state === 'approved' || r.state === 'consumed')
+        : !!serverTime.value && (r.state === 'approved' || r.state === 'consumed' || r.state === 'pending')
     })) snapshotRevision.value++
     requests.value = rows
   }
@@ -94,7 +96,7 @@ export const useHarnessStore = defineStore('harness', () => {
     try {
       const caps = await getHarnessCapabilities(controller.signal)
       if (version !== generation || id !== auth.harnessOwnerId) return
-      if (caps.enabled !== true || caps.protocol !== 1) {
+      if (!supportsOwnerWorkspace(caps)) {
         auth.clearHarnessOwner()
         reset()
         return
