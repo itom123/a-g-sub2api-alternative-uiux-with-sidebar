@@ -83,7 +83,7 @@ func (b *Broker) issueDeviceKey(ctx context.Context, tx *sql.Tx, e *employeeReco
 	}
 	generation := uuid.NewString()
 	verifier, token := b.deriveDeviceKey(e, p.Device, generation, p.ID)
-	_, err = tx.ExecContext(ctx, `INSERT INTO harness_device_keys(id,request_id,device_id,employee_id,owner_id,group_id,billing_key_id,verifier)
+	_, err := tx.ExecContext(ctx, `INSERT INTO harness_device_keys(id,request_id,device_id,employee_id,owner_id,group_id,billing_key_id,verifier)
  VALUES($1,$2,$3,$4,$5,$6,$7,$8)`, generation, p.ID, p.Device, e.ID, e.OwnerID, e.GroupID, e.KeyID, verifier)
 	if err != nil {
 		return "", "", err
