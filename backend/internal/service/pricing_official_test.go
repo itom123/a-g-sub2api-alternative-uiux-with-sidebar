@@ -10,7 +10,7 @@ import (
 
 func TestOfficialPricingCorrectsStaleCatalogAndKeepsOperatorOverrides(t *testing.T) {
 	const catalog = `{
-		"gpt-5.6-sol": {"input_cost_per_token": 0.000005, "output_cost_per_token": 0.00003, "max_input_tokens": 922000},
+		"gpt-5.6-sol": {"input_cost_per_token": 0.000004, "output_cost_per_token": 0.00002, "max_input_tokens": 922000},
 		"claude-sonnet-5-5": {"input_cost_per_token": 0.000002, "output_cost_per_token": 0.00001, "cache_read_input_token_cost": 0.0000002},
 		"bedrock/claude-sonnet-5-5": {"input_cost_per_token": 0.000009, "cache_read_input_token_cost": 0.0000009},
 		"custom-model": {"input_cost_per_token": 0.000007}
@@ -18,8 +18,11 @@ func TestOfficialPricingCorrectsStaleCatalogAndKeepsOperatorOverrides(t *testing
 	svc := &PricingService{}
 	data, err := svc.parseCatalogPricingData([]byte(catalog))
 	require.NoError(t, err)
-	require.InDelta(t, 4e-6, data["gpt-5.6-sol"].InputCostPerToken, 1e-15)
-	require.InDelta(t, 20e-6, data["gpt-5.6-sol"].OutputCostPerToken, 1e-15)
+	require.InDelta(t, 5e-6, data["gpt-5.6-sol"].InputCostPerToken, 1e-15)
+	require.InDelta(t, 30e-6, data["gpt-5.6-sol"].OutputCostPerToken, 1e-15)
+	require.InDelta(t, 0.5e-6, data["gpt-5.6-sol"].CacheReadInputTokenCost, 1e-15)
+	require.InDelta(t, 6.25e-6, data["gpt-5.6-sol"].CacheCreationInputTokenCost, 1e-15)
+	require.InDelta(t, 12.5e-6, data["gpt-5.6-sol"].CacheCreationInputTokenCostAbove12hr, 1e-15)
 	require.InDelta(t, 0.1e-6, data["claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
 	require.InDelta(t, 0.9e-6, data["bedrock/claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
 	require.InDelta(t, 7e-6, data["custom-model"].InputCostPerToken, 1e-15)
