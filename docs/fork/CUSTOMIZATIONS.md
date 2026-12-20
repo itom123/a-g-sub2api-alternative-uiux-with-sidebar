@@ -337,6 +337,11 @@ before handoff. The exported endpoint never falls back to the browser origin. Pr
 role models must remain in the key's catalog; dedicated media models are excluded from chat/code defaults.
 Codex retains its provider authentication/header configuration without overriding global features.
 
+Composite groups additionally offer Claude Code and Gemini CLI using authenticated
+client-specific model discovery and the same route/key revalidation. Composite
+Codex imports use HTTP only; ordinary OpenAI keys retain their transport choice.
+No hard-coded model or browser-origin route replaces a failed discovery.
+
 The exact GET catalog routes `/v1/models` and `/antigravity/v1/models` allow non-credentialed browser
 CORS with an explicit bearer key, so a regional route can be checked from either portal. This does not
 exempt gateway authentication, IP restrictions or billing admission, or grant CORS to account/admin or

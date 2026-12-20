@@ -26,6 +26,23 @@ beforeEach(() => {
 afterEach(() => { mounted.forEach(wrapper => wrapper.unmount()); mounted.length = 0; vi.restoreAllMocks() })
 
 describe('CC Switch import workflow', () => {
+  it.each([
+    ['claude', 'claude-sonnet-test'], ['gemini', 'gemini-test'], ['codex', 'gpt-test']
+  ])('imports a Composite key with the selected %s catalog', async (client, model) => {
+    const row = key(1, 'composite')
+    mocks.key.mockResolvedValue(row)
+    mocks.models.mockResolvedValue(['claude-sonnet-test', 'gemini-test', 'gpt-test'])
+    const wrapper = render(row); await flushPromises()
+    await wrapper.get('[data-testid="ccs-client"]').setValue(client); await flushPromises()
+    await wrapper.get('[data-testid="ccs-model"]').setValue(model)
+    if (client === 'codex') expect(wrapper.get('[data-testid="ccs-transport"]').text()).not.toContain('ccSwitchImport.codexTransportWebSocket')
+    await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
+    expect(mocks.models).toHaveBeenLastCalledWith(row.key, 'composite', 'https://default.example', expect.anything(), client)
+    const params = new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams
+    expect(params.get('app')).toBe(client)
+    expect(params.get('model')).toBe(model)
+    if (client === 'codex') expect(JSON.parse(atob(params.get('config')!)).config).toContain('supports_websockets = false')
+  })
   it.each(['http', 'websocket'] as const)('hands off an explicit Codex %s choice after current key and model checks', async transport => {
     const row = key(1, 'openai')
     mocks.key.mockResolvedValue(row)
@@ -69,7 +86,7 @@ describe('CC Switch import workflow', () => {
     await wrapper.get('[data-testid="ccs-submit"]').trigger('click'); await flushPromises()
     expect(mocks.key).toHaveBeenCalledTimes(3)
     expect(mocks.models).toHaveBeenCalledTimes(3)
-    expect(mocks.models).toHaveBeenLastCalledWith(key().key, 'anthropic', 'https://jp.example/api', expect.anything())
+    expect(mocks.models).toHaveBeenLastCalledWith(key().key, 'anthropic', 'https://jp.example/api', expect.anything(), 'claude-desktop')
     const params = new URL(vi.mocked(window.open).mock.calls[0][0] as string).searchParams
     expect(params.get('app')).toBe('claude-desktop')
     expect(params.get('endpoint')).toBe('https://jp.example/api')
