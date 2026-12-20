@@ -32,7 +32,9 @@ acceptance is not evidence that this version has deployed.
   Codex retains its authenticated manifest and HTTP-only Composite transport;
   native OpenAI keys retain explicit HTTP/WebSocket choice. No default model or
   browser-origin endpoint is substituted. The upstream key quota-reset regression
-  is ported to the fork's current test selectors.
+  is ported to the fork's current test selectors. Its three parameterized cases
+  increase the required KeysView suite from 29 to 32; CI's exact suite-membership,
+  count and all-cases-passed verifier is retained with that reviewed new count.
 - Upstream usage precision, per-turn WebSocket billing and disconnect changes are
   combined with subscription-first settlement, CNY notifications, AG Ops, Desktop
   credential/auth hooks and the existing global reasoning policy. Existing guards
