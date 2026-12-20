@@ -23,7 +23,7 @@
             <select :id="`ccs-transport-${apiKey?.id}`" v-model="codexTransport" class="input" data-testid="ccs-transport" :disabled="busy">
               <option value="">{{ t('ccSwitchImport.codexTransportDefault') }}</option>
               <option value="http">{{ t('ccSwitchImport.codexTransportHttp') }}</option>
-              <option value="websocket">{{ t('ccSwitchImport.codexTransportWebSocket') }}</option>
+              <option v-if="verifiedKey?.group?.platform !== 'composite'" value="websocket">{{ t('ccSwitchImport.codexTransportWebSocket') }}</option>
             </select>
           </template>
         </li>
@@ -160,12 +160,13 @@ async function loadModels() {
     verifiedKey.value = key
     if (!clients.value.includes(client.value)) client.value = clients.value[0] || 'claude'
     readingKey = false
-    const list = await fetchCcSwitchModels(key.key, key.group!.platform, chosenRoute, requestController.signal)
+    const list = await fetchCcSwitchModels(key.key, key.group!.platform, chosenRoute, requestController.signal, client.value)
     if (request === generation) models.value = list
   } catch (failure) { if (request === generation) error.value = readingKey ? 'keyLookupError' : ccSwitchDiscoveryErrorCode(failure) }
   finally { clearTimeout(timer); if (request === generation) loading.value = false }
 }
 watch(route, () => { if (verifiedKey.value) void loadModels() })
+watch(client, () => { if (verifiedKey.value?.group?.platform === 'composite' && !loading.value) void loadModels() })
 watch(() => props.apiKey, () => {
   codexTransport.value = ''
   model.value = ''; for (const role of CLAUDE_MODEL_ROLES) roleModels[role] = ''
@@ -188,7 +189,7 @@ async function importProvider() {
       error.value = 'policyChanged'; models.value = []; return
     }
     if (!configuredCcSwitchRoutes(settings, '').some(option => option.endpoint === chosen.route)) { error.value = 'policyChanged'; return }
-    const currentModels = await fetchCcSwitchModels(key.key, key.group!.platform, chosen.route, signal)
+    const currentModels = await fetchCcSwitchModels(key.key, key.group!.platform, chosen.route, signal, chosen.client)
     if (request !== generation) return
     const eligible = ccSwitchModelsForClient(currentModels, key.group!.platform, chosen.client)
     if (!eligible.includes(chosen.model) || Object.values(chosen.roles).some(value => value && !eligible.includes(value))) {

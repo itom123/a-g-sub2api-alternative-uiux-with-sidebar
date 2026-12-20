@@ -1,5 +1,12 @@
 # Syncing with upstream (Wei-Shaw/sub2api)
 
+The v0.2.30 integration review and current preservation inventory are in
+[`upgrades/v0.2.30/`](upgrades/v0.2.30/README.md). Stable `v0.2.30` resolves to
+`bbdd6de93857a7c3c1a678488f9a963ba4406896`; it introduces no SQL migration.
+The nonstream disconnect drain defaults to 1800 seconds; video-read staging
+remains opt-in. Keep the existing AG hooks and require actual execution receipts
+before recording either GitHub or live acceptance.
+
 Goal: take upstream fixes and features without losing or silently overriding the fork customizations listed in
 [CUSTOMIZATIONS.md](CUSTOMIZATIONS.md).
 
