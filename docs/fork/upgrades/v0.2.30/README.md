@@ -35,6 +35,11 @@ acceptance is not evidence that this version has deployed.
   is ported to the fork's current test selectors. Its three parameterized cases
   increase the required KeysView suite from 29 to 32; CI's exact suite-membership,
   count and all-cases-passed verifier is retained with that reviewed new count.
+  Upstream channel tests use the fork's accessible icon-button labels and isolate
+  unrelated pricing panels. Animation tests start a fresh fake clock after shared
+  setup; all four unmount phases and the intermediate/final percentage assertions
+  remain. The existing login fixture includes the already-required tab-session
+  ownership callback. These fixture adjustments do not change runtime behavior.
 - Upstream usage precision, per-turn WebSocket billing and disconnect changes are
   combined with subscription-first settlement, CNY notifications, AG Ops, Desktop
   credential/auth hooks and the existing global reasoning policy. Existing guards

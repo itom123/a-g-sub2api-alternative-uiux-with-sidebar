@@ -32,6 +32,8 @@ function mountView() {
   return mount(ChannelsView, {
     global: {
       stubs: {
+        PricingVisibilityPanel: true,
+        StandardPricingCatalog: true,
         AppLayout: defineComponent({ template: '<main><slot /></main>' }),
         TablePageLayout: defineComponent({
           template: '<section><slot name="filters" /><slot name="table" /><slot name="pagination" /></section>'
@@ -63,7 +65,8 @@ function mountView() {
 type View = ReturnType<typeof mountView>
 
 async function clickButton(wrapper: View, text: string) {
-  const button = wrapper.findAll('button').find(button => button.text() === text)
+  const button = wrapper.findAll('button').find(button =>
+    button.text() === text || button.attributes('title') === text || button.attributes('aria-label') === text)
   expect(button).toBeDefined()
   await button!.trigger('click')
   await flushPromises()
