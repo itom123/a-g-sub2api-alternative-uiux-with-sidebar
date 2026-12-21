@@ -1,6 +1,7 @@
 <template>
   <div class="relative" ref="containerRef">
     <button
+      ref="triggerRef"
       type="button"
       @click="toggle"
       :aria-expanded="isOpen"
@@ -22,8 +23,11 @@
       </span>
     </button>
 
+    <!-- Teleported and placed by useFloatingPanel: inside the visible screen at every width from the tablet up, and
+         scrolled within itself on a short screen. On phones (640px and under) it is goblin.css's bottom sheet. -->
+    <Teleport to="body">
     <Transition name="date-picker-dropdown">
-      <div v-if="isOpen" class="date-picker-dropdown">
+      <div v-if="isOpen" ref="dropdownRef" class="date-picker-dropdown" data-testid="date-range-panel" @keydown="onPanelKeydown">
         <!-- Quick presets -->
         <div class="date-picker-presets">
           <button
@@ -75,6 +79,7 @@
         </div>
       </div>
     </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -82,6 +87,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import { useFloatingPanel } from '@/composables/useFloatingPanel'
 
 interface DatePreset {
   labelKey: string
@@ -107,6 +113,54 @@ const { t, locale } = useI18n()
 
 const isOpen = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const dropdownRef = ref<HTMLElement | null>(null)
+
+// Phones get the stylesheet's bottom sheet (goblin.css, max-width 640px); wider screens get a panel under the trigger,
+// right-aligned to it and moved inside the screen where that would cross an edge (narrow-view audit, 6 December).
+const SHEET_QUERY = '(max-width: 640px)'
+const phoneSheet = ref(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(SHEET_QUERY).matches)
+let sheetQuery: MediaQueryList | null = null
+const onSheetChange = (event: MediaQueryListEvent) => { phoneSheet.value = event.matches }
+
+useFloatingPanel({
+  open: isOpen,
+  anchor: containerRef,
+  panel: dropdownRef,
+  width: 320,
+  align: 'end',
+  enabled: () => !phoneSheet.value
+})
+
+const PANEL_FOCUSABLE = 'button:not([disabled]), input:not([disabled])'
+
+// The panel lives at the end of the page now, so keyboard use is kept explicit: opened from the keyboard, focus moves
+// into it; Tab past its last control or Shift+Tab before its first closes it and returns to the trigger.
+const onPanelKeydown = (event: KeyboardEvent) => {
+  if (event.key !== 'Tab') return
+  const controls = Array.from(dropdownRef.value?.querySelectorAll<HTMLElement>(PANEL_FOCUSABLE) ?? [])
+  const first = controls[0]
+  const last = controls[controls.length - 1]
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    isOpen.value = false
+    triggerRef.value?.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    isOpen.value = false
+    triggerRef.value?.focus()
+  }
+}
+
+watch(dropdownRef, (panel) => {
+  if (!panel) return
+  let fromKeyboard = false
+  try {
+    fromKeyboard = Boolean(triggerRef.value?.matches(':focus-visible'))
+  } catch {
+    fromKeyboard = false
+  }
+  if (fromKeyboard) panel.querySelector<HTMLElement>(PANEL_FOCUSABLE)?.focus({ preventScroll: true })
+}, { flush: 'post' })
 const localStartDate = ref(props.startDate)
 const localEndDate = ref(props.endDate)
 const activePreset = ref<string | null>('last24Hours')
@@ -275,14 +329,15 @@ const apply = () => {
 }
 
 const handleClickOutside = (event: MouseEvent) => {
-  if (containerRef.value && !containerRef.value.contains(event.target as Node)) {
-    isOpen.value = false
-  }
+  const target = event.target as Node
+  if (containerRef.value?.contains(target) || dropdownRef.value?.contains(target)) return
+  isOpen.value = false
 }
 
 const handleEscape = (event: KeyboardEvent) => {
   if (event.key === 'Escape' && isOpen.value) {
     isOpen.value = false
+    triggerRef.value?.focus()
   }
 }
 
@@ -314,6 +369,11 @@ watch(
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
   document.addEventListener('keydown', handleEscape)
+  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    sheetQuery = window.matchMedia(SHEET_QUERY)
+    phoneSheet.value = sheetQuery.matches
+    sheetQuery.addEventListener?.('change', onSheetChange)
+  }
   // Initialize active preset detection
   onDateChange()
 })
@@ -321,6 +381,7 @@ onMounted(() => {
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
   document.removeEventListener('keydown', handleEscape)
+  sheetQuery?.removeEventListener?.('change', onSheetChange)
 })
 </script>
 

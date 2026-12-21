@@ -4,11 +4,15 @@ import App from './App.vue'
 import router from './router'
 import i18n, { initI18n } from './i18n'
 import { useAppStore } from '@/stores/app'
-import { updateFavicon } from '@/utils/branding'
+import { DEFAULT_SITE_NAME, updateFavicon } from '@/utils/branding'
 import { isIOSDevice } from '@/utils/device'
 import './style.css'
+// Chinese in one sharp face for every visitor: Noto Sans SC, self-hosted in unicode-range slices (OFL-1.1).
+import '@fontsource-variable/noto-sans-sc'
 import './styles/goblin.css'
+import './styles/ag-system.css'
 import { installChartTheme } from '@/utils/chartTheme'
+import { observeIconOnlyButtons } from '@/utils/iconOnlyButtons'
 import { loadCurrencyRate, scheduleCurrencyRateCheck } from '@/utils/currency'
 
 function initIOSViewportZoomFix() {
@@ -50,7 +54,7 @@ async function bootstrap() {
   if (!appStore.publicSettingsLoaded) await appStore.fetchPublicSettings()
 
   // Set document title immediately after config is loaded
-  if (appStore.siteName && appStore.siteName !== 'Sub2API') {
+  if (appStore.siteName && appStore.siteName !== DEFAULT_SITE_NAME) {
     document.title = `${appStore.siteName} - AI API Gateway`
   }
   updateFavicon(appStore.siteLogo)
@@ -65,6 +69,8 @@ async function bootstrap() {
   // 等待路由器完成初始导航后再挂载，避免竞态条件导致的空白渲染
   await router.isReady()
   app.mount('#app')
+  // Icon-only buttons are drawn square (ag-system.css); upstream views do not mark them, so mark them here.
+  observeIconOnlyButtons()
 }
 
 bootstrap()

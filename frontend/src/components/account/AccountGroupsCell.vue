@@ -1,7 +1,8 @@
 <template>
-  <div v-if="groups && groups.length > 0" class="relative w-24 max-w-full">
-    <!-- Keep task names readable; the popover handles additional groups. -->
-    <div class="flex flex-col items-start gap-1.5">
+  <div v-if="groups && groups.length > 0" class="ag-groups-cell relative max-w-full" :class="wrap ? 'w-full' : 'w-24'" :data-wrap="wrap ? 'true' : undefined">
+    <!-- Keep task names readable; the popover handles additional groups. A phone card lets the badges wrap across the
+         card's width (owner, 7 December 2026: four groups took four rows). -->
+    <div class="flex items-start gap-1.5" :class="wrap ? 'flex-row flex-wrap' : 'flex-col'">
       <GroupBadge
         v-for="group in displayGroups"
         :key="group.id"
@@ -48,9 +49,7 @@
               @click="showPopover = false"
               class="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
             >
-              <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="square" stroke-linejoin="miter" d="M5 5L19 19M5 19L19 5" />
-              </svg>
+              <Icon name="x" size="compact" :stroke-width="2" />
             </button>
           </div>
           <div class="flex flex-wrap gap-1.5 max-h-64 overflow-y-auto">
@@ -81,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GroupBadge from '@/components/common/GroupBadge.vue'
@@ -89,10 +89,13 @@ import type { Group } from '@/types'
 interface Props {
   groups: Group[] | null | undefined
   maxDisplay?: number
+  /** Badges run side by side and wrap (phone cards) instead of one per line. */
+  wrap?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  maxDisplay: 4
+  maxDisplay: 4,
+  wrap: false
 })
 
 const { t } = useI18n()

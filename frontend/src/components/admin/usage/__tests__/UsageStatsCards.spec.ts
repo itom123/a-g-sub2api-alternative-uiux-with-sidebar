@@ -44,6 +44,16 @@ const stats = {
 }
 
 describe('UsageStatsCards', () => {
+  it.each([[0, 0, '0', '0ms'], [1000, 999, '1.00K', '999ms'], [6893947355, 13206.111, '6.89B', '13.21s']])('preserves the usage-page display contract for %s tokens', (tokens, duration, tokenText, durationText) => {
+    const wrapper = mount(UsageStatsCards, { props: { stats: { ...stats, total_tokens: tokens, average_duration_ms: duration } } })
+    expect(wrapper.text()).toContain(tokenText)
+    expect(wrapper.text()).toContain(durationText)
+  })
+  it('preserves the usage page zero-value fallback when stats are absent', () => {
+    const wrapper = mount(UsageStatsCards, { props: { stats: null } })
+    expect(wrapper.text()).toContain('0ms')
+    expect(wrapper.text()).toContain('Total Tokens0')
+  })
   it('shows cache token breakdown values', () => {
     const wrapper = mount(UsageStatsCards, {
       props: {
@@ -52,17 +62,28 @@ describe('UsageStatsCards', () => {
       global: {
         stubs: {
           Icon: true,
+          Teleport: true,
         },
       },
     })
 
     const text = wrapper.text()
-    expect(text).toContain('Cache: 34')
+    expect(wrapper.get('[data-testid="usage-token-breakdown"]').text()).toContain('34')
+    expect(text).toContain('Cache')
     expect(text).toContain('Cache Token Breakdown')
     expect(text).toContain('Cache Creation')
     expect(text).toContain('12')
     expect(text).toContain('Cache Read')
     expect(text).toContain('22')
+  })
+
+  it('reads the headline cost short and keeps the exact cost bases in the cost list', () => {
+    const wrapper = mount(UsageStatsCards, { props: { stats: { ...stats, total_actual_cost: 847.3272, total_cost: 3804.6516, total_account_cost: 3804.6516 } } })
+    expect(wrapper.get('[data-figure="cost"] dd').text()).toBe('¥847.33')
+    const costs = wrapper.get('[data-testid="usage-cost-breakdown"]').text()
+    expect(costs).toContain('¥847.3272')
+    expect(costs).toContain('Cost¥3804.6516')
+    expect(costs).toContain('Standard¥3804.6516')
   })
 
   it('keeps the cache tooltip out of the layout while it is hidden', () => {
@@ -73,17 +94,13 @@ describe('UsageStatsCards', () => {
       global: {
         stubs: {
           Icon: true,
+          Teleport: true,
         },
       },
     })
 
-    const tooltip = wrapper.findAll('span').find((el) => el.classes().includes('group-hover:block'))
-
-    expect(tooltip).toBeDefined()
-    // `opacity-0` hides the tooltip visually but keeps it in the layout, so its
-    // fixed width still widens the document and causes horizontal scrolling on
-    // narrow screens. `hidden` (display: none) takes it out of the flow.
-    expect(tooltip?.classes()).toContain('hidden')
-    expect(tooltip?.classes()).not.toContain('opacity-0')
+    // 浮层挂到 body 且默认 display: none，固定宽度不会撑宽窄屏页面
+    const tooltip = wrapper.get('[role="tooltip"]')
+    expect(tooltip.isVisible()).toBe(false)
   })
 })

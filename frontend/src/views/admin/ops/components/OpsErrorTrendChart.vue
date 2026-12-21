@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Chart as ChartJS,
@@ -18,6 +18,8 @@ import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
 
@@ -58,6 +60,16 @@ const totalDisplayed = computed(() =>
 )
 
 const hasRequestErrors = computed(() => totalRequestErrors.value > 0)
+const key = useChartKey({ followHover: true })
+const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
+const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (chartData.value?.labels ?? []) as string[], key)
+// Error counts: the range's totals, or the hovered time's.
+const keySections = computed<ChartKeySection[]>(() => {
+  const data = chartData.value
+  if (!data) return []
+  const focusLabel = keyFocus.value === null ? t('chartKey.total') : String(data.labels[keyFocus.value] ?? '')
+  return [{ key: 'errors', title: t('admin.ops.errorTrend'), valueLabel: t('chartKey.total'), rows: datasetRows(data.datasets, key, keyFocus.value, (value) => (value === null ? '—' : Math.round(value).toLocaleString()), () => 'sum', () => focusLabel) }]
+})
 const hasUpstreamErrors = computed(() => totalUpstreamErrors.value > 0)
 
 const chartData = computed(() => {
@@ -113,11 +125,8 @@ const options = computed(() => {
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, boxWidth: 6, font: { size: 10 } }
-      },
+      // The key sits outside the canvas (ChartKey), or in the heading for one series.
+      legend: { display: false },
       tooltip: {
         backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
         titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
@@ -154,16 +163,8 @@ const options = computed(() => {
 
 <template>
   <div class="flex h-full flex-col rounded-3xl bg-white p-6 shadow-sm ring-1 ring-gray-900/5 dark:bg-dark-800 dark:ring-dark-700">
-    <div class="mb-4 flex shrink-0 items-center justify-between">
+    <div class="mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3">
       <h3 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        <svg class="h-4 w-4 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            stroke-linecap="square"
-            stroke-linejoin="miter"
-            stroke-width="2"
-            d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"
-          />
-        </svg>
         {{ t('admin.ops.errorTrend') }}
         <HelpTooltip :content="t('admin.ops.tooltips.errorTrend')" />
       </h3>
@@ -187,11 +188,12 @@ const options = computed(() => {
       </div>
     </div>
 
+    <ChartKey v-if="state === 'ready' && chartData" ref="keyRoot" class="ag-ops-key" layout="cells" :strap="false" :sections="keySections" :caption="''" toggle @toggle="(index) => key.toggle(Number(index))" />
     <div class="min-h-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" />
+      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" :plugins="[key.plugin]" />
       <div v-else class="flex h-full items-center justify-center">
         <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
+        <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyError')" />
       </div>
     </div>
   </div>

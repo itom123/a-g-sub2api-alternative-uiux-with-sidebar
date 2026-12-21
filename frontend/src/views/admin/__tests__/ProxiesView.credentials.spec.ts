@@ -11,6 +11,7 @@ vi.mock('vue-i18n', async () => ({
 }))
 const mountView = () => shallowMount(ProxiesView, {
   global: { stubs: {
+    RowActions: false,
     AppLayout: { template: '<div><slot /></div>' },
     TablePageLayout: { template: '<div><slot name="table" /></div>' },
     DataTable: { props: ['data'], template: '<div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div>' },
@@ -27,7 +28,7 @@ beforeEach(() => {
 afterEach(() => wrapper?.unmount())
 async function edit() {
   wrapper = mountView(); await flushPromises()
-  await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+  await wrapper.findAll('button').find(button => button.text() === 'common.edit' || button.attributes('aria-label') === 'common.edit')!.trigger('click')
 }
 async function submit() {
   await wrapper.get('#edit-proxy-form').trigger('submit'); await flushPromises()

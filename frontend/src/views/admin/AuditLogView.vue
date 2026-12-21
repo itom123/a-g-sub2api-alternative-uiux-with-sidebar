@@ -6,7 +6,7 @@
         <div class="card p-4 sm:p-6">
           <div class="flex flex-wrap items-end justify-between gap-4">
             <!-- Left: filter fields -->
-            <div class="flex flex-1 flex-wrap items-end gap-4">
+            <div class="flex min-w-[min(100%,40rem)] flex-1 flex-wrap items-end gap-4">
               <div class="w-full sm:w-auto sm:min-w-[240px]">
                 <label class="input-label">{{ t('admin.audit.filters.q') }}</label>
                 <div class="relative">
@@ -66,7 +66,7 @@
             </div>
 
             <!-- Right: actions -->
-            <div class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+            <div class="flex w-full flex-wrap items-center justify-end gap-3 sm:ml-auto sm:w-auto">
               <button type="button" class="btn btn-primary" :disabled="loading" @click="search">
                 {{ t('common.search') }}
               </button>
@@ -126,15 +126,11 @@
             <span class="whitespace-nowrap font-mono text-gray-600 dark:text-gray-300">{{ value || '—' }}</span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1 font-medium text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-              @click="openDetail(row.id)"
-            >
-              <Icon name="eye" size="sm" />
-              {{ t('admin.audit.columns.detail') }}
-            </button>
+          <template #cell-actions="{ row, mobile }">
+            <RowActions
+              :mobile="mobile"
+              :actions="[{ key: 'detail', icon: 'eye', label: t('admin.audit.columns.detail'), onSelect: () => openDetail(row.id) }]"
+            />
           </template>
 
           <template #empty>
@@ -358,6 +354,7 @@ import { adminAPI, type AuditLog } from '@/api/admin'
 import { totpAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import type { Column } from '@/components/common/types'
 import Pagination from '@/components/common/Pagination.vue'
@@ -485,7 +482,8 @@ const methodOptions = computed(() => [
 const authMethodOptions = computed(() => [
   { value: '', label: t('admin.audit.filters.all') },
   { value: 'jwt', label: 'JWT' },
-  { value: 'admin_api_key', label: 'Admin API Key' }
+  { value: 'admin_api_key', label: 'Admin API Key' },
+  { value: 'mcp_oauth', label: 'MCP OAuth' }
 ])
 
 const resultOptions = computed(() => [

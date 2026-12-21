@@ -53,7 +53,6 @@
           ref="dropdownRef"
           class="select-dropdown-portal"
           :class="[instanceId]"
-          :style="dropdownStyle"
           role="listbox"
           tabindex="-1"
           @click.stop
@@ -125,6 +124,7 @@
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
+import { useFloatingPanel } from '@/composables/useFloatingPanel'
 
 const { t } = useI18n()
 
@@ -190,10 +190,20 @@ const triggerRef = ref<HTMLButtonElement | null>(null)
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const optionsListRef = ref<HTMLElement | null>(null)
-const dropdownPosition = ref<'bottom' | 'top'>('bottom')
-const triggerRect = ref<DOMRect | null>(null)
-const dropdownViewportPadding = 8
 const dropdownMinimumWidth = 200
+
+// The teleported list stays inside the visible screen: at least the trigger's width (200px minimum), moved left rather
+// than squeezed at the right edge, opened on the side with room and capped to it (search row included) so the options
+// scroll inside it. It follows scrolling, resizing, rotation and the visual viewport while open, also inside dialogs.
+useFloatingPanel({
+  open: isOpen,
+  anchor: containerRef,
+  panel: dropdownRef,
+  body: optionsListRef,
+  width: 'anchor',
+  minWidth: dropdownMinimumWidth,
+  align: 'start'
+})
 
 // i18n placeholders
 const placeholderText = computed(() => props.placeholder ?? t('common.selectOption'))
@@ -209,36 +219,6 @@ const isSearchable = computed(() => {
   if (props.remote) return true
   if (props.searchable === 'auto') return props.options.length > 5
   return props.searchable
-})
-
-// Computed style for teleported dropdown
-const dropdownStyle = computed(() => {
-  if (!triggerRect.value) return {}
-
-  const rect = triggerRect.value
-  const viewportRight = Math.max(dropdownViewportPadding, window.innerWidth - dropdownViewportPadding)
-  const left = Math.min(
-    Math.max(dropdownViewportPadding, rect.left),
-    viewportRight
-  )
-  const availableWidth = Math.max(0, viewportRight - left)
-  const preferredMinWidth = Math.max(dropdownMinimumWidth, rect.width)
-  const minWidth = Math.min(preferredMinWidth, availableWidth)
-  const style: Record<string, string> = {
-    position: 'fixed',
-    left: `${left}px`,
-    minWidth: `${minWidth}px`,
-    maxWidth: `${availableWidth}px`,
-    zIndex: '100000020'
-  }
-
-  if (dropdownPosition.value === 'top') {
-    style.bottom = `${window.innerHeight - rect.top + 4}px`
-  } else {
-    style.top = `${rect.bottom + 4}px`
-  }
-
-  return style
 })
 
 const getOptionValue = (option: any): any => {
@@ -345,31 +325,6 @@ const handleOptionMouseEnter = (option: any, index: number) => {
   focusedIndex.value = index
 }
 
-// Update trigger rect periodically while open to follow scroll/resize
-const updateTriggerRect = () => {
-  if (containerRef.value) {
-    triggerRect.value = containerRef.value.getBoundingClientRect()
-  }
-}
-
-const calculateDropdownPosition = () => {
-  if (!containerRef.value) return
-  updateTriggerRect()
-
-  nextTick(() => {
-    if (!dropdownRef.value || !triggerRect.value) return
-    const dropdownHeight = dropdownRef.value.offsetHeight || 240
-    const spaceBelow = window.innerHeight - triggerRect.value.bottom
-    const spaceAbove = triggerRect.value.top
-
-    if (spaceBelow < dropdownHeight && spaceAbove > dropdownHeight) {
-      dropdownPosition.value = 'top'
-    } else {
-      dropdownPosition.value = 'bottom'
-    }
-  })
-}
-
 const toggle = () => {
   if (props.disabled) return
   isOpen.value = !isOpen.value
@@ -381,7 +336,6 @@ watch(() => props.disabled, (disabled) => {
 
 watch(isOpen, (open) => {
   if (open) {
-    calculateDropdownPosition()
     // Reset focused index to current selection or first item
     if (filteredOptions.value.length === 0) {
       focusedIndex.value = -1
@@ -394,13 +348,10 @@ watch(isOpen, (open) => {
     }
 
     if (isSearchable.value) {
-      nextTick(() => searchInputRef.value?.focus())
+      nextTick(() => searchInputRef.value?.focus({ preventScroll: true }))
     } else {
-      nextTick(() => dropdownRef.value?.focus())
+      nextTick(() => dropdownRef.value?.focus({ preventScroll: true }))
     }
-    // Add scroll listener to update position
-    window.addEventListener('scroll', updateTriggerRect, { capture: true, passive: true })
-    window.addEventListener('resize', calculateDropdownPosition)
   } else {
     searchQuery.value = ''
     focusedIndex.value = -1
@@ -409,8 +360,6 @@ watch(isOpen, (open) => {
       clearTimeout(remoteSearchTimer)
       remoteSearchTimer = null
     }
-    window.removeEventListener('scroll', updateTriggerRect, { capture: true })
-    window.removeEventListener('resize', calculateDropdownPosition)
   }
 })
 
@@ -508,8 +457,6 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
-  window.removeEventListener('scroll', updateTriggerRect, { capture: true })
-  window.removeEventListener('resize', calculateDropdownPosition)
   if (remoteSearchTimer) {
     clearTimeout(remoteSearchTimer)
     remoteSearchTimer = null
@@ -560,6 +507,10 @@ onUnmounted(() => {
 <style>
 .select-dropdown-portal {
   @apply w-max min-w-[200px];
+  /* A column: the search row keeps its place and only the options scroll when a short screen caps the height. */
+  display: flex;
+  flex-direction: column;
+  z-index: 100000020;
   @apply bg-white dark:bg-dark-800;
   @apply rounded-xl;
   @apply border border-gray-200 dark:border-dark-700;
@@ -570,6 +521,7 @@ onUnmounted(() => {
 
 .select-dropdown-portal .select-search {
   @apply flex items-center gap-2 px-3 py-2;
+  flex: none;
   @apply border-b border-gray-100 dark:border-dark-700;
 }
 
@@ -582,6 +534,9 @@ onUnmounted(() => {
 
 .select-dropdown-portal .select-options {
   @apply max-h-80 overflow-y-auto py-1 outline-none;
+  flex: 0 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
 }
 
 .select-dropdown-portal .select-option {

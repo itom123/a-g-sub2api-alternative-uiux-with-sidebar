@@ -3,13 +3,15 @@
     <TablePageLayout>
       <template #filters>
         <div class="flex flex-col gap-3">
-          <div class="flex flex-wrap items-center gap-3">
+          <!-- Phones: search across the width, the two filters side by side under it (ag-keys-filters). -->
+          <div class="ag-keys-filters flex flex-wrap items-center gap-3">
             <SearchInput
               v-model="filterSearch"
               :placeholder="t('keys.searchPlaceholder')"
               class="w-full sm:w-64"
               @search="onFilterChange"
             />
+            <PhoneFilterDisclosure :active-count="keyFilterCount">
             <Select
               :model-value="filterGroupId"
               class="w-40"
@@ -22,6 +24,7 @@
               :options="statusFilterOptions"
               @update:model-value="onStatusFilterChange"
             />
+            </PhoneFilterDisclosure>
           </div>
           <EndpointPopover
             v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
@@ -62,19 +65,27 @@
               @click="showColumnDropdown = !showColumnDropdown"
               class="btn btn-secondary px-2 md:px-3"
               :title="t('keys.columnSettings')"
+              data-testid="keys-column-toggle"
+              aria-haspopup="menu"
+              :aria-expanded="showColumnDropdown"
             >
-              <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                <path stroke-linecap="square" stroke-linejoin="miter" fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z" />
-              </svg>
+              <Icon name="grid" size="sm" class="md:mr-1.5" />
               <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
             </button>
-            <div
-              v-if="showColumnDropdown"
-              class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+            <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
+            <FloatingMenu
+              v-model:open="showColumnDropdown"
+              :anchor="columnDropdownRef"
+              role="menu"
+              :label="t('keys.columnSettings')"
+              data-testid="keys-column-menu"
+              class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
             >
               <button
                 v-for="col in toggleableColumns"
                 :key="col.key"
+                role="menuitemcheckbox"
+                :aria-checked="isColumnVisible(col.key)"
                 @click="toggleColumn(col.key)"
                 class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
@@ -87,9 +98,9 @@
                   :stroke-width="2"
                 />
               </button>
-            </div>
+            </FloatingMenu>
           </div>
-          <button @click="showCreateModal = true" class="btn btn-primary" data-tour="keys-create-btn">
+          <button @click="showCreateModal = true" class="btn btn-primary" data-testid="keys-create-btn">
             <Icon name="plus" size="md" class="mr-2" />
             {{ t('keys.createKey') }}
           </button>
@@ -156,12 +167,17 @@
 
           <template #cell-group="{ row }">
             <div class="group/dropdown relative">
+              <!-- The group shown is the control that changes it (owner, 7 December 2026): no separate "Select a group"
+                   beside an assigned group; a key without one says so and offers the choice. -->
               <button
                 :ref="(el) => setGroupButtonRef(row.id, el)"
                 @click="openGroupSelector(row)"
                 :disabled="isManagedOpenClawKey(row)"
-                class="-mx-2 -my-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-80 dark:hover:bg-dark-700"
+                class="ag-key-group-button -mx-2 -my-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-80 dark:hover:bg-dark-700"
                 :title="isManagedOpenClawKey(row) ? 'OpenClaw workspace keys cannot change group' : t('keys.clickToChangeGroup')"
+                :aria-label="isManagedOpenClawKey(row) ? undefined : `${t('keys.clickToChangeGroup')}: ${row.group?.name ?? t('keys.noGroup')}`"
+                aria-haspopup="listbox"
+                data-testid="key-group-button"
               >
                 <GroupBadge
                   v-if="row.group"
@@ -175,23 +191,8 @@
                   :peak-end="row.group.peak_end"
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
                 />
-                <span v-else class="text-sm text-gray-400 dark:text-dark-500">{{
-                  t('keys.noGroup')
-                }}</span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
-                <svg
-                  class="h-3.5 w-3.5 text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="square"
-                    stroke-linejoin="miter"
-                    d="M7 8L12 3L17 8M7 16L12 21L17 16"
-                  />
-                </svg>
+                <span v-else class="text-sm text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
+                <Icon v-if="!isManagedOpenClawKey(row)" name="sort" size="compact" class="text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100" :stroke-width="2" />
               </button>
             </div>
           </template>
@@ -213,15 +214,26 @@
             <div class="text-sm">
               <div class="flex items-center gap-1.5">
                 <span class="text-gray-500 dark:text-gray-400">{{ t('keys.today') }}:</span>
-                <span class="font-medium text-gray-900 dark:text-white">
-                  ¥{{ cnyNumber((usageStats[row.id]?.today_actual_cost ?? 0), 4) }}
+                <span
+                  v-if="usageLoading"
+                  data-test="usage-pending"
+                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
+                />
+                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white" :title="`¥${cnyNumber(usageStats[row.id].today_actual_cost, 4)}`">
+                  ¥{{ scanCost(usageStats[row.id].today_actual_cost) }}
                 </span>
+                <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
               <div class="mt-0.5 flex items-center gap-1.5">
                 <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}:</span>
-                <span class="font-medium text-gray-900 dark:text-white">
-                  ¥{{ cnyNumber((usageStats[row.id]?.total_actual_cost ?? 0), 4) }}
+                <span
+                  v-if="usageLoading"
+                  class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
+                />
+                <span v-else-if="usageStats[row.id]" class="font-medium text-gray-900 dark:text-white" :title="`¥${cnyNumber(usageStats[row.id].total_actual_cost, 4)}`">
+                  ¥{{ scanCost(usageStats[row.id].total_actual_cost) }}
                 </span>
+                <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
               <!-- Quota progress (if quota is set) -->
               <div v-if="row.quota > 0" class="mt-1.5">
@@ -391,63 +403,34 @@
             <span class="text-sm text-gray-500 dark:text-dark-400">{{ formatDateTime(value) }}</span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <!-- Use Key Button -->
-              <button
-                @click="openUseKeyModal(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
-              >
-                <Icon name="terminal" size="sm" />
-                <span class="text-xs">{{ t('keys.useKey') }}</span>
-              </button>
-              <!-- Import to CC Switch Button -->
-              <button
-                v-if="!publicSettings?.hide_ccs_import_button"
-                @click="importToCcswitch(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-              >
-                <Icon name="upload" size="sm" />
-                <span class="text-xs">{{ t('keys.importToCcSwitch') }}</span>
-              </button>
-              <button
-                @click="workBuddySetupKey = row"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-              >
-                <Icon name="terminal" size="sm" />
-                <span class="text-xs">{{ t('keys.workBuddySetup.title') }}</span>
-              </button>
-              <!-- Toggle Status Button -->
-              <button
-                @click="toggleKeyStatus(row)"
-                :class="[
-                  'flex flex-col items-center gap-0.5 rounded-lg p-1.5 transition-colors',
-                  row.status === 'active'
-                    ? 'text-gray-500 hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400'
-                    : 'text-gray-500 hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
-                ]"
-              >
-                <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                <Icon v-else name="checkCircle" size="sm" />
-                <span class="text-xs">{{ row.status === 'active' ? t('keys.disable') : t('keys.enable') }}</span>
-              </button>
-              <!-- Edit Button -->
-              <button
-                @click="editKey(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
-              >
-                <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit') }}</span>
-              </button>
-              <!-- Delete Button -->
-              <button
-                @click="confirmDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete') }}</span>
-              </button>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <KeyCardActions
+              v-if="mobile"
+              :active="row.status === 'active'"
+              :key-name="row.name"
+              :hide-ccs="Boolean(publicSettings?.hide_ccs_import_button)"
+              @use="openUseKeyModal(row)"
+              @ccs="importToCcswitch(row)"
+              @workbuddy="workBuddySetupKey = row"
+              @edit="editKey(row)"
+              @toggle="toggleKeyStatus(row)"
+              @delete="confirmDelete(row)"
+            />
+            <!-- Desktop rows: the Groups-standard icon rail (owner, 7 December 2026). WorkBuddy has its own glyph so it is not
+                 a second terminal next to Use Key. -->
+            <RowActions
+              v-else
+              class="ag-key-actions"
+              :label="`${t('common.actions')} · ${row.name}`"
+              :actions="[
+                { key: 'use', icon: 'terminal', label: t('keys.useKey'), testid: 'key-use', onSelect: () => openUseKeyModal(row) },
+                !publicSettings?.hide_ccs_import_button && { key: 'ccs', icon: 'upload', label: `${t('keys.importToCcSwitch')} · ${row.name}`, onSelect: () => importToCcswitch(row) },
+                { key: 'workbuddy', icon: 'cube', label: t('keys.workBuddySetup.title'), onSelect: () => { workBuddySetupKey = row } },
+                { key: 'toggle', icon: row.status === 'active' ? 'ban' : 'checkCircle', label: row.status === 'active' ? t('keys.disable') : t('keys.enable'), onSelect: () => toggleKeyStatus(row) },
+                { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => editKey(row) },
+                { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => confirmDelete(row) }
+              ]"
+            />
           </template>
 
           <template #empty>
@@ -489,11 +472,11 @@
             required
             class="input"
             :placeholder="t('keys.namePlaceholder')"
-            data-tour="key-form-name"
+            data-testid="key-form-name"
           />
         </div>
 
-        <fieldset v-if="!showEditModal" data-tour="key-form-provider">
+        <fieldset v-if="!showEditModal" data-testid="key-form-provider">
           <legend class="input-label">{{ t('keys.providerLabel') }}</legend>
           <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label
@@ -554,7 +537,7 @@
             :searchable="true"
             :search-placeholder="t('keys.searchGroup')"
             :disabled="showEditModal && selectedKey !== null && isManagedOpenClawKey(selectedKey)"
-            data-tour="key-form-group"
+            data-testid="key-form-group"
           >
             <template #selected="{ option }">
               <GroupBadge
@@ -708,7 +691,7 @@
                 <CurrencyInput
                   v-model.number="formData.quota"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="t('keys.quotaAmountPlaceholder')"
@@ -774,7 +757,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_5h"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"
@@ -820,7 +803,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_1d"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"
@@ -866,7 +849,7 @@
                 <CurrencyInput
                   v-model.number="formData.rate_limit_7d"
                   type="number"
-                  step="0.01"
+                  step="any"
                   min="0"
                   class="input pl-7"
                   :placeholder="'0'"
@@ -916,6 +899,12 @@
             </div>
           </div>
         </div>
+
+        <label v-if="removingAllLimits" class="flex items-center gap-2">
+          <input v-model="confirmUnlimited" type="checkbox" required />
+          {{ t('harness.confirmUnlimited') }}
+        </label>
+        <p v-if="limitsConflict" role="alert" class="text-sm text-red-600">{{ t('harness.reviewChanges') }}</p>
 
         <!-- Expiration Section -->
         <div class="space-y-3">
@@ -1000,7 +989,6 @@
             type="submit"
             :disabled="submitting"
             class="btn btn-primary"
-            data-tour="key-form-submit"
           >
             <svg
               v-if="submitting"
@@ -1083,6 +1071,7 @@
       :show="showUseKeyModal"
       :api-key="selectedKey?.key || ''"
       :base-url="publicSettings?.api_base_url || ''"
+      :routes="setupRoutes"
       :platform="selectedKey?.group?.platform || null"
       :claude-code-only="selectedKey?.group?.claude_code_only || false"
       :allow-messages-dispatch="selectedKey?.group?.allow_messages_dispatch || false"
@@ -1092,96 +1081,62 @@
     <WorkBuddySetupModal
       :api-key="workBuddySetupKey"
       :base-url="publicSettings?.api_base_url || windowOrigin"
+      :routes="setupRoutes"
       @close="workBuddySetupKey = null"
     />
 
-    <!-- CCS Client Selection Dialog for Antigravity -->
-    <BaseDialog
-      :show="showCcsClientSelect"
-      :title="t('keys.ccsClientSelect.title')"
-      width="narrow"
-      @close="closeCcsClientSelect"
-    >
-      <div class="space-y-4">
-        <p class="text-sm text-gray-600 dark:text-gray-400">
-          {{ t('keys.ccsClientSelect.description') }}
-	        </p>
-	        <div class="grid grid-cols-2 gap-3">
-	          <button
-	            @click="handleCcsClientSelect('claude')"
-	            class="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-gray-200 dark:border-dark-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all"
-	          >
-	            <Icon name="terminal" size="xl" class="text-gray-600 dark:text-gray-400" />
-	            <span class="font-medium text-gray-900 dark:text-white">{{
-	              t('keys.ccsClientSelect.claudeCode')
-	            }}</span>
-	            <span class="text-xs text-gray-500 dark:text-gray-400">{{
-	              t('keys.ccsClientSelect.claudeCodeDesc')
-	            }}</span>
-	          </button>
-	          <button
-	            @click="handleCcsClientSelect('gemini')"
-	            class="flex flex-col items-center gap-2 p-4 rounded-xl border-2 border-gray-200 dark:border-dark-600 hover:border-primary-500 dark:hover:border-primary-500 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all"
-	          >
-	            <Icon name="sparkles" size="xl" class="text-gray-600 dark:text-gray-400" />
-	            <span class="font-medium text-gray-900 dark:text-white">{{
-	              t('keys.ccsClientSelect.geminiCli')
-	            }}</span>
-	            <span class="text-xs text-gray-500 dark:text-gray-400">{{
-	              t('keys.ccsClientSelect.geminiCliDesc')
-	            }}</span>
-	          </button>
-	        </div>
-	      </div>
-      <template #footer>
-        <div class="flex justify-end">
-          <button @click="closeCcsClientSelect" class="btn btn-secondary">
-            {{ t('common.cancel') }}
-          </button>
-        </div>
-      </template>
-    </BaseDialog>
+    <CcSwitchImportModal
+      :api-key="pendingCcsRow"
+      :settings="publicSettings"
+      @close="pendingCcsRow = null"
+    />
 
     <!-- Group Selector Dropdown (Teleported to body to avoid overflow clipping) -->
     <Teleport to="body">
       <div
-        v-if="groupSelectorKeyId !== null && dropdownPosition"
+        v-if="groupSelectorKeyId !== null"
         ref="dropdownRef"
-        class="animate-in fade-in slide-in-from-top-2 fixed z-[100000020] w-max max-w-[calc(100vw-16px)] overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 duration-200 sm:min-w-[380px] dark:bg-dark-800 dark:ring-white/10"
+        class="ag-group-picker fixed z-[100000020] overflow-hidden bg-white dark:bg-dark-800"
+        role="dialog"
+        :aria-label="t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' })"
+        :aria-busy="groupUpdatingKeyId !== null"
+        data-testid="key-group-picker"
         style="pointer-events: auto !important;"
-        :style="{
-          top: dropdownPosition.top !== undefined ? dropdownPosition.top + 'px' : undefined,
-          bottom: dropdownPosition.bottom !== undefined ? dropdownPosition.bottom + 'px' : undefined,
-          left: dropdownPosition.left + 'px'
-        }"
       >
+        <!-- Shared viewport placement handles content width, scrolling, rotation
+             and keyboard bounds; the current group and pending state stay clear. -->
+        <div class="ag-group-picker-head">
+          <strong>{{ t('keys.groupPicker.title', { name: selectedKeyForGroup?.name ?? '' }) }}</strong>
+          <button type="button" class="btn btn-ghost btn-icon ag-group-picker-close" :aria-label="t('common.close')" data-testid="key-group-picker-close" @click="closeGroupPicker(true)"><Icon name="x" size="md" aria-hidden="true" /></button>
+        </div>
+        <p v-if="groupUpdatingKeyId !== null" class="ag-group-picker-pending" role="status">{{ t('keys.groupPicker.saving') }}</p>
         <!-- Search box -->
         <div class="border-b border-gray-100 p-2 dark:border-dark-700">
           <div class="relative">
-            <svg class="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
-              <path stroke-linecap="square" stroke-linejoin="miter" fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H15V15H3ZM15 15L22 22" />
-            </svg>
+            <Icon name="search" size="sm" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" :stroke-width="2" />
             <input
               v-model="groupSearchQuery"
-              type="text"
-              class="w-full rounded-lg border border-gray-200 bg-gray-50 py-1.5 pl-8 pr-3 text-sm text-gray-900 placeholder-gray-400 outline-none focus:border-primary-300 focus:ring-1 focus:ring-primary-300 dark:border-dark-600 dark:bg-dark-700 dark:text-white dark:placeholder-gray-500 dark:focus:border-primary-600 dark:focus:ring-primary-600"
+              type="search"
+              class="input w-full min-w-0 pl-8"
               :placeholder="t('keys.searchGroup')"
               @click.stop
             />
           </div>
         </div>
         <!-- Group list -->
-        <div class="max-h-80 overflow-y-auto p-1.5">
+        <div ref="groupListRef" class="ag-group-picker-options">
           <button
             v-for="option in filteredGroupOptions"
             :key="option.value ?? 'null'"
+            :disabled="groupUpdatingKeyId !== null"
+            :aria-current="selectedKeyForGroup?.group_id === option.value || (!selectedKeyForGroup?.group_id && option.value === null) ? 'true' : undefined"
             @click="changeGroup(selectedKeyForGroup!, option.value)"
             :class="[
               'flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition-colors',
               'border-b border-gray-100 last:border-0 dark:border-dark-700',
               selectedKeyForGroup?.group_id === option.value ||
               (!selectedKeyForGroup?.group_id && option.value === null)
-                ? 'bg-primary-50 dark:bg-primary-900/20'
+                ? 'select-option-selected'
                 : 'hover:bg-gray-100 dark:hover:bg-dark-700'
             ]"
             :title="option.description || undefined"
@@ -1222,7 +1177,6 @@ import { cnyNumber } from '@/utils/currency'
 	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
-	import { useOnboardingStore } from '@/stores/onboarding'
 	import { useClipboard } from '@/composables/useClipboard'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 
@@ -1242,6 +1196,9 @@ import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import UseKeyModal from '@/components/keys/UseKeyModal.vue'
 import WorkBuddySetupModal from '@/components/keys/WorkBuddySetupModal.vue'
 	import EndpointPopover from '@/components/keys/EndpointPopover.vue'
+	import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
+	import RowActions from '@/components/common/RowActions.vue'
+import KeyCardActions from '@/components/keys/KeyCardActions.vue'
 	import GroupBadge from '@/components/common/GroupBadge.vue'
 	import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 	import type { ApiKey, Group, PublicSettings, SubscriptionType, GroupPlatform, UpdateApiKeyRequest } from '@/types'
@@ -1252,11 +1209,9 @@ import { maskApiKey } from '@/utils/maskApiKey'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
-import {
-  CC_SWITCH_USAGE_SCRIPT,
-  buildCcSwitchImportDeeplink,
-  type CcSwitchClientType
-} from '@/utils/ccswitchImport'
+import CcSwitchImportModal from '@/components/keys/CcSwitchImportModal.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
+import { useFloatingPanel } from '@/composables/useFloatingPanel'
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1280,19 +1235,20 @@ interface GroupOption {
 }
 
 const appStore = useAppStore()
-const onboardingStore = useOnboardingStore()
 const { copyToClipboard: clipboardCopy } = useClipboard()
 
 const allColumns = computed<Column[]>(() => [
-  { key: 'name', label: t('common.name'), sortable: true },
-  { key: 'id', label: t('keys.id'), sortable: true },
-  { key: 'key', label: t('keys.apiKey'), sortable: false },
-  { key: 'group', label: t('keys.group'), sortable: true },
-  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true },
-  { key: 'usage', label: t('keys.usage'), sortable: false },
+  // Phone card (owner, 7 December 2026): selection, name and status on one line, the masked key and its group under
+  // it, concurrency and expiry side by side, then usage as its own section; the other fields keep their rows.
+  { key: 'name', label: t('common.name'), sortable: true, mobileRole: 'title' },
+  { key: 'id', label: t('keys.id'), sortable: true, mobileRole: 'corner' },
+  { key: 'key', label: t('keys.apiKey'), sortable: false, mobileRole: 'lead' },
+  { key: 'group', label: t('keys.group'), sortable: true, mobileRole: 'lead' },
+  { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true, mobileRole: 'pair' },
+  { key: 'usage', label: t('keys.usage'), sortable: false, mobileRole: 'block' },
   { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
-  { key: 'expires_at', label: t('keys.expiresAt'), sortable: true },
-  { key: 'status', label: t('common.status'), sortable: true },
+  { key: 'expires_at', label: t('keys.expiresAt'), sortable: true, mobileRole: 'pair' },
+  { key: 'status', label: t('common.status'), sortable: true, mobileRole: 'corner' },
   { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
   { key: 'last_used_ip', label: t('keys.lastUsedIP'), sortable: false },
   { key: 'created_at', label: t('keys.created'), sortable: true },
@@ -1399,6 +1355,7 @@ const submitting = ref(false)
 const now = ref(new Date())
 let resetTimer: ReturnType<typeof setInterval> | null = null
 const usageStats = ref<Record<string, BatchApiKeyUsageStats>>({})
+const usageLoading = ref(false)
 const userGroupRates = ref<Record<number, number>>({})
 
 const pagination = ref({
@@ -1425,7 +1382,6 @@ const showResetRateLimitDialog = ref(false)
 const workBuddySetupKey = ref<ApiKey | null>(null)
 const windowOrigin = window.location.origin
 const showUseKeyModal = ref(false)
-const showCcsClientSelect = ref(false)
 const showColumnDropdown = ref(false)
 const pendingCcsRow = ref<ApiKey | null>(null)
 const selectedKey = ref<ApiKey | null>(null)
@@ -1434,8 +1390,17 @@ const groupSelectorKeyId = ref<number | null>(null)
 const publicSettings = ref<PublicSettings | null>(null)
 const dropdownRef = ref<HTMLElement | null>(null)
 const columnDropdownRef = ref<HTMLElement | null>(null)
-const dropdownPosition = ref<{ top?: number; bottom?: number; left: number } | null>(null)
+const groupListRef = ref<HTMLElement | null>(null)
 const groupButtonRefs = ref<Map<number, HTMLElement>>(new Map())
+useFloatingPanel({
+  open: () => groupSelectorKeyId.value !== null,
+  anchor: () => groupButtonRefs.value.get(groupSelectorKeyId.value ?? -1),
+  panel: dropdownRef,
+  body: groupListRef,
+  width: 560,
+  align: 'start',
+  maxHeight: 640,
+})
 let abortController: AbortController | null = null
 
 // Get the currently selected key for group change
@@ -1474,6 +1439,15 @@ const formData = ref({
   enable_expiration: false,
   expiration_preset: '30' as '7' | '30' | '90' | 'custom',
   expiration_date: ''
+})
+
+const expectedLimits = ref<UpdateApiKeyRequest['expected_limits']>()
+const confirmUnlimited = ref(false)
+const limitsConflict = ref(false)
+const removingAllLimits = computed(() => {
+  const form = formData.value
+  return showEditModal.value && expectedLimits.value && Object.values(expectedLimits.value).some(v => v > 0)
+    && !form.quota && (!form.enable_rate_limit || !(form.rate_limit_5h || form.rate_limit_1d || form.rate_limit_7d))
 })
 
 // 自定义Key验证
@@ -1614,6 +1588,8 @@ const loadApiKeys = async () => {
   abortController = controller
   const { signal } = controller
   loading.value = true
+  usageStats.value = {}
+  usageLoading.value = false
   try {
     // Build filters
     const filters: {
@@ -1638,18 +1614,10 @@ const loadApiKeys = async () => {
     pagination.value.total = response.total
     pagination.value.pages = response.pages
 
-    // Load usage stats for all API keys in the list
+    // 用量统计要聚合 30 天的 usage_logs，可能比列表慢很多：不阻塞表格渲染，单独加载
+    usageLoading.value = response.items.length > 0
     if (response.items.length > 0) {
-      const keyIds = response.items.map((k) => k.id)
-      try {
-        const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, { signal })
-        if (signal.aborted) return
-        usageStats.value = usageResponse.stats
-      } catch (e) {
-        if (!isAbortError(e)) {
-          console.error('Failed to load usage stats:', e)
-        }
-      }
+      void loadUsageStats(response.items.map((k) => k.id), signal)
     }
   } catch (error) {
     if (isAbortError(error)) {
@@ -1659,6 +1627,22 @@ const loadApiKeys = async () => {
   } finally {
     if (abortController === controller) {
       loading.value = false
+    }
+  }
+}
+
+const loadUsageStats = async (keyIds: number[], signal: AbortSignal) => {
+  try {
+    const usageResponse = await usageAPI.getDashboardApiKeysUsage(keyIds, { signal })
+    if (signal.aborted) return
+    usageStats.value = usageResponse.stats
+  } catch (e) {
+    if (!isAbortError(e)) {
+      console.error('Failed to load usage stats:', e)
+    }
+  } finally {
+    if (!signal.aborted) {
+      usageLoading.value = false
     }
   }
 }
@@ -1719,6 +1703,10 @@ const handleSort = (key: string, order: 'asc' | 'desc') => {
 }
 
 const editKey = (key: ApiKey) => {
+  const { quota, rate_limit_5h, rate_limit_1d, rate_limit_7d } = key
+  expectedLimits.value = { quota, rate_limit_5h, rate_limit_1d, rate_limit_7d }
+  confirmUnlimited.value = false
+  limitsConflict.value = false
   selectedKey.value = key
   const hasIPRestriction = (key.ip_whitelist?.length > 0) || (key.ip_blacklist?.length > 0)
   const hasExpiration = !!key.expires_at
@@ -1757,52 +1745,60 @@ const toggleKeyStatus = async (key: ApiKey) => {
   }
 }
 
+// Scan values (owner, 7 December 2026: "¥0.0000" on every row): whole zero, two places, and four only below a fen so
+// a tiny charge never reads as zero. The exact four-place figure stays in the title.
+const scanCost = (value: number) => (!value ? '0' : Math.abs(value) < 0.01 ? cnyNumber(value, 4) : cnyNumber(value, 2))
+
+// Routes the set-up flows can write (Default = the configured default address, '' keeps each flow's own fallback),
+// the same list the endpoint section shows and CC Switch offers.
+const setupRoutes = computed(() => [
+  { name: t('keys.endpoints.default'), endpoint: '', display: publicSettings.value?.api_base_url || '' },
+  ...(publicSettings.value?.custom_endpoints ?? []).map((route) => ({ name: route.name, endpoint: route.endpoint })),
+])
+
+// Group and status filters, counted on the phone Filters button.
+const keyFilterCount = computed(() => [filterGroupId.value, filterStatus.value].filter((value) => value !== undefined && value !== null && value !== '').length)
+
 const openGroupSelector = (key: ApiKey) => {
   if (isManagedOpenClawKey(key)) return
   if (groupSelectorKeyId.value === key.id) {
     groupSelectorKeyId.value = null
-    dropdownPosition.value = null
   } else {
-    const buttonEl = groupButtonRefs.value.get(key.id)
-    if (buttonEl) {
-      const rect = buttonEl.getBoundingClientRect()
-      const dropdownEstHeight = 400 // estimated max dropdown height
-      const dropdownEstWidth = Math.min(380, window.innerWidth - 16)
-      const spaceBelow = window.innerHeight - rect.bottom
-      const spaceAbove = rect.top
-      // 夹取 left，避免窄屏下浮层超出视口右缘
-      const left = Math.max(8, Math.min(rect.left, window.innerWidth - dropdownEstWidth - 8))
-
-      if (spaceBelow < dropdownEstHeight && spaceAbove > spaceBelow) {
-        // Not enough space below, pop upward
-        dropdownPosition.value = {
-          bottom: window.innerHeight - rect.top + 4,
-          left
-        }
-      } else {
-        // Default: pop downward
-        dropdownPosition.value = {
-          top: rect.bottom + 4,
-          left
-        }
-      }
-    }
     groupSelectorKeyId.value = key.id
     groupSearchQuery.value = ''
   }
 }
 
-const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
-  groupSelectorKeyId.value = null
-  dropdownPosition.value = null
-  if (key.group_id === newGroupId) return
+// The key whose group change is being saved: the picker stays open, blocks a second choice, and on failure the key
+// keeps its old group (the list is only reloaded after a success).
+const groupUpdatingKeyId = ref<number | null>(null)
 
+const closeGroupPicker = (restoreFocus = false) => {
+  const keyId = groupSelectorKeyId.value
+  groupSelectorKeyId.value = null
+  if (restoreFocus && keyId !== null) groupButtonRefs.value.get(keyId)?.focus({ preventScroll: true })
+}
+
+const onGroupPickerKeydown = (event: KeyboardEvent) => {
+  if (event.key === 'Escape' && groupSelectorKeyId.value !== null) closeGroupPicker(true)
+}
+
+const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
+  if (groupUpdatingKeyId.value !== null) return
+  if (key.group_id === newGroupId) {
+    closeGroupPicker(true)
+    return
+  }
+  groupUpdatingKeyId.value = key.id
   try {
     await keysAPI.update(key.id, { group_id: newGroupId })
     appStore.showSuccess(t('keys.groupChangedSuccess'))
+    closeGroupPicker(true)
     loadApiKeys()
   } catch (error) {
     appStore.showError(t('keys.failedToChangeGroup'))
+  } finally {
+    groupUpdatingKeyId.value = null
   }
 }
 
@@ -1811,7 +1807,6 @@ const closeGroupSelector = (event: MouseEvent) => {
   // Check if click is inside the dropdown or the trigger button
   if (!target.closest('.group\\/dropdown') && !dropdownRef.value?.contains(target)) {
     groupSelectorKeyId.value = null
-    dropdownPosition.value = null
   }
   if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
     showColumnDropdown.value = false
@@ -1880,7 +1875,19 @@ const handleSubmit = async () => {
   submitting.value = true
   try {
     if (showEditModal.value && selectedKey.value) {
+      const unlimited = quota === 0 && Object.values(rateLimitData).every(v => v === 0)
+      const original = expectedLimits.value
+      if (!original || !Object.values(original).every(v => Number.isFinite(v) && v >= 0) || limitsConflict.value) {
+        appStore.showError(t('harness.reviewChanges'))
+        return
+      }
+      if (unlimited && Object.values(original).some(v => v > 0) && !confirmUnlimited.value) {
+        appStore.showError(t('harness.confirmUnlimited'))
+        return
+      }
       const updates: UpdateApiKeyRequest = {
+        expected_limits: { ...original },
+        unlimited,
         name: formData.value.name,
         group_id: formData.value.group_id,
         ip_whitelist: ipWhitelist,
@@ -1909,17 +1916,18 @@ const handleSubmit = async () => {
         rateLimitData
       )
       appStore.showSuccess(t('keys.keyCreatedSuccess'))
-      // Only advance tour if active, on submit step, and creation succeeded
-      if (onboardingStore.isCurrentStep('[data-tour="key-form-submit"]')) {
-        onboardingStore.nextStep(500)
-      }
     }
     closeModals()
     loadApiKeys()
   } catch (error: any) {
+    if (showEditModal.value && (error?.status ?? error?.response?.status) === 409) {
+      limitsConflict.value = true
+      appStore.showError(t('harness.reviewChanges'))
+      await loadApiKeys()
+      return
+    }
     const errorMsg = error.response?.data?.detail || t('keys.failedToSave')
     appStore.showError(errorMsg)
-    // Don't advance tour on error
   } finally {
     submitting.value = false
   }
@@ -1948,6 +1956,8 @@ const handleDelete = async () => {
 const closeModals = () => {
   showCreateModal.value = false
   showEditModal.value = false
+  expectedLimits.value = undefined
+  limitsConflict.value = false
   selectedKey.value = null
   formData.value = {
     name: '',
@@ -2036,60 +2046,7 @@ const resetRateLimitUsage = async () => {
 }
 
 const importToCcswitch = (row: ApiKey) => {
-  const platform = row.group?.platform || 'anthropic'
-
-  // For antigravity platform, show client selection dialog
-  if (platform === 'antigravity') {
-    pendingCcsRow.value = row
-    showCcsClientSelect.value = true
-    return
-  }
-
-  // For other platforms, execute directly
-  executeCcsImport(row, platform === 'gemini' ? 'gemini' : 'claude')
-}
-
-const executeCcsImport = (row: ApiKey, clientType: CcSwitchClientType) => {
-  const baseUrl = publicSettings.value?.api_base_url || window.location.origin
-  const platform = row.group?.platform || 'anthropic'
-
-  const usageScript = CC_SWITCH_USAGE_SCRIPT
-  const providerName = (publicSettings.value?.site_name || 'sub2api').trim() || 'sub2api'
-  const deeplink = buildCcSwitchImportDeeplink({
-    baseUrl,
-    platform,
-    clientType,
-    providerName,
-    apiKey: row.key,
-    usageScript
-  })
-
-  try {
-    window.open(deeplink, '_self')
-
-    // Check if the protocol handler worked by detecting if we're still focused
-    setTimeout(() => {
-      if (document.hasFocus()) {
-        // Still focused means the protocol handler likely failed
-        appStore.showError(t('keys.ccSwitchNotInstalled'))
-      }
-    }, 100)
-  } catch (error) {
-    appStore.showError(t('keys.ccSwitchNotInstalled'))
-  }
-}
-
-const handleCcsClientSelect = (clientType: CcSwitchClientType) => {
-  if (pendingCcsRow.value) {
-    executeCcsImport(pendingCcsRow.value, clientType)
-  }
-  showCcsClientSelect.value = false
-  pendingCcsRow.value = null
-}
-
-const closeCcsClientSelect = () => {
-  showCcsClientSelect.value = false
-  pendingCcsRow.value = null
+  pendingCcsRow.value = row
 }
 
 function formatResetTime(resetAt: string | null): string {
@@ -2111,11 +2068,13 @@ onMounted(() => {
   loadUserGroupRates()
   loadPublicSettings()
   document.addEventListener('click', closeGroupSelector)
+  document.addEventListener('keydown', onGroupPickerKeydown)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeGroupSelector)
+  document.removeEventListener('keydown', onGroupPickerKeydown)
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>

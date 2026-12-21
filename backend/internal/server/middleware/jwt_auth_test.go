@@ -14,6 +14,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
 )
 
@@ -163,6 +164,74 @@ func TestJWTAuth_ValidToken_TouchesLastActive(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	require.Equal(t, []int64{1}, toucher.userIDs)
+}
+
+func TestJWTAuth_VerificationActivityTracking(t *testing.T) {
+	for _, tc := range []struct {
+		name                                                           string
+		verification, spoofHeader, invalidSignature, revoked, inactive bool
+		status, touches                                                int
+	}{
+		{name: "normal login", status: 200, touches: 1},
+		{name: "signed verification", verification: true, status: 200},
+		{name: "header cannot suppress activity", spoofHeader: true, status: 200, touches: 1},
+		{name: "verification signature required", verification: true, invalidSignature: true, status: 401},
+		{name: "verification token version checked", verification: true, revoked: true, status: 401},
+		{name: "verification user status checked", verification: true, inactive: true, status: 401},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			user := &service.User{ID: 1, Email: "test@example.com", Role: "user", Status: service.StatusActive, TokenVersion: 1}
+			cfg := &config.Config{}
+			cfg.JWT.Secret = "test-jwt-secret-32bytes-long!!!"
+			cfg.JWT.AccessTokenExpireMinutes = 60
+			repo := &stubJWTUserRepo{users: map[int64]*service.User{1: user}}
+			authSvc := service.NewAuthService(nil, repo, nil, nil, cfg, nil, nil, nil, nil, nil, nil, nil, nil)
+			token, err := authSvc.GenerateToken(context.Background(), user)
+			require.NoError(t, err)
+			claims, err := authSvc.ValidateToken(token)
+			require.NoError(t, err)
+			require.False(t, claims.SuppressActivityTracking, "login credentials must continue tracking activity")
+			claims.SuppressActivityTracking = tc.verification
+			if tc.revoked {
+				claims.TokenVersion++
+			}
+			if tc.inactive {
+				user.Status = "disabled"
+			}
+			secret := cfg.JWT.Secret
+			if tc.invalidSignature {
+				secret = "another-secret-that-is-not-the-server-key"
+			}
+			token, err = jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(secret))
+			require.NoError(t, err)
+			toucher := &recordingActivityToucher{}
+			router := gin.New()
+			router.Use(jwtAuth(authSvc, service.NewUserService(repo, nil, nil, nil), toucher, nil, nil))
+			router.GET("/protected", func(c *gin.Context) {
+				role, _ := GetUserRoleFromContext(c)
+				require.Equal(t, "user", role)
+				c.Status(http.StatusOK)
+			})
+			req := httptest.NewRequest(http.MethodGet, "/protected", nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			if tc.spoofHeader {
+				req.Header.Set("X-AG-Suppress-Activity-Tracking", "true")
+			}
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
+			require.Equal(t, tc.status, w.Code)
+			require.Len(t, toucher.userIDs, tc.touches)
+			require.Equal(t, "signed-opt-out-v1", w.Header().Get("X-AG-Activity-Tracking"))
+		})
+	}
+}
+
+func TestJWTAuth_AnonymousVerificationPreflight(t *testing.T) {
+	router, _ := newJWTTestEnv(nil)
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/protected", nil))
+	require.Equal(t, http.StatusUnauthorized, w.Code)
+	require.Equal(t, "signed-opt-out-v1", w.Header().Get("X-AG-Activity-Tracking"))
 }
 
 func TestJWTAuth_MissingAuthorizationHeader(t *testing.T) {

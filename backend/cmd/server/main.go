@@ -9,6 +9,7 @@ import (
 	"flag"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -64,6 +65,8 @@ func main() {
 	flag.Parse()
 
 	if *showVersion {
+		// Machine contract: deploy/production (poller, canary, controller) parses this exact
+		// "Sub2API <version> (commit: <sha>," line. Do not rebrand it.
 		log.Printf("Sub2API %s (commit: %s, built: %s)\n", Version, Commit, Date)
 		return
 	}
@@ -114,7 +117,7 @@ func runSetupServer() {
 	// This allows users to run setup on a different address if needed
 	addr := config.GetServerAddress()
 	log.Printf("Setup wizard available at http://%s", addr)
-	log.Println("Complete the setup wizard to configure Sub2API")
+	log.Println("Complete the setup wizard to configure AG_>")
 
 	protocols := new(http.Protocols)
 	protocols.SetHTTP1(true)
@@ -150,11 +153,25 @@ func runMainServer() {
 		BuildType: BuildType,
 	}
 
+	bindStarted := time.Now()
+	bindCtx, cancelBind := context.WithTimeout(context.Background(), bindRetryTimeout)
+	listener, err := listenWithRetry(bindCtx, cfg.Server.Address())
+	cancelBind()
+	if err != nil {
+		log.Fatalf("Failed to bind server: %v", err)
+	}
+	defer func() {
+		if closeErr := listener.Close(); closeErr != nil && !errors.Is(closeErr, net.ErrClosed) {
+			log.Printf("Failed to close listener: %v", closeErr)
+		}
+	}()
+	log.Printf("Server listener bound on %s after %s", listener.Addr(), time.Since(bindStarted))
+	initStarted := time.Now()
 	app, err := initializeApplication(buildInfo)
 	if err != nil {
 		log.Fatalf("Failed to initialize application: %v", err)
 	}
-	defer app.Cleanup()
+	defer app.Cleanup.Close()
 	if app.PluginManager != nil {
 		if err := app.PluginManager.Start(context.Background()); err != nil {
 			log.Printf("Plugin manager started in degraded state: %v", err)
@@ -172,12 +189,12 @@ func runMainServer() {
 
 	// 启动服务器
 	go func() {
-		if err := app.Server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := app.Server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("Failed to start server: %v", err)
 		}
 	}()
 
-	log.Printf("Server started on %s", app.Server.Addr)
+	log.Printf("Server started on %s (initialization %s)", app.Server.Addr, time.Since(initStarted))
 
 	// 等待中断信号
 	quit := make(chan os.Signal, 1)
@@ -186,7 +203,14 @@ func runMainServer() {
 
 	log.Println("Shutting down server...")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	// Keep serving while duplicate-work producers cancel and join. The successor
+	// cannot initialize its providers until Shutdown releases this listener.
+	earlyStarted := time.Now()
+	app.Cleanup.StopEarly()
+	log.Printf("Background early-stop phase completed after %s", time.Since(earlyStarted))
+	grace := parseShutdownGrace(os.Getenv("SHUTDOWN_GRACE_SECONDS"))
+	log.Printf("HTTP drain started (grace %s)", grace)
+	ctx, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
 
 	if err := app.Server.Shutdown(ctx); err != nil {

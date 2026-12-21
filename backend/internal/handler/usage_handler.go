@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -50,6 +51,7 @@ type UsageHandler struct {
 	apiKeyService  *service.APIKeyService
 	opsService     *service.OpsService
 	settingService *service.SettingService
+	channelService *service.ChannelService
 }
 
 // NewUsageHandler creates a new UsageHandler
@@ -58,16 +60,56 @@ func NewUsageHandler(
 	apiKeyService *service.APIKeyService,
 	opsService *service.OpsService,
 	settingService *service.SettingService,
+	channelService *service.ChannelService,
 ) *UsageHandler {
 	return &UsageHandler{
 		usageService:   usageService,
 		apiKeyService:  apiKeyService,
 		opsService:     opsService,
 		settingService: settingService,
+		channelService: channelService,
 	}
 }
 
+// userUsageLogs 将使用记录转换为普通用户 DTO。对于所属渠道开启了
+// "向用户显示实际响应模型"的记录，额外填充 response_model。
+// 渠道开关从共享缓存批量读取，避免逐条查询。
+func (h *UsageHandler) userUsageLogs(c *gin.Context, records []service.UsageLog) []dto.UsageLog {
+	var exposed map[int64]bool
+	if h.channelService != nil && len(records) > 0 {
+		seen := make(map[int64]struct{}, 2)
+		ids := make([]int64, 0, 2)
+		for i := range records {
+			if records[i].ChannelID == nil {
+				continue
+			}
+			id := *records[i].ChannelID
+			if _, ok := seen[id]; ok {
+				continue
+			}
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+		exposed = h.channelService.ResponseModelExposedChannels(c.Request.Context(), ids)
+	}
+
+	acceptLanguage := c.GetHeader("Accept-Language")
+	out := make([]dto.UsageLog, 0, len(records))
+	for i := range records {
+		item := dto.UsageLogFromService(&records[i]).Localized(acceptLanguage)
+		if records[i].ChannelID != nil && exposed[*records[i].ChannelID] {
+			item.ApplyResponseModel(&records[i])
+		}
+		out = append(out, *item)
+	}
+	return out
+}
+
 func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) (*userUsageFilters, bool) {
+	return h.parseUserUsageFiltersAt(c, requireRange, time.Time{})
+}
+
+func (h *UsageHandler) parseUserUsageFiltersAt(c *gin.Context, requireRange bool, asOf time.Time) (*userUsageFilters, bool) {
 	subject, ok := middleware2.GetAuthSubjectFromContext(c)
 	if !ok {
 		response.Unauthorized(c, "User not authenticated")
@@ -154,7 +196,18 @@ func (h *UsageHandler) parseUserUsageFilters(c *gin.Context, requireRange bool) 
 	}
 
 	userTZ := c.Query("timezone")
-	now := timezone.NowInUserLocation(userTZ)
+	var now time.Time
+	if asOf.IsZero() {
+		now = timezone.NowInUserLocation(userTZ)
+	} else {
+		loc := timezone.Location()
+		if userTZ != "" {
+			if userLoc, err := time.LoadLocation(userTZ); err == nil {
+				loc = userLoc
+			}
+		}
+		now = asOf.In(loc)
+	}
 	var startTime, endTime time.Time
 	var startPtr, endPtr *time.Time
 	startDateStr := strings.TrimSpace(c.Query("start_date"))
@@ -252,11 +305,7 @@ func (h *UsageHandler) List(c *gin.Context) {
 		return
 	}
 
-	out := make([]dto.UsageLog, 0, len(records))
-	for i := range records {
-		out = append(out, *dto.UsageLogFromService(&records[i]).Localized(c.GetHeader("Accept-Language")))
-	}
-	response.Paginated(c, out, result.Total, page, pageSize)
+	response.Paginated(c, h.userUsageLogs(c, records), result.Total, page, pageSize)
 }
 
 // ListErrors handles listing the current user's failed requests (redacted).
@@ -400,7 +449,7 @@ func (h *UsageHandler) GetByID(c *gin.Context) {
 		return
 	}
 
-	response.Success(c, dto.UsageLogFromService(record).Localized(c.GetHeader("Accept-Language")))
+	response.Success(c, &h.userUsageLogs(c, []service.UsageLog{*record})[0])
 }
 
 // Stats handles getting usage statistics
@@ -417,6 +466,9 @@ func (h *UsageHandler) Stats(c *gin.Context) {
 		return
 	}
 	stats.TotalAccountCost = nil
+	for i := range stats.Endpoints {
+		stats.Endpoints[i].AccountCost = 0
+	}
 	stats.UpstreamEndpoints = nil
 	stats.EndpointPaths = nil
 
@@ -517,7 +569,9 @@ func (h *UsageHandler) DashboardModels(c *gin.Context) {
 // DashboardSnapshotV2 returns usage-page chart data scoped to the current user.
 // GET /api/v1/usage/dashboard/snapshot-v2
 func (h *UsageHandler) DashboardSnapshotV2(c *gin.Context) {
-	parsed, ok := h.parseUserUsageFilters(c, true)
+	// Reuse one event-time cutoff, including range defaults and generated_at.
+	asOf := time.Now().UTC()
+	parsed, ok := h.parseUserUsageFiltersAt(c, true, asOf)
 	if !ok {
 		return
 	}
@@ -538,9 +592,31 @@ func (h *UsageHandler) DashboardSnapshotV2(c *gin.Context) {
 	if !ok {
 		return
 	}
+	includeKeyActivity, ok := parseBoolQueryWithDefault(c, "include_key_activity", false)
+	if !ok {
+		return
+	}
+	var insightsQuery usagestats.UserInsightsQuery
+	if includeKeyActivity {
+		loc := timezone.Location()
+		if userTZ := c.Query("timezone"); userTZ != "" {
+			var err error
+			loc, err = time.LoadLocation(userTZ)
+			if err != nil || userTZ == "Local" {
+				response.BadRequest(c, "Invalid timezone, use an IANA timezone")
+				return
+			}
+		}
+		var err error
+		insightsQuery, err = usagestats.NewUserInsightsQuery(parsed.Filters, parsed.StartTime, parsed.EndTime, asOf, loc)
+		if err != nil {
+			response.BadRequest(c, "Invalid key activity range, use 1-30 calendar days ending after the start and not entirely in the future")
+			return
+		}
+	}
 
 	resp := gin.H{
-		"generated_at": time.Now().UTC().Format(time.RFC3339),
+		"generated_at": asOf.Format(time.RFC3339),
 		"start_date":   parsed.StartTime.Format("2006-01-02"),
 		"end_date":     parsed.EndTime.Add(-24 * time.Hour).Format("2006-01-02"),
 		"granularity":  granularity,
@@ -569,6 +645,21 @@ func (h *UsageHandler) DashboardSnapshotV2(c *gin.Context) {
 			return
 		}
 		resp["groups"] = userGroupStatsFromUsageStats(groups)
+	}
+	if includeKeyActivity {
+		// Bound this optional query while retaining request cancellation. Failure
+		// is a local unavailable state, not a fake empty successful aggregation.
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+		activity, err := h.usageService.GetUserKeyActivity(ctx, insightsQuery)
+		cancel()
+		if err != nil {
+			resp["key_activity"] = nil
+			resp["key_activity_status"] = "unavailable"
+			resp["key_activity_error"] = "KEY_ACTIVITY_UNAVAILABLE"
+		} else {
+			resp["key_activity"] = activity
+			resp["key_activity_status"] = "available"
+		}
 	}
 
 	response.Success(c, resp)

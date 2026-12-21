@@ -1,0 +1,57 @@
+name: Upload sink
+
+on:
+  pull_request:
+    paths:
+      - 'tools/upload-sink/**'
+      - 'deploy/upload-sink/**'
+      - '.github/workflows/upload-sink.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/upload-sink/**'
+      - 'deploy/upload-sink/**'
+      - '.github/workflows/upload-sink.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload-sink:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: tools/upload-sink/go.mod
+          check-latest: false
+          cache: false
+      - name: Formatting
+        working-directory: tools/upload-sink
+        run: test -z "$(gofmt -l .)"
+      - name: Tests and race detector
+        working-directory: tools/upload-sink
+        run: go test -race -count=1 -v ./...
+      - name: Vet
+        working-directory: tools/upload-sink
+        run: go vet ./...
+      - name: Build Linux and macOS executables
+        working-directory: tools/upload-sink
+        run: |
+          mkdir -p "$RUNNER_TEMP/upload-sink"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$RUNNER_TEMP/upload-sink/upload-sink-linux-amd64" ./cmd/upload-sink
+          CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o "$RUNNER_TEMP/upload-sink/upload-sink-darwin-arm64" ./cmd/upload-sink
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/upload-sink/source-commit"
+          cd "$RUNNER_TEMP/upload-sink"
+          sha256sum upload-sink-* source-commit > SHA256SUMS
+      - name: Retain verified main build for separately approved deployment
+        if: github.ref == 'refs/heads/main' && github.repository == 'itom123/a-g-sub2api-alternative-uiux-with-sidebar'
+        uses: actions/upload-artifact@v7
+        with:
+          name: upload-sink-${{ github.sha }}
+          path: ${{ runner.temp }}/upload-sink/
+          retention-days: 7
+          if-no-files-found: error

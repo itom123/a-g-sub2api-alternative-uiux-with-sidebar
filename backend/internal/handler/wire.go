@@ -2,7 +2,9 @@ package handler
 
 import (
 	"github.com/Wei-Shaw/sub2api/internal/config"
+	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
+	"github.com/Wei-Shaw/sub2api/internal/harness"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
@@ -116,12 +118,14 @@ func ProvideGatewayHandler(
 	settingService *service.SettingService,
 	coordinator *securityaudit.Coordinator,
 	geminiCachedContentService *service.GeminiCachedContentService,
+	openAIHandler *OpenAIGatewayHandler,
 ) *GatewayHandler {
 	h := NewGatewayHandler(gatewayService, openAIGatewayService, geminiCompatService, antigravityGatewayService,
 		userService, concurrencyService, billingCacheService, usageService, apiKeyService, usageRecordWorkerPool,
 		errorPassthroughService, contentModerationService, userMsgQueueService, cfg, settingService)
 	h.securityAuditCoordinator = coordinator
 	h.geminiCachedContentService = geminiCachedContentService
+	h.openAIHandler = openAIHandler
 	return h
 }
 
@@ -185,6 +189,7 @@ func ProvideAdminSettingHandler(settingService *service.SettingService, emailSer
 func ProvideHandlers(
 	authHandler *AuthHandler,
 	userHandler *UserHandler,
+	mcpOAuthHandler *MCPOAuthHandler,
 	apiKeyHandler *APIKeyHandler,
 	usageHandler *UsageHandler,
 	redeemHandler *RedeemHandler,
@@ -204,15 +209,30 @@ func ProvideHandlers(
 	modelPlazaHandler *ModelPlazaHandler,
 	asyncImageHandler *AsyncImageHandler,
 	batchImageHandler *BatchImageHandler,
+	glaudHandler *GlaudHandler,
+	glaudSessionHandler *GlaudSessionHandler,
+	glaudMediaHandler *GlaudMediaHandler,
 	openClawHandler *OpenClawHandler,
 	telegramHandler *TelegramHandler,
+	engagementHandler *engagement.Handler,
+	harnessBroker *harness.Broker,
 	_ *service.IdempotencyCoordinator,
 	_ *service.IdempotencyCleanupService,
 	_ *service.OpenAIQuotaAutoResetService,
 ) *Handlers {
+	if harnessBroker != nil {
+		if authHandler != nil {
+			authHandler.harnessOwner = harnessBroker.OwnerEligible
+		}
+		if passkeyHandler != nil {
+			passkeyHandler.harnessOwner = harnessBroker.OwnerEligible
+		}
+	}
 	return &Handlers{
+		Harness:          harnessBroker,
 		Auth:             authHandler,
 		User:             userHandler,
+		MCPOAuth:         mcpOAuthHandler,
 		APIKey:           apiKeyHandler,
 		Usage:            usageHandler,
 		Redeem:           redeemHandler,
@@ -232,16 +252,23 @@ func ProvideHandlers(
 		ModelPlaza:       modelPlazaHandler,
 		AsyncImage:       asyncImageHandler,
 		BatchImage:       batchImageHandler,
+		Glaud:            glaudHandler,
+		GlaudSession:     glaudSessionHandler,
+		GlaudMedia:       glaudMediaHandler,
 		OpenClaw:         openClawHandler,
 		Telegram:         telegramHandler,
+		Engagement:       engagementHandler,
 	}
 }
 
 // ProviderSet is the Wire provider set for all handlers
 var ProviderSet = wire.NewSet(
+	harness.Provide,
 	// Top-level handlers
+	ProvideEngagementHandler,
 	NewAuthHandler,
 	NewUserHandler,
+	NewMCPOAuthHandler,
 	NewAPIKeyHandler,
 	NewUsageHandler,
 	NewRedeemHandler,
@@ -260,6 +287,10 @@ var ProviderSet = wire.NewSet(
 	NewModelPlazaHandler,
 	NewAsyncImageHandler,
 	ProvideBatchImageHandler,
+	service.NewGlaudService,
+	NewGlaudHandler,
+	ProvideGlaudSessionHandler,
+	NewGlaudMediaHandler,
 	NewOpenClawHandler,
 	NewTelegramHandler,
 

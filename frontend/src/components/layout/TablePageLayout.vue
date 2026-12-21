@@ -1,12 +1,13 @@
 <template>
   <div class="table-page-layout" :class="{ 'mobile-mode': isMobile }">
     <!-- 固定区域：操作按钮 -->
-    <div v-if="$slots.actions" class="layout-section-fixed">
+    <!-- Both toolbars fit themselves onto one line where they can (useToolbarFit, owner 6 December). -->
+    <div v-if="$slots.actions" ref="actionsSection" class="layout-section-fixed" data-ag-toolbar>
       <slot name="actions" />
     </div>
 
     <!-- 固定区域：搜索和过滤器 -->
-    <div v-if="$slots.filters" class="layout-section-fixed">
+    <div v-if="$slots.filters" ref="filtersSection" class="layout-section-fixed" data-ag-toolbar>
       <slot name="filters" />
     </div>
 
@@ -26,6 +27,11 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
+import { useToolbarFit } from '@/composables/useToolbarFit'
+
+const actionsSection = ref<HTMLElement | null>(null)
+const filtersSection = ref<HTMLElement | null>(null)
+useToolbarFit([actionsSection, filtersSection])
 
 const isMobile = ref(false)
 

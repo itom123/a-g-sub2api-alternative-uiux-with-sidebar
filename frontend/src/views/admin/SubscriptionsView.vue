@@ -107,16 +107,21 @@
                 @click="showColumnDropdown = !showColumnDropdown"
                 class="btn btn-secondary px-2 md:px-3"
                 :title="t('admin.users.columnSettings')"
+                data-testid="subscriptions-column-toggle"
+                aria-haspopup="menu"
+                :aria-expanded="showColumnDropdown"
               >
-                <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                  <path stroke-linecap="square" stroke-linejoin="miter" fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z" />
-                </svg>
+                <Icon name="grid" size="sm" class="md:mr-1.5" />
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
-              <!-- Dropdown menu -->
-              <div
-                v-if="showColumnDropdown"
-                class="absolute right-0 z-50 mt-2 w-48 origin-top-right rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
+              <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
+              <FloatingMenu
+                v-model:open="showColumnDropdown"
+                :anchor="columnDropdownRef"
+                role="menu"
+                :label="t('admin.users.columnSettings')"
+                data-testid="subscriptions-column-menu"
+                class="rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
               >
                 <div class="p-2">
                   <!-- User column mode selection -->
@@ -125,6 +130,8 @@
                       {{ t('admin.subscriptions.columns.user') }}
                     </div>
                     <button
+                      role="menuitemradio"
+                      :aria-checked="userColumnMode === 'email'"
                       @click="setUserColumnMode('email')"
                       class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
                     >
@@ -132,6 +139,8 @@
                       <Icon v-if="userColumnMode === 'email'" name="check" size="sm" class="text-primary-500" />
                     </button>
                     <button
+                      role="menuitemradio"
+                      :aria-checked="userColumnMode === 'username'"
                       @click="setUserColumnMode('username')"
                       class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
                     >
@@ -143,6 +152,8 @@
                   <button
                     v-for="col in toggleableColumns"
                     :key="col.key"
+                    role="menuitemcheckbox"
+                    :aria-checked="isColumnVisible(col.key)"
                     @click="toggleColumn(col.key)"
                     class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
                   >
@@ -150,7 +161,7 @@
                     <Icon v-if="isColumnVisible(col.key)" name="check" size="sm" class="text-primary-500" />
                   </button>
                 </div>
-              </div>
+              </FloatingMenu>
             </div>
             <button
               @click="showGuideModal = true"
@@ -210,9 +221,11 @@
           @update:selected-keys="handleSelectedKeysUpdate"
         >
           <template #cell-user="{ row }">
-            <div class="flex items-center gap-2">
+            <!-- The initial is a fixed square however long the address (owner, 6 December: long emails squeezed it
+                 into narrow boxes); the address shortens with an ellipsis and keeps its full text in the title. -->
+            <div class="flex min-w-0 items-center gap-2">
               <div
-                class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
+                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
               >
                 <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
                   {{ userColumnMode === 'email'
@@ -223,7 +236,8 @@
               </div>
               <RouterLink
                 :to="{ path: '/admin/usage', query: { user_id: row.user_id } }"
-                class="rounded font-medium text-gray-900 hover:text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:text-white dark:hover:text-primary-400 dark:focus-visible:ring-offset-dark-800"
+                :title="userColumnMode === 'email' ? (row.user?.email || undefined) : (row.user?.username || undefined)"
+                class="min-w-0 truncate rounded font-medium text-gray-900 hover:text-primary-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 dark:text-white dark:hover:text-primary-400 dark:focus-visible:ring-offset-dark-800"
               >
                 {{ userColumnMode === 'email'
                   ? (row.user?.email || t('admin.redeem.userPrefix', { id: row.user_id }))
@@ -245,140 +259,18 @@
             <span v-else class="text-sm text-gray-400 dark:text-dark-500">-</span>
           </template>
 
-          <template #cell-usage="{ row }">
-            <div class="min-w-[280px] space-y-2">
-              <!-- Daily Usage -->
-              <div v-if="row.group?.daily_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
-                  <span class="usage-label">{{ t('admin.subscriptions.daily') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
-                    <div
-                      class="h-1.5 rounded-full transition-all"
-                      :class="getProgressClass(row.daily_usage_usd, row.group?.daily_limit_usd)"
-                      :style="{
-                        width: getProgressWidth(row.daily_usage_usd, row.group?.daily_limit_usd)
-                      }"
-                    ></div>
-                  </div>
-                  <span class="usage-amount">
-                    ¥{{ cnyNumber(row.daily_usage_usd ?? 0, 0) }}
-                    <span class="text-gray-400">/</span>
-                    ¥{{ cnyNumber(row.group?.daily_limit_usd, 0) }}
-                  </span>
-                </div>
-                <div class="reset-info" v-if="row.daily_window_start">
-                  <svg
-                    class="h-3 w-3"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="square"
-                      stroke-linejoin="miter"
-                      fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H21V21H3ZM12 6V12H17"
-                    />
-                  </svg>
-                  <span>{{ formatDailyUsageWindow(row) }}</span>
-                </div>
-              </div>
-
-              <!-- Weekly Usage -->
-              <div v-if="row.group?.weekly_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
-                  <span class="usage-label">{{ t('admin.subscriptions.weekly') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
-                    <div
-                      class="h-1.5 rounded-full transition-all"
-                      :class="getProgressClass(row.weekly_usage_usd, row.group?.weekly_limit_usd)"
-                      :style="{
-                        width: getProgressWidth(row.weekly_usage_usd, row.group?.weekly_limit_usd)
-                      }"
-                    ></div>
-                  </div>
-                  <span class="usage-amount">
-                    ¥{{ cnyNumber(row.weekly_usage_usd ?? 0, 0) }}
-                    <span class="text-gray-400">/</span>
-                    ¥{{ cnyNumber(row.group?.weekly_limit_usd, 0) }}
-                  </span>
-                </div>
-                <div class="reset-info" v-if="row.weekly_window_start">
-                  <svg
-                    class="h-3 w-3"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="square"
-                      stroke-linejoin="miter"
-                      fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H21V21H3ZM12 6V12H17"
-                    />
-                  </svg>
-                  <span>{{ formatResetTime(row.weekly_window_start, 'weekly') }}</span>
-                </div>
-              </div>
-
-              <!-- Monthly Usage -->
-              <div v-if="row.group?.monthly_limit_usd" class="usage-row">
-                <div class="flex items-center gap-2">
-                  <span class="usage-label">{{ t('admin.subscriptions.monthly') }}</span>
-                  <div class="h-1.5 flex-1 rounded-full bg-gray-200 dark:bg-dark-600">
-                    <div
-                      class="h-1.5 rounded-full transition-all"
-                      :class="getProgressClass(row.monthly_usage_usd, row.group?.monthly_limit_usd)"
-                      :style="{
-                        width: getProgressWidth(row.monthly_usage_usd, row.group?.monthly_limit_usd)
-                      }"
-                    ></div>
-                  </div>
-                  <span class="usage-amount">
-                    ¥{{ cnyNumber(row.monthly_usage_usd ?? 0, 0) }}
-                    <span class="text-gray-400">/</span>
-                    ¥{{ cnyNumber(row.group?.monthly_limit_usd, 0) }}
-                  </span>
-                </div>
-                <div class="reset-info" v-if="row.monthly_window_start">
-                  <svg
-                    class="h-3 w-3"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="square"
-                      stroke-linejoin="miter"
-                      fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H21V21H3ZM12 6V12H17"
-                    />
-                  </svg>
-                  <span>{{ formatResetTime(row.monthly_window_start, 'monthly') }}</span>
-                </div>
-              </div>
-
-              <!-- No Limits - Unlimited badge -->
-              <div
-                v-if="
-                  !row.group?.daily_limit_usd &&
-                  !row.group?.weekly_limit_usd &&
-                  !row.group?.monthly_limit_usd
-                "
-                class="flex items-center gap-2 rounded-lg bg-gradient-to-r from-emerald-50 to-teal-50 px-3 py-2 dark:from-emerald-900/20 dark:to-teal-900/20"
-              >
-                <span class="text-lg text-emerald-600 dark:text-emerald-400">∞</span>
-                <span class="text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                  {{ t('admin.subscriptions.unlimited') }}
-                </span>
-              </div>
-            </div>
+          <template #cell-weekly_usage="{ row }">
+            <SubscriptionUsageCell
+              :window="getUsageWindow(row, 'weekly')"
+              :reset-text="row.weekly_window_start ? formatWeeklyResetTime(row.weekly_window_start) : undefined"
+            />
           </template>
 
           <template #cell-expires_at="{ value }">
             <div v-if="value">
               <span
-                class="text-sm"
+                class="whitespace-nowrap text-sm tabular-nums"
+                data-testid="subscription-expiry"
                 :class="
                   isExpiringSoon(value)
                     ? 'text-orange-600 dark:text-orange-400'
@@ -416,42 +308,19 @@
             </span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <button
-                v-if="row.status === 'active' || row.status === 'expired'"
-                @click="handleExtend(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-              >
-                <Icon name="calendar" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.adjust') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'active'"
-                @click="handleResetQuota(row)"
-                :disabled="resettingQuota && resettingSubscription?.id === row.id"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/20 dark:hover:text-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Icon name="refresh" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.resetQuota') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'active'"
-                @click="handleRevoke(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="ban" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.revoke') }}</span>
-              </button>
-              <button
-                v-if="row.status === 'revoked'"
-                @click="handleRestore(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400"
-              >
-                <Icon name="refresh" size="sm" />
-                <span class="text-xs">{{ t('admin.subscriptions.restore') }}</span>
-              </button>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <!-- Groups-standard icon rail (owner, 7 December 2026: the Adjust / Reset weekly quota captions widened the column
+                 and cut the expiry dates). The actions a subscription's status allows, in a fixed order. -->
+            <RowActions
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.user?.email || row.user_id}`"
+              :actions="[
+                (row.status === 'active' || row.status === 'expired') && { key: 'adjust', icon: 'calendar', label: t('admin.subscriptions.adjust'), testid: 'subscription-adjust', onSelect: () => handleExtend(row) },
+                row.status === 'active' && { key: 'reset', icon: 'refresh', label: t('admin.subscriptions.resetQuota'), testid: 'subscription-reset-quota', busy: resettingQuota && resettingSubscription?.id === row.id, onSelect: () => handleResetQuota(row) },
+                row.status === 'active' && { key: 'revoke', icon: 'ban', label: t('admin.subscriptions.revoke'), tone: 'danger', testid: 'subscription-revoke', onSelect: () => handleRevoke(row) },
+                row.status === 'revoked' && { key: 'restore', icon: 'checkCircle', label: t('admin.subscriptions.restore'), tone: 'go', testid: 'subscription-restore', onSelect: () => handleRestore(row) }
+              ]"
+            />
           </template>
 
           <template #empty>
@@ -764,7 +633,7 @@
           <div class="fixed inset-0 bg-black/50" @click="showGuideModal = false"></div>
           <div class="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
             <button type="button" class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" @click="showGuideModal = false">
-              <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="square" stroke-linejoin="miter" d="M5 5L19 19M5 19L19 5" /></svg>
+              <Icon name="x" size="md" :stroke-width="2" />
             </button>
 
             <h2 class="mb-4 text-lg font-bold text-gray-900 dark:text-white">{{ t('admin.subscriptions.guide.title') }}</h2>
@@ -840,8 +709,6 @@
 </template>
 
 <script setup lang="ts">
-import { cnyNumber } from '@/utils/currency'
-
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -851,26 +718,32 @@ import type { SimpleUser } from '@/api/admin/usage'
 import type { SubscriptionBulkAction, SubscriptionBulkActionResult, BulkAssignSubscriptionResult } from '@/api/admin/subscriptions'
 import { useTableSelection } from '@/composables/useTableSelection'
 import BulkSubscriptionActionDialog from '@/components/admin/subscription/BulkSubscriptionActionDialog.vue'
+import SubscriptionUsageCell from '@/components/admin/subscription/SubscriptionUsageCell.vue'
 import type { Column } from '@/components/common/types'
 import { formatDateTimeToMinute } from '@/utils/format'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Select from '@/components/common/Select.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import Icon from '@/components/icons/Icon.vue'
 import {
   getRemainingDurationParts,
   getRemainingExpiryDuration,
-  isOneTimeDailyQuota,
-  type RemainingDurationParts
+  getSubscriptionAllowance,
+  type RemainingDurationParts,
+  type SubscriptionQuotaPeriod,
+  type SubscriptionQuotaWindow
 } from '@/utils/subscriptionQuota'
+import { subscriptionWeeklyCopy, weeklySubscriptionQuotaReset } from '@/utils/subscriptionDisplay'
 import { GROUP_PLATFORM_OPTIONS } from '@/constants/platforms'
 
 const { t } = useI18n()
@@ -922,6 +795,9 @@ const setUserColumnMode = (mode: 'email' | 'username') => {
   saveUserColumnMode()
 }
 
+const USAGE_PERIODS = ['weekly'] as const
+const USAGE_COLUMN_KEYS = ['weekly_usage'] as const
+
 // All available columns
 const allColumns = computed<Column[]>(() => [
   {
@@ -929,13 +805,26 @@ const allColumns = computed<Column[]>(() => [
     label: userColumnMode.value === 'email'
       ? t('admin.subscriptions.columns.user')
       : t('admin.users.columns.username'),
-    sortable: false
+    sortable: false,
+    minWidth: 180,
+    mobileRole: 'title'
   },
-  { key: 'group', label: t('admin.subscriptions.columns.group'), sortable: false },
-  { key: 'usage', label: t('admin.subscriptions.columns.usage'), sortable: false },
-  { key: 'expires_at', label: t('admin.subscriptions.columns.expires'), sortable: true },
-  { key: 'status', label: t('admin.subscriptions.columns.status'), sortable: true },
-  { key: 'actions', label: t('admin.subscriptions.columns.actions'), sortable: false }
+  { key: 'group', label: t('admin.subscriptions.columns.group'), sortable: false, width: 140, mobileRole: 'lead' },
+  ...USAGE_COLUMN_KEYS.map((key, index): Column => ({
+    key,
+    label: t(`admin.subscriptions.${USAGE_PERIODS[index]}`),
+    sortable: false,
+    width: 280,
+    minWidth: 260,
+    mobileLayout: 'stacked',
+    mobileRole: 'block'
+  })),
+  // The expiry keeps its full date and time on one line in a column of its own width (owner, 7 December 2026: the dates
+  // were cut under the action column). The fixed table layout gives unsized columns only what is left, so the email
+  // column takes the slack instead; the action rail is three icons wide now, so it no longer takes the room.
+  { key: 'expires_at', label: t('admin.subscriptions.columns.expires'), sortable: true, width: 190, mobileRole: 'pair' },
+  { key: 'status', label: t('admin.subscriptions.columns.status'), sortable: true, width: 100, mobileRole: 'corner' },
+  { key: 'actions', label: t('admin.subscriptions.columns.actions'), sortable: false, width: 132 }
 ])
 
 // Columns that can be toggled (exclude user and actions which are always visible)
@@ -958,7 +847,14 @@ const loadSavedColumns = () => {
     const saved = localStorage.getItem(HIDDEN_COLUMNS_KEY)
     if (saved) {
       const parsed = JSON.parse(saved) as string[]
-      parsed.forEach(key => hiddenColumns.add(key))
+      parsed.forEach(key => {
+        if (key === 'usage') {
+          USAGE_COLUMN_KEYS.forEach(usageKey => hiddenColumns.add(usageKey))
+        } else if (allColumns.value.some(column => column.key === key)) {
+          hiddenColumns.add(key)
+        }
+      })
+      if (parsed.includes('usage') || parsed.some(key => key === 'daily_usage' || key === 'monthly_usage')) saveColumnsToStorage()
     } else {
       DEFAULT_HIDDEN_COLUMNS.forEach(key => hiddenColumns.add(key))
     }
@@ -1123,7 +1019,7 @@ const subscriptionGroupOptions = computed(() =>
     .map((g) => ({
       value: g.id,
       label: g.name,
-      description: g.description,
+      description: subscriptionWeeklyCopy(g.description),
       platform: g.platform,
       subscriptionType: g.subscription_type,
       rate: g.rate_multiplier
@@ -1481,7 +1377,7 @@ const confirmResetQuota = async () => {
   if (resettingQuota.value) return
   resettingQuota.value = true
   try {
-    await adminAPI.subscriptions.resetQuota(resettingSubscription.value.id, { daily: true, weekly: true, monthly: true })
+    await adminAPI.subscriptions.resetQuota(resettingSubscription.value.id, weeklySubscriptionQuotaReset())
     appStore.showSuccess(t('admin.subscriptions.quotaResetSuccess'))
     showResetQuotaConfirm.value = false
     resettingSubscription.value = null
@@ -1523,21 +1419,10 @@ const isExpiringSoon = (expiresAt: string): boolean => {
   return days !== null && days <= 7
 }
 
-const getProgressWidth = (used: number | null | undefined, limit: number | null): string => {
-  if (!limit || limit === 0) return '0%'
-  const usedValue = used ?? 0
-  const percentage = Math.min((usedValue / limit) * 100, 100)
-  return `${percentage}%`
-}
-
-const getProgressClass = (used: number | null | undefined, limit: number | null): string => {
-  if (!limit || limit === 0) return 'bg-gray-400'
-  const usedValue = used ?? 0
-  const percentage = (usedValue / limit) * 100
-  if (percentage >= 90) return 'bg-red-500'
-  if (percentage >= 70) return 'bg-orange-500'
-  return 'bg-green-500'
-}
+const getUsageWindow = (
+  subscription: UserSubscription,
+  period: SubscriptionQuotaPeriod
+): SubscriptionQuotaWindow => getSubscriptionAllowance(subscription).windows.find(window => window.period === period)!
 
 const formatResetDuration = (parts: RemainingDurationParts): string => {
   if (parts.days > 0) {
@@ -1551,47 +1436,13 @@ const formatResetDuration = (parts: RemainingDurationParts): string => {
   return t('admin.subscriptions.resetInMinutes', { minutes: parts.minutes })
 }
 
-const formatQuotaEndDuration = (parts: RemainingDurationParts): string => {
-  if (parts.days > 0) {
-    return t('admin.subscriptions.quotaEndsInDaysHours', { days: parts.days, hours: parts.hours })
-  }
-
-  if (parts.hours > 0) {
-    return t('admin.subscriptions.quotaEndsInHoursMinutes', { hours: parts.hours, minutes: parts.minutes })
-  }
-
-  return t('admin.subscriptions.quotaEndsInMinutes', { minutes: parts.minutes })
-}
-
-const formatDailyUsageWindow = (subscription: UserSubscription): string => {
-  if (isOneTimeDailyQuota(subscription) && subscription.expires_at) {
-    const parts = getRemainingDurationParts(subscription.expires_at)
-    return parts ? formatQuotaEndDuration(parts) : t('admin.subscriptions.windowNotActive')
-  }
-
-  return formatResetTime(subscription.daily_window_start, 'daily')
-}
-
-// Format reset time based on window start and period type
-const formatResetTime = (windowStart: string | null, period: 'daily' | 'weekly' | 'monthly'): string => {
+const formatWeeklyResetTime = (windowStart: string | null): string => {
   if (!windowStart) return t('admin.subscriptions.windowNotActive')
 
   const start = new Date(windowStart)
   const now = new Date()
 
-  // Calculate reset time based on period
-  let resetTime: Date
-  switch (period) {
-    case 'daily':
-      resetTime = new Date(start.getTime() + 24 * 60 * 60 * 1000)
-      break
-    case 'weekly':
-      resetTime = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000)
-      break
-    case 'monthly':
-      resetTime = new Date(start.getTime() + 30 * 24 * 60 * 60 * 1000)
-      break
-  }
+  const resetTime = new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000)
 
   const parts = getRemainingDurationParts(resetTime, now)
 
@@ -1626,21 +1477,3 @@ onUnmounted(() => {
   }
 })
 </script>
-
-<style scoped>
-.usage-row {
-  @apply space-y-1;
-}
-
-.usage-label {
-  @apply w-10 flex-shrink-0 text-xs font-medium text-gray-500 dark:text-gray-400;
-}
-
-.usage-amount {
-  @apply whitespace-nowrap text-xs tabular-nums text-gray-600 dark:text-gray-300;
-}
-
-.reset-info {
-  @apply flex items-center gap-1 pl-12 text-[10px] text-blue-600 dark:text-blue-400;
-}
-</style>

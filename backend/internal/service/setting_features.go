@@ -149,6 +149,24 @@ func (s *SettingService) GetAffiliateRebateDurationDays(ctx context.Context) int
 	return days
 }
 
+// GetAffiliateRebateRechargeLimit never permits an unlimited rebate relationship.
+// Existing installations without the setting immediately use the finite default.
+func (s *SettingService) GetAffiliateRebateRechargeLimit(ctx context.Context) int {
+	raw, err := s.settingRepo.GetValue(ctx, SettingKeyAffiliateRebateRechargeLimit)
+	if err != nil {
+		return AffiliateRebateRechargeLimitDefault
+	}
+	limit, _ := strconv.Atoi(raw)
+	return normalizeAffiliateRebateRechargeLimit(limit)
+}
+
+func normalizeAffiliateRebateRechargeLimit(limit int) int {
+	if limit == 5 {
+		return 5
+	}
+	return AffiliateRebateRechargeLimitDefault
+}
+
 // GetAffiliateRebatePerInviteeCap 返回单人返利上限。
 // 返回 0 表示无上限。
 func (s *SettingService) GetAffiliateRebatePerInviteeCap(ctx context.Context) float64 {
@@ -289,11 +307,14 @@ func parseAuditLogRetentionDays(value string) int {
 	return n
 }
 
+// DefaultSiteName is the site name used until an administrator sets one.
+const DefaultSiteName = "AG_>"
+
 // GetSiteName 获取网站名称
 func (s *SettingService) GetSiteName(ctx context.Context) string {
 	value, err := s.settingRepo.GetValue(ctx, SettingKeySiteName)
 	if err != nil || value == "" {
-		return "Sub2API"
+		return DefaultSiteName
 	}
 	return value
 }

@@ -266,6 +266,14 @@ func TestForwardAsAnthropic_PreservesMaxForFinalGPT56ResponsesModel(t *testing.T
 			wantEffort:    "max",
 		},
 		{
+			name:       "未登记的上游模型保留 max",
+			account:    rawGPT56ResponsesAPIKeyAccount("public", "future-model"),
+			model:      "public",
+			effort:     "max",
+			wantModel:  "future-model",
+			wantEffort: "max",
+		},
+		{
 			name:       "old model still maps max to xhigh",
 			account:    rawGPT56ResponsesAPIKeyAccount("gpt-5.5", "gpt-5.5"),
 			model:      "gpt-5.5",
@@ -2159,11 +2167,18 @@ func TestForwardAsAnthropic_MissingTerminalAfterClientDisconnectSkipsOpsAndFailo
 	c, _ := gin.CreateTestContext(rec)
 	c.Writer = &openAICompatFailingWriter{ResponseWriter: c.Writer, failAfter: 0}
 	body := []byte(`{"model":"gpt-5.4","max_tokens":16,"messages":[{"role":"user","content":"hello"}],"stream":true}`)
-	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(body))
+	// A real disconnect also cancels the request context.
+	reqCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(body)).WithContext(reqCtx)
 	c.Request.Header.Set("Content-Type", "application/json")
 
+	// message_start is held until the first content event, so the client write
+	// that detects the disconnect happens on the text delta.
 	upstreamBody := strings.Join([]string{
 		`data: {"type":"response.created","response":{"id":"resp_1","model":"gpt-5.4","status":"in_progress","output":[]}}`,
+		"",
+		`data: {"type":"response.output_text.delta","output_index":0,"content_index":0,"delta":"Hi"}`,
 		"",
 	}, "\n")
 	upstream := &httpUpstreamRecorder{resp: &http.Response{

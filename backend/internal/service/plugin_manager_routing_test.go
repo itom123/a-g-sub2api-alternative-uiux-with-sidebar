@@ -17,6 +17,19 @@ type pluginRoutingHTTPUpstream struct {
 	doWithTLSCalls int
 }
 
+func TestPluginManagerEarlyStopKeepsRequestRoute(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	manager := &PluginManager{reconcileCancel: cancel, reconcileDone: done}
+	route := &pluginRoute{pluginID: 1, rolloutPercent: 100}
+	manager.route.Store(route)
+	go func() { <-ctx.Done(); close(done) }()
+	manager.StopBackground()
+	require.Same(t, route, manager.route.Load(), "early stop must retain active request routing")
+	manager.Stop()
+	require.Nil(t, manager.route.Load(), "late stop removes request routing")
+}
+
 func (u *pluginRoutingHTTPUpstream) Do(*http.Request, string, int64, int) (*http.Response, error) {
 	u.doCalls++
 	return &http.Response{

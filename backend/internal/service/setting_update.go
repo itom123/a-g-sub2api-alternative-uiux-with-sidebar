@@ -379,6 +379,8 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 		settings.AffiliateRebateDurationDays = AffiliateRebateDurationDaysMax
 	}
 	updates[SettingKeyAffiliateRebateDurationDays] = strconv.Itoa(settings.AffiliateRebateDurationDays)
+	settings.AffiliateRebateRechargeLimit = normalizeAffiliateRebateRechargeLimit(settings.AffiliateRebateRechargeLimit)
+	updates[SettingKeyAffiliateRebateRechargeLimit] = strconv.Itoa(settings.AffiliateRebateRechargeLimit)
 	if settings.AffiliateRebatePerInviteeCap < 0 {
 		settings.AffiliateRebatePerInviteeCap = AffiliateRebatePerInviteeCapDefault
 	}

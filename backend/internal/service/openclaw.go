@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"os/exec"
 	"strconv"
@@ -35,7 +34,7 @@ var (
 	ErrOpenClawRequestPending      = errors.New("openclaw access request already pending")
 	ErrOpenClawRequestNotFound     = errors.New("openclaw access request not found")
 	ErrOpenClawGroupImmutable      = infraerrors.Forbidden("OPENCLAW_GROUP_IMMUTABLE", "OpenClaw workspace keys must remain in the openai-龙虾 group")
-	ErrOpenClawBillingLocked       = infraerrors.Forbidden("OPENCLAW_BILLING_LOCKED", "The managed OpenClaw group is reserved and locked to openai-龙虾 at x0.3")
+	ErrOpenClawBillingLocked       = infraerrors.Forbidden("OPENCLAW_BILLING_LOCKED", "The managed OpenClaw group's identity, availability, and user rate overrides are reserved")
 )
 
 const (
@@ -49,7 +48,7 @@ const (
 	// workspace key. Keeping one canonical group makes the workspace's model
 	// pricing and balance billing deterministic for newly registered users.
 	OpenClawBillingGroupName        = "openai-龙虾"
-	OpenClawBillingGroupDescription = "Managed OpenClaw billing group"
+	OpenClawBillingGroupDescription = "龙虾托管工作区的专用计费分组，由系统关联工作区密钥。"
 	OpenClawBillingRateMultiplier   = 0.30
 )
 
@@ -61,6 +60,8 @@ var openClawAllowedModels = []string{
 	"gpt-6.1-sol",
 	"gpt-6-sol",
 	"gpt-6-luna",
+	"gpt-6.2-sol",
+	"gpt-6.2-astra",
 }
 
 func openClawModelAllowlist() GroupModelAllowlist {
@@ -71,18 +72,11 @@ func openClawReasoningEffortMappings() []ReasoningEffortMapping {
 	return []ReasoningEffortMapping{
 		{From: "none", To: "low", MatchType: "exact", Model: "gpt-6.1-sol"},
 		{From: "minimal", To: "low", MatchType: "exact", Model: "gpt-6.1-sol"},
+		{From: "none", To: "low", MatchType: "exact", Model: "gpt-6.2-sol"},
+		{From: "minimal", To: "low", MatchType: "exact", Model: "gpt-6.2-sol"},
+		{From: "none", To: "low", MatchType: "exact", Model: "gpt-6.2-astra"},
+		{From: "minimal", To: "low", MatchType: "exact", Model: "gpt-6.2-astra"},
 	}
-}
-
-func isOpenClawAllowedModel(model string) bool {
-	model = strings.ToLower(strings.TrimSpace(model))
-	model = strings.TrimPrefix(model, "openai/")
-	for _, allowed := range openClawAllowedModels {
-		if model == allowed {
-			return true
-		}
-	}
-	return false
 }
 
 type OpenClawInstance struct {
@@ -134,18 +128,16 @@ type OpenClawAccessRequest struct {
 }
 
 type OpenClawConnection struct {
-	ID           int64      `json:"id"`
-	InstanceID   int64      `json:"instance_id"`
-	Kind         string     `json:"kind"`
-	Status       string     `json:"status"`
-	Label        string     `json:"label"`
-	UsageCount   int64      `json:"usage_count"`
-	LastUsedAt   *time.Time `json:"last_used_at,omitempty"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
-	SetupURL     string     `json:"setup_url,omitempty"`
-	SetupKey     string     `json:"setup_key,omitempty"`
-	SetupMessage string     `json:"setup_message,omitempty"`
+	ID           int64     `json:"id"`
+	InstanceID   int64     `json:"instance_id"`
+	Kind         string    `json:"kind"`
+	Status       string    `json:"status"`
+	Label        string    `json:"label"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
+	SetupURL     string    `json:"setup_url,omitempty"`
+	SetupKey     string    `json:"setup_key,omitempty"`
+	SetupMessage string    `json:"setup_message,omitempty"`
 }
 
 type OpenClawConnectionKindInfo struct {
@@ -168,8 +160,12 @@ type OpenClawAPIKey struct {
 	UsageCount int64      `json:"usage_count"`
 	UsageCost  float64    `json:"usage_cost"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
-	secret     string     `json:"-"`
-	groupID    *int64
+	// LastRequestAt is the newest billed request in usage_logs. Every message a
+	// connected service handles runs a model request through this key, so it
+	// is the workspace's truthful latest-activity signal.
+	LastRequestAt *time.Time `json:"last_request_at,omitempty"`
+	secret        string     `json:"-"`
+	groupID       *int64
 }
 
 type OpenClawDashboard struct {
@@ -181,28 +177,55 @@ type OpenClawDashboard struct {
 	CheckedAt         time.Time        `json:"checked_at"`
 	ConnectionCount   int              `json:"connection_count"`
 	ConnectedCount    int              `json:"connected_count"`
-	UsageCount        int64            `json:"usage_count"`
-	LastUsedAt        *time.Time       `json:"last_used_at,omitempty"`
 	APIKey            *OpenClawAPIKey  `json:"api_key,omitempty"`
 }
 
 type OpenClawAdminInstance struct {
 	OpenClawInstance
-	UserID          int64      `json:"user_id"`
-	UserEmail       string     `json:"user_email"`
-	BillingGroup    string     `json:"billing_group"`
-	BillingRate     float64    `json:"billing_rate"`
-	APIKeyStatus    string     `json:"api_key_status"`
-	UsageCost       float64    `json:"usage_cost"`
-	AllowedModels   []string   `json:"allowed_models"`
-	DefaultModel    string     `json:"default_model"`
-	MappingEnabled  bool       `json:"mapping_enabled"`
-	ConnectionCount int        `json:"connection_count"`
-	ConnectedCount  int        `json:"connected_count"`
-	UsageCount      int64      `json:"usage_count"`
-	LastUsedAt      *time.Time `json:"last_used_at,omitempty"`
-	LatencyMS       *int       `json:"latency_ms,omitempty"`
-	LastSeenAt      *time.Time `json:"last_seen_at,omitempty"`
+	UserID       int64   `json:"user_id"`
+	UserEmail    string  `json:"user_email"`
+	BillingGroup string  `json:"billing_group"`
+	BillingRate  float64 `json:"billing_rate"`
+	APIKeyStatus string  `json:"api_key_status"`
+	// The models come from the billing group's live model allowlist (see
+	// openClawSupportedModels), the same set the gateway admits for the key.
+	AllowedModels []string `json:"allowed_models"`
+	DefaultModel  string   `json:"default_model"`
+	// AvailableModels is everything the billing group lets a workspace offer; AllowedModels is what this one offers,
+	// narrowed when an administrator chose its models (ModelsCustomized). GroupDefaultModel is the group's default.
+	AvailableModels   []string `json:"available_models"`
+	GroupDefaultModel string   `json:"group_default_model"`
+	ModelsCustomized  bool     `json:"models_customized"`
+	ModelsSource      string   `json:"models_source"`
+	MappingEnabled    bool     `json:"mapping_enabled"`
+	MappingError      string   `json:"mapping_error,omitempty"`
+	// ModelSync says whether the cell already holds this model list.
+	ModelSync     string     `json:"model_sync,omitempty"`
+	ModelSyncedAt *time.Time `json:"model_synced_at,omitempty"`
+	// Connections lists every service row, so the fleet can show which
+	// services are connected and which set-ups were never finished.
+	Connections     []OpenClawAdminConnection `json:"connections"`
+	ConnectionCount int                       `json:"connection_count"`
+	ConnectedCount  int                       `json:"connected_count"`
+	// API usage is read from usage_logs for the workspace's linked billing
+	// key, the same ledger that charges the customer, so request counts and
+	// spend always describe the same set of calls.
+	RequestCount  int64      `json:"request_count"`
+	UsageCost     float64    `json:"usage_cost"`
+	TokenCount    int64      `json:"token_count"`
+	Requests7d    int64      `json:"requests_7d"`
+	UsageCost7d   float64    `json:"usage_cost_7d"`
+	LastRequestAt *time.Time `json:"last_request_at,omitempty"`
+	LatencyMS     *int       `json:"latency_ms,omitempty"`
+	LastSeenAt    *time.Time `json:"last_seen_at,omitempty"`
+}
+
+type OpenClawAdminConnection struct {
+	Kind      string    `json:"kind"`
+	Title     string    `json:"title"`
+	Status    string    `json:"status"`
+	Label     string    `json:"label"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // OpenClawFleetClient is the narrow server-side boundary to the UK02 fleet
@@ -249,6 +272,8 @@ type OpenClawFleetResult struct {
 	Devices            *openclawgateway.Inventory                   `json:"devices,omitempty"`
 	EnrollmentBindings []openclawgateway.EnrollmentBindingTransport `json:"enrollment_bindings,omitempty"`
 	EnrollmentResult   *openclawgateway.EnrollmentBridgeResult      `json:"enrollment_result,omitempty"`
+	// Channels answers the worker's read-only channels action (openclaw_reconcile.go).
+	Channels []OpenClawChannelState `json:"channels,omitempty"`
 }
 
 // Optional capability so lifecycle-only fleet implementations remain compatible.
@@ -328,6 +353,8 @@ func (c *HTTPOpenClawFleetClient) Delete(ctx context.Context, tenant string) err
 	return err
 }
 func (c *HTTPOpenClawFleetClient) Status(ctx context.Context, tenant string) (OpenClawFleetResult, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	return c.call(ctx, "status", tenant)
 }
 
@@ -459,9 +486,10 @@ func (c *CommandOpenClawFleetClient) Configure(ctx context.Context, tenant strin
 }
 
 type OpenClawService struct {
-	db      *sql.DB
-	fleet   OpenClawFleetClient
-	apiKeys *APIKeyService
+	db        *sql.DB
+	fleet     OpenClawFleetClient
+	apiKeys   *APIKeyService
+	modelSync openClawModelSync
 }
 
 func NewOpenClawService(db *sql.DB, fleet OpenClawFleetClient) *OpenClawService {
@@ -500,7 +528,7 @@ func (s *OpenClawService) ValidateAPIKeyGroupChange(ctx context.Context, apiKeyI
 }
 
 func (s *OpenClawService) GetAccessPolicy(ctx context.Context, userID int64) (OpenClawAccessPolicy, error) {
-	policy := OpenClawAccessPolicy{UserID: userID, SelfServiceEnabled: true, HubName: OpenClawHubDisplayName}
+	policy := OpenClawAccessPolicy{UserID: userID, SelfServiceEnabled: false, HubName: OpenClawHubDisplayName}
 	err := s.db.QueryRowContext(ctx, `
 		SELECT self_service_enabled
 		FROM openclaw_user_policy WHERE user_id = $1`, userID).Scan(&policy.SelfServiceEnabled)
@@ -513,15 +541,58 @@ func (s *OpenClawService) GetAccessPolicy(ctx context.Context, userID int64) (Op
 	return policy, nil
 }
 
-func (s *OpenClawService) SetAccessPolicy(ctx context.Context, userID, adminID int64, enabled bool) (OpenClawAccessPolicy, error) {
-	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO openclaw_user_policy (user_id, self_service_enabled, updated_by, updated_at)
-		VALUES ($1, $2, $3, NOW())
-		ON CONFLICT (user_id) DO UPDATE SET
-			self_service_enabled = EXCLUDED.self_service_enabled,
-			updated_by = EXCLUDED.updated_by,
-			updated_at = NOW()`, userID, enabled, adminID)
+type OpenClawAccessMember struct {
+	UserID    int64     `json:"user_id"`
+	Email     string    `json:"email"`
+	Username  string    `json:"username"`
+	GrantedAt time.Time `json:"granted_at"`
+}
+
+func (s *OpenClawService) ListAccessMembers(ctx context.Context) ([]OpenClawAccessMember, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT u.id,u.email,u.username,p.updated_at
+        FROM openclaw_user_policy p JOIN users u ON u.id=p.user_id
+        WHERE p.self_service_enabled AND u.deleted_at IS NULL ORDER BY p.updated_at DESC,u.id`)
 	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	members := []OpenClawAccessMember{}
+	for rows.Next() {
+		var member OpenClawAccessMember
+		if err := rows.Scan(&member.UserID, &member.Email, &member.Username, &member.GrantedAt); err != nil {
+			return nil, err
+		}
+		members = append(members, member)
+	}
+	return members, rows.Err()
+}
+
+func (s *OpenClawService) SetAccessPolicy(ctx context.Context, userID, adminID int64, enabled bool) (OpenClawAccessPolicy, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return OpenClawAccessPolicy{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var target int64
+	if err = tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, userID).Scan(&target); err != nil {
+		return OpenClawAccessPolicy{}, err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO openclaw_user_policy(user_id,self_service_enabled,updated_by,updated_at)
+        VALUES($1,$2,$3,NOW()) ON CONFLICT(user_id) DO UPDATE SET self_service_enabled=$2,updated_by=$3,updated_at=NOW()`, userID, enabled, adminID)
+	if err != nil {
+		return OpenClawAccessPolicy{}, err
+	}
+	status := "rejected"
+	if enabled {
+		status = "approved"
+	}
+	// A removed member's old pending application must not grant access later.
+	_, err = tx.ExecContext(ctx, `UPDATE openclaw_access_requests SET status=$2,reviewed_by=$3,reviewed_at=NOW(),updated_at=NOW()
+        WHERE user_id=$1 AND action='create' AND status='pending'`, userID, status, adminID)
+	if err != nil {
+		return OpenClawAccessPolicy{}, err
+	}
+	if err = tx.Commit(); err != nil {
 		return OpenClawAccessPolicy{}, err
 	}
 	return s.GetAccessPolicy(ctx, userID)
@@ -601,6 +672,9 @@ func (s *OpenClawService) ListAccessRequests(ctx context.Context, status string)
 	return requests, rows.Err()
 }
 
+// A create approval grants feature access, not merely a one-use creation ticket.
+// The decision and entitlement commit together so the UI never reports a grant
+// while the backend still denies the workspace.
 func (s *OpenClawService) ReviewAccessRequest(ctx context.Context, requestID, adminID int64, approved bool, note string) (OpenClawAccessRequest, error) {
 	status := "rejected"
 	if approved {
@@ -610,16 +684,54 @@ func (s *OpenClawService) ReviewAccessRequest(ctx context.Context, requestID, ad
 	if len([]rune(note)) > 1000 {
 		return OpenClawAccessRequest{}, errors.New("review note must contain at most 1000 characters")
 	}
-	request, err := s.scanAccessRequest(s.db.QueryRowContext(ctx, `
-		UPDATE openclaw_access_requests
-		SET status = $1, reviewed_by = $2, reviewed_at = NOW(), review_note = $3, updated_at = NOW()
-		WHERE id = $4 AND status = 'pending'
-		RETURNING id, user_id, action, instance_id, reason, status, reviewed_by, reviewed_at,
-		          review_note, created_at, updated_at`, status, adminID, note, requestID))
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return OpenClawAccessRequest{}, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var target int64
+	err = tx.QueryRowContext(ctx, `SELECT u.id FROM users u JOIN openclaw_access_requests r ON r.user_id=u.id
+        WHERE r.id=$1 AND u.status='active' AND u.deleted_at IS NULL FOR UPDATE OF u`, requestID).Scan(&target)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OpenClawAccessRequest{}, ErrOpenClawRequestNotFound
 	}
-	return request, err
+	if err != nil {
+		return OpenClawAccessRequest{}, err
+	}
+	request, err := s.scanAccessRequest(tx.QueryRowContext(ctx, `
+        UPDATE openclaw_access_requests SET status=$1,reviewed_by=$2,reviewed_at=NOW(),review_note=$3,updated_at=NOW()
+        WHERE id=$4 AND status='pending'
+        RETURNING id,user_id,action,instance_id,reason,status,reviewed_by,reviewed_at,review_note,created_at,updated_at`, status, adminID, note, requestID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return OpenClawAccessRequest{}, ErrOpenClawRequestNotFound
+	}
+	if err != nil {
+		return OpenClawAccessRequest{}, err
+	}
+	if approved && request.Action == "create" {
+		_, err = tx.ExecContext(ctx, `INSERT INTO openclaw_user_policy(user_id,self_service_enabled,updated_by,updated_at)
+            VALUES($1,TRUE,$2,NOW()) ON CONFLICT(user_id) DO UPDATE SET self_service_enabled=TRUE,updated_by=$2,updated_at=NOW()`, request.UserID, adminID)
+		if err != nil {
+			return OpenClawAccessRequest{}, err
+		}
+	}
+	if err = tx.Commit(); err != nil {
+		return OpenClawAccessRequest{}, err
+	}
+	return request, nil
+}
+
+// RequireFeatureAccess is evaluated for every customer workspace API request.
+// An old approved/consumed lifecycle ticket cannot bypass a revoked grant.
+func (s *OpenClawService) RequireFeatureAccess(ctx context.Context, userID int64) error {
+	policy, err := s.GetAccessPolicy(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if !policy.SelfServiceEnabled {
+		return ErrOpenClawApprovalRequired
+	}
+	return nil
 }
 
 func (s *OpenClawService) scanAccessRequest(scanner openClawScanner) (OpenClawAccessRequest, error) {
@@ -643,35 +755,8 @@ func (s *OpenClawService) scanAccessRequest(scanner openClawScanner) (OpenClawAc
 	return request, nil
 }
 
-func (s *OpenClawService) consumeApprovedRequest(ctx context.Context, userID int64, action string, instanceID *int64) error {
-	result, err := s.db.ExecContext(ctx, `
-		UPDATE openclaw_access_requests
-		SET status = 'consumed', updated_at = NOW()
-		WHERE id = (
-			SELECT id FROM openclaw_access_requests
-			WHERE user_id = $1 AND action = $2 AND status = 'approved'
-			  AND COALESCE(instance_id, 0) = COALESCE($3::bigint, 0)
-			ORDER BY reviewed_at ASC, id ASC LIMIT 1
-		)`, userID, action, instanceID)
-	if err != nil {
-		return err
-	}
-	count, _ := result.RowsAffected()
-	if count == 0 {
-		return ErrOpenClawApprovalRequired
-	}
-	return nil
-}
-
 func (s *OpenClawService) authorizeLifecycleAction(ctx context.Context, userID int64, action string, instanceID *int64) error {
-	policy, err := s.GetAccessPolicy(ctx, userID)
-	if err != nil {
-		return err
-	}
-	if policy.SelfServiceEnabled {
-		return nil
-	}
-	return s.consumeApprovedRequest(ctx, userID, action, instanceID)
+	return s.RequireFeatureAccess(ctx, userID)
 }
 
 func (s *OpenClawService) hasRequest(ctx context.Context, userID int64, action, status string, instanceID *int64) (bool, error) {
@@ -766,7 +851,7 @@ func (s *OpenClawService) CreateInstance(ctx context.Context, userID int64, name
 			return OpenClawInstance{}, fmt.Errorf("create openclaw billing key: %w", keyErr)
 		}
 	}
-	mapping, mappingEnabled, mappingErr := configuredOpenClawModelMapping(func() string {
+	mapping, mappingEnabled, mappingErr := s.workspaceModelMapping(ctx, func() string {
 		if billingKey != nil {
 			return billingKey.secret
 		}
@@ -817,6 +902,9 @@ func (s *OpenClawService) CreateInstance(ctx context.Context, userID int64, name
 			instance.LastError = configErr.Error()
 			return instance, nil
 		}
+		if billingKey != nil {
+			s.recordModelSync(ctx, instance.TenantSlug, mapping, billingKey.ID, nil)
+		}
 	}
 	if result.Port > 0 {
 		instance.Port = &result.Port
@@ -848,44 +936,30 @@ func (s *OpenClawService) RenameInstance(ctx context.Context, userID, instanceID
 }
 
 func (s *OpenClawService) GetLifecycle(ctx context.Context, userID int64) (OpenClawLifecycle, error) {
-	instances, err := s.ListInstances(ctx, userID)
-	if err != nil {
-		return OpenClawLifecycle{}, err
-	}
 	policy, err := s.GetAccessPolicy(ctx, userID)
 	if err != nil {
 		return OpenClawLifecycle{}, err
 	}
-	createPending, err := s.hasRequest(ctx, userID, "create", "pending", nil)
+	pending, err := s.hasRequest(ctx, userID, "create", "pending", nil)
 	if err != nil {
 		return OpenClawLifecycle{}, err
 	}
-	createApproved, err := s.hasRequest(ctx, userID, "create", "approved", nil)
+	lifecycle := OpenClawLifecycle{HubName: policy.HubName, SelfServiceEnabled: policy.SelfServiceEnabled, CreateRequestPending: pending}
+	// Applicants get request state only: no tenant inventory or worker calls.
+	if !policy.SelfServiceEnabled {
+		return lifecycle, nil
+	}
+	instances, err := s.ListInstances(ctx, userID)
 	if err != nil {
 		return OpenClawLifecycle{}, err
 	}
-	lifecycle := OpenClawLifecycle{
-		HubName:              policy.HubName,
-		CanCreate:            len(instances) == 0 && (policy.SelfServiceEnabled || createApproved),
-		CanDelete:            len(instances) > 0 && policy.SelfServiceEnabled,
-		SelfServiceEnabled:   policy.SelfServiceEnabled,
-		CreateRequestPending: createPending,
-	}
+	lifecycle.CanCreate = len(instances) == 0
+	lifecycle.CanDelete = len(instances) > 0
 	if len(instances) > 0 {
 		lifecycle.Instance = &instances[0]
-		deletePending, requestErr := s.hasRequest(ctx, userID, "delete", "pending", &instances[0].ID)
-		if requestErr != nil {
-			return OpenClawLifecycle{}, requestErr
-		}
-		lifecycle.DeleteRequestPending = deletePending
-		deleteApproved, requestErr := s.hasRequest(ctx, userID, "delete", "approved", &instances[0].ID)
-		if requestErr != nil {
-			return OpenClawLifecycle{}, requestErr
-		}
-		lifecycle.CanDelete = policy.SelfServiceEnabled || deleteApproved
 	}
 	var allowedAt time.Time
-	err = s.db.QueryRowContext(ctx, `SELECT recreate_allowed_at FROM openclaw_user_cooldowns WHERE user_id = $1`, userID).Scan(&allowedAt)
+	err = s.db.QueryRowContext(ctx, `SELECT recreate_allowed_at FROM openclaw_user_cooldowns WHERE user_id=$1`, userID).Scan(&allowedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return lifecycle, nil
 	}
@@ -897,7 +971,7 @@ func (s *OpenClawService) GetLifecycle(ctx context.Context, userID int64) (OpenC
 		lifecycle.CanCreate = false
 		return lifecycle, nil
 	}
-	_, _ = s.db.ExecContext(ctx, `DELETE FROM openclaw_user_cooldowns WHERE user_id = $1`, userID)
+	_, _ = s.db.ExecContext(ctx, `DELETE FROM openclaw_user_cooldowns WHERE user_id=$1`, userID)
 	return lifecycle, nil
 }
 
@@ -932,7 +1006,7 @@ func (s *OpenClawService) ProvisionInstance(ctx context.Context, userID, instanc
 		if keyErr != nil {
 			return OpenClawInstance{}, fmt.Errorf("load openclaw billing key: %w", keyErr)
 		}
-		mapping, mappingEnabled, err = configuredOpenClawModelMapping(fullKey.Key)
+		mapping, mappingEnabled, err = s.workspaceMapping(ctx, instance.TenantSlug, fullKey.Key)
 		if err != nil {
 			return OpenClawInstance{}, fmt.Errorf("configure OpenClaw model mapping: %w", err)
 		}
@@ -959,6 +1033,7 @@ func (s *OpenClawService) ProvisionInstance(ctx context.Context, userID, instanc
 			_, _ = s.db.ExecContext(ctx, `UPDATE openclaw_instances SET status = 'error', last_error = $1, updated_at = NOW() WHERE id = $2 AND user_id = $3`, configErr.Error(), instanceID, userID)
 			return OpenClawInstance{}, fmt.Errorf("configure OpenClaw model mapping: %w", configErr)
 		}
+		s.recordModelSync(ctx, instance.TenantSlug, mapping, billingKey.ID, nil)
 	}
 	if result.Port > 0 {
 		_, err = s.db.ExecContext(ctx, `UPDATE openclaw_instances SET status = 'ready', port = $1, last_error = NULL, updated_at = NOW() WHERE id = $2 AND user_id = $3`, result.Port, instanceID, userID)
@@ -1140,16 +1215,16 @@ func (s *OpenClawService) StartDeletionWorker(interval time.Duration) {
 func (s *OpenClawService) loadInstanceAPIKey(ctx context.Context, instanceID int64) (*OpenClawAPIKey, error) {
 	var key OpenClawAPIKey
 	var groupID sql.NullInt64
-	var lastUsed sql.NullTime
+	var lastUsed, lastRequest sql.NullTime
 	err := s.db.QueryRowContext(ctx, `
 		SELECT k.id, k.name, k.status, k.quota, k.quota_used, k.group_id, k.last_used_at,
-		       COUNT(u.id), COALESCE(SUM(u.actual_cost), 0)
+		       COUNT(u.id), COALESCE(SUM(u.actual_cost), 0), MAX(u.created_at)
 		FROM openclaw_api_keys link
 		JOIN api_keys k ON k.id = link.api_key_id AND k.deleted_at IS NULL
 		LEFT JOIN usage_logs u ON u.api_key_id = k.id
 		WHERE link.instance_id = $1
 		GROUP BY k.id, k.name, k.status, k.quota, k.quota_used, k.group_id, k.last_used_at`, instanceID).
-		Scan(&key.ID, &key.Name, &key.Status, &key.Quota, &key.QuotaUsed, &groupID, &lastUsed, &key.UsageCount, &key.UsageCost)
+		Scan(&key.ID, &key.Name, &key.Status, &key.Quota, &key.QuotaUsed, &groupID, &lastUsed, &key.UsageCount, &key.UsageCost, &lastRequest)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -1158,6 +1233,9 @@ func (s *OpenClawService) loadInstanceAPIKey(ctx context.Context, instanceID int
 	}
 	if lastUsed.Valid {
 		key.LastUsedAt = &lastUsed.Time
+	}
+	if lastRequest.Valid {
+		key.LastRequestAt = &lastRequest.Time
 	}
 	if groupID.Valid {
 		value := groupID.Int64
@@ -1238,80 +1316,6 @@ func (s *OpenClawService) ensureInstanceAPIKey(ctx context.Context, userID, inst
 	return public, nil
 }
 
-func configuredOpenClawModelMapping(apiKey string) (OpenClawModelMapping, bool, error) {
-	baseURL := strings.TrimRight(strings.TrimSpace(os.Getenv("OPENCLAW_MODEL_GATEWAY_BASE_URL")), "/")
-	raw := strings.TrimSpace(os.Getenv("OPENCLAW_MODEL_MAPPING_JSON"))
-	if baseURL == "" && raw == "" {
-		return OpenClawModelMapping{}, false, nil
-	}
-	parsed, err := url.Parse(baseURL)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return OpenClawModelMapping{}, false, errors.New("OPENCLAW_MODEL_GATEWAY_BASE_URL must be an http(s) URL")
-	}
-	if len(apiKey) < 20 {
-		return OpenClawModelMapping{}, false, errors.New("workspace API key is unavailable for model mapping")
-	}
-	var payload struct {
-		DefaultModel string               `json:"default_model"`
-		Models       []OpenClawModelAlias `json:"models"`
-	}
-	if raw == "" {
-		payload.DefaultModel = "gpt-5.6-sol"
-		for _, model := range openClawAllowedModels {
-			payload.Models = append(payload.Models, OpenClawModelAlias{Alias: model, Model: model})
-		}
-	} else if err := json.Unmarshal([]byte(raw), &payload); err != nil {
-		return OpenClawModelMapping{}, false, fmt.Errorf("OPENCLAW_MODEL_MAPPING_JSON is invalid: %w", err)
-	}
-	if len(payload.Models) != len(openClawAllowedModels) {
-		return OpenClawModelMapping{}, false, fmt.Errorf("OpenClaw mapping must contain exactly %d approved models", len(openClawAllowedModels))
-	}
-	seenModels := make(map[string]struct{}, len(payload.Models))
-	seenAliases := make(map[string]struct{}, len(payload.Models))
-	for _, model := range payload.Models {
-		if strings.TrimSpace(model.Alias) == "" || strings.TrimSpace(model.Model) == "" || len([]rune(model.Alias)) > 100 || len([]rune(model.Model)) > 200 {
-			return OpenClawModelMapping{}, false, errors.New("OpenClaw model aliases must contain non-empty names under the configured limits")
-		}
-		alias := strings.TrimSpace(model.Alias)
-		target := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(model.Model)), "openai/")
-		if !isOpenClawAllowedModel(alias) {
-			return OpenClawModelMapping{}, false, fmt.Errorf("OpenClaw model alias %q is not approved", model.Alias)
-		}
-		if !isOpenClawAllowedModel(target) {
-			return OpenClawModelMapping{}, false, fmt.Errorf("OpenClaw model %q is not approved", model.Model)
-		}
-		if _, exists := seenAliases[alias]; exists {
-			return OpenClawModelMapping{}, false, fmt.Errorf("OpenClaw model alias %q is duplicated", alias)
-		}
-		seenAliases[alias] = struct{}{}
-		seenModels[target] = struct{}{}
-	}
-	for _, model := range openClawAllowedModels {
-		if _, ok := seenModels[model]; !ok {
-			return OpenClawModelMapping{}, false, fmt.Errorf("OpenClaw mapping is missing approved model %q", model)
-		}
-	}
-	if payload.DefaultModel == "" {
-		payload.DefaultModel = payload.Models[0].Alias
-	}
-	defaultFound := false
-	for _, model := range payload.Models {
-		if model.Alias == payload.DefaultModel {
-			defaultFound = true
-			break
-		}
-	}
-	if !defaultFound {
-		return OpenClawModelMapping{}, false, errors.New("OpenClaw default_model must match an approved alias")
-	}
-	return OpenClawModelMapping{
-		GatewayURL:   baseURL,
-		APIKey:       apiKey,
-		DefaultModel: payload.DefaultModel,
-		Models:       payload.Models,
-	}, true, nil
-}
-
 func (s *OpenClawService) deleteInstanceAPIKey(ctx context.Context, userID, instanceID int64) error {
 	if s.apiKeys == nil {
 		return nil
@@ -1335,7 +1339,7 @@ func (s *OpenClawService) ListConnections(ctx context.Context, userID, instanceI
 		return nil, err
 	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT id, instance_id, kind, status, label, usage_count, last_used_at, created_at, updated_at
+		SELECT id, instance_id, kind, status, label, created_at, updated_at
 		FROM openclaw_connections WHERE instance_id = $1 ORDER BY created_at ASC`, instanceID)
 	if err != nil {
 		return nil, err
@@ -1344,7 +1348,7 @@ func (s *OpenClawService) ListConnections(ctx context.Context, userID, instanceI
 	var connections []OpenClawConnection
 	for rows.Next() {
 		var connection OpenClawConnection
-		if err := rows.Scan(&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.UsageCount, &connection.LastUsedAt, &connection.CreatedAt, &connection.UpdatedAt); err != nil {
+		if err := rows.Scan(&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.CreatedAt, &connection.UpdatedAt); err != nil {
 			return nil, err
 		}
 		connections = append(connections, connection)
@@ -1372,9 +1376,9 @@ func (s *OpenClawService) CreateConnection(ctx context.Context, userID, instance
 	}
 	var existing OpenClawConnection
 	existingErr := s.db.QueryRowContext(ctx, `
-		SELECT id, instance_id, kind, status, label, usage_count, last_used_at, created_at, updated_at
+		SELECT id, instance_id, kind, status, label, created_at, updated_at
 		FROM openclaw_connections WHERE instance_id = $1 AND kind = $2 ORDER BY id ASC LIMIT 1`, instanceID, kind).Scan(
-		&existing.ID, &existing.InstanceID, &existing.Kind, &existing.Status, &existing.Label, &existing.UsageCount, &existing.LastUsedAt, &existing.CreatedAt, &existing.UpdatedAt)
+		&existing.ID, &existing.InstanceID, &existing.Kind, &existing.Status, &existing.Label, &existing.CreatedAt, &existing.UpdatedAt)
 	if existingErr == nil && existing.Status == "connected" {
 		return existing, nil
 	}
@@ -1403,14 +1407,14 @@ func (s *OpenClawService) CreateConnection(ctx context.Context, userID, instance
 		err = s.db.QueryRowContext(ctx, `
 			UPDATE openclaw_connections SET status = $1, label = $2, updated_at = NOW()
 			WHERE id = $3
-			RETURNING id, instance_id, kind, status, label, usage_count, last_used_at, created_at, updated_at`, status, label, existing.ID).Scan(
-			&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.UsageCount, &connection.LastUsedAt, &connection.CreatedAt, &connection.UpdatedAt)
+			RETURNING id, instance_id, kind, status, label, created_at, updated_at`, status, label, existing.ID).Scan(
+			&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.CreatedAt, &connection.UpdatedAt)
 	} else {
 		err = s.db.QueryRowContext(ctx, `
 			INSERT INTO openclaw_connections (instance_id, kind, status, label)
 			VALUES ($1, $2, $3, $4)
-			RETURNING id, instance_id, kind, status, label, usage_count, last_used_at, created_at, updated_at`, instanceID, kind, status, label).Scan(
-			&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.UsageCount, &connection.LastUsedAt, &connection.CreatedAt, &connection.UpdatedAt)
+			RETURNING id, instance_id, kind, status, label, created_at, updated_at`, instanceID, kind, status, label).Scan(
+			&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.CreatedAt, &connection.UpdatedAt)
 	}
 	if err != nil {
 		return OpenClawConnection{}, err
@@ -1431,11 +1435,11 @@ func (s *OpenClawService) CompleteConnection(ctx context.Context, userID, instan
 	}
 	var connection OpenClawConnection
 	err = s.db.QueryRowContext(ctx, `
-		SELECT c.id, c.instance_id, c.kind, c.status, c.label, c.usage_count, c.last_used_at, c.created_at, c.updated_at
+		SELECT c.id, c.instance_id, c.kind, c.status, c.label, c.created_at, c.updated_at
 		FROM openclaw_connections c
 		JOIN openclaw_instances i ON i.id = c.instance_id AND i.user_id = $1
 		WHERE c.id = $2 AND c.instance_id = $3`, userID, connectionID, instanceID).Scan(
-		&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.UsageCount, &connection.LastUsedAt, &connection.CreatedAt, &connection.UpdatedAt)
+		&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.CreatedAt, &connection.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return OpenClawConnection{}, ErrOpenClawConnectionNotFound
 	}
@@ -1462,8 +1466,8 @@ func (s *OpenClawService) CompleteConnection(ctx context.Context, userID, instan
 	err = s.db.QueryRowContext(ctx, `
 		UPDATE openclaw_connections SET status = $1, updated_at = NOW()
 		WHERE id = $2 AND instance_id = $3
-		RETURNING id, instance_id, kind, status, label, usage_count, last_used_at, created_at, updated_at`, status, connectionID, instanceID).Scan(
-		&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.UsageCount, &connection.LastUsedAt, &connection.CreatedAt, &connection.UpdatedAt)
+		RETURNING id, instance_id, kind, status, label, created_at, updated_at`, status, connectionID, instanceID).Scan(
+		&connection.ID, &connection.InstanceID, &connection.Kind, &connection.Status, &connection.Label, &connection.CreatedAt, &connection.UpdatedAt)
 	if err != nil {
 		return OpenClawConnection{}, err
 	}
@@ -1535,20 +1539,16 @@ func (s *OpenClawService) GetDashboard(ctx context.Context, userID int64) (OpenC
 		}
 		dashboard.APIKey = apiKey
 	}
+	// Activity comes from the billing key (APIKey.LastRequestAt), not from
+	// openclaw_connections usage columns, which nothing records.
 	var total, connected int
-	var usage int64
-	var lastUsed sql.NullTime
 	if err := s.db.QueryRowContext(ctx, `
-		SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'connected'), COALESCE(SUM(usage_count), 0), MAX(last_used_at)
-		FROM openclaw_connections WHERE instance_id = $1`, instance.ID).Scan(&total, &connected, &usage, &lastUsed); err != nil {
+		SELECT COUNT(*), COUNT(*) FILTER (WHERE status = 'connected')
+		FROM openclaw_connections WHERE instance_id = $1`, instance.ID).Scan(&total, &connected); err != nil {
 		return OpenClawDashboard{}, err
 	}
 	dashboard.ConnectionCount = total
 	dashboard.ConnectedCount = connected
-	dashboard.UsageCount = usage
-	if lastUsed.Valid {
-		dashboard.LastUsedAt = &lastUsed.Time
-	}
 	if dashboard.APIKey == nil && s.apiKeys != nil {
 		apiKey, keyErr := s.loadInstanceAPIKey(ctx, instance.ID)
 		if keyErr != nil {
@@ -1556,21 +1556,75 @@ func (s *OpenClawService) GetDashboard(ctx context.Context, userID int64) (OpenC
 		}
 		dashboard.APIKey = apiKey
 	}
-	if s.fleet != nil && s.fleet.Enabled() {
+	if s.fleet != nil && s.fleet.Enabled() && openClawStatusRefreshable(instance) {
 		status, statusErr := s.fleet.Status(ctx, instance.TenantSlug)
-		if statusErr != nil {
-			// Health telemetry must not make the tenant console unusable while a
-			// worker is restarting. Keep the last control-plane data visible and
-			// label the bridge as unavailable until the next successful check.
+		if statusErr != nil || !validOpenClawObservation(status) {
+			// An unavailable observation is not evidence that the cell needs setup.
 			dashboard.FleetState = "unavailable"
 			return dashboard, nil
 		}
+		var port *int
+		if status.Port > 0 {
+			port = &status.Port
+		}
+		updated, updateErr := scanOpenClawInstance(s.db.QueryRowContext(ctx, refreshOpenClawStatusSQL,
+			status.State, port, status.LatencyMS, instance.ID, userID, instance.Status, instance.UpdatedAt))
+		if errors.Is(updateErr, sql.ErrNoRows) {
+			// Stop, deletion, or another lifecycle change won while we observed the
+			// runtime. Never apply that old observation to the new control state.
+			current, currentErr := s.GetInstance(ctx, userID, instance.ID)
+			if currentErr != nil {
+				return OpenClawDashboard{}, currentErr
+			}
+			dashboard.Instance = current
+			dashboard.FleetState = current.Status
+			return dashboard, nil
+		}
+		if updateErr != nil {
+			dashboard.FleetState = "unavailable"
+			return dashboard, nil
+		}
+		dashboard.Instance = updated
 		dashboard.FleetState = status.State
 		dashboard.LatencyMS = status.LatencyMS
-		_, _ = s.db.ExecContext(ctx, `UPDATE openclaw_instances SET status = $1, last_latency_ms = $2, last_seen_at = NOW(), updated_at = NOW() WHERE id = $3 AND user_id = $4`, status.State, status.LatencyMS, instance.ID, userID)
 	}
 	return dashboard, nil
 }
+
+// Observation must not certify managed setup or cancel a pending lifecycle action.
+func openClawStatusRefreshable(instance OpenClawInstance) bool {
+	if instance.DeletionRequestedAt != nil || instance.DeletionScheduledAt != nil || instance.LastError != "" {
+		return false
+	}
+	switch instance.Status {
+	case "ready", "running", "stopped", "missing", "unknown", "unavailable":
+		return true
+	default:
+		return false
+	}
+}
+
+func validOpenClawObservation(status OpenClawFleetResult) bool {
+	switch status.State {
+	case "running", "ready":
+		return status.Port >= 19100 && status.Port < 19200 && (status.LatencyMS == nil || *status.LatencyMS >= 0)
+	case "stopped", "missing":
+		return status.LatencyMS == nil && (status.Port == 0 || status.Port >= 19100 && status.Port < 19200)
+	default:
+		return false
+	}
+}
+
+const refreshOpenClawStatusSQL = `
+	UPDATE openclaw_instances
+	SET status = $1, port = COALESCE($2::integer, port), last_latency_ms = $3::integer,
+	    last_seen_at = CASE WHEN $3::integer IS NOT NULL THEN NOW() ELSE last_seen_at END,
+	    updated_at = NOW()
+	WHERE id = $4 AND user_id = $5 AND status = $6 AND updated_at = $7
+	  AND deletion_requested_at IS NULL AND deletion_scheduled_at IS NULL
+	  AND COALESCE(last_error, '') = ''
+	RETURNING id, tenant_slug, name, status, worker_host, port, COALESCE(last_error, ''), created_at, updated_at,
+	          deletion_requested_at, deletion_scheduled_at`
 
 // GetGatewayLaunchURL issues the native OpenClaw browser handoff for the
 // authenticated owner's cell. The URL is short-lived and is returned only to
@@ -1628,41 +1682,78 @@ func openClawGatewayEnabled(userID int64) bool {
 }
 
 func (s *OpenClawService) ListAdminInstances(ctx context.Context) ([]OpenClawAdminInstance, error) {
+	// Read before the main query holds a connection. The sync records are
+	// informational here; a read failure only leaves cells shown as not
+	// confirmed.
+	_ = s.ensureModelSyncLoaded(ctx)
+	autoSync := openClawModelSyncEnabled()
+	// An unreadable choice row only shows every workspace on its group's models.
+	choices, _ := s.loadWorkspaceModels(ctx)
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT i.id, i.tenant_slug, i.name, i.status, i.worker_host, i.port, COALESCE(i.last_error, ''),
 		       i.created_at, i.updated_at, i.deletion_requested_at, i.deletion_scheduled_at,
 		       i.user_id, u.email, i.last_latency_ms, i.last_seen_at,
-		       COALESCE((SELECT g.name FROM openclaw_api_keys link JOIN api_keys k ON k.id = link.api_key_id AND k.deleted_at IS NULL LEFT JOIN groups g ON g.id = k.group_id WHERE link.instance_id = i.id LIMIT 1), ''),
-		       COALESCE((SELECT g.rate_multiplier FROM openclaw_api_keys link JOIN api_keys k ON k.id = link.api_key_id AND k.deleted_at IS NULL JOIN groups g ON g.id = k.group_id WHERE link.instance_id = i.id LIMIT 1), 0),
-		       COALESCE((SELECT k.status FROM openclaw_api_keys link JOIN api_keys k ON k.id = link.api_key_id AND k.deleted_at IS NULL WHERE link.instance_id = i.id LIMIT 1), ''),
-		       COALESCE((SELECT SUM(ul.actual_cost) FROM openclaw_api_keys link JOIN usage_logs ul ON ul.api_key_id = link.api_key_id WHERE link.instance_id = i.id), 0),
-		       COUNT(c.id), COUNT(c.id) FILTER (WHERE c.status = 'connected'),
-		       COALESCE(SUM(c.usage_count), 0), MAX(c.last_used_at)
+		       bk.api_key_id, COALESCE(bk.group_name, ''), COALESCE(bk.rate_multiplier, 0), COALESCE(bk.key_status, ''),
+		       bk.group_id, bk.model_allowlist, COALESCE(bk.default_mapped_model, ''),
+		       api.request_count, api.cost, api.token_count, api.requests_7d, api.cost_7d, api.last_request_at
 		FROM openclaw_instances i
 		JOIN users u ON u.id = i.user_id
-		LEFT JOIN openclaw_connections c ON c.instance_id = i.id
-		GROUP BY i.id, u.email ORDER BY i.created_at DESC`)
+		LEFT JOIN LATERAL (
+		       SELECT k.id AS api_key_id, k.status AS key_status, g.id AS group_id, g.name AS group_name,
+		              g.rate_multiplier, g.model_allowlist, g.default_mapped_model
+		       FROM openclaw_api_keys link
+		       JOIN api_keys k ON k.id = link.api_key_id AND k.deleted_at IS NULL
+		       LEFT JOIN groups g ON g.id = k.group_id
+		       WHERE link.instance_id = i.id
+		       LIMIT 1
+		) bk ON TRUE
+		CROSS JOIN LATERAL (
+		       SELECT COUNT(ul.id) AS request_count,
+		              COALESCE(SUM(ul.actual_cost), 0) AS cost,
+		              COALESCE(SUM(ul.input_tokens::bigint + ul.output_tokens + ul.cache_creation_tokens + ul.cache_read_tokens), 0) AS token_count,
+		              COUNT(ul.id) FILTER (WHERE ul.created_at >= NOW() - INTERVAL '7 days') AS requests_7d,
+		              COALESCE(SUM(ul.actual_cost) FILTER (WHERE ul.created_at >= NOW() - INTERVAL '7 days'), 0) AS cost_7d,
+		              MAX(ul.created_at) AS last_request_at
+		       FROM openclaw_api_keys link
+		       JOIN usage_logs ul ON ul.api_key_id = link.api_key_id
+		       WHERE link.instance_id = i.id
+		) api
+		ORDER BY i.created_at DESC`)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 	var items []OpenClawAdminInstance
+	index := make(map[int64]int)
 	for rows.Next() {
 		var item OpenClawAdminInstance
-		var port, latency sql.NullInt64
-		var billingGroup, apiKeyStatus sql.NullString
-		var billingRate, usageCost sql.NullFloat64
-		var requestedAt, scheduledAt, lastSeen, lastUsed sql.NullTime
-		if err := rows.Scan(&item.ID, &item.TenantSlug, &item.Name, &item.Status, &item.WorkerHost, &port, &item.LastError, &item.CreatedAt, &item.UpdatedAt, &requestedAt, &scheduledAt, &item.UserID, &item.UserEmail, &latency, &lastSeen, &billingGroup, &billingRate, &apiKeyStatus, &usageCost, &item.ConnectionCount, &item.ConnectedCount, &item.UsageCount, &lastUsed); err != nil {
+		var port, latency, apiKeyID, groupID sql.NullInt64
+		var allowlistJSON []byte
+		var defaultMapped string
+		var requestedAt, scheduledAt, lastSeen, lastRequest sql.NullTime
+		if err := rows.Scan(&item.ID, &item.TenantSlug, &item.Name, &item.Status, &item.WorkerHost, &port, &item.LastError, &item.CreatedAt, &item.UpdatedAt, &requestedAt, &scheduledAt, &item.UserID, &item.UserEmail, &latency, &lastSeen,
+			&apiKeyID, &item.BillingGroup, &item.BillingRate, &item.APIKeyStatus, &groupID, &allowlistJSON, &defaultMapped,
+			&item.RequestCount, &item.UsageCost, &item.TokenCount, &item.Requests7d, &item.UsageCost7d, &lastRequest); err != nil {
 			return nil, err
 		}
-		item.BillingGroup = billingGroup.String
-		item.BillingRate = billingRate.Float64
-		item.APIKeyStatus = apiKeyStatus.String
-		item.UsageCost = usageCost.Float64
-		item.AllowedModels = append([]string(nil), openClawAllowedModels...)
-		item.DefaultModel = "gpt-5.6-sol"
-		_, item.MappingEnabled, _ = configuredOpenClawModelMapping(strings.Repeat("x", 32))
+		var group *Group
+		var allowlistErr error
+		if groupID.Valid {
+			group = &Group{ID: groupID.Int64, Name: item.BillingGroup, DefaultMappedModel: defaultMapped}
+			if len(allowlistJSON) > 0 {
+				allowlistErr = json.Unmarshal(allowlistJSON, &group.ModelAllowlist)
+			}
+		}
+		var choice *OpenClawWorkspaceModels
+		if value, ok := choices[item.TenantSlug]; ok {
+			choice = &value
+		}
+		item.applyModelPolicy(group, apiKeyID, &s.modelSync, autoSync, choice)
+		if allowlistErr != nil {
+			// One unreadable group must not hide the whole fleet.
+			item.MappingError = fmt.Sprintf("model allowlist of group %d is unreadable: %v", groupID.Int64, allowlistErr)
+		}
+		item.Connections = []OpenClawAdminConnection{}
 		if port.Valid {
 			value := int(port.Int64)
 			item.Port = &value
@@ -1680,12 +1771,84 @@ func (s *OpenClawService) ListAdminInstances(ctx context.Context) ([]OpenClawAdm
 		if scheduledAt.Valid {
 			item.DeletionScheduledAt = &scheduledAt.Time
 		}
-		if lastUsed.Valid {
-			item.LastUsedAt = &lastUsed.Time
+		if lastRequest.Valid {
+			item.LastRequestAt = &lastRequest.Time
 		}
+		index[item.ID] = len(items)
 		items = append(items, item)
 	}
-	return items, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return items, nil
+	}
+	connections, err := s.db.QueryContext(ctx, `
+		SELECT c.instance_id, c.kind, COALESCE(cat.title, c.kind), c.status, c.label, c.updated_at
+		FROM openclaw_connections c
+		LEFT JOIN openclaw_connection_catalog cat ON cat.kind = c.kind
+		ORDER BY c.instance_id, COALESCE(cat.sort_order, 1000), c.kind, c.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = connections.Close() }()
+	for connections.Next() {
+		var instanceID int64
+		var connection OpenClawAdminConnection
+		if err := connections.Scan(&instanceID, &connection.Kind, &connection.Title, &connection.Status, &connection.Label, &connection.UpdatedAt); err != nil {
+			return nil, err
+		}
+		position, ok := index[instanceID]
+		if !ok {
+			continue
+		}
+		item := &items[position]
+		item.Connections = append(item.Connections, connection)
+		item.ConnectionCount++
+		if connection.Status == "connected" {
+			item.ConnectedCount++
+		}
+	}
+	return items, connections.Err()
+}
+
+// applyModelPolicy fills the model fields from the workspace key's group, the
+// same source the cell mapping and the gateway use.
+func (item *OpenClawAdminInstance) applyModelPolicy(group *Group, apiKeyID sql.NullInt64, syncState *openClawModelSync, autoSync bool, choice *OpenClawWorkspaceModels) {
+	models, defaultModel, source := openClawSupportedModels(group)
+	item.AllowedModels = models
+	item.DefaultModel = defaultModel
+	item.ModelsSource = source
+	if item.AllowedModels == nil {
+		item.AllowedModels = []string{}
+	}
+	item.AvailableModels = append([]string{}, item.AllowedModels...)
+	item.GroupDefaultModel = defaultModel
+	mapping, enabled, err := configuredOpenClawModelMapping(strings.Repeat("x", 32), group)
+	item.MappingEnabled = enabled
+	if err != nil {
+		item.MappingError = err.Error()
+		return
+	}
+	if !enabled {
+		return
+	}
+	item.AvailableModels = item.AvailableModels[:0]
+	for _, model := range mapping.Models {
+		item.AvailableModels = append(item.AvailableModels, model.Alias)
+	}
+	item.GroupDefaultModel = mapping.DefaultModel
+	// The workspace's own choice, when an administrator made one, narrows the group's offer.
+	mapping = applyWorkspaceModels(mapping, choice)
+	item.ModelsCustomized = choice != nil && len(choice.Models) > 0
+	item.AllowedModels = make([]string, 0, len(mapping.Models))
+	for _, model := range mapping.Models {
+		item.AllowedModels = append(item.AllowedModels, model.Alias)
+	}
+	item.DefaultModel = mapping.DefaultModel
+	if apiKeyID.Valid && item.DeletionScheduledAt == nil {
+		item.ModelSync, item.ModelSyncedAt = syncState.state(item.TenantSlug, openClawMappingFingerprint(mapping, apiKeyID.Int64), autoSync)
+	}
 }
 
 func (s *OpenClawService) DeleteInstanceAdmin(ctx context.Context, instanceID int64) (OpenClawInstance, error) {
@@ -1726,7 +1889,7 @@ func (s *OpenClawService) ReconcileInstanceAdmin(ctx context.Context, instanceID
 			if keyErr != nil {
 				return OpenClawInstance{}, keyErr
 			}
-			mapping, enabled, mappingErr := configuredOpenClawModelMapping(fullKey.Key)
+			mapping, enabled, mappingErr := s.workspaceMapping(ctx, instance.TenantSlug, fullKey.Key)
 			if mappingErr != nil {
 				return OpenClawInstance{}, mappingErr
 			}
@@ -1735,12 +1898,16 @@ func (s *OpenClawService) ReconcileInstanceAdmin(ctx context.Context, instanceID
 				if !ok {
 					return OpenClawInstance{}, errors.New("OpenClaw worker does not support model mapping")
 				}
-				if err := configurator.Configure(ctx, instance.TenantSlug, mapping); err != nil {
+				err := configurator.Configure(ctx, instance.TenantSlug, mapping)
+				s.recordModelSync(ctx, instance.TenantSlug, mapping, billingKey.ID, err)
+				if err != nil {
 					return OpenClawInstance{}, err
 				}
 			}
 		}
 	}
+	// Repair also brings the workspace's service records in line with what it runs.
+	_ = s.reconcileInstanceConnections(ctx, instance.ID, instance.TenantSlug, instance.Status == "ready" || instance.Status == "running")
 	return instance, nil
 }
 

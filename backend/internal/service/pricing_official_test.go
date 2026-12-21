@@ -10,7 +10,7 @@ import (
 
 func TestOfficialPricingCorrectsStaleCatalogAndKeepsOperatorOverrides(t *testing.T) {
 	const catalog = `{
-		"gpt-5.6-sol": {"input_cost_per_token": 0.000005, "output_cost_per_token": 0.00003, "max_input_tokens": 922000},
+		"gpt-5.6-sol": {"input_cost_per_token": 0.000004, "output_cost_per_token": 0.00002, "max_input_tokens": 922000},
 		"claude-sonnet-5-5": {"input_cost_per_token": 0.000002, "output_cost_per_token": 0.00001, "cache_read_input_token_cost": 0.0000002},
 		"bedrock/claude-sonnet-5-5": {"input_cost_per_token": 0.000009, "cache_read_input_token_cost": 0.0000009},
 		"custom-model": {"input_cost_per_token": 0.000007}
@@ -18,8 +18,11 @@ func TestOfficialPricingCorrectsStaleCatalogAndKeepsOperatorOverrides(t *testing
 	svc := &PricingService{}
 	data, err := svc.parseCatalogPricingData([]byte(catalog))
 	require.NoError(t, err)
-	require.InDelta(t, 4e-6, data["gpt-5.6-sol"].InputCostPerToken, 1e-15)
-	require.InDelta(t, 20e-6, data["gpt-5.6-sol"].OutputCostPerToken, 1e-15)
+	require.InDelta(t, 5e-6, data["gpt-5.6-sol"].InputCostPerToken, 1e-15)
+	require.InDelta(t, 30e-6, data["gpt-5.6-sol"].OutputCostPerToken, 1e-15)
+	require.InDelta(t, 0.5e-6, data["gpt-5.6-sol"].CacheReadInputTokenCost, 1e-15)
+	require.InDelta(t, 6.25e-6, data["gpt-5.6-sol"].CacheCreationInputTokenCost, 1e-15)
+	require.InDelta(t, 12.5e-6, data["gpt-5.6-sol"].CacheCreationInputTokenCostAbove12hr, 1e-15)
 	require.InDelta(t, 0.1e-6, data["claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
 	require.InDelta(t, 0.9e-6, data["bedrock/claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
 	require.InDelta(t, 7e-6, data["custom-model"].InputCostPerToken, 1e-15)
@@ -33,7 +36,7 @@ func TestOfficialPricingCorrectsStaleCatalogAndKeepsOperatorOverrides(t *testing
 	require.InDelta(t, 0.3e-6, data["claude-sonnet-5-5"].CacheReadInputTokenCost, 1e-15)
 	require.Zero(t, data["gpt-6.1-terra"].CacheCreationInputTokenCostAbove12hr)
 	billing := NewBillingService(&config.Config{}, &PricingService{pricingData: data})
-	cost, err := billing.CalculateCostWithServiceTier("gpt-6.1-terra", UsageTokens{CacheCreationTokens: 100, CacheCreation12hTokens: 50}, 1, "fast")
+	cost, err := billing.CalculateCostWithServiceTier("gpt-6.1-terra", UsageTokens{CacheCreationTokens: 100, CacheCreation30mTokens: 50, CacheCreation12hTokens: 50}, 1, "fast")
 	require.NoError(t, err)
 	require.Zero(t, cost.CacheCreationCost)
 }
@@ -57,7 +60,7 @@ func TestOpenAI12hCacheBillingUsesSeparateWritesAcrossTiers(t *testing.T) {
 			cost, err := billing.CalculateCostWithServiceTier("gpt-6.1-sol", UsageTokens{
 				InputTokens:  usage.InputTokens - usage.CacheReadInputTokens - usage.CacheCreationInputTokens,
 				OutputTokens: usage.OutputTokens, CacheReadTokens: usage.CacheReadInputTokens,
-				CacheCreationTokens: usage.CacheCreationInputTokens, CacheCreation12hTokens: usage.CacheCreation12hInputTokens,
+				CacheCreationTokens: usage.CacheCreationInputTokens, CacheCreation30mTokens: usage.CacheCreation30mInputTokens, CacheCreation12hTokens: usage.CacheCreation12hInputTokens,
 			}, 1.1, tier.name)
 			require.NoError(t, err)
 			require.InDelta(t, 1000*2e-6*tier.multiplier, cost.InputCost, 1e-12)
@@ -70,7 +73,7 @@ func TestOpenAI12hCacheBillingUsesSeparateWritesAcrossTiers(t *testing.T) {
 
 func TestOpenAI12hCacheLongContextAndCustomPrices(t *testing.T) {
 	billing := NewBillingService(&config.Config{}, nil)
-	tokens := UsageTokens{InputTokens: 261000, CacheReadTokens: 4000, CacheCreationTokens: 7000, CacheCreation12hTokens: 4000, OutputTokens: 100}
+	tokens := UsageTokens{InputTokens: 261000, CacheReadTokens: 4000, CacheCreationTokens: 7000, CacheCreation30mTokens: 3000, CacheCreation12hTokens: 4000, OutputTokens: 100}
 	base, err := billing.CalculateCost("gpt-6.1-terra", tokens, 1)
 	require.NoError(t, err)
 	require.False(t, base.LongContextBillingApplied)

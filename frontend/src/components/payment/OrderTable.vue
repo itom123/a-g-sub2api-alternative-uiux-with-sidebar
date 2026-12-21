@@ -35,8 +35,8 @@
     <template #cell-created_at="{ value }">
       <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatDate(value) }}</span>
     </template>
-    <template #cell-actions="{ row }">
-      <slot name="actions" :row="row" />
+    <template #cell-actions="{ row, mobile }">
+      <slot name="actions" :row="row" :mobile="mobile" />
     </template>
   </DataTable>
 </template>

@@ -14,6 +14,9 @@ const (
 // exact matches the full model id, prefix/suffix match a model-id affix.
 // Empty MatchType and empty Model mean the mapping applies to every model.
 type ReasoningEffortMapping struct {
+	// Global is runtime provenance only: group exceptions outrank the ordered
+	// global fallback list. It is never accepted from or persisted to JSON.
+	Global    bool   `json:"-"`
 	From      string `json:"from"`
 	To        string `json:"to"`
 	MatchType string `json:"match_type,omitempty"`

@@ -1,4 +1,4 @@
-import { defineComponent } from 'vue'
+import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -65,18 +65,11 @@ vi.mock('@/stores/auth', () => ({
   useAuthStore: () => authState
 }))
 
-vi.mock('@/stores/onboarding', () => ({
-  useOnboardingStore: () => ({
-    isCurrentStep: vi.fn(() => false),
-    nextStep: vi.fn()
-  })
-}))
-
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key })
+    useI18n: () => ({ t: (key: string) => key, locale: ref('en') })
   }
 })
 
@@ -318,7 +311,7 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     await flushPromises()
 
-    const editButton = wrapper.findAll('button').find((button) => button.text() === 'common.edit')
+    const editButton = wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')
     expect(editButton).toBeTruthy()
     await editButton!.trigger('click')
     await flushPromises()
@@ -327,6 +320,29 @@ describe('GroupsView duplicate action', () => {
 
     expect(updateGroup).toHaveBeenCalledTimes(1)
     expect(showError).toHaveBeenCalledWith('group name already exists')
+    wrapper.unmount()
+  })
+
+  it('allows changing the managed OpenClaw group rate while retaining reserved actions', async () => {
+    const group = { ...sourceGroup, name: 'openai-龙虾', rate_multiplier: 0.3 }
+    listGroups.mockResolvedValue({ items: [group], total: 1, page: 1, page_size: 20, pages: 1 })
+    updateGroup.mockResolvedValue({ ...group, rate_multiplier: 0.225 })
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.get('[data-testid="group-duplicate"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="group-rate-multipliers"]').attributes('disabled')).toBeDefined()
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!.trigger('click')
+    await flushPromises()
+
+    const multiplier = wrapper.get('#edit-group-form [data-testid="group-form-multiplier"]')
+    expect(multiplier.attributes('disabled')).toBeUndefined()
+    await multiplier.setValue('0.225')
+    await wrapper.get('#edit-group-form').trigger('submit')
+    await flushPromises()
+    expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({
+      name: 'openai-龙虾', rate_multiplier: 0.225,
+    }))
     wrapper.unmount()
   })
 
@@ -344,7 +360,7 @@ describe('GroupsView duplicate action', () => {
     updateGroup.mockResolvedValue(group)
     const wrapper = mountView()
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!.trigger('click')
     await flushPromises()
 
     expect(wrapper.get<HTMLInputElement>('[data-reasoning-effort="high"]').element.value).toBe('1.5')
@@ -372,7 +388,7 @@ describe('GroupsView duplicate action', () => {
     updateGroup.mockResolvedValue(group)
     const wrapper = mountView()
     await flushPromises()
-    await wrapper.findAll('button').find(button => button.text() === 'common.edit')!.trigger('click')
+    await wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!.trigger('click')
     await flushPromises()
 
     await wrapper.get('[data-reasoning-effort="high"]').setValue('0')
@@ -398,7 +414,7 @@ describe('GroupsView duplicate action', () => {
     const wrapper = mountView()
     try {
       await flushPromises()
-      const editButton = wrapper.findAll('button').find((button) => button.text() === 'common.edit')!
+      const editButton = wrapper.findAll('button').find((button) => button.attributes('aria-label') === 'common.edit')!
       await editButton.trigger('click')
       await flushPromises()
 
@@ -439,7 +455,7 @@ describe('GroupsView duplicate action', () => {
       await flushPromises()
       expect(updateGroup).toHaveBeenCalledWith(42, expect.objectContaining({
         codex_models_manifest_config: {
-          enabled: true, account_ids: [5], fallback_to_scheduler: true
+          enabled: true, account_ids: [5], fallback_to_scheduler: true, keep_hidden_auto_modes: false
         }
       }))
 

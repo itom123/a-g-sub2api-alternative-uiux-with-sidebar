@@ -468,7 +468,11 @@ func setOpsSelectedAccount(c *gin.Context, accountID int64, platform ...string) 
 	if c == nil || accountID <= 0 {
 		return
 	}
+	// 尝试级元数据随账号切换重置：Handler 在账号 failover 间复用同一个 Gin
+	// context，上一账号的实际出站端点/模型不得泄漏到下一账号的失败日志。
 	service.ClearOpsUpstreamModel(c)
+	service.ClearOpsUpstreamEndpoint(c)
+	service.ClearActualOpenAIUpstreamEndpoint(c)
 	c.Set(opsAccountIDKey, accountID)
 	if c.Request != nil {
 		ctx := context.WithValue(c.Request.Context(), ctxkey.AccountID, accountID)
@@ -834,6 +838,26 @@ func (w *opsCaptureWriter) WriteString(s string) (int, error) {
 	return rw.WriteString(s)
 }
 
+func (w *opsCaptureWriter) SetReadDeadline(deadline time.Time) error {
+	state, rw := w.beginDelegatedCall()
+	if state == nil {
+		return errors.New("response writer released")
+	}
+	state.mu.Unlock()
+	defer finishDelegatedCall(state)
+	return http.NewResponseController(rw).SetReadDeadline(deadline)
+}
+
+func (w *opsCaptureWriter) SetWriteDeadline(deadline time.Time) error {
+	state, rw := w.beginDelegatedCall()
+	if state == nil {
+		return errors.New("response writer released")
+	}
+	state.mu.Unlock()
+	defer finishDelegatedCall(state)
+	return http.NewResponseController(rw).SetWriteDeadline(deadline)
+}
+
 var _ gin.ResponseWriter = (*opsCaptureWriter)(nil)
 
 func isOpsTerminalSSEFrame(frame []byte) bool {
@@ -1088,6 +1112,11 @@ func OpsErrorLoggerMiddleware(ops *service.OpsService) gin.HandlerFunc {
 			releaseOpsCaptureWriter(w)
 		}()
 		c.Writer = w
+		// Timing starts before API-key and routing middleware, which may read the body.
+		var timing *service.OpsRequestTiming
+		if ops != nil {
+			timing = service.StartOpsRequestTiming(c, time.Now())
+		}
 		c.Next()
 		w.finalizeCapture()
 
@@ -1100,6 +1129,11 @@ func OpsErrorLoggerMiddleware(ops *service.OpsService) gin.HandlerFunc {
 		}
 		if !ops.IsMonitoringEnabled(c.Request.Context()) {
 			return
+		}
+		// Every gateway request that finished pre-processing, successful or not,
+		// feeds the overhead metric.
+		if processingMs, uploadMs, ok := timing.PreprocessingSplit(); ok {
+			ops.RecordGatewayOverhead(time.Now(), processingMs, uploadMs, getContextLatencyMs(c, service.OpsRoutingLatencyMsKey))
 		}
 		if c.GetBool(opsDedicatedErrorRecordedKey) {
 			return
@@ -1261,6 +1295,7 @@ func OpsErrorLoggerMiddleware(ops *service.OpsService) gin.HandlerFunc {
 			}
 		}
 		suppressOpsUpstreamAttributionForLocalModelConfiguration(c, entry)
+		applyOpsContextLimitAttribution(entry)
 
 		if apiKey != nil {
 			entry.APIKeyID = &apiKey.ID
@@ -1570,6 +1605,7 @@ func logOpsStreamErrorValue(c *gin.Context, ops *service.OpsService, wireStatus 
 	if streamErr.Turn > 0 && !streamErr.RequestScoped {
 		applyOpsStreamErrorSnapshot(entry, streamErr)
 	}
+	applyOpsContextLimitAttribution(entry)
 
 	if apiKey != nil {
 		entry.APIKeyID = &apiKey.ID
@@ -1590,6 +1626,29 @@ func logOpsStreamErrorValue(c *gin.Context, ops *service.OpsService, wireStatus 
 	}
 
 	enqueueOpsErrorLog(ops, entry)
+}
+
+// applyOpsContextLimitAttribution files "input does not fit the model's context
+// window" failures as client errors outside SLA. The upstream reports them, so
+// without this they land on the provider (and, when relayed as 502, count as
+// outages) even though retrying the same request can never succeed. The
+// upstream status and message stay on the entry for diagnosis.
+func applyOpsContextLimitAttribution(entry *service.OpsInsertErrorLogInput) {
+	if entry == nil {
+		return
+	}
+	limited := service.IsOpsContextLimitErrorMessage(entry.ErrorMessage)
+	if !limited && entry.UpstreamErrorMessage != nil {
+		limited = service.IsOpsContextLimitErrorMessage(*entry.UpstreamErrorMessage)
+	}
+	if !limited {
+		return
+	}
+	entry.ErrorPhase = "request"
+	entry.ErrorOwner = "client"
+	entry.ErrorSource = "client_request"
+	entry.IsBusinessLimited = true
+	entry.Severity = "P3"
 }
 
 func applyOpsStreamErrorSnapshot(entry *service.OpsInsertErrorLogInput, streamErr service.OpsStreamError) {
@@ -2343,8 +2402,7 @@ func isOpsLocalBusinessLimitError(code string, msg string) bool {
 		(strings.Contains(msg, "beta feature ") && strings.Contains(msg, " is not allowed")) ||
 		(strings.Contains(msg, "openai service_tier=") && strings.Contains(msg, " is not allowed for model")) ||
 		strings.Contains(msg, "this account only allows codex official clients") ||
-		strings.Contains(msg, "openai wsv1 is temporarily unsupported") ||
-		strings.Contains(msg, "openai codex passthrough requires a non-empty instructions field")
+		strings.Contains(msg, "openai wsv1 is temporarily unsupported")
 }
 
 func hasOpsUpstreamErrorContext(c *gin.Context) bool {

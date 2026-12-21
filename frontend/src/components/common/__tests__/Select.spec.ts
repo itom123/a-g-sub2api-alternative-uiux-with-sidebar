@@ -13,26 +13,41 @@ vi.mock('vue-i18n', async () => {
 })
 
 const originalInnerWidth = window.innerWidth
+const originalInnerHeight = window.innerHeight
 let unmountWrapper: (() => void) | undefined
 
-const setViewportWidth = (width: number) => {
-  Object.defineProperty(window, 'innerWidth', {
-    configurable: true,
-    value: width,
+const setViewport = (width: number, height = originalInnerHeight) => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height })
+}
+
+const mockTriggerRect = (left: number, width: number, top = 20, height = 40) => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    x: left,
+    y: top,
+    top,
+    right: left + width,
+    bottom: top + height,
+    left,
+    width,
+    height,
+    toJSON: () => ({}),
   })
 }
 
-const mockTriggerRect = (left: number, width: number) => {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-    x: left,
-    y: 20,
-    top: 20,
-    right: left + width,
-    bottom: 60,
-    left,
-    width,
-    height: 40,
-    toJSON: () => ({}),
+// jsdom does no layout: give the list its drawn size (the panel, and the options list inside it).
+const mockListBox = ({ width = 200, panelHeight = 120, listHeight = 80, listContent = listHeight } = {}) => {
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('select-dropdown-portal') ? width : 0
+  })
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.classList.contains('select-dropdown-portal') ? panelHeight : 0
+  })
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('select-options') ? listHeight : 0
+  })
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(function (this: Element) {
+    return this.classList.contains('select-options') ? listContent : 0
   })
 }
 
@@ -60,58 +75,85 @@ afterEach(() => {
   unmountWrapper?.()
   unmountWrapper = undefined
   document.body.innerHTML = ''
-  setViewportWidth(originalInnerWidth)
+  setViewport(originalInnerWidth, originalInnerHeight)
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
+// The list is teleported to body and kept 12px inside the visible screen (narrow-view audit, 6 December).
 describe('Select dropdown viewport constraints', () => {
-  it('preserves the existing 200px minimum width when space is available', async () => {
-    setViewportWidth(1024)
+  it('keeps the 200px minimum width and lines up with the trigger when there is room', async () => {
+    setViewport(1024)
     mockTriggerRect(20, 80)
+    mockListBox()
 
     const dropdown = await openSelect()
 
     expect(dropdown).not.toBeNull()
+    expect(dropdown?.style.position).toBe('fixed')
     expect(dropdown?.style.left).toBe('20px')
     expect(dropdown?.style.minWidth).toBe('200px')
-    expect(dropdown?.style.maxWidth).toBe('996px')
+    expect(dropdown?.style.maxWidth).toBe('1000px')
   })
 
-  it('shrinks the minimum width to fit near the right viewport edge', async () => {
-    setViewportWidth(320)
+  it('moves the list left near the right edge instead of squeezing it', async () => {
+    setViewport(320)
     mockTriggerRect(220, 80)
+    mockListBox({ width: 200 })
 
     const dropdown = await openSelect()
 
-    expect(dropdown).not.toBeNull()
-    expect(dropdown?.style.left).toBe('220px')
-    expect(dropdown?.style.minWidth).toBe('92px')
-    expect(dropdown?.style.maxWidth).toBe('92px')
-  })
-
-  it('clamps a trigger left of the viewport to the safe padding', async () => {
-    setViewportWidth(320)
-    mockTriggerRect(-20, 80)
-
-    const dropdown = await openSelect()
-
-    expect(dropdown).not.toBeNull()
-    expect(dropdown?.style.left).toBe('8px')
     expect(dropdown?.style.minWidth).toBe('200px')
-    expect(dropdown?.style.maxWidth).toBe('304px')
+    expect(dropdown?.style.maxWidth).toBe('296px')
+    expect(dropdown?.style.left).toBe('108px')
   })
 
-  it('clamps an offscreen-right trigger position to the viewport boundary', async () => {
-    setViewportWidth(320)
-    mockTriggerRect(400, 80)
+  it('clamps a trigger left of the viewport to the inset', async () => {
+    setViewport(320)
+    mockTriggerRect(-20, 80)
+    mockListBox({ width: 200 })
 
     const dropdown = await openSelect()
 
-    expect(dropdown).not.toBeNull()
-    expect(dropdown?.style.left).toBe('312px')
-    expect(dropdown?.style.minWidth).toBe('0px')
-    expect(dropdown?.style.maxWidth).toBe('0px')
+    expect(dropdown?.style.left).toBe('12px')
+    expect(dropdown?.style.minWidth).toBe('200px')
+    expect(dropdown?.style.maxWidth).toBe('296px')
+  })
+
+  it('keeps the list of an offscreen-right trigger inside the screen', async () => {
+    setViewport(320)
+    mockTriggerRect(400, 80)
+    mockListBox({ width: 200 })
+
+    const dropdown = await openSelect()
+
+    expect(dropdown?.style.left).toBe('108px')
+    expect(dropdown?.style.maxWidth).toBe('296px')
+  })
+
+  it('caps the list to the room below on a short screen, search row included', async () => {
+    // The audit's case: 360x480, a trigger at 205-245 and a 358px list (search row and options).
+    setViewport(360, 480)
+    mockTriggerRect(15, 200, 205, 40)
+    mockListBox({ width: 200, panelHeight: 358, listHeight: 316, listContent: 316 })
+
+    const dropdown = await openSelect()
+
+    expect(dropdown?.dataset.side).toBe('bottom')
+    expect(dropdown?.style.top).toBe('249px')
+    expect(dropdown?.style.maxHeight).toBe('219px')
+  })
+
+  it('opens above the trigger when only the room above holds the list', async () => {
+    setViewport(390, 640)
+    mockTriggerRect(20, 200, 500, 40)
+    mockListBox({ width: 200, panelHeight: 300, listHeight: 260, listContent: 260 })
+
+    const dropdown = await openSelect()
+
+    expect(dropdown?.dataset.side).toBe('top')
+    expect(dropdown?.style.top).toBe('196px')
+    expect(dropdown?.style.maxHeight).toBe('484px')
   })
 })
 

@@ -1,19 +1,21 @@
 <template>
   <div class="card p-4" :class="{ 'ag-distribution-wide': fullWidth }">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <!-- One stable heading; the view switch names the views (owner, 7 December 2026: the heading repeated the selected
+           view's long name, and the switch repeated it again as a full-width bar). -->
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
-        {{ !enableRankingView || activeView === 'model_distribution'
-          ? t('admin.dashboard.modelDistribution')
-          : t('admin.dashboard.spendingRankingTitle') }}
+        {{ enableRankingView ? t('admin.dashboard.usageBreakdownTitle') : t('admin.dashboard.modelDistribution') }}
       </h3>
       <div class="flex flex-wrap items-center justify-end gap-2">
         <div
           v-if="showSourceToggle"
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
+          class="ag-segmented ag-segmented-sm"
+          role="group"
+          :aria-label="t('admin.dashboard.modelSource')"
         >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="source === 'requested'"
             :class="source === 'requested'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -24,7 +26,7 @@
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="source === 'upstream'"
             :class="source === 'upstream'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -35,7 +37,7 @@
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="source === 'mapping'"
             :class="source === 'mapping'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -47,11 +49,13 @@
         </div>
         <div
           v-if="showMetricToggle"
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
+          class="ag-segmented ag-segmented-sm"
+          role="group"
+          :aria-label="t('admin.dashboard.metricMeasure')"
         >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="metric === 'tokens'"
             :class="metric === 'tokens'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -62,7 +66,7 @@
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="metric === 'actual_cost'"
             :class="metric === 'actual_cost'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -72,29 +76,31 @@
             {{ t('admin.dashboard.metricActualCost') }}
           </button>
         </div>
-        <div v-if="enableRankingView" class="inline-flex rounded-lg bg-gray-100 p-1 dark:bg-dark-800">
+        <div v-if="enableRankingView" class="ag-segmented ag-segmented-sm" role="group" :aria-label="t('admin.dashboard.viewSwitch')">
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="activeView === 'model_distribution'"
             :class="
               activeView === 'model_distribution'
                 ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
                 : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             "
+            :title="t('admin.dashboard.viewModelDistributionFull')"
             @click="activeView = 'model_distribution'"
           >
             {{ t('admin.dashboard.viewModelDistribution') }}
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="activeView === 'spending_ranking'"
             :class="
               activeView === 'spending_ranking'
                 ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
                 : 'text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
             "
+            :title="t('admin.dashboard.viewSpendingRankingFull')"
             @click="activeView = 'spending_ranking'"
           >
             {{ t('admin.dashboard.viewSpendingRanking') }}
@@ -144,8 +150,8 @@
                   :title="model.model"
                 >
                   <span class="inline-flex items-center gap-1">
-                    <svg v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="shrink-0" :stroke-width="2" />
+                    <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" :stroke-width="2" />
                     {{ model.model }}
                   </span>
                 </td>
@@ -181,12 +187,7 @@
         </table>
       </div>
     </div>
-    <div
-      v-else-if="activeView === 'model_distribution'"
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-    >
-      {{ t('admin.dashboard.noDataAvailable') }}
-    </div>
+    <div v-else-if="activeView === 'model_distribution'" class="h-48"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
 
     <div v-else-if="rankingLoading" class="flex h-48 items-center justify-center">
       <LoadingSpinner />
@@ -224,6 +225,7 @@
             >
               <td class="py-1.5" :data-label="t('admin.dashboard.spendingRankingUser')">
                 <div class="flex min-w-0 items-center gap-2">
+                  <SliceKey v-if="!fullWidth" :index="index" />
                   <span class="shrink-0 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                     {{ item.isOther ? 'Σ' : `#${index + 1}` }}
                   </span>
@@ -254,24 +256,23 @@
         </table>
       </div>
     </div>
-    <div
-      v-else
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-    >
-      {{ t('admin.dashboard.noDataAvailable') }}
-    </div>
+    <div v-else class="h-48"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { cnyCost } from '@/utils/currency'
 
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { agOtherColor, agSeriesColors, useAgChartPalette } from '@/composables/useAgChartPalette'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import ModelShareMeter from './ModelShareMeter.vue'
+import SliceKey from './SliceKey.vue'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
 import type { ModelStat, UserSpendingRankingItem, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
@@ -364,20 +365,8 @@ const enableRankingView = computed(() => props.enableRankingView)
 const showAccountCost = computed(() => props.showAccountCost)
 const activeView = ref<'model_distribution' | 'spending_ranking'>('model_distribution')
 
-const chartColors = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#ec4899',
-  '#14b8a6',
-  '#f97316',
-  '#6366f1',
-  '#84cc16',
-  '#06b6d4',
-  '#a855f7'
-]
+const chartPalette = useAgChartPalette()
+const chartColors = computed(() => agSeriesColors(chartPalette.value, 12))
 
 const displayModelStats = computed(() => {
   const sourceStats = props.source === 'upstream'
@@ -403,12 +392,12 @@ const rankingChartData = computed(() => {
 
   const labels = props.rankingItems.map((item, index) => `#${index + 1} ${getRankingUserLabel(item)}`)
   const data = props.rankingItems.map((item) => toFiniteNumber(item.actual_cost))
-  const backgroundColor = chartColors.slice(0, props.rankingItems.length)
+  const backgroundColor = chartColors.value.slice(0, props.rankingItems.length)
 
   if (otherRankingItem.value) {
     labels.push(t('admin.dashboard.spendingRankingOther'))
     data.push(otherRankingItem.value.actual_cost)
-    backgroundColor.push('#94a3b8')
+    backgroundColor.push(agOtherColor(chartPalette.value))
   }
 
   return {

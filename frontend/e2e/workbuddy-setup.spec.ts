@@ -1,15 +1,18 @@
 import { test, expect } from '@playwright/test'
-import { prepare, settings } from './fixtures'
+import { keySetupAction, keys, prepare, settings } from './fixtures'
+
+const selectedKey = keys[0]!
 
 test('setup guide shows exact IDs and model-specific settings without import actions', async ({ page }, info) => {
   await prepare(page, 'light')
   await page.route('**/v1/models*', route => {
-    expect(route.request().headers().authorization).toBe('Bearer example-key-for-theme-verification')
-    const catalog = new URL(route.request().url()).searchParams.has('client_version')
+    expect(route.request().headers().authorization).toBe(`Bearer ${selectedKey.key}`)
+    const query = new URL(route.request().url()).searchParams
+    const catalog = query.has('client_version') || query.get('format') === 'codex'
     return route.fulfill({ json: catalog ? { models: [{ slug: 'gpt-6-astra', input_modalities: ['text', 'image'], supports_parallel_tool_calls: true, supported_reasoning_levels: [{ effort: 'low' }, { effort: 'high' }, { effort: 'max' }] }] } : { data: [{ id: 'gpt-6-astra' }, { id: 'unreported-model' }] } })
   })
   await page.goto('/keys', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'WorkBuddy Setup', exact: true }).click()
+  await (await keySetupAction(page, 'WorkBuddy Setup', page.locator('tr, .data-card').filter({ has: page.getByText(selectedKey.name, { exact: true }) }))).click()
   const dialog = page.getByRole('dialog', { name: 'WorkBuddy Setup' })
   await expect(dialog.getByRole('combobox', { name: 'Model ID' })).toHaveValue('gpt-6-astra')
   await expect(dialog.locator('dl')).toContainText('Low, High, Max')
@@ -30,7 +33,7 @@ test('setup guide reports discovery failure and allows exact manual ID', async (
   await prepare(page, 'light')
   await page.route('**/v1/models*', route => route.fulfill({ status: 503, json: {} }))
   await page.goto('/keys', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'WorkBuddy Setup', exact: true }).click()
+  await (await keySetupAction(page, 'WorkBuddy Setup', page.locator('tr, .data-card').filter({ has: page.getByText(selectedKey.name, { exact: true }) }))).click()
   const dialog = page.getByRole('dialog', { name: 'WorkBuddy Setup' })
   await expect(dialog.getByRole('alert')).toContainText('Model discovery is unavailable')
   await dialog.getByRole('textbox', { name: 'Model ID' }).fill('exact-custom-id')
@@ -52,11 +55,12 @@ for (const group of [
     await page.route('**/api/v1/keys*', route => route.fulfill({ json: { code: 0, data: { items: [{ id: 1, name: 'Group test key', key: 'fixture-group-key', status: 'active', group_id: group.id, group }], total: 1, pages: 1, page: 1, page_size: 20 } } }))
     await page.route('**/v1/models*', route => {
       expect(new URL(route.request().url()).origin).toBe(new URL(page.url()).origin)
-      const catalog = new URL(route.request().url()).searchParams.has('client_version')
+      const query = new URL(route.request().url()).searchParams
+      const catalog = query.has('client_version') || query.get('format') === 'codex'
       return route.fulfill({ json: catalog ? { models: [{ slug: 'exact-model-id', default_reasoning_level: 'max', supported_reasoning_levels: ['low', 'medium', 'high', 'xhigh', 'max'].map(effort => ({ effort })) }] } : { models: [{ slug: 'exact-model-id' }] } })
     })
     await page.goto('/keys', { waitUntil: 'domcontentloaded' })
-    await page.getByRole('button', { name: 'WorkBuddy Setup', exact: true }).click()
+    await (await keySetupAction(page, 'WorkBuddy Setup')).click()
     const dialog = page.getByRole('dialog', { name: 'WorkBuddy Setup' })
     await expect(dialog.getByRole('combobox', { name: 'Model ID' })).toHaveValue('exact-model-id')
     await expect(dialog).toContainText('Do not omit or change any “-” dash')
@@ -74,7 +78,7 @@ test('uses only the selected group catalog when gateway discovery fails', async 
     { id: 2, models: [{ name: 'wrong-group-model' }] }
   ] } } }))
   await page.goto('/keys', { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'WorkBuddy Setup', exact: true }).click()
+  await (await keySetupAction(page, 'WorkBuddy Setup', page.locator('tr, .data-card').filter({ has: page.getByText(selectedKey.name, { exact: true }) }))).click()
   const dialog = page.getByRole('dialog', { name: 'WorkBuddy Setup' })
   await expect(dialog.getByRole('combobox', { name: 'Model ID' })).toHaveValue('group-specific-model')
   await expect(dialog).toContainText('Showing the selected group’s model catalog')

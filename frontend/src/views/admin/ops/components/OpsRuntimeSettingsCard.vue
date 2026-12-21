@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
@@ -158,7 +160,7 @@ function openAlertEditor() {
     if (!draftAlert.value.thresholds) {
       draftAlert.value.thresholds = {
         sla_percent_min: 99.5,
-        ttft_p99_ms_max: 500,
+        ttft_p99_ms_max: 20000,
         request_error_rate_percent_max: 5,
         upstream_error_rate_percent_max: 5
       }
@@ -248,9 +250,7 @@ onMounted(() => {
         :disabled="loading"
         @click="loadSettings"
       >
-        <svg class="h-3.5 w-3.5" :class="{ 'animate-spin': loading }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-width="1.5" stroke-linecap="square" stroke-linejoin="miter" fill="none" stroke="currentColor" d="M21 3V9H15M3 21V15H9M3 10L6 4H15L21 9M21 14L18 20H9L3 15" />
-        </svg>
+        <Icon name="refresh" size="compact" :class="{ 'animate-spin': loading }" />
         {{ t('common.refresh') }}
       </button>
     </div>
@@ -433,9 +433,7 @@ onMounted(() => {
               </button>
             </div>
 
-            <div v-if="!draftAlert.silencing.entries?.length" class="mt-3 rounded-lg bg-gray-50 p-3 text-xs text-gray-500 dark:bg-dark-900 dark:text-gray-400">
-              {{ t('admin.ops.runtime.silencing.entries.empty') }}
-            </div>
+            <EmptyState v-if="!draftAlert.silencing.entries?.length" class="mt-3" compact :title="t('admin.ops.runtime.silencing.entries.empty')" />
 
             <div v-else class="mt-4 space-y-4">
               <div

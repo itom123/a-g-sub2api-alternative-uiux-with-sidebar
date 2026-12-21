@@ -66,6 +66,9 @@ type JWTClaims struct {
 	SessionID string `json:"sid,omitempty"`
 	// BindingHash 会话指纹哈希（IP+UA），会话绑定开启时校验；空值表示旧 token（平滑升级）。
 	BindingHash string `json:"bnd,omitempty"`
+	// SuppressActivityTracking marks host-signed verification credentials. Normal
+	// login/refresh tokens never set it; request headers cannot opt users out.
+	SuppressActivityTracking bool `json:"suppress_activity_tracking,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -86,6 +89,7 @@ type AuthService struct {
 	affiliateService      *AffiliateService
 	defaultSubAssigner    DefaultSubscriptionAssigner
 	userPlatformQuotaRepo UserPlatformQuotaRepository
+	mcpGrantRevoker       MCPGrantRevoker
 }
 
 type CaptchaProof struct {
@@ -93,6 +97,11 @@ type CaptchaProof struct {
 	TurnstileToken string
 	TencentTicket  string
 	TencentRandstr string
+}
+
+// MCPGrantRevoker revokes MCP authorizations, which outlive browser sessions.
+type MCPGrantRevoker interface {
+	RevokeAllGrants(ctx context.Context, userID int64) error
 }
 
 type DefaultSubscriptionAssigner interface {
@@ -154,6 +163,10 @@ func (s *AuthService) SetAliyunCaptchaService(aliyunCaptchaService *AliyunCaptch
 	s.aliyunCaptchaService = aliyunCaptchaService
 }
 
+func (s *AuthService) SetMCPGrantRevoker(revoker MCPGrantRevoker) {
+	s.mcpGrantRevoker = revoker
+}
+
 // Register 用户注册，返回token和用户
 func (s *AuthService) Register(ctx context.Context, email, password string) (string, *User, error) {
 	return s.RegisterWithVerification(ctx, email, password, "", "", "", "")
@@ -170,24 +183,15 @@ func (s *AuthService) RegisterWithVerification(ctx context.Context, email, passw
 	if isReservedEmail(email) {
 		return "", nil, ErrEmailReserved
 	}
-	// 检查是否需要邀请码
+	// 检查是否需要邀请码（管理员邀请码，或已有用户的邀请返利码）
 	var invitationRedeemCode *RedeemCode
 	if s.settingService != nil && s.settingService.IsInvitationCodeEnabled(ctx) {
-		if invitationCode == "" {
-			return "", nil, ErrInvitationCodeRequired
-		}
-		// 验证邀请码
-		redeemCode, err := s.redeemRepo.GetByCode(ctx, invitationCode)
+		redeemCode, inviterCode, err := s.resolveSignupInvitation(ctx, invitationCode, affiliateCode, s.loadSignupInvitation)
 		if err != nil {
-			logger.LegacyPrintf("service.auth", "[Auth] Invalid invitation code: %s, error: %v", invitationCode, err)
-			return "", nil, ErrInvitationCodeInvalid
-		}
-		// 检查类型和状态
-		if redeemCode.Type != RedeemTypeInvitation || !redeemCode.CanUse() {
-			logger.LegacyPrintf("service.auth", "[Auth] Invitation code invalid: type=%s, status=%s", redeemCode.Type, redeemCode.Status)
-			return "", nil, ErrInvitationCodeInvalid
+			return "", nil, err
 		}
 		invitationRedeemCode = redeemCode
+		affiliateCode = inviterCode
 	}
 
 	// 检查是否需要邮件验证
@@ -333,7 +337,7 @@ func (s *AuthService) SendVerifyCode(ctx context.Context, email string, locale .
 	}
 
 	// 获取网站名称
-	siteName := "Sub2API"
+	siteName := DefaultSiteName
 	if s.settingService != nil {
 		siteName = s.settingService.GetSiteName(ctx)
 	}
@@ -375,7 +379,7 @@ func (s *AuthService) SendVerifyCodeAsync(ctx context.Context, email string, loc
 	}
 
 	// 获取网站名称
-	siteName := "Sub2API"
+	siteName := DefaultSiteName
 	if s.settingService != nil {
 		siteName = s.settingService.GetSiteName(ctx)
 	}
@@ -720,20 +724,18 @@ func (s *AuthService) loginOrRegisterOAuthWithTokenPair(ctx context.Context, ema
 				return nil, nil, ErrRegDisabled
 			}
 
-			// 检查是否需要邀请码
+			// 检查是否需要邀请码（管理员邀请码，或已有用户的邀请返利码）
 			var invitationRedeemCode *RedeemCode
 			if s.settingService != nil && s.settingService.IsInvitationCodeEnabled(ctx) {
-				if invitationCode == "" {
-					return nil, nil, ErrOAuthInvitationRequired
-				}
-				redeemCode, err := s.redeemRepo.GetByCode(ctx, invitationCode)
+				redeemCode, inviterCode, err := s.resolveSignupInvitation(ctx, invitationCode, affiliateCode, s.loadSignupInvitation)
 				if err != nil {
-					return nil, nil, ErrInvitationCodeInvalid
-				}
-				if redeemCode.Type != RedeemTypeInvitation || !redeemCode.CanUse() {
-					return nil, nil, ErrInvitationCodeInvalid
+					if errors.Is(err, ErrInvitationCodeRequired) {
+						return nil, nil, ErrOAuthInvitationRequired
+					}
+					return nil, nil, err
 				}
 				invitationRedeemCode = redeemCode
+				affiliateCode = inviterCode
 			}
 
 			randomPassword, err := randomHexString(32)
@@ -971,6 +973,71 @@ func authSourceSignupSettings(defaults *AuthSourceDefaultSettings, signupSource 
 	}
 }
 
+// IsAffiliateInvitationCode reports whether code is a referral code that can
+// stand in for an invitation code in invitation-only registration.
+func (s *AuthService) IsAffiliateInvitationCode(ctx context.Context, code string) bool {
+	return s.affiliateInvitationCode(ctx, code) != ""
+}
+
+// affiliateInvitationCode returns the first candidate that is an active user's
+// affiliate code, or "". Users share that code as their invitation code (the
+// invite link is /register?aff=CODE), so in invitation-only mode it admits a
+// new user the same way an admin-issued invitation code does.
+func (s *AuthService) affiliateInvitationCode(ctx context.Context, candidates ...string) string {
+	if s == nil || s.affiliateService == nil {
+		return ""
+	}
+	for _, candidate := range candidates {
+		code, inviterID, ok := s.affiliateService.LookupInviterByCode(ctx, candidate)
+		if !ok {
+			continue
+		}
+		if s.userRepo != nil {
+			inviter, err := s.userRepo.GetByID(ctx, inviterID)
+			if err != nil || inviter == nil || !inviter.IsActive() {
+				continue
+			}
+		}
+		return code
+	}
+	return ""
+}
+
+func (s *AuthService) loadSignupInvitation(ctx context.Context, code string) (*RedeemCode, error) {
+	if s == nil || s.redeemRepo == nil {
+		return nil, ErrRedeemCodeNotFound
+	}
+	return s.redeemRepo.GetByCode(ctx, code)
+}
+
+// resolveSignupInvitation enforces invitation-only registration. A new user
+// gets in with an unused admin-issued invitation code, or with an inviter's
+// affiliate code typed into the invitation field or carried by the invite link.
+// It returns the invitation to claim (nil when a referral code was used) and
+// the affiliate code to bind as the user's inviter.
+func (s *AuthService) resolveSignupInvitation(
+	ctx context.Context,
+	invitationCode string,
+	affiliateCode string,
+	loadInvitation func(context.Context, string) (*RedeemCode, error),
+) (*RedeemCode, string, error) {
+	invitationCode = strings.TrimSpace(invitationCode)
+	if invitationCode != "" {
+		redeemCode, err := loadInvitation(ctx, invitationCode)
+		if err == nil && redeemCode != nil && redeemCode.Type == RedeemTypeInvitation && redeemCode.CanUse() {
+			return redeemCode, affiliateCode, nil
+		}
+	}
+	if code := s.affiliateInvitationCode(ctx, invitationCode, affiliateCode); code != "" {
+		return nil, code, nil
+	}
+	if invitationCode == "" {
+		return nil, affiliateCode, ErrInvitationCodeRequired
+	}
+	logger.LegacyPrintf("service.auth", "[Auth] Rejected registration: %q is neither a usable invitation code nor an inviter's affiliate code", invitationCode)
+	return nil, affiliateCode, ErrInvitationCodeInvalid
+}
+
 // bindOAuthAffiliate initializes the affiliate profile and binds the inviter
 // for an OAuth-registered user. Failures are logged but never block registration.
 func (s *AuthService) bindOAuthAffiliate(ctx context.Context, userID int64, affiliateCode string) {
@@ -1047,6 +1114,9 @@ func (s *AuthService) shouldApplyEmailFirstBindDefaults(
 	identity *dbent.AuthIdentity,
 	created bool,
 ) bool {
+	if identity == nil {
+		return false
+	}
 	source := emailAuthIdentitySource(identity.Metadata)
 	if source == "auth_service_login_backfill" {
 		return false
@@ -1054,7 +1124,7 @@ func (s *AuthService) shouldApplyEmailFirstBindDefaults(
 	if created {
 		return true
 	}
-	if s == nil || s.entClient == nil || userID <= 0 || identity == nil || identity.UserID != userID {
+	if s == nil || s.entClient == nil || userID <= 0 || identity.UserID != userID {
 		return false
 	}
 	if source != "auth_service_dual_write" {
@@ -1192,7 +1262,19 @@ func inferLegacySignupSource(email string) string {
 	}
 }
 
+// validateRegistrationEmailPolicy 校验邮箱能否用于新建账号或绑定为账号邮箱：精确黑名单与域名白名单。
 func (s *AuthService) validateRegistrationEmailPolicy(ctx context.Context, email string) error {
+	if s.settingService == nil {
+		return nil
+	}
+	if s.settingService.IsRegistrationEmailBlacklisted(ctx, email) {
+		return ErrEmailBlocked
+	}
+	return s.validateRegistrationEmailSuffixPolicy(ctx, email)
+}
+
+// validateRegistrationEmailSuffixPolicy 只校验域名白名单。
+func (s *AuthService) validateRegistrationEmailSuffixPolicy(ctx context.Context, email string) error {
 	if s.settingService == nil {
 		return nil
 	}
@@ -1203,12 +1285,15 @@ func (s *AuthService) validateRegistrationEmailPolicy(ctx context.Context, email
 	return nil
 }
 
-// validateRegistrationEmailQuota 保留白名单为空时的全放行行为；配置白名单后，
-// 非白名单域名默认直接拒绝（严格白名单模式）；仅当域名限量注册开关开启时，
+// validateRegistrationEmailQuota 精确黑名单命中直接拒绝；保留白名单为空时的全放行行为；
+// 配置白名单后，非白名单域名默认直接拒绝（严格白名单模式）；仅当域名限量注册开关开启时，
 // 非白名单域名每个最多允许一个账户。
 func (s *AuthService) validateRegistrationEmailQuota(ctx context.Context, email string) error {
 	if s.settingService == nil {
 		return nil
+	}
+	if s.settingService.IsRegistrationEmailBlacklisted(ctx, email) {
+		return ErrEmailBlocked
 	}
 	whitelist := s.settingService.GetRegistrationEmailSuffixWhitelist(ctx)
 	if !IsRegistrationEmailSuffixLimited(email, whitelist) {
@@ -1551,7 +1636,7 @@ func (s *AuthService) preparePasswordReset(ctx context.Context, email, frontendB
 	}
 
 	// Get site name
-	siteName := "Sub2API"
+	siteName := DefaultSiteName
 	if s.settingService != nil {
 		siteName = s.settingService.GetSiteName(ctx)
 	}
@@ -1844,10 +1929,15 @@ func (s *AuthService) RefreshTokenPair(ctx context.Context, refreshToken string)
 		}
 	}
 
-	// Token轮转：立即使旧Token失效
-	if err := s.refreshTokenCache.DeleteRefreshToken(ctx, tokenHash); err != nil {
-		logger.LegacyPrintf("service.auth", "[Auth] Failed to delete old refresh token: %v", err)
-		// 继续处理，不影响主流程
+	// Token轮转：原子消费旧Token。并发刷新时只有一个请求能成功，
+	// 其余请求拿到 ErrRefreshTokenNotFound，避免同一个 Refresh Token 被兑换两次。
+	if _, err := s.refreshTokenCache.ConsumeRefreshToken(ctx, tokenHash); err != nil {
+		if errors.Is(err, ErrRefreshTokenNotFound) {
+			logger.LegacyPrintf("service.auth", "[Auth] Refresh token already consumed, possible reuse attack")
+			return nil, ErrRefreshTokenInvalid
+		}
+		logger.LegacyPrintf("service.auth", "[Auth] Failed to consume old refresh token: %v", err)
+		return nil, ErrServiceUnavailable
 	}
 
 	// 生成新的Token对，保持同一个家族ID
@@ -1872,6 +1962,31 @@ func (s *AuthService) RevokeRefreshToken(ctx context.Context, refreshToken strin
 
 	tokenHash := hashToken(refreshToken)
 	return s.refreshTokenCache.DeleteRefreshToken(ctx, tokenHash)
+}
+
+// HasActiveBrowserSession checks the backing refresh session for endpoints that
+// require immediate logout, including when the access JWT has time left to run.
+func (s *AuthService) HasActiveBrowserSession(ctx context.Context, userID int64, familyID string) (bool, error) {
+	if familyID == "" || s.refreshTokenCache == nil {
+		return false, nil
+	}
+	hashes, err := s.refreshTokenCache.GetFamilyTokenHashes(ctx, familyID)
+	if err != nil {
+		return false, err
+	}
+	for _, hash := range hashes {
+		data, err := s.refreshTokenCache.GetRefreshToken(ctx, hash)
+		if errors.Is(err, ErrRefreshTokenNotFound) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if data != nil && data.UserID == userID && data.FamilyID == familyID && time.Now().Before(data.ExpiresAt) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // RevokeSessionFamily 撤销单个会话家族（该会话的所有 refresh token）。
@@ -1907,6 +2022,13 @@ func (s *AuthService) RevokeAllUserTokens(ctx context.Context, userID int64) err
 	if err := s.RevokeAllUserSessions(ctx, userID); err != nil {
 		logger.LegacyPrintf("service.auth", "[Auth] Failed to revoke refresh sessions after token invalidation for user %d: %v", userID, err)
 	}
+	// A browser JWT can mint a long-lived MCP grant, so revoking every session
+	// must also revoke those grants. Fail loudly: the caller can retry.
+	if s.mcpGrantRevoker != nil {
+		if err := s.mcpGrantRevoker.RevokeAllGrants(ctx, userID); err != nil {
+			return fmt.Errorf("revoke MCP grants: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -1933,35 +2055,11 @@ func resolvedTokenVersion(user *User) int64 {
 // snapshotPlatformQuotaDefaults 把 plan.PlatformQuotas 中至少配置了一档限额的平台以
 // BulkInsertInitial 形式写入 user_platform_quotas 表。失败 fail-open（仅 warn log）。
 func (s *AuthService) snapshotPlatformQuotaDefaults(ctx context.Context, userID int64, plan *signupGrantPlan) error {
-	if s.userPlatformQuotaRepo == nil || plan == nil || len(plan.PlatformQuotas) == 0 {
+	if plan == nil {
 		return nil
 	}
-	// 平台配额快照是 best-effort（fail-open）：必须脱离调用方事务执行。
-	// 否则写入时的任何数据库错误（历史上是新平台尚未加入 user_platform_quotas 的
-	// CHECK 约束）都会让整个调用方事务被 Postgres 标记 aborted，把"无关紧要的默认
-	// 配额快照"放大成"整笔注册失败"（OAuth pending 路径曾因此 500 → 清 cookie → 404）。
-	ctx = dbent.WithoutTx(ctx)
-	// 仅为至少配置了一档限额的平台建行：user_platform_quotas 中不存在的行等价于不限额，
-	// 三档全空的记录不携带任何可执行的限额。
-	records := make([]UserPlatformQuotaRecord, 0, len(plan.PlatformQuotas))
-	for platform, q := range plan.PlatformQuotas {
-		if !q.HasAnyLimit() {
-			continue
-		}
-		records = append(records, UserPlatformQuotaRecord{
-			UserID:          userID,
-			Platform:        platform,
-			DailyLimitUSD:   q.DailyLimitUSD,
-			WeeklyLimitUSD:  q.WeeklyLimitUSD,
-			MonthlyLimitUSD: q.MonthlyLimitUSD,
-		})
-	}
-	if len(records) == 0 {
-		return nil
-	}
-	if err := s.userPlatformQuotaRepo.BulkInsertInitial(ctx, records); err != nil {
+	if err := snapshotUserPlatformQuotaDefaults(ctx, s.userPlatformQuotaRepo, userID, plan.PlatformQuotas); err != nil {
 		logger.LegacyPrintf("service.auth", "[Auth] Warning: snapshot platform quota failed user=%d: %v (fail-open)", userID, err)
-		return nil // fail-open：返回 nil，让调用方继续
 	}
 	return nil
 }

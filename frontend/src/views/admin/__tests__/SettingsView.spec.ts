@@ -8,6 +8,8 @@ import zhCommon from "@/i18n/locales/zh/common";
 import zhSettings from "@/i18n/locales/zh/admin/settings";
 import SettingsView from "../SettingsView.vue";
 
+vi.mock("@/components/admin/settings/GlobalReasoningEffortSettings.vue", () => ({ default: { template: '<section data-testid="global-reasoning-effort-settings" />' } }));
+
 const {
   getSettings,
   updateSettings,
@@ -97,6 +99,7 @@ vi.mock("@/api", () => ({
       getStreamTimeoutSettings,
       getRectifierSettings,
       getBetaPolicySettings,
+      getRegistrationEmailBlacklist: vi.fn().mockResolvedValue({ emails: [], max: 20000 }),
     },
     accounts: {
       getUpstreamBillingProbeSettings,
@@ -194,8 +197,6 @@ vi.mock("vue-i18n", async () => {
     "admin.settings.paymentVisibleMethods.sourceLabel": "支付来源",
     "admin.settings.paymentVisibleMethods.sourceHint": "启用后必须明确选择一个来源；未配置状态不会对外展示该支付方式。",
     "admin.settings.paymentVisibleMethods.sourceRequiredError": "{title} 已启用，请先选择支付来源。",
-    "admin.settings.payment.configGuide": "查看支付配置说明",
-    "admin.settings.payment.findProvider": "查看支持的支付方式",
     "admin.settings.openaiExperimentalScheduler.title": "OpenAI 实验调度策略",
     "admin.settings.openaiExperimentalScheduler.description": "默认关闭。开启后仅影响本网关在 OpenAI 账号间的实验性调度选择逻辑，不代表上游 OpenAI 官方能力。",
     "admin.settings.openaiExperimentalScheduler.lowRatePriorityTitle": "低倍率优先",
@@ -223,7 +224,7 @@ vi.mock("vue-i18n", async () => {
     "admin.settings.openaiExperimentalScheduler.previousResponseWeight": "previous_response 粘性",
     "admin.settings.openaiExperimentalScheduler.sessionStickyWeight": "session_hash 粘性",
     "admin.settings.upstreamBillingProbe.title": "上游倍率自动探测",
-    "admin.settings.upstreamBillingProbe.description": "定期获取 OpenAI API Key 所连接上游 Sub2API 站点声明的计费倍率。",
+    "admin.settings.upstreamBillingProbe.description": "定期获取 OpenAI API Key 所连接的上游 AG_> 兼容站点声明的计费倍率。",
     "admin.settings.upstreamBillingProbe.enabled": "启用全局自动探测",
     "admin.settings.upstreamBillingProbe.enabledHint": "开启后，仅对账号自身已启用自动检测的账号执行定时探测。",
     "admin.settings.upstreamBillingProbe.intervalMinutes": "探测周期（分钟）",
@@ -381,7 +382,7 @@ const baseSettingsResponse = {
   default_balance: 0,
   default_concurrency: 1,
   default_subscriptions: [],
-  site_name: "Sub2API",
+  site_name: "AG_>",
   site_logo: "",
   site_subtitle: "",
   api_base_url: "",
@@ -981,6 +982,36 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
+  it.each([
+    [{ registration_enabled: false, affiliate_enabled: true }, "registrationOff"],
+    [{ registration_enabled: true, affiliate_enabled: false }, "adminCodesOnly"],
+    [{ registration_enabled: true, affiliate_enabled: true }, "ready"],
+  ])(
+    "tells the admin which invitation codes admit new users (%j)",
+    async (switches, status) => {
+      getSettings.mockResolvedValueOnce({
+        ...baseSettingsResponse,
+        ...switches,
+        invitation_code_enabled: true,
+      });
+      const wrapper = mountView();
+      await flushPromises();
+      await openSecurityTab(wrapper);
+
+      expect(wrapper.get('[data-testid="invitation-code-status"]').text()).toBe(
+        `admin.settings.registration.invitationCodeStatus.${status}`,
+      );
+    },
+  );
+
+  it("hides the invitation code status while invitation-only sign-up is off", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await openSecurityTab(wrapper);
+
+    expect(wrapper.find('[data-testid="invitation-code-status"]').exists()).toBe(false);
+  });
+
   it("disables passkey sign-in when the RP configuration is unavailable", async () => {
     getSettings.mockResolvedValueOnce({
       ...baseSettingsResponse,
@@ -1158,28 +1189,17 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
-  it("links payment guidance to README sections instead of removed payment docs", async () => {
+  it("does not link payment guidance to external documentation", async () => {
     const wrapper = mountView();
 
     await flushPromises();
     await openPaymentTab(wrapper);
 
-    const paymentLinks = wrapper
+    const externalDocLinks = wrapper
       .findAll("a")
-      .filter((node) =>
-        ["查看支付配置说明", "查看支持的支付方式"].includes(node.text()),
-      );
+      .filter((node) => (node.attributes("href") || "").includes("github.com"));
 
-    expect(paymentLinks).toHaveLength(2);
-    expect(paymentLinks[0]?.attributes("href")).toBe(
-      "https://github.com/Wei-Shaw/sub2api/blob/main/docs/PAYMENT_CN.md",
-    );
-    expect(paymentLinks[1]?.attributes("href")).toBe(
-      "https://github.com/Wei-Shaw/sub2api/blob/main/docs/PAYMENT_CN.md#支持的支付方式",
-    );
-    for (const link of paymentLinks) {
-      expect(link.attributes("href")).toContain("docs/PAYMENT");
-    }
+    expect(externalDocLinks).toHaveLength(0);
   });
 
   it("does not submit legacy visible payment method settings", async () => {
@@ -1196,6 +1216,26 @@ describe("admin SettingsView payment visible method controls", () => {
     expect(payload).not.toHaveProperty("payment_visible_method_wxpay_source");
     expect(payload).not.toHaveProperty("payment_visible_method_alipay_enabled");
     expect(payload).not.toHaveProperty("payment_visible_method_wxpay_enabled");
+  });
+
+  it.each([3, 5])("saves a per-invitee allowance of %s top-ups", async (limit) => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      affiliate_enabled: true,
+      affiliate_rebate_recharge_limit: 3,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    const tab = wrapper.findAll("button").find((node) => node.text().includes("admin.settings.tabs.features"));
+    expect(tab).toBeDefined();
+    await tab?.trigger("click");
+    await flushPromises();
+    const select = wrapper.find("#affiliate-rebate-recharge-limit");
+    expect(select.findAll("option").map((option) => option.attributes("value"))).toEqual(["3", "5"]);
+    await select.setValue(String(limit));
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenCalledWith(expect.objectContaining({ affiliate_rebate_recharge_limit: limit }));
   });
 
   it("submits the admin recharge affiliate rebate setting", async () => {
@@ -2032,7 +2072,7 @@ describe("admin SettingsView platform quota matrix", () => {
     expect(html).toContain("typesafe");
   });
 
-  it("保存时 updateSettings payload 应包含嵌套 default_platform_quotas 对象（含全 6 平台）", async () => {
+  it("保存时 updateSettings payload 应包含嵌套 default_platform_quotas 对象（含全平台）", async () => {
     const wrapper = mountView();
     await flushPromises();
     await openUsersTab(wrapper);
@@ -2060,6 +2100,42 @@ describe("admin SettingsView platform quota matrix", () => {
     // 不应存在旧扁平字段
     expect(payload).not.toHaveProperty("default_platform_quota_anthropic_daily");
     expect(payload).not.toHaveProperty("default_platform_quota_openai_weekly");
+  });
+
+  it("预置 ollama_cloud/kimi 等新平台默认配额后不做修改直接保存，payload 仍包含（整体替换不丢行）", async () => {
+    // AG edits platform limits in whole CNY; this fixture isolates retained platform rows.
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse,
+      default_platform_quotas: {
+        anthropic:   { daily: 5, weekly: null, monthly: null },
+        ollama_cloud: { daily: 3, weekly: 30, monthly: 300 },
+        kimi:         { daily: 1, weekly: null, monthly: null },
+        zhipu:        { daily: null, weekly: 2, monthly: null },
+        deepseek:     { daily: null, weekly: null, monthly: 4 },
+        minimax:      { daily: 1, weekly: null, monthly: null },
+        opencode_go:  { daily: 1, weekly: 6, monthly: 60 },
+      },
+    });
+
+    const wrapper = mountView();
+    await flushPromises();
+    await openUsersTab(wrapper);
+
+    await wrapper.find("form").trigger("submit.prevent");
+    await flushPromises();
+
+    const payload = updateSettings.mock.calls.at(-1)![0] as Record<string, unknown>;
+    const quotas = payload["default_platform_quotas"] as Record<string, Record<string, unknown>>;
+
+    // 整体替换语义下，这些平台配额行必须原样出现在提交 payload 中
+    expect(quotas["ollama_cloud"]).toEqual({ daily: 3, weekly: 30, monthly: 300 });
+    expect(quotas["kimi"]).toEqual({ daily: 1, weekly: null, monthly: null });
+    expect(quotas["zhipu"]).toEqual({ daily: null, weekly: 2, monthly: null });
+    expect(quotas["deepseek"]).toEqual({ daily: null, weekly: null, monthly: 4 });
+    expect(quotas["minimax"]).toEqual({ daily: 1, weekly: null, monthly: null });
+    expect(quotas["opencode_go"]).toEqual({ daily: 1, weekly: 6, monthly: 60 });
+    // 已知平台不受影响
+    expect(quotas["anthropic"]).toEqual({ daily: 5, weekly: null, monthly: null });
   });
 
   it("加载后 form.default_platform_quotas 含全 6 平台，从嵌套 JSON 正确读取数值", async () => {

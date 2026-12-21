@@ -2,7 +2,7 @@
   <BaseDialog :show="show" :title="t('admin.users.attributes.title')" width="wide" @close="emit('close')">
     <div class="space-y-4">
       <!-- Header with Add Button -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <p class="text-sm text-gray-500 dark:text-dark-400">
           {{ t('admin.users.attributes.description') }}
         </p>
@@ -22,9 +22,7 @@
 
       <!-- Empty State -->
       <div v-else-if="attributes.length === 0" class="py-12 text-center">
-        <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1">
-          <path fill="none" stroke="currentColor" stroke-width="1.5" d="M2 2H12L23 13L13 23L2 12ZM6 6H9V9H6Z" />
-        </svg>
+        <Icon name="priceTag" size="3xl" class="mx-auto text-gray-400" :stroke-width="1" />
         <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
           {{ t('admin.users.attributes.noAttributes') }}
         </p>
@@ -47,7 +45,7 @@
 
           <!-- Attribute Info -->
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">
               <span class="font-medium text-gray-900 dark:text-white">{{ attr.name }}</span>
               <span class="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs text-gray-500 dark:bg-dark-700 dark:text-dark-400">
                 {{ attr.key }}

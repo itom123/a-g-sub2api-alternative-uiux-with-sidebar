@@ -12,6 +12,17 @@ How to read each entry:
 
 ---
 
+## Self-service invite code refresh
+
+The authenticated `POST /api/v1/user/aff/refresh` rotates the caller's affiliate code
+using the existing transactional repository operation. The old code and links stop
+resolving; existing relationships, quota, ledger and exclusive rebate rate remain.
+The user Affiliate page confirms invalidation before refreshing and updates both
+the displayed code and share link. A lost response triggers a read to reconcile
+the current code. The request accepts no target user ID. No schema change.
+
+---
+
 ## 1. Subscription sharing and subscription-first billing
 
 **What it does.** A subscriber's daily/weekly/monthly allowance is always charged first. Once it is used up, the
@@ -21,7 +32,23 @@ default, and the balance above the auth threshold. Otherwise the usage-limit err
 - `subscription_source_any`: any of the user's active subscriptions, earliest expiry first;
 - `subscription_source_group_ids`: an ordered list of subscription groups.
 
+Plain standard API groups without an explicit source policy also use an active
+same-platform subscription first. Managed Claw Hub groups remain separate, and
+an explicit source list keeps its isolation policy. Admission and settlement
+share `usesImplicitPlatformSubscription` so an admitted subscription cannot be
+silently charged to balance. The incident regression tests are in
+`subscription_implicit_platform_test.go`.
+
 A request admitted while quota remains is charged fully to the subscription, so the quota boundary is not split.
+Selection treats a pool at exactly its daily, weekly or monthly limit as exhausted,
+matching billing preflight. It tries the next shared pool before considering an
+explicitly permitted balance fallback; a removed daily limit does not trigger fallback.
+
+Composite pool per-attempt platform checks retain the same billing mode as
+admission: `SubscriptionBillingGroup` exempts an eligible direct or shared
+subscription from wallet-only user/platform limits. Balance billing, authorized
+wallet overflow and unrelated subscriptions retain those limits. Regression:
+`billing_cache_subscription_platform_quota_test.go`.
 
 **Data (migrations):**
 - `262_group_subscription_sharing.sql`: `groups.subscription_source_group_ids` (jsonb, default `[]`) and
@@ -37,7 +64,7 @@ Both migrations are applied in production. Never edit them: the runner verifies 
 - `backend/internal/service/subscription_billing.go`: `SubscriptionBillingGroup`, `ResolveBillingSubscription`, the
   per-user subscription list cache.
 - `frontend/src/components/user/SubscriptionBalanceOverflowCard.vue`: the user switch on 我的订阅.
-- Tests: `backend/internal/service/{balance_overflow_test,balance_overflow_plumbing_test,subscription_sharing_test,admin_group_sharing_test,billing_cache_service_sharing_test,gateway_usage_billing_sharing_test}.go`,
+- Tests: `backend/internal/service/{balance_overflow_test,balance_overflow_plumbing_test,subscription_sharing_test,subscription_billing_boundary_test,admin_group_sharing_test,billing_cache_service_sharing_test,gateway_usage_billing_sharing_test}.go`,
   `backend/internal/server/middleware/api_key_auth_sharing_test.go`,
   `frontend/src/components/user/__tests__/SubscriptionBalanceOverflowCard.spec.ts`,
   `frontend/src/views/admin/__tests__/GroupsView.subscriptionSharing.spec.ts`.
@@ -50,7 +77,7 @@ Both migrations are applied in production. Never edit them: the runner verifies 
 | `backend/internal/service/billing_cache_service.go`, `billing_inflight_reservation.go`, `gateway_usage_billing.go`, `openai_gateway_usage.go`, `backend/internal/handler/gateway_inflight_reservation.go` | The billing mode is `SubscriptionBillingGroup(keyGroup, sub) != nil`, never `group.IsSubscriptionType() && sub != nil`. Limits and the usage cache key come from the subscription's group (`p.Subscription.GroupID`), not the API key's group. |
 | `backend/internal/service/subscription_service.go` | `InvalidateSubCache*` also drops the per-user list key `subs:<user>`. |
 | `backend/internal/repository/api_key_repo.go` (`GetByKeyForAuth`) | The user `Select` includes both balance-overflow columns; the group `Select` includes the three subscription-source columns. **A missing column here silently disables the feature in production.** |
-| `backend/internal/service/api_key_auth_cache*.go` | The snapshot carries all fields in both directions; the snapshot version was bumped (v27). |
+| `backend/internal/service/api_key_auth_cache*.go` | The snapshot carries all fields in both directions; the snapshot version was bumped (v28 after the v0.2.21 sync). |
 | `backend/internal/repository/user_repo.go` | User creation always writes both switches as true; admin create applies an explicit "off" afterwards. |
 | `backend/internal/service/admin_group.go`, `admin_group_duplicate.go`, `admin_user.go`, `user_service.go`, handler DTOs | Validation and normalisation of the group fields; admin and user update paths; DTO exposure. The group fields are admin-only. |
 | `backend/ent/schema/{group,user}.go` + generated `backend/ent/**` | Schema fields. After a merge, regenerate ent instead of hand-merging generated code. |
@@ -62,9 +89,1120 @@ frontend wiring is present. The behaviour itself is proven by the guard tests li
 
 ---
 
+## 2–6. Features restored on 2026-11-04
+
+These had been in production since 2026-11-01 to 2026-11-03, but were built from local trees and never committed
+here. A deploy from `main` on 2026-11-04 removed them; they were restored by merging the recorded production tree.
+None of them adds a migration. Guard: the files named below must exist, and every test in each guard test file must
+pass (`GO_GUARD_FILES` and the frontend spec list in `tools/fork-guard.sh`).
+
+| # | Feature | Fork-owned files (examples) | Main hook points in upstream files |
+| --- | --- | --- | --- |
+| 2 | Payments: cancel/exit an open checkout, one-time and subscription purchase policy | `payment_session_cancel.go`, `payment_subscription_policy.go`, `frontend/src/views/user/subscriptionCheckout.ts` | `payment_handler.go`, `routes/payment.go`, `payment_order*.go`, `PaymentView.vue`, `PaymentStatusPanel.vue`, Stripe/Airwallex views |
+| 3 | Ops monitor: per-job health, TTFT/SLA scoring, exact window percentiles, gateway overhead with upload/processing split, context-window errors attributed to the client | `ops_job_health.go`, `ops_gateway_overhead.go`, `ops_request_timing.go`, `ops_context_limit_error.go` | `ops_health_score.go`, `ops_dashboard*.go`, `ops_service.go`, `ops_repo_dashboard.go`, `ops_error_logger.go`, `gateway_handler.go`, ops admin views |
+| 4 | Claude bridge failover: hold `message_start`, 400 for context window, `overloaded_error` | (tests) `openai_gateway_messages_failover_test.go` | `openai_gateway_messages.go`, `openai_gateway_handler.go` |
+| 5 | Customer dashboard (full): insights, exact aggregates, comparison trends, subscription widgets, admin subscription usage columns | `usagestats/user_insights.go`, `usage_log_repo_user_insights.go`, `frontend/src/components/user/dashboard/insights/*`, `trendComparison.ts`, `usageDisplay.ts`, `SubscriptionUsageCell.vue` | `usage_handler.go`, `usage_service.go`, `DashboardView.vue`, `AppHeader.vue`, `stores/subscriptions.ts` |
+| 6 | OpenClaw pricing and billing lock; official pricing | (tests) `openclaw_billing_lock_test.go` | `openclaw.go`, `api_key_service.go`, `pricing_official.go`, `OpenClawFleetView.vue` |
+
+---
+
+## 7. No onboarding tutorial and no upstream branding
+
+New visitors default to Chinese; an explicitly saved language choice still wins.
+Model Plaza shows paid prices first, with official reference columns available on
+demand. Group headers keep configured limits and special billing notices while
+omitting duplicate names and unconfigured-limit boilerplate. This presentation
+does not change price calculations, quotas or access policies. Guard specs:
+`i18n/__tests__/defaultLocale.spec.ts` and
+`components/modelPlaza/__tests__/{PlazaGroupSection,PlazaModelPricingTable}.spec.ts`.
+
+**What it does.** The upstream first-use tutorial (driver.js tour) is removed, and everything a user or admin sees
+says `AG_>` where upstream said "Sub2API": UI text, site-name fallbacks, emails, TOTP issuer (follows the site name),
+passkey display name, Codex model descriptions, copied client configs (`AG_API_KEY`, provider `ag`), admin and API
+error messages, and the admin compliance commitment (served in-app at `/legal/admin-compliance`). Default payment
+subjects use `AG` without the `_>` symbols, which some payment providers reject or re-escape. Upstream GitHub links
+and the upstream proxy advert are gone.
+
+**Deliberately unchanged** (machine identifiers; renaming them breaks deployments, stored data or interop): the Go
+module path, database and table names, Redis keys, browser storage keys, the `/v1/sub2api/billing` relay protocol,
+the plugin package format, the `sub2api-admin` WebSocket subprotocol, import/export format names, env var names,
+the Docker image and binary names, the `--version` output (`Sub2API <version> (commit: <sha>, …)`, parsed by
+`deploy/production`), and the OpenClaw provider ID `sub2api` (a config key inside live tenant
+workspaces; renaming it needs a migration of those workspaces).
+
+**When merging upstream:** drop any re-added tour files, `driver.js`, `data-tour` attributes and `ProxyAdBanner`;
+reword new "Sub2API" strings in the zh/en locales and `docs/legal`. `fork-guard` checks the files stay deleted and
+that the locales and legal docs contain no "Sub2API".
+
+---
+
+## 8. Referral codes admit new users in invitation-only mode
+
+**What it does.** Users see their affiliate code as "my invitation code" (我的邀请码) and share it as
+`/register?aff=CODE`. Upstream only accepts admin-issued invitation codes when invitation-only registration is on, so
+a new user holding a friend's code could not sign up. Here, while the affiliate program is on, an active user's
+affiliate code also satisfies the invitation requirement, whether it is typed into the invitation field or carried
+by the invite link. That code is bound as the new user's inviter. Admin invitation codes still work and are still
+single-use; a referral code is reusable and never consumes one. Codes of disabled users are rejected.
+
+The register page and the OAuth invitation prompts prefill the invitation field with the referral code the visitor
+arrived with, and the invitation check endpoint reports a referral code as valid.
+
+The register page never ignores a click. Upstream gave up silently when the invitation or promo code check was still
+running or had failed, and treated a check that could not run (the check endpoint's per-IP limit of 10/min, which
+visitors behind one shared address exhaust together, or a network error) as "invalid". Here a submit waits for a
+check still in flight, re-checks a code that has no definite answer, and stops only on a definite "invalid" answer,
+showing the reason inline and as a toast. When the check cannot run, the submit goes ahead and the server, which
+enforces the code at registration anyway, decides. A slower answer for an older value never overwrites the current
+one. The admin settings show, under the invitation switch, which codes admit new users right now (none while
+registration is off; admin codes only while the affiliate program is off; both otherwise).
+
+**Hook points in upstream-owned files:**
+
+| File | Hook |
+| --- | --- |
+| `backend/internal/service/auth_service.go` | `resolveSignupInvitation` / `affiliateInvitationCode` / `IsAffiliateInvitationCode`; `RegisterWithVerification` and `loginOrRegisterOAuthWithTokenPair` call `resolveSignupInvitation` instead of checking the redeem code inline. |
+| `backend/internal/service/auth_oauth_email_flow.go`, `auth_email_oauth_auto.go` | `validateOAuthRegistrationInvitation` takes the affiliate code, delegates to `resolveSignupInvitation` and returns the code to bind; `FinalizeOAuthEmailAccount` and `createEmailOAuthUser` bind that code. |
+| `backend/internal/service/affiliate_service.go` | `LookupInviterByCode`. |
+| `backend/internal/handler/auth_handler.go` (`ValidateInvitationCode`) | Falls back to `IsAffiliateInvitationCode`. |
+| `frontend/src/views/auth/RegisterView.vue`, `PendingOAuthCreateAccountForm.vue`, the OAuth callback views, `frontend/src/utils/oauthAffiliate.ts`, zh/en i18n | Prefill via `loadReferralInvitationCode`; the `auth.invitationCodeReferralHint` hint. |
+| `frontend/src/views/auth/RegisterView.vue` | `handleRegister` → `codesAllowSubmit` (`settlePromoCheck` / `settleInvitationCheck`) → `submitRegistration`; `stopSubmit` and the `register-error` banner; the `unavailable` validation state; `createLatestCheck`. Keep these over upstream's early returns. |
+| `frontend/src/views/auth/EmailVerifyView.vue` | The `email-verify-error` banner; localized `INVITATION_CODE_*` errors. |
+| `frontend/src/views/admin/SettingsView.vue`, zh/en `admin/settings.ts` | `invitationCodeStatus` and the `invitation-code-status` line under the invitation switch. |
+
+**Invariants checked by `fork-guard`:** the hooks above are present, and the tests in
+`backend/internal/service/auth_service_referral_invitation_test.go` and
+`frontend/src/views/auth/__tests__/RegisterView.spec.ts` pass.
+
+---
+
+## 9. OpenClaw worker cell status and WeChat login
+
+**What it does.** The OpenClaw worker (`backend/cmd/openclaw-worker`) answers a `status` action for a tenant's cell:
+container state, identity, loopback gateway mapping and gateway health latency, from one `podman inspect`. The gateway
+proxy uses the same inspection, so what the status reports is what the proxy would dial. This has run on the uk-02
+worker since 2026-11-01. The worker's WeChat login (`finishWeChatWait`, `startWeChatChannelIfStopped`) restarts a
+stopped channel without reloading the gateway.
+
+**Fork-owned files:** `backend/internal/openclawworker/cell_status.go` and `worker_status_test.go`.
+
+**Hook points in shared files:**
+
+| File | Hook |
+| --- | --- |
+| `backend/internal/openclawworker/worker.go` | The `status` action calls `cellStatus`; WeChat login goes through `finishWeChatWait` and `startWeChatChannelIfStopped`. |
+| `backend/internal/openclawworker/gateway_proxy.go` | `gatewayCell` and `parseGatewayCell` delegate to `inspectCell` and `parseCellObservation`. |
+
+**Invariants checked by `fork-guard`:** `cell_status.go` and the functions above are present, and the tests in
+`worker_status_test.go`, `gateway_proxy_test.go` and `worker_test.go` pass.
+
+---
+
+## 10. OpenClaw models follow the billing group; truthful service counts
+
+**What it does.** The models a workspace offers come from its billing group's model allowlist, which the administrator
+edits in Group Management (`openClawSupportedModels`). Exact entries keep the administrator's order; `*` entries expand
+against the built-in list; a group whose allowlist is off offers the built-in list, and so does an allowlist naming no
+model a cell can offer (reported as `fallback`, so a workspace is never blocked over it). The default is the group's
+`default_mapped_model` when allowed, else `gpt-5.6-sol`, else the first model. `OPENCLAW_MODEL_MAPPING_JSON` may only
+rename models the group allows. Cells get the mapping on create, provision and Repair.
+
+The background pass (`SyncModelMappings`, every two minutes) is opt-in (`OPENCLAW_MODEL_SYNC_ENABLED=1`) because the
+fleet worker's configure patch replaces the cell's default model, fallbacks and per-model settings and re-sends the
+gateway section. When enabled, it writes a live cell only when what it should hold changed since it was last written:
+a group model or default edit, or a replaced billing key. What each cell was given is kept in the `settings` row
+`openclaw_cell_model_sync`, so a restart or deploy writes no cell. The first pass ever (row not yet seeded) records the
+current mapping for every cell without writing any. The pass reads the group and never creates or repairs it.
+
+The tenant fleet shows those models, whether each cell holds them (with the pass off, a cell not written since the
+group changed is shown as needing Repair), every service per workspace, and counts only finished set-ups in workspaces
+not queued for deletion. The customer Connections page counts connected services out of the services it offers,
+matching its service cards, and names unfinished set-ups. No migration.
+
+**Per-workspace models and true connection records (6 December 2026).** The fleet page is one card per workspace. Its
+Models panel has a switch per model the group offers and a default choice; Apply saves the choice and runs Repair, and
+"Use the group's models" clears it. A choice can only narrow the group's list (the gateway admits exactly the group's
+models for the key) and is kept in the `settings` row `openclaw_workspace_models`, keyed by tenant; a choice equal to
+the group's list is cleared. Provision, Repair and the background pass use `workspaceMapping` (group mapping narrowed by
+the choice). Applying replaces the cell's model list and default and may restart its gateway. The sync state is shown
+in plain words (applied, not applied by AG yet, last apply failed, waiting for the background sync, unsaved changes).
+
+The worker has a read-only `channels` action (`openclaw gateway call channels.status` inside the cell, summarised as
+WeChat/Telegram configured and running). `StartConnectionReconciler` (45 s after start, then every 5 minutes) makes the
+`openclaw_connections` rows follow it: a channel the cell runs without a record gets a connected record, a pending
+record the cell now runs becomes connected, a connected record whose channel is gone becomes disconnected, and a
+pending set-up older than 24 hours that the cell does not run is deleted. Without a channel report (an older worker or a
+stopped cell) only set-ups pending longer than 7 days are deleted (Google Workspace: 24 hours, as cells do not report
+it). Repair reconciles its workspace at once. The customer Connections page shows `disconnected` as "connect again".
+
+**Fork-owned files:** `backend/internal/service/openclaw_models.go`, `openclaw_models_test.go`,
+`openclaw_workspace_models.go`, `openclaw_reconcile.go`, `openclaw_reconcile_test.go`,
+`backend/internal/openclawworker/cell_channels.go`, `cell_channels_test.go`.
+
+**Hook points in shared files:**
+
+| File | Hook |
+| --- | --- |
+| `backend/internal/service/openclaw.go` | Create, provision and Repair build the mapping with `s.workspaceModelMapping` and record it; `ListAdminInstances` reads the key's group and the connection rows. |
+| `backend/internal/service/wire.go` | `ProvideOpenClawService` calls `StartModelSyncWorker` and `StartConnectionReconciler`. |
+| `backend/internal/openclawworker/worker.go` | `channels` action (read-only, no lock) and `Result.Channels`. |
+| `backend/internal/handler/openclaw_handler.go`, `backend/internal/server/routes/admin.go` | `PUT`/`DELETE /admin/openclaw/instances/:id/models`. |
+| `frontend/src/views/admin/OpenClawFleetView.vue`, `frontend/src/api/openclaw.ts` | Services column, finished-set-up count, model source and sync state. |
+| `frontend/src/views/user/ConnectionsView.vue`, zh/en `connections.ts` | `serviceSummary` drives the Connected services card. |
+
+**Invariants checked by `fork-guard`:** the mapping is built from the group, the sync worker is started, sync state is
+persisted, both pages carry their counts, and the tests in `openclaw_models_test.go`,
+`OpenClawFleetView.usage.spec.ts` and `ConnectionsView.status.spec.ts` pass.
+
+---
+
+## 11. Existing subscriptions without daily spending caps
+
+**What it does.** Migration `900_fork_remove_subscription_daily_limits.sql`
+clears daily pool limits on existing nondeleted subscription groups and daily
+spending limits on their nondeleted member keys. Weekly/monthly pools, key
+weekly/lifetime quotas, prices, usage, RPM and concurrency remain configured.
+Existing quota phrases in group/plan copy and localized descriptions are updated.
+This is a one-time data policy, not a change to defaults or future admin controls.
+
+**Fork-owned files:** the migration, the PostgreSQL regression test
+`backend/internal/repository/subscription_daily_limits_migration_integration_test.go`,
+and [deployment/recovery guidance](SUBSCRIPTION_DAILY_LIMITS.md).
+
+**Invariants checked by `fork-guard`:** the migration and its PostgreSQL regression
+test remain present, both daily-limit layers are cleared, and hashed cache
+invalidation remains wired in. The repository integration job executes the
+regression test, including retained-field, scope and replay assertions.
+
+Customer subscription surfaces show only the weekly allowance: header/popover,
+dashboard, subscription details, plan cards and checkout. Daily/monthly rows and
+their unlimited placeholders are omitted; backend monthly enforcement and the
+complete API/store snapshot remain intact. `frontend/src/utils/subscriptionDisplay.ts`
+provides the presentation projection and removes legacy daily/monthly quota
+phrases without changing stored limits or purchase prices.
+
+Subscription management, group forms/summaries, plan previews and public key
+usage also expose only the weekly quota. Single and bulk Reset Weekly Quota
+actions share `weeklySubscriptionQuotaReset()` and explicitly send
+`daily: false, weekly: true, monthly: false`. Bulk retries retain their frozen
+payload and idempotency key. Saved column preferences migrate to weekly-only
+columns. Backend limits, daily/monthly counters and wallet-overflow billing
+remain enforced; the frontend reset only restarts the weekly window.
+
+`SubscriptionQuotaProgress.vue` renders the individual weekly window in admin
+usage cells, user subscription cards and the dashboard panel. It follows the
+A.G. outlined ink/paper meter and inherits its font and dark-mode tokens. The
+admin weekly column uses the reclaimed period-column space. Zero remains zero;
+over-limit percentages stay truthful while the drawing and accessible range
+stop at 100%. Unknown/uncapped windows do not get a determinate meter. Mocked
+phone/desktop acceptance covers both themes and weekly reset refreshes.
+
+---
+
+## 12. Finite affiliate rebate allowance
+
+Each invited user can generate rebates on their first **3 eligible balance
+top-ups or subscription purchases**, configurable to **5** with `affiliate_rebate_recharge_limit` in
+admin settings. Missing, invalid or zero stored values use 3; the admin API
+accepts only 3 or 5. The default rate remains 20%, and custom inviter rates
+remain subject to the same count limit.
+
+The existing `action = 'accrue'` ledger is the authoritative count. Historical
+rebates, including frozen rebates, redeem-code credits and enabled admin
+deposits share the allowance with online balance top-ups and subscription purchases. Unsuccessful and
+non-rebating credits do not consume it. Previously earned quota is retained;
+transferring or thawing quota does not reset the count. No migration rewrites
+financial history. Lowering the limit stops further rebates when existing
+history already meets or exceeds it; raising it permits the remaining slots.
+
+`AccrueQuota` locks the inviter profile before reading the invitee's count and
+writing quota/ledger in the same transaction. A source order already present
+in that ledger cannot consume another slot. Existing payment audit claims
+and outer-transaction rollback behavior remain in place. The user detail API
+provides the limit, per-friend usage and applicable freeze/time/amount rules;
+the Chinese and English UI explains these rules and shows exhausted allowances.
+
+Guard coverage lives in `affiliate_recharge_limit_test.go` in service and
+repository, `setting_handler_affiliate_limit_test.go`, and the user affiliate
+and admin settings frontend specs. Repository integration tests also exercise
+10 simultaneous accruals against each limit, lowered limits and separate
+invitees; those require the normal Docker/PostgreSQL integration harness.
+
+## 13. Verified CC Switch import and personalized service notices
+
+`CcSwitchImportModal.vue` replaces one-click exports with explicit application, configured HTTPS route and
+key-scoped model choices. The gateway's authenticated `/v1/models` (Antigravity: `/antigravity/v1/models`)
+is the source; discovery failure/unknown protocols disable import. Keys, models and routes are checked again
+before handoff. The exported endpoint never falls back to the browser origin. Primary and optional Claude
+role models must remain in the key's catalog; dedicated media models are excluded from chat/code defaults.
+Codex retains its provider authentication/header configuration without overriding global features.
+
+Composite groups additionally offer Claude Code and Gemini CLI using authenticated
+client-specific model discovery and the same route/key revalidation. Composite
+Codex imports use HTTP only; ordinary OpenAI keys retain their transport choice.
+No hard-coded model or browser-origin route replaces a failed discovery.
+
+The exact GET catalog routes `/v1/models` and `/antigravity/v1/models` allow non-credentialed browser
+CORS with an explicit bearer key, so a regional route can be checked from either portal. This does not
+exempt gateway authentication, IP restrictions or billing admission, or grant CORS to account/admin or
+generation APIs. Catalog errors distinguish account-key lookup, HTTP rejection, browser connectivity,
+timeout and invalid response shape without exposing response bodies or credentials.
+
+Claude Desktop is a separate `app=claude-desktop` target (CC Switch 4.0.26+), restricted to native Anthropic
+routes with IDs accepted by CC Switch's direct card validator, including Fable, excluding `[1m]` and fake
+Claude IDs. Claude-Code-only groups cannot export Desktop. Import does not default to activating the provider.
+The UI explains the separate third-party profile, local history and restart. Sources and runtime acceptance
+limits are in [SERVICE_DELIVERY.md](SERVICE_DELIVERY.md).
+
+The existing `UserDashboardBalanceWarning.vue`, shared by dashboard and subscriptions, displays independent
+weekly near/exhausted pools (80%), server-confirmed reset dates, the actual user's overflow permission,
+zero/low available wallet funds and recent positive wallet charges. A permission flag is never evidence that
+fallback occurred; the usage ledger does not store a fallback reason. `balance` already excludes frozen holds.
+The existing browser CNY threshold override wins; otherwise the account then site ledger threshold is converted
+using the existing currency rate, with the historical dashboard CNY default as last resort. Reset restores that
+inheritance; email preferences and billing permissions are not changed. Zero available funds cannot be hidden
+by a legacy low-balance dismissal. Stale or failed quota data is not presented as current exhaustion.
+
+Fork-owned logic: `frontend/src/utils/{ccswitchImport,serviceNotices}.ts`, the modal, service notice component,
+their zh/en locale modules and specs. Hooks: `KeysView.vue`, `UserDashboardStats.vue`, `DashboardView.vue`,
+`SubscriptionsView.vue`; `types/index.ts` and `api/subscriptions.ts` match the existing progress API envelope.
+`fork-guard` checks these hooks and runs the import/service notice behavioral specs. No migration or billing
+algorithm changes are needed.
+
+## 14. Engagement and top-up forecasts (积极度与充值预测); the Usage Town retired
+
+The Usage Town (用量小镇) internal beta was closed as failed and taken offline on 10 December 2026 (owner). Its record
+is [USAGE-TOWN-SUNSET.md](USAGE-TOWN-SUNSET.md): what was removed, what was kept, and the tables migrations 903–907 leave
+in the database (the migrations stay byte for byte; fork-guard checks their checksums and that the game stays gone).
+
+Its engagement mathematics (points, the ladder, the momentum law, continuity) and its permanent daily ledger
+(`town_usage_daily`) live on in `backend/internal/engagement`, checked against the engine's frozen answers
+(`testdata/kept_math_golden.json`). They feed a statistical model, recomputed every minute and refitted every 15
+minutes: BG/BB activity and lapsing, gamma-gamma spend, a ridge-penalised discrete-time top-up hazard (runway, the
+customer's own top-up rhythm, frequency, idleness, vitality) and a 30-day Monte Carlo per customer, backtested at every
+refit. Specification: [ENGAGEMENT-PROPENSITY.md](ENGAGEMENT-PROPENSITY.md).
+
+- Backend: `backend/internal/engagement` (service, ledger, model, handler), `internal/handler/engagement.go`, the
+  `/admin/engagement` group in `routes/admin.go`, wire providers. `ENGAGEMENT_DISABLED=true` stops it. CI runs its ledger
+  tests on PostgreSQL (`ENGAGEMENT_TEST_DATABASE_URL`).
+- Page: `frontend/src/views/admin/EngagementView.vue`, `components/admin/engagement/*`, `api/admin/engagement.ts`, the
+  `engagement` zh/en locale modules, `ag-system.css` §28; the 客户 sidebar entry (trending-up glyph). `/town` redirects
+  to the account page and `/admin/town` to the forecasts. Tests: `views/admin/__tests__/EngagementView.spec.ts`,
+  `e2e/engagement-forecasts.spec.ts`.
+
+## 25. Peer row actions to the Groups standard; Revenue tables; ClawHub tenant layout
+
+**What it does (owner, 7 December 2026: "in my accounts, api keys, the actions (or any other page that has peer view of
+these icons) they should be redesigned to the standard of page in admin, groups; revenue sub page should be redesigned
+too to the same standard … check all! admin or user", and "admin tenant groups of clawhub, page should be redesigned for
+its layout bug").**
+
+- `components/common/RowActions.vue` is the one peer row-action rail. On a table row every action is a 31px square icon
+  (the admin Groups `ag-group-action` rules, now shared as `:is(.ag-group-action, .ag-row-action)` in `ag-system.css`)
+  with no caption: the label is the tooltip and the accessible name; danger and go tones, disabled kept in place, busy
+  shown with a spinning glyph and `aria-busy`. A conditional action is left out rather than leaving a hole; an action
+  that opens a page's own menu (`haspopup`) passes the click through so the menu anchors on the button. On a phone card
+  (DataTable's `mobile` slot prop) the first two actions carry their names beside the icon at touch height, the rest
+  fold into a More menu whose items are named; buttons keep their own width and wrap, never full-width bars.
+- Migrated: API Keys (desktop; WorkBuddy has its own glyph, phone cards keep `KeyCardActions`), Accounts (the old
+  container-dependent captions removed), Users (an administrator's Disable stays in place, unavailable), Subscriptions,
+  admin Orders and `AdminOrderTable`, customer Orders, Plans, Redeem, Promo codes, Proxies, Channels, Channel monitor,
+  Announcements, Audit logs, Ops error log, Batch images, payment provider cards, ClawHub members and workspaces.
+  Not peer icon actions, kept labelled: Glaud approve / reject / revoke, ClawHub access-request Approve / Reject,
+  primary page buttons (Assign Subscription, Create, Apply), the payment provider toggles.
+- Subscriptions: the action column is three icons wide (132px); the expiry has its own 190px column so the date and time
+  stay on one line beside it; the weekly bars share one track width; phone cards use roles (user title, status corner,
+  group lead, expiry pair, weekly block).
+- `OpenClawFleetView.vue`: each workspace reads as identity with its two peer actions, a summary of equal cells (state,
+  billing, services, usage) and one models line (how many are on, the default, custom or inherited, and the sync state).
+  The model editor opens on request (and by itself for an unsaved draft or a failed apply): one default-model selector
+  limited to the switched-on models replaces a Default radio beside every switch; switches start at their cell's edge
+  and long names wrap; Apply / Discard / Use the group's models and the restart notice are kept; a workspace queued for
+  deletion says so and is read-only.
+- Tests: `components/common/__tests__/RowActions.spec.ts`, `views/admin/__tests__/OpenClawFleetView.usage.spec.ts`,
+  `e2e/row-actions-standard.spec.ts` (synthetic rows; every workspace write is refused).
+
+## 24. Admin Usage: models, users and speed
+
+**What it does (owner, 7 December 2026: "plan a redesign regarding usage section for admin to clearly visually seeing
+which model and by whom is being used and at what speed. Diagrams preferred. Design logic shall be retained").**
+
+- `GET /api/v1/admin/usage/performance` (permission `usage.read`; same filters and range as `/admin/usage/stats`,
+  shared parsing `parseUsageStatsFilters`; `model_source` requested/upstream/mapping; `granularity` hour/day) returns
+  every model, the 50 busiest users and 400 busiest model × user pairs, each with requests, tokens, output tokens,
+  actual cost, p10/p50 output rate with the number of rated requests, and median first-token time with its own count;
+  plus requests per bucket for the six busiest models and the rest as one line (`usagestats.UsagePerformance`).
+- Output rate keeps the Ops definition (`ops_repo_dashboard.go` queryOutputTPS): output tokens × 1000 / full duration,
+  token request types only, no image output; percentiles over individual eligible requests; a group with none reads
+  null (missing), never zero. Test: `usage_log_repo_performance_integration_test.go` (known fixture).
+- `UsageStudy.vue` on admin Usage: activity lines, Models / Users with one measure and thin share tracks, request speed
+  on one shared axis (p10 → median, rated count, first token apart); a model lists its users, a user their models;
+  "Show these requests" scopes the records to the same model (requested basis) and user. Reloads with apply/refresh.
+
+## 23. No stacked view bars; phone filters, key menus, group sheet, in-place usage details
+
+**What it does (owner, 7 December 2026: "these huge horizontal bars … too big, but does little; repetitive title; uneven
+sizing. Check across build especially for phone views", and the outstanding phone items of section 22).**
+
+- `segmentedFit.ts` never lays a control out one segment per row: caption-size labels (`data-ag-seg-dense`), then one
+  scrollable row of equal segments (`data-ag-seg-scroll`). On phones a control is never squeezed below its labels
+  beside another. The dashboard breakdown has one heading ("Usage breakdown") and short Models / Users tabs; metric
+  labels read Tokens / Actual cost. Distribution and ranking rows on phones are one line plus a thin meter plus inline
+  figures. `docs-local/redesign-review/segment-probe.mjs`: 13 stacked controls before, 0 after (16 pages, zh/en,
+  320–1024px).
+- `PhoneFilterDisclosure.vue`: below 640px secondary filters (Accounts, customer Usage records and errors, Keys) fold
+  behind a Filters button with the active count; from 640px no wrapper is rendered, so toolbars are unchanged.
+- `KeyCardActions.vue`: on key phone cards Use Key stays direct; CC Switch and WorkBuddy under "Set up", Edit / Disable
+  / Delete under "Manage" (delete keeps its confirmation; focus returns to the menu button).
+- Key group picker: a bottom sheet on phones (dvh, safe area) with title and close; Escape closes; a change in progress
+  blocks a second choice; on failure the key keeps its old group.
+- `AccountUsageDisclosure`: details open in place inside the card below 640px.
+- Error records and batch-image jobs use phone-card roles; affiliate invitees get a phone list.
+- `SetupRouteSelect.vue`: Use Key and WorkBuddy offer the configured routes (Default first, keeping each flow's own
+  fallback), as CC Switch does.
+
+---
+
+## 23. Check marks and chart keys
+
+The county oversight, the county map and the world prototype of the original section retired with the Usage Town
+(10 December 2026, [USAGE-TOWN-SUNSET.md](USAGE-TOWN-SUNSET.md)).
+
+Owner, 7 December 2026 (design-max redesign). Fork-owned files:
+
+- Check marks: `ag-system.css` §25 draws every native checkbox, `.ag-check`, `menuitemcheckbox` and `span.checkbox` as one 15px square; no view edits.
+- Chart keys: `frontend/src/components/charts/ChartKey.vue`, `chartKey.ts`, `utils/chartGutters.ts` (measured axis gutters for time groups and paired charts); every chart's canvas legend is off (`utils/chartTheme.ts`). Keys on the admin and customer token charts, the customer pair, ops throughput and errors, payments revenue, the channel monitor and both account-stats dialogs; account switching carries its figure in its heading. A cell key measures itself and takes fewer cells to a row (in even rows) where a name would be cut; names wrap to two lines, never mid-word. `ag-system.css` §26.
+
+## 22. Phone cards for accounts and keys; usage summary; endpoint list
+
+**What it does (owner, 7 December 2026, from phone screenshots: the account card needed "complete redesign" — OAuth in
+an extra rectangle, groups "taking too many rows", the email "sitting awkwardly", usage windows laid out without care;
+usage records had a "bad layout for key data info"; on API keys "the displayed group itself should be the group-change
+control" without "Select a group", and the endpoint list needed a rethink).**
+
+- `DataTable` columns can take a phone-card role (`mobileRole` in `components/common/types.ts`: select, title, corner,
+  lead, pair, block). A table whose columns take roles gets a composed card (`.data-card-roles` in `ag-system.css`):
+  selection, title and corner on one line, the lead line, small figures side by side with their labels above, full-width
+  sections, then the remaining label/value rows and the actions. Tables without roles are unchanged.
+- Accounts: name with email, id; platform and sign-in type as one line of text; capacity and scheduling, then status;
+  groups wrap across the card (`AccountGroupsCell` `wrap`); usage windows full width with Details on the label line.
+- API keys: name and status, the masked key, the group as the one control that changes it (no "Select a group" beside
+  an assigned group); concurrency and expiry side by side, usage as its own section; amounts read `¥0`, two places, or
+  four below a fen (exact four-place figure in the title); the six actions as two rows of three; search on its own line
+  with the two filters paired under it.
+- Endpoints (`EndpointPopover.vue`): one heading; Default is a route name like the others; rows of one shape (name, host
+  without the scheme, copy, speed test); Copy copies the full address; phones show the default and fold the rest.
+- Usage (admin and customer): the period comes first with labels above the controls; the summary is one panel with four
+  top-aligned headline figures (cost short), then the token split and the cost bases (exact) as two aligned lists.
+
+---
+
+## 21. Phone charts, presence markers and quick actions
+
+**What it does (owner, 7 December 2026, from phone screenshots of the admin dashboard: the charts "should be checked to
+be more visible", "the data display for x and y for phone view shall be way more succinct, same applies to small
+resolution views", the quick actions' extra lines "should be redesigned to fit better", and the live usage chart had "a
+blinking indicator but no user was linked").**
+
+- Compact axes (`frontend/src/utils/chartCompactAxes.ts`, applied by the chart theme to every cartesian chart): below
+  640px of chart width an axis draws at most 4 (x) or 5 (y) ticks, numbers keep three figures without trailing zeros
+  (200.00M → 200M, ¥12.50 → ¥12.5), times show the hour with the day as a second line under the first tick and where the
+  day turns, and long names end in "…". Wider charts keep exactly what their page draws.
+- Chart.js keeps each label's measured width per font; widths taken before the self-hosted face loaded made the linked
+  charts' 56px gutter clip "200.00M" and the hour labels overlap. When fonts finish loading every chart drops those
+  widths and lays out again (`remeasureCharts`).
+- `chartSizeRecovery.ts` recovers a stale zero-size observer delivery when the current container is
+  already visible and sized. It schedules one current-size read, skips removed charts and leaves
+  genuinely hidden containers alone. This narrowly fixes the repeatable CI refresh collapse; it does
+  not change tick formatting or gutters. Unit guards cover lifecycle/hidden/deduplication, and the
+  paired-chart browser test injects the stale size before checking aligned native geometry.
+- The live marker on the users chart follows the presence poll at once (line ends are read from the chart, who is active
+  is applied reactively) and carries the user's rank from the list beside it, so it names its user when that row is out
+  of view.
+- Quick actions below 480px are one column of one-line rows (icon, name, arrow); names never break inside a word.
+
+---
+
+## 20. One monospace face everywhere
+
+**What it does (owner, 6 December 2026: "universally throughout the whole website from now on we should use hacker vibe
+chinese or english fonts … make it hacker industry standard font whilst check again for every layout and design if this
+change will influence").**
+
+- `--ag-font` and `--ag-font-mono` are JetBrains Mono (self-hosted in `public/fonts`, SIL OFL 1.1, variable 100–800,
+  Latin and Latin Extended subsets on the font's own unicode ranges), then Noto Sans SC (self-hosted, `@fontsource`)
+  and the system CJK fonts for Chinese, whose full-width characters sit on the mono grid, then the system monospace.
+  `tailwind.config.js` maps `font-sans` and `font-mono` to the same stack; charts read `--ag-font` (`chartTheme.ts`,
+  `MonitorTrendChart.vue`). Jost and its licence are removed, with the dead arcade module (`features/arcade`).
+- Tight tracking is reset to 0 (`tracking-tight`, `tracking-tighter` and one scoped style), as all-monospace systems
+  keep it (opencode.ai's guide in awesome-design-md). The sign-in terminal's host is lowercase at 0 tracking and no
+  longer repeats the page name as an all-caps label (the paper side already reads `> login`).
+- Layout check: `docs-local/redesign-review/font-probe.mjs` loads every review page in the old and the new build, both
+  themes, at 1440, 1024, 768 and 390px, and reports page overflow, text spilling out of its box, clipped labels and
+  wrapped button labels that the new face introduced: none. The one effect is English at 1280px and up, where the seven
+  date ranges take two rows (`segmentedFit`); the refresh card beside them then keeps its caption on the card's foot,
+  level with the date card's.
+- The public home's check sits on the golden section of the free height (38.2% above, 61.8% below).
+
+---
+
+## 19. The home page IP check and the non-public registration notice
+
+**What it does (owner, 6 December 2026: "首页可以模拟 cleanip.io 的逻辑，不仅有美观性可以保留我们现有的 glitch effect + 黑客
+CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，界面内可以说明）"; "注册页面要改，尤其是声明不对外开放注册，仅供内部调试学习
+使用").**
+
+- **IP check (`backend/internal/ipcheck`, `GET /api/v1/ip-check`).** Reports on the address the request came from and no
+  other (there is no parameter for another IP). Public, no account; the panel's public-IP limit plus 10 checks a minute per
+  IP (fail-closed). Evidence, never guesses: each check is `hit`, `clear`, `unverified` (could not be asked; never counts
+  as clean) or `na` (an IPv4-only list and an IPv6 address). Sources are free and keyless:
+  - Team Cymru's IP-to-ASN DNS (network, prefix, country, AS name);
+  - DNS blocklists DroneBL, SpamCop and s5h, asked the standard way (127.0.0.x = listed; 127.255.255.x or any other answer,
+    such as a fake-IP proxy resolver's 198.18.x.x, = unverified);
+  - the Tor Project exit list and X4BNet's datacenter and VPN range lists, downloaded by the server every 12 hours (15
+    minutes after a failure, keeping the last good copy) and matched locally;
+  - a short list of hosting ASNs and AS-name words for networks off the range list, and the private-relay networks
+    (iCloud Private Relay through Akamai 36183 and Fastly 54113, Cloudflare WARP 13335).
+  Score, on the rules of the owner's earlier IP check (17 November 2026): the strongest network sign counts
+  once, not their sum (Tor 80, VPN 45, server network 45, private relay 25, which replaces the server-network sign),
+  blocklist listings together take at most 25; grades A+ from 95, A from 85, B from 70, C from 55, D from 25, F below;
+  clean from 85, caution from 55, risky below; "unverified" when half or more of the scored checks could not be asked.
+  Nothing is kept (owner, 6 December: "no data is collected … purely for their own knowledge"): no result cache, no
+  database, no account, and `middleware.Logger` leaves `/api/v1/ip-check` out of the access log; the response is
+  `no-store`, `noindex`, `no-referrer`. The 10-a-minute limit counts per IP in Redis for one minute. Private and loopback
+  addresses are not checked at all. (A proxy in front of the application keeps its own access log; leaving this path out of it is an infrastructure change
+  for the owner to approve.)
+- **Page (`components/home/IpCheckTerminal.vue`).** The public home is this check and nothing else (owner, 6 December:
+  "remove the pacman game … home page should no longer show anything else … model plaza, pricing, anything that indicates
+  our business nature"): `GoblinLanding.vue` keeps the mark, language, theme and the sign-in (or dashboard) entry in its
+  header and © in its footer; the game (`ArcadeGame.vue`, its tests), the model plaza, channels, monitor and docs links,
+  the exchange rate and the signed-in live-models list are gone, and `HomeView.vue` shows the same page whatever the
+  compact-home setting says (an administrator's own home content still replaces it). The `/api/v1/arcade` routes remain
+  but nothing links to them. The terminal: a fixed dark surface with the glitching mark and `$ agctl ip-check --self`;
+  under the lead an always-visible promise, "我们不收集你的数据 …", in kind words with nothing about the business. The
+  fetch is a plain `fetch` with `credentials: 'omit'`, no Authorization header, `no-referrer`, `no-store`, so a member's
+  check is never tied to their account. Nothing is asked until the visitor presses run (the blocklist and
+  Cymru lookups send the IP to those operators as DNS names, so the visit alone never does). Then the checks type out one
+  per line with ASCII tags (`[hit]` `[ok]` `[??]` `[--]`), the score on a meter with the signal form, and the facts. The
+  browser's time zone and language are compared with the IP's country on the device only (`ipCheckLocal.ts`). Under the
+  terminal, "关于你的隐私" says that only the visitor's own network is checked, that blocklists are asked the way mail
+  servers ask, that nothing is uploaded from the browser, the one-minute limit, and that the score is only for their own
+  reference. The score carries its grade letter. Inside the terminal the state tokens take their dark-surface values in
+  both themes.
+- **Registration notice (`RegisterView.vue`).** Above the form, whether registration is on or off: "{site} 不对外开放注册，也
+  不是面向公众提供的服务；本站仅供受邀成员内部调试与学习使用" and a request not to register uninvited, as an amber-rail note.
+  In the form, a required confirmation ("我是受邀成员，已知悉 … 不对外开放，仅供内部调试与学习使用"): neither the email
+  sign-up nor any third-party sign-up starts until it is ticked. The wording states only what the owner stated; it makes no
+  claim about payments or commercial terms.
+
+Guard tests: `backend/internal/ipcheck/check_test.go`, `components/home/__tests__/IpCheckTerminal.spec.ts`,
+`views/auth/__tests__/RegisterView.spec.ts`. The review server serves `/__ipcheck/<clean|caution|risky|unverified>`; the
+glyph probe checks the signed-out home, register and login pages and every IP-check outcome.
+
+---
+
+## 18. The glitching AG mark, the terminal sign-in and terminal notifications
+
+**What it does (owner, 6 December 2026: "completely redesign log-in page, including all warning window boxes and
+notifications … an animated icon of AG logo … glitching effect that blinks with ASCII effect that shifts the logo into
+~!@#$%^ signs but shifts back … implemented into the top left bar … throughout").**
+
+- `components/brand/AgGlitchMark.vue` draws the owner's AG STUDIO mark (`agMark.ts`, extracted from the master
+  `AG STUDIO - LOGO / LOGO - 图形 / 黑（图形）.pdf`; `public/logo.svg` is the same paths). Glyphs only, no tile (owner:
+  "图标的背景应该融入背景"): they take the ink of whatever they sit on; the blink frame shows them as outlines. Beside the
+  mark there is no repeated AG_> wordmark (it is the letters AG), except in the expanded sidebar, which shows both as
+  before; elsewhere the name is screen-reader text only. `glitchClock.ts` is one shared clock: every 4–7 s a burst of fixed frames like a GIF — bands of the glyphs
+  slip sideways with Showa coral and teal ghosts, one inverted blink, ASCII frames where A and G become ~!@#$%^ under a
+  teal scanline, a slip back, rest. `GlitchText.vue` scrambles the wordmark on the same frames (its accessible text stays
+  whole). Reduced motion and hidden tabs rest; a remount (page change) keeps the rhythm instead of glitching anew. The
+  mark replaces the logo image in the sidebar, the mobile header, the auth pages, the model plaza bar, home, key usage and
+  legal pages; the configured `site_logo` stays the favicon.
+- **Brand source (owner, 6 December 2026: "我的logo就是我上面说的指定库", "任何repo或者本地记忆都别记错了").** The mark
+  comes only from the owner's `AG STUDIO - LOGO` master, `LOGO - 图形 / AG SRUDIO - LOGO - 黑（图形）.pdf` (sha256
+  `bb2f0fa03b63c82a20d60e94c011c0be7fd18d54c97c220da29e9e40ec34947f`). `frontend/public/logo.svg` and the README's
+  `assets/logo.svg` draw its paths; `public/ag-icon.png` (the favicon) is the same mark in a dark square. The blocky AG
+  in a black square that shipped with the fork is not the mark and must not return; `brandSource.spec.ts` fails if any
+  logo file loses the master's paths.
+- `tools/brand/ag_glitch_gif.py` reads `agMark.ts` and renders the same frames, on a transparent background, as
+  `public/ag-glitch.gif` (dark glyphs, for light backgrounds) and `public/ag-glitch-dark.gif` (light glyphs, for dark ones).
+- `AuthLayout.vue`: a terminal panel (61.8%, one fixed dark surface in both themes) with the large mark, a session log that types itself once and an ASCII field drawn on a canvas (texture, not text); the form on
+  paper (38.2%) under a mono `> path`. Phones stack them. Auth notices (`role="alert"`, the red and amber boxes) get a
+  hairline frame, a signal bar and `[x]` / `[!]` markers; the login agreement and 2FA dialogs get a terminal title strip
+  (`.ag-term-window`, `data-term`).
+- `Toast.vue`: notifications are dark terminal strips in both themes with an ASCII tag in the state's colour (`[ok]`,
+  `[x]`, `[!]`, `[i]`), a close control and a 2px timer line; they glitch in and fold away, inside a region that clips
+  them so an arriving toast never widens the page.
+- **The header (owner, 6 December 2026: the hover frames were cut and spilled past the avatar, "不能喧宾夺主"; panels
+  should "完美契合着拓展到下方" on every screen; one-press language; the rate as a hover panel; Ctrl K "距离太远").**
+  Header controls hover with a halo, never a box (owner, the same evening: the rectangular wash's "crop zone is also
+  off … use halo effect and highlight the icons or fonts alone alongside their edges"): `filter: var(--ag-halo)`, a
+  drop-shadow that follows the painted icon, letters or avatar tile; an open control keeps `--ag-halo-strong`; keyboard
+  focus alone draws a 1px inset outline. The language glyph (中 / EN) is set in the interface face, not the mono one;
+  every tool is a centred 39px square 2px from the next, so the glyphs stand 41px apart (the rate's icon had sat at the
+  left edge of its square, crowding 中). The tools (palette, notices,
+  docs, language, rate) sit 2px apart in `.ag-header-tools`, then the rule, the plan and cash readouts and the account,
+  a square ink tile with the initials. `composables/useHeaderPanel.ts` hangs a panel (`.ag-hang-panel`) from the
+  header's bottom rule, so that rule is its top edge: right-aligned to its control on desktop, full width under the
+  header on phones, unfolding downwards; hover opens it with a grace period to travel into it, a press pins it, an
+  outside press or Escape closes it. The rate (`CurrencyMenu.vue`), the plans, the cash and the account menu all use
+  it. `LocaleSwitcher.vue` is a single-press toggle whose glyph is the language in use (中 / EN). The plan panel leads
+  each plan with its status form (`SignalIcon`: green square, amber diamond, struck red square) and draws every window
+  on the design system's meter (`.ag-meter`: reading purple, orange from 80% used, coral once spent; unlimited a green
+  hatch); the readout carries the limiting window as a 2px line. The sidebar now snaps open and shut (the main column's
+  animated margin re-laid the page every frame) and tears in with the glitch (`.ag-glitch-in`, `glitchNow()`); chart
+  frames clip their canvas for the one frame before Chart.js catches up with the new width.
+
+Design references (awesome-design-md): opencode.ai (the brand as its own ASCII art, bracket markers), x.ai (mono
+eyebrows), Warp (notifications sharing the auth panel's chrome); everything else is AG's ink, paper, square and golden
+section. A mono token `--ag-font-mono` (system stack) carries the terminal voice.
+
+---
+
+## 17. A runway that learns the user's habits
+
+**What it does (owner, 6 December 2026).** 用量与余额 opens the purple 用量 section (`navigation/zones.ts`, the sidebar's
+`buildSelfNavItems`). 余额还能用多久 is measured against each user's own habits instead of a fixed 0–90-day bar that warned
+people who top up for a day all the time (`components/user/dashboard/core/runwayModel.ts`): the usual full wallet is the
+largest of the balance, the largest top-up in 90 days (the user's own `/redeem/history`, where payments land too) and
+the highest balance this browser has seen in 90 days (`localStorage` `ag.wallet.peak:<user>`); the pace is spend per day
+of use spread over the day, or, while calling, the faster of that and today's pace. The bar's full length is how long the
+usual wallet lasts at that pace (24 hours for a daily top-up, weeks for others); the fill is balance ÷ usual wallet, a
+warning under 35% (or 3 hours), an alert under 15% (or 1 hour). Times read in minutes, hours or days. "按习惯" is the
+default basis; 所选范围 / 近30天 / 今日 remain (`account-insights:runway-basis-v2`).
+
+A breathing pulse (`SpendPulse.vue`, `spendPulse()`) beside the runway title and each subscription plan breathes every
+2.4 s at the usual pace, down to 0.6 s when calls in the last hour run far above the usual calls per hour, up to 3.6 s
+when slow, and rests as a still grey dot ten minutes after the last call. Its colour is the runway's state (green, orange,
+red) or, on a plan, the plan's most-used window (orange from 80%, red when spent).
+
+**Phone layout and the golden figures (owner, 6 December 2026, on 用量与余额 at phone width: "THIS MONTH which takes two
+lines, which is a very ugly move"; the balance card "crowded … around OVER 1000 days it is almost un-breathable"; the
+four figures' "empty space to actual content ratio is again not 0.618", as raised before for the wide view):**
+- A segmented label never wraps (`white-space: nowrap`). `utils/segmentedFit.ts`, run by the icon-only observer and a
+  ResizeObserver on each control, lays out any control whose labels do not fit on columns of its widest label: as many
+  as fit, balanced, a shorter last row spanning the width (`data-ag-seg-cols`, `--ag-seg-cols`, `--ag-seg-span`).
+  A control sized by its own labels is left alone. At 360px the seven date ranges are 3 + 3 + 1 and the runway basis
+  2 + 2.
+  Initial and later webfont completion rerun the same fitting pass even when the
+  control's width and DOM stay unchanged. Observer cleanup removes the font listener
+  and cancels pending work. Guards: `iconOnlyButtons.spec.ts` lifecycle cases and
+  `e2e/segmented-fonts.spec.ts` with actual delayed WOFF2 responses.
+- The balance card on phones uses 19px vertical padding and gaps and the phone side padding; the runway head stands
+  15px above the figure and the section 19px under the rule.
+- The four live figures are ruled rows at every width (label and note left, figure right; an empty note takes no
+  line). On phones a row is 12px above and below a 39px line (24 / 39 = 0.615). Beside the balance (from 1024px) each
+  row is a quarter of the card and the figure's line is 61.8% of the row through container query units
+  (`container-type: size`, `clamp(…, 61.8cqh, …)`), so content to row stays golden whatever the card's height. The
+  label and its note meet at the figure's middle.
+
+---
+
+## 16. Switches and setting rows in dialogs
+
+**What it does (owner, 6 December 2026: "toggling system such as 模型白名单 is blocking texts, such ui issues exist
+across 击入画面 here and there").** A switch (`.ag-switch`, the `Toggle` component and its 161 uses) keeps its own width
+(`flex: none; min-width: max-content`): squeezed beside a long hint it used to paint its track and word over the text
+and past the dialog edge. A switch whose label is data (a model id on the fleet page) opts in to wrapping with
+`.ag-switch-fluid`. A setting row (a text block whose first element is the title and the rest paragraphs, beside one
+switch, nothing else) becomes a two-column grid: title and switch on the first line, the hints underneath at full width.
+The endpoint tooltips on /keys are hidden (`invisible`, `role="tooltip"`) until hovered or focused, instead of only
+faded, so they no longer lie over the next endpoint's badge on phones.
+
+**Checks:** `e2e/dialog-switches.spec.ts` (create-group and edit-user dialogs at 1146, 768 and 390px with every switch on:
+no switch drawn outside its box or over text; the 模型白名单 row is a grid with its hint below). The local
+`docs-local/redesign-review/dialog-probe.mjs` sweeps create, edit and row-action dialogs on twelve pages.
+
+---
+
+## 15. Live figures and presence
+
+**What it does (owner, 6 December 2026).** Refreshes never repaint a page as a new snapshot. Figures change in place
+with the AG glitch (`components/common/GlitchValue.vue`, `glitchValue.ts`; the owner replaced the first split-flap the
+same day: "use glitch effect and ASCII view in the stead … the key is smoothness", the flaps having nudged text up and
+down when, for example, the balance runway switched from 近30天 to 所选范围). The new value takes its place at once and
+never moves: it is the first item of an inline grid, so it sets the box and the baseline; a noise layer in the same cell
+adds no width, clips to it and is drawn from data attributes (the element's text is always exactly the value). For about
+a quarter of a second the layer slips the old value right in coral, turns the changed characters (lined up from the
+right) into teal ~!@#$%^ signs, resolves them from the left and slips the new value back; nothing moves vertically. The
+first render, a hidden tab and reduced motion show the value at once. Used by the admin dashboard figures, the customer
+dashboard (balance, figure rows, rolling 30 days, activity now, consistency) and the ops monitor figures.
+
+Charts glide to new data (`composables/useLiveChartMotion.ts`): the first draw is instant, later data changes animate
+for 480 ms, hovers stay instant (`updateMode: 'none'`). Sections show a loading state only before their first data:
+the admin dashboard keeps its charts and ranking on screen while loading, and the customer dashboard sets its section
+loading flags only on the first load or for another account (`firstLoad`), so a refresh no longer swaps sections for
+spinners or dims the charts.
+
+The admin dashboard refreshes itself every 30 s in the background behind a bare clock icon beside 刷新 (on by default;
+off is remembered in `localStorage` `ag.admin.dashboard.autoRefresh`; paused while the tab is hidden, caught up on
+return). Its order is Token trend, recent users, then 模型分布 at the bottom.
+
+Presence: `GET /admin/dashboard/active-users` (dashboard.read) lists users with a usage log in the last five minutes
+(`ListActiveUsersSince` over `idx_usage_logs_created_at`; an optional repository interface, so test doubles need not
+implement it). `composables/useActiveUsers.ts` polls it every 30 s for all pages showing presence. Users calling now
+get a green dot (`--ag-live`) that breathes (an animated glow) beside their name in the dashboard's user list, a
+breathing marker in their line colour at the end of their line, and a dot on their avatar in the users list.
+Every presence and pace mark is a square (owner: "instead of circle, change into square"), and its breath is a square
+ripple drawn with the element's own animated outline (`@keyframes ag-ripple`), so it is concentric by construction: the
+base reset in goblin.css forces `box-shadow: none` and the rule colour on every border with `!important`, which beats an
+animation (an earlier pseudo-element ring was repainted grey and grew off-centre). On the users list the square sits on
+a frameless wrapper of the avatar's size (`.ag-avatar-wrap`), flush on its outer lower right corner at any zoom.
+
+**Fork-owned files:** `frontend/src/components/common/GlitchValue.vue`, `glitchValue.ts`, `composables/useLiveChartMotion.ts`,
+`composables/useActiveUsers.ts`, `backend/internal/service/dashboard_active_users.go`,
+`backend/internal/repository/usage_log_repo_active_users.go`, `backend/internal/handler/admin/dashboard_active_users.go`
+and their tests.
+
+**Hook points:** `views/admin/DashboardView.vue`, `views/user/DashboardView.vue`, `views/admin/UsersView.vue`,
+`components/admin/dashboard/AdminUserTrendPanel.vue`, `components/charts/TokenUsageTrend.vue`,
+`components/user/dashboard/*` figures, `views/admin/ops/components/OpsDashboardHeader.vue`, `server/routes/admin.go`,
+`pkg/adminaccess/catalog.go`, `styles/ag-system.css` (live figures and presence).
+
+---
+
+## Native Glaud transcription workspace
+
+The customer and administration routes are `/glaud` and `/admin/glaud`. The former Career Concierge bookmark redirects to Glaud. Preserve the historical Career migration when syncing upstream.
+
+Glaud hooks into AG's shared login, session checks, audit-body omission, router, sidebar and bilingual UI. Access management reuses the normal administrator browser session without a second password or authenticator prompt. Membership remains separately approved, without a member cap. Any existing AG user may apply again after refusal or revocation; admin lists expose only current members and pending applications. Preserve fork migrations 901 and 902, the private worker adapter and the account deletion hook. Deployment and private transport configuration are documented in [the Glaud runbook](../../deploy/glaud/README.md).
+
+Glaud and ClawHub are internal extensions for signed-in AG accounts, each with
+its own application and owner approval. Preserve the fail-closed ClawHub grant,
+business-route and native-gateway checks, and the removal of Glaud-specific
+public email sign-in. See [extension access](EXTENSION-ACCESS.md).
+
+## AG ink-and-zones interface
+
+The interface keeps the ink-and-paper identity and adds colour under one rule: ink acts, zone inks guide,
+signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
+[AG-IDENTITY-NAVIGATION.md](AG-IDENTITY-NAVIGATION.md).
+
+- **Fork-owned files:** `frontend/src/styles/ag-system.css` (tokens, zones, signals, ink ladder, spacing and
+  interaction states), `frontend/src/navigation/zones.ts` (path → zone/section, tabbed hubs),
+  `frontend/src/navigation/palette.ts`, `frontend/src/components/layout/HubTabs.vue`,
+  `frontend/src/components/layout/CommandPalette.vue`, `frontend/src/composables/useAgChartPalette.ts`,
+  `frontend/src/utils/iconOnlyButtons.ts` (marks `.btn` buttons that show only an icon, so they draw square),
+  `frontend/src/components/admin/dashboard/` (`AdminQuickActions.vue` + `quickActions.ts`: whole rows of the pages the
+  sidebar offers; `AdminUserTrendPanel.vue` + `userTrend.ts`: the multi-user chart beside its ranked list).
+- **Hook points:** `main.ts` (stylesheet import, `observeIconOnlyButtons()`, the self-hosted Chinese font
+  `@fontsource-variable/noto-sans-sc`, whose SIL OFL 1.1 notice ships unmodified as `public/fonts/NotoSansSC-LICENSE.txt`), `styles/goblin.css` and `tailwind.config.js` (one font family, no monospace), `AppLayout.vue` (`data-zone`, hub
+  tabs, palette), `AppSidebar.vue` (zone groups, console switch, brand cursor), `AppHeader.vue` (breadcrumb,
+  palette trigger, `ag-header-control` / `ag-header-menu` classes for the 40px header controls),
+  `DataTable.vue` (`data-card-actions` on phone-card row actions), `Toast.vue` (`ag-toast` + `data-type`),
+  `views/admin/DashboardView.vue` (quick actions, chart toolbar, multi-user panel, the `admin-trends` time group),
+  `views/admin/ops/OpsDashboard.vue` (charts on the golden columns, the `ops-trends` time group),
+  `components/charts/TokenUsageTrend.vue` (`aside`: golden section with the token list), the account page
+  (`views/user/DashboardView.vue` and `components/user/dashboard/*`: control row, golden overview, plan rows,
+  golden chart split), `common/Toggle.vue` (golden switch), the chart and monitor toggle groups (`ag-segmented`),
+  `AppSidebar.vue` (no version badge), `utils/chartTheme.ts` (`agStyled`
+  datasets keep their own strokes; tooltip rows carry a line key; recessive value-axis grid; no axis titles at
+  any width, the unit rides on the ticks, heading or legend; linked time charts through `[data-ag-time-group]`), `styles/goblin.css` (the `badge-`
+  substring rule skips `.ag-badge-label`), `e2e/audit.ts` + `e2e/singleRules.ts` (no doubled borders on any route),
+  `e2e/glyphContrast.ts` + `e2e/highlight-contrast.spec.ts` (no glyph vanishes into its backdrop, at rest, hovered or in an
+  open dropdown), `e2e/fixtures.ts` (14-user dashboard data),
+  `ModelShareMeter.vue` (`data-series`), `utils/chartTheme.ts` and `groupContrastPlugin.ts` (series inks), the
+  nav labels in `i18n/locales/*/common.ts`.
+- **Empty states:** `components/common/EmptyState.vue` (plot or rows shape, message on paper ≤ 61.8% wide; `ag-system.css`
+  §17) replaces the blank no-data boxes in the charts, `DataTable.vue`, the ops cards and the payment dashboard.
+- **Ops readings:** `views/admin/ops/components/OpsMeter.vue` (fork-owned: one horizontal bar with state fill, threshold
+  ticks and scale labels; `ag-system.css` §18). `OpsDashboardHeader.vue` uses it for the 0–100 health bar, the SLA and
+  error gauges, the percentile ladders and the system rows, on the golden columns from 1280px. The old square health
+  frame is gone.
+- **Refresh button:** `components/common/RefreshButton.vue` (fork-owned): the refresh icon alone (owner, 6 December:
+  "all refresh icons should be standalone and text such as 刷新 or refresh should no longer sit aside them,
+  excessive"), a square at its size, named by aria-label, a turning icon while loading, the halo on hover; the seconds
+  to the next automatic refresh are in its tooltip only (`ag-system.css` §19). Upstream refresh buttons follow through
+  `utils/refreshButtons.ts`, run by the icon-only observer: a button whose whole label is a refresh word (刷新, 刷新中,
+  刷新状态, 立即刷新, 更新中…, Refresh …) gets `data-ag-refresh-only`, its word as aria-label and title, and the icon drawn
+  for it when it has none; the word is kept in the DOM but not drawn. Buttons that borrow the icon for another action
+  (重试, 主动查询, 刷新令牌) keep their words. The `refresh` glyph in
+  `components/icons/iconPaths.ts` is one open circle with a square arrowhead, used by every refresh control. Used by
+  `views/user/DashboardView.vue`, `UserDashboardSubscriptions.vue`, `views/admin/DashboardView.vue` (chart toolbar) and
+  `OpsDashboardHeader.vue` (new prop `autoRefreshIntervalSeconds`, passed by `OpsDashboard.vue`).
+- **Polish, 6 December (owner's screenshots):** accounts-table status chips (a model's rate limit, credits, 429, 529)
+  share `.ag-status-chip`: one 24px height, one minimum width, name at the start and countdown at the end
+  (`AccountStatusIndicator.vue`, `ag-system.css`). `HelpTooltip.vue` opens 9px off its trigger and 16px inside the
+  window, with 12/19px padding. In the header, the currency button, the notices bell and the language menu hover with
+  the same inset outline as search and docs, with no grey wash or grow.
+- **Payment overview cards** (`components/admin/payment/OrderStatsCards.vue`, owner 6 December: icons "横向混乱不匹配",
+  layout off the 0.618 rules): the admin dashboard's stat card in `DashboardStatGrid`, with one 15px ink icon leading
+  each label (calendar, chart, document, calculator), the figure and a caption on one start line. A card never goes
+  blank (no income today reads ¥0.00); captions name the 7/30/90-day window and the orders awaiting payment
+  (`pending_orders`, which the API already sent). The page refreshes through `RefreshButton`.
+- **Group distribution** (`components/charts/GroupDistributionChart.vue`, owner 6 December: "大量视觉空间浪费", some
+  groups' colours "混在了背景中" in day and night mode): on the usage pages (admin and customer) it is the model card's
+  layout, each group's share as a `ModelShareMeter` bar in two columns, then every group in a full-width table (it was a
+  192px scroll box beside the donut). `layout="donut"` keeps the donut for the account page's tall side card. Donut
+  slices past the fourth are ink with the bars' patterns (`utils/chartTheme.ts`), never light greys; pattern lines take
+  `--ag-series-N-line`, where orange is #c97704 on white (2.1:1 as a line before, now about 3.4:1).
+- **List toolbars fit one line** (owner 6 December: first boxes "overlapping horizontally", then the two-row fix left
+  "左上角空，右下角空"; "尽可能让所有按钮保留在一行", on every peer page): `TablePageLayout.vue` runs
+  `composables/useToolbarFit.ts` on its filter and action sections. It keeps the toolbar on one line, adding steps only
+  while it wraps (`data-ag-fit`): tight (7px gaps, 12px button sides), compact (secondary icon buttons show only the
+  icon; the label stays the accessible name and tooltip), squeeze (fields shrink, never below 7rem), primary. Only when
+  nothing fits (phones, narrow tablets) does it wrap, as `fill`: each group of controls becomes a balanced grid with one
+  box width (sized from its widest label), the most columns that fit lowered while the row count stays the same, and a
+  shorter last row sharing its width, so every row runs edge to edge with even boxes. `e2e/toolbar-fit.spec.ts` holds seven pages to one line at 1280px.
+- **Groups table** (`views/admin/GroupsView.vue`, owner 6 December: boxes "大小不一致，分布不均匀"; subscription details
+  inline "多余"; composite groups' extra 路由 made the actions "混乱"; no action may be removed): platform, billing and
+  visibility chips are each one size per column. Revised the same day (owner: "平台 … use icons alone, no need even
+  for the boxes"; 路由 "takes way too much space vertically"): platform and billing type are bare icons (`.ag-group-icon`)
+  named by their tooltip and accessible name; a subscription's icon turns warning from 80% of the weekly allowance and
+  alert once spent, and its weekly use and active packs are in its hover. Accounts read `available/total` (`3/3`, `1/3`)
+  in ink, `--ag-warn` when some are limited or down, `--ag-crit` when none is available, with the counts in the hover.
+  Usage is one line in the header's order (today / yesterday / total). The actions are one row of 31px icon buttons
+  (label = tooltip and accessible name): the shared five on every row, composite groups' 路由 last, so no slot is empty.
+  Cells use 12px sides so the ten columns fit a 1440px laptop. Rows are 56px instead of 86px. Then (owner: "类型 专属 or
+  公开 … lock / unlocked lock … the same applies to 状态 … tube-station professional indicator signaling system icons"):
+  visibility is a padlock (`lock` for 专属, the new `lockOpen` with its shackle lifted for 公开) and status one pure form
+  (`components/common/SignalIcon.vue`, replacing a two-lamp signal head the owner found too busy: "simpler pure form
+  logos to use green or red", then "直角∟边缘有溢出，需修复"): drawn on an 18-unit grid at its 18px size so every edge
+  sits on a whole pixel and all forms share one 12px box: running is a solid `--ag-live` square, stopped the same box as a
+  1px `--ag-crit` outline struck corner to corner (the stroke's ends pulled in by its square cap's 0.707 overhang, so the
+  tips end inside the outline instead of poking past the corners), caution an `--ag-warn` diamond (a triangle's sharp
+  apex makes its mitre shoot out); squares use `shape-rendering: crispEdges`; each named by its tooltip and accessible name, with no box or text. Colours sit on the
+  shape's stroke and fill with `!important`, since the base reset forces `color: inherit`. A warn account fraction is text, so it takes
+  `--ag-warn-ink` (4.5:1) while its icon keeps `--ag-warn`.
+- **Subscription quota bar** (`components/common/SubscriptionQuotaProgress.vue`, used by the admin subscriptions table,
+  the account page and the customer subscriptions page; owner 6 December): the design meter, a framed paper track with a
+  fill in the reading colour (`--ag-series-1`), `--ag-warn` from 80% used and `--ag-crit` once the quota is spent; only
+  the fill is coloured. The admin cell (`SubscriptionUsageCell.vue`) is one left-aligned block: used / limit with the
+  share at the line's end (`hide-label` keeps the bar's own label out), the bar across the column, then the reset. The
+  subscriber's initial never shrinks (`shrink-0`, also on the users list and promo-code usage) and a long address ends
+  in an ellipsis with its full text in the title.
+- **用量与余额 layout, 6 December (owner):** the four live figures beside the balance are four ruled rows (label left,
+  31px figure right) from 1024px. Each 按平台拆分 row is the name and spend on the 38.2% side and, on the 61.8% side,
+  the platform's share of spend as a `ModelShareMeter` bar, then today / requests / tokens and any quota windows. The
+  notice card's actions stand right of the notices from 640px. 钱花在哪里 puts its switches in the head and its totals
+  on the foot line. 用量稳定性 has its subtitle under the title and its 7-day bars on the metric strip's four columns.
+- **No flashes between pages (owner, 6 December):** the sidebar's extension state lives in
+  `components/layout/extensionAccess.ts` (a remounted sidebar no longer shows 申请使用 …) and its scroll
+  position is restored before the first paint. `NavigationProgress` is a 2px top line, not a full-screen `PageLoading`
+  sheet; `PageLoading` sits in the content area and appears only after 200 ms. `index.html` applies the saved theme
+  before the first paint and draws the signed-in frame (sidebar edge, header rule) until the app mounts; its script
+  carries the `__CSP_NONCE_VALUE__` placeholder the Go server replaces per request.
+- **Bar colours (owner, 6 December: "很多其他的loading bar都需要重新上色", above all 上游账号):** `.ag-usage-meter` fills
+  are never plain ink. `UsageProgressBar.vue` judges each detailed window by its own thresholds (warn from 75% used or
+  50% left, crit from 90% used or 20% left) and sets `data-tone`: teal healthy, orange warning, coral critical, with the
+  signal icon beside the percentage past healthy; the account row's summary carries the same tone. The customer's
+  platform quotas use the same judgement; plain share bars take the reading colour. Upstream fills marked by Tailwind
+  classes map to the palette in `ag-system.css`: green/emerald to `--ag-good`, blue/sky/indigo/primary to
+  `--ag-series-1`, red/amber as before.
+- **Account analysis:** `components/user/dashboard/core/UserDashboardRunway.vue` (fork-owned: how long the balance lasts
+  at a chosen daily pace, in the balance card) and `components/user/dashboard/insights/UserDashboardSpendExplorer.vue`
+  (fork-owned: where the money goes, by key, model or group and by spend, calls or tokens; a key opens its details),
+  wired in `UserDashboardStats.vue` and `views/user/DashboardView.vue`; styles in `ag-system.css` §16. Both use data the
+  page already loads. Nothing on the account page is removed in a redesign.
+- **Health band:** `OpsMeter.vue` colours only the reading. The fill takes the state colour; thresholds are ticks with
+  numbers under the track; there are no coloured ranges in or under it. `OpsDashboardHeader.vue` names the health ranges in
+  an ink caption under the scale (`ops-health-legend`, the current range bold) and breaks the score down under the bar
+  with the backend formula (`ops_health_score.go`). It shows up to four findings and, with few, the readings nearest their
+  limits. Scores and ladder values stay ink. Styles: `ag-system.css` §18.
+- **CC Switch import and account notices in this design (section 13's surfaces):** `CcSwitchImportModal.vue` and
+  `UserDashboardBalanceWarning.vue` keep section 13's scripts and rules; only their templates follow the design
+  (`ag-system.css` §20): the import as four numbered steps with a ruled preview (roles included) and its failure in the
+  footer, above the button it disables; one titled row per notice. `KeysView.vue`'s import entry names its key. New
+  wording: `ccSwitchImport.previewPending|previewProtocol|previewEndpoint|previewRole`, `serviceNotices.policyTitle`.
+  Layout specs: `CcSwitchImportModal.layout.spec.ts`, `UserDashboardBalanceWarning.layout.spec.ts`,
+  `e2e/service-delivery-layout.spec.ts`.
+- **Header without boxes:** `AppHeader.vue` (search unframed, one `ag-header-divider`, the cash as a two-line readout),
+  `SubscriptionProgressMini.vue` (the plan as a two-line readout), `ag-system.css` §4.
+- **Menus and pickers that stay on screen** (owner, 6 December: toggle menus were blocked and cut at the edges on phones):
+  `composables/useFloatingPanel.ts` and `components/common/FloatingMenu.vue` (fork-owned), with `placeFloatingPanel`,
+  `readViewportBounds` and `readSafeAreaInsets` added to `utils/floatingPanel.ts`. Toolbar menus, selects and the date
+  picker are teleported to body, kept 12px inside the visual viewport (or the safe area), moved inward rather than
+  squeezed, opened on the side with room and capped to it, and placed again on scroll, resize, rotation and keyboard.
+  Hook points: the column and filter menus in `views/admin/{UsersView,GroupsView,SubscriptionsView,UsageView}.vue` and
+  `views/user/{KeysView,UsageView}.vue`, the users table's usage-sort and group-replace menus, `AccountsView.vue`'s auto
+  refresh, `AutoRefreshButton.vue`, `LocaleSwitcher.vue`, `Select.vue` (its own positioning code removed) and
+  `DateRangePicker.vue` (teleported; the phone bottom sheet in `goblin.css` stays, now safe-area aware). The users
+  table's frozen email column stops at 18rem (`ag-user-email`). `ag-system.css` §22. Tests:
+  `utils/__tests__/floatingPanel.place.spec.ts`, `components/common/__tests__/FloatingMenu.spec.ts`, `Select.spec.ts`
+  and `e2e/floating-menus.spec.ts` with `e2e/overlayGeometry.ts` (every open menu measured against the screen at
+  320–1024px wide and 480–1000px high, both roles, both languages, both themes).
+- **No version badge:** `AppSidebar.vue` carries no `<VersionBadge>`, the Sub2API version "i" under `AG_>` (owner,
+  4 December, and again 6 December). `VersionBadge.vue` stays in the tree unused, to keep upstream merges simple.
+- **Palette:** paper stays white and ink black (swapped in dark mode). The 1960s Showa palette (paletadecolores.org,
+  60年代：サイケデリック) supplies the accents only: zone inks and series purple `#6a4c93`, orange `#f9a03f`, teal
+  `#2a9d8f`, coral `#e84a5f`, and the signals stepped from them (dark steps in `ag-system.css` §1). Its cream is not
+  used.
+- **Invariants:** zone inks only mark (squares, rails, underlines, chart series), never colour text or buttons;
+  the signals are the palette's own hues (warning its orange, critical its coral, deepened on cream) and always
+  come with an icon and a word; "ok" stays ink, and the teal `--ag-good` fills only the healthy end of a judged
+  meter (never text, badges or series). No colour from the guide's other palettes (it warns against mixing eras). New classes never
+  contain `text-`, `bg-` or `border-`, which `goblin.css` erases. Sizes in the main interface come from the golden
+  ladder (DESIGN.md, "Golden ratio"): `docs-local/redesign-review/spacing-audit.mjs` lists any font size or control
+  height off it. Guard tests: `navigation/__tests__/zones.spec.ts`,
+  `components/layout/__tests__/CommandPalette.spec.ts`, `utils/__tests__/chartTheme.spec.ts`,
+  `utils/__tests__/iconOnlyButtons.spec.ts`, `components/admin/dashboard/__tests__/{userTrend,quickActions}.spec.ts`,
+  `views/admin/ops/components/__tests__/OpsDashboardHeader.spec.ts` (health bar, gauges, ladders, system rows).
+
+## Standard pricing catalog and customer model access
+
+The admin channel workspace defaults to a read-only standard catalog, populated
+from the live pricing service even without configured channels. All reference
+amounts remain USD/token on the API; CNY display uses the current site exchange
+rate and never saves converted snapshots. Standard/custom view toggles must not
+create price overrides or change model permissions. Cache durations, zero versus
+missing values, media units and advanced price rules stay distinct.
+
+Customer 模型广场 and 模型与分组 use pricing-only refresh, without model-health
+widgets or monitoring API calls. Missing channel declarations can be displayed
+from the intersection of the model plaza and authoritative bindable groups;
+showcase visibility alone never grants access. Private state resets on session
+or authorization changes, and unscoped model lists are not used as a fallback.
+
+See PRICING-CATALOG-DESIGN.md. Guard files include the pricing reference/catalog
+backend tests, StandardPricingCatalog.spec.ts, ChannelsView.modelSync.spec.ts,
+pricingCatalog.spec.ts and AvailableChannelsView.pricing.spec.ts. Browser
+acceptance is e2e/pricing-catalog.spec.ts.
+
+## 26. Synthetic connection-resilience release gate
+
+**What it does.** `.github/workflows/resilience-harness.yml` runs the real gateway
+against a synthetic Anthropic/OpenAI provider, disposable Postgres/Redis and two
+checksum-pinned Caddy 2.11.7 hops, with independently impaired network namespaces.
+The same harness compares frozen current-main and PR app commits. It checks
+upload framing, header boundaries, idle stalls, pre-admission closes and partial
+TLS records against provider execution, real app usage and synthetic billing.
+HR1 checks graceful frontend reload during SSE/upload. HR2 checks actual backend
+restart with per-request execution/usage and current/default-retry/F1 frontends.
+Its separate counted-GET binary is built only from a disposable runner-temp copy;
+binary positive/negative controls exclude the fixture from the ordinary build.
+
+**Fork-owned files:** `tools/resilience-harness/` and the workflow. No production
+hook or runtime default is changed. Destructive tests stay on ephemeral
+GitHub-hosted Linux runners; Shanghai runs only separately approved light checks.
+Fixtures and credentials are generated at runtime. Only synthetic verdict JSON
+is uploaded, with seven-day retention. Health alone never satisfies the oracle.
+Known current defects are explicit expectations, never skipped safety assertions.
+No POST retry matcher is added. See the harness README for modeled and unmodeled
+transport behavior and the exact Phase 1 case subset.
+
+**Guard tests:** `tools/resilience-harness/test_harness.py` exercises native JSON
+and SSE protocols, truncated receives/streams, execution/billing negative controls,
+HTTP/2 downgrade detection, ciphertext evidence, receiver reuse and config drift.
+The dedicated workflow also runs `test_h2_client.py` with hash-pinned Python
+protocol dependencies; the ordinary fork guard keeps its standard-library subset.
+`test_restart.py` adds per-request duplicate/missing-execution negative controls,
+truncated-stream evidence and fail-closed fixture-build controls.
+The full Linux topology is checked by its dedicated workflow; merges still require
+lead review and separate owner approval.
+
+## Production is built from `main` only
+
+Deployment storage retention is fork-owned in `deploy/production/retention.py`.
+The verified puller invokes it after a commit and during daily maintenance on an
+unchanged main. It keeps the current and two previous successful controller
+attempts plus their direct rollback/audit dependencies. Cleanup cannot remove
+live or unfinished deployment data, bypass deployment locks, alter current
+frontend contents, or turn a committed deployment into failure. Packages with
+`retention_schema: 1` must include the verified cleanup tool; older immutable
+packages remain valid for rollback/audit. Guard tests are
+`deploy/production/tests/test_retention.py` and the poller housekeeping tests.
+
+Every production deploy must be built from a commit on `main`, with this guard green. Never deploy a locally built
+tree: anything that exists only outside `main` is lost the next time someone deploys from `main`. If an urgent fix
+must ship from a local tree, open the PR for it before (or right after) the deploy.
+
+## 28. China-time production activation window
+
+`deploy/production/poller.py` starts new deployment activations only during
+05:30–06:30 Asia/Shanghai (half-open, fixed UTC+08). Outside it, a new candidate
+is deferred with exit0, without weakening PAUSED, checks, ancestry, baseline or
+same-SHA semantics. The window is rechecked after preparation; a prepared attempt
+that missed it is closed untouched. Recovery of an already-started controller
+continues at all hours. A private, explicit, owner-approved override is bound to
+one candidate, expires within60minutes and bypasses only the clock. The controller's
+actual backend-swap event is retained for restart correlation; unobserved wrapper
+SIGTERM is never invented. Tests: `deploy/production/tests/test_activation_window.py`
+and the existing poller/crash-recovery suite. Upgrade/self-installation and first
+release constraints are documented in `deploy/production/README.md`.
+
 ## Adding a new fork customization
 
 1. Put the logic in fork-owned files and keep hooks in upstream files as small as possible.
 2. Name new migrations `9NN_fork_<name>.sql` (see UPSTREAM_SYNC.md); never renumber a migration already applied in
    production.
-3. Add an entry here, add its invariants and test names to `tools/fork-guard.sh`, and make sure CI is green.
+3. Add an entry here, add its invariants and guard test files to `tools/fork-guard.sh`, and make sure CI is green.
+
+## 27. Bounded upload measurement sink
+
+- Fork-owned `tools/upload-sink/` is a standalone stdlib service, separate from
+  inference and inactive until explicitly deployed. `deploy/upload-sink/` contains
+  placeholder-only examples, with no production hosts, origins or credentials.
+- Tokens bind an audience, target edge and opaque subject; probe keys bind one
+  independently revocable vantage. Browser CORS uses exact configured origins.
+  Secrets stay in private runtime credential files.
+- Two reserved upload pools, rolling-hour subject/token quotas, size and pacing
+  limits, idle and absolute deadlines, bounded connection/state counts. Body
+  bytes are discarded in a fixed buffer and never logged or written to disk.
+- Guard tests: `tools/upload-sink/sink_test.go` and `config_test.go`; CI in
+  `.github/workflows/upload-sink.yml` runs race tests, vet and cross-builds.
+  `tools/fork-guard.sh` preserves the source, privacy boundary and CI hook.
+
+## 29. Customer model availability and provider quote controls
+
+- The phone-first user model-status surface has collapsed nonsticky filters and
+  observed model/group availability. Insufficient or stale data does not become
+  a live outage or a healthy model; TTFT/cache alone does not define availability.
+- Provider quote disclosure persists separately from billing under
+  provider_pricing_visibility_v1. Both customer quote DTOs enforce redaction;
+  models and permissions remain. The admin-only setting does not create/delete
+  price rows or change routing, billing or reference rates.
+- Explicit reference preview/apply-to-draft and channel save update known base
+  prices, preserving zero/missing, units, advanced tiers and schedules. Fixed
+  overrides do not automatically follow future reference updates.
+- Logged-in plaza uses the console, provider browsing handles mixed-provider
+  models, and mobile price rows are labelled cards. Pricing stays independent
+  from monitor polling and preserves the bindable-group intersection.
+- See MODEL-AVAILABILITY-PRICING-CONTROLS.md. Guard files: pricing_visibility
+  service/handler/tests, model-availability and pricing-controls frontend tests,
+  and e2e/model-availability-pricing.spec.ts. All existing guards are retained.
+
+## 31. Auth quota retry hints
+
+Existing AG auth quota decisions and SDK retry defaults are checked first. Only
+explicit total-key exhaustion and subscription-daily auth429 branches publish
+x-should-retry:false while the writer owns headers. Native status/body and
+Retry-After are preserved; only real future reset metadata can add checked
+retry-after-ms. No tracing, envelope, model/allowlist, balance or handler hooks.
+
+Platform daily/weekly and in-request recheck races keep existing behavior. SDKs
+already skip ordinary401/403/404; rolling quotas retain their current retries.
+RETRY_SIGNALS.md documents the scope, negative controls, zero-provider oracle
+and four pinned SDK controls. The baseline75 cases stay unchanged.
+
+## 30. Compact model prices and interactive comparison
+
+- Reuse the authorized model-plaza response, existing disclosure controls,
+  interval resolver and shared currency source. The comparison does not fetch
+  the administrator catalog, invent official-price fallbacks or write prices.
+- Separate input/output/cache-read profiles support interactive SVG 3D camera
+  controls and a 2D alternative. Positive log and zero-origin linear scales
+  preserve very wide price ranges; zero, missing and hidden quotes stay distinct.
+- Standard-period context-zero token prices apply personal-or-group rate once.
+  Context, time, peak, reasoning and media rules remain in the complete table.
+- The complete table uses a bounded identity column, compact headers and cache
+  disclosures; phone/tablet cards preserve reference visibility. View changes
+  keep the comparison selection without adding billing or permission policy.
+- See [PRICING-COMPARISON-DESIGN.md](PRICING-COMPARISON-DESIGN.md). Guard tests:
+  pricing-comparison helper/component and ModelPlazaContent/PlazaFilterBar specs.
+  Browser acceptance includes wide price ranges, mark-origin touch rotation,
+  exact low prices, redaction refresh and 360–1920px light/dark layouts.
+
+## 32. Graceful backend HTTP handover
+
+- Existing mechanism checked: net/http Shutdown, the original Wire cleanup
+  inventory, service Stop callbacks and F1 dial-only recovery.
+- Bind before provider initialization; address-in-use-only retry is bounded to
+  15 s. Stop duplicate-work producers before releasing the old listener under
+  one 10 s bound. Retain usage, billing, cache and sinks through HTTP drain.
+- SHUTDOWN_GRACE_SECONDS defaults to 5 and clamps valid integers to 5?600.
+  Production stays at 5 until the separate wrapper/controller is accepted.
+- Preserve all 54 original cleanup entries and existing Glaud maintenance;
+  disclose non-joining Stops, leases and residual overlap risks in
+  [GRACEFUL_RESTART.md](GRACEFUL_RESTART.md).
+- HR3 runs in a separate profile across the same four lanes; all 115 baseline
+  cases remain. A five-minute SSE, partial upload and new requests are checked
+  per task, alongside a real early-job lifecycle oracle and a 5 s cut control.
+
+## 36. Same-port wrapper handover
+
+- `deploy/production/launchd-run.sh` is an inactive, generic host template.
+  Existing run.sh/environment, backend shutdown/cleanup and controller listener
+  attestation are reused. No port, Caddy route or backend feature is added here.
+- Signature changes TERM the child and start its successor immediately, with
+  one bounded/reaped draining predecessor. A second swap may preempt the older
+  drainer; a crashed successor can be replaced from controller-restored bytes.
+- Wrapper TERM/INT/HUP always takes the short stop path, independent of a600s
+  handover grace. No long launchd exit timeout is introduced.
+- `tests/test_launchd_wrapper.py` proves lifecycle/restore cases with isolated
+  synthetic children; actual backend HR3 and a hash-gated host approval remain
+  required before installing the template or configuring more than five seconds.
+
+## 37. Browser-approved AG Desktop access
+
+The desktop uses the member's existing AG account and entitlements. Its browser
+consent selects one currently bindable, active service group; managed ClawHub
+groups are excluded. S256 PKCE binds the one-time code to the exact
+`http://127.0.0.1:<port>/ag/callback` redirect, the displayed browser account and
+its revocation version. A wrong proof cannot consume another grant's code.
+
+`backend/internal/desktop/` owns the short-lived opaque device credentials and
+Redis proof digests. The backing expiring AG API key remains on the server.
+Rotation, replay detection, revocation and current user/group/key checks remain
+fail-closed; an administrator's desktop credential is never a panel credential.
+The gateway wrapper admits `GET /v1/models`, `GET /v1/usage`,
+`POST /v1/chat/completions` and explicitly consented `POST /v1/images/generations`, then invokes the existing API-key middleware and
+billing/routing path. Ordinary API keys keep their existing authentication path.
+
+The desktop model catalog requires a concrete schedulable source in the chosen
+group and respects explicit Composite ownership/routes and the group allowlist;
+it does not use the ordinary model catalog's static compatibility fallback.
+New upstream platforms or model names do not grant desktop access on their own.
+OpenAI Images validates the effective request name before account mapping, so
+an arbitrary account alias is not advertised just because its mapping target is
+an image model. An explicit Composite images/any route may supply a valid
+upstream name before parsing. Preserve this distinction, wildcard/ACL filtering
+and chat/image separation in the shared personal/managed catalog. Old personal
+grants cannot gain image scope on refresh; new managed image scope requires
+renewed device approval.
+
+Payment SDKs remain exclusive to payment flows. Keep the entire `@airwallex/`
+namespace in `vendor-airwallex` and Stripe in `vendor-stripe`; merging Airwallex
+into the preloaded shared vendor can execute its tracker on authorization pages.
+`frontend/tools/check-payment-isolation.mjs` checks the production manifest's
+static graph for bootstrap/login/authorization/reset/Harness and preserves SDK
+reachability from the actual payment routes. The frontend build runs this guard.
+
+The personal desktop flow spans `backend/internal/desktop/`, including the
+broker, registry and delivery handlers, `backend/internal/service/desktop_{identity,models}.go`,
+`backend/internal/server/routes/desktop.go`, `frontend/src/api/desktop.ts`,
+`frontend/src/views/auth/DesktopAuthorizeView.vue` and the English and
+Chinese locales. Preserve `RegisterDesktopRoutes` in `server/router.go`,
+`DesktopModels` and device dispatch in `handler/gateway_handler.go`,
+`handler/desktop_catalog.go` and the protected `/desktop/authorize` route
+when merging upstream gateway or catalog changes.
+
+Guards run the existing broker, route, identity and model behavioral tests,
+`DesktopAuthorizeView.spec.ts` and `desktop-route.spec.ts`. They cover binding,
+wrong proof, replay/revocation, account changes, group access and scoped catalog
+behavior. Desktop access reuses the existing account identity. Migration
+`909_fork_desktop_delivery_receipts.sql` adds delivery receipts and
+`910_fork_desktop_devices.sql` records user policies, installations and
+desktop-issued keys.
+
+## 38. Customer-managed Harness employees and devices
+
+The `/harness` member page and `backend/internal/harness/` let an owner
+manage employees, assign an eligible composite-group key and approve each
+installation separately. An employee's devices share a PIN and one key
+quota. Pairing decisions use a server-backed inbox. Migration
+`908_fork_managed_harness.sql` introduces managed records and
+`911_fork_harness_device_pin_attempts.sql` adds per-device PIN attempt counts.
+See the [key assignment rules](HARNESS-MANAGED-V1.md#key-assignment) for
+the default age requirement, optional verified UTC cutoff and rollback constraint.
+Personal desktop grants and platform administration remain separate.
+The installed software keeps the name AG_>. The web app is Harness / 智能体工作台.
+
+Managed credentials cannot access personal usage or owner APIs. Exact proof,
+paths, lifecycle/offline requirements and narrow employee DTOs are frozen in
+[HARNESS-MANAGED-V1-WIRE.md](HARNESS-MANAGED-V1-WIRE.md). Employee quota never
+contains owner balances or subscriptions. Managed model listings hide prices
+and return no rates. The managed signing domain leaves personal identity,
+storage and signatures unchanged. Missing configuration disables managed
+capabilities. See the [verification guide](HARNESS-MANAGED-VERIFICATION.md)
+for prerequisites, test coverage and limitations.
+
+Preserve the router/Wire hooks, `gatewaypolicy` request-local image restriction,
+`harnessidentity` trusted usage attribution, account-switch cleanup and the global
+`HarnessInbox`. Never remove these during a conflict-free upstream merge without
+checking the managed and personal behavioural tests. Existing shared key/group
+authentication, routing and settlement remain authoritative. Image discovery
+uses actual configured schedulable accounts/routes/ACLs; it is not a paid probe.
+
+Retire this fork layer only after an upstream replacement preserves existing
+personal installs, managed device/security epochs, owner isolation, shared key
+quotas, single-use approvals and financial privacy. Migrate durable identities
+explicitly; do not drop the new tables or silently convert a managed session.

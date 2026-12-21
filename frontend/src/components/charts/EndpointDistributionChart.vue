@@ -1,17 +1,17 @@
 <template>
   <div class="card p-4">
-    <div class="mb-4 flex items-center justify-between gap-3">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ title || t('usage.endpointDistribution') }}
       </h3>
       <div class="flex flex-wrap items-center justify-end gap-2">
         <div
           v-if="showSourceToggle"
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
+          class="ag-segmented ag-segmented-sm"
         >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="source === 'inbound'"
             :class="source === 'inbound'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -22,7 +22,7 @@
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="source === 'upstream'"
             :class="source === 'upstream'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -33,7 +33,7 @@
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="source === 'path'"
             :class="source === 'path'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -46,11 +46,11 @@
 
         <div
           v-if="showMetricToggle"
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
+          class="ag-segmented ag-segmented-sm"
         >
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="metric === 'tokens'"
             :class="metric === 'tokens'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -61,7 +61,7 @@
           </button>
           <button
             type="button"
-            class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+            class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
             :aria-pressed="metric === 'actual_cost'"
             :class="metric === 'actual_cost'
               ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -88,11 +88,12 @@
               <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
+              <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
               <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
             </tr>
           </thead>
           <tbody>
-            <template v-for="item in displayEndpointStats" :key="item.endpoint">
+            <template v-for="(item, index) in displayEndpointStats" :key="item.endpoint">
               <tr
                 class="border-t border-gray-100 transition-colors dark:border-dark-700"
                 :class="enableBreakdown ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
@@ -100,8 +101,9 @@
               >
                 <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'" :title="item.endpoint">
                   <span class="inline-flex items-center gap-1">
-                    <svg v-if="enableBreakdown && expandedKey === item.endpoint" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    <svg v-else-if="enableBreakdown" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    <SliceKey :index="index" />
+                    <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === item.endpoint" class="shrink-0" :stroke-width="2" />
+                    <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" :stroke-width="2" />
                     {{ item.endpoint }}
                   </span>
                 </td>
@@ -114,6 +116,9 @@
                 <td class="py-1.5 text-right text-green-600 dark:text-green-400">
                   ¥{{ formatCost(item.actual_cost) }}
                 </td>
+                <td v-if="showAccountCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400">
+                  ¥{{ formatCost(item.account_cost ?? 0) }}
+                </td>
                 <td class="py-1.5 text-right text-gray-400 dark:text-gray-500">
                   ¥{{ formatCost(item.cost) }}
                 </td>
@@ -122,24 +127,26 @@
                 v-if="expandedKey === item.endpoint"
                 :items="breakdownItems"
                 :loading="breakdownLoading"
-                :show-account-cost="false"
+                :show-account-cost="showAccountCost"
               />
             </template>
           </tbody>
         </table>
       </div>
     </div>
-    <div v-else class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
-      {{ t('admin.dashboard.noDataAvailable') }}
-    </div>
+    <div v-else class="h-48"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
+import Icon from '@/components/icons/Icon.vue'
+import SliceKey from './SliceKey.vue'
 import { cnyCost } from '@/utils/currency'
 
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { agSeriesColors, useAgChartPalette } from '@/composables/useAgChartPalette'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
@@ -166,6 +173,7 @@ const props = withDefaults(
     showMetricToggle?: boolean
     showSourceToggle?: boolean
     enableBreakdown?: boolean
+    showAccountCost?: boolean
     startDate?: string
     endDate?: string
     filters?: Record<string, any>
@@ -179,7 +187,8 @@ const props = withDefaults(
     source: 'inbound',
     showMetricToggle: false,
     showSourceToggle: false,
-    enableBreakdown: true
+    enableBreakdown: true,
+    showAccountCost: true
   }
 )
 
@@ -216,20 +225,8 @@ const toggleBreakdown = async (endpoint: string) => {
   }
 }
 
-const chartColors = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#ec4899',
-  '#14b8a6',
-  '#f97316',
-  '#6366f1',
-  '#84cc16',
-  '#06b6d4',
-  '#a855f7'
-]
+const chartPalette = useAgChartPalette()
+const chartColors = computed(() => agSeriesColors(chartPalette.value, 12))
 
 const displayEndpointStats = computed(() => {
   const sourceStats = props.source === 'upstream'
@@ -253,7 +250,7 @@ const chartData = computed(() => {
         data: displayEndpointStats.value.map((item) =>
           props.metric === 'actual_cost' ? item.actual_cost : item.total_tokens
         ),
-        backgroundColor: chartColors.slice(0, displayEndpointStats.value.length),
+        backgroundColor: chartColors.value.slice(0, displayEndpointStats.value.length),
         borderWidth: 0
       }
     ]

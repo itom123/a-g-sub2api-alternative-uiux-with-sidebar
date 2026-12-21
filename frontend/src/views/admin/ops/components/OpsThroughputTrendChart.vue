@@ -9,6 +9,8 @@ import type { ChartState } from '../types'
 import { formatHistoryLabel, sumNumbers } from '../utils/opsFormatters'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 import { formatNumber } from '@/utils/format'
 
 ChartJS.register(Title, Tooltip, Legend, LineElement, LinearScale, PointElement, CategoryScale, Filler)
@@ -54,6 +56,17 @@ const colors = computed(() => ({
 }))
 
 const totalRequests = computed(() => sumNumbers(props.points.map((p) => p.request_count)))
+const key = useChartKey({ followHover: true })
+const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
+const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (chartData.value?.labels ?? []) as string[], key)
+const keySections = computed<ChartKeySection[]>(() => {
+  const data = chartData.value
+  if (!data) return []
+  const focusLabel = keyFocus.value === null ? t('chartKey.average') : String(data.labels[keyFocus.value] ?? '')
+  return [{ key: 'throughput', title: t('admin.ops.throughputTrend'), valueLabel: t('chartKey.average'), rows: datasetRows(data.datasets, key, keyFocus.value,
+    // TPS is already in thousands (its label says so), so neither figure carries a unit of its own.
+    (value) => (value === null ? '—' : value.toFixed(value >= 100 ? 0 : 2)), () => 'mean', () => focusLabel) }]
+})
 
 const chartData = computed(() => {
   if (!props.points.length || totalRequests.value <= 0) return null
@@ -98,11 +111,8 @@ const options = computed(() => {
     maintainAspectRatio: false,
     interaction: { intersect: false, mode: 'index' as const },
     plugins: {
-      legend: {
-        position: 'top' as const,
-        align: 'end' as const,
-        labels: { color: c.text, usePointStyle: true, pointStyle: 'line' as const, boxWidth: 20, font: { size: 12 } }
-      },
+      // The key sits outside the canvas (ChartKey above the plot).
+      legend: { display: false },
       tooltip: {
         backgroundColor: isDarkMode.value ? '#1f2937' : '#ffffff',
         titleColor: isDarkMode.value ? '#f3f4f6' : '#111827',
@@ -179,9 +189,6 @@ function downloadChart() {
       class="mb-4 flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <h3 class="flex min-w-0 items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-        <svg class="h-4 w-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M3 20L9 13L13 17L22 5M15 5H22V12" />
-        </svg>
         {{ t('admin.ops.throughputTrend') }}
         <HelpTooltip v-if="!props.fullscreen" :content="t('admin.ops.tooltips.throughputTrend')" />
       </h3>
@@ -248,11 +255,13 @@ function downloadChart() {
       </button>
     </div>
 
+    <!-- The key: QPS and TPS as the range's average (or the hovered time's), outside the canvas (ChartKey, §26). -->
+    <ChartKey v-if="state === 'ready' && chartData" ref="keyRoot" class="ag-ops-key" layout="cells" :strap="false" :sections="keySections" :caption="''" toggle @toggle="(index) => key.toggle(Number(index))" />
     <div class="min-h-0 min-w-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" ref="throughputChartRef" :data="chartData" :options="options" />
+      <Line v-if="state === 'ready' && chartData" ref="throughputChartRef" :data="chartData" :options="options" :plugins="[key.plugin]" />
       <div v-else class="flex h-full items-center justify-center">
         <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
-        <EmptyState v-else :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
+        <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />
       </div>
     </div>
   </div>

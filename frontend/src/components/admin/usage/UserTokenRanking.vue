@@ -42,9 +42,7 @@
             </td>
           </tr>
           <tr v-else-if="items.length === 0">
-            <td :colspan="sortableColumns.length + 2" class="py-12 text-center text-sm text-gray-400">
-              {{ t('admin.dashboard.noDataAvailable') }}
-            </td>
+            <td :colspan="sortableColumns.length + 2" class="p-0"><EmptyState :title="t('admin.dashboard.noDataAvailable')" /></td>
           </tr>
           <tr
             v-for="(item, index) in items"
@@ -80,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getUserBreakdown, type UserBreakdownParams } from '@/api/admin/dashboard'

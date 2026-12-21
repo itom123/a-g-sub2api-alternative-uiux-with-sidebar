@@ -37,6 +37,9 @@ func jwtAuth(
 	auditService *service.AuditLogService,
 ) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// Allows verification tools to check support without authenticating as a
+		// customer against an older server that would count the check as activity.
+		c.Header("X-AG-Activity-Tracking", "signed-opt-out-v1")
 		// 从Authorization header中提取token
 		authHeader := c.GetHeader("Authorization")
 		if authHeader == "" {
@@ -104,7 +107,7 @@ func jwtAuth(
 		c.Set(string(ContextKeyUserRole), user.Role)
 		c.Set(ContextKeyAuthEmail, user.Email)
 		c.Set(ContextKeySessionID, claims.SessionID)
-		if activityToucher != nil {
+		if activityToucher != nil && !claims.SuppressActivityTracking {
 			activityToucher.TouchLastActiveForUser(c.Request.Context(), user)
 		}
 

@@ -175,6 +175,46 @@ describe('KeyUsageView daily detail', () => {
     vi.unstubAllGlobals()
   })
 
+  it.each([
+    { phase: 'before the first frame', elapsed: 0 },
+    { phase: 'during the start delay', elapsed: 16 },
+    { phase: 'during the animation', elapsed: 250 },
+    { phase: 'after completion', elapsed: 1200 },
+  ])('animates quota usage and stops scheduling frames on unmount $phase', async ({ elapsed }) => {
+    vi.useRealTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    const requestFrame = vi.fn((cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 16))
+    vi.stubGlobal('requestAnimationFrame', requestFrame)
+    const wrapper = mount(KeyUsageView, {
+      global: {
+        stubs: {
+          RouterLink: { template: '<a><slot /></a>' },
+          LocaleSwitcher: true,
+          Icon: true,
+        },
+      },
+    })
+
+    await wrapper.find('input').setValue('sk-test-key')
+    await wrapper.find('input').trigger('keydown.enter')
+    await flushPromises()
+    vi.advanceTimersByTime(elapsed)
+    await nextTick()
+    const percentage = wrapper.text().match(/(\d+)%/)?.[1]
+    wrapper.unmount()
+
+    if (elapsed === 250) {
+      expect(Number(percentage)).toBeGreaterThan(0)
+      expect(Number(percentage)).toBeLessThan(10)
+    } else {
+      expect(percentage).toBe(elapsed === 1200 ? '10' : '0')
+    }
+    expect(requestFrame).toHaveBeenCalled()
+    requestFrame.mockClear()
+    vi.advanceTimersByTime(1200)
+    expect(requestFrame).not.toHaveBeenCalled()
+  })
+
   it('renders daily usage detail rows after a successful query', async () => {
     const wrapper = mount(KeyUsageView, {
       global: {
@@ -215,9 +255,14 @@ describe('KeyUsageView daily detail', () => {
 
     await vi.advanceTimersByTimeAsync(55)
     await nextTick()
-    const meter = wrapper.get('circle.progress-ring')
-    const perimeter = 2 * Math.PI * Number(meter.attributes('r'))
-    expect(Number(meter.attributes('stroke-dasharray'))).toBeCloseTo(perimeter, 1)
+    // Right-angle frame (no round arc): 136px sides inside a 160px box, starting at 12 o'clock.
+    expect(wrapper.find('circle.progress-ring').exists()).toBe(false)
+    const meter = wrapper.get('path.progress-ring')
+    expect(meter.attributes('d')).toBe('M80 12H148V148H12V12Z')
+    expect(meter.attributes('stroke-linejoin')).toBe('miter')
+    expect(meter.attributes('stroke-linecap')).toBe('butt')
+    const perimeter = 4 * 136
+    expect(Number(meter.attributes('stroke-dasharray'))).toBe(perimeter)
     expect(Number(meter.attributes('stroke-dashoffset'))).toBeCloseTo(perimeter * 0.9, 1)
 
     wrapper.unmount()
@@ -314,4 +359,19 @@ describe('KeyUsageView subscription feature flag', () => {
     expect(wrapper.text()).toContain('Wallet Balance')
     wrapper.unmount()
   })
+  it('shows weekly subscription quota and remaining amount only', async () => {
+    const usage = { requests: 0, input_tokens: 0, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, total_tokens: 0, actual_cost: 0 }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+      mode: 'subscription', isValid: true, status: 'active', planName: 'Weekly plan', remaining: 1,
+      subscription: { daily_limit_usd: 10, daily_usage_usd: 9, weekly_limit_usd: 100, weekly_usage_usd: 8, monthly_limit_usd: 200, monthly_usage_usd: 199 },
+      usage: { today: usage, total: usage, rpm: 0, tpm: 0 }, daily_usage: [],
+    }) }))
+    const wrapper = await mountAndQuery()
+    expect(wrapper.text()).toContain('Weekly Limit')
+    expect(wrapper.text()).not.toContain('Daily Limit')
+    expect(wrapper.text()).not.toContain('Monthly Limit')
+    expect(wrapper.text()).toContain('92.00')
+    wrapper.unmount()
+  })
+
 })

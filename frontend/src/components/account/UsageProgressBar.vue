@@ -3,11 +3,13 @@
     <template v-if="detailed">
       <div class="ag-usage-window-heading">
         <strong>{{ fullLabel }}</strong>
-        <span>{{ t(remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used') }} {{ displayPercent }}</span>
+        <span class="ag-usage-window-reading" :data-tone="tone"><Icon v-if="tone === 'warn' || tone === 'crit'" :name="tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" aria-hidden="true" />{{ t(remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used') }} {{ displayPercent }}</span>
         <HelpTooltip :content="windowExplanation" width-class="w-80" />
       </div>
       <div
+        v-if="measurementAvailable"
         class="ag-usage-meter"
+        :data-tone="tone"
         role="progressbar"
         :aria-label="`${fullLabel} · ${t(remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used')}`"
         :aria-valuenow="Math.min(Math.max(utilization, 0), 100)"
@@ -16,6 +18,9 @@
         :aria-valuetext="displayPercent"
       >
         <span :style="{ width: barWidth }"></span>
+      </div>
+      <div v-if="expiredMeasurement && validUtilization" class="text-xs text-gray-500 dark:text-gray-400">
+        {{ t('admin.accounts.usageWindow.lastReported', { percent: reportedPercent }) }}
       </div>
       <div class="ag-usage-reset-time">
         <span>{{ t('admin.accounts.usageWindow.automaticRecovery') }}</span>
@@ -69,13 +74,13 @@
 
     <!-- Progress bar row -->
     <div class="flex items-center gap-1">
-      <!-- Label badge (label-width: fixed = 定宽居中, auto = 限宽截断左对齐) -->
+      <!-- Label badge: minimum width for compact labels, or capped/truncated auto mode. -->
       <span :class="[labelSizeClass, labelClass]">
         {{ label }}
       </span>
 
       <!-- Progress bar container -->
-      <div class="h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
+      <div v-if="measurementAvailable" class="h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
         <div
           :class="['h-full transition-all duration-300', barClass]"
           :style="{ width: barWidth }"
@@ -105,21 +110,26 @@ import { useI18n } from 'vue-i18n'
 import type { WindowStats } from '@/types'
 import { formatCompactNumber } from '@/utils/format'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { accountUsageSummaryKey } from './usageSummary'
 
 const props = withDefaults(
   defineProps<{
     label: string
     utilization: number // Percentage (0-100+)
+    utilizationUnknown?: boolean
     resetsAt?: string | null
     color: 'indigo' | 'emerald' | 'purple' | 'amber'
     windowStats?: WindowStats | null
     estimatedTotalCost?: number | null
     showNowWhenIdle?: boolean
     remainingCapacity?: boolean
-    /** fixed: 定宽居中徽章（账号页纵向对齐）；auto: 限宽截断左对齐（监控页组合标签） */
+    /** A previous Claude quota window is not a measurement of the new window. */
+    expireAtReset?: boolean
+    /** fixed: 最小宽度居中徽章；auto: 限宽截断左对齐（监控页组合标签） */
     labelWidth?: 'fixed' | 'auto'
     detailed?: boolean
+    precisePercent?: boolean
   }>(),
   { labelWidth: 'fixed' }
 )
@@ -132,7 +142,7 @@ const fullLabel = computed(() => {
 })
 const windowExplanation = computed(() => `${fullLabel.value} · ${t(props.remainingCapacity ? 'admin.accounts.usageWindow.remainingHint' : 'admin.accounts.usageWindow.usedHint')}`)
 const resetExplanation = computed(() => {
-  const timestamp = props.resetsAt ? new Date(props.resetsAt) : null
+  const timestamp = !props.utilizationUnknown && props.resetsAt ? new Date(props.resetsAt) : null
   const exactTime = timestamp && Number.isFinite(timestamp.getTime())
     ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'long' }).format(timestamp)
     : t('admin.accounts.usageWindow.notReported')
@@ -178,12 +188,11 @@ const labelClass = computed(() => {
   return colors[props.color]
 })
 
-// Label badge width mode: fixed 定宽保证账号页纵向对齐；auto 限宽截断适配
-// 监控页「Pro/7 天」类组合标签。百分比列在两种模式下保持不变。
+// Keep short labels aligned, but let longer labels reserve space before the bar.
 const labelSizeClass = computed(() =>
   props.labelWidth === 'auto'
     ? 'max-w-[72px] shrink-0 truncate rounded px-1 text-left text-[10px] font-medium'
-    : 'w-[32px] shrink-0 rounded px-1 text-center text-[10px] font-medium'
+    : 'min-w-[32px] shrink-0 whitespace-nowrap rounded px-1 text-center text-[10px] font-medium'
 )
 
 // Progress bar color based on utilization
@@ -224,19 +233,46 @@ const textClass = computed(() => {
   }
 })
 
+/**
+ * The window judged by the same thresholds as the compact bar's colours: good, warn from 75% used (or 50% left), crit
+ * from 90% used (or 20% left). The detailed meter fills in that signal colour, so an admin sees at a glance which
+ * accounts need attention (owner, 6 December: the bars were all ink). No measurement, no tone.
+ */
+const tone = computed<'good' | 'warn' | 'crit' | undefined>(() => {
+  if (!measurementAvailable.value) return undefined
+  const value = props.utilization
+  if (props.remainingCapacity) return value <= 20 ? 'crit' : value <= 50 ? 'warn' : 'good'
+  return value >= 90 ? 'crit' : value >= 75 ? 'warn' : 'good'
+})
+
 // Bar width (capped at 100%)
 const barWidth = computed(() => {
+  if (props.utilizationUnknown) return '0%'
   return `${Math.min(Math.max(props.utilization, 0), 100)}%`
 })
 
-// Display percentage (cap at 999% for readability)
-const displayPercent = computed(() => {
+const validUtilization = computed(() => !props.utilizationUnknown && Number.isFinite(props.utilization) && props.utilization >= 0)
+const expiredMeasurement = computed(() => Boolean(
+  props.expireAtReset && props.resetsAt && Date.parse(props.resetsAt) <= now.value.getTime()
+))
+const measurementAvailable = computed(() => validUtilization.value && !expiredMeasurement.value)
+
+// API utilization is already a percentage; never rescale values below 1.
+const reportedPercent = computed(() => {
+  if (props.precisePercent && props.utilization > 0 && props.utilization < 100) {
+    return props.utilization < 0.01 ? '<0.01%' : `${props.utilization.toFixed(2)}%`
+  }
   const percent = Math.round(
     props.remainingCapacity
       ? Math.min(Math.max(props.utilization, 0), 100)
       : props.utilization
   )
   return percent > 999 ? '>999%' : `${percent}%`
+})
+const displayPercent = computed(() => {
+  if (props.utilizationUnknown) return '—'
+  if (!validUtilization.value) return t('admin.accounts.usageWindow.notReported')
+  return expiredMeasurement.value ? t('usage.resetPending') : reportedPercent.value
 })
 
 const summaries = inject(accountUsageSummaryKey, null)
@@ -247,11 +283,13 @@ summaries?.set(summaryId, computed(() => ({
   label: fullLabel.value,
   caption: t(props.remainingCapacity ? 'admin.accounts.usageWindow.remaining' : 'admin.accounts.usageWindow.used'),
   percent: displayPercent.value,
-  utilization: Math.min(Math.max(props.utilization, 0), 100),
+  utilization: measurementAvailable.value ? Math.min(Math.max(props.utilization, 0), 100) : null,
+  tone: tone.value,
 })))
 onBeforeUnmount(() => summaries?.delete(summaryId))
 
 const shouldShowResetTime = computed(() => {
+  if (props.utilizationUnknown) return false
   if (props.resetsAt) return true
   return Boolean(props.showNowWhenIdle && props.utilization <= 0)
 })
@@ -269,7 +307,7 @@ const formatResetTime = computed(() => {
   // resetsAt 已过期：utilization>0 说明后端窗口数据还没刷新（active poll 没回写），
   // 显示「待刷新」以区别于真正可用的「现在」。
   if (diffMs <= 0) {
-    return props.utilization > 0 ? t('usage.resetPending') : t('usage.resetNow')
+    return props.expireAtReset || props.utilization > 0 ? t('usage.resetPending') : t('usage.resetNow')
   }
 
   const diffHours = Math.floor(diffMs / (1000 * 60 * 60))

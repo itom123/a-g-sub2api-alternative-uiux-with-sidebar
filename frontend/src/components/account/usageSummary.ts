@@ -4,7 +4,9 @@ export interface UsageSummary {
   label: string
   caption: string
   percent: string
-  utilization: number
+  utilization: number | null
+  /** good / warn / crit by the window's thresholds; none without a measurement. */
+  tone?: 'good' | 'warn' | 'crit'
 }
 
 // The table preview shares measurements with the mounted detail controls.

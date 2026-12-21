@@ -53,6 +53,16 @@ export interface OpenClawAccessRequest {
   updated_at: string
 }
 
+export interface OpenClawAccessMember {
+  user_id: number
+  email: string
+  username: string
+  granted_at: string
+}
+export async function listAdminOpenClawAccessMembers(): Promise<OpenClawAccessMember[]> {
+  return (await apiClient.get<{items:OpenClawAccessMember[]}>('/admin/openclaw/members')).data.items
+}
+
 export interface OpenClawAccessPolicy {
   user_id: number
   self_service_enabled: boolean
@@ -65,8 +75,6 @@ export interface OpenClawConnection {
   kind: OpenClawConnectionKind
   status: string
   label: string
-  usage_count: number
-  last_used_at?: string
   created_at: string
   updated_at: string
   setup_url?: string
@@ -83,8 +91,6 @@ export interface OpenClawDashboard {
   checked_at: string
   connection_count: number
   connected_count: number
-  usage_count: number
-  last_used_at?: string
   api_key?: OpenClawAPIKey
 }
 
@@ -160,6 +166,18 @@ export interface OpenClawAPIKey {
   usage_count: number
   usage_cost: number
   last_used_at?: string
+  /** Newest billed request in the ledger: the workspace's latest activity. */
+  last_request_at?: string
+}
+
+export interface OpenClawAdminConnection {
+  kind: string
+  /** Catalog title, or the kind when the catalog no longer lists it. */
+  title: string
+  /** `connected`, or `pending` while the provider set-up is unfinished. */
+  status: string
+  label: string
+  updated_at: string
 }
 
 export interface OpenClawAdminInstance extends OpenClawInstance {
@@ -168,14 +186,38 @@ export interface OpenClawAdminInstance extends OpenClawInstance {
   billing_group: string
   billing_rate: number
   api_key_status: string
-  usage_cost: number
+  /** Models the workspace offers: its billing group's allowlist, narrowed when an admin chose its models. */
   allowed_models: string[]
   default_model: string
+  /** Every model the billing group lets a workspace offer (what the admin toggles choose from). */
+  available_models?: string[]
+  /** The billing group's own default, used when the workspace has no choice of its own. */
+  group_default_model?: string
+  /** True when an administrator chose this workspace's models or default. */
+  models_customized?: boolean
+  /**
+   * `group` when the group's allowlist chose the models, `defaults` when it allows every model,
+   * `fallback` when the allowlist names no model a workspace can offer (built-in list used).
+   */
+  models_source: 'group' | 'defaults' | 'fallback'
   mapping_enabled: boolean
+  mapping_error?: string
+  /**
+   * Whether the tenant cell already holds `allowed_models`. `unconfirmed`: the background
+   * sync is off and the cell has no record of holding them; Repair sends them.
+   */
+  model_sync?: 'synced' | 'pending' | 'failed' | 'unconfirmed'
+  model_synced_at?: string
+  connections: OpenClawAdminConnection[]
   connection_count: number
   connected_count: number
-  usage_count: number
-  last_used_at?: string
+  /** API usage from the billing ledger (usage_logs) of the workspace key. */
+  request_count: number
+  usage_cost: number
+  token_count: number
+  requests_7d: number
+  usage_cost_7d: number
+  last_request_at?: string
   last_latency_ms?: number
   last_seen_at?: string
 }
@@ -251,13 +293,16 @@ export async function listOpenClawConnections(id: number): Promise<OpenClawConne
   return data.items
 }
 
+// WeChat/Google setup calls wait on the worker for a scan or login (up to ~25 s server-side); the client default of 30 s is too tight.
+const CONNECTION_SETUP_TIMEOUT_MS = 90000
+
 export async function createOpenClawConnection(
   instanceId: number,
   kind: OpenClawConnectionKind,
   label = '',
   credential = ''
 ): Promise<OpenClawConnection> {
-  const { data } = await apiClient.post<OpenClawConnection>(`/openclaw/instances/${instanceId}/connections`, { kind, label, credential })
+  const { data } = await apiClient.post<OpenClawConnection>(`/openclaw/instances/${instanceId}/connections`, { kind, label, credential }, { timeout: CONNECTION_SETUP_TIMEOUT_MS })
   return data
 }
 
@@ -268,7 +313,8 @@ export async function completeOpenClawConnection(
 ): Promise<OpenClawConnection> {
   const { data } = await apiClient.post<OpenClawConnection>(
     `/openclaw/instances/${instanceId}/connections/${connectionId}/complete`,
-    { credential }
+    { credential },
+    { timeout: CONNECTION_SETUP_TIMEOUT_MS }
   )
   return data
 }
@@ -284,6 +330,18 @@ export async function listAdminOpenClawInstances(): Promise<OpenClawAdminInstanc
 
 export async function deleteAdminOpenClawInstance(id: number): Promise<OpenClawInstance> {
   const { data } = await apiClient.delete<OpenClawInstance>(`/admin/openclaw/instances/${id}`)
+  return data
+}
+
+/** Choose which of the group's models a workspace offers, and its default; applied to the workspace at once. */
+export async function setAdminOpenClawInstanceModels(id: number, models: string[], defaultModel: string): Promise<OpenClawInstance> {
+  const { data } = await apiClient.put<OpenClawInstance>(`/admin/openclaw/instances/${id}/models`, { models, default_model: defaultModel })
+  return data
+}
+
+/** Return a workspace to its billing group's models and default; applied to the workspace at once. */
+export async function clearAdminOpenClawInstanceModels(id: number): Promise<OpenClawInstance> {
+  const { data } = await apiClient.delete<OpenClawInstance>(`/admin/openclaw/instances/${id}/models`)
   return data
 }
 
@@ -305,63 +363,4 @@ export async function reviewAdminOpenClawAccessRequest(id: number, approved: boo
 export async function setAdminOpenClawAccessPolicy(userId: number, selfServiceEnabled: boolean): Promise<OpenClawAccessPolicy> {
   const { data } = await apiClient.put<OpenClawAccessPolicy>(`/admin/openclaw/users/${userId}/policy`, { self_service_enabled: selfServiceEnabled })
   return data
-}
-
-export interface CareerProfile {
-  user_id: number
-  display_name: string
-  roles: string
-  locations: string
-  remote_ok: boolean
-  salary_min: number
-  notes: string
-  timezone: string
-  telegram_paired: boolean
-  telegram_paired_at?: string
-  updated_at: string
-}
-
-export interface CareerSchedule {
-  id: number
-  user_id: number
-  cron_expression: string
-  timezone: string
-  enabled: boolean
-  openclaw_job_id?: string
-  last_error?: string
-  created_at: string
-  updated_at: string
-}
-
-export async function getCareerProfile(): Promise<CareerProfile> {
-  const { data } = await apiClient.get<CareerProfile>('/openclaw/career/profile')
-  return data
-}
-
-export async function updateCareerProfile(input: Omit<CareerProfile, 'user_id' | 'telegram_paired' | 'telegram_paired_at' | 'updated_at'>): Promise<CareerProfile> {
-  const { data } = await apiClient.put<CareerProfile>('/openclaw/career/profile', input)
-  return data
-}
-
-export async function createCareerPairing(): Promise<{ code: string; expires_at: string }> {
-  const { data } = await apiClient.post<{ code: string; expires_at: string }>('/openclaw/career/pairing')
-  return data
-}
-
-export async function unpairCareerTelegram(): Promise<void> {
-  await apiClient.delete('/openclaw/career/pairing')
-}
-
-export async function listCareerSchedules(): Promise<CareerSchedule[]> {
-  const { data } = await apiClient.get<ListResponse<CareerSchedule>>('/openclaw/career/schedules')
-  return data.items
-}
-
-export async function createCareerSchedule(input: { cron_expression: string; timezone: string; enabled?: boolean }): Promise<CareerSchedule> {
-  const { data } = await apiClient.post<CareerSchedule>('/openclaw/career/schedules', input)
-  return data
-}
-
-export async function deleteCareerSchedule(id: number): Promise<void> {
-  await apiClient.delete(`/openclaw/career/schedules/${id}`)
 }

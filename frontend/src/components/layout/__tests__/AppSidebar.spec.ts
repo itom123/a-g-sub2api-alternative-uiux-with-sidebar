@@ -52,11 +52,11 @@ describe('AppSidebar collapsible groups', () => {
 })
 
 describe('AppSidebar header styles', () => {
-  it('keeps the core version internal while hiding the public label', () => {
-    expect(componentSource).toContain('<VersionBadge :version="siteVersion" :show-label="false" />')
+  it('shows no version badge in the sidebar head: updates are automated (owner, 2026-12-04)', () => {
+    expect(componentSource).not.toContain('<VersionBadge')
   })
 
-  it('does not clip the version badge dropdown', () => {
+  it('keeps the sidebar head unclipped', () => {
     const sidebarHeaderBlockMatch = styleSource.match(/\.sidebar-header\s*\{[\s\S]*?\n {2}\}/)
     const sidebarBrandBlockMatch = componentSource.match(/\.sidebar-brand\s*\{[\s\S]*?\n\}/)
 
@@ -69,13 +69,20 @@ describe('AppSidebar header styles', () => {
 
 describe('AppSidebar account usage entry', () => {
   it('shows 用量与余额 (/dashboard) to regular users and in the admin My Account section', () => {
-    expect(componentSource).toContain("items.push({ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon })")
+    // 用量与余额 opens the purple 用量 section, before 使用记录 (owner, 6 December 2026).
+    const entry = "...(withDashboard ? [{ path: '/dashboard', label: t('dashboard.title'), icon: DashboardIcon, section: 'usage' as const }] : []),"
+    expect(componentSource).toContain(entry)
+    expect(componentSource.indexOf(entry)).toBeLessThan(componentSource.indexOf("{ path: '/usage', label: t('nav.usage')"))
     expect(componentSource).toContain('const userNavItems = computed((): NavItem[] => finalizeNav(buildSelfNavItems(true)))')
     expect(componentSource).toContain('const personalNavItems = computed((): NavItem[] => finalizeNav(buildSelfNavItems(true)))')
   })
 })
 
 describe('AppSidebar Telegram entry', () => {
+  it('only includes the Harness navigation entry with private owner access', () => {
+    expect(componentSource).toContain("...(authStore.harnessOwnerId ? [{ path: '/harness'")
+  })
+
   it('shows the user Telegram page only while the site bot is on', () => {
     expect(componentSource).toContain('const flagTelegram = () => telegramAvailable.value')
     expect(componentSource).toMatch(/path: '\/telegram'[^\n]*featureFlag: flagTelegram/)
@@ -97,5 +104,27 @@ describe('AppSidebar subscription feature flag', () => {
     expect(componentSource).toMatch(/case 'recharge_only':\s*return t\('nav\.recharge'\)/)
     expect(componentSource).toMatch(/case 'subscription_only':\s*return t\('nav\.subscribe'\)/)
     expect(componentSource).toMatch(/path: '\/purchase'[^\n]*label: purchaseNavLabel\.value/)
+  })
+})
+
+describe('AppSidebar after the Usage Town', () => {
+  it('offers no town entries (internal beta retired, 10 December 2026) and lists the engagement forecasts for administrators', () => {
+    expect(componentSource).not.toMatch(/path: '\/town'|path: '\/admin\/town'|getTownState|townEnabled/)
+    expect(componentSource).toMatch(/path: '\/admin\/engagement'[^\n]*section: 'customers'/)
+    // Checked per signed-in customer with the other extensions, and forgotten when the customer changes.
+    expect(componentSource).toMatch(/Promise\.allSettled\(\[glaudAPI\.state\(\),getOpenClawLifecycle\(\)\]\)/)
+    // The same customer keeps what the last sidebar learnt, so a page change never blinks the entries (owner, 6 December).
+    expect(componentSource).toMatch(/if\(extensionAccessCache\.value\?\.userId!==id\)\{extensionAccessCache\.value=null\}/)
+    expect(componentSource).toContain("import { extensionAccessCache } from './extensionAccess'")
+  })
+})
+
+describe('AppSidebar MCP entry', () => {
+  it('uses the MCP logo and shows the entry only when the deployment enables MCP', () => {
+    expect(componentSource).toContain("render: () => h(Icon, { name: 'mcp' })")
+    expect(componentSource).toContain('const flagMCP = makeSidebarFlag(FeatureFlags.mcp)')
+    expect(componentSource).toMatch(/path: '\/settings\/mcp'[^\n]*icon: MCPIcon, featureFlag: flagMCP/)
+    expect(componentSource).toMatch(/if \(flagMCP\(\)\) filtered\.push\(\{ path: '\/settings\/mcp'[^\n]*icon: MCPIcon/)
+    expect(componentSource).not.toMatch(/path: '\/settings\/mcp'[^\n]*PluginIcon/)
   })
 })

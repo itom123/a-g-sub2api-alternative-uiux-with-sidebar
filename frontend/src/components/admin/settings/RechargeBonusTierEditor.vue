@@ -31,7 +31,7 @@
           {{ t('admin.settings.payment.rechargeBonus.modeLabel') }}
         </span>
         <div
-          class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-600 dark:bg-dark-800"
+          class="ag-segmented ag-segmented-sm"
           role="group"
         >
           <button

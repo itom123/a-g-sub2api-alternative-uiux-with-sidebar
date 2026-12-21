@@ -1,8 +1,21 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <div class="channel-pricing-heading">
+      <div>
+        <h1>{{ t('admin.channels.catalog.heading') }}</h1>
+        <p>{{ t('admin.channels.catalog.description') }}</p>
+      </div>
+      <div class="channel-pricing-modes" role="group" :aria-label="t('admin.channels.catalog.viewMode')">
+        <button type="button" :aria-pressed="pricingView === 'standard'" data-testid="catalog-mode-standard" @click="pricingView = 'standard'">{{ t('admin.channels.catalog.standardMode') }}</button>
+        <button type="button" :aria-pressed="pricingView === 'custom'" data-testid="catalog-mode-custom" @click="pricingView = 'custom'">{{ t('admin.channels.catalog.customMode') }}</button>
+      </div>
+    </div>
+    <PricingVisibilityPanel class="channel-pricing-visibility" />
+    <StandardPricingCatalog v-if="pricingView === 'standard'" />
+    <p v-if="pricingView === 'custom'" class="channel-pricing-custom-hint">{{ t('admin.channels.catalog.customHint') }}</p>
+    <TablePageLayout v-show="pricingView === 'custom'" class="channel-pricing-custom">
       <template #filters>
-        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:flex-wrap lg:items-start">
           <!-- Left: Search + Filters -->
           <div class="flex flex-1 flex-wrap items-center gap-3">
             <div class="relative w-full sm:w-64">
@@ -30,7 +43,7 @@
           </div>
 
           <!-- Right: Actions -->
-          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
+          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:ml-auto lg:w-auto">
             <button
               @click="loadChannels"
               :disabled="loading"
@@ -96,23 +109,16 @@
             </span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <button
-                @click="openEditDialog(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
-              >
-                <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit', 'Edit') }}</span>
-              </button>
-              <button
-                @click="handleDelete(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-              >
-                <Icon name="trash" size="sm" />
-                <span class="text-xs">{{ t('common.delete', 'Delete') }}</span>
-              </button>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <RowActions
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.name}`"
+              :actions="[
+                { key: 'pricing', icon: 'refresh', label: t('admin.channels.catalog.maintainPrices', '维护报价'), onSelect: () => openPricingDialog(row) },
+                { key: 'edit', icon: 'edit', label: t('common.edit', 'Edit'), onSelect: () => openEditDialog(row) },
+                { key: 'delete', icon: 'trash', label: t('common.delete', 'Delete'), tone: 'danger', onSelect: () => handleDelete(row) }
+              ]"
+            />
           </template>
 
           <template #empty>
@@ -220,6 +226,22 @@
               </label>
               <p class="mt-1 ml-6 text-xs text-gray-400">
                 {{ t('admin.channels.form.restrictModelsHint', 'When enabled, only models in the pricing list are allowed. Others will be rejected.') }}
+              </p>
+            </div>
+
+            <!-- Expose actual response model to users -->
+            <div>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  v-model="form.expose_response_model"
+                  data-testid="channel-expose-response-model"
+                  class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                />
+                <span class="input-label mb-0">{{ t('admin.channels.form.exposeResponseModel', 'Show Actual Model to Users') }}</span>
+              </label>
+              <p class="mt-1 ml-6 text-xs text-gray-400">
+                {{ t('admin.channels.form.exposeResponseModelHint') }}
               </p>
             </div>
 
@@ -355,6 +377,27 @@
                   </p>
                 </div>
                 <Toggle v-model="section.codex_image_generation_bridge" />
+              </div>
+            </div>
+
+            <!-- Codex Video Read Bridge (OpenAI only) -->
+            <div v-if="section.platform === 'openai'" class="border-t border-gray-200 pt-3 dark:border-dark-600">
+              <div class="flex items-center justify-between gap-4">
+                <div class="min-w-0">
+                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                    {{ t('admin.channels.form.codexVideoReadBridge') }}
+                  </label>
+                  <p class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+                    {{ t('admin.channels.form.codexVideoReadBridgeHint') }}
+                  </p>
+                </div>
+                <div class="w-36 flex-shrink-0">
+                  <Select
+                    v-model="section.codex_video_read_bridge"
+                    data-testid="channel-codex-video-read-bridge-select"
+                    :options="codexVideoReadBridgeOptions"
+                  />
+                </div>
               </div>
             </div>
 
@@ -676,6 +719,7 @@ import { platformTextClass, platformBadgeLightClass, platformLabel as catalogPla
 import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformCatalog'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -686,11 +730,16 @@ import Icon from '@/components/icons/Icon.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
+import StandardPricingCatalog from '@/components/admin/channel/StandardPricingCatalog.vue'
+import { useRoute } from 'vue-router'
+import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
 
 const { t } = useI18n()
 const appStore = useAppStore()
+const route = useRoute()
+const pricingView = ref<'standard' | 'custom'>(route?.query.view === 'custom' ? 'custom' : 'standard')
 
 // Web Search global enabled state (loaded once on mount)
 // Platforms that support the account-level Web Search emulation toggle
@@ -727,6 +776,8 @@ interface FormPricingRule {
 }
 
 // ── Platform Section type ──
+type CodexVideoReadBridgeChannelMode = 'inherit' | 'enabled' | 'disabled'
+
 interface PlatformSection {
   platform: GroupPlatform
   enabled: boolean
@@ -736,6 +787,7 @@ interface PlatformSection {
   model_pricing: PricingFormEntry[]
   web_search_emulation: boolean
   codex_image_generation_bridge: boolean
+  codex_video_read_bridge: CodexVideoReadBridgeChannelMode
   bedrock_cc_compat: boolean
   account_stats_pricing_rules: FormPricingRule[]
 }
@@ -767,6 +819,12 @@ const billingModelSourceOptions = computed(() => [
   { value: 'requested', label: t('admin.channels.form.billingModelSourceRequested', 'Bill by requested model') },
   { value: 'upstream', label: t('admin.channels.form.billingModelSourceUpstream', 'Bill by final upstream model') },
   { value: 'response_model', label: t('admin.channels.form.billingModelSourceResponse', 'Bill by upstream response model') }
+])
+
+const codexVideoReadBridgeOptions = computed(() => [
+  { value: 'inherit' as CodexVideoReadBridgeChannelMode, label: t('admin.channels.form.codexVideoReadBridgeInherit', 'Follow global') },
+  { value: 'enabled' as CodexVideoReadBridgeChannelMode, label: t('admin.channels.form.codexVideoReadBridgeEnabled', 'Enable') },
+  { value: 'disabled' as CodexVideoReadBridgeChannelMode, label: t('admin.channels.form.codexVideoReadBridgeDisabled', 'Disable') }
 ])
 
 // ── State ──
@@ -805,6 +863,7 @@ const form = reactive({
   description: '',
   status: 'active',
   restrict_models: false,
+  expose_response_model: false,
   billing_model_source: 'channel_mapped' as string,
   platforms: [] as PlatformSection[],
   apply_pricing_to_account_stats: false,
@@ -837,6 +896,7 @@ function addPlatformSection(platform: GroupPlatform) {
     model_pricing: [],
     web_search_emulation: false,
     codex_image_generation_bridge: false,
+    codex_video_read_bridge: 'inherit',
     bedrock_cc_compat: false,
     account_stats_pricing_rules: [],
   })
@@ -913,9 +973,11 @@ function addPricingEntry(sectionIdx: number) {
     output_price: null,
     cache_write_price: null,
     cache_write_1h_price: null,
+    cache_write_12h_price: null,
     cache_read_price: null,
     fast_multiplier: null,
     flex_multiplier: null,
+    ultrafast_multiplier: null,
     reasoning_effort_multipliers: null,
     image_input_price: null,
     image_output_price: null,
@@ -1062,6 +1124,7 @@ function addRulePricingEntry(sectionIdx: number, ruleIndex: number) {
     output_price: null,
     cache_write_price: null,
     cache_write_1h_price: null,
+    cache_write_12h_price: null,
     cache_read_price: null,
     image_input_price: null,
     image_output_price: null,
@@ -1180,6 +1243,7 @@ function accountStatsRulesToAPI(): AccountStatsPricingRule[] {
             output_price: mTokToPerToken(p.output_price),
             cache_write_price: mTokToPerToken(p.cache_write_price),
             cache_write_1h_price: mTokToPerToken(p.cache_write_1h_price),
+            cache_write_12h_price: mTokToPerToken(p.cache_write_12h_price),
             cache_read_price: mTokToPerToken(p.cache_read_price),
             reasoning_effort_multipliers: formReasoningEffortMultipliersToAPI(p.reasoning_effort_multipliers),
             image_input_price: mTokToPerToken(p.image_input_price),
@@ -1224,9 +1288,11 @@ function formToAPI(): { group_ids: number[], model_pricing: ChannelModelPricing[
         output_price: mTokToPerToken(entry.output_price),
         cache_write_price: mTokToPerToken(entry.cache_write_price),
         cache_write_1h_price: mTokToPerToken(entry.cache_write_1h_price),
+        cache_write_12h_price: mTokToPerToken(entry.cache_write_12h_price),
         cache_read_price: mTokToPerToken(entry.cache_read_price),
         fast_multiplier: entry.fast_multiplier != null && entry.fast_multiplier !== '' ? Number(entry.fast_multiplier) : null,
         flex_multiplier: entry.flex_multiplier != null && entry.flex_multiplier !== '' ? Number(entry.flex_multiplier) : null,
+        ultrafast_multiplier: entry.ultrafast_multiplier != null && entry.ultrafast_multiplier !== '' ? Number(entry.ultrafast_multiplier) : null,
         reasoning_effort_multipliers: formReasoningEffortMultipliersToAPI(entry.reasoning_effort_multipliers),
         image_input_price: mTokToPerToken(entry.image_input_price),
         image_output_price: mTokToPerToken(entry.image_output_price),
@@ -1265,18 +1331,25 @@ function formToAPI(): { group_ids: number[], model_pricing: ChannelModelPricing[
     delete featuresConfig.codex_image_generation_bridge
   }
 
-  const bedrockCCCompat: Record<string, boolean> = {}
+  const codexVideoReadBridge: Record<string, boolean> = {}
   for (const section of form.platforms) {
     if (!section.enabled) continue
-    if (section.platform === 'anthropic') {
-      bedrockCCCompat[section.platform] = !!section.bedrock_cc_compat
+    if (section.platform === 'openai' && section.codex_video_read_bridge !== 'inherit') {
+      codexVideoReadBridge[section.platform] = section.codex_video_read_bridge === 'enabled'
     }
   }
-  if (Object.keys(bedrockCCCompat).length > 0) {
-    featuresConfig.bedrock_cc_compat = bedrockCCCompat
+  if (Object.keys(codexVideoReadBridge).length > 0) {
+    featuresConfig.codex_video_read_bridge = codexVideoReadBridge
   } else {
-    delete featuresConfig.bedrock_cc_compat
+    delete featuresConfig.codex_video_read_bridge
   }
+
+  // The backend reads a channel-level boolean; send false explicitly to clear it on update.
+  featuresConfig.bedrock_cc_compat = form.platforms.some(
+    section => section.enabled && section.platform === 'anthropic' && section.bedrock_cc_compat
+  )
+  // Channel-level boolean: lets users see the actual response model in usage records.
+  featuresConfig.expose_response_model = !!form.expose_response_model
 
   return { group_ids: uniqueGroupIds, model_pricing, model_mapping, features_config: featuresConfig }
 }
@@ -1325,9 +1398,11 @@ function apiToForm(channel: Channel): PlatformSection[] {
         output_price: perTokenToMTok(p.output_price),
         cache_write_price: perTokenToMTok(p.cache_write_price),
         cache_write_1h_price: perTokenToMTok(p.cache_write_1h_price),
+        cache_write_12h_price: perTokenToMTok(p.cache_write_12h_price),
         cache_read_price: perTokenToMTok(p.cache_read_price),
         fast_multiplier: p.fast_multiplier,
         flex_multiplier: p.flex_multiplier,
+        ultrafast_multiplier: p.ultrafast_multiplier,
         reasoning_effort_multipliers: p.reasoning_effort_multipliers ? { ...p.reasoning_effort_multipliers } : null,
         image_input_price: perTokenToMTok(p.image_input_price),
         image_output_price: perTokenToMTok(p.image_output_price),
@@ -1342,6 +1417,18 @@ function apiToForm(channel: Channel): PlatformSection[] {
     const webSearchEnabled = wsEmulation?.[platform] === true
     const codexImageGenerationBridge = fc?.codex_image_generation_bridge as Record<string, boolean> | undefined
     const codexImageGenerationBridgeEnabled = codexImageGenerationBridge?.[platform] === true
+    const rawCodexVideoReadBridge = fc?.codex_video_read_bridge
+    let codexVideoReadBridgeMode: CodexVideoReadBridgeChannelMode = 'inherit'
+    if (typeof rawCodexVideoReadBridge === 'boolean') {
+      codexVideoReadBridgeMode = rawCodexVideoReadBridge ? 'enabled' : 'disabled'
+    } else if (rawCodexVideoReadBridge && typeof rawCodexVideoReadBridge === 'object') {
+      const platformValue = (rawCodexVideoReadBridge as Record<string, unknown>)[platform]
+      if (platformValue === true) {
+        codexVideoReadBridgeMode = 'enabled'
+      } else if (platformValue === false) {
+        codexVideoReadBridgeMode = 'disabled'
+      }
+    }
     const bedrockCCCompatEnabled = fc?.bedrock_cc_compat === true
 
     sections.push({
@@ -1353,6 +1440,7 @@ function apiToForm(channel: Channel): PlatformSection[] {
       model_pricing: pricing,
       web_search_emulation: webSearchEnabled,
       codex_image_generation_bridge: codexImageGenerationBridgeEnabled,
+      codex_video_read_bridge: codexVideoReadBridgeMode,
       bedrock_cc_compat: bedrockCCCompatEnabled,
       account_stats_pricing_rules: [],
     })
@@ -1445,6 +1533,7 @@ function resetForm() {
   form.description = ''
   form.status = 'active'
   form.restrict_models = false
+  form.expose_response_model = false
   form.billing_model_source = 'channel_mapped'
   form.platforms = []
   form.apply_pricing_to_account_stats = false
@@ -1461,12 +1550,18 @@ async function openCreateDialog() {
   showDialog.value = true
 }
 
+async function openPricingDialog(channel: Channel) {
+  await openEditDialog(channel)
+  activeTab.value = form.platforms.find(section => section.enabled)?.platform || 'basic'
+}
+
 async function openEditDialog(channel: Channel) {
   editingChannel.value = channel
   form.name = channel.name
   form.description = channel.description || ''
   form.status = channel.status
   form.restrict_models = channel.restrict_models || false
+  form.expose_response_model = channel.features_config?.expose_response_model === true
   form.billing_model_source = channel.billing_model_source || 'channel_mapped'
   form.apply_pricing_to_account_stats = channel.apply_pricing_to_account_stats || false
   // Must load groups first so apiToForm can map groupID → platform
@@ -1519,6 +1614,7 @@ function distributeRulesToPlatforms(apiRules: AccountStatsPricingRule[]) {
         output_price: perTokenToMTok(p.output_price),
         cache_write_price: perTokenToMTok(p.cache_write_price),
         cache_write_1h_price: perTokenToMTok(p.cache_write_1h_price),
+        cache_write_12h_price: perTokenToMTok(p.cache_write_12h_price),
         cache_read_price: perTokenToMTok(p.cache_read_price),
         reasoning_effort_multipliers: p.reasoning_effort_multipliers ? { ...p.reasoning_effort_multipliers } : null,
         image_input_price: perTokenToMTok(p.image_input_price),
@@ -1656,7 +1752,8 @@ async function handleSubmit() {
   for (const section of form.platforms.filter(s => s.enabled)) {
     for (const entry of section.model_pricing) {
       if (!isValidPositiveMultiplier(entry.fast_multiplier) ||
-          !isValidPositiveMultiplier(entry.flex_multiplier)) {
+          !isValidPositiveMultiplier(entry.flex_multiplier) ||
+          !isValidPositiveMultiplier(entry.ultrafast_multiplier)) {
         const platformLabel = t('admin.groups.platforms.' + section.platform, catalogPlatformLabel(section.platform))
         const modelLabel = entry.models.join(', ') || t('admin.channels.form.unnamed')
         appStore.showError(`${platformLabel} - ${modelLabel}: ${t('admin.channels.form.multiplierPositive')}`)
@@ -1791,6 +1888,18 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.channel-pricing-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+.channel-pricing-heading h1 { font-size: 24px; font-weight: 600; line-height: 1.3; margin: 0; }
+.channel-pricing-heading p { margin: 8px 0 0; font-size: 13px; line-height: 1.7; max-width: 76ch; }
+.channel-pricing-heading p:not(#ag), .channel-pricing-custom-hint:not(#ag) { color: color-mix(in srgb, var(--ag-ink) 65%, var(--ag-paper)) !important; }
+.channel-pricing-modes { display: inline-flex; flex-shrink: 0; border: 1px solid var(--ag-rule); padding: 3px; gap: 3px; }
+.channel-pricing-modes button { padding: 9px 16px; min-height: 39px; font-size: 13px; font-weight: 500; }
+.channel-pricing-modes button[aria-pressed='true']:not(#ag) { background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
+.channel-pricing-modes button:focus-visible { outline: 2px solid var(--ag-zone-connect); outline-offset: 2px; }
+.channel-pricing-custom { min-width: 0; }
+.channel-pricing-visibility { margin-bottom: 19px; }
+.channel-pricing-custom-hint { font-size: 13px; line-height: 1.7; margin: 0 0 16px; }
+@media (max-width: 640px) { .channel-pricing-modes { width: 100%; } .channel-pricing-modes button { flex: 1; } }
 .channel-dialog-body {
   display: flex;
   flex-direction: column;

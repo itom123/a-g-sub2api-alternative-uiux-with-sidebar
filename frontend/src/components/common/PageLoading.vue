@@ -10,14 +10,25 @@ import LoadingSpinner from './LoadingSpinner.vue'
 </script>
 
 <style scoped>
+/* A page loading its own data shows the spinner in its own content area, never as a paper sheet over the sidebar and
+   header (it used to be a fixed full-window sheet: owner, 6 December, the screen went white on every load). It appears only
+   after 200 ms, so a quick load shows nothing at all, and then fades in. */
 .ag-page-loading {
-  position: fixed;
-  inset: 0;
-  margin: 0 !important;
-  z-index: 20;
+  position: relative;
   display: grid;
   place-items: center;
-  background: var(--ag-paper);
+  min-height: min(60vh, 480px);
+  margin: 0 !important;
+  animation: ag-page-loading-in 150ms ease-out 200ms both;
+}
+
+@keyframes ag-page-loading-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-page-loading { animation-duration: 1ms; }
 }
 
 .ag-page-loading-caption {

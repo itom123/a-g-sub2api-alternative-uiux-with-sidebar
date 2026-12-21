@@ -1,5 +1,5 @@
 /**
- * Vue Router configuration for Sub2API frontend
+ * Vue Router configuration for the frontend
  * Defines all application routes with lazy loading and navigation guards
  */
 
@@ -199,6 +199,12 @@ const routes: RouteRecordRaw[] = [
 
   // ==================== User Routes ====================
   {
+    path: '/harness',
+    name: 'Harness',
+    component: () => import('@/views/user/HarnessView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'AG_> Harness', titleKey: 'harness.title', descriptionKey: 'harness.routeDescription' }
+  },
+  {
     path: '/',
     redirect: '/home'
   },
@@ -240,9 +246,19 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/career-concierge',
-    name: 'CareerConcierge',
-    component: () => import('@/views/user/CareerConciergeView.vue'),
-    meta: { requiresAuth: true, requiresAdmin: false, title: 'Career Concierge' }
+    redirect: '/glaud'
+  },
+  {
+    path: '/glaud',
+    name: 'Glaud',
+    component: () => import('@/views/user/GlaudView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: 'Glaud', titleKey: 'glaud.title' }
+  },
+  {
+    path: '/admin/glaud',
+    name: 'AdminGlaud',
+    component: () => import('@/views/admin/GlaudAdminView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: 'Glaud access', titleKey: 'glaud.adminTitle' }
   },
   {
     path: '/batch-image',
@@ -268,6 +284,16 @@ const routes: RouteRecordRaw[] = [
       titleKey: 'usage.title',
       descriptionKey: 'usage.description'
     }
+  },
+  // The Usage Town game was retired on 10 December 2026 (internal beta failed); its old addresses land on the
+  // account page and, for administrators, on the engagement forecasts that inherited its mathematics.
+  { path: '/town', redirect: '/dashboard' },
+  { path: '/admin/town', redirect: '/admin/engagement' },
+  {
+    path: '/admin/engagement',
+    name: 'AdminEngagement',
+    component: () => import('@/views/admin/EngagementView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, titleKey: 'engagement.title', descriptionKey: 'engagement.description' }
   },
   {
     path: '/telegram',
@@ -311,9 +337,43 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       requiresAdmin: false,
-      title: 'Available Channels',
+      title: 'Models & groups',
       titleKey: 'availableChannels.title',
       descriptionKey: 'availableChannels.description'
+    }
+  },
+  {
+    path: '/settings/mcp',
+    name: 'MCP',
+    component: () => import('@/views/user/MCPView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'MCP Connection',
+      titleKey: 'mcp.title',
+      descriptionKey: 'mcp.description'
+    }
+  },
+  {
+    path: '/oauth/desktop/authorize',
+    name: 'DesktopAuthorize',
+    component: () => import('@/views/auth/DesktopAuthorizeView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'AG_>',
+      titleKey: 'desktop.title'
+    }
+  },
+  {
+    path: '/oauth/mcp/authorize',
+    name: 'MCPOAuthAuthorize',
+    component: () => import('@/views/auth/MCPOAuthAuthorizeView.vue'),
+    meta: {
+      requiresAuth: true,
+      requiresAdmin: false,
+      title: 'Authorize MCP Application',
+      titleKey: 'mcp.consentTitle'
     }
   },
   {
@@ -392,7 +452,7 @@ const routes: RouteRecordRaw[] = [
       requiresAuth: false,
       requiresAdmin: false,
       title: 'Payment Result',
-      titleKey: 'payment.result.success',
+      titleKey: 'payment.result.title',
       requiresPayment: false
     }
   },
@@ -859,6 +919,20 @@ router.beforeEach(async (to, _from, next) => {
     authInitialized = true
   }
 
+  // checkAuth already started the private profile refresh. Never use cached
+  // profile data, public capabilities or an admin role to admit a deep link.
+  if (to.name === 'Harness') {
+    if (!authStore.isAuthenticated) {
+      next({ path: '/login', query: { redirect: to.fullPath } })
+      return
+    }
+    await authStore.awaitHarnessOwner()
+    if (!authStore.harnessOwnerId) {
+      next(authStore.isAdmin ? '/admin/dashboard' : '/dashboard')
+      return
+    }
+  }
+
   // Set page title
   const appStore = useAppStore()
   const adminSettingsStore = useAdminSettingsStore()
@@ -951,7 +1025,7 @@ router.beforeEach(async (to, _from, next) => {
     return
   }
 
-  // Check admin requirement
+  // Check admin requirement.
   if (requiresAdmin && !authStore.isAdmin) {
     // User is authenticated but not admin, redirect to user dashboard
     next('/dashboard')

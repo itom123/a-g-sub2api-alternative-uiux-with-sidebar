@@ -53,19 +53,7 @@
                 t('admin.accounts.stats.totalCost')
               }}</span>
               <div class="rounded-lg bg-emerald-100 p-1.5 dark:bg-emerald-900/30">
-                <svg
-                  class="h-4 w-4 text-emerald-600 dark:text-emerald-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path stroke-width="1.5"
-                    stroke-linecap="square"
-                    stroke-linejoin="miter"
-
-                    fill="none" stroke="currentColor" d="M19 5H5V12H19V19H5M12 1V23"
-                  />
-                </svg>
+                <Icon name="dollar" size="sm" class="text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -143,19 +131,7 @@
                 t('admin.accounts.stats.avgDailyRequests')
               }}</span>
               <div class="rounded-lg bg-purple-100 p-1.5 dark:bg-purple-900/30">
-                <svg
-                  class="h-4 w-4 text-purple-600 dark:text-purple-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path stroke-width="1.5"
-                    stroke-linecap="square"
-                    stroke-linejoin="miter"
-
-                    fill="none" stroke="currentColor" d="M3 4H21V17H3ZM7 12L10 9L13 12L17 8M12 17V21M8 23L12 19L16 23"
-                  />
-                </svg>
+                <Icon name="presentation" size="sm" class="text-purple-600 dark:text-purple-400" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -173,19 +149,7 @@
           <div class="card p-4">
             <div class="mb-3 flex items-center gap-2">
               <div class="rounded-lg bg-cyan-100 p-1.5 dark:bg-cyan-900/30">
-                <svg
-                  class="h-4 w-4 text-cyan-600 dark:text-cyan-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path stroke-width="1.5"
-                    stroke-linecap="square"
-                    stroke-linejoin="miter"
-
-                    fill="none" stroke="currentColor" d="M3 3H21V21H3ZM12 6V12H17"
-                  />
-                </svg>
+                <Icon name="clock" size="sm" class="text-cyan-600 dark:text-cyan-400" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.todayOverview')
@@ -433,14 +397,11 @@
           <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('admin.accounts.stats.usageTrend') }}
           </h3>
+          <!-- The key (ChartKey, §26): each line's total for the range or the hovered time, outside the canvas. -->
+          <ChartKey v-if="trendChartData" ref="keyRoot" class="ag-stats-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" />
           <div class="h-64">
-            <Line v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" />
-            <div
-              v-else
-              class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-            >
-              {{ t('admin.dashboard.noDataAvailable') }}
-            </div>
+            <Line v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" :plugins="[key.plugin]" />
+            <EmptyState v-else shape="plot" :title="t('admin.dashboard.noDataAvailable')" />
           </div>
         </div>
 
@@ -461,13 +422,7 @@
       </template>
 
       <!-- No Data State -->
-      <div
-        v-else-if="!loading"
-        class="flex flex-col items-center justify-center py-12 text-gray-500 dark:text-gray-400"
-      >
-        <Icon name="chartBar" size="xl" class="mb-4 h-12 w-12" :stroke-width="1.5" />
-        <p class="text-sm">{{ t('admin.accounts.stats.noData') }}</p>
-      </div>
+      <EmptyState v-else-if="!loading" shape="plot" :title="t('admin.accounts.stats.noData')" />
     </div>
 
     <template #footer>
@@ -484,6 +439,9 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 import { cnyCost, currencyRate } from '@/utils/currency'
 
 import { ref, watch, computed } from 'vue'
@@ -583,6 +541,20 @@ const trendChartData = computed(() => {
   }
 })
 
+// The key: money lines in yuan, counts as whole numbers; totals for the range or the hovered time.
+const key = useChartKey({ followHover: true })
+const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
+const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (trendChartData.value?.labels ?? []) as string[], key)
+const keyCaption = computed(() => (keyFocus.value === null ? t('chartKey.rangeTotal') : String(trendChartData.value?.labels[keyFocus.value] ?? '')))
+const keySections = computed<ChartKeySection[]>(() => {
+  const data = trendChartData.value
+  if (!data) return []
+  return [{ key: 'usage', title: t('admin.accounts.stats.usageTrend'), valueLabel: t('chartKey.total'), rows: datasetRows(data.datasets, key, keyFocus.value, (value, index) => {
+    if (value === null) return '—'
+    return (data.datasets[index] as { yAxisID?: string }).yAxisID === 'y' ? `¥${formatCost(value)}` : Math.round(value).toLocaleString()
+  }) }]
+})
+
 // Line chart options with dual Y-axis
 const lineChartOptions = computed(() => ({
   responsive: true,
@@ -592,18 +564,8 @@ const lineChartOptions = computed(() => ({
     mode: 'index' as const
   },
   plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
-    },
+    // The key sits outside the canvas (ChartKey above the plot).
+    legend: { display: false },
     tooltip: {
       callbacks: {
         label: (context: any) => {

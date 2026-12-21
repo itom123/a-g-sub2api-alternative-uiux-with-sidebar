@@ -2,12 +2,9 @@
   <section
     class="card flex min-h-[360px] flex-col overflow-hidden !rounded-3xl !p-6 shadow-sm ring-1 ring-gray-900/5 dark:!bg-dark-800 dark:ring-dark-700"
   >
-    <div class="card-header mb-4 flex shrink-0 flex-wrap items-start justify-between gap-3 !border-0 !p-0">
+    <div class="card-header mb-4 flex shrink-0 flex-wrap items-center justify-between gap-3 !border-0 !p-0">
       <div class="min-w-0">
         <h2 class="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-white">
-          <span class="inline-flex h-4 w-4 text-sky-500" aria-hidden="true">
-            <Icon name="chartBar" size="sm" />
-          </span>
           {{ t('channelMonitorV2.chart.title') }}
         </h2>
         <p class="mt-0.5 text-xs text-gray-500 dark:text-dark-400">
@@ -15,19 +12,10 @@
         </p>
       </div>
       <div class="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 text-xs text-gray-500 dark:text-gray-400 sm:w-auto">
-        <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-red-500"></span>{{ t('channelMonitorV2.chart.errorLegend') }}
-        </span>
-        <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-emerald-500"></span>{{ t('channelMonitorV2.chart.cacheLegend') }}
-        </span>
-        <span class="flex shrink-0 items-center gap-1">
-          <span class="h-2 w-2 rounded-full bg-sky-500"></span>{{ t('channelMonitorV2.chart.ttftLegend') }}
-        </span>
         <span class="badge badge-gray shrink-0">{{ bucketLabel }}</span>
         <button
           type="button"
-          class="inline-flex shrink-0 items-center rounded-lg border border-gray-200 bg-white px-2 py-1 text-[11px] font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-50 dark:border-dark-700 dark:bg-dark-900 dark:text-gray-300 dark:hover:bg-dark-800"
+          class="btn btn-secondary shrink-0"
           :disabled="!zoomed"
           @click="resetChartZoom"
         >
@@ -39,17 +27,20 @@
       <div v-if="loading" class="flex h-[280px] items-center justify-center sm:h-[300px]">
         <div class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
       </div>
-      <div
-        v-else-if="chartData"
-        ref="chartRef"
-        class="h-[280px] sm:h-[300px]"
-        @wheel="onChartWheel"
-      >
-        <Line :data="chartData" :options="chartOptions" />
-      </div>
+      <template v-else-if="chartData">
+        <!-- One key (ChartKey, §26) for the error and cache rates and first-token time: the range's average or the hovered
+             time's, in each line's drawn ink and dash. It replaces the coloured dots and the canvas legend (two keys). -->
+        <ChartKey ref="keyRoot" class="ag-monitor-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" />
+        <div
+          ref="chartRef"
+          class="h-[280px] sm:h-[300px]"
+          @wheel="onChartWheel"
+        >
+          <Line :data="chartData" :options="chartOptions" :plugins="[key.plugin]" />
+        </div>
+      </template>
       <div v-else class="flex h-[280px] items-center justify-center sm:h-[300px]">
-        <EmptyState
-          :title="t('channelMonitorV2.chart.emptyTitle')"
+        <EmptyState shape="plot" :title="t('channelMonitorV2.chart.emptyTitle')"
           :description="t('channelMonitorV2.empty.description')"
         />
       </div>
@@ -70,10 +61,13 @@ import {
   Tooltip,
   Legend,
   Filler,
+  type Scale,
+  type CartesianScaleOptions,
 } from 'chart.js'
 import { Line } from 'vue-chartjs'
 import EmptyState from '@/components/common/EmptyState.vue'
-import Icon from '@/components/icons/Icon.vue'
+import ChartKey from '@/components/charts/ChartKey.vue'
+import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'
 import type { MonitorCoverage, MonitorMetric, MonitorHealth } from '@/api/channelMonitorV2'
 import { hasMonitorObservation, formatMonitorMs, formatMonitorPercent } from '@/features/channel-monitor-v2/monitorFormat'
 import {
@@ -86,7 +80,7 @@ import {
 } from '@/features/channel-monitor-v2/monitorZoom'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
-ChartJS.defaults.font.family = 'Futura, Jost, Century Gothic, MiSans, PingFang SC, Microsoft YaHei, Arial, sans-serif'
+ChartJS.defaults.font.family = (typeof document !== 'undefined' && getComputedStyle(document.documentElement).getPropertyValue('--ag-font').trim()) || "'JetBrains Mono', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', monospace"
 const { t, locale } = useI18n()
 
 const props = defineProps<{
@@ -112,14 +106,15 @@ const bucketLabel = computed(() => {
 const chartData = computed(() => {
   const points = visibleTrend.value
   if (!points.length) return null
-  const labels = points.map((p) =>
-    new Intl.DateTimeFormat(locale.value || undefined, {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(new Date(p.bucket_start))
-  )
+  // Keep local time, with the stable shape understood by AG's compact-axis
+  // helper. Locale punctuation / AM-PM previously became truncated names.
+  const timeFormat = new Intl.DateTimeFormat(locale.value || undefined, {
+    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  })
+  const labels = points.map((point) => {
+    const parts = Object.fromEntries(timeFormat.formatToParts(new Date(point.bucket_start)).map(part => [part.type, part.value]))
+    return `${parts.month}-${parts.day} ${parts.hour}:${parts.minute}`
+  })
   const errorRates = smoothTrend(points.map((p) => hasMonitorObservation(p.metrics, p.health) ? (p.metrics.error_rate || 0) * 100 : null))
   const cacheRates = smoothTrend(points.map((p) => hasMonitorObservation(p.metrics, p.health) ? (p.metrics.cache_rate || 0) * 100 : null))
   const ttftP50 = smoothTrend(points.map((p) => p.metrics.ttft?.p50_ms ?? null))
@@ -204,6 +199,17 @@ function smoothTrend(values: Array<number | null>): Array<number | null> {
   })
 }
 
+const key = useChartKey({ followHover: true })
+const keyRoot = ref<{ $el?: HTMLElement } | null>(null)
+const keyFocus = useKeyFocus(computed(() => keyRoot.value?.$el ?? null), () => (chartData.value?.labels ?? []) as string[], key)
+const keyCaption = computed(() => (keyFocus.value === null ? t('chartKey.average') : String(chartData.value?.labels[keyFocus.value] ?? '')))
+const keySections = computed<ChartKeySection[]>(() => {
+  const data = chartData.value
+  if (!data) return []
+  return [{ key: 'monitor', title: t('channelMonitorV2.chart.title'), valueLabel: t('chartKey.average'), rows: datasetRows(data.datasets, key, keyFocus.value,
+    (value, index) => (value === null ? '—' : index === 2 ? formatMonitorMs(value) : formatMonitorPercent(value / 100)), () => 'mean') }]
+})
+
 const chartOptions = computed(() => {
   const text = '#000000'
   const grid = '#000000'
@@ -215,7 +221,8 @@ const chartOptions = computed(() => {
     maintainAspectRatio: false,
     interaction: { mode: 'index' as const, intersect: false },
     plugins: {
-      legend: { display: true, labels: { color: '#000000', boxWidth: 24, font: { size: 12 } } },
+      // The key sits outside the canvas (ChartKey above the plot).
+      legend: { display: false },
       tooltip: {
         backgroundColor: tooltipBg,
         titleColor: tooltipTitle,
@@ -240,6 +247,11 @@ const chartOptions = computed(() => {
     scales: {
       x: {
         ticks: { color: text, maxRotation: 0, autoSkip: true, maxTicksLimit: 8, autoSkipPadding: 10, font: { size: 10 } },
+        afterBuildTicks(axis: Scale) {
+          // Two value axes leave less plot width than the card. Keep breathing
+          // room between the existing compact time labels on small canvases.
+          (axis.options as CartesianScaleOptions).ticks.maxTicksLimit = axis.chart.width < 360 ? 2 : axis.chart.width < 640 ? 3 : 8
+        },
         grid: { display: false },
       },
       yPct: {

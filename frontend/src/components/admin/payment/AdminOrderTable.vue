@@ -2,7 +2,7 @@
   <div class="space-y-4">
     <div class="card p-4">
       <div class="flex flex-wrap items-center gap-3">
-        <div class="flex-1 sm:max-w-64">
+        <div class="min-w-[12rem] flex-1 sm:max-w-64">
           <input
             v-model="searchQuery"
             type="text"
@@ -29,7 +29,7 @@
           class="w-36"
           @change="emitFiltersChanged"
         />
-        <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
+        <div class="flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
           <button
             @click="emit('refresh')"
             :disabled="loading"
@@ -88,40 +88,16 @@
         <span class="text-xs text-gray-500 dark:text-gray-400">{{ formatDateTime(value) }}</span>
       </template>
 
-      <template #cell-actions="{ row }">
-        <div class="flex items-center gap-2">
-          <button
-            @click="emit('detail', row)"
-            class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-700 dark:hover:bg-gray-800/50 dark:hover:text-gray-300"
-          >
-            <Icon name="eye" size="sm" />
-            <span class="text-xs">{{ t('common.view') }}</span>
-          </button>
-          <button
-            v-if="row.status === 'PENDING'"
-            @click="emit('cancel', row)"
-            class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-yellow-50 hover:text-yellow-600 dark:hover:bg-yellow-900/20 dark:hover:text-yellow-400"
-          >
-            <Icon name="x" size="sm" />
-            <span class="text-xs">{{ t('payment.orders.cancel') }}</span>
-          </button>
-          <button
-            v-if="row.status === 'FAILED'"
-            @click="emit('retry', row)"
-            class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-900/20 dark:hover:text-blue-400"
-          >
-            <Icon name="refresh" size="sm" />
-            <span class="text-xs">{{ t('payment.admin.retry') }}</span>
-          </button>
-          <button
-            v-if="canRefundRow(row)"
-            @click="emit('refund', row)"
-            class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
-          >
-            <Icon name="dollar" size="sm" />
-            <span class="text-xs">{{ t('payment.admin.refund') }}</span>
-          </button>
-        </div>
+      <template #cell-actions="{ row, mobile }">
+        <RowActions
+          :mobile="mobile"
+          :actions="[
+            { key: 'detail', icon: 'eye', label: t('common.view'), onSelect: () => emit('detail', row) },
+            row.status === 'PENDING' && { key: 'cancel', icon: 'x', label: t('payment.orders.cancel'), onSelect: () => emit('cancel', row) },
+            row.status === 'FAILED' && { key: 'retry', icon: 'refresh', label: t('payment.admin.retry'), onSelect: () => emit('retry', row) },
+            canRefundRow(row) && { key: 'refund', icon: 'dollar', label: t('payment.admin.refund'), tone: 'danger', onSelect: () => emit('refund', row) }
+          ]"
+        />
       </template>
     </DataTable>
 
@@ -142,6 +118,7 @@ import { ref, reactive, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PaymentOrder } from '@/types/payment'
 import type { Column } from '@/components/common/types'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import Select from '@/components/common/Select.vue'

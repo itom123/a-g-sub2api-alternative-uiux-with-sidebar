@@ -1,5 +1,5 @@
 <template>
-  <div v-if="!isDesktopViewport" class="space-y-3">
+  <div v-if="!isDesktopViewport" class="data-card-list space-y-3">
     <template v-if="loading">
       <div v-for="i in 5" :key="i" class="rounded-lg border border-gray-200 bg-white p-4 dark:border-dark-700 dark:bg-dark-900">
         <div class="space-y-3">
@@ -15,18 +15,9 @@
     </template>
 
     <template v-else-if="!data || data.length === 0">
-      <div class="rounded-lg border border-gray-200 bg-white p-12 text-center dark:border-dark-700 dark:bg-dark-900">
+      <div class="rounded-lg border border-gray-200 bg-white dark:border-dark-700 dark:bg-dark-900">
         <slot name="empty">
-          <div class="flex flex-col items-center">
-            <Icon
-              name="inbox"
-              size="xl"
-              class="mb-4 h-12 w-12 text-gray-400 dark:text-dark-500"
-            />
-            <p class="text-lg font-medium text-gray-900 dark:text-gray-100">
-              {{ t('empty.noData') }}
-            </p>
-          </div>
+          <EmptyState :title="t('empty.noData')" />
         </slot>
       </div>
     </template>
@@ -55,8 +46,8 @@
         }"
         @click="clickableRows && emit('rowClick', row)"
       >
-        <div class="space-y-3">
-          <div v-if="selectable" class="flex justify-end">
+        <div :class="hasMobileRoles ? 'data-card-roles' : 'space-y-3'">
+          <div v-if="selectable" class="flex justify-end" data-mobile-role="select">
             <input
               type="checkbox"
               class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
@@ -71,19 +62,23 @@
             v-for="column in dataColumns"
             :key="column.key"
             :data-field="column.key"
+            :data-mobile-role="column.mobileRole"
             class="data-card-field flex min-w-0 items-start justify-between gap-4"
             :class="{ 'data-card-field-stacked': column.mobileLayout === 'stacked' }"
           >
-            <span class="data-card-label text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400">
+            <span
+              class="data-card-label text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-dark-400"
+              :class="{ 'sr-only': column.mobileRole === 'select' || column.mobileRole === 'title' || column.mobileRole === 'corner' || column.mobileRole === 'lead' }"
+            >
               {{ column.fullLabel || column.label }}
             </span>
-            <div class="data-card-value min-w-0 max-w-full text-right text-sm text-gray-900 dark:text-gray-100">
+            <div class="data-card-value min-w-0 max-w-full [overflow-wrap:anywhere] text-right text-sm text-gray-900 dark:text-gray-100">
               <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]" :expanded="actionsExpanded" :mobile="true">
                 {{ column.formatter ? column.formatter(row[column.key], row) : row[column.key] }}
               </slot>
             </div>
           </div>
-          <div v-if="hasActionsColumn" class="border-t border-gray-200 pt-3 dark:border-dark-700">
+          <div v-if="hasActionsColumn" class="data-card-actions border-t border-gray-200 pt-3 dark:border-dark-700">
             <slot name="cell-actions" :row="row" :value="row['actions']" :expanded="actionsExpanded" :mobile="true"></slot>
           </div>
         </div>
@@ -191,19 +186,10 @@
         <tr v-else-if="!data || data.length === 0">
           <td
             :colspan="tableColumnCount"
-            :class="['py-12 text-center text-gray-500 dark:text-dark-400', getAdaptivePaddingClass()]"
+            class="p-0"
           >
             <slot name="empty">
-              <div class="flex flex-col items-center">
-                <Icon
-                  name="inbox"
-                  size="xl"
-                  class="mb-4 h-12 w-12 text-gray-400 dark:text-dark-500"
-                />
-                <p class="text-lg font-medium text-gray-900 dark:text-gray-100">
-                  {{ t('empty.noData') }}
-                </p>
-              </div>
+              <EmptyState :title="t('empty.noData')" />
             </slot>
           </td>
         </tr>
@@ -272,11 +258,11 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useVirtualizer, observeElementRect as observeElementRectDefault } from '@tanstack/vue-virtual'
 import { useI18n } from 'vue-i18n'
 import type { Column } from './types'
-import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
 
@@ -584,8 +570,11 @@ const getColumnAriaSort = (key: string) => {
 
 const getHeaderContentAlignmentClass = (column: Column) => {
   const className = column.class || ''
-  if (className.includes('text-center')) return 'justify-center'
-  if (className.includes('text-right')) return 'justify-end'
+  // The sort arrows hang beside the label instead of shifting it, so a centred or right-aligned label lines up
+  // with the column's values: a centred label is balanced by padding as wide as the arrows (w-4 + space-x-1),
+  // and a right-aligned one puts the arrows on its left.
+  if (className.includes('text-center')) return column.sortable ? 'justify-center pl-5' : 'justify-center'
+  if (className.includes('text-right')) return column.sortable ? 'flex-row-reverse justify-start space-x-reverse' : 'justify-end'
   return 'justify-start'
 }
 
@@ -651,6 +640,8 @@ const resolveStableRowKey = (row: any): string | number | undefined => {
 const resolveRowKey = (row: any, index: number) => resolveStableRowKey(row) ?? index
 
 const dataColumns = computed(() => props.columns.filter((column) => column.key !== 'actions'))
+// A page that gives its columns phone-card roles gets the composed card; every other table keeps label/value rows.
+const hasMobileRoles = computed(() => dataColumns.value.some((column) => column.mobileRole))
 const columnsSignature = computed(() =>
   props.columns.map((column) => `${column.key}:${column.sortable ? '1' : '0'}`).join('|')
 )
@@ -978,12 +969,27 @@ defineExpose({
   overflow-wrap: anywhere;
 }
 
+/* A value sits at the card's right edge whatever markup its cell renders. Text and badges already follow
+   text-align: right; block content (flex rows, stacks of lines) shrinks to its own width and moves right,
+   and the lines of a stack line up on their right edge too. */
+.data-card-field:not(.data-card-field-stacked):not([data-mobile-role]) > .data-card-value > :deep(:is(div, p, ul, dl)) {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+}
+.data-card-field:not(.data-card-field-stacked):not([data-mobile-role]) > .data-card-value :deep(:is(.space-y-0\.5, .space-y-1, .space-y-1\.5, .space-y-2)) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
 .data-card-field-stacked {
   flex-direction: column;
   gap: 4px;
 }
 
-.data-card-field-stacked > .data-card-label {
+.data-card-field-stacked > .data-card-label,
+.data-card-field[data-mobile-role] > .data-card-label {
   max-width: 100%;
 }
 

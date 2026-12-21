@@ -15,8 +15,6 @@ const {
   listAccounts,
   showError,
   showSuccess,
-  isCurrentStep,
-  nextStep,
   authState,
 } = vi.hoisted(() => ({
   listGroups: vi.fn(),
@@ -29,8 +27,6 @@ const {
   listAccounts: vi.fn(),
   showError: vi.fn(),
   showSuccess: vi.fn(),
-  isCurrentStep: vi.fn(),
-  nextStep: vi.fn(),
   authState: { isSimpleMode: false },
 }))
 
@@ -45,6 +41,7 @@ const messages: Record<string, string> = {
   'admin.groups.columns.accounts': 'Accounts',
   'admin.groups.columns.capacity': 'Capacity',
   'admin.groups.columns.usage': 'Usage',
+  'admin.groups.columns.usageSplit': 'Usage today / yesterday / total',
   'admin.groups.columns.status': 'Status',
   'admin.groups.columns.actions': 'Actions',
   'admin.groups.usageToday': 'Today',
@@ -89,13 +86,6 @@ vi.mock('@/stores/app', () => ({
 
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => authState,
-}))
-
-vi.mock('@/stores/onboarding', () => ({
-  useOnboardingStore: () => ({
-    isCurrentStep,
-    nextStep,
-  }),
 }))
 
 vi.mock('vue-i18n', async () => {
@@ -223,6 +213,7 @@ const mountView = async () => {
         GroupRateMultipliersModal: true,
         GroupRPMOverridesModal: true,
         VueDraggable: { template: '<div><slot /></div>' },
+        Teleport: true,
       },
     },
   })
@@ -260,8 +251,6 @@ describe('admin GroupsView column settings', () => {
     listAccounts.mockReset()
     showError.mockReset()
     showSuccess.mockReset()
-    isCurrentStep.mockReset()
-    nextStep.mockReset()
     authState.isSimpleMode = false
 
     listGroups.mockResolvedValue({
@@ -278,7 +267,6 @@ describe('admin GroupsView column settings', () => {
     getCapacitySummary.mockResolvedValue([])
     getLiveCapability.mockResolvedValue({ supported: false })
     listAccounts.mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
-    isCurrentStep.mockReturnValue(false)
   })
 
   it('does not call advanced group APIs or expose the exclusive filter in simple mode', async () => {
@@ -371,7 +359,7 @@ describe('admin GroupsView column settings', () => {
     const wrapper = await mountView()
 
     await openColumnSettings(wrapper)
-    await clickColumnToggle(wrapper, 'Usage')
+    await clickColumnToggle(wrapper, 'Usage today / yesterday / total')
 
     expect(columnKeys(wrapper)).toEqual([
       'name',
@@ -424,7 +412,7 @@ describe('admin GroupsView column settings', () => {
     expect(getCapacitySummary).not.toHaveBeenCalled()
 
     await openColumnSettings(wrapper)
-    await clickColumnToggle(wrapper, 'Usage')
+    await clickColumnToggle(wrapper, 'Usage today / yesterday / total')
     expect(getUsageSummary).toHaveBeenCalledTimes(1)
     expect(getUsageSummary).toHaveBeenCalledWith()
     expect(getSubscriptionUsageSummary).not.toHaveBeenCalled()
@@ -444,16 +432,13 @@ describe('admin GroupsView column settings', () => {
     ])
 
     const wrapper = await mountView()
-    const text = wrapper.get('[data-test="usage-cell"]').text()
-
-    expect(text).toContain('Today¥1.25')
-    expect(text).toContain('Yesterday¥2.50')
-    expect(text).toContain('Total¥9.75')
-    expect(text.indexOf('Today')).toBeLessThan(text.indexOf('Yesterday'))
-    expect(text.indexOf('Yesterday')).toBeLessThan(text.indexOf('Total'))
+    // One line in the header's order (today / yesterday / total); the hover and accessible name carry the labels.
+    const cell = wrapper.get('[data-test="usage-cell"] [data-testid="group-usage"]')
+    expect(cell.text()).toBe('¥1.25/¥2.50/¥9.75')
+    expect(cell.attributes('aria-label')).toBe('Today ¥1.25 · Yesterday ¥2.50 · Total ¥9.75')
   })
 
-  it('uses active subscription-pack counters in the subscription billing cell', async () => {
+  it('uses only weekly active subscription-pack counters in the subscription billing cell', async () => {
     listGroups.mockResolvedValue({
       items: [createGroup({
         subscription_type: 'subscription',
@@ -479,9 +464,9 @@ describe('admin GroupsView column settings', () => {
     const wrapper = await mountView()
     const text = wrapper.get('[data-test="billing-type-cell"]').text()
 
-    expect(text).toContain('¥3 / ¥10/d')
+    expect(text).not.toContain('/d')
     expect(text).toContain('¥12 / ¥50/w')
-    expect(text).toContain('¥31 / ¥100/mo')
+    expect(text).not.toContain('/mo')
     expect(text).toContain('Active packs: 2')
   })
 })

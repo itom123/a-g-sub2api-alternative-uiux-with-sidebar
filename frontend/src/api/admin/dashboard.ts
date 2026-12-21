@@ -332,7 +332,25 @@ export async function getBatchApiKeysUsage(
   return data
 }
 
+/** A user with a call in the last few minutes: someone using AG_> right now. */
+export interface ActiveUser {
+  user_id: number
+  last_call_at: string
+}
+
+export interface ActiveUsersResponse {
+  window_seconds: number
+  users: ActiveUser[]
+}
+
+/** Users with a call in the last five minutes, the most recent first. */
+export async function getActiveUsers(): Promise<ActiveUsersResponse> {
+  const { data } = await apiClient.get<ActiveUsersResponse>('/admin/dashboard/active-users')
+  return data
+}
+
 export const dashboardAPI = {
+  getActiveUsers,
   getStats,
   getRealtimeMetrics,
   getUsageTrend,

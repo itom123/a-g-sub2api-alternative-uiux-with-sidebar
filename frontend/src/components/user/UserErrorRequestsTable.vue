@@ -167,17 +167,19 @@ const { t } = useI18n()
 // 列序对齐用户端用量明细:Key → 模型 → 端点 → IP → 分组 → 类型 → 平台 → 分类
 // → 结果(状态→消息)→ 时间 → UA(用量明细 UA 同在时间之后的尾部)
 const allColumns = computed<Column[]>(() => [
-  { key: 'key_name', label: t('usage.errors.keyName') },
-  { key: 'model', label: t('usage.errors.model'), sortable: true },
+  // Phone card (owner, 7 December 2026): the model and status on the first line, the time under them, the message in
+  // full; the remaining diagnostics keep their rows.
+  { key: 'key_name', label: t('usage.errors.keyName'), mobileRole: 'pair' },
+  { key: 'model', label: t('usage.errors.model'), sortable: true, mobileRole: 'title' },
   { key: 'endpoint', label: t('usage.errors.endpoint') },
   { key: 'client_ip', label: 'IP' },
   { key: 'group', label: t('admin.usage.group') },
   { key: 'type', label: t('usage.type') },
   { key: 'platform', label: t('usage.errors.platform') },
   { key: 'category', label: t('usage.errors.category') },
-  { key: 'status', label: t('usage.errors.status'), sortable: true },
-  { key: 'message', label: t('usage.errors.message'), mobileLayout: 'stacked' },
-  { key: 'created_at', label: t('usage.errors.time'), sortable: true },
+  { key: 'status', label: t('usage.errors.status'), sortable: true, mobileRole: 'corner' },
+  { key: 'message', label: t('usage.errors.message'), mobileLayout: 'stacked', mobileRole: 'block' },
+  { key: 'created_at', label: t('usage.errors.time'), sortable: true, mobileRole: 'lead' },
   { key: 'user_agent', label: t('usage.userAgent') },
 ])
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, useId, watch } from 'vue'
 import type { CSSProperties, ComputedRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -12,6 +13,7 @@ const root = ref<HTMLElement | null>(null)
 const trigger = ref<HTMLButtonElement | null>(null)
 const content = ref<HTMLElement | null>(null)
 const open = ref(false)
+const inline = ref(false)
 const position = ref<CSSProperties>({ visibility: 'hidden' })
 const summaries = shallowReactive(new Map<string, ComputedRef<UsageSummary>>())
 provide(accountUsageSummaryKey, summaries)
@@ -20,6 +22,7 @@ let resizeObserver: ResizeObserver | undefined
 
 async function toggle() {
   if (open.value) return close()
+  inline.value = typeof window !== 'undefined' && window.innerWidth < 640
   position.value = { visibility: 'hidden' }
   open.value = true
   await nextTick()
@@ -114,19 +117,17 @@ onBeforeUnmount(removeListeners)
       @click="toggle"
     >
       {{ t(open ? 'admin.accounts.usageWindow.hideDetails' : 'admin.accounts.usageWindow.details') }}
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-        <path :d="open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'" />
-      </svg>
+      <Icon :name="open ? 'chevronUp' : 'chevronDown'" size="compact" aria-hidden="true" />
     </button>
-    <div v-if="open" class="ag-usage-preview-content ag-usage-retained-summary">
+    <div v-if="open && !inline" class="ag-usage-preview-content ag-usage-retained-summary">
       <div class="ag-account-usage">
         <div class="space-y-1">
           <div v-for="window in windows" :key="window.id" class="ag-usage-window">
             <div class="ag-usage-window-heading">
               <strong>{{ window.label }}</strong>
-              <span>{{ window.caption }} {{ window.percent }}</span>
+              <span class="ag-usage-window-reading" :data-tone="window.tone"><Icon v-if="window.tone === 'warn' || window.tone === 'crit'" :name="window.tone === 'crit' ? 'xCircle' : 'exclamationTriangle'" size="xs" aria-hidden="true" />{{ window.caption }} {{ window.percent }}</span>
             </div>
-            <div class="ag-usage-meter" role="progressbar" :aria-label="`${window.label} · ${window.caption}`" :aria-valuenow="window.utilization" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="window.percent">
+            <div v-if="window.utilization !== null" class="ag-usage-meter" :data-tone="window.tone" role="progressbar" :aria-label="`${window.label} · ${window.caption}`" :aria-valuenow="window.utilization" aria-valuemin="0" aria-valuemax="100" :aria-valuetext="window.percent">
               <span :style="{ width: `${window.utilization}%` }"></span>
             </div>
           </div>
@@ -134,12 +135,14 @@ onBeforeUnmount(removeListeners)
         </div>
       </div>
     </div>
-    <Teleport to="body" :disabled="!open">
+    <!-- Phones open the details in place, inside the card (owner, 7 December 2026); wider screens keep the anchored panel. -->
+    <Teleport to="body" :disabled="!open || inline">
       <div
         ref="content"
         :id="panelId"
-        :class="open ? 'ag-usage-popover' : 'ag-usage-preview-content'"
-        :style="open ? position : undefined"
+        :class="open ? (inline ? 'ag-usage-popover ag-usage-inline' : 'ag-usage-popover') : 'ag-usage-preview-content'"
+        :data-inline="open && inline ? 'true' : undefined"
+        :style="open && !inline ? position : undefined"
         :role="open ? 'dialog' : undefined"
         :aria-label="open ? `${t('admin.accounts.columns.usageWindows')} · ${accountName}` : undefined"
       >

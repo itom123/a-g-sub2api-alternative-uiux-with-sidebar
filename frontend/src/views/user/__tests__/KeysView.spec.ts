@@ -4,6 +4,7 @@ import { nextTick } from 'vue'
 
 import type { ApiKey } from '@/types'
 import { keysAPI } from '@/api'
+import { currencyRate } from '@/utils/currency'
 import KeysView from '../KeysView.vue'
 
 const {
@@ -16,8 +17,6 @@ const {
   showError,
   showSuccess,
   copyToClipboard,
-  isCurrentStep,
-  nextStep,
 } = vi.hoisted(() => ({
   listKeys: vi.fn(),
   updateKey: vi.fn(),
@@ -28,8 +27,6 @@ const {
   showError: vi.fn(),
   showSuccess: vi.fn(),
   copyToClipboard: vi.fn(),
-  isCurrentStep: vi.fn(),
-  nextStep: vi.fn(),
 }))
 
 const messages: Record<string, string> = {
@@ -82,13 +79,6 @@ vi.mock('@/stores/app', () => ({
   useAppStore: () => ({
     showError,
     showSuccess,
-  }),
-}))
-
-vi.mock('@/stores/onboarding', () => ({
-  useOnboardingStore: () => ({
-    isCurrentStep,
-    nextStep,
   }),
 }))
 
@@ -156,7 +146,7 @@ const TablePageLayoutStub = {
 
 const DataTableStub = {
   name: 'DataTable',
-  props: { columns: Array, data: Array, selectedKeys: Array, selectable: Boolean },
+  props: { columns: Array, data: Array, selectedKeys: Array, selectable: Boolean, loading: Boolean },
   emits: ['sort', 'update:selectedKeys'],
   template: `
     <div>
@@ -176,6 +166,9 @@ const DataTableStub = {
         <slot name="cell-actions" :row="row" />
         <div data-test="current-concurrency">
           <slot name="cell-current_concurrency" :value="row.current_concurrency" :row="row" />
+        </div>
+        <div data-test="usage">
+          <slot name="cell-usage" :row="row" />
         </div>
         <div
           v-if="columns.some((col) => col.key === 'last_used_ip')"
@@ -220,8 +213,9 @@ const IconStub = {
   template: '<span data-test="icon">{{ name }}</span>',
 }
 
-const mountView = async () => {
+const mountView = async (attachTo?: HTMLElement) => {
   const wrapper = mount(KeysView, {
+    attachTo,
     global: {
       stubs: {
         AppLayout: AppLayoutStub,
@@ -239,6 +233,7 @@ const mountView = async () => {
         SearchInput: SearchInputStub,
         Icon: IconStub,
         UseKeyModal: true,
+        CcSwitchImportModal: { name: 'CcSwitchImportModal', props: ['apiKey', 'settings'], emits: ['close'], template: '<div v-if="apiKey" role="dialog"><button data-test="close-import" @click="$emit(\'close\')">Close</button></div>' },
         BulkEditKeysModal: true,
         EndpointPopover: true,
         GroupBadge: true,
@@ -259,7 +254,7 @@ const visibleColumnMeta = (wrapper: VueWrapper): Array<{ key: string; sortable: 
   JSON.parse(wrapper.get('[data-test="columns-meta"]').text())
 
 const getButtonByText = (wrapper: VueWrapper, text: string) => {
-  const button = wrapper.findAll('button').find((item) => item.text().includes(text))
+  const button = wrapper.findAll('button').find((item) => item.text().includes(text) || (item.attributes('aria-label') ?? '').includes(text))
   if (!button) {
     throw new Error(`Button not found: ${text}`)
   }
@@ -280,8 +275,6 @@ describe('user KeysView column settings', () => {
     showError.mockReset()
     showSuccess.mockReset()
     copyToClipboard.mockReset()
-    isCurrentStep.mockReset()
-    nextStep.mockReset()
 
     listKeys.mockResolvedValue({
       items: [createApiKey()],
@@ -294,7 +287,63 @@ describe('user KeysView column settings', () => {
     getDashboardApiKeysUsage.mockResolvedValue({ stats: {} })
     getAvailableGroups.mockResolvedValue([])
     getUserGroupRates.mockResolvedValue({})
-    isCurrentStep.mockReturnValue(false)
+  })
+
+  it('submits fractional limits with their USD originals and blocks stale resubmission', async () => {
+    const original = { quota: 20, rate_limit_5h: 0.00000001, rate_limit_1d: 3.12345678, rate_limit_7d: 3.125 }
+    const row = { ...createApiKey(), group_id: 1, ...original }
+    listKeys.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    updateKey.mockRejectedValueOnce({ status: 409 })
+    const previous = currencyRate.value
+    currencyRate.value = { cnyPerUsd: 7.125, source: 'test', rateDate: '2026-10-09', updatedAt: '', nextRefreshAt: '' }
+    const wrapper = await mountView(document.body)
+    try {
+      await getButtonByText(wrapper, 'common.edit').trigger('click')
+      const calls = listKeys.mock.calls.length
+      const form = wrapper.get('#key-form').element as HTMLFormElement
+      const fields = wrapper.findAll('#key-form input[type="number"]')
+      expect(fields).toHaveLength(4)
+      expect((fields[2].element as HTMLInputElement).valueAsNumber).toBeCloseTo(original.rate_limit_1d * 7.125, 8)
+      expect(form.checkValidity()).toBe(true)
+      await fields[0].setValue('85.5')
+      expect(form.checkValidity()).toBe(true)
+      const submit = wrapper.get('button[form="key-form"]').element as HTMLButtonElement
+      submit.click()
+      await flushPromises()
+      expect(updateKey).toHaveBeenCalledWith(row.id, expect.objectContaining({
+        ...original, quota: 12, unlimited: false, expected_limits: original
+      }))
+      expect(listKeys.mock.calls.length).toBeGreaterThan(calls)
+      expect(wrapper.text()).toContain('harness.reviewChanges')
+      submit.click()
+      await flushPromises()
+      expect(updateKey).toHaveBeenCalledTimes(1)
+    } finally {
+      wrapper.unmount()
+      currencyRate.value = previous
+    }
+  })
+
+  it.each(['openai', 'antigravity', 'anthropic'])('delegates a %s key and configured routes to the verified CC Switch import workflow', async platform => {
+    const row = { ...createApiKey(), group_id: 1, group: { id: 1, name: 'Test group', platform } }
+    listKeys.mockResolvedValueOnce({ items: [row], total: 1, page: 1, page_size: 20, pages: 1 })
+    const config = { api_base_url: 'https://configured.example', custom_endpoints: [] }
+    getPublicSettings.mockResolvedValue(config)
+    const wrapper = await mountView()
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    try {
+      await getButtonByText(wrapper, 'keys.importToCcSwitch').trigger('click')
+      const modal = wrapper.findComponent({ name: 'CcSwitchImportModal' })
+      expect(modal.props('apiKey')).toEqual(row)
+      expect(modal.props('settings')).toEqual(config)
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+      expect(open).not.toHaveBeenCalled()
+      await wrapper.get('[data-test="close-import"]').trigger('click')
+      expect(modal.props('apiKey')).toBeNull()
+      expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+    } finally {
+      open.mockRestore(); wrapper.unmount()
+    }
   })
 
   it.each([
@@ -310,7 +359,7 @@ describe('user KeysView column settings', () => {
     updateKey.mockResolvedValue({ ...key, status, quota_used: 0 })
     const wrapper = await mountView()
     await getButtonByText(wrapper, 'common.edit').trigger('click')
-    await wrapper.get('[data-tour="key-form-name"]').setValue('Unsaved name')
+    await wrapper.get('[data-testid="key-form-name"]').setValue('Unsaved name')
     const statusSelect = wrapper.findAllComponents({ name: 'Select' })
       .find((select) => select.props('options').length === 2 &&
         select.props('options')[0].value === 'active')!
@@ -325,7 +374,7 @@ describe('user KeysView column settings', () => {
     expect(wrapper.findComponent({ name: 'DataTable' }).props('data')[0])
       .toMatchObject({ status, quota_used: 0 })
     expect(statusSelect.props('modelValue')).toBe(formStatus)
-    expect((wrapper.get('[data-tour="key-form-name"]').element as HTMLInputElement).value)
+    expect((wrapper.get('[data-testid="key-form-name"]').element as HTMLInputElement).value)
       .toBe('Unsaved name')
 
     await wrapper.get('#key-form').trigger('submit')
@@ -570,12 +619,12 @@ describe('user KeysView column settings', () => {
       rate_multiplier: 1,
       subscription_type: 'standard',
     }))
-    const groupSelect = (wrapper: VueWrapper) => wrapper.findComponent('[data-tour="key-form-group"]')
+    const groupSelect = (wrapper: VueWrapper) => wrapper.findComponent('[data-testid="key-form-group"]')
     const optionIds = (wrapper: VueWrapper) => groupSelect(wrapper).props('options').map((option: { value: number }) => option.value)
     const chooseProvider = (wrapper: VueWrapper, value: string) => wrapper.get(`input[name="key-provider"][value="${value}"]`).setValue()
     const openCreate = async () => {
       const wrapper = await mountView()
-      await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
+      await wrapper.get('[data-testid="keys-create-btn"]').trigger('click')
       return wrapper
     }
 
@@ -598,7 +647,7 @@ describe('user KeysView column settings', () => {
 
     it('clears the previous group on provider change and submits only the newly selected group', async () => {
       const wrapper = await openCreate()
-      await wrapper.get('[data-tour="key-form-name"]').setValue('My key')
+      await wrapper.get('[data-testid="key-form-name"]').setValue('My key')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 1)
       await chooseProvider(wrapper, 'domestic')
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
@@ -625,7 +674,7 @@ describe('user KeysView column settings', () => {
     it('shows the empty state when no groups are available', async () => {
       getAvailableGroups.mockResolvedValue([])
       const wrapper = await openCreate()
-      expect(wrapper.get('[data-tour="key-form-provider"]').text()).toContain('common.noGroupsAvailable')
+      expect(wrapper.get('[data-testid="key-form-provider"]').text()).toContain('common.noGroupsAvailable')
       expect(optionIds(wrapper)).toEqual([])
       expect(wrapper.findAll<HTMLInputElement>('input[name="key-provider"]').every((input) => input.element.disabled)).toBe(true)
     })
@@ -645,13 +694,58 @@ describe('user KeysView column settings', () => {
       await chooseProvider(wrapper, 'domestic')
       await groupSelect(wrapper).vm.$emit('update:modelValue', 5)
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
-      await wrapper.get('[data-tour="keys-create-btn"]').trigger('click')
+      await wrapper.get('[data-testid="keys-create-btn"]').trigger('click')
       expect(optionIds(wrapper)).toEqual([1])
       expect(groupSelect(wrapper).props('modelValue')).toBeNull()
       await wrapper.get('[data-test="close-dialog"]').trigger('click')
       await getButtonByText(wrapper, 'common.edit').trigger('click')
-      expect(wrapper.find('[data-tour="key-form-provider"]').exists()).toBe(false)
+      expect(wrapper.find('[data-testid="key-form-provider"]').exists()).toBe(false)
       expect(optionIds(wrapper)).toHaveLength(12)
+    })
+  })
+
+  describe('usage stats loading', () => {
+    it('renders the key list without waiting for slow usage stats', async () => {
+      let resolveUsage!: (value: { stats: Record<string, unknown> }) => void
+      getDashboardApiKeysUsage.mockReturnValue(new Promise((resolve) => { resolveUsage = resolve }))
+      const wrapper = await mountView()
+
+      const table = wrapper.findComponent({ name: 'DataTable' })
+      expect(table.props('loading')).toBe(false)
+      expect(table.props('data')).toHaveLength(1)
+      expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(true)
+
+      resolveUsage({
+        stats: { 1: { api_key_id: 1, today_actual_cost: 0.5, total_actual_cost: 12.25 } },
+      })
+      await flushPromises()
+      expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
+      expect(wrapper.get('[data-test="usage"]').text()).toContain('¥12.25')
+    })
+
+    it('stops showing usage placeholders when the usage request fails', async () => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+      getDashboardApiKeysUsage.mockRejectedValue(new Error('timeout'))
+      const wrapper = await mountView()
+
+      expect(wrapper.find('[data-test="usage-pending"]').exists()).toBe(false)
+      const usage = () => wrapper.get('[data-test="usage"]').text()
+      expect(usage()).not.toContain('¥')
+      expect(usage()).toContain('—')
+
+      getDashboardApiKeysUsage.mockResolvedValueOnce({
+        stats: { 1: { api_key_id: 1, today_actual_cost: 0, total_actual_cost: 12 } },
+      })
+      await wrapper.get('button[title="Refresh"]').trigger('click')
+      await flushPromises()
+      expect(usage()).toContain('¥0')
+      expect(usage()).not.toContain('¥0.0000')
+      expect(usage()).toContain('¥12.00')
+
+      await wrapper.get('button[title="Refresh"]').trigger('click')
+      await flushPromises()
+      expect(usage()).not.toContain('¥')
+      consoleError.mockRestore()
     })
   })
 })

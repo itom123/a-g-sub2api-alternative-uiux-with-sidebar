@@ -77,11 +77,12 @@ type AffiliateSummary struct {
 }
 
 type AffiliateInvitee struct {
-	UserID      int64      `json:"user_id"`
-	Email       string     `json:"email"`
-	Username    string     `json:"username"`
-	CreatedAt   *time.Time `json:"created_at,omitempty"`
-	TotalRebate float64    `json:"total_rebate"`
+	UserID               int64      `json:"user_id"`
+	Email                string     `json:"email"`
+	Username             string     `json:"username"`
+	CreatedAt            *time.Time `json:"created_at,omitempty"`
+	TotalRebate          float64    `json:"total_rebate"`
+	RebatedRechargeCount int        `json:"rebated_recharge_count"`
 }
 
 type AffiliateDetail struct {
@@ -96,6 +97,10 @@ type AffiliateDetail struct {
 	// 优先用户自己的专属比例（aff_rebate_rate_percent），否则回退到全局比例。
 	// 用于在用户的 /affiliate 页面直观展示「分享后能拿到多少」。
 	EffectiveRebateRatePercent float64            `json:"effective_rebate_rate_percent"`
+	RebateRechargeLimit        int                `json:"rebate_recharge_limit"`
+	RebateFreezeHours          int                `json:"rebate_freeze_hours"`
+	RebateDurationDays         int                `json:"rebate_duration_days"`
+	RebatePerInviteeCap        float64            `json:"rebate_per_invitee_cap"`
 	Invitees                   []AffiliateInvitee `json:"invitees"`
 }
 
@@ -103,7 +108,7 @@ type AffiliateRepository interface {
 	EnsureUserAffiliate(ctx context.Context, userID int64) (*AffiliateSummary, error)
 	GetAffiliateByCode(ctx context.Context, code string) (*AffiliateSummary, error)
 	BindInviter(ctx context.Context, userID, inviterID int64) (bool, error)
-	AccrueQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceOrderID *int64) (bool, error)
+	AccrueQuota(ctx context.Context, inviterID, inviteeUserID int64, amount float64, freezeHours int, sourceOrderID *int64, rechargeLimit int) (bool, error)
 	GetAccruedRebateFromInvitee(ctx context.Context, inviterID, inviteeUserID int64) (float64, error)
 	ThawFrozenQuota(ctx context.Context, userID int64) (float64, error)
 	TransferQuotaToBalance(ctx context.Context, userID int64) (float64, float64, error)
@@ -277,6 +282,13 @@ func (s *AffiliateService) GetAffiliateDetail(ctx context.Context, userID int64)
 	if err != nil {
 		return nil, err
 	}
+	freezeHours, durationDays := 0, 0
+	var perInviteeCap float64
+	if s.settingService != nil {
+		freezeHours = s.settingService.GetAffiliateRebateFreezeHours(ctx)
+		durationDays = s.settingService.GetAffiliateRebateDurationDays(ctx)
+		perInviteeCap = s.settingService.GetAffiliateRebatePerInviteeCap(ctx)
+	}
 	return &AffiliateDetail{
 		UserID:                     summary.UserID,
 		AffCode:                    summary.AffCode,
@@ -286,8 +298,26 @@ func (s *AffiliateService) GetAffiliateDetail(ctx context.Context, userID int64)
 		AffFrozenQuota:             summary.AffFrozenQuota,
 		AffHistoryQuota:            summary.AffHistoryQuota,
 		EffectiveRebateRatePercent: s.resolveRebateRatePercent(ctx, summary),
+		RebateRechargeLimit:        s.rebateRechargeLimit(ctx),
+		RebateFreezeHours:          freezeHours,
+		RebateDurationDays:         durationDays,
+		RebatePerInviteeCap:        perInviteeCap,
 		Invitees:                   invitees,
 	}, nil
+}
+
+// LookupInviterByCode returns the normalized code and the owner's user ID when
+// rawCode is an existing user's affiliate code and the program is on.
+func (s *AffiliateService) LookupInviterByCode(ctx context.Context, rawCode string) (string, int64, bool) {
+	code := strings.ToUpper(strings.TrimSpace(rawCode))
+	if code == "" || s == nil || s.repo == nil || !isValidAffiliateCodeFormat(code) || !s.IsEnabled(ctx) {
+		return "", 0, false
+	}
+	inviter, err := s.repo.GetAffiliateByCode(ctx, code)
+	if err != nil || inviter == nil || inviter.UserID <= 0 {
+		return "", 0, false
+	}
+	return code, inviter.UserID, true
 }
 
 func (s *AffiliateService) BindInviterByCode(ctx context.Context, userID int64, rawCode string) error {
@@ -400,7 +430,7 @@ func (s *AffiliateService) AccrueInviteRebateForOrder(ctx context.Context, invit
 		freezeHours = s.settingService.GetAffiliateRebateFreezeHours(ctx)
 	}
 
-	applied, err := s.repo.AccrueQuota(ctx, *inviteeSummary.InviterID, inviteeUserID, rebate, freezeHours, sourceOrderID)
+	applied, err := s.repo.AccrueQuota(ctx, *inviteeSummary.InviterID, inviteeUserID, rebate, freezeHours, sourceOrderID, s.rebateRechargeLimit(ctx))
 	if err != nil {
 		return 0, err
 	}
@@ -408,6 +438,13 @@ func (s *AffiliateService) AccrueInviteRebateForOrder(ctx context.Context, invit
 		return 0, nil
 	}
 	return rebate, nil
+}
+
+func (s *AffiliateService) rebateRechargeLimit(ctx context.Context) int {
+	if s == nil || s.settingService == nil {
+		return AffiliateRebateRechargeLimitDefault
+	}
+	return s.settingService.GetAffiliateRebateRechargeLimit(ctx)
 }
 
 // resolveRebateRatePercent returns the inviter's exclusive rate when set,
@@ -542,6 +579,18 @@ func (s *AffiliateService) AdminUpdateUserAffCode(ctx context.Context, userID in
 		return ErrAffiliateCodeInvalid
 	}
 	return s.repo.UpdateUserAffCode(ctx, userID, code)
+}
+
+// RefreshUserAffCode replaces only the authenticated user's sharing code. Existing
+// inviter bindings, rebate rates and ledger entries belong to user IDs, not codes.
+func (s *AffiliateService) RefreshUserAffCode(ctx context.Context, userID int64) (string, error) {
+	if userID <= 0 {
+		return "", infraerrors.BadRequest("INVALID_USER", "invalid user")
+	}
+	if s == nil || s.repo == nil {
+		return "", infraerrors.ServiceUnavailable("SERVICE_UNAVAILABLE", "affiliate service unavailable")
+	}
+	return s.repo.ResetUserAffCode(ctx, userID)
 }
 
 // AdminResetUserAffCode 重置用户邀请码为系统随机码。

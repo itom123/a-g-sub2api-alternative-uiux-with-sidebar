@@ -42,8 +42,15 @@ func newUserGroupRateResolver(repo UserGroupRateRepository, cache *gocache.Cache
 }
 
 func (r *userGroupRateResolver) Resolve(ctx context.Context, userID, groupID int64, groupDefaultMultiplier float64) float64 {
+	value, _ := r.resolveObserved(ctx, userID, groupID, groupDefaultMultiplier)
+	return value
+}
+
+// resolveObserved distinguishes a successful default lookup from a transient
+// fallback. Settlement keeps its existing fallback. A disclosure needs proof.
+func (r *userGroupRateResolver) resolveObserved(ctx context.Context, userID, groupID int64, groupDefaultMultiplier float64) (float64, bool) {
 	if r == nil || userID <= 0 || groupID <= 0 {
-		return groupDefaultMultiplier
+		return groupDefaultMultiplier, false
 	}
 
 	key := fmt.Sprintf("%d:%d", userID, groupID)
@@ -51,12 +58,12 @@ func (r *userGroupRateResolver) Resolve(ctx context.Context, userID, groupID int
 		if cached, ok := r.cache.Get(key); ok {
 			if multiplier, castOK := cached.(float64); castOK {
 				userGroupRateCacheHitTotal.Add(1)
-				return multiplier
+				return multiplier, true
 			}
 		}
 	}
 	if r.repo == nil {
-		return groupDefaultMultiplier
+		return groupDefaultMultiplier, false
 	}
 	userGroupRateCacheMissTotal.Add(1)
 
@@ -91,13 +98,13 @@ func (r *userGroupRateResolver) Resolve(ctx context.Context, userID, groupID int
 	if err != nil {
 		userGroupRateCacheFallbackTotal.Add(1)
 		logger.LegacyPrintf(r.logComponent, "get user group rate failed, fallback to group default: user=%d group=%d err=%v", userID, groupID, err)
-		return groupDefaultMultiplier
+		return groupDefaultMultiplier, false
 	}
 
 	multiplier, ok := value.(float64)
 	if !ok {
 		userGroupRateCacheFallbackTotal.Add(1)
-		return groupDefaultMultiplier
+		return groupDefaultMultiplier, false
 	}
-	return multiplier
+	return multiplier, true
 }

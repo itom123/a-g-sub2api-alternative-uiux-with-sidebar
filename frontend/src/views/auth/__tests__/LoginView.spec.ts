@@ -2,8 +2,10 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginView from '@/views/auth/LoginView.vue'
 
-const { getPublicSettingsMock, pushMock } = vi.hoisted(() => ({
+const { getPublicSettingsMock, startEmailLoginMock, loginWithEmailCodeMock, pushMock } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
+  startEmailLoginMock: vi.fn(),
+  loginWithEmailCodeMock: vi.fn(),
   pushMock: vi.fn()
 }))
 
@@ -51,6 +53,7 @@ vi.mock('vue-i18n', () => ({
 vi.mock('@/stores', () => ({
   useAuthStore: () => ({
     login: vi.fn(),
+    loginWithEmailCode: loginWithEmailCodeMock,
     loginWithPasskey: vi.fn(),
     login2FA: vi.fn()
   }),
@@ -66,6 +69,7 @@ vi.mock('@/api/auth', () => ({
   getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
   isTotp2FARequired: vi.fn(() => false),
   isWeChatWebOAuthEnabled: vi.fn(() => false),
+  startEmailLogin: startEmailLoginMock,
   startOAuthLogin: vi.fn()
 }))
 
@@ -95,6 +99,16 @@ describe('LoginView registration entry', () => {
     getPublicSettingsMock.mockReset()
     pushMock.mockReset()
     getPublicSettingsMock.mockResolvedValue(publicSettings)
+  })
+
+  it('never advertises an extension-specific email login, even with stale settings', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, glaud_email_login_enabled: true })
+    const wrapper = mountLogin()
+    await flushPromises()
+    expect(wrapper.find('#password').exists()).toBe(true)
+    expect(wrapper.find('#login-code').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('auth.memberEmailCode')
+    expect(wrapper.text()).not.toContain('Glaud')
   })
 
   it('shows the registration entry when registration is enabled', async () => {

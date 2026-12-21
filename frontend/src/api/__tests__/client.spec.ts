@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import axios from 'axios'
-import type { AxiosInstance } from 'axios'
+import type { AxiosInstance, InternalAxiosRequestConfig } from 'axios'
 
 // 需要在导入 client 之前设置 mock
 vi.mock('@/i18n', () => ({
@@ -260,6 +260,25 @@ describe('API Client', () => {
       )
     })
 
+    it.each([
+      ['17', 17],
+      ['Wed, 21 Oct 2026 07:28:00 GMT', undefined],
+      [undefined, undefined],
+    ])('429 结构化错误携带 Retry-After 秒数（%s）', async (retryAfter, expected) => {
+      apiClient.defaults.adapter = vi.fn().mockRejectedValueOnce({
+        response: {
+          status: 429,
+          data: { code: 'RATE_LIMITED', message: 'Too many requests' },
+          headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter },
+        },
+        config: { url: '/usage', headers: {} },
+      })
+
+      const error = await apiClient.get('/usage').catch((err) => err)
+      expect(error).toMatchObject({ status: 429, code: 'RATE_LIMITED', message: 'Too many requests' })
+      expect(error.retry_after_seconds).toBe(expected)
+    })
+
     it('部署与运营合规未确认时广播事件且保留登录态', async () => {
       localStorage.setItem('auth_token', 'admin-token')
       const listener = vi.fn()
@@ -311,6 +330,59 @@ describe('API Client', () => {
   // --- 401 Token 刷新 ---
 
   describe('401 Token 刷新', () => {
+    function pendingUnauthorized() {
+      let fail!: () => void
+      const dispatched = new Promise<string | undefined>(resolve => {
+        apiClient.defaults.adapter = (config: InternalAxiosRequestConfig) => new Promise<never>((_, reject) => {
+          fail = () => reject({ config, response: { status: 401, data: { code: 'LOGIN_DENIED' } } })
+          resolve(config.url)
+        })
+      })
+      return { dispatched, reject: () => fail() }
+    }
+
+    it.each(['/auth/login', '/auth/login/2fa'])('preserves a replacement session before the %s caller handles a late 401', async (path) => {
+      const api = await import('@/api/auth')
+      const pending = pendingUnauthorized()
+      let current = true
+      const request = path === '/auth/login'
+        ? api.login({} as Parameters<typeof api.login>[0], () => current)
+        : api.login2FA({} as Parameters<typeof api.login2FA>[0], () => current)
+      expect(await pending.dispatched).toBe(path)
+      current = false
+      const replacement = {
+        auth_user: JSON.stringify({ id: 8 }),
+        auth_token: 'user-b-access',
+        refresh_token: 'user-b-refresh',
+        token_expires_at: String(Date.now() + 3600_000),
+      }
+      for (const [key, value] of Object.entries(replacement)) localStorage.setItem(key, value)
+      const refresh = await import('@/api/tokenRefresh')
+      const retry = vi.spyOn(refresh, 'refreshAuthTokens').mockRejectedValue(new Error('Unexpected refresh'))
+      pending.reject()
+      await expect(request).rejects.toMatchObject({ status: 401, code: 'LOGIN_DENIED' })
+      expect(retry).not.toHaveBeenCalled()
+      for (const [key, value] of Object.entries(replacement)) expect(localStorage.getItem(key)).toBe(value)
+      expect(sessionStorage.getItem('auth_expired')).toBeNull()
+      expect(window.location.pathname).toBe('/')
+    })
+
+    it('discards an aborted startup profile 401 before it can expire another account', async () => {
+      const { getCurrentUser } = await import('@/api/auth')
+      const controller = new AbortController()
+      const pending = pendingUnauthorized()
+      const request = getCurrentUser(controller.signal)
+      expect(await pending.dispatched).toBe('/auth/me')
+      controller.abort()
+      localStorage.setItem('auth_user', JSON.stringify({ id: 8 }))
+      localStorage.setItem('auth_token', 'user-b-access')
+      pending.reject()
+      await expect(request).rejects.toMatchObject({ code: 'ERR_CANCELED' })
+      expect(localStorage.getItem('auth_user')).toBe(JSON.stringify({ id: 8 }))
+      expect(localStorage.getItem('auth_token')).toBe('user-b-access')
+      expect(sessionStorage.getItem('auth_expired')).toBeNull()
+    })
+
     it('无 refresh_token 时 401 清除 localStorage', async () => {
       localStorage.setItem('auth_token', 'expired-token')
       // 不设置 refresh_token
@@ -338,6 +410,8 @@ describe('API Client', () => {
       await expect(apiClient.get('/test')).rejects.toBeDefined()
 
       expect(localStorage.getItem('auth_token')).toBeNull()
+      expect(sessionStorage.getItem('auth_expired')).toBe('1')
+      expect(window.location.href).toBe('/login')
 
       // 恢复 location
       Object.defineProperty(window, 'location', {

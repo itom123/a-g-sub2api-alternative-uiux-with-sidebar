@@ -1,8 +1,8 @@
 <template>
-  <div class="flex min-w-0 flex-1 items-start justify-between gap-3">
+  <div class="ag-group-option flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
     <!-- Left: name + description -->
     <div
-      class="flex min-w-0 flex-1 flex-col items-start"
+      class="ag-group-option-copy flex min-w-0 flex-1 flex-col items-start"
       :title="description || undefined"
     >
       <!-- Row 1: platform badge (name bold) -->
@@ -16,14 +16,14 @@
       <!-- Row 2: description with top spacing -->
       <span
         v-if="description"
-        class="mt-1.5 w-full whitespace-pre-line [overflow-wrap:anywhere] text-left text-xs leading-relaxed text-gray-500 dark:text-gray-400 line-clamp-3"
+        class="ag-group-option-description mt-1.5 w-full whitespace-pre-line [overflow-wrap:anywhere] text-left text-sm leading-relaxed text-gray-500 dark:text-gray-400 line-clamp-3"
       >
         {{ description }}
       </span>
     </div>
 
     <!-- Right: rate pill + checkmark (vertically centered to first row) -->
-    <div class="flex shrink-0 items-center gap-2 pt-0.5">
+    <div class="ag-group-option-rates flex shrink-0 items-center gap-2 pt-0.5">
       <div class="flex shrink-0 flex-col items-end gap-1">
         <!-- Rate pill (platform color) -->
         <span v-if="rateMultiplier !== undefined" :class="['inline-flex items-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold', ratePillClass]">
@@ -44,21 +44,13 @@
         </span>
       </div>
       <!-- Checkmark -->
-      <svg
-        v-if="showCheckmark && selected"
-        class="h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        stroke-width="2"
-      >
-        <path stroke-linecap="square" stroke-linejoin="miter" d="M5 13l4 4L19 7" />
-      </svg>
+      <Icon name="check" size="sm" v-if="showCheckmark && selected" class="shrink-0 text-primary-600 dark:text-primary-400" :stroke-width="2" />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import GroupBadge from './GroupBadge.vue'
@@ -139,8 +131,20 @@ const ratePillClass = computed(() => {
 </script>
 
 <style scoped>
-/* Bold the group name inside GroupBadge when used in dropdown option */
-.groupOptionItemBadge :deep(span.truncate) {
+/* Selection identities are body copy; compact badges elsewhere keep their size. */
+.groupOptionItemBadge { align-items: flex-start; border: 0 !important; padding: 0; }
+.groupOptionItemBadge :deep(span.min-w-0) {
+  font-size: var(--ag-type-body);
+  line-height: var(--ag-lead-body);
   font-weight: 600;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
 }
+.ag-group-option-copy { flex-basis: 16rem; }
+.ag-group-option-rates { min-width: 0; max-width: 100%; }
+.ag-group-option-rates > div { min-width: 0; max-width: 100%; }
+.ag-group-option-rates span { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.ag-group-option-description { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 </style>

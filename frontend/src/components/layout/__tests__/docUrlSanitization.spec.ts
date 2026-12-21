@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 const dir = dirname(fileURLToPath(import.meta.url))
 const headerSource = readFileSync(resolve(dir, '../AppHeader.vue'), 'utf8')
 const homeViewSource = readFileSync(resolve(dir, '../../../views/HomeView.vue'), 'utf8')
+const landingSource = readFileSync(resolve(dir, '../../goblin/GoblinLanding.vue'), 'utf8')
 const keyUsageViewSource = readFileSync(resolve(dir, '../../../views/KeyUsageView.vue'), 'utf8')
 
 describe('doc_url sanitization', () => {
@@ -18,12 +19,10 @@ describe('doc_url sanitization', () => {
     expect(headerSource).toContain('sanitizeUrl(appStore.docUrl)')
   })
 
-  it('HomeView imports sanitizeUrl', () => {
-    expect(homeViewSource).toContain("import { sanitizeUrl } from '@/utils/url'")
-  })
-
-  it('HomeView applies sanitizeUrl to docUrl', () => {
-    expect(homeViewSource).toContain('sanitizeUrl(appStore.cachedPublicSettings?.doc_url || appStore.docUrl')
+  // Owner, 6 December 2026: the public home links to no docs (nothing about the business), so it renders no doc_url.
+  it('HomeView and the public landing render no doc_url', () => {
+    expect(homeViewSource).not.toMatch(/doc_?url/i)
+    expect(landingSource).not.toMatch(/doc_?url/i)
   })
 
   it('KeyUsageView imports sanitizeUrl', () => {

@@ -1,16 +1,16 @@
 <template>
   <div class="card p-4">
-    <div class="mb-4 flex items-center justify-between gap-3">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <h3 class="text-sm font-semibold text-gray-900 dark:text-white">
         {{ t('admin.dashboard.groupDistribution') }}
       </h3>
       <div
         v-if="showMetricToggle"
-        class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-dark-700 dark:bg-dark-800"
+        class="ag-segmented ag-segmented-sm"
       >
         <button
           type="button"
-          class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+          class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
           :aria-pressed="metric === 'tokens'"
           :class="metric === 'tokens'
             ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -21,7 +21,7 @@
         </button>
         <button
           type="button"
-          class="rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
+          class="whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors"
           :aria-pressed="metric === 'actual_cost'"
           :class="metric === 'actual_cost'
             ? 'bg-white text-gray-900 shadow-sm dark:bg-dark-700 dark:text-white'
@@ -35,12 +35,19 @@
     <div v-if="loading" class="flex h-48 items-center justify-center">
       <LoadingSpinner />
     </div>
-    <div v-else-if="displayGroupStats.length > 0 && chartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <div class="h-48 w-48 shrink-0">
-        <Doughnut :data="chartData" :options="doughnutOptions" />
+    <!-- The model card's layout beside it (owner, 6 December: the donut left "大量视觉空间浪费", and its fifth slice
+         onward, in light greys, vanished into white or black): each group's share as a framed bar, two columns across
+         the card, then every group in the table at the card's full width, never in a scroll box. Bars take the four
+         series colours, then ink with a pattern, so every group reads on paper and on black. -->
+    <div v-else-if="layout === 'bars' && displayGroupStats.length > 0" class="ag-model-distribution-compact ag-group-distribution flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+      <div class="ag-distribution-mini shrink-0" data-testid="group-share-bars">
+        <div v-for="(group, index) in displayGroupStats" :key="group.group_id">
+          <div class="mb-1 flex justify-between gap-2"><span class="break-words">{{ groupName(group) }}</span><span>{{ formatShare(groupShare(group)) }}</span></div>
+          <ModelShareMeter :share="groupShare(group)" :index="index" :label="`${groupName(group)}: ${formatShare(groupShare(group))}`" />
+        </div>
       </div>
-      <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
-        <table class="w-full text-xs">
+      <div class="w-full min-w-0 flex-1 overflow-auto">
+        <table class="ag-distribution-table w-full text-xs">
           <thead>
             <tr class="text-gray-500 dark:text-gray-400">
               <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
@@ -59,13 +66,78 @@
                 @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
               >
                 <td
+                  class="max-w-[100px] truncate py-1.5 font-medium"
+                  :class="enableBreakdown && group.group_id > 0 ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
+                  :data-label="t('admin.dashboard.group')"
+                  :title="groupName(group)"
+                >
+                  <span class="inline-flex items-center gap-1">
+                    <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" :stroke-width="2" />
+                    <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" :stroke-width="2" />
+                    {{ groupName(group) }}
+                  </span>
+                </td>
+                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400" :data-label="t('admin.dashboard.requests')">
+                  {{ formatNumber(group.requests) }}
+                </td>
+                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400" :data-label="t('admin.dashboard.tokens')">
+                  {{ formatTokens(group.total_tokens) }}
+                </td>
+                <td class="py-1.5 text-right text-green-600 dark:text-green-400" :data-label="t('admin.dashboard.actual')">
+                  ¥{{ formatCost(group.actual_cost) }}
+                </td>
+                <td v-if="showAccountCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400" :data-label="t('admin.dashboard.accountCost')">
+                  ¥{{ formatCost(group.account_cost) }}
+                </td>
+                <td class="py-1.5 text-right text-gray-400 dark:text-gray-500" :data-label="t('admin.dashboard.standard')">
+                  ¥{{ formatCost(group.cost) }}
+                </td>
+              </tr>
+              <!-- User breakdown sub-rows -->
+              <UserBreakdownSubTable
+                v-if="expandedKey === `group-${group.group_id}`"
+                :items="breakdownItems"
+                :loading="breakdownLoading"
+                :show-account-cost="showAccountCost"
+              />
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <!-- layout="donut": the account page's side card, where the donut grows to fill the card (UserDashboardCharts). -->
+    <div v-else-if="layout === 'donut' && displayGroupStats.length > 0 && chartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
+      <div class="h-48 w-48 shrink-0">
+        <Doughnut :data="chartData" :options="doughnutOptions" />
+      </div>
+      <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
+        <table class="w-full text-xs">
+          <thead>
+            <tr class="text-gray-500 dark:text-gray-400">
+              <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
+              <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
+              <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
+              <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
+              <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
+              <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="(group, index) in displayGroupStats" :key="group.group_id">
+              <tr
+                class="border-t border-gray-100 transition-colors dark:border-dark-700"
+                :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
+                @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
+              >
+                <td
                   class="max-w-[100px] whitespace-normal break-words py-1.5 font-medium"
                   :class="enableBreakdown && group.group_id > 0 ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
                   :title="group.group_name || String(group.group_id)"
                 >
                   <span class="inline-flex items-center gap-1">
-                    <svg v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
-                    <svg v-else-if="enableBreakdown && group.group_id > 0" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    <SliceKey :index="index" />
+                    <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" :stroke-width="2" />
+                    <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" :stroke-width="2" />
                     {{ group.group_name || t('admin.dashboard.noGroup') }}
                   </span>
                 </td>
@@ -97,24 +169,24 @@
         </table>
       </div>
     </div>
-    <div
-      v-else
-      class="flex h-48 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-    >
-      {{ t('admin.dashboard.noDataAvailable') }}
-    </div>
+    <div v-else class="h-48"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
   </div>
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
+import Icon from '@/components/icons/Icon.vue'
 import { cnyCost } from '@/utils/currency'
 
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { agSeriesColors, useAgChartPalette } from '@/composables/useAgChartPalette'
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js'
 import { Doughnut } from 'vue-chartjs'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import UserBreakdownSubTable from './UserBreakdownSubTable.vue'
+import ModelShareMeter from './ModelShareMeter.vue'
+import SliceKey from './SliceKey.vue'
 import type { GroupStat, UserBreakdownItem } from '@/types'
 import { getUserBreakdown } from '@/api/admin/dashboard'
 
@@ -134,7 +206,11 @@ const props = withDefaults(defineProps<{
   startDate?: string
   endDate?: string
   filters?: Record<string, any>
+  /** 'bars' (default): shares as framed bars over a full-width table, like the model card. 'donut': the account
+   *  page's side card, where the donut grows to fill a tall card. */
+  layout?: 'bars' | 'donut'
 }>(), {
+  layout: 'bars',
   loading: false,
   metric: 'tokens',
   showMetricToggle: false,
@@ -175,18 +251,8 @@ const toggleBreakdown = async (type: string, id: number | string) => {
   }
 }
 
-const chartColors = [
-  '#3b82f6',
-  '#10b981',
-  '#f59e0b',
-  '#ef4444',
-  '#8b5cf6',
-  '#ec4899',
-  '#14b8a6',
-  '#f97316',
-  '#6366f1',
-  '#84cc16'
-]
+const chartPalette = useAgChartPalette()
+const chartColors = computed(() => agSeriesColors(chartPalette.value, 12))
 
 const displayGroupStats = computed(() => {
   if (!props.groupStats?.length) return []
@@ -194,6 +260,13 @@ const displayGroupStats = computed(() => {
   const metricKey = props.metric === 'actual_cost' ? 'actual_cost' : 'total_tokens'
   return [...props.groupStats].sort((a, b) => toFiniteNumber(b[metricKey]) - toFiniteNumber(a[metricKey]))
 })
+
+const metricValue = (group: GroupStat) => Math.max(0, toFiniteNumber(props.metric === 'actual_cost' ? group.actual_cost : group.total_tokens))
+const metricTotal = computed(() => displayGroupStats.value.reduce((sum, group) => sum + metricValue(group), 0))
+/** A group's share of the chosen metric, 0–100. */
+const groupShare = (group: GroupStat) => metricTotal.value > 0 ? metricValue(group) / metricTotal.value * 100 : 0
+const formatShare = (value: number) => value > 0 && value < 0.1 ? '<0.1%' : `${value.toFixed(1)}%`
+const groupName = (group: GroupStat) => group.group_name || (group.group_id > 0 ? String(group.group_id) : t('admin.dashboard.noGroup'))
 
 const chartData = computed(() => {
   if (!props.groupStats?.length) return null
@@ -203,7 +276,7 @@ const chartData = computed(() => {
     datasets: [
       {
         data: displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens)),
-        backgroundColor: chartColors.slice(0, displayGroupStats.value.length),
+        backgroundColor: chartColors.value.slice(0, displayGroupStats.value.length),
         borderWidth: 0
       }
     ]

@@ -685,19 +685,7 @@
                         "
                         class="btn btn-ghost btn-xs text-red-500 hover:text-red-700"
                       >
-                        <svg
-                          class="h-4 w-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            stroke-linecap="square"
-                            stroke-linejoin="miter"
-                            stroke-width="2"
-                            d="M5 5L19 19M5 19L19 5"
-                          />
-                        </svg>
+                        <Icon name="x" size="sm" :stroke-width="2" />
                       </button>
                     </div>
                     <button
@@ -892,19 +880,7 @@
                         @click="rule.model_whitelist!.splice(index, 1)"
                         class="shrink-0 rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                       >
-                        <svg
-                          class="h-4 w-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          stroke-width="2"
-                        >
-                          <path
-                            stroke-linecap="square"
-                            stroke-linejoin="miter"
-                            d="M5 5L19 19M5 19L19 5"
-                          />
-                        </svg>
+                        <Icon name="x" size="sm" :stroke-width="2" />
                       </button>
                     </div>
                     <!-- Add pattern button -->
@@ -916,19 +892,7 @@
                       "
                       class="mb-2 inline-flex items-center gap-1 text-xs text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
                     >
-                      <svg
-                        class="h-3.5 w-3.5"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      >
-                        <path
-                          stroke-linecap="square"
-                          stroke-linejoin="miter"
-                          d="M12 4v16m8-8H4"
-                        />
-                      </svg>
+                      <Icon name="plus" size="compact" :stroke-width="2" />
                       {{ t("admin.settings.betaPolicy.addModelPattern") }}
                     </button>
                     <!-- Common pattern chips -->
@@ -1027,6 +991,7 @@
               </template>
             </div>
           </div>
+          <GlobalReasoningEffortSettings />
           <!-- OpenAI Fast/Flex Policy Settings -->
           <div class="card">
             <div
@@ -1070,19 +1035,7 @@
                     class="rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                     :title="t('admin.settings.openaiFastPolicy.removeRule')"
                   >
-                    <svg
-                      class="h-4 w-4"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      stroke-width="2"
-                    >
-                      <path
-                        stroke-linecap="square"
-                        stroke-linejoin="miter"
-                        d="M5 5L19 19M5 19L19 5"
-                      />
-                    </svg>
+                    <Icon name="x" size="sm" :stroke-width="2" />
                   </button>
                 </div>
 
@@ -1270,19 +1223,7 @@
                       "
                       class="shrink-0 rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                     >
-                      <svg
-                        class="h-4 w-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      >
-                        <path
-                          stroke-linecap="square"
-                          stroke-linejoin="miter"
-                          d="M5 5L19 19M5 19L19 5"
-                        />
-                      </svg>
+                      <Icon name="x" size="sm" :stroke-width="2" />
                     </button>
                   </div>
                   <button
@@ -1290,19 +1231,7 @@
                     @click="addOpenAIFastPolicyModelPattern(rule)"
                     class="mb-2 inline-flex items-center gap-1 text-xs text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
                   >
-                    <svg
-                      class="h-3.5 w-3.5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      stroke-width="2"
-                    >
-                      <path
-                        stroke-linecap="square"
-                        stroke-linejoin="miter"
-                        d="M12 4v16m8-8H4"
-                      />
-                    </svg>
+                    <Icon name="plus" size="compact" :stroke-width="2" />
                     {{ t("admin.settings.openaiFastPolicy.addModelPattern") }}
                   </button>
                 </div>
@@ -1355,19 +1284,7 @@
                   @click="addOpenAIFastPolicyRule"
                   class="btn btn-secondary btn-sm inline-flex items-center gap-1"
                 >
-                  <svg
-                    class="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="square"
-                      stroke-linejoin="miter"
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
+                  <Icon name="plus" size="sm" :stroke-width="2" />
                   {{ t("admin.settings.openaiFastPolicy.addRule") }}
                 </button>
                 <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">
@@ -1510,6 +1427,9 @@
                 />
               </div>
 
+              <!-- Exact Email Blacklist -->
+              <RegistrationEmailBlacklistEditor />
+
               <!-- Promo Code -->
               <div
                 class="flex items-center justify-between border-t border-gray-100 pt-4 dark:border-dark-700"
@@ -1539,6 +1459,19 @@
                 </div>
                 <Toggle v-model="form.invitation_code_enabled" />
               </div>
+              <!-- Which invitation codes admit a new user right now -->
+              <p
+                v-if="form.invitation_code_enabled"
+                data-testid="invitation-code-status"
+                class="-mt-2 text-sm"
+                :class="
+                  invitationCodeStatus === 'ready'
+                    ? 'text-gray-500 dark:text-gray-400'
+                    : 'text-amber-600 dark:text-amber-400'
+                "
+              >
+                {{ t(`admin.settings.registration.invitationCodeStatus.${invitationCodeStatus}`) }}
+              </p>
               <!-- Password Reset - Only show when email verification is enabled -->
               <div
                 v-if="form.email_verify_enabled"
@@ -4529,7 +4462,7 @@
                   <div
                     v-for="(row, i) in codexFingerprintRows"
                     :key="`codex-fp-${i}`"
-                    class="mb-2 flex items-center gap-2"
+                    class="settings-rule-row mb-2 flex items-center gap-2"
                   >
                     <select v-model="row.type" class="input w-32 text-sm">
                       <option value="header_exact">{{ t("admin.settings.gatewayForwarding.codexFpTypeHeaderExact") }}</option>
@@ -4599,7 +4532,7 @@
                   <div
                     v-for="(row, i) in codexBlacklistRows"
                     :key="`codex-bl-${i}`"
-                    class="mb-2 flex gap-2"
+                    class="settings-rule-row mb-2 flex gap-2"
                   >
                     <input
                       v-model="row.originator"
@@ -4650,7 +4583,7 @@
                   <div
                     v-for="(row, i) in codexWhitelistRows"
                     :key="`codex-wl-${i}`"
-                    class="mb-2 flex gap-2"
+                    class="settings-rule-row mb-2 flex gap-2"
                   >
                     <input
                       v-model="row.originator"
@@ -5469,7 +5402,7 @@
                           {{ getClaudeOAuthPresetLabel(block.preset) }}
                         </div>
                       </div>
-                      <div class="flex items-center gap-2">
+                      <div class="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           class="btn btn-secondary btn-sm px-2"
@@ -5949,25 +5882,13 @@
                     @click="toggleProviderExpand(pIdx)"
                   >
                     <div class="flex items-center gap-3">
-                      <svg
-                        class="h-4 w-4 text-gray-400 transition-transform"
-                        :class="{ 'rotate-90': expandedProviders[pIdx] }"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                      >
-                        <path
-                          stroke-linecap="square"
-                          stroke-linejoin="miter"
-                          stroke-width="2"
-                          d="M9 5l7 7-7 7"
-                        />
-                      </svg>
+                      <Icon name="chevronRight" size="sm" class="text-gray-400 transition-transform" :class="{ 'rotate-90': expandedProviders[pIdx] }" :stroke-width="2" />
                       <Select
                         v-model="provider.type"
                         :options="[
                           { value: 'brave', label: 'Brave Search' },
                           { value: 'tavily', label: 'Tavily' },
+                          { value: 'exa', label: 'Exa' },
                         ]"
                         class="w-36"
                         @click.stop
@@ -6053,29 +5974,8 @@
                             "
                             @click="apiKeyVisible[pIdx] = !apiKeyVisible[pIdx]"
                           >
-                            <svg
-                              v-if="!apiKeyVisible[pIdx]"
-                              class="h-4 w-4"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                            >
-                              <path fill="none" stroke="currentColor" stroke-width="1.5" d="M2 12L8 5H16L22 12L16 19H8ZM9 9H15V15H9Z" />
-                            </svg>
-                            <svg
-                              v-else
-                              class="h-4 w-4"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                            >
-                              <path stroke-width="1.5"
-                                stroke-linecap="square"
-                                stroke-linejoin="miter"
-
-                                fill="none" stroke="currentColor" d="M3 3L21 21M7 6L2 12L8 19H16M11 5H16L22 12L19 16M9 10V15H14"
-                              />
-                            </svg>
+                            <Icon name="eye" size="sm" v-if="!apiKeyVisible[pIdx]" />
+                            <Icon name="eyeOff" size="sm" v-else />
                           </button>
                           <button
                             type="button"
@@ -6090,19 +5990,7 @@
                             :disabled="!provider.api_key"
                             @click="copyApiKey(pIdx)"
                           >
-                            <svg
-                              class="h-4 w-4"
-                              fill="none"
-                              viewBox="0 0 24 24"
-                              stroke="currentColor"
-                            >
-                              <path
-                                stroke-linecap="square"
-                                stroke-linejoin="miter"
-                                stroke-width="2"
-                                d="M8 8H22V22H8ZM5 16H2V2H16V5"
-                              />
-                            </svg>
+                            <Icon name="copy" size="sm" :stroke-width="2" />
                           </button>
                         </div>
                       </div>
@@ -6507,19 +6395,7 @@
                         class="rounded p-1 text-red-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                         @click="removeEndpoint(index)"
                       >
-                        <svg
-                          class="h-4 w-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          stroke-width="2"
-                        >
-                          <path
-                            stroke-linecap="square"
-                            stroke-linejoin="miter"
-                            fill="none" stroke="currentColor" stroke-width="1.5" d="M3 6H21M6 6V21H18V6M9 6V3H15V6M10 10V17M14 10V17"
-                          />
-                        </svg>
+                        <Icon name="trash" size="sm" :stroke-width="2" />
                       </button>
                     </div>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -6589,19 +6465,7 @@
                   class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-2.5 text-sm text-gray-500 transition-colors hover:border-primary-400 hover:text-primary-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-primary-500 dark:hover:text-primary-400"
                   @click="addEndpoint"
                 >
-                  <svg
-                    class="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    stroke-width="2"
-                  >
-                    <path
-                      stroke-linecap="square"
-                      stroke-linejoin="miter"
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
+                  <Icon name="plus" size="sm" :stroke-width="2" />
                   {{ t("admin.settings.site.customEndpoints.add") }}
                 </button>
               </div>
@@ -6747,19 +6611,7 @@
                       :title="t('admin.settings.customMenu.moveUp')"
                       @click="moveMenuItem(index, -1)"
                     >
-                      <svg
-                        class="h-4 w-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      >
-                        <path
-                          stroke-linecap="square"
-                          stroke-linejoin="miter"
-                          d="M5 15L12 8L19 15"
-                        />
-                      </svg>
+                      <Icon name="chevronUp" size="sm" :stroke-width="2" />
                     </button>
                     <!-- Move down -->
                     <button
@@ -6769,19 +6621,7 @@
                       :title="t('admin.settings.customMenu.moveDown')"
                       @click="moveMenuItem(index, 1)"
                     >
-                      <svg
-                        class="h-4 w-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      >
-                        <path
-                          stroke-linecap="square"
-                          stroke-linejoin="miter"
-                          d="M19 9l-7 7-7-7"
-                        />
-                      </svg>
+                      <Icon name="chevronDown" size="sm" :stroke-width="2" />
                     </button>
                     <!-- Delete -->
                     <button
@@ -6790,19 +6630,7 @@
                       :title="t('admin.settings.customMenu.remove')"
                       @click="removeMenuItem(index)"
                     >
-                      <svg
-                        class="h-4 w-4"
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      >
-                        <path
-                          stroke-linecap="square"
-                          stroke-linejoin="miter"
-                          fill="none" stroke="currentColor" stroke-width="1.5" d="M3 6H21M6 6V21H18V6M9 6V3H15V6M10 10V17M14 10V17"
-                        />
-                      </svg>
+                      <Icon name="trash" size="sm" :stroke-width="2" />
                     </button>
                   </div>
                 </div>
@@ -6895,19 +6723,7 @@
                 class="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 py-3 text-sm text-gray-500 transition-colors hover:border-primary-400 hover:text-primary-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-primary-500 dark:hover:text-primary-400"
                 @click="addMenuItem"
               >
-                <svg
-                  class="h-4 w-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  stroke-width="2"
-                >
-                  <path
-                    stroke-linecap="square"
-                    stroke-linejoin="miter"
-                    d="M12 4v16m8-8H4"
-                  />
-                </svg>
+                <Icon name="plus" size="sm" :stroke-width="2" />
                 {{ t("admin.settings.customMenu.add") }}
               </button>
             </div>
@@ -7513,6 +7329,24 @@
               </div>
 
               <div>
+                <label for="affiliate-rebate-recharge-limit" class="input-label">
+                  {{ t('admin.settings.features.affiliate.rechargeLimit') }}
+                </label>
+                <select
+                  id="affiliate-rebate-recharge-limit"
+                  v-model.number="form.affiliate_rebate_recharge_limit"
+                  class="input max-w-xs"
+                  aria-describedby="affiliate-rebate-recharge-limit-hint"
+                >
+                  <option :value="3">{{ t('admin.settings.features.affiliate.firstRecharges', { count: 3 }) }}</option>
+                  <option :value="5">{{ t('admin.settings.features.affiliate.firstRecharges', { count: 5 }) }}</option>
+                </select>
+                <p id="affiliate-rebate-recharge-limit-hint" class="input-hint">
+                  {{ t('admin.settings.features.affiliate.rechargeLimitHint') }}
+                </p>
+              </div>
+
+              <div>
                 <label class="input-label">
                   {{ t('admin.settings.features.affiliate.freezeHours') }}
                 </label>
@@ -7882,27 +7716,6 @@
               </h2>
               <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                 {{ t("admin.settings.payment.description") }}
-                <a
-                  :href="paymentGuideHref"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="ml-2 inline-flex items-center text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
-                >
-                  <svg
-                    class="mr-0.5 h-3.5 w-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      stroke-linecap="square"
-                      stroke-linejoin="miter"
-                      stroke-width="2"
-                      d="M10 4H3V21H20V14M14 2H22V10M22 2L10 14"
-                    />
-                  </svg>
-                  {{ t("admin.settings.payment.configGuide") }}
-                </a>
               </p>
             </div>
             <div class="space-y-4 p-6">
@@ -7929,7 +7742,7 @@
                       v-model="form.payment_product_name_prefix"
                       type="text"
                       class="input"
-                      placeholder="Sub2API"
+                      placeholder="AG"
                     />
                   </div>
                   <div>
@@ -7950,11 +7763,7 @@
                     <div
                       class="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 dark:border-dark-600 dark:bg-dark-800 dark:text-gray-300"
                     >
-                      {{
-                        (form.payment_product_name_prefix || "Sub2API") +
-                        " 100 " +
-                        (form.payment_product_name_suffix || "CNY")
-                      }}
+                      {{ paymentSubjectPreview }}
                     </div>
                   </div>
                 </div>
@@ -8034,7 +7843,7 @@
                     >
                       {{
                         t("admin.settings.payment.balanceRechargePreview", {
-                          usd: cnyNumber(form.payment_balance_recharge_multiplier),
+                          usd: formatBalanceRechargeMultiplier(Number(form.payment_balance_recharge_multiplier) || 1),
                         })
                       }}
                     </p>
@@ -8141,7 +7950,7 @@
                     <label class="input-label">{{
                       t("admin.settings.payment.cancelRateLimit")
                     }}</label>
-                    <div class="flex items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         :class="[
@@ -8292,7 +8101,7 @@
                     </div>
                   </div>
                 </div>
-                <!-- Row 4: Enabled payment types (provider badges like sub2apipay) -->
+                <!-- Row 4: Enabled payment types (provider badges) -->
                 <div>
                   <label class="input-label">{{
                     t("admin.settings.payment.enabledPaymentTypes")
@@ -8315,27 +8124,6 @@
                   </div>
                   <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">
                     {{ t("admin.settings.payment.enabledPaymentTypesHint") }}
-                    <a
-                      :href="paymentMethodsHref"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="ml-1 text-primary-500 hover:text-primary-600 dark:text-primary-400 dark:hover:text-primary-300"
-                    >
-                      {{ t("admin.settings.payment.findProvider") }}
-                      <svg
-                        class="mb-0.5 ml-0.5 inline h-3 w-3"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          stroke-linecap="square"
-                          stroke-linejoin="miter"
-                          stroke-width="2"
-                          d="M10 4H3V21H20V14M14 2H22V10M22 2L10 14"
-                        />
-                      </svg>
-                    </a>
                   </p>
                 </div>
                 <!-- Row 5: Help image + text -->
@@ -8824,8 +8612,8 @@
           <BackupSettings />
         </div>
 
-        <!-- Save Button -->
-        <div v-show="activeTab !== 'backup'" class="flex justify-end">
+        <!-- Save dock — sticky so long tabs never require scrolling to the end -->
+        <div v-show="activeTab !== 'backup'" class="settings-save-dock">
           <button
             type="submit"
             :disabled="saving || loadFailed"
@@ -8899,7 +8687,6 @@
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
-import { cnyNumber } from '@/utils/currency'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { ref, reactive, computed, onMounted, watch } from "vue";
@@ -8967,7 +8754,9 @@ import {
   type RechargeBonusMode,
   type RechargeBonusTierDraft,
 } from "@/utils/rechargeBonus";
+import RegistrationEmailBlacklistEditor from "@/components/admin/settings/RegistrationEmailBlacklistEditor.vue";
 import OpenAIFastPolicyUserSelector from "@/views/admin/settings/OpenAIFastPolicyUserSelector.vue";
+import GlobalReasoningEffortSettings from "@/components/admin/settings/GlobalReasoningEffortSettings.vue";
 import { useClipboard } from "@/composables/useClipboard";
 import {
   useStepUp,
@@ -8979,8 +8768,10 @@ import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeys
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";
+import { formatBalanceRechargeMultiplier } from "@/utils/rechargeBonus";
 import { useAppStore } from "@/stores";
 import { useAdminSettingsStore } from "@/stores/adminSettings";
+import { DEFAULT_SITE_NAME } from "@/utils/branding";
 import { normalizeVisibleMethod } from "@/components/payment/paymentFlow";
 import {
   isRegistrationEmailSuffixDomainValid,
@@ -9005,18 +8796,6 @@ const isZhLocale = computed(() => locale.value.startsWith("zh"));
 function localText(zh: string, en: string): string {
   return isZhLocale.value ? zh : en;
 }
-
-const paymentGuideHref = computed(() =>
-  locale.value.startsWith("zh")
-    ? "https://github.com/Wei-Shaw/sub2api/blob/main/docs/PAYMENT_CN.md"
-    : "https://github.com/Wei-Shaw/sub2api/blob/main/docs/PAYMENT.md",
-);
-
-const paymentMethodsHref = computed(() =>
-  locale.value.startsWith("zh")
-    ? "https://github.com/Wei-Shaw/sub2api/blob/main/docs/PAYMENT_CN.md#支持的支付方式"
-    : "https://github.com/Wei-Shaw/sub2api/blob/main/docs/PAYMENT.md#supported-payment-methods",
-);
 
 type SettingsTab =
   | "general"
@@ -9748,13 +9527,14 @@ const form = reactive<SettingsForm>({
   affiliate_rebate_rate: 20,
   affiliate_rebate_freeze_hours: 0,
   affiliate_rebate_duration_days: 0,
+  affiliate_rebate_recharge_limit: 3,
   affiliate_rebate_per_invitee_cap: 0,
   affiliate_admin_recharge_enabled: false,
   default_concurrency: 1,
   default_subscriptions: [],
   force_email_on_third_party_signup: false,
   default_user_rpm_limit: 0,
-  site_name: "Sub2API",
+  site_name: DEFAULT_SITE_NAME,
   site_logo: "",
   site_subtitle: "Subscription to API Conversion Platform",
   api_base_url: "",
@@ -10017,6 +9797,23 @@ const form = reactive<SettingsForm>({
   affiliate_enabled: false,
   // Allow user view error requests
   allow_user_view_error_requests: false,
+});
+
+// Invitation-only sign-up accepts an admin-issued invitation code, and, while
+// the affiliate program is on, any active user's own invitation code. Tell the
+// admin which of those currently lets someone in.
+const invitationCodeStatus = computed<"registrationOff" | "adminCodesOnly" | "ready">(() => {
+  if (!form.registration_enabled) return "registrationOff";
+  if (!form.affiliate_enabled) return "adminCodesOnly";
+  return "ready";
+});
+
+// Mirrors the server's payment subject for a 100 CNY top-up (buildPaymentSubject).
+const paymentSubjectPreview = computed(() => {
+  const prefix = (form.payment_product_name_prefix || "").trim();
+  const suffix = (form.payment_product_name_suffix || "").trim();
+  if (!prefix && !suffix) return "AG 100 CNY";
+  return [prefix, "100", suffix].filter(Boolean).join(" ");
 });
 
 // 人机验证 UI 状态：单卡片「总开关 + 服务商单选」，落库仍是三个独立
@@ -11455,6 +11252,7 @@ async function saveSettings() {
       ),
       affiliate_rebate_freeze_hours: Math.max(0, Math.min(720, Number(form.affiliate_rebate_freeze_hours) || 0)),
       affiliate_rebate_duration_days: Math.max(0, Math.min(3650, Math.floor(Number(form.affiliate_rebate_duration_days) || 0))),
+      affiliate_rebate_recharge_limit: Number(form.affiliate_rebate_recharge_limit) === 5 ? 5 : 3,
       affiliate_rebate_per_invitee_cap: Math.max(0, Number(form.affiliate_rebate_per_invitee_cap) || 0),
       affiliate_admin_recharge_enabled: form.affiliate_admin_recharge_enabled,
       default_concurrency: form.default_concurrency,
@@ -13312,5 +13110,27 @@ watch(
 .settings-tab-label {
   white-space: nowrap;
   line-height: 20px;
+}
+
+.settings-save-dock {
+  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center p-1.5;
+  border: 1px solid var(--ag-rule);
+  background: var(--ag-paper);
+}
+
+.settings-rule-row > :is(input, select) { min-width: 0; }
+@media (max-width: 639px) {
+  .settings-rule-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: var(--ag-g-12); border-bottom: 1px solid var(--ag-rule); }
+  .settings-rule-row > :is(input, select) { grid-column: 1 / -1; width: 100%; }
+  .settings-rule-row > label { min-width: 0; overflow-wrap: anywhere; }
+  .settings-rule-row > button { grid-column: 2; justify-self: end; }
+}
+
+.dark .settings-save-dock {
+  border-color: rgb(51 65 85 / 0.65);
+  background: rgb(15 23 42 / 0.86);
+  box-shadow:
+    0 14px 32px rgb(0 0 0 / 0.34),
+    0 1px 0 rgb(255 255 255 / 0.06) inset;
 }
 </style>

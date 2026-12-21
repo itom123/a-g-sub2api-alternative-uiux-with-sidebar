@@ -1,10 +1,8 @@
 package handler
 
 import (
-	"crypto/subtle"
 	"errors"
 	"net/http"
-	"os"
 	"strconv"
 	"strings"
 
@@ -55,172 +53,21 @@ type openClawPolicyRequest struct {
 	SelfServiceEnabled bool `json:"self_service_enabled"`
 }
 
-type careerPairRequest struct {
-	Code   string `json:"code" binding:"required"`
-	ChatID string `json:"chat_id" binding:"required"`
-}
-
-func (h *OpenClawHandler) GetCareerProfile(c *gin.Context) {
+// Feature approval is mandatory for every business route, including reads,
+// gateway credentials and existing instances. Only request/state routes bypass it.
+func (h *OpenClawHandler) RequireFeatureAccess(c *gin.Context) {
 	userID, ok := openClawUserID(c)
 	if !ok {
+		c.Abort()
 		return
 	}
-	profile, err := h.service.GetCareerProfile(c.Request.Context(), userID)
-	if err != nil {
-		response.ErrorFrom(c, err)
+	if err := h.service.RequireFeatureAccess(c.Request.Context(), userID); err != nil {
+		writeOpenClawError(c, err)
+		c.Abort()
 		return
 	}
-	response.Success(c, profile)
-}
-
-func (h *OpenClawHandler) UpdateCareerProfile(c *gin.Context) {
-	userID, ok := openClawUserID(c)
-	if !ok {
-		return
-	}
-	var req service.CareerProfileInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "invalid career profile")
-		return
-	}
-	profile, err := h.service.UpdateCareerProfile(c.Request.Context(), userID, req)
-	if err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, profile)
-}
-
-func (h *OpenClawHandler) CreateCareerPairing(c *gin.Context) {
-	userID, ok := openClawUserID(c)
-	if !ok {
-		return
-	}
-	pairing, err := h.service.CreateCareerPairing(c.Request.Context(), userID)
-	if err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, pairing)
-}
-
-func (h *OpenClawHandler) UnpairCareerTelegram(c *gin.Context) {
-	userID, ok := openClawUserID(c)
-	if !ok {
-		return
-	}
-	if err := h.service.UnpairCareerTelegram(c.Request.Context(), userID); err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, gin.H{"paired": false})
-}
-
-func (h *OpenClawHandler) GetCareerInternalProfile(c *gin.Context) {
-	configured := strings.TrimSpace(os.Getenv("OPENCLAW_CONCIERGE_INTERNAL_TOKEN"))
-	provided := strings.TrimSpace(c.GetHeader("X-OpenClaw-Concierge-Token"))
-	if configured == "" || subtle.ConstantTimeCompare([]byte(configured), []byte(provided)) != 1 {
-		response.Unauthorized(c, "concierge authorization required")
-		return
-	}
-	userID, err := strconv.ParseInt(c.Param("user_id"), 10, 64)
-	if err != nil || userID <= 0 {
-		response.BadRequest(c, "invalid user id")
-		return
-	}
-	scheduleID, err := strconv.ParseInt(c.Query("schedule_id"), 10, 64)
-	if err != nil || scheduleID <= 0 {
-		response.BadRequest(c, "invalid schedule id")
-		return
-	}
-	profile, err := h.service.GetCareerInternalProfile(c.Request.Context(), userID, scheduleID)
-	if err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, profile)
-}
-
-func (h *OpenClawHandler) PairCareerTelegram(c *gin.Context) {
-	configured := strings.TrimSpace(os.Getenv("OPENCLAW_CONCIERGE_INTERNAL_TOKEN"))
-	provided := strings.TrimSpace(c.GetHeader("X-OpenClaw-Concierge-Token"))
-	if configured == "" || subtle.ConstantTimeCompare([]byte(configured), []byte(provided)) != 1 {
-		response.Unauthorized(c, "concierge authorization required")
-		return
-	}
-	var req careerPairRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "code and chat_id are required")
-		return
-	}
-	if err := h.service.PairCareerTelegram(c.Request.Context(), req.Code, req.ChatID); err != nil {
-		if errors.Is(err, service.ErrCareerPairingInvalid) {
-			response.Error(c, http.StatusBadRequest, "pairing code is invalid or expired")
-			return
-		}
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, gin.H{"paired": true})
-}
-
-func (h *OpenClawHandler) ListCareerSchedules(c *gin.Context) {
-	userID, ok := openClawUserID(c)
-	if !ok {
-		return
-	}
-	items, err := h.service.ListCareerSchedules(c.Request.Context(), userID)
-	if err != nil {
-		response.ErrorFrom(c, err)
-		return
-	}
-	if items == nil {
-		items = []service.CareerSchedule{}
-	}
-	response.Success(c, gin.H{"items": items})
-}
-
-func (h *OpenClawHandler) CreateCareerSchedule(c *gin.Context) {
-	userID, ok := openClawUserID(c)
-	if !ok {
-		return
-	}
-	var req service.CareerScheduleInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		response.BadRequest(c, "invalid career schedule")
-		return
-	}
-	item, err := h.service.CreateCareerSchedule(c.Request.Context(), userID, req)
-	if err != nil {
-		if errors.Is(err, service.ErrCareerTelegramNotPaired) {
-			response.Error(c, http.StatusConflict, "pair Telegram before creating a schedule")
-			return
-		}
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Created(c, item)
-}
-
-func (h *OpenClawHandler) DeleteCareerSchedule(c *gin.Context) {
-	userID, ok := openClawUserID(c)
-	if !ok {
-		return
-	}
-	id, err := strconv.ParseInt(c.Param("schedule_id"), 10, 64)
-	if err != nil || id <= 0 {
-		response.BadRequest(c, "invalid schedule id")
-		return
-	}
-	if err := h.service.DeleteCareerSchedule(c.Request.Context(), userID, id); err != nil {
-		if errors.Is(err, service.ErrCareerScheduleNotFound) {
-			response.NotFound(c, "career schedule not found")
-			return
-		}
-		response.ErrorFrom(c, err)
-		return
-	}
-	response.Success(c, gin.H{"deleted": true})
+	c.Header("Cache-Control", "no-store")
+	c.Next()
 }
 
 func (h *OpenClawHandler) ListInstances(c *gin.Context) {
@@ -519,6 +366,16 @@ func (h *OpenClawHandler) AdminReviewAccessRequest(c *gin.Context) {
 	response.Success(c, request)
 }
 
+func (h *OpenClawHandler) AdminListAccessMembers(c *gin.Context) {
+	members, err := h.service.ListAccessMembers(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	c.Header("Cache-Control", "no-store")
+	response.Success(c, gin.H{"items": members})
+}
+
 func (h *OpenClawHandler) AdminGetAccessPolicy(c *gin.Context) {
 	userID, err := strconv.ParseInt(c.Param("user_id"), 10, 64)
 	if err != nil || userID <= 0 {
@@ -584,6 +441,45 @@ func (h *OpenClawHandler) AdminReconcileInstance(c *gin.Context) {
 	response.Success(c, instance)
 }
 
+// AdminSetInstanceModels saves which of the billing group's models a workspace offers, and its default, then
+// applies them to the workspace (owner, 6 December 2026: real model controls in the admin console).
+func (h *OpenClawHandler) AdminSetInstanceModels(c *gin.Context) {
+	instanceID, err := strconv.ParseInt(c.Param("instance_id"), 10, 64)
+	if err != nil || instanceID <= 0 {
+		response.BadRequest(c, "invalid instance id")
+		return
+	}
+	var request struct {
+		Models       []string `json:"models"`
+		DefaultModel string   `json:"default_model"`
+	}
+	if err := c.ShouldBindJSON(&request); err != nil || len(request.Models) > 200 {
+		response.BadRequest(c, "invalid model choice")
+		return
+	}
+	instance, err := h.service.SetWorkspaceModels(c.Request.Context(), instanceID, request.Models, request.DefaultModel)
+	if err != nil {
+		writeOpenClawError(c, err)
+		return
+	}
+	response.Success(c, instance)
+}
+
+// AdminClearInstanceModels returns a workspace to its billing group's models and default and applies them.
+func (h *OpenClawHandler) AdminClearInstanceModels(c *gin.Context) {
+	instanceID, err := strconv.ParseInt(c.Param("instance_id"), 10, 64)
+	if err != nil || instanceID <= 0 {
+		response.BadRequest(c, "invalid instance id")
+		return
+	}
+	instance, err := h.service.ClearWorkspaceModels(c.Request.Context(), instanceID)
+	if err != nil {
+		writeOpenClawError(c, err)
+		return
+	}
+	response.Success(c, instance)
+}
+
 func (h *OpenClawHandler) lifecycle(c *gin.Context, fn func(int64, int64) error) {
 	userID, instanceID, ok := openClawIDs(c)
 	if !ok {
@@ -640,6 +536,10 @@ func writeOpenClawError(c *gin.Context, err error) {
 		response.Error(c, http.StatusConflict, "an administrator approval request is already pending")
 	case errors.Is(err, service.ErrOpenClawRequestNotFound):
 		response.NotFound(c, "openclaw access request not found")
+	case errors.Is(err, service.ErrOpenClawWorkspaceModelsEmpty), errors.Is(err, service.ErrOpenClawWorkspaceModelsUnknown):
+		response.BadRequest(c, err.Error())
+	case errors.Is(err, service.ErrOpenClawModelMappingOff):
+		response.Error(c, http.StatusConflict, err.Error())
 	case errors.Is(err, service.ErrOpenClawGroupImmutable):
 		response.Error(c, http.StatusForbidden, "OpenClaw workspace keys must remain in the CLAW group")
 	default:

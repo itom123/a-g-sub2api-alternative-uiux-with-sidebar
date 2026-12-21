@@ -9,13 +9,13 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,6 +36,8 @@ type Result struct {
 	Devices            *openclawgateway.Inventory                   `json:"devices,omitempty"`
 	EnrollmentBindings []openclawgateway.EnrollmentBindingTransport `json:"enrollment_bindings,omitempty"`
 	EnrollmentResult   *openclawgateway.EnrollmentBridgeResult      `json:"enrollment_result,omitempty"`
+	// Channels answers the read-only channels action (cell_channels.go).
+	Channels []ChannelState `json:"channels,omitempty"`
 }
 
 type modelAlias struct {
@@ -58,7 +60,20 @@ type Worker struct {
 	MaxCells           int
 	enrollmentMu       sync.RWMutex
 	enrollmentByDevice map[string]openclawgateway.EnrollmentBinding
-	mu                 sync.Mutex
+	// Nil seams use the direct Podman CLI and loopback TCP dial in production.
+	podmanRead func(context.Context, ...string) ([]byte, error)
+	statusDial func(context.Context, string, string) (net.Conn, error)
+	mu         sync.Mutex
+	// Telegram owner claims (telegram_owner.go). The fields below the map are
+	// test seams; zero values mean the production defaults.
+	telegramMu       sync.Mutex
+	telegramClaims   map[string]*telegramClaim
+	telegramAPIBase  string
+	telegramHTTP     *http.Client
+	telegramProbeGap time.Duration
+	claimPolicyPath  string
+	cellRun          func(context.Context, string, []byte, ...string) ([]byte, error)
+	now              func() time.Time
 }
 
 func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
@@ -87,17 +102,48 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		connectionKind = parts[4]
 		action = "connect"
 	}
-	if action != "create" && action != "start" && action != "stop" && action != "delete" && action != "status" && action != "dashboard" && action != "devices" && action != "connect" && action != "configure" && action != "enrollment" {
+	if action != "create" && action != "start" && action != "stop" && action != "delete" && action != "status" && action != "dashboard" && action != "devices" && action != "connect" && action != "configure" && action != "enrollment" && action != "channels" {
 		http.Error(rw, `{"error":"unsupported action"}`, http.StatusBadRequest)
 		return
 	}
-	// Serializing lifecycle commands prevents concurrent create capacity races.
-	if !w.mu.TryLock() {
-		http.Error(rw, `{"error":"worker busy; retry shortly"}`, http.StatusConflict)
-		return
+	var connectRequest struct {
+		Credential string `json:"credential"`
+		Account    string `json:"account"`
+		Name       string `json:"name"`
 	}
-	defer w.mu.Unlock()
-	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	var connectDecodeErr error
+	if action == "connect" {
+		// Decode now, validate after the lock (a busy worker still answers 409 first).
+		connectDecodeErr = json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&connectRequest)
+		// A Telegram owner-claim poll only reads the bot's updates; it takes the
+		// global lock itself, and only for the final cell write.
+		if connectDecodeErr == nil && connectionKind == "telegram" && isTelegramClaimKey(connectRequest.Credential) {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+			defer cancel()
+			result, err := w.pollTelegramClaim(ctx, tenant, connectRequest.Credential)
+			if err != nil {
+				http.Error(rw, `{"error":"worker operation failed; operator inspection required"}`, http.StatusBadGateway)
+				return
+			}
+			_ = json.NewEncoder(rw).Encode(result)
+			return
+		}
+	}
+	// Only status and channels are read-only. Lifecycle/configuration commands keep the same
+	// global serialization and create-capacity protection.
+	timeout := 8 * time.Second
+	if action == "channels" {
+		timeout = 20 * time.Second
+	}
+	if action != "status" && action != "channels" {
+		if !w.mu.TryLock() {
+			http.Error(rw, `{"error":"worker busy; retry shortly"}`, http.StatusConflict)
+			return
+		}
+		defer w.mu.Unlock()
+		timeout = 5 * time.Minute
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), timeout)
 	defer cancel()
 	var result Result
 	var err error
@@ -120,16 +166,11 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		}
 		result, err = w.gatewayDevices(ctx, tenant, request)
 	case "connect":
-		var request struct {
-			Credential string `json:"credential"`
-			Account    string `json:"account"`
-			Name       string `json:"name"`
-		}
-		if decodeErr := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&request); decodeErr != nil || (strings.TrimSpace(request.Credential) == "" && connectionKind != "wechat" && connectionKind != "gws") {
+		if connectDecodeErr != nil || (strings.TrimSpace(connectRequest.Credential) == "" && connectionKind != "wechat" && connectionKind != "gws") {
 			http.Error(rw, `{"error":"credential required"}`, http.StatusBadRequest)
 			return
 		}
-		result, err = w.connect(ctx, tenant, connectionKind, request.Credential, request.Account, request.Name)
+		result, err = w.connect(ctx, tenant, connectionKind, connectRequest.Credential, connectRequest.Account, connectRequest.Name)
 	case "configure":
 		var mapping modelMapping
 		if decodeErr := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&mapping); decodeErr != nil {
@@ -138,6 +179,8 @@ func (w *Worker) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		}
 		err = w.configure(ctx, tenant, mapping)
 		result = Result{State: "configured"}
+	case "channels":
+		result, err = w.channels(ctx, tenant)
 	default:
 		if action == "dashboard" {
 			result, err = w.dashboard(ctx, tenant)
@@ -203,14 +246,24 @@ func (w *Worker) configure(ctx context.Context, tenant string, mapping modelMapp
 	if len(strings.TrimSpace(mapping.APIKey)) < 20 || len(mapping.Models) == 0 {
 		return errors.New("invalid model mapping")
 	}
-	models := make([]map[string]string, 0, len(mapping.Models))
+	models := make([]map[string]any, 0, len(mapping.Models))
 	for _, model := range mapping.Models {
 		alias := strings.TrimSpace(model.Alias)
 		modelID := strings.TrimSpace(model.Model)
 		if alias == "" || modelID == "" || len([]rune(alias)) > 100 || len([]rune(modelID)) > 200 {
 			return errors.New("invalid model alias")
 		}
-		models = append(models, map[string]string{"id": modelID, "name": alias})
+		models = append(models, map[string]any{
+			"id":   modelID,
+			"name": alias,
+			// OpenClaw only sends prompt_cache_key to api.openai.com by default.
+			// Without it, OAuth upstreams behind sub2api get no cache affinity and
+			// each turn re-reads the whole context.
+			"compat": map[string]any{"supportsPromptCacheKey": true},
+			// ClawHub basics: every cell model accepts text and images. Without
+			// "input", OpenClaw treats the model as text-only and rejects photos.
+			"input": []string{"text", "image"},
+		})
 	}
 	defaultModel := strings.TrimSpace(mapping.DefaultModel)
 	if defaultModel == "" {
@@ -227,7 +280,9 @@ func (w *Worker) configure(ctx context.Context, tenant string, mapping modelMapp
 				},
 			},
 		},
-		"agents": map[string]any{"defaults": map[string]any{"model": "sub2api/" + defaultModel}},
+		// An object, not a string: config patch merges objects, so the cell's
+		// configured fallbacks survive; a string would replace them.
+		"agents": map[string]any{"defaults": map[string]any{"model": map[string]any{"primary": "sub2api/" + defaultModel}}},
 	}
 	if os.Getenv("OPENCLAW_GATEWAY_ENABLED") == "1" {
 		gateway, err := w.gatewayConfigPatch(ctx, tenant)
@@ -266,6 +321,13 @@ func (w *Worker) connect(ctx context.Context, tenant, kind, credential, account,
 		return Result{}, errors.New("unsupported connection")
 	}
 	credential = strings.TrimSpace(credential)
+	if isTelegramClaimKey(credential) {
+		// ServeHTTP routes claim polls before taking w.mu; polling here would deadlock the final write.
+		return Result{}, errors.New("telegram claim poll must not hold the worker lock")
+	}
+	if w.telegramClaimEnabled(tenant) {
+		return w.startTelegramClaim(ctx, tenant, credential, account, name)
+	}
 	if len(credential) < 20 || strings.ContainsAny(credential, "\r\n") {
 		return Result{}, errors.New("invalid telegram credential")
 	}
@@ -392,8 +454,11 @@ func (w *Worker) connectWeChat(ctx context.Context, tenant, sessionKey, account 
 	if account == "" {
 		account = "main"
 	}
-	if err := w.ensureWeChatPlugin(ctx, tenant); err != nil {
-		return Result{}, err
+	// Only prepare the plugin before starting a login: its reload drops the pending QR login session that web.login.wait needs.
+	if strings.TrimSpace(sessionKey) == "" {
+		if err := w.ensureWeChatPlugin(ctx, tenant); err != nil {
+			return Result{}, err
+		}
 	}
 	method := "web.login.start"
 	params := map[string]any{"channel": "openclaw-weixin", "accountId": account, "force": true}
@@ -406,6 +471,9 @@ func (w *Worker) connectWeChat(ctx context.Context, tenant, sessionKey, account 
 		return Result{}, err
 	}
 	out, err := w.cellCommand(ctx, tenant, "openclaw", "gateway", "call", method, "--params", string(paramsJSON), "--json", "--timeout", "15000")
+	if method == "web.login.wait" {
+		return w.finishWeChatWait(ctx, tenant, account, sessionKey, out, err)
+	}
 	if err != nil {
 		return Result{}, err
 	}
@@ -428,6 +496,120 @@ func (w *Worker) connectWeChat(ctx context.Context, tenant, sessionKey, account 
 		return Result{State: "connected", Message: response.Message}, nil
 	}
 	return Result{State: "pending", SetupKey: sessionKey, Message: response.Message}, nil
+}
+
+// finishWeChatWait turns a web.login.wait outcome into a Result. The CLI call times out long before the
+// gateway-side wait does, so a scan confirmed later (or a wait that errored) is detected from channels.status.
+func (w *Worker) finishWeChatWait(ctx context.Context, tenant, account, sessionKey string, out []byte, waitErr error) (Result, error) {
+	var response struct {
+		Connected bool   `json:"connected"`
+		Message   string `json:"message"`
+	}
+	if waitErr == nil {
+		waitErr = json.Unmarshal(out, &response)
+	}
+	if waitErr == nil && response.Connected {
+		w.startWeChatChannelIfStopped(ctx, tenant, nil)
+		return Result{State: "connected", Message: response.Message}, nil
+	}
+	status, statusErr := w.cellCommand(ctx, tenant, "openclaw", "gateway", "call", "channels.status", "--json", "--timeout", "15000")
+	if statusErr == nil && weChatConfigured(status) {
+		w.startWeChatChannelIfStopped(ctx, tenant, status)
+		return Result{State: "connected", Message: response.Message}, nil
+	}
+	if waitErr != nil && statusErr != nil {
+		return Result{}, waitErr
+	}
+	// Every wait outcome without a connection has already discarded the plugin's login (or the gateway is
+	// still polling it). Ask for the current QR instead of force-restarting: force:false returns the existing
+	// fresh login or creates a new one, and no plugin reload is issued because that would kill a live login.
+	message := response.Message
+	if waitErr != nil {
+		message = weChatStillWaiting
+	}
+	if account == "" {
+		account = "main"
+	}
+	if paramsJSON, err := json.Marshal(map[string]any{"channel": "openclaw-weixin", "accountId": account, "force": false}); err == nil {
+		if startOut, startErr := w.cellCommand(ctx, tenant, "openclaw", "gateway", "call", "web.login.start", "--params", string(paramsJSON), "--json", "--timeout", "15000"); startErr == nil {
+			var started struct {
+				QRDataURL  string `json:"qrDataUrl"`
+				SessionKey string `json:"sessionKey"`
+			}
+			if json.Unmarshal(startOut, &started) == nil && started.QRDataURL != "" && started.SessionKey != "" {
+				if waitErr == nil {
+					message = weChatQRExpired
+				}
+				return Result{State: "pending", SetupURL: started.QRDataURL, SetupKey: started.SessionKey, Message: message}, nil
+			}
+		}
+	}
+	return Result{State: "pending", SetupKey: sessionKey, Message: message}, nil
+}
+
+const (
+	weChatQRExpired    = "二维码已失效，已为你生成新的二维码：请扫描并在手机上确认，然后再点「我已扫描二维码」。The QR code expired, so a new one was created: scan it, confirm on your phone, then check again."
+	weChatStillWaiting = "仍在等待微信扫码确认：请在手机上确认后再检查。Still waiting for the WeChat scan. Confirm the login on your phone, then check again."
+)
+
+// startWeChatChannelIfStopped starts a freshly logged-in WeChat account right away. After saving the account the
+// plugin (2.4.8) triggers a channel reload by importing openclaw/plugin-sdk/config-runtime, which OpenClaw
+// 2026.10 does not export (ERR_PACKAGE_PATH_NOT_EXPORTED), so the account stays configured but not running until
+// the health monitor restarts it minutes later. Doing the plugin's own write through the CLI,
+// channels.openclaw-weixin.channelConfigUpdatedAt, is a hot channel reload with no gateway restart.
+// Best effort: status is the channels.status output when the caller already has it (nil to fetch it);
+// every failure is ignored and never changes the login result.
+func (w *Worker) startWeChatChannelIfStopped(ctx context.Context, tenant string, status []byte) {
+	if status == nil {
+		var err error
+		if status, err = w.cellCommand(ctx, tenant, "openclaw", "gateway", "call", "channels.status", "--json", "--timeout", "15000"); err != nil {
+			return
+		}
+	}
+	if !weChatConfiguredButStopped(status) {
+		return
+	}
+	stamp, err := json.Marshal(time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
+	if err != nil {
+		return
+	}
+	_, _ = w.cellCommand(ctx, tenant, "openclaw", "config", "set", "channels.openclaw-weixin.channelConfigUpdatedAt", string(stamp), "--json")
+}
+
+// weChatConfiguredButStopped reports whether any configured openclaw-weixin account is not running.
+func weChatConfiguredButStopped(status []byte) bool {
+	var parsed struct {
+		ChannelAccounts map[string][]struct {
+			Configured bool `json:"configured"`
+			Running    bool `json:"running"`
+		} `json:"channelAccounts"`
+	}
+	if json.Unmarshal(status, &parsed) != nil {
+		return false
+	}
+	for _, account := range parsed.ChannelAccounts["openclaw-weixin"] {
+		if account.Configured && !account.Running {
+			return true
+		}
+	}
+	return false
+}
+
+func weChatConfigured(status []byte) bool {
+	var parsed struct {
+		ChannelAccounts map[string][]struct {
+			Configured bool `json:"configured"`
+		} `json:"channelAccounts"`
+	}
+	if json.Unmarshal(status, &parsed) != nil {
+		return false
+	}
+	for _, account := range parsed.ChannelAccounts["openclaw-weixin"] {
+		if account.Configured {
+			return true
+		}
+	}
+	return false
 }
 
 func (w *Worker) ensureWeChatPlugin(ctx context.Context, tenant string) error {
@@ -491,6 +673,9 @@ func shellQuote(value string) string {
 }
 
 func (w *Worker) execute(ctx context.Context, tenant, action string) (Result, error) {
+	if action == "status" {
+		return w.cellStatus(ctx, tenant)
+	}
 	var registry struct {
 		Cells []struct {
 			Tenant string `json:"tenant"`
@@ -507,17 +692,6 @@ func (w *Worker) execute(ctx context.Context, tenant, action string) (Result, er
 		if cell.Tenant == tenant {
 			existing = &Result{State: cell.State, Port: cell.Port}
 		}
-	}
-	if action == "status" {
-		if existing == nil {
-			return Result{State: "missing"}, nil
-		}
-		if existing.Port > 0 {
-			if latency := probeCell(ctx, existing.Port); latency != nil {
-				existing.LatencyMS = latency
-			}
-		}
-		return *existing, nil
 	}
 	if action == "create" {
 		if existing != nil {
@@ -571,24 +745,4 @@ func (w *Worker) execute(ctx context.Context, tenant, action string) (Result, er
 		return Result{}, err
 	}
 	return Result{State: state, Port: existing.Port}, nil
-}
-
-func probeCell(parent context.Context, port int) *int {
-	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
-	defer cancel()
-	started := time.Now()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(port)+"/healthz", nil)
-	if err != nil {
-		return nil
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil
-	}
-	value := int(time.Since(started).Milliseconds())
-	return &value
 }

@@ -31,6 +31,41 @@ vi.mock('vue-chartjs', () => ({
 }))
 
 describe('TokenUsageTrend', () => {
+  it('keeps the shared-chart card by default and supports a cardless embedded mode', async () => {
+    const wrapper = mount(TokenUsageTrend, { props: { trendData: [] } })
+    expect(wrapper.classes()).toContain('card')
+    await wrapper.setProps({ embedded: true })
+    expect(wrapper.classes()).not.toContain('card')
+    expect(wrapper.classes()).toContain('account-token-embedded')
+  })
+  it('only applies aligned scales and an external legend when comparison is requested', async () => {
+    const wrapper = mount(TokenUsageTrend, { props: { trendData: [{ date: '2026-11-01', requests: 1, input_tokens: 10, output_tokens: 1, cache_creation_tokens: 0, cache_read_tokens: 0, cost: 1, actual_cost: 1 }] } })
+    const line = wrapper.findComponent({ name: 'Line' })
+    // No key on the canvas: the series are the separate array above the plot, each a square checkbox with its value.
+    expect((line.props('options') as any).plugins.legend.display).toBe(false)
+    expect(wrapper.findAll('[data-testid="chart-key"] [role="checkbox"]')).toHaveLength(4)
+    expect(wrapper.get('[data-testid="token-trend-focus"]').text()).toBe('admin.dashboard.tokenTrend.range')
+    await wrapper.setProps({ comparison: { layout: { labels: ['2026-11-01'], tickIndices: [0], gutter: 80, maximum: 100 }, plugins: [] } })
+    const options = line.props('options') as any
+    expect(options.plugins.legend.display).toBe(false)
+    expect(options.scales.y.max).toBe(100)
+    const axis = { width: 0 }; options.scales.y.afterFit(axis); expect(axis.width).toBe(80)
+    expect(wrapper.find('h3').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('keeps missing comparison token samples as visible gaps rather than fabricated zeros', () => {
+    const wrapper = mount(TokenUsageTrend, { props: {
+      trendData: [{ date: '2026-11-01', requests: 1, input_tokens: null, output_tokens: 0, cache_creation_tokens: 0, cache_read_tokens: 0, cost: 0, actual_cost: 0 }] as any,
+      comparison: { layout: { labels: ['2026-11-01'], tickIndices: [0], gutter: 80, maximum: 1 }, plugins: [] },
+    } })
+    const data = wrapper.findComponent({ name: 'Line' }).props('data') as any
+    expect(data.datasets[0].data).toEqual([null])
+    expect(data.datasets[0].spanGaps).toBe(false)
+    expect(data.datasets[1].data).toEqual([0])
+    wrapper.unmount()
+  })
+
   it('calculates cache hit rate against all prompt tokens', () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {
@@ -117,7 +152,7 @@ describe('TokenUsageTrend', () => {
     expect(tooltip).toContain('Cache Hit Rate: 50.0%')
   })
 
-  it('plots all four token series against one zero-based left axis', () => {
+  it('plots all four token series against one zero-based left axis with an optional title', async () => {
     const wrapper = mount(TokenUsageTrend, {
       props: {
         trendData: [
@@ -144,11 +179,17 @@ describe('TokenUsageTrend', () => {
     expect(chartData.datasets).toHaveLength(4)
     expect(chartData.datasets.every((ds: any) => ds.yAxisID === 'y')).toBe(true)
     expect(chartData.datasets.map((ds: any) => ds.label)).toEqual(['Input', 'Output', 'Cache Creation', 'Cache Read'])
-    const options = wrapper.findComponent({ name: 'Line' }).props('options') as any
+    const line = wrapper.findComponent({ name: 'Line' })
+    const options = line.props('options') as any
     expect(Object.keys(options.scales)).toEqual(['x', 'y'])
     expect(options.scales.y.position).toBe('left')
     expect(options.scales.y.beginAtZero).toBe(true)
+    expect(options.scales.y.title.display).toBe(true)
 
+    await wrapper.setProps({ hideYAxisTitle: true })
+    const hiddenTitleOptions = line.props('options') as any
+    expect(hiddenTitleOptions.scales.y.title.display).toBe(false)
+    expect(hiddenTitleOptions.scales.y.ticks.callback(10_000_000)).toBe('10.00M')
   })
 
   it('uses shared dashboard labels when provided', () => {
@@ -177,5 +218,50 @@ describe('TokenUsageTrend', () => {
 
     const chartData = JSON.parse(wrapper.find('.chart-data').text())
     expect(chartData.labels).toEqual(['2026-05-07', '2026-05-08'])
+  })
+
+  it('aside mode lists the token mix and follows the bucket hovered in its time group', async () => {
+    const host = document.createElement('div')
+    host.dataset.agTimeGroup = 'token-spec'
+    document.body.appendChild(host)
+    const point = (date: string, input: number, output: number, creation: number, read: number) => ({ date, requests: 1, input_tokens: input, output_tokens: output, cache_creation_tokens: creation, cache_read_tokens: read, cost: 0, actual_cost: 0 })
+    const wrapper = mount(TokenUsageTrend, {
+      attachTo: host,
+      props: { aside: true, hideYAxisTitle: true, trendData: [point('2026-05-07', 300, 100, 0, 100), point('2026-05-08', 100, 100, 100, 200)] },
+      global: { stubs: { LoadingSpinner: true } },
+    })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.ag-golden-split').exists()).toBe(true)
+    expect((wrapper.findComponent({ name: 'Line' }).props('options') as any).plugins.legend.display).toBe(false)
+    const rows = () => wrapper.findAll('[data-testid="dashboard-token-trend-list"] li').map(row =>
+      ['.ag-chart-key-name > span', '.ag-chart-key-value', '.ag-chart-key-share'].map(selector => row.get(selector).text()).join(' '))
+    // Range totals: input 400, output 200, cache creation 100, cache read 300 of 1,000.
+    expect(rows()).toEqual([
+      'admin.dashboard.tokenTrend.input 400 40.0%',
+      'admin.dashboard.tokenTrend.output 200 20.0%',
+      'admin.dashboard.tokenTrend.cacheCreation 100 10.0%',
+      'admin.dashboard.tokenTrend.cacheRead 300 30.0%',
+    ])
+    expect(wrapper.get('[data-testid="token-trend-focus"]').text()).toBe('admin.dashboard.tokenTrend.range')
+    // A hover anywhere in the group switches the list to that bucket.
+    const { installChartTheme } = await import('@/utils/chartTheme')
+    const register = vi.spyOn((await import('chart.js')).Chart, 'register')
+    vi.spyOn(MutationObserver.prototype, 'observe').mockReturnValue(undefined)
+    installChartTheme()
+    const plugin = register.mock.calls.flat().find((p: any) => p?.id === 'ag-time-link') as any
+    const canvas = document.createElement('canvas')
+    host.appendChild(canvas)
+    const chart = { canvas, config: { type: 'line', options: {} }, data: { labels: ['2026-05-07', '2026-05-08'], datasets: [] }, scales: { x: { getValueForPixel: () => 1 } }, setActiveElements: vi.fn(), draw: vi.fn(), isDatasetVisible: () => true }
+    plugin.afterInit(chart)
+    plugin.afterEvent(chart, { event: { type: 'mousemove', x: 10, y: 10 }, inChartArea: true })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="token-trend-focus"]').text()).toBe('05-08')
+    expect(rows()[3]).toBe('admin.dashboard.tokenTrend.cacheRead 200 40.0%')
+    plugin.afterEvent(chart, { event: { type: 'mouseout', x: 0, y: 0 }, inChartArea: false })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.get('[data-testid="token-trend-focus"]').text()).toBe('admin.dashboard.tokenTrend.range')
+    plugin.afterDestroy(chart)
+    wrapper.unmount()
+    host.remove()
   })
 })

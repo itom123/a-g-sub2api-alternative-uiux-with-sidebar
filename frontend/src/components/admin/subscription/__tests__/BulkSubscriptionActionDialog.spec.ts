@@ -85,22 +85,29 @@ describe('BulkSubscriptionActionDialog', () => {
     expect(bulkAction).not.toHaveBeenCalled()
   })
 
-  it('defaults to all quota windows and validates at least one selected window', async () => {
+  it('exposes a weekly-only reset and sends only the weekly counter flag', async () => {
     const wrapper = mountDialog('reset_quota')
-    for (const checkbox of wrapper.findAll('input[type="checkbox"]')) {
-      expect((checkbox.element as HTMLInputElement).checked).toBe(true)
-      await checkbox.setValue(false)
-    }
-    await wrapper.get('form').trigger('submit')
-    expect(bulkAction).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('admin.subscriptions.bulk.selectWindow')
-
-    await wrapper.get('input[name="weekly"]').setValue(true)
+    expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(0)
+    expect(wrapper.text()).toContain('admin.subscriptions.bulk.resetHint')
+    expect(wrapper.text()).not.toContain('admin.subscriptions.daily')
+    expect(wrapper.text()).not.toContain('admin.subscriptions.monthly')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(bulkAction).toHaveBeenCalledWith({
       subscription_ids: [1, 2], action: 'reset_quota', daily: false, weekly: true, monthly: false
     }, expect.any(String))
+  })
+
+  it('preserves the weekly-only payload and key after an uncertain reset', async () => {
+    bulkAction.mockRejectedValueOnce({ status: 0, message: 'Connection lost' })
+    const wrapper = mountDialog('reset_quota')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    await wrapper.setProps({ action: 'revoke', subscriptions: [subscription(3)] })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(bulkAction.mock.calls[1]).toEqual(bulkAction.mock.calls[0])
+    expect(bulkAction.mock.calls[1]![0]).toEqual({ subscription_ids: [1, 2], action: 'reset_quota', daily: false, weekly: true, monthly: false })
   })
 
   it.each(['revoke', 'restore'] as const)('submits %s without unrelated parameters', async action => {

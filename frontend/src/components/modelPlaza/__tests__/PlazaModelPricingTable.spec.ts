@@ -4,6 +4,13 @@ import PlazaModelPricingTable from '../PlazaModelPricingTable.vue'
 import type { PlazaModel } from '@/api/modelPlaza'
 
 vi.mock('@/stores/modelStatus', () => ({ useModelStatusStore: () => ({ channels: [], channelsUpdatedAt: '', filter: { groupIds: [] }, monitorEnabled: false, findModel: () => undefined }) }))
+const { copyToClipboard } = vi.hoisted(() => ({
+  copyToClipboard: vi.fn().mockResolvedValue(true)
+}))
+
+vi.mock('@/composables/useClipboard', () => ({
+  useClipboard: () => ({ copyToClipboard })
+}))
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
@@ -55,11 +62,46 @@ function mountTable(
   }
 ) {
   return mount(PlazaModelPricingTable, {
-    props: { models, rateMultiplier, userRateMultiplier: userRateMultiplier ?? null, ...extraProps }
+    props: { models, rateMultiplier, userRateMultiplier: userRateMultiplier ?? null, ...extraProps },
+    global: { stubs: { RouterLink: true } }
   })
 }
 
 describe('PlazaModelPricingTable', () => {
+  it('resolves a zero basic-tier cache multiplier in collapsed paid and reference summaries', () => {
+    const model = tokenModel()
+    const basic = { min_tokens: 0, max_tokens: 272000, input_price: null, output_price: null, cache_write_price: null, cache_read_price: null, cache_read_multiplier: 0, per_request_price: null }
+    model.pricing!.intervals = [basic]
+    model.official_pricing!.intervals = [basic]
+    const wrapper = mountTable([model], .25)
+    expect(wrapper.get('[data-label="实付 · 缓存"] .pricing-cache-summary').text()).toContain('¥0.00')
+    expect(wrapper.get('[data-label="官方参考 · 缓存"] .pricing-cache-summary').text()).toContain('¥0.00')
+    model.pricing!.intervals = [{ ...basic, min_tokens: 272000, max_tokens: null }]
+    const higherOnly = mountTable([model], 1)
+    expect(higherOnly.get('[data-label="实付 · 缓存"] .pricing-cache-summary').text()).toContain('¥0.30')
+    wrapper.unmount()
+    higherOnly.unmount()
+  })
+  it('keeps reference prices collapsed without changing the payable price', async () => {
+    const wrapper = mount(PlazaModelPricingTable, {
+      props: { models: [tokenModel()], rateMultiplier: 1.2 },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: true } }
+    })
+    const payable = wrapper.get('[data-label="实付 · 输入"]')
+    const reference = wrapper.get('[data-label="官方参考 · 输入"]')
+    const price = payable.text()
+    expect(payable.isVisible()).toBe(true)
+    expect(reference.isVisible()).toBe(false)
+    const toggle = wrapper.get('button[aria-expanded]')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    await toggle.trigger('click')
+    expect(wrapper.get('[data-label="官方参考 · 输入"]').isVisible()).toBe(true)
+    expect(wrapper.get('[data-label="实付 · 输入"]').text()).toBe(price)
+    await toggle.trigger('click')
+    expect(wrapper.get('[data-label="官方参考 · 输入"]').isVisible()).toBe(false)
+    wrapper.unmount()
+  })
   it('shows separate 12-hour write tiers and applies the group rate exactly once', () => {
     const tiers = [{ min_tokens: 0, max_tokens: 272000, price: 5e-6 }, { min_tokens: 272000, max_tokens: null, price: 10e-6 }]
     const model = tokenModel({ name: 'gpt-6.1-sol', platform: 'openai', cache_write_12h_prices: tiers })
@@ -68,6 +110,47 @@ describe('PlazaModelPricingTable', () => {
     expect(wrapper.findAll('[data-testid="paid-cache-12h"]').map(row => row.text())).toEqual(['写入 12h · ≤272K ¥1.25', '写入 12h · >272K ¥2.50'])
     expect(wrapper.findAll('[data-testid="official-cache-12h"]').map(row => row.text())).toEqual(['写入 12h · ≤272K ¥5.00', '写入 12h · >272K ¥10.00'])
   })
+  it('copies the exact model ID from the clicked pricing row', async () => {
+    const model = tokenModel({
+      name: 'provider/Model-v2',
+      time_pricing: {
+        timezone: 'Asia/Shanghai',
+        periods: [{ start_time: '09:00', end_time: '12:00', multiplier: 0.5 }]
+      }
+    })
+    const wrapper = mountTable([tokenModel(), model], 1)
+    const rows = wrapper.findAll('tbody tr').filter(row => row.text().includes(model.name))
+    expect(rows).toHaveLength(2)
+
+    for (const row of rows) {
+      const button = row.get('button[aria-label="modelPlaza.table.copyModelId"]')
+      await button.trigger('click')
+    }
+
+    expect(copyToClipboard.mock.calls).toEqual([[model.name], [model.name]])
+    wrapper.unmount()
+  })
+
+  it.each([false, true])('shows independent 12h prices without a 1h label (intervals=%s)', (intervals) => {
+    const model = tokenModel({ name: 'gpt-6-luna', platform: 'openai' })
+    model.pricing!.cache_write_price = null
+    model.pricing!.cache_write_12h_price = 2e-6
+    model.pricing!.cache_read_price = null
+    model.official_pricing = { input_price: 1e-6, output_price: 5e-6, cache_write_price: null, cache_write_12h_price: 4e-6, cache_read_price: null }
+    if (intervals) {
+      model.pricing!.intervals = [{ min_tokens: 0, max_tokens: null, input_price: null, output_price: null, cache_write_price: null, cache_write_12h_price: 2e-6, cache_read_price: null, per_request_price: null }]
+      model.official_pricing.intervals = [{ min_tokens: 0, max_tokens: null, input_price: 1e-6, output_price: 5e-6, cache_write_price: null, cache_write_12h_price: 4e-6, cache_read_price: null, per_request_price: null }]
+    }
+    const wrapper = mountTable([model], 0.5)
+    try {
+      expect(wrapper.text()).toContain('(12h ¥1.00)')
+      expect(wrapper.text()).toContain('(12h ¥4.00)')
+      expect(wrapper.text()).not.toContain('(1h')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   it.each([
     { enabled: true, multiplier: 1, userRate: 0.05, expected: 1 },
     { enabled: true, multiplier: 0.5, userRate: null, expected: 0.5 },
@@ -260,8 +343,11 @@ describe('PlazaModelPricingTable', () => {
     expect(names[2]).toContain('gpt-image-2')
   })
 
-  it('两级表头:实付区与官方区各拆输入/输出/缓存列', () => {
+  it('紧凑表头在展开参考价后以两级表头区分实付与参考列', async () => {
     const wrapper = mountTable([tokenModel()], 1)
+    expect(wrapper.findAll('thead tr')).toHaveLength(1)
+    await wrapper.get('button[aria-expanded]').trigger('click')
+    expect(wrapper.findAll('thead tr')).toHaveLength(2)
     const text = wrapper.text()
     expect(text).toContain('modelPlaza.table.paidPrice')
     expect(text).toContain('modelPlaza.table.officialPrice')

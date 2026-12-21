@@ -489,6 +489,11 @@ func (s *TelegramService) siteName(ctx context.Context) string {
 	return name
 }
 
+// money loads the display rate, so the bot and the site show one figure.
+func (s *TelegramService) money(ctx context.Context) telegramMoney {
+	return loadCNYDisplayMoney(ctx, s.settingRepo)
+}
+
 // send delivers one message, waiting once if Telegram asks us to slow down.
 func (s *TelegramService) send(ctx context.Context, bot telegram.Bot, chatID int64, text string) error {
 	sendCtx, cancel := context.WithTimeout(ctx, telegramSendTimeout)
@@ -546,7 +551,7 @@ func (s *TelegramService) NotifyBalanceLow(ctx context.Context, userID int64, ba
 	if err != nil || b == nil || b.ChatID == 0 {
 		return
 	}
-	_ = s.send(ctx, rt.bot, b.ChatID, telegramBalanceLowText(b.Language, s.siteName(ctx), balance, threshold, rechargeURL))
+	_ = s.send(ctx, rt.bot, b.ChatID, telegramBalanceLowText(b.Language, s.siteName(ctx), s.money(ctx), balance, threshold, rechargeURL))
 }
 
 func (s *TelegramService) NotifyAccountQuota(ctx context.Context, accountName, platform, dim string, used, limit float64) {
@@ -555,8 +560,9 @@ func (s *TelegramService) NotifyAccountQuota(ctx context.Context, accountName, p
 	}
 	rt := s.runtime(ctx)
 	site := s.siteName(ctx)
+	money := s.money(ctx)
 	s.sendToAdmins(ctx, rt, func(lang string) string {
-		return telegramAccountQuotaText(lang, site, accountName, platform, dim, used, limit)
+		return telegramAccountQuotaText(lang, site, money, accountName, platform, dim, used, limit)
 	})
 }
 

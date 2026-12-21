@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-4">
-    <div>
+    <div v-if="!mappingsOnly">
       <label :for="`${idPrefix}-max-effort`" class="input-label">
         {{ t("admin.groups.form.maxReasoningEffort") }}
       </label>
@@ -17,7 +17,7 @@
       <p class="input-hint">{{ t("admin.groups.form.maxReasoningEffortHint") }}</p>
     </div>
 
-    <div>
+    <div v-if="!mappingsOnly">
       <label :for="`${idPrefix}-over-limit`" class="input-label">
         {{ t("admin.groups.form.maxReasoningEffortOverLimit") }}
       </label>
@@ -33,14 +33,16 @@
       <p class="input-hint">{{ t("admin.groups.form.maxReasoningEffortOverLimitHint") }}</p>
     </div>
 
-    <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-      <div class="mb-3 flex items-center justify-between gap-3">
+    <div :class="!mappingsOnly && 'border-t border-gray-200 pt-4 dark:border-dark-600'">
+      <div :class="mappingsOnly
+        ? 'mb-3 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between'
+        : 'mb-3 flex items-center justify-between gap-3'">
         <div>
           <label class="input-label mb-0">
-            {{ t("admin.groups.form.reasoningEffortMappings") }}
+            {{ title || t("admin.groups.form.reasoningEffortMappings") }}
           </label>
           <p class="input-hint mb-0">
-            {{ t("admin.groups.form.reasoningEffortMappingsHint") }}
+            {{ hint || t("admin.groups.form.reasoningEffortMappingsHint") }}
           </p>
         </div>
         <button
@@ -55,10 +57,30 @@
 
       <div v-if="mappings.length > 0" class="space-y-2">
         <div
-          v-for="group in mappings"
+          v-for="(group, groupIndex) in mappings"
           :key="group.id"
           class="space-y-3 rounded-lg border border-gray-200 bg-gray-50/40 p-3 dark:border-dark-600 dark:bg-dark-800/40"
+          @dragover="ordered && $event.preventDefault()"
+          @drop="dropGroup(groupIndex, $event)"
         >
+          <div v-if="ordered" class="flex justify-end gap-1">
+            <button
+              type="button" draggable="true" class="btn btn-secondary btn-sm cursor-grab"
+              :aria-label="t('admin.settings.globalReasoning.drag')"
+              :title="t('admin.settings.globalReasoning.drag')"
+              @dragstart="startDrag(group.id, $event)" @dragend="draggedGroup = null"
+            >↕</button>
+            <button
+              type="button" class="btn btn-secondary btn-sm" :disabled="groupIndex === 0"
+              :aria-label="t('admin.settings.globalReasoning.moveUp')"
+              @click="moveGroup(groupIndex, groupIndex - 1)"
+            >↑</button>
+            <button
+              type="button" class="btn btn-secondary btn-sm" :disabled="groupIndex === mappings.length - 1"
+              :aria-label="t('admin.settings.globalReasoning.moveDown')"
+              @click="moveGroup(groupIndex, groupIndex + 1)"
+            >↓</button>
+          </div>
           <div
             class="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_1.25rem_minmax(0,1fr)_2.75rem]"
           >
@@ -233,6 +255,10 @@ const props = defineProps<{
   maxEffort: string;
   overLimit: string;
   mappings: ReasoningEffortMappingRow[];
+  mappingsOnly?: boolean;
+  ordered?: boolean;
+  title?: string;
+  hint?: string;
 }>();
 
 const emit = defineEmits<{
@@ -243,6 +269,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const showValidation = ref(false);
+const draggedGroup = ref<string | null>(null);
 const reasoningEffortOptions = computed(() =>
   reasoningEffortOptionsForPlatform(props.platform),
 );
@@ -284,8 +311,29 @@ const overLimitOptions = computed(() => [
   },
 ]);
 const validationErrors = computed(() =>
-  validateReasoningEffortMappings(props.mappings, props.platform),
+  validateReasoningEffortMappings(props.mappings, props.platform, props.ordered),
 );
+
+const moveGroup = (from: number, to: number) => {
+  if (from < 0 || to < 0 || to >= props.mappings.length || from === to) return;
+  const next = [...props.mappings];
+  const [group] = next.splice(from, 1);
+  next.splice(to, 0, group);
+  emit('update:mappings', next);
+};
+
+const startDrag = (id: string, event: DragEvent) => {
+  draggedGroup.value = id;
+  event.dataTransfer?.setData('text/plain', id);
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+};
+
+const dropGroup = (index: number, event: DragEvent) => {
+  if (!props.ordered || draggedGroup.value === null) return;
+  event.preventDefault();
+  moveGroup(props.mappings.findIndex((group) => group.id === draggedGroup.value), index);
+  draggedGroup.value = null;
+};
 
 const asString = (value: string | number | boolean | null): string =>
   value == null ? "" : String(value);

@@ -44,6 +44,7 @@ type modelPlazaOfficialPricing struct {
 	CacheWrite1hPrice   *float64                       `json:"cache_write_1h_price,omitempty"`
 	CacheReadPrice      *float64                       `json:"cache_read_price"`
 	CacheWrite12hPrices []service.PlazaCacheWritePrice `json:"cache_write_12h_prices,omitempty"`
+	CacheWrite12hPrice  *float64                       `json:"cache_write_12h_price,omitempty"`
 	// Intervals 官方长上下文阶梯，仅多档模型给出。
 	Intervals []userPricingIntervalDTO `json:"intervals,omitempty"`
 }
@@ -67,6 +68,7 @@ type modelPlazaTimePricing struct {
 type modelPlazaModel struct {
 	Name            string                     `json:"name"`
 	Platform        string                     `json:"platform"`
+	PricingHidden   bool                       `json:"pricing_hidden,omitempty"`
 	Pricing         *userSupportedModelPricing `json:"pricing"`
 	OfficialPricing *modelPlazaOfficialPricing `json:"official_pricing"`
 	// LongContextBasis 多档时的计价基准："whole_request"（整单按档）| "marginal"（仅超出部分）。
@@ -163,6 +165,13 @@ func (h *ModelPlazaHandler) Get(c *gin.Context) {
 	// 追加而非覆盖：CORS 中间件已为具体来源写入 Vary: Origin。
 	c.Writer.Header().Add("Vary", "Accept-Language")
 	out := toLocalizedModelPlazaGroups(visible, userRates, c.GetHeader("Accept-Language"))
+	policy, err := h.settingService.GetProviderPricingVisibility(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	redactPlazaProviderPricing(out, policy)
+	c.Header("Cache-Control", "private, no-store")
 	response.Success(c, modelPlazaResponse{
 		Description: rt.Description,
 		Groups:      out,
@@ -279,5 +288,6 @@ func toModelPlazaOfficialPricing(p *service.PlazaOfficialPricing) *modelPlazaOff
 		CacheReadPrice:      p.CacheReadPrice,
 		CacheWrite12hPrices: p.CacheWrite12hPrices,
 		Intervals:           toUserPricingIntervals(p.Intervals),
+		CacheWrite12hPrice:  p.CacheWrite12hPrice,
 	}
 }

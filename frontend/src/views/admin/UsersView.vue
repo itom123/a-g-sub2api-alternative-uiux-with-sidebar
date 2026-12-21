@@ -5,7 +5,7 @@
       <template #filters>
         <div class="flex flex-wrap items-center gap-3">
           <!-- Left: Search + Active Filters -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
+          <div class="flex min-w-0 basis-full flex-wrap items-center gap-3 md:basis-auto md:flex-1">
             <!-- Search Box -->
             <div class="relative w-full md:w-64">
               <Icon
@@ -124,9 +124,9 @@
           </div>
 
           <!-- Right: Actions and Settings -->
-          <div class="flex flex-wrap items-center justify-end gap-2">
+          <div class="flex w-full flex-wrap items-center justify-start gap-2 md:w-auto md:justify-end">
             <!-- Mobile: Secondary buttons (icon only) -->
-            <div class="flex items-center gap-2 md:contents">
+            <div class="flex flex-wrap items-center gap-2 md:contents">
               <!-- Refresh Button -->
               <button
                 @click="loadUsers"
@@ -142,19 +142,28 @@
                   @click="showFilterDropdown = !showFilterDropdown"
                   class="btn btn-secondary px-2 md:px-3"
                   :title="t('admin.users.filterSettings')"
+                  data-testid="users-filter-toggle"
+                  aria-haspopup="menu"
+                  :aria-expanded="showFilterDropdown"
                 >
                   <Icon name="filter" size="sm" class="md:mr-1.5" />
                   <span class="hidden md:inline">{{ t('admin.users.filterSettings') }}</span>
                 </button>
-                <!-- Dropdown menu -->
-                <div
-                  v-if="showFilterDropdown"
-                  class="absolute right-0 top-full z-50 mt-1 w-48 rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
+                <FloatingMenu
+                  v-model:open="showFilterDropdown"
+                  :anchor="filterDropdownRef"
+                  role="menu"
+                  :label="t('admin.users.filterSettings')"
+                  data-testid="users-filter-menu"
+                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
                 >
                   <!-- Built-in filters -->
                   <button
                     v-for="filter in builtInFilters"
                     :key="filter.key"
+                    role="menuitemcheckbox"
+                    :aria-checked="visibleFilters.has(filter.key)"
                     @click="toggleBuiltInFilter(filter.key)"
                     class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
                   >
@@ -176,6 +185,8 @@
                   <button
                     v-for="attr in filterableAttributes"
                     :key="attr.id"
+                    role="menuitemcheckbox"
+                    :aria-checked="visibleFilters.has(`attr_${attr.id}`)"
                     @click="toggleAttributeFilter(attr)"
                     class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
                   >
@@ -188,7 +199,7 @@
                       :stroke-width="2"
                     />
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
               <!-- Column Settings Dropdown -->
               <div class="relative" ref="columnDropdownRef">
@@ -196,20 +207,27 @@
                   @click="showColumnDropdown = !showColumnDropdown"
                   class="btn btn-secondary px-2 md:px-3"
                   :title="t('admin.users.columnSettings')"
+                  data-testid="users-column-toggle"
+                  aria-haspopup="menu"
+                  :aria-expanded="showColumnDropdown"
                 >
-                  <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                    <path stroke-linecap="square" stroke-linejoin="miter" fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z" />
-                  </svg>
+                  <Icon name="grid" size="sm" class="md:mr-1.5" />
                   <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
                 </button>
-                <!-- Dropdown menu -->
-                <div
-                  v-if="showColumnDropdown"
-                  class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
+                <FloatingMenu
+                  v-model:open="showColumnDropdown"
+                  :anchor="columnDropdownRef"
+                  role="menu"
+                  :label="t('admin.users.columnSettings')"
+                  data-testid="users-column-menu"
+                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
                 >
                   <button
                     v-for="col in toggleableColumns"
                     :key="col.key"
+                    role="menuitemcheckbox"
+                    :aria-checked="isColumnVisible(col.key)"
                     :disabled="isForcedVisibleColumn(col.key)"
                     @click="toggleColumn(col.key)"
                     :class="[
@@ -229,7 +247,7 @@
                       :stroke-width="2"
                     />
                   </button>
-                </div>
+                </FloatingMenu>
               </div>
               <!-- Attributes Config Button -->
               <button
@@ -264,8 +282,8 @@
             </button>
 
             <!-- Create User Button (full width on mobile, auto width on desktop) -->
-            <button @click="showCreateModal = true" class="btn btn-primary flex-1 md:flex-initial">
-              <Icon name="plus" size="md" class="mr-2" />
+            <button @click="showCreateModal = true" class="btn btn-primary flex-1 whitespace-nowrap md:flex-initial">
+              <Icon name="plus" size="md" class="mr-2 shrink-0" />
               {{ t('admin.users.createUser') }}
             </button>
           </div>
@@ -276,7 +294,7 @@
       <template #table>
         <DataTable
           :columns="columns"
-          :data="sortedUsers"
+          :data="users"
           :loading="loading"
           row-key="id"
           selectable
@@ -290,16 +308,28 @@
           @sort="handleSort"
           @update:selected-keys="handleSelectedKeysUpdate"
         >
-          <template #cell-email="{ value }">
+          <template #cell-email="{ value, row }">
             <div class="flex items-center gap-2">
-              <div
-                class="flex h-8 w-8 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
-              >
-                <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
-                  {{ value.charAt(0).toUpperCase() }}
-                </span>
-              </div>
-              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+              <!-- Using AG_> now: a call in the last five minutes (owner, 6 December: "a green icon if they are using AG_>").
+                   A square that breathes like the dashboard's live markers, flush on the avatar's outer lower right corner:
+                   it sits on a frameless wrapper of the avatar's size, so the avatar's frame width cannot shift it. -->
+              <span class="ag-avatar-wrap">
+                <div
+                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30"
+                >
+                  <span class="text-sm font-medium text-primary-700 dark:text-primary-300">
+                    {{ value.charAt(0).toUpperCase() }}
+                  </span>
+                </div>
+                <span
+                  v-if="activeUsers.has(row.id)"
+                  class="ag-live-dot ag-avatar-presence"
+                  data-testid="user-live"
+                  :title="t('admin.dashboard.activeNow')"
+                />
+              </span>
+              <span v-if="activeUsers.has(row.id)" class="sr-only">{{ t('admin.dashboard.activeNow') }}</span>
+              <span class="ag-user-email min-w-0 [overflow-wrap:anywhere] font-medium text-gray-900 dark:text-white" :title="value">{{ value }}</span>
             </div>
           </template>
 
@@ -348,6 +378,8 @@
               <!-- 专属分组行 -->
               <span
                 v-if="getUserGroups(row).exclusive.length > 0"
+                :ref="(el) => { groupMenuAnchors[row.id] = el as HTMLElement | null }"
+                data-testid="user-exclusive-groups"
                 class="group/ex relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs"
                 @click.stop="toggleExpandedGroup(row.id)"
               >
@@ -364,10 +396,15 @@
                     <span v-for="g in getUserGroups(row).exclusive" :key="g.id">{{ g.name }}</span>
                   </div>
                 </div>
-                <!-- 点击展开分组操作菜单 -->
-                <div
-                  v-if="expandedGroupUserId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1.5 min-w-[160px] overflow-hidden rounded-lg border border-gray-200 bg-white py-1 text-xs shadow-xl dark:border-dark-600 dark:bg-dark-700"
+                <!-- 点击展开分组操作菜单 (FloatingMenu: never cut by the table's scroll box or the screen edge) -->
+                <FloatingMenu
+                  :open="expandedGroupUserId === row.id"
+                  :anchor="groupMenuAnchors[row.id]"
+                  width="content"
+                  :min-width="160"
+                  align="start"
+                  class="rounded-lg border border-gray-200 bg-white py-1 text-xs shadow-xl dark:border-dark-600 dark:bg-dark-700"
+                  @update:open="(open) => { if (!open) expandedGroupUserId = null }"
                 >
                   <div class="border-b border-gray-100 px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-gray-400 dark:border-dark-600 dark:text-dark-400">
                     {{ t('admin.users.clickToReplace') }}
@@ -381,7 +418,7 @@
                     <Icon name="swap" size="xs" class="h-3.5 w-3.5 flex-shrink-0 opacity-50" />
                     <span class="flex-1">{{ g.name }}</span>
                   </div>
-                </div>
+                </FloatingMenu>
               </span>
               <!-- 公开分组行 -->
               <span
@@ -479,7 +516,7 @@
           >
             <div class="flex items-center gap-1.5">
               <span>{{ column.label }}</span>
-              <div class="usage-sort-trigger relative">
+              <div class="usage-sort-trigger relative" :ref="(el) => { usageSortAnchors[usageKey] = el as HTMLElement | null }">
                 <button
                   type="button"
                   class="flex items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-gray-200 dark:hover:bg-dark-700"
@@ -494,27 +531,21 @@
                     v-if="usageSort && usageSort.key === usageKey"
                     class="text-[10px] normal-case font-medium tracking-normal"
                   >{{ usageSort.metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
-                  <svg
-                    v-if="usageSort && usageSort.key === usageKey"
-                    class="h-3.5 w-3.5"
-                    :class="{ 'rotate-180': usageSort.order === 'desc' }"
-                    fill="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      fill-rule="evenodd"
-                      fill="none" stroke="currentColor" stroke-width="1.5" d="M5 15L12 8L19 15"
-                      clip-rule="evenodd"
-                    />
-                  </svg>
+                  <Icon name="chevronUp" size="compact" v-if="usageSort && usageSort.key === usageKey" :class="{ 'rotate-180': usageSort.order === 'desc' }" />
                   <svg v-else class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M10 3l-4 5h8l-4-5zM10 17l4-5H6l4 5z" />
                   </svg>
                 </button>
                 <!-- 弹出菜单：今日 / 近30天，点击进行三态循环切换。 -->
-                <div
-                  v-if="openUsageSortMenu === usageKey"
-                  class="absolute right-0 top-full z-50 mt-1 min-w-[120px] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                <FloatingMenu
+                  :open="openUsageSortMenu === usageKey"
+                  :anchor="usageSortAnchors[usageKey]"
+                  width="content"
+                  :min-width="120"
+                  role="menu"
+                  :label="t('admin.users.sortBy')"
+                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                  @update:open="(open) => { if (!open) openUsageSortMenu = null }"
                 >
                   <button
                     v-for="metric in (['today', 'total'] as const)"
@@ -528,24 +559,12 @@
                     @click.stop="toggleUsageSort(usageKey, metric)"
                   >
                     <span>{{ metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
-                    <svg
-                      v-if="getUsageSortOrder(usageKey, metric)"
-                      class="h-3 w-3"
-                      :class="{ 'rotate-180': getUsageSortOrder(usageKey, metric) === 'desc' }"
-                      fill="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        fill-rule="evenodd"
-                        fill="none" stroke="currentColor" stroke-width="1.5" d="M5 15L12 8L19 15"
-                        clip-rule="evenodd"
-                      />
-                    </svg>
+                    <Icon name="chevronUp" size="xs" v-if="getUsageSortOrder(usageKey, metric)" :class="{ 'rotate-180': getUsageSortOrder(usageKey, metric) === 'desc' }" />
                   </button>
                   <div class="mt-1 border-t border-gray-100 px-3 py-1 text-[10px] normal-case tracking-normal text-gray-400 dark:border-dark-700 dark:text-dark-500">
-                    {{ t('admin.users.sortCurrentPageOnly') }}
+                    {{ t('admin.users.sortAllMatchingUsers') }}
                   </div>
-                </div>
+                </FloatingMenu>
               </div>
             </div>
           </template>
@@ -611,43 +630,25 @@
             </span>
           </template>
 
-          <template #cell-actions="{ row }">
-            <div class="flex items-center gap-1">
-              <!-- Edit Button -->
-              <button
-                @click="handleEdit(row)"
-                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
-              >
-                <Icon name="edit" size="sm" />
-                <span class="text-xs">{{ t('common.edit') }}</span>
-              </button>
-
-              <!-- Toggle Status Button (not for admin) -->
-              <button
-                v-if="row.role !== 'admin'"
-                @click="handleToggleStatus(row)"
-                :class="[
-                  'flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors',
-                  row.status === 'active'
-                    ? 'hover:bg-orange-50 hover:text-orange-600 dark:hover:bg-orange-900/20 dark:hover:text-orange-400'
-                    : 'hover:bg-green-50 hover:text-green-600 dark:hover:bg-green-900/20 dark:hover:text-green-400'
-                ]"
-              >
-                <Icon v-if="row.status === 'active'" name="ban" size="sm" />
-                <Icon v-else name="checkCircle" size="sm" />
-                <span class="text-xs">{{ row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable') }}</span>
-              </button>
-
-              <!-- More Actions Menu Trigger -->
-              <button
-                @click="openActionMenu(row, $event)"
-                class="action-menu-trigger flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:hover:bg-dark-700 dark:hover:text-white"
-                :class="{ 'bg-gray-100 text-gray-900 dark:bg-dark-700 dark:text-white': activeMenuId === row.id }"
-              >
-                <Icon name="more" size="sm" />
-                <span class="text-xs">{{ t('common.more') }}</span>
-              </button>
-            </div>
+          <template #cell-actions="{ row, mobile }">
+            <!-- Groups-standard icon rail (owner, 7 December 2026). An administrator cannot be disabled: the action stays in
+                 its column, unavailable, so More lines up on every row. -->
+            <RowActions
+              :mobile="mobile"
+              :label="`${t('common.actions')} · ${row.email}`"
+              :actions="[
+                { key: 'edit', icon: 'edit', label: t('common.edit'), onSelect: () => handleEdit(row) },
+                {
+                  key: 'toggle',
+                  icon: row.status === 'active' ? 'ban' : 'checkCircle',
+                  label: row.status === 'active' ? t('admin.users.disable') : t('admin.users.enable'),
+                  title: row.role === 'admin' ? t('admin.users.adminStaysEnabled') : undefined,
+                  disabled: row.role === 'admin',
+                  onSelect: () => handleToggleStatus(row)
+                },
+                { key: 'more', icon: 'more', label: t('common.more'), haspopup: true, expanded: activeMenuId === row.id, className: 'action-menu-trigger', onSelect: (event: MouseEvent) => openActionMenu(row, event) }
+              ]"
+            />
           </template>
 
           <template #empty>
@@ -678,7 +679,8 @@
     <Teleport to="body">
       <div
         v-if="activeMenuId !== null && menuPosition"
-        class="action-menu-content fixed z-[9999] w-48 overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-black/5 dark:bg-dark-800 dark:ring-white/10"
+        class="action-menu-content fixed z-[9999] w-48 overflow-y-auto rounded-xl bg-white shadow-lg ring-1 ring-black/5 dark:bg-dark-800 dark:ring-white/10"
+        style="max-height: calc(100dvh - 16px)"
         :style="{ top: menuPosition.top + 'px', left: menuPosition.left + 'px' }"
       >
         <div class="py-1">
@@ -691,6 +693,15 @@
               >
                 <Icon name="key" size="sm" class="text-gray-400" :stroke-width="2" />
                 {{ t('admin.users.apiKeys') }}
+              </button>
+
+              <button
+                data-testid="open-desktop-policy"
+                @click="desktopUser = user; closeActionMenu()"
+                class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+              >
+                <Icon name="terminal" size="sm" class="text-gray-400" :stroke-width="2" />
+                {{ t('admin.users.desktop.title') }}
               </button>
 
               <!-- Allowed Groups -->
@@ -718,9 +729,7 @@
                 @click="handleWithdraw(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <svg class="h-4 w-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M20 12H4" />
-                </svg>
+                <Icon name="minus" size="sm" class="text-amber-500" :stroke-width="2" />
                 {{ t('admin.users.withdraw') }}
               </button>
 
@@ -784,6 +793,7 @@
       @success="loadUsers"
     />
     <UserApiKeysModal :show="showApiKeysModal" :user="viewingUser" @close="closeApiKeysModal" />
+    <UserDesktopDevicesModal v-if="desktopUser" :key="desktopUser.id" :user="desktopUser" @close="desktopUser = null" />
     <UserAllowedGroupsModal :show="showAllowedGroupsModal" :user="allowedGroupsUser" @close="closeAllowedGroupsModal" @success="loadUsers" />
     <UserBalanceModal :show="showBalanceModal" :user="balanceUser" :operation="balanceOperation" @close="closeBalanceModal" @success="loadUsers" />
     <UserBalanceHistoryModal :show="showBalanceHistoryModal" :user="balanceHistoryUser" @close="closeBalanceHistoryModal" @deposit="handleDepositFromHistory" @withdraw="handleWithdrawFromHistory" />
@@ -799,11 +809,13 @@ import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
+import { useActiveUsers } from '@/composables/useActiveUsers'
 import { useTableSelection } from '@/composables/useTableSelection'
 import { formatDateTime } from '@/utils/format'
 import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
+const { active: activeUsers } = useActiveUsers()
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, AdminGroup, UserAttributeDefinition } from '@/types'
 import type { BatchUserUsageStats } from '@/api/admin/dashboard'
@@ -812,12 +824,14 @@ import type { Column } from '@/components/common/types'
 import type { SelectOption } from '@/components/common/Select.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import Select from '@/components/common/Select.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { buildApiKeyGroupFilterOptions } from './apiKeyGroupFilterOptions'
 import UserAttributesConfigModal from '@/components/user/UserAttributesConfigModal.vue'
 import UserConcurrencyCell from '@/components/user/UserConcurrencyCell.vue'
@@ -829,6 +843,7 @@ import UserEditModal from '@/components/admin/user/UserEditModal.vue'
 import BulkEditUserModal from '@/components/admin/user/BulkEditUserModal.vue'
 import UserPlatformQuotaModal from '@/components/admin/user/UserPlatformQuotaModal.vue'
 import UserApiKeysModal from '@/components/admin/user/UserApiKeysModal.vue'
+import UserDesktopDevicesModal from '@/components/admin/user/UserDesktopDevicesModal.vue'
 import UserAllowedGroupsModal from '@/components/admin/user/UserAllowedGroupsModal.vue'
 import UserBalanceModal from '@/components/admin/user/UserBalanceModal.vue'
 import UserBalanceHistoryModal from '@/components/admin/user/UserBalanceHistoryModal.vue'
@@ -1016,15 +1031,8 @@ const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 // usage 主列或任意 usage_<platform> 子列可见时都需要批量拉取用量数据
 // 列 key → 平台名（'usage' 主列汇总所有平台时为 null）
 // 显式数组取代 Object.keys()：保证迭代顺序（决定列头排序按钮渲染顺序）
-// 不会因 JS 引擎差异或 USAGE_COLUMN_PLATFORMS 属性顺序调整而静默变化。
+// 不会因 JS 引擎差异或对象属性顺序调整而静默变化。
 const USAGE_COLUMN_KEYS: readonly string[] = ['usage', 'usage_anthropic', 'usage_openai', 'usage_gemini', 'usage_antigravity']
-const USAGE_COLUMN_PLATFORMS: Record<string, string | null> = {
-  usage: null,
-  usage_anthropic: 'anthropic',
-  usage_openai: 'openai',
-  usage_gemini: 'gemini',
-  usage_antigravity: 'antigravity'
-}
 const PLATFORM_USAGE_COLUMNS = USAGE_COLUMN_KEYS.filter((k) => k !== 'usage')
 const hasVisibleUsageColumn = computed(
   () => !hiddenColumns.has('usage') || PLATFORM_USAGE_COLUMNS.some((k) => !hiddenColumns.has(k))
@@ -1221,15 +1229,14 @@ const platformQuotaStats = ref<Record<number, PlatformQuotaItem[]>>({})
 const getPlatformUsage = (userId: number, platform: string) =>
   usageStats.value[userId]?.by_platform?.find((p) => p.platform === platform)
 
-// 用量列前端排序：DataTable 工作在 server-side-sort 模式，所有 sortable
-// 字段都会触发后端查询，而用量列数据是异步批量拉取后再合并到当前页，
-// 因此采用独立的前端排序状态对当前页 users 做本地排序。
-// 排序状态独立于后端 sortState 持久化；缺失数据按 0 处理（desc 沉底、asc 置顶）。
+// Usage ordering is applied by the server before pagination.
 type UsageMetric = 'today' | 'total'
 type UsageSortState = { key: string; metric: UsageMetric; order: 'asc' | 'desc' } | null
 const USAGE_SORT_STORAGE_KEY = 'admin-users-usage-sort'
 // 列头排序按钮点击后弹出的"今日/近30天"选择菜单，同时只允许一个列展开。
 const openUsageSortMenu = ref<string | null>(null)
+// The header buttons each usage-sort menu opens from (set by template refs; read when a menu opens).
+const usageSortAnchors: Record<string, HTMLElement | null> = {}
 
 const loadInitialUsageSort = (): UsageSortState => {
   try {
@@ -1279,40 +1286,14 @@ const toggleUsageSort = (key: string, metric: UsageMetric) => {
   }
   persistUsageSort()
   openUsageSortMenu.value = null
+  pagination.page = 1
+  void loadUsers()
 }
 
 // 点击图标本身不触发排序，仅开关菜单；首次排序由用户在菜单内选择 metric 触发（默认 desc，详见 toggleUsageSort）。
 const toggleUsageSortMenu = (key: string) => {
   openUsageSortMenu.value = openUsageSortMenu.value === key ? null : key
 }
-
-const getUsageValue = (userId: number, key: string, metric: UsageMetric): number => {
-  const stats = usageStats.value[userId]
-  if (!stats) return 0
-  const platform = USAGE_COLUMN_PLATFORMS[key]
-  if (platform === null) {
-    return metric === 'today' ? stats.today_actual_cost ?? 0 : stats.total_actual_cost ?? 0
-  }
-  const p = stats.by_platform?.find((x) => x.platform === platform)
-  if (!p) return 0
-  return metric === 'today' ? p.today_actual_cost ?? 0 : p.total_actual_cost ?? 0
-}
-
-// 在 server-side 排序结果之上叠加用量列的本地排序；无 usageSort 时直接透传原数组。
-// 稳定排序：等值按原 index 保序，避免拉取新用量数据时表行抖动。
-const sortedUsers = computed(() => {
-  const s = usageSort.value
-  if (!s) return users.value
-  return [...users.value]
-    .map((row, index) => ({ row, index }))
-    .sort((a, b) => {
-      const av = getUsageValue(a.row.id, s.key, s.metric)
-      const bv = getUsageValue(b.row.id, s.key, s.metric)
-      if (av !== bv) return s.order === 'asc' ? av - bv : bv - av
-      return a.index - b.index
-    })
-    .map((x) => x.row)
-})
 
 const {
   selectedIds,
@@ -1321,7 +1302,7 @@ const {
   clear: clearSelection,
   removeMany: removeSelectedIds
 } = useTableSelection<AdminUser>({
-  rows: sortedUsers,
+  rows: users,
   getId: (user) => user.id
 })
 
@@ -1354,6 +1335,7 @@ const showPlatformQuotaModal = ref(false)
 const editingUser = ref<AdminUser | null>(null)
 const deletingUser = ref<AdminUser | null>(null)
 const viewingUser = ref<AdminUser | null>(null)
+const desktopUser = ref<AdminUser | null>(null)
 const platformQuotaUser = ref<AdminUser | null>(null)
 
 const handlePlatformQuota = (user: AdminUser) => {
@@ -1468,10 +1450,10 @@ const openActionMenu = (user: AdminUser, e: MouseEvent) => {
 
     const rect = target.getBoundingClientRect()
     const menuWidth = 200
-    const menuHeight = 240
     const padding = 8
     const viewportWidth = window.innerWidth
     const viewportHeight = window.innerHeight
+    const menuHeight = Math.min(320, viewportHeight - padding * 2)
 
     let left, top
 
@@ -1544,6 +1526,8 @@ const allowedGroupsUser = ref<AdminUser | null>(null)
 
 // Expanded group dropdown state (click to show exclusive groups list)
 const expandedGroupUserId = ref<number | null>(null)
+// Each row's exclusive-groups label, the anchor its replace menu opens from.
+const groupMenuAnchors: Record<number, HTMLElement | null> = {}
 const toggleExpandedGroup = (userId: number) => {
   expandedGroupUserId.value = expandedGroupUserId.value === userId ? null : userId
 }
@@ -1612,8 +1596,8 @@ const loadUsers = async () => {
         attributes: Object.keys(attrFilters).length > 0 ? attrFilters : undefined,
         // 始终请求 subscriptions：列隐藏时仍需用于 UserPlatformQuotaModal 的 active-subscription 警示 banner
         include_subscriptions: true,
-        sort_by: sortState.sort_by,
-        sort_order: sortState.sort_order
+        sort_by: usageSort.value ? `${usageSort.value.key}_${usageSort.value.metric}` : sortState.sort_by,
+        sort_order: usageSort.value?.order ?? sortState.sort_order
       },
       { signal }
     )

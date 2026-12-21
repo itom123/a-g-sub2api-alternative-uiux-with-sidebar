@@ -1,0 +1,9 @@
+# Merge only into the approved API site, ahead of its ordinary proxy handler.
+# Do not enable body buffering, POST retries, body logging or token query strings.
+@upload_probe path /REPLACE_PUBLIC_UPLOAD_PATH
+handle @upload_probe {
+    rewrite * /upload
+    reverse_proxy 127.0.0.1:REPLACE_LOOPBACK_PORT {
+        lb_try_duration 0
+    }
+}

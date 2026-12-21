@@ -14,7 +14,7 @@
               {{ formattedRebateRate }}<span class="ml-0.5 text-base font-medium">%</span>
             </p>
             <p class="mt-1 text-xs text-gray-400 dark:text-dark-500">
-              {{ t('affiliate.stats.rebateRateHint') }}
+              {{ t('affiliate.stats.rebateRateHint', { count: detail.rebate_recharge_limit }) }}
             </p>
           </div>
           <div class="card p-5">
@@ -42,14 +42,14 @@
 
         <div class="card p-6">
           <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('affiliate.title') }}</h3>
-          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ t('affiliate.description') }}</p>
+          <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">{{ t('affiliate.description', { count: detail.rebate_recharge_limit, rate: `${formattedRebateRate}%` }) }}</p>
 
           <div class="mt-5 grid gap-4 md:grid-cols-2">
             <div class="space-y-2">
               <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('affiliate.yourCode') }}</p>
               <div class="flex flex-col items-stretch gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900 sm:flex-row sm:items-center">
                 <code class="min-w-0 break-all text-sm font-semibold text-gray-900 dark:text-white sm:flex-1 sm:truncate">{{ detail.aff_code }}</code>
-                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" @click="copyCode">
+                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" :disabled="refreshing" @click="copyCode">
                   <Icon name="copy" size="sm" />
                   <span>{{ t('affiliate.copyCode') }}</span>
                 </button>
@@ -60,7 +60,7 @@
               <p class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('affiliate.inviteLink') }}</p>
               <div class="flex flex-col items-stretch gap-2 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 dark:border-dark-700 dark:bg-dark-900 sm:flex-row sm:items-center">
                 <code class="min-w-0 break-all text-sm text-gray-700 dark:text-gray-300 sm:flex-1 sm:truncate">{{ inviteLink }}</code>
-                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" @click="copyInviteLink">
+                <button class="btn btn-secondary btn-sm w-full sm:w-auto sm:shrink-0" :disabled="refreshing" @click="copyInviteLink">
                   <Icon name="copy" size="sm" />
                   <span>{{ t('affiliate.copyLink') }}</span>
                 </button>
@@ -68,13 +68,24 @@
             </div>
           </div>
 
+          <div class="mt-4 flex flex-col items-start gap-2">
+            <button class="btn btn-secondary btn-sm" :disabled="refreshing || transferring" @click="showRefreshConfirm = true">
+              <Icon name="refresh" size="sm" :class="{ 'animate-spin': refreshing }" />
+              <span>{{ refreshing ? t('affiliate.refresh.refreshing') : t('affiliate.refresh.button') }}</span>
+            </button>
+            <p class="text-xs text-gray-500 dark:text-dark-400">{{ t('affiliate.refresh.hint') }}</p>
+          </div>
+
           <div class="mt-5 rounded-xl border border-primary-200 bg-primary-50 p-4 dark:border-primary-900/40 dark:bg-primary-900/20">
             <p class="text-sm font-medium text-primary-800 dark:text-primary-200">{{ t('affiliate.tips.title') }}</p>
             <ul class="mt-2 space-y-1 text-sm text-primary-700 dark:text-primary-300">
               <li>1. {{ t('affiliate.tips.line1') }}</li>
-              <li>2. {{ t('affiliate.tips.line2', { rate: `${formattedRebateRate}%` }) }}</li>
+              <li>2. {{ t('affiliate.tips.line2', { rate: `${formattedRebateRate}%`, count: detail.rebate_recharge_limit }) }}</li>
               <li>3. {{ t('affiliate.tips.line3') }}</li>
-              <li v-if="detail.aff_frozen_quota > 0">4. {{ t('affiliate.tips.line4') }}</li>
+              <li>{{ t('affiliate.tips.counting') }}</li>
+              <li v-if="detail.rebate_freeze_hours > 0">{{ t('affiliate.tips.line4', { hours: detail.rebate_freeze_hours }) }}</li>
+              <li v-if="detail.rebate_duration_days > 0">{{ t('affiliate.tips.duration', { days: detail.rebate_duration_days }) }}</li>
+              <li v-if="detail.rebate_per_invitee_cap > 0">{{ t('affiliate.tips.cap', { amount: formatCurrency(detail.rebate_per_invitee_cap) }) }}</li>
             </ul>
           </div>
         </div>
@@ -87,7 +98,7 @@
             </div>
             <button
               class="btn btn-primary"
-              :disabled="transferring || detail.aff_quota <= 0"
+              :disabled="transferring || refreshing || detail.aff_quota <= 0"
               @click="transferQuota"
             >
               <Icon v-if="transferring" name="refresh" size="sm" class="animate-spin" />
@@ -105,13 +116,29 @@
           <div v-if="detail.invitees.length === 0" class="mt-4 rounded-xl border border-dashed border-gray-300 p-6 text-center text-sm text-gray-500 dark:border-dark-700 dark:text-dark-400">
             {{ t('affiliate.invitees.empty') }}
           </div>
-          <div v-else class="mt-4 overflow-x-auto">
+          <!-- Phones: one compact row per invitee (owner, 7 December 2026: the 560px table made a phone scroll sideways to
+               read each one). The email and its rebate on the first line, the rest under it; the table from 640px. -->
+          <ul v-if="detail.invitees.length > 0" class="ag-invitee-list sm:hidden" data-testid="affiliate-invitee-list">
+            <li v-for="item in detail.invitees" :key="item.user_id">
+              <div class="ag-invitee-line">
+                <strong>{{ item.email || item.username || '-' }}</strong>
+                <span class="ag-invitee-rebate">{{ formatCurrency(item.total_rebate) }}</span>
+              </div>
+              <p class="ag-invitee-meta">
+                <span v-if="item.email && item.username">{{ item.username }}</span>
+                <span>{{ t('affiliate.invitees.columns.rechargeCount') }} {{ item.rebated_recharge_count }} / {{ detail.rebate_recharge_limit }}<template v-if="item.rebated_recharge_count >= detail.rebate_recharge_limit"> · {{ t('affiliate.invitees.limitReached') }}</template></span>
+                <span>{{ formatDateTime(item.created_at) || '-' }}</span>
+              </p>
+            </li>
+          </ul>
+          <div v-if="detail.invitees.length > 0" class="mt-4 hidden overflow-x-auto sm:block">
             <table class="w-full min-w-[560px] text-left text-sm">
               <thead>
                 <tr class="border-b border-gray-200 text-gray-500 dark:border-dark-700 dark:text-dark-400">
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.email') }}</th>
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.username') }}</th>
                   <th class="px-3 py-2 font-medium text-right">{{ t('affiliate.invitees.columns.rebate') }}</th>
+                  <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.rechargeCount') }}</th>
                   <th class="px-3 py-2 font-medium">{{ t('affiliate.invitees.columns.joinedAt') }}</th>
                 </tr>
               </thead>
@@ -124,6 +151,10 @@
                   <td class="px-3 py-3 text-gray-900 dark:text-white">{{ item.email || '-' }}</td>
                   <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ item.username || '-' }}</td>
                   <td class="px-3 py-3 text-right font-medium text-emerald-600 dark:text-emerald-400">{{ formatCurrency(item.total_rebate) }}</td>
+                  <td class="px-3 py-3 text-gray-700 dark:text-gray-300">
+                    <span class="tabular-nums">{{ item.rebated_recharge_count }} / {{ detail.rebate_recharge_limit }}</span>
+                    <span v-if="item.rebated_recharge_count >= detail.rebate_recharge_limit" class="ml-2 text-xs text-gray-500 dark:text-dark-400">{{ t('affiliate.invitees.limitReached') }}</span>
+                  </td>
                   <td class="px-3 py-3 text-gray-700 dark:text-gray-300">{{ formatDateTime(item.created_at) || '-' }}</td>
                 </tr>
               </tbody>
@@ -132,11 +163,20 @@
         </div>
       </template>
     </div>
+    <ConfirmDialog
+      :show="showRefreshConfirm"
+      :title="t('affiliate.refresh.title')"
+      :message="t('affiliate.refresh.confirm')"
+      :confirm-text="t('affiliate.refresh.button')"
+      @confirm="refreshCode"
+      @cancel="showRefreshConfirm = false"
+    />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -156,6 +196,8 @@ const { copyToClipboard } = useClipboard()
 
 const loading = ref(true)
 const transferring = ref(false)
+const refreshing = ref(false)
+const showRefreshConfirm = ref(false)
 const detail = ref<UserAffiliateDetail | null>(null)
 
 const inviteLink = computed(() => {
@@ -201,8 +243,25 @@ async function copyInviteLink(): Promise<void> {
   await copyToClipboard(inviteLink.value, t('affiliate.linkCopied'))
 }
 
+async function refreshCode(): Promise<void> {
+  if (!detail.value || refreshing.value || transferring.value) return
+  showRefreshConfirm.value = false
+  refreshing.value = true
+  try {
+    const result = await userAPI.refreshAffiliateCode()
+    detail.value.aff_code = result.aff_code
+    appStore.showSuccess(t('affiliate.refresh.success'))
+  } catch (error) {
+    appStore.showError(extractApiErrorMessage(error, t('affiliate.refresh.failed')))
+    // A lost response can follow a committed rotation; reconcile the visible code.
+    await loadAffiliateDetail(true)
+  } finally {
+    refreshing.value = false
+  }
+}
+
 async function transferQuota(): Promise<void> {
-  if (!detail.value || detail.value.aff_quota <= 0 || transferring.value) return
+  if (!detail.value || detail.value.aff_quota <= 0 || transferring.value || refreshing.value) return
   transferring.value = true
   try {
     const resp = await userAPI.transferAffiliateQuota()

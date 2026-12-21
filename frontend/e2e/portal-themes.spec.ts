@@ -1,6 +1,7 @@
-import { test, expect } from '@playwright/test'
+import { gotoPortal, reloadPortal } from './page-readiness'
+import { test, expect, type Request } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { prepare } from './fixtures'
+import { hasStoredHarnessOwner, mockHarnessOwner, prepare } from './fixtures'
 import { audit } from './audit'
 
 // Discover component routes so newly added portal pages automatically join the audit.
@@ -16,7 +17,36 @@ for (const theme of ['light', 'dark'] as const) {
       const errors: string[] = []
       page.on('pageerror', error => errors.push(error.message))
       await prepare(page, theme, route.authenticated, route.path.startsWith('/admin') ? 'admin' : 'user')
-      await page.goto(route.path, { waitUntil: 'networkidle' })
+      if (route.path === '/harness') {
+        await test.step('An ordinary direct visit returns to the dashboard without Harness access', async () => {
+          let checkedProfile = false
+          const managedReads: string[] = []
+          const observe = (request: Request) => {
+            const path = new URL(request.url()).pathname
+            if (path === '/api/v1/auth/me' && new URL(request.frame().url()).pathname === '/harness') checkedProfile = true
+            if (path.startsWith('/api/v1/harness/')) managedReads.push(path)
+          }
+          page.on('request', observe)
+          try {
+            await gotoPortal(page, route.path)
+            expect(new URL(page.url()).pathname).toBe('/dashboard')
+            expect(checkedProfile).toBe(true)
+            await expect(page.locator('a[href="/harness"], [data-testid="harness-page"], [data-testid="harness-inbox"]')).toHaveCount(0)
+            expect(await hasStoredHarnessOwner(page)).toBe(false)
+            expect(managedReads).toEqual([])
+          } finally {
+            page.off('request', observe)
+          }
+        }, { timeout: 12_000 })
+        await mockHarnessOwner(page)
+      }
+      // Standalone auth/payment/setup pages share #app, not AppLayout's main.
+      await gotoPortal(page, route.path, false)
+      if (route.path === '/harness') {
+        await expect(page.getByTestId('harness-pending')).toBeVisible()
+        await expect(page.getByTestId('harness-page').getByRole('alert')).toHaveCount(0)
+        expect(await hasStoredHarnessOwner(page)).toBe(false)
+      }
       expect(errors, 'Uncaught startup errors').toEqual([])
       await expect(page.locator('#app')).not.toBeEmpty()
       await expect(page).toHaveURL(new RegExp(`${route.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\?|$)`))
@@ -27,17 +57,17 @@ for (const theme of ['light', 'dark'] as const) {
   }
 
   for (const width of [320, 768, 1024]) {
-    test(`${theme} career at ${width}px`, async ({ page }, info) => {
+    test(`${theme} Glaud at ${width}px`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 })
       await prepare(page, theme)
-      await page.goto('/career-concierge', { waitUntil: 'networkidle' })
-      await expect(page.getByRole('heading', { name: 'Personalised job advice' })).toBeVisible()
-      await expect(page.locator('.form-grid input').first()).toHaveValue('Theme verification')
-      await expect(page.getByRole('button', { name: 'Add schedule', exact: true })).toBeDisabled()
-      const field = page.getByRole('textbox', { name: 'Cron expression' })
+      await gotoPortal(page, '/glaud')
+      await expect(page.getByRole('heading', { name: 'Glaud', exact: true })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Upload recording', exact: true })).toBeDisabled()
+      const field = page.getByLabel('Audio or video file')
       expect((await field.boundingBox())!.width).toBeGreaterThan(100)
-      const surfaces = await page.locator('.panel, .form-grid input, .form-grid textarea').evaluateAll(elements => elements.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })))
+      const surfaces = await page.locator('.glaud-block, .glaud-form input').evaluateAll(elements => elements.map(el => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el).color })))
       for (const surface of surfaces) {
+        // Paper stays white in light mode and black in dark mode (owner, 5 December); the palette supplies accents only.
         expect(surface.background).toBe(theme === 'dark' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)')
         expect(surface.color).toBe(theme === 'dark' ? 'rgb(255, 255, 255)' : 'rgb(0, 0, 0)')
       }
@@ -48,13 +78,13 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('theme toggle persists after reload', async ({ page }) => {
   await prepare(page, 'light', false)
-  await page.goto('/login', { waitUntil: 'networkidle' })
-  await page.getByRole('button', { name: 'Dark Mode', exact: true }).click()
+  await gotoPortal(page, '/login', false)
+  await page.getByRole('button', { name: 'Dark mode', exact: true }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await page.reload({ waitUntil: 'networkidle' })
+  await reloadPortal(page, false)
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await page.getByRole('button', { name: 'Light Mode', exact: true }).click()
-  await page.reload({ waitUntil: 'networkidle' })
+  await page.getByRole('button', { name: 'Light mode', exact: true }).click()
+  await reloadPortal(page, false)
   await expect(page.locator('html')).not.toHaveClass(/dark/)
 })
 
@@ -62,7 +92,7 @@ test('system preference applies when no theme is saved', async ({ page }) => {
   await prepare(page, 'light', false)
   await page.addInitScript(() => localStorage.removeItem('theme'))
   await page.emulateMedia({ colorScheme: 'dark' })
-  await page.goto('/login', { waitUntil: 'networkidle' })
+  await gotoPortal(page, '/login', false)
   await expect(page.locator('html')).toHaveClass(/dark/)
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(page.locator('html')).not.toHaveClass(/dark/)

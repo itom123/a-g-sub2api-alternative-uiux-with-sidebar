@@ -76,5 +76,11 @@ export function resolveRouteDocumentTitle(
   const menuTitle = menuItem?.label.trim()
   const { titleKey } = resolveRouteMetaKeys(route, options)
 
+  // The localized product name already includes the AG_> brand.
+  if (route.name === 'Harness' && titleKey === 'harness.title') {
+    const label = i18n.global.t(titleKey)
+    return label && label !== titleKey ? label : 'AG_> Harness'
+  }
+
   return resolveDocumentTitle(menuTitle || route.meta.title, siteName, menuTitle ? undefined : titleKey)
 }

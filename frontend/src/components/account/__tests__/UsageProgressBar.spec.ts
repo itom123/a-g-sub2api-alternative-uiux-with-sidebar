@@ -7,13 +7,54 @@ vi.mock('vue-i18n', async () => {
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string, params?: Record<string, unknown>) => params?.time ? `${key}:${params.time}` : key,
+      t: (key: string, params?: Record<string, unknown>) => params?.time ? `${key}:${params.time}` : params?.percent ? `${key}:${params.percent}` : key,
       locale: { value: 'en' }
     })
   }
 })
 
 describe('UsageProgressBar', () => {
+  it.each([
+    [0.021136, '0.02%'],
+    [1.983255, '1.98%'],
+    [0.000001, '<0.01%'],
+    [0, '0%'],
+    [100, '100%'],
+  ])('preserves quota utilization %s with precisePercent', (utilization, expected) => {
+    const wrapper = mount(UsageProgressBar, {
+      props: { label: 'Claude', utilization, color: 'amber', precisePercent: true }
+    })
+    expect(wrapper.text()).toContain(expected)
+    wrapper.unmount()
+  })
+
+  // Owner, 6 December: the detailed meters were all ink; an admin must see at a glance which accounts need attention.
+  it.each([
+    [18, false, 'good'], [74, false, 'good'], [75, false, 'warn'], [89, false, 'warn'], [90, false, 'crit'], [130, false, 'crit'],
+    [80, true, 'good'], [50, true, 'warn'], [21, true, 'warn'], [20, true, 'crit'],
+  ] as const)('judges a detailed %s%% window (remaining: %s) as %s, with the signal icon only past healthy', (utilization, remainingCapacity, tone) => {
+    const wrapper = mount(UsageProgressBar, { props: { label: '5h', utilization, color: 'indigo', detailed: true, remainingCapacity } })
+    expect(wrapper.get('.ag-usage-meter').attributes('data-tone')).toBe(tone)
+    expect(wrapper.get('.ag-usage-window-reading').attributes('data-tone')).toBe(tone)
+    expect(wrapper.find('.ag-usage-window-reading svg').exists()).toBe(tone !== 'good')
+    wrapper.unmount()
+  })
+
+  it('gives an unreported window no tone and no bar', () => {
+    const wrapper = mount(UsageProgressBar, { props: { label: '5h', utilization: 0, utilizationUnknown: true, color: 'indigo', detailed: true } })
+    expect(wrapper.find('.ag-usage-meter').exists()).toBe(false)
+    expect(wrapper.get('.ag-usage-window-reading').attributes('data-tone')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('keeps default percentage rounding for other usage bars', () => {
+    const wrapper = mount(UsageProgressBar, {
+      props: { label: '5h', utilization: 0.021136, color: 'amber' }
+    })
+    expect(wrapper.text()).toContain('0%')
+    wrapper.unmount()
+  })
+
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-03-17T00:00:00Z'))
@@ -21,6 +62,49 @@ describe('UsageProgressBar', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it.each([0, 85])('does not present an expired Claude weekly value of %s as current usage', (utilization) => {
+    const wrapper = mount(UsageProgressBar, {
+      props: { label: '7d F', utilization, resetsAt: '2026-03-16T02:00:00Z', color: 'amber', detailed: true, expireAtReset: true },
+    })
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+    expect(wrapper.get('.ag-usage-window-heading').text()).toContain('usage.resetPending')
+    expect(wrapper.text()).toContain(`admin.accounts.usageWindow.lastReported:${utilization}%`)
+    expect(wrapper.text()).not.toContain('usage.resetNow')
+    wrapper.unmount()
+  })
+
+  it('expires at the window boundary and resumes only when a new sample arrives', async () => {
+    const wrapper = mount(UsageProgressBar, {
+      props: { label: '7d F', utilization: 85, resetsAt: '2026-03-17T00:01:00Z', color: 'amber', detailed: true, expireAtReset: true },
+    })
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('85')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+    await wrapper.setProps({ utilization: 0, resetsAt: '2026-03-24T00:01:00Z' })
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('0')
+    expect(wrapper.text()).not.toContain('usage.resetPending')
+    wrapper.unmount()
+  })
+
+  it.each([0, 0.85, 4, 85, 120])('keeps API percentage %s unchanged in the meter', (utilization) => {
+    const wrapper = mount(UsageProgressBar, {
+      props: { label: '7d', utilization, resetsAt: null, color: 'emerald', detailed: true, expireAtReset: true },
+    })
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe(String(Math.min(utilization, 100)))
+    expect(wrapper.text()).toContain('admin.accounts.usageWindow.notReported')
+    expect(wrapper.text()).not.toContain('usage.resetPending')
+    wrapper.unmount()
+  })
+
+  it.each([null, undefined, Number.NaN, Number.POSITIVE_INFINITY])('does not fabricate zero for missing or invalid usage (%s)', (utilization) => {
+    const wrapper = mount(UsageProgressBar, {
+      props: { label: '7d', utilization: utilization as number, color: 'emerald', detailed: true, expireAtReset: true },
+    })
+    expect(wrapper.find('[role="progressbar"]').exists()).toBe(false)
+    expect(wrapper.get('.ag-usage-window-heading').text()).toContain('admin.accounts.usageWindow.notReported')
+    wrapper.unmount()
   })
 
   it('showNowWhenIdle=true 且利用率为 0 但有未来 resetsAt 时显示倒计时', () => {
@@ -187,13 +271,14 @@ describe('UsageProgressBar', () => {
     expect(mountAt(90).get('.h-1\\.5 + span').classes()).toContain('text-red-600')
   })
 
-  it('labelWidth 默认 fixed：标签保持定宽居中，百分比列不变', () => {
+  it('labelWidth 默认 fixed：标签保持最小宽度且不换行，百分比列不变', () => {
     const wrapper = mount(UsageProgressBar, {
       props: { label: '5h', utilization: 30, color: 'indigo' }
     })
 
     const label = wrapper.get('.gap-1 > span')
-    expect(label.classes()).toContain('w-[32px]')
+    expect(label.classes()).toContain('min-w-[32px]')
+    expect(label.classes()).toContain('whitespace-nowrap')
     expect(label.classes()).toContain('text-center')
     expect(label.classes()).not.toContain('max-w-[72px]')
 

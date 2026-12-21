@@ -1,27 +1,34 @@
 <template>
   <AppLayout>
     <div class="space-y-6">
+      <!-- The period first, above the figures it governs (owner, 7 December 2026: the range sat under the totals and the
+           interval wrapped to its own line). Each label sits above its control; the chart interval shares the line. -->
+      <div class="card ag-usage-range" data-testid="usage-range">
+        <div class="ag-usage-range-field">
+          <span class="ag-usage-range-label">{{ t('admin.dashboard.timeRange') }}</span>
+          <DateRangePicker
+            v-model:start-date="startDate"
+            v-model:end-date="endDate"
+            @change="onDateRangeChange"
+          />
+        </div>
+        <div class="ag-usage-range-field ag-usage-range-interval">
+          <span class="ag-usage-range-label">{{ t('admin.dashboard.granularity') }}</span>
+          <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+        </div>
+      </div>
       <UsageStatsCards :stats="usageStats" />
+      <UsageStudy
+        :start-date="startDate"
+        :end-date="endDate"
+        :filters="breakdownFilters"
+        :model-source="modelDistributionSource"
+        :granularity="granularity"
+        :reload-token="studyReloadToken"
+        @drill="handleStudyDrill"
+      />
       <!-- Charts Section -->
       <div class="space-y-4">
-        <div class="card p-4">
-          <div class="flex flex-wrap items-center gap-4">
-            <div class="flex items-center gap-2">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.timeRange') }}:</span>
-              <DateRangePicker
-                v-model:start-date="startDate"
-                v-model:end-date="endDate"
-                @change="onDateRangeChange"
-              />
-            </div>
-            <div class="ml-auto flex items-center gap-2">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.dashboard.granularity') }}:</span>
-              <div class="w-28">
-                <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
-              </div>
-            </div>
-          </div>
-        </div>
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <ModelDistributionChart
             v-model:source="modelDistributionSource"
@@ -93,19 +100,26 @@
                 @click="showColumnDropdown = !showColumnDropdown"
                 class="btn btn-secondary px-2 md:px-3"
                 :title="t('admin.users.columnSettings')"
+                aria-haspopup="menu"
+                :aria-expanded="showColumnDropdown"
               >
-                <svg class="h-4 w-4 md:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
-                  <path stroke-linecap="square" stroke-linejoin="miter" fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z" />
-                </svg>
+                <Icon name="grid" size="sm" class="md:mr-1.5" />
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
-              <div
-                v-if="showColumnDropdown"
-                class="absolute right-0 top-full z-50 mt-1 max-h-80 w-48 overflow-y-auto rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+              <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
+              <FloatingMenu
+                v-model:open="showColumnDropdown"
+                :anchor="columnDropdownRef"
+                role="menu"
+                :label="t('admin.users.columnSettings')"
+                data-testid="usage-column-menu"
+                class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
               >
                 <button
                   v-for="col in currentToggleableColumns"
                   :key="col.key"
+                  role="menuitemcheckbox"
+                  :aria-checked="isCurrentColumnVisible(col.key)"
                   :data-testid="`usage-column-toggle-${col.key}`"
                   @click="toggleCurrentColumn(col.key)"
                   class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
@@ -119,7 +133,7 @@
                     :stroke-width="2"
                   />
                 </button>
-              </div>
+              </FloatingMenu>
             </div>
           </template>
         </UsageFilters>
@@ -171,6 +185,7 @@
   <UsageExportProgress :show="exportProgress.show" :progress="exportProgress.progress" :current="exportProgress.current" :total="exportProgress.total" :estimated-time="exportProgress.estimatedTime" @cancel="cancelExport" />
   <UsageCleanupDialog
     :show="cleanupDialogVisible"
+    :model-options="modelNameOptions"
     :filters="filters"
     :start-date="startDate"
     :end-date="endDate"
@@ -196,7 +211,8 @@ import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
 import { resolveUsageRequestType, requestTypeToLegacyStream } from '@/utils/usageRequestType'
 import AppLayout from '@/components/layout/AppLayout.vue'; import Pagination from '@/components/common/Pagination.vue'; import Select from '@/components/common/Select.vue'; import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
+import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'; import UsageStudy from '@/components/admin/usage/UsageStudy.vue'; import UsageFilters from '@/components/admin/usage/UsageFilters.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'; import UsageExportProgress from '@/components/admin/usage/UsageExportProgress.vue'
 import UserTokenRanking from '@/components/admin/usage/UserTokenRanking.vue'
 import UsageCleanupDialog from '@/components/admin/usage/UsageCleanupDialog.vue'
@@ -275,6 +291,18 @@ const handleRankingSelectUser = (userId: number, email: string) => {
   usageFiltersRef.value?.setUserKeyword?.(email || '')
   activeTab.value = 'usage'
   applyFilters()
+}
+
+// The study (models, users and speed) reloads with every apply and refresh of the page.
+const studyReloadToken = ref(0)
+// Drill down from the study: the selected model (on the requested basis) and user scope the page, and the records
+// tab opens, as the user ranking's drill-down does.
+const handleStudyDrill = (selection: { model?: string; userId?: number; userName?: string }) => {
+  filters.value = { ...filters.value, ...(selection.userId ? { user_id: selection.userId } : {}), ...(selection.model ? { model: selection.model } : {}) }
+  if (selection.userId) usageFiltersRef.value?.setUserKeyword?.(selection.userName || '')
+  activeTab.value = 'usage'
+  applyFilters()
+  requestAnimationFrame(() => document.querySelector('[data-testid="usage-detail-tab"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
 }
 
 const granularityOptions = computed(() => [{ value: 'day', label: t('admin.dashboard.day') }, { value: 'hour', label: t('admin.dashboard.hour') }])
@@ -521,6 +549,7 @@ const loadChartData = async () => {
   } catch (error) { console.error('Failed to load chart data:', error) } finally { if (seq === chartReqSeq) chartsLoading.value = false }
 }
 const applyFilters = () => {
+  studyReloadToken.value += 1
   pagination.page = 1
   invalidateModelStatsCache()
   loadLogs()
@@ -535,6 +564,7 @@ const applyFilters = () => {
   }
 }
 const refreshData = () => {
+  studyReloadToken.value += 1
   invalidateModelStatsCache()
   loadLogs()
   loadStats(true)
@@ -575,6 +605,10 @@ const getRequestTypeLabel = (log: AdminUsageLog): string => {
   return t('usage.unknown')
 }
 
+const exportCnyCost = (usd: number | null | undefined): number | string => {
+  const value = cnyNumber(usd, 6)
+  return value === '-' ? value : Number(value)
+}
 const exportToExcel = async () => {
   if (exporting.value) return; exporting.value = true; exportProgress.show = true
   const c = new AbortController(); exportAbortController = c
@@ -582,13 +616,14 @@ const exportToExcel = async () => {
     let p = 1; let total = pagination.total; let exportedCount = 0
     const XLSX = await import('xlsx')
     const headers = [
-      t('usage.time'), t('admin.usage.user'), t('usage.apiKeyFilter'),
+      t('usage.time'), t('admin.usage.user'), t('admin.usage.username'), t('usage.apiKeyFilter'),
       t('admin.usage.account'), t('usage.requestedModel'), t('usage.sentUpstreamModel'), t('usage.upstreamResponseModel'), t('usage.upstreamModelMismatch'), t('usage.requestedReasoningEffort'), t('usage.reasoningEffort'), t('admin.usage.group'),
       t('usage.inboundEndpoint'), t('usage.upstreamEndpoint'),
       t('usage.type'),
       t('admin.usage.inputTokens'), t('admin.usage.outputTokens'),
       t('admin.usage.cacheReadTokens'), t('admin.usage.cacheCreationTokens'),
       `${t('admin.usage.inputCost')} (CNY)`, `${t('admin.usage.outputCost')} (CNY)`,
+      `${t('usage.imageInputCost')} (CNY)`, `${t('usage.imageOutputCost')} (CNY)`,
       `${t('admin.usage.cacheReadCost')} (CNY)`, `${t('admin.usage.cacheCreationCost')} (CNY)`,
       t('usage.rate'), t('usage.accountMultiplier'), `${t('usage.original')} (CNY)`, `${t('usage.userBilled')} (CNY)`, `${t('usage.accountBilled')} (CNY)`,
       t('usage.firstToken'), t('usage.duration'),
@@ -602,12 +637,13 @@ const exportToExcel = async () => {
       )
       if (c.signal.aborted) break; if (p === 1) { total = res.total; exportProgress.total = total }
       const rows = (res.items || []).map((log: AdminUsageLog) => [
-        log.created_at, log.user?.email || '', log.api_key?.name || '', log.account?.name || '', log.model,
+        log.created_at, log.user?.email || '', log.user?.username?.trim() || '', log.api_key?.name || '', log.account?.name || '', log.model,
         log.upstream_model || log.model, log.upstream_response_model || '', log.upstream_model_mismatch == null ? '' : t(log.upstream_model_mismatch ? 'common.yes' : 'common.no'), formatReasoningEffort(log.reasoning_effort), formatReasoningEffort(log.upstream_reasoning_effort || log.reasoning_effort), log.group?.name || '',
         log.inbound_endpoint || '', log.upstream_endpoint || '', getRequestTypeLabel(log),
         log.input_tokens, log.output_tokens, log.cache_read_tokens, log.cache_creation_tokens,
-        cnyNumber(log.input_cost, 6), cnyNumber(log.output_cost, 6),
-        cnyNumber(log.cache_read_cost, 6), cnyNumber(log.cache_creation_cost, 6),
+        exportCnyCost(log.input_cost), exportCnyCost(log.output_cost),
+        exportCnyCost(log.image_input_cost), exportCnyCost(log.image_output_cost),
+        exportCnyCost(log.cache_read_cost), exportCnyCost(log.cache_creation_cost),
         log.rate_multiplier?.toPrecision(4) || '1.00', (log.account_rate_multiplier ?? 1).toPrecision(4),
         cnyNumber(log.total_cost, 6), cnyNumber(log.actual_cost, 6),
         cnyNumber((log.account_stats_cost ?? log.total_cost) * (log.account_rate_multiplier ?? 1), 6), log.first_token_ms ?? '', log.duration_ms,
@@ -642,6 +678,7 @@ const HIDDEN_COLUMNS_CURRENT_VERSION = 'upstream-request-id-hidden-by-default'
 
 const allColumns = computed(() => [
   { key: 'user', label: t('admin.usage.user'), sortable: false },
+  { key: 'username', label: t('admin.usage.username'), sortable: false },
   { key: 'api_key', label: t('usage.apiKeyFilter'), sortable: false },
   { key: 'account', label: t('admin.usage.account'), sortable: false },
   { key: 'model', label: t('usage.model'), sortable: true },

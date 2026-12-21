@@ -117,8 +117,14 @@ backend/.installed
 # 其他
 # ===================
 tests
+!deploy/glaud/worker/tests/
 !deploy/tests/
 !deploy/tests/**
+!deploy/production/tests/
+!deploy/production/tests/**
+__pycache__/
+*.py[cod]
+.fake-test-*/
 CLAUDE.md
 .claude
 scripts
@@ -133,10 +139,15 @@ deploy/docker-compose.override.yml
 .gocache/
 vite.config.js
 docs/*
+!docs/agent-resource-safety.md
+!docs/moego-json-batching.md
+!docs/admin-api-keys.md
+!docs/mcp.md
 !docs/PAYMENT.md
 !docs/PAYMENT_CN.md
 !docs/ADMIN_PAYMENT_INTEGRATION_API.md
 !docs/ASYNC_IMAGE_TASKS.md
+!docs/OPENAI_IMAGES_CODEX.md
 !docs/BATCH_IMAGE_MVP.md
 !docs/COMPOSITE_GROUPS.md
 !docs/CLOUDFLARE_EMAIL_SERVICE.md
@@ -147,6 +158,8 @@ docs/*
 !docs/legal/*.md
 !docs/fork/
 !docs/fork/*.md
+!docs/fork/AG-IDENTITY-NAVIGATION.html
+!docs/fork/AG-IDENTITY-NAVIGATION.tokens.json
 !docs/screenshots/
 docs/screenshots/*
 !docs/screenshots/mobile-account-actions-menu.png

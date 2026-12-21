@@ -26,6 +26,10 @@ func Logger() gin.HandlerFunc {
 		if path == "/health" || path == "/setup/status" {
 			return
 		}
+		// The home page's IP check keeps nothing about the visitor, not even an access-log line (fork, docs/fork/CUSTOMIZATIONS.md §19).
+		if path == "/api/v1/ip-check" {
+			return
+		}
 
 		endTime := time.Now()
 		latency := endTime.Sub(startTime)

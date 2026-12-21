@@ -8,6 +8,8 @@ const {
   showErrorMock,
   pushMock,
   verifyActionMock,
+  validateInvitationCodeMock,
+  routeQuery,
   appStoreMock
 } = vi.hoisted(() => ({
   getPublicSettingsMock: vi.fn(),
@@ -15,6 +17,8 @@ const {
   showErrorMock: vi.fn(),
   pushMock: vi.fn(),
   verifyActionMock: vi.fn(),
+  validateInvitationCodeMock: vi.fn(),
+  routeQuery: {} as Record<string, string>,
   appStoreMock: {
     cachedPublicSettings: null as { promo_code_enabled?: boolean } | null,
     showError: (...args: unknown[]) => showErrorMock(...args),
@@ -42,7 +46,7 @@ const publicSettings = {
 
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: pushMock }),
-  useRoute: () => ({ query: {} })
+  useRoute: () => ({ query: routeQuery })
 }))
 
 vi.mock('vue-i18n', () => ({
@@ -69,11 +73,19 @@ vi.mock('@/api/auth', async () => {
   const actual = await vi.importActual<typeof import('@/api/auth')>('@/api/auth')
   return {
     ...actual,
-    getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args)
+    getPublicSettings: (...args: unknown[]) => getPublicSettingsMock(...args),
+    validateInvitationCode: (...args: unknown[]) => validateInvitationCodeMock(...args)
   }
 })
 
-function mountRegister() {
+// Every sign-up first confirms the non-public notice; mountRegister ticks it, and the tests below check the gate itself.
+function mountRegister({ acknowledge = true } = {}) {
+  const wrapper = mountRegisterView()
+  if (acknowledge) void wrapper.get('[data-testid="register-private-ack"]').setValue(true)
+  return wrapper
+}
+
+function mountRegisterView() {
   return mount(RegisterView, {
     global: {
       stubs: {
@@ -102,12 +114,45 @@ describe('RegisterView', () => {
     showErrorMock.mockReset()
     pushMock.mockReset()
     verifyActionMock.mockReset()
+    validateInvitationCodeMock.mockReset()
+    validateInvitationCodeMock.mockResolvedValue({ valid: true })
+    for (const key of Object.keys(routeQuery)) delete routeQuery[key]
+    localStorage.removeItem('affiliate_referral_code')
     appStoreMock.cachedPublicSettings = null
     sessionStorage.removeItem('register_data')
     verifyActionMock.mockResolvedValue({ token: 'ticket', randstr: 'randstr' })
     getPublicSettingsMock.mockResolvedValue(publicSettings)
     registerMock.mockResolvedValue({})
   })
+  it('states that AG_> is not open to the public and stops sign-up until the visitor confirms', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, turnstile_enabled: false })
+    const wrapper = mountRegister({ acknowledge: false })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="register-private-notice"]').attributes('role')).toBe('note')
+    expect(wrapper.get('[data-testid="register-private-notice"]').text()).toContain('auth.privateNotice.body')
+    await wrapper.get('#email').setValue('user@example.com')
+    await wrapper.get('#password').setValue('secret-123')
+    await wrapper.get('#confirmPassword').setValue('secret-123')
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(registerMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.privateNotice.ackRequired')
+    expect(wrapper.get('[data-testid="register-private-ack"]').attributes('aria-invalid')).toBe('true')
+
+    await wrapper.get('[data-testid="register-private-ack"]').setValue(true)
+    await wrapper.get('form').trigger('submit.prevent')
+    await flushPromises()
+    expect(registerMock).toHaveBeenCalled()
+  })
+
+  it('shows the non-public notice even when registration is switched off', async () => {
+    getPublicSettingsMock.mockResolvedValueOnce({ ...publicSettings, registration_enabled: false })
+    const wrapper = mountRegister({ acknowledge: false })
+    await flushPromises()
+    expect(wrapper.find('[data-testid="register-private-notice"]').exists()).toBe(true)
+    expect(wrapper.find('form').exists()).toBe(false)
+  })
+
 
   it('does not flash the promo-code field before disabled settings finish loading', async () => {
     let resolveSettings!: (settings: typeof publicSettings) => void
@@ -236,6 +281,36 @@ describe('RegisterView', () => {
     expect(wrapper.get('#invitation_code').exists()).toBe(true)
   })
 
+  it('fills the required invitation field from an invite link so referred users can register', async () => {
+    routeQuery.aff = 'FRIEND42'
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings,
+      invitation_code_enabled: true
+    })
+
+    const wrapper = mountRegister()
+    await flushPromises()
+
+    expect((wrapper.get('#invitation_code').element as HTMLInputElement).value).toBe('FRIEND42')
+    expect(validateInvitationCodeMock).toHaveBeenCalledWith('FRIEND42')
+    expect(wrapper.text()).not.toContain('auth.invitationCodeReferralHint')
+  })
+
+  it('leaves the invitation field empty when the affiliate program is off', async () => {
+    routeQuery.aff = 'FRIEND42'
+    getPublicSettingsMock.mockResolvedValueOnce({
+      ...publicSettings,
+      invitation_code_enabled: true,
+      affiliate_enabled: false
+    })
+
+    const wrapper = mountRegister()
+    await flushPromises()
+
+    expect((wrapper.get('#invitation_code').element as HTMLInputElement).value).toBe('')
+    expect(validateInvitationCodeMock).not.toHaveBeenCalled()
+  })
+
   it('submits a non-whitelist email domain so the backend can enforce its registration quota', async () => {
     getPublicSettingsMock.mockResolvedValueOnce({
       ...publicSettings,
@@ -324,5 +399,159 @@ describe('RegisterView', () => {
       expect.objectContaining({ email: 'user@allowed.com' })
     )
     expect(showErrorMock).not.toHaveBeenCalled()
+  })
+
+  describe('invitation-only sign-up never ignores a click', () => {
+    const invitationOnly = {
+      ...publicSettings,
+      turnstile_enabled: false,
+      invitation_code_enabled: true
+    }
+
+    async function fillForm(wrapper: ReturnType<typeof mountRegister>, code: string) {
+      await wrapper.get('#email').setValue('invitee@example.com')
+      await wrapper.get('#password').setValue('secret-123')
+      await wrapper.get('#confirmPassword').setValue('secret-123')
+      await wrapper.get('#invitation_code').setValue(code)
+    }
+
+    async function submit(wrapper: ReturnType<typeof mountRegister>) {
+      await wrapper.get('form').trigger('submit.prevent')
+      await flushPromises()
+    }
+
+    it('submits a code typed just before clicking without waiting for the debounce', async () => {
+      getPublicSettingsMock.mockResolvedValueOnce(invitationOnly)
+      const wrapper = mountRegister()
+      await flushPromises()
+      await fillForm(wrapper, 'INVITE-1')
+      await submit(wrapper)
+
+      expect(validateInvitationCodeMock).toHaveBeenCalledOnce()
+      expect(validateInvitationCodeMock).toHaveBeenCalledWith('INVITE-1')
+      expect(registerMock).toHaveBeenCalledWith(
+        expect.objectContaining({ email: 'invitee@example.com', invitation_code: 'INVITE-1' })
+      )
+      expect(pushMock).toHaveBeenCalledWith('/dashboard')
+    })
+
+    it('shows why a rejected code stops the submit, on every click', async () => {
+      getPublicSettingsMock.mockResolvedValueOnce(invitationOnly)
+      validateInvitationCodeMock.mockResolvedValue({ valid: false, error_code: 'INVITATION_CODE_USED' })
+      const wrapper = mountRegister()
+      await flushPromises()
+      await fillForm(wrapper, 'USED-CODE')
+
+      await submit(wrapper)
+      expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.invitationCodeInvalid')
+      expect(showErrorMock).toHaveBeenCalledTimes(1)
+
+      // The same rejected code clicked again: no repeat check, but visible feedback again.
+      await submit(wrapper)
+      expect(validateInvitationCodeMock).toHaveBeenCalledOnce()
+      expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.invitationCodeInvalid')
+      expect(showErrorMock).toHaveBeenCalledTimes(2)
+      expect(registerMock).not.toHaveBeenCalled()
+
+      // Typing a new code clears the stale message.
+      await wrapper.get('#invitation_code').setValue('NEW-CODE')
+      expect(wrapper.find('[data-testid="register-error"]').exists()).toBe(false)
+    })
+
+    it('lets the server decide when the code check is rate limited', async () => {
+      getPublicSettingsMock.mockResolvedValueOnce(invitationOnly)
+      validateInvitationCodeMock.mockRejectedValue({ status: 429, message: 'Too many requests' })
+      const wrapper = mountRegister()
+      await flushPromises()
+      await fillForm(wrapper, 'FRIEND42')
+      await submit(wrapper)
+
+      expect(wrapper.find('[data-testid="invitation-check-unavailable"]').exists()).toBe(true)
+      expect(wrapper.get('#invitation_code').classes()).not.toContain('border-red-500')
+      expect(registerMock).toHaveBeenCalledWith(
+        expect.objectContaining({ invitation_code: 'FRIEND42' })
+      )
+    })
+
+    it('shows the localized reason when the server still rejects the code', async () => {
+      getPublicSettingsMock.mockResolvedValueOnce(invitationOnly)
+      validateInvitationCodeMock.mockRejectedValue({ status: 429 })
+      registerMock.mockRejectedValueOnce({
+        reason: 'INVITATION_CODE_INVALID',
+        message: 'invalid or used invitation code'
+      })
+      const wrapper = mountRegister()
+      await flushPromises()
+      await fillForm(wrapper, 'BOGUS')
+      await submit(wrapper)
+
+      expect(showErrorMock).toHaveBeenCalledWith('auth.invitationCodeInvalid')
+      expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.invitationCodeInvalid')
+      expect(pushMock).not.toHaveBeenCalled()
+    })
+
+    it('waits for the check started by typing instead of ignoring the click', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        getPublicSettingsMock.mockResolvedValueOnce(invitationOnly)
+        let answer!: (result: { valid: boolean }) => void
+        validateInvitationCodeMock.mockReturnValueOnce(
+          new Promise((resolve) => {
+            answer = resolve
+          })
+        )
+        const wrapper = mountRegister()
+        await flushPromises()
+        await fillForm(wrapper, 'SLOW-CODE')
+        vi.advanceTimersByTime(500) // the debounced check is now in flight
+
+        await wrapper.get('form').trigger('submit.prevent')
+        await flushPromises()
+        expect(registerMock).not.toHaveBeenCalled()
+        expect((wrapper.get('button[type="submit"]').element as HTMLButtonElement).disabled).toBe(true)
+
+        answer({ valid: true })
+        await flushPromises()
+
+        expect(validateInvitationCodeMock).toHaveBeenCalledOnce()
+        expect(registerMock).toHaveBeenCalledWith(
+          expect.objectContaining({ invitation_code: 'SLOW-CODE' })
+        )
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('ignores a slow answer for a code the user has since replaced', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        getPublicSettingsMock.mockResolvedValueOnce(invitationOnly)
+        let answerOld!: (result: { valid: boolean }) => void
+        validateInvitationCodeMock
+          .mockReturnValueOnce(
+            new Promise((resolve) => {
+              answerOld = resolve
+            })
+          )
+          .mockResolvedValueOnce({ valid: false, error_code: 'INVITATION_CODE_NOT_FOUND' })
+        const wrapper = mountRegister()
+        await flushPromises()
+        await fillForm(wrapper, 'OLD-CODE')
+        vi.advanceTimersByTime(500)
+        await wrapper.get('#invitation_code').setValue('TYPO-CODE')
+        vi.advanceTimersByTime(500)
+        await flushPromises()
+
+        answerOld({ valid: true })
+        await flushPromises()
+
+        expect(wrapper.text()).not.toContain('auth.invitationCodeValid')
+        await submit(wrapper)
+        expect(registerMock).not.toHaveBeenCalled()
+        expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.invitationCodeInvalid')
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"github.com/Wei-Shaw/sub2api/internal/engagement"
 	"github.com/Wei-Shaw/sub2api/internal/handler/admin"
+	"github.com/Wei-Shaw/sub2api/internal/harness"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 )
 
@@ -48,8 +50,10 @@ type AdminHandlers struct {
 
 // Handlers contains all HTTP handlers
 type Handlers struct {
+	Harness          *harness.Broker
 	Auth             *AuthHandler
 	User             *UserHandler
+	MCPOAuth         *MCPOAuthHandler
 	APIKey           *APIKeyHandler
 	Usage            *UsageHandler
 	Redeem           *RedeemHandler
@@ -69,8 +73,12 @@ type Handlers struct {
 	ModelPlaza       *ModelPlazaHandler
 	AsyncImage       *AsyncImageHandler
 	BatchImage       *BatchImageHandler
+	Glaud            *GlaudHandler
+	GlaudSession     *GlaudSessionHandler
+	GlaudMedia       *GlaudMediaHandler
 	OpenClaw         *OpenClawHandler
 	Telegram         *TelegramHandler
+	Engagement       *engagement.Handler
 }
 
 // BuildInfo contains build-time information

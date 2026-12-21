@@ -138,6 +138,58 @@ export async function getStats(params: {
   return data
 }
 
+/** Output rate (tokens per second, full request duration) of one group's eligible requests; null when none counted. */
+export interface UsageRateSummary { p10: number | null; p50: number | null; samples: number }
+/** Time to first token of the requests that reported it. */
+export interface UsageFirstTokenSummary { p50_ms: number | null; samples: number }
+export interface UsagePerformanceGroup {
+  model?: string
+  user_id?: number
+  user_name?: string
+  requests: number
+  users?: number
+  tokens: number
+  output_tokens: number
+  actual_cost: number
+  output_rate: UsageRateSummary
+  first_token: UsageFirstTokenSummary
+}
+export interface UsageActivityPoint { bucket: string; model: string; requests: number }
+export interface UsagePerformanceResponse {
+  model_source: 'requested' | 'upstream' | 'mapping'
+  granularity: 'hour' | 'day'
+  models: UsagePerformanceGroup[]
+  users: UsagePerformanceGroup[]
+  pairs: UsagePerformanceGroup[]
+  activity: UsageActivityPoint[]
+  users_truncated: boolean
+  pairs_truncated: boolean
+}
+/** The activity line that sums every model outside the busiest ones. */
+export const USAGE_PERFORMANCE_OTHERS = '__others__'
+
+/**
+ * Which model is used, by whom and how fast, for the same filters and range as the usage stats (admin only).
+ */
+export async function getPerformance(params: {
+  user_id?: number
+  api_key_id?: number
+  account_id?: number
+  group_id?: number
+  model?: string
+  request_type?: UsageRequestType
+  stream?: boolean
+  native_compaction_v2?: boolean | null
+  billing_type?: number | null
+  start_date?: string
+  end_date?: string
+  model_source?: 'requested' | 'upstream' | 'mapping'
+  granularity?: 'hour' | 'day'
+}, options?: { signal?: AbortSignal }): Promise<UsagePerformanceResponse> {
+  const { data } = await apiClient.get<UsagePerformanceResponse>('/admin/usage/performance', { params, signal: options?.signal })
+  return data
+}
+
 /**
  * Search users by email keyword (admin only)
  * @param keyword - Email keyword to search
@@ -210,6 +262,7 @@ export async function cancelCleanupTask(taskId: number): Promise<{ id: number; s
 export const adminUsageAPI = {
   list,
   getStats,
+  getPerformance,
   searchUsers,
   searchApiKeys,
   listCleanupTasks,

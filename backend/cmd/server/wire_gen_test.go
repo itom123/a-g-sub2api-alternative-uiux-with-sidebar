@@ -53,6 +53,7 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 
 	cleanup := provideCleanup(
 		nil, // entClient
+		nil, // deliveryStore
 		nil, // redis
 		&service.OpsMetricsCollector{},
 		&service.OpsAggregationService{},
@@ -81,6 +82,9 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		emailQueueSvc,
 		billingCacheSvc,
 		&service.UsageRecordWorkerPool{},
+		nil, // usageBillingLanes
+		service.ProvideBalanceNotifyService(nil, nil, nil, nil, nil),
+		service.NewDigestSessionStore(),
 		&service.SubscriptionService{},
 		oauthSvc,
 		openAIOAuthSvc,
@@ -102,9 +106,11 @@ func TestProvideCleanup_WithMinimalDependencies_NoPanic(t *testing.T) {
 		nil, // promptAudit
 		nil, // pluginManager
 		nil, // telegramBot
+		nil, // glaudMedia
+		nil, // engagementService
 	)
 
 	require.NotPanics(t, func() {
-		cleanup()
+		cleanup.Close()
 	})
 }

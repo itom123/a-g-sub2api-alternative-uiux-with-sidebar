@@ -3,12 +3,7 @@
     <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
       {{ t('payment.admin.paymentDistribution') }}
     </h3>
-    <div
-      v-if="!methods?.length"
-      class="flex h-32 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-    >
-      {{ t('payment.admin.noData') }}
-    </div>
+    <div v-if="!methods?.length" class="h-32"><EmptyState shape="plot" compact :title="t('payment.admin.noData')" /></div>
     <div v-else class="space-y-3">
       <div v-for="method in methods" :key="method.type" class="space-y-1">
         <div class="flex items-center justify-between">
@@ -42,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'

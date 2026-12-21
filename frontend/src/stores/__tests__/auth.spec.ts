@@ -60,7 +60,185 @@ describe('useAuthStore', () => {
   })
 
   afterEach(() => {
+    useAuthStore().$dispose()
     vi.useRealTimers()
+  })
+
+  describe('session changes across tabs', () => {
+    const notify = (key: string, newValue: string | null) =>
+      window.dispatchEvent(new StorageEvent('storage', { key, newValue }))
+
+    it.each(['same', 'different'])('restores the %s account after peer logout only with a fresh owner signal', async (variant) => {
+      const store = useAuthStore()
+      mockLogin.mockResolvedValueOnce({ ...fakeAuthResponse, harness_owner: true })
+      await store.login({} as Parameters<typeof store.login>[0])
+      expect(store.harnessOwnerId).toBe(fakeUser.id)
+      localStorage.removeItem('auth_token')
+      notify('auth_token', null)
+      expect(store.isAuthenticated).toBe(false)
+      expect(store.user).toBeNull()
+      expect(store.token).toBeNull()
+      expect(store.harnessOwnerId).toBeNull()
+      // The receiving tab cannot remove the other tab's remaining keys.
+      expect(localStorage.getItem('auth_user')).toBe(JSON.stringify(fakeUser))
+      localStorage.clear()
+      notify('auth_user', null)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(mockGetCurrentUser).not.toHaveBeenCalled()
+      const next = variant === 'same' ? fakeUser : fakeAdminUser
+      const profile = JSON.stringify({ ...next, harness_owner: true })
+      localStorage.setItem('auth_token', fakeAuthResponse.access_token)
+      notify('auth_token', fakeAuthResponse.access_token)
+      localStorage.setItem('auth_user', profile)
+      notify('auth_user', profile)
+      expect(store.user?.id).toBe(next.id)
+      expect(store.user).not.toHaveProperty('harness_owner')
+      expect(store.harnessOwnerId).toBeNull()
+      expect(mockGetCurrentUser).not.toHaveBeenCalled()
+      mockGetCurrentUser.mockResolvedValueOnce({ data: { ...next, harness_owner: true } })
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(1)
+      expect(store.harnessOwnerId).toBe(next.id)
+      expect(localStorage.getItem('auth_user')).toBe(JSON.stringify(next))
+    })
+
+    it('observes a tab switch during startup and drops the superseded profile', async () => {
+      localStorage.setItem('auth_token', fakeAuthResponse.access_token)
+      localStorage.setItem('auth_user', JSON.stringify(fakeUser))
+      let finish!: (value: unknown) => void
+      mockGetCurrentUser.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      const store = useAuthStore()
+      store.checkAuth()
+      const ready = store.awaitHarnessOwner()
+      const signal = mockGetCurrentUser.mock.calls[0][0] as AbortSignal
+      const replacement = JSON.stringify(fakeAdminUser)
+      localStorage.setItem('auth_token', 'user-b-access')
+      localStorage.setItem('auth_user', replacement)
+      notify('auth_user', replacement)
+      expect(signal.aborted).toBe(true)
+      finish({ data: { ...fakeUser, harness_owner: true } })
+      expect(await ready).toBeNull()
+      expect(store.user?.id).toBe(fakeAdminUser.id)
+      expect(localStorage.getItem('auth_user')).toBe(replacement)
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(1)
+      mockGetCurrentUser.mockResolvedValueOnce({ data: fakeAdminUser })
+      await store.refreshUser()
+      expect(store.harnessOwnerId).toBeNull()
+    })
+
+    it('leaves cleanup to the current sign-in even before a peer change event arrives', async () => {
+      const store = useAuthStore()
+      const input = {} as Parameters<typeof store.login>[0]
+      let fail!: (value: unknown) => void
+      mockLogin.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+      const stale = store.login(input)
+      const replacement = JSON.stringify(fakeAdminUser)
+      localStorage.setItem('auth_token', 'user-b-access')
+      localStorage.setItem('auth_user', replacement)
+      fail({ status: 401 })
+      await expect(stale).rejects.toMatchObject({ status: 401 })
+      expect(localStorage.getItem('auth_token')).toBe('user-b-access')
+      expect(localStorage.getItem('auth_user')).toBe(replacement)
+      mockLogin2FA.mockRejectedValueOnce({ status: 401 })
+      await expect(store.login2FA('', '')).rejects.toMatchObject({ status: 401 })
+      expect(localStorage.getItem('auth_token')).toBeNull()
+      expect(localStorage.getItem('auth_user')).toBeNull()
+    })
+  })
+
+  describe('private Harness access', () => {
+    it('waits for the live profile and never persists a positive signal', async () => {
+      localStorage.setItem('auth_token', fakeAuthResponse.access_token)
+      localStorage.setItem('auth_user', JSON.stringify({ ...fakeUser, harness_owner: true }))
+      let finish!: (value: unknown) => void
+      mockGetCurrentUser.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+      const store = useAuthStore()
+      store.checkAuth()
+      expect(store.harnessOwnerId).toBeNull()
+      expect(store.user).not.toHaveProperty('harness_owner')
+      const ready = store.awaitHarnessOwner()
+      finish({ data: { ...fakeUser, harness_owner: true } })
+      expect(await ready).toBe(fakeUser.id)
+      expect(mockGetCurrentUser).toHaveBeenCalledTimes(1)
+      expect(localStorage.getItem('auth_user')).toBe(JSON.stringify(fakeUser))
+      mockGetCurrentUser.mockRejectedValueOnce({ status: 503 })
+      await expect(store.refreshUser()).rejects.toMatchObject({ status: 503 })
+      expect(store.harnessOwnerId).toBeNull()
+      expect(store.isAuthenticated).toBe(true)
+    })
+
+    it('ignores obsolete login success and failure after a newer account signs in', async () => {
+      const store = useAuthStore()
+      const input = {} as Parameters<typeof store.login>[0]
+      let succeed!: (response: unknown) => void
+      let fail!: (reason: unknown) => void
+      mockLogin.mockImplementationOnce(() => new Promise(resolve => { succeed = resolve }))
+        .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject }))
+        .mockResolvedValueOnce({ ...fakeAuthResponse, user: fakeAdminUser })
+      const staleSuccess = store.login(input)
+      const staleFailure = store.login(input)
+      await store.login(input)
+      succeed({ ...fakeAuthResponse, harness_owner: true })
+      await expect(staleSuccess).rejects.toThrow('Session changed')
+      fail(new Error('obsolete'))
+      await expect(staleFailure).rejects.toThrow('obsolete')
+      expect(store.user?.id).toBe(fakeAdminUser.id)
+      expect(store.harnessOwnerId).toBeNull()
+      expect(mockGetCurrentUser).not.toHaveBeenCalled()
+    })
+
+    it('cannot restore a previous owner after withdrawal, a tab switch or logout', async () => {
+      const store = useAuthStore()
+      const input = {} as Parameters<typeof store.login>[0]
+      for (const reason of ['denied', 'switched', 'logout']) {
+        mockLogin.mockResolvedValueOnce({ ...fakeAuthResponse, harness_owner: true })
+        await store.login(input)
+        expect(store.harnessOwnerId).toBe(fakeUser.id)
+        expect(localStorage.getItem('auth_user')).toBe(JSON.stringify(fakeUser))
+        let finish!: (value: unknown) => void
+        mockGetCurrentUser.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+        const stale = store.refreshUser()
+        if (reason === 'denied') store.clearHarnessOwner()
+        if (reason === 'switched') {
+          const replacement = JSON.stringify(fakeAdminUser)
+          localStorage.setItem('auth_user', replacement)
+          store.onAuthStorage(new StorageEvent('storage', { key: 'auth_user', newValue: replacement }))
+        }
+        if (reason === 'logout') {
+          mockLogout.mockResolvedValueOnce(undefined)
+          await store.logout()
+        }
+        expect(store.harnessOwnerId).toBeNull()
+        finish({ data: { ...fakeUser, harness_owner: true } })
+        if (reason === 'logout') await expect(stale).rejects.toThrow('Session changed')
+        else await stale
+        expect(store.harnessOwnerId).toBeNull()
+        if (reason === 'switched') expect(localStorage.getItem('auth_user')).toBe(JSON.stringify(fakeAdminUser))
+        if (reason === 'logout') expect(localStorage.getItem('auth_user')).toBeNull()
+      }
+    })
+
+    it('clears owner access as logout begins and ignores late login completion', async () => {
+      const store = useAuthStore()
+      const input = {} as Parameters<typeof store.login>[0]
+      mockLogin.mockResolvedValueOnce({ ...fakeAuthResponse, harness_owner: true })
+      await store.login(input)
+      let finish!: () => void
+      mockLogout.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+      const logout = store.logout()
+      expect(store.harnessOwnerId).toBeNull()
+      finish()
+      await logout
+      let complete!: (response: unknown) => void
+      mockLogin.mockImplementationOnce(() => new Promise(resolve => { complete = resolve }))
+      const late = store.login(input)
+      mockLogout.mockResolvedValueOnce(undefined)
+      await store.logout()
+      complete({ ...fakeAuthResponse, harness_owner: true })
+      await expect(late).rejects.toThrow('Session changed')
+      expect(store.harnessOwnerId).toBeNull()
+      expect(store.isAuthenticated).toBe(false)
+    })
   })
 
   // --- login ---
@@ -120,7 +298,7 @@ describe('useAuthStore', () => {
       expect(mockLogin2FA).toHaveBeenCalledWith({
         temp_token: 'temp-123',
         totp_code: '654321',
-      })
+      }, expect.any(Function))
     })
 
     it('2FA 验证失败时清除状态并抛出错误', async () => {
@@ -273,6 +451,7 @@ describe('useAuthStore', () => {
         suggested_display_name: 'OIDC Nick'
       })
 
+      firstStore.$dispose()
       setActivePinia(createPinia())
       const restoredStore = useAuthStore()
       restoredStore.checkAuth()

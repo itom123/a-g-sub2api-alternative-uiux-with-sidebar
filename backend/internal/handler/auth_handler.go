@@ -19,6 +19,7 @@ import (
 
 // AuthHandler handles authentication-related requests
 type AuthHandler struct {
+	harnessOwner         harnessOwnerCheck
 	cfg                  *config.Config
 	authService          *service.AuthService
 	userService          *service.UserService
@@ -92,6 +93,7 @@ func captchaProof(turnstileToken, tencentTicket, tencentRandstr string) service.
 
 // AuthResponse 认证响应格式（匹配前端期望）
 type AuthResponse struct {
+	HarnessOwner bool      `json:"harness_owner,omitempty"`
 	AccessToken  string    `json:"access_token"`
 	RefreshToken string    `json:"refresh_token,omitempty"` // 新增：Refresh Token
 	ExpiresIn    int       `json:"expires_in,omitempty"`    // 新增：Access Token有效期（秒）
@@ -109,13 +111,24 @@ func ensureLoginUserActive(user *service.User) error {
 	return nil
 }
 
+// Keep owner discovery off shared user DTOs, web storage and token claims.
+type harnessOwnerCheck func(context.Context, int64) bool
+
+func (check harnessOwnerCheck) visible(c *gin.Context, uid int64) bool {
+	if check == nil || !check(c.Request.Context(), uid) {
+		return false
+	}
+	c.Header("Cache-Control", "private, no-store")
+	return true
+}
+
 // respondWithTokenPair 生成 Token 对并返回认证响应
 // 如果 Token 对生成失败，回退到只返回 Access Token（向后兼容）
 func (h *AuthHandler) respondWithTokenPair(c *gin.Context, user *service.User) {
-	respondWithTokenPair(c, h.authService, user)
+	respondWithTokenPair(c, h.authService, user, h.harnessOwner)
 }
 
-func respondWithTokenPair(c *gin.Context, authService *service.AuthService, user *service.User) {
+func respondWithTokenPair(c *gin.Context, authService *service.AuthService, user *service.User, check harnessOwnerCheck) {
 	if err := ensureLoginUserActive(user); err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -131,13 +144,15 @@ func respondWithTokenPair(c *gin.Context, authService *service.AuthService, user
 			return
 		}
 		response.Success(c, AuthResponse{
-			AccessToken: token,
-			TokenType:   "Bearer",
-			User:        dto.UserFromService(user),
+			HarnessOwner: check.visible(c, user.ID),
+			AccessToken:  token,
+			TokenType:    "Bearer",
+			User:         dto.UserFromService(user),
 		})
 		return
 	}
 	response.Success(c, AuthResponse{
+		HarnessOwner: check.visible(c, user.ID),
 		AccessToken:  tokenPair.AccessToken,
 		RefreshToken: tokenPair.RefreshToken,
 		ExpiresIn:    tokenPair.ExpiresIn,
@@ -285,9 +300,10 @@ func (h *AuthHandler) Login(c *gin.Context) {
 
 // TotpLoginResponse represents the response when 2FA is required
 type TotpLoginResponse struct {
-	Requires2FA     bool   `json:"requires_2fa"`
-	TempToken       string `json:"temp_token,omitempty"`
-	UserEmailMasked string `json:"user_email_masked,omitempty"`
+	RequiresPassword bool   `json:"requires_password,omitempty"`
+	Requires2FA      bool   `json:"requires_2fa"`
+	TempToken        string `json:"temp_token,omitempty"`
+	UserEmailMasked  string `json:"user_email_masked,omitempty"`
 }
 
 // Login2FARequest represents the 2FA login request
@@ -442,7 +458,8 @@ func (h *AuthHandler) GetCurrentUser(c *gin.Context) {
 
 	type UserResponse struct {
 		userProfileResponse
-		RunMode string `json:"run_mode"`
+		RunMode      string `json:"run_mode"`
+		HarnessOwner bool   `json:"harness_owner,omitempty"`
 	}
 
 	runMode := config.RunModeStandard
@@ -453,6 +470,7 @@ func (h *AuthHandler) GetCurrentUser(c *gin.Context) {
 	response.Success(c, UserResponse{
 		userProfileResponse: userProfileResponseFromService(user, identities),
 		RunMode:             runMode,
+		HarnessOwner:        user.ID == subject.UserID && h.harnessOwner.visible(c, subject.UserID),
 	})
 }
 
@@ -556,6 +574,13 @@ func (h *AuthHandler) ValidateInvitationCode(c *gin.Context) {
 
 	// 验证邀请码
 	redeemCode, err := h.redeemService.GetByCode(c.Request.Context(), req.Code)
+	if err != nil || redeemCode.Type != service.RedeemTypeInvitation || redeemCode.Status != service.StatusUnused {
+		// 已有用户的邀请返利码同样可以作为邀请码注册
+		if h.authService != nil && h.authService.IsAffiliateInvitationCode(c.Request.Context(), req.Code) {
+			response.Success(c, ValidateInvitationCodeResponse{Valid: true})
+			return
+		}
+	}
 	if err != nil {
 		response.Success(c, ValidateInvitationCodeResponse{
 			Valid:     false,

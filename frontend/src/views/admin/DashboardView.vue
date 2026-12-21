@@ -15,10 +15,10 @@
                   {{ t('admin.dashboard.apiKeys') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.total_api_keys }}
+                  <GlitchValue :value="stats.total_api_keys" />
                 </p>
                 <p class="text-xs text-green-600 dark:text-green-400">
-                  {{ stats.active_api_keys }} {{ t('common.active') }}
+                  <GlitchValue :value="stats.active_api_keys" /> {{ t('common.active') }}
                 </p>
               </div>
             </div>
@@ -32,14 +32,14 @@
                   {{ t('admin.dashboard.accounts') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.total_accounts }}
+                  <GlitchValue :value="stats.total_accounts" />
                 </p>
                 <p class="text-xs">
                   <span class="text-green-600 dark:text-green-400"
-                    >{{ stats.normal_accounts }} {{ t('common.active') }}</span
+                    ><GlitchValue :value="stats.normal_accounts" /> {{ t('common.active') }}</span
                   >
                   <span v-if="stats.error_accounts > 0" class="ml-1 text-red-500"
-                    >{{ stats.error_accounts }} {{ t('common.error') }}</span
+                    ><GlitchValue :value="stats.error_accounts" /> {{ t('common.error') }}</span
                   >
                 </p>
               </div>
@@ -54,10 +54,10 @@
                   {{ t('admin.dashboard.todayRequests') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ stats.today_requests }}
+                  <GlitchValue :value="stats.today_requests" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('common.total') }}: {{ formatNumber(stats.total_requests) }}
+                  {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_requests)" />
                 </p>
               </div>
             </div>
@@ -71,10 +71,10 @@
                   {{ t('admin.dashboard.users') }}
                 </p>
                 <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                  +{{ stats.today_new_users }}
+                  +<GlitchValue :value="stats.today_new_users" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('common.total') }}: {{ formatNumber(stats.total_users) }}
+                  {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_users)" />
                 </p>
               </div>
             </div>
@@ -91,25 +91,25 @@
                   {{ t('admin.dashboard.todayTokens') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ formatTokens(stats.today_tokens) }}
+                  <GlitchValue :value="formatTokens(stats.today_tokens)" />
                 </p>
                 <p class="text-xs">
                   <span
                     class="text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actual')"
-                    >¥{{ formatCost(stats.today_actual_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.today_actual_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-orange-500 dark:text-orange-400"
                     :title="t('admin.dashboard.accountCost')"
-                    >¥{{ formatCost(stats.today_account_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.today_account_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standard')"
-                    >¥{{ formatCost(stats.today_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.today_cost)" /></span
                   >
                 </p>
               </div>
@@ -124,25 +124,25 @@
                   {{ t('admin.dashboard.totalTokens') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ formatTokens(stats.total_tokens) }}
+                  <GlitchValue :value="formatTokens(stats.total_tokens)" />
                 </p>
                 <p class="text-xs">
                   <span
                     class="text-green-600 dark:text-green-400"
                     :title="t('admin.dashboard.actual')"
-                    >¥{{ formatCost(stats.total_actual_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.total_actual_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-orange-500 dark:text-orange-400"
                     :title="t('admin.dashboard.accountCost')"
-                    >¥{{ formatCost(stats.total_account_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.total_account_cost)" /></span
                   >
                   <span class="text-gray-400 dark:text-gray-500"> / </span>
                   <span
                     class="text-gray-400 dark:text-gray-500"
                     :title="t('admin.dashboard.standard')"
-                    >¥{{ formatCost(stats.total_cost) }}</span
+                    >¥<GlitchValue :value="formatCost(stats.total_cost)" /></span
                   >
                 </p>
               </div>
@@ -158,13 +158,13 @@
                 </p>
                 <div class="flex items-baseline gap-2">
                   <p class="text-xl font-bold text-gray-900 dark:text-white">
-                    {{ formatTokens(stats.rpm) }}
+                    <GlitchValue :value="formatTokens(stats.rpm)" />
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
                 </div>
                 <div class="flex items-baseline gap-2">
                   <p class="text-sm font-semibold text-violet-600 dark:text-violet-400">
-                    {{ formatTokens(stats.tpm) }}
+                    <GlitchValue :value="formatTokens(stats.tpm)" />
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">TPM</span>
                 </div>
@@ -180,98 +180,83 @@
                   {{ t('admin.dashboard.avgResponse') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  {{ formatDuration(stats.average_duration_ms) }}
+                  <GlitchValue :value="formatDuration(stats.average_duration_ms)" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ stats.active_users }} {{ t('admin.dashboard.activeUsers') }}
+                  <GlitchValue :value="stats.active_users" /> {{ t('admin.dashboard.activeUsers') }}
                 </p>
               </div>
             </div>
           </div>
         </DashboardStatGrid>
 
-        <!-- Quick Actions -->
-        <div class="card p-4">
-          <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-gray-900 dark:text-white">
-              {{ t('admin.dashboard.quickActions') }}
-            </h2>
-          </div>
-          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <button
-              v-if="canUseBatchImage"
-              type="button"
-              class="group flex items-center gap-3 rounded-lg bg-gray-50 p-3 text-left transition-colors hover:bg-sky-50 dark:bg-dark-800/50 dark:hover:bg-sky-900/20"
-              @click="router.push('/batch-image')"
-            >
-              <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400">
-                <Icon name="sparkles" size="md" :stroke-width="2" />
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-sm font-medium text-gray-900 dark:text-white">
-                  {{ t('admin.dashboard.batchImage') }}
-                </span>
-                <span class="block text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.batchImageDesc') }}
-                </span>
-              </span>
-              <Icon name="chevronRight" size="sm" class="text-gray-400 group-hover:text-sky-500" />
-            </button>
-            <button
-              type="button"
-              class="group flex items-center gap-3 rounded-lg bg-gray-50 p-3 text-left transition-colors hover:bg-emerald-50 dark:bg-dark-800/50 dark:hover:bg-emerald-900/20"
-              @click="router.push('/admin/groups')"
-            >
-              <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400">
-                <Icon name="grid" size="md" :stroke-width="2" />
-              </span>
-              <span class="min-w-0 flex-1">
-                <span class="block text-sm font-medium text-gray-900 dark:text-white">
-                  {{ t('admin.dashboard.groupPricing') }}
-                </span>
-                <span class="block text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.groupPricingDesc') }}
-                </span>
-              </span>
-              <Icon name="chevronRight" size="sm" class="text-gray-400 group-hover:text-emerald-500" />
-            </button>
-          </div>
-        </div>
+        <!-- Quick actions: whole rows of the pages this console can open (components/admin/dashboard). -->
+        <AdminQuickActions />
 
         <!-- Charts Section -->
-        <div class="ag-dashboard-charts grid grid-cols-1">
-          <!-- Date Range Filter -->
-          <div class="card p-4">
-            <div class="flex flex-wrap items-center gap-4">
-              <div class="flex items-center gap-2">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >{{ t('admin.dashboard.timeRange') }}:</span
-                >
-                <DateRangePicker
-                  v-model:start-date="startDate"
-                  v-model:end-date="endDate"
-                  @change="onDateRangeChange"
-                />
-              </div>
-              <button @click="loadDashboardStats" :disabled="chartsLoading" class="btn btn-secondary">
-                {{ t('common.refresh') }}
+        <!-- One time group: Token 使用趋势 and 最近使用 share axis gutters and a linked hover line, so a time reads
+             straight down both charts (owner, 5 December; utils/chartTheme.ts). -->
+        <div class="ag-dashboard-charts grid grid-cols-1" data-ag-time-group="admin-trends" data-ag-time-gutter="56">
+          <!-- One toolbar drives every chart below: range, bucket size, refresh. -->
+          <div class="card ag-chart-toolbar" role="group" :aria-label="t('admin.dashboard.chartControls')">
+            <DateRangePicker
+              v-model:start-date="startDate"
+              v-model:end-date="endDate"
+              @change="onDateRangeChange"
+            />
+            <div class="ag-segmented" role="group" :aria-label="t('admin.dashboard.granularity')">
+              <button
+                v-for="option in (['hour', 'day'] as const)"
+                :key="option"
+                type="button"
+                :aria-pressed="granularity === option"
+                @click="setGranularity(option)"
+              >
+                {{ t(option === 'hour' ? 'admin.dashboard.hour' : 'admin.dashboard.day') }}
               </button>
-              <div class="ml-auto flex items-center gap-2">
-                <span class="text-sm font-medium text-gray-700 dark:text-gray-300"
-                  >{{ t('admin.dashboard.granularity') }}:</span
-                >
-                <div class="w-28">
-                  <Select
-                    v-model="granularity"
-                    :options="granularityOptions"
-                    @change="loadChartData"
-                  />
-                </div>
-              </div>
+            </div>
+            <!-- Refresh, and beside it a quiet clock that keeps the dashboard current in the background (owner, 6 December:
+                 "seamless hidden auto refresh … a clock icon … nothing too obvious"). Refreshes never blank a chart or a
+                 figure: the figures flip in place and the lines move to their new values. -->
+            <div class="ag-chart-toolbar-refresh ag-dashboard-refresh">
+              <button
+                type="button"
+                class="ag-auto-refresh-toggle"
+                data-testid="dashboard-auto-refresh"
+                :aria-pressed="autoRefresh"
+                :title="autoRefresh ? t('admin.dashboard.autoRefreshOn', { seconds: AUTO_REFRESH_SECONDS }) : t('admin.dashboard.autoRefreshOff')"
+                :aria-label="autoRefresh ? t('admin.dashboard.autoRefreshOn', { seconds: AUTO_REFRESH_SECONDS }) : t('admin.dashboard.autoRefreshOff')"
+                @click="toggleAutoRefresh"
+              >
+                <Icon name="clock" size="sm" aria-hidden="true" />
+              </button>
+              <RefreshButton size="md" :loading="chartsBusy" :disabled="chartsBusy" @refresh="loadDashboardStats" />
             </div>
           </div>
 
-          <!-- Each primary chart has its own full-width row. -->
+          <TokenUsageTrend
+            data-testid="dashboard-token-trend"
+            aside
+            hide-y-axis-title
+            :trend-data="trendData"
+            :labels="dashboardChartLabels"
+            :loading="chartsLoading"
+          />
+
+          <!-- Up to 24 users: chart and ranked list share the width 61.8 / 38.2 (components/admin/dashboard). -->
+          <AdminUserTrendPanel
+            :points="userTrend"
+            :labels="dashboardChartLabels"
+            :metric="userTrendMetric"
+            :data-metric="userTrendDataMetric"
+            :loading="userTrendLoading"
+            :refreshing="userTrendRefreshing"
+            :limit="selectedUserLimit"
+            :active-users="activeUsers"
+            @update:metric="setUserTrendMetric"
+          />
+
+          <!-- The trends are read most, so they come first; the model table closes the page (owner, 6 December). -->
           <ModelDistributionChart
             data-testid="dashboard-model-distribution"
             full-width
@@ -288,44 +273,6 @@
             :end-date="endDate"
             @ranking-click="goToUserUsage"
           />
-          <TokenUsageTrend
-            data-testid="dashboard-token-trend"
-            :trend-data="trendData"
-            :labels="dashboardChartLabels"
-            :loading="chartsLoading"
-          />
-
-          <!-- Selected User Activity (Full Width) -->
-          <div class="card ag-dashboard-user-trend p-4">
-            <div class="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.dashboard.recentUsage') }}</h3>
-                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.dashboard.selectedUsersHint') }}</p>
-              </div>
-              <div class="flex gap-1" role="group" :aria-label="t('admin.dashboard.recentUsage')">
-                <button v-for="metric in (['tokens', 'actual_cost'] as const)" :key="metric" type="button"
-                  class="rounded px-2 py-1 text-xs" :class="userTrendMetric === metric ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-gray-300'"
-                  :aria-pressed="userTrendMetric === metric" @click="setUserTrendMetric(metric)">
-                  {{ t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actualSpending') }}
-                </button>
-              </div>
-            </div>
-            <div
-              class="ag-dashboard-chart-canvas"
-              :aria-busy="userTrendLoading || userTrendRefreshing"
-            >
-              <div v-if="userTrendLoading && !userTrendChartData" class="flex h-full items-center justify-center">
-                <LoadingSpinner size="md" />
-              </div>
-              <Line v-else-if="userTrendChartData" :key="currencyRate?.cnyPerUsd" :data="userTrendChartData" :options="lineOptions" />
-              <div
-                v-else
-                class="flex h-full items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ t('admin.dashboard.noDataAvailable') }}
-              </div>
-            </div>
-          </div>
 
         </div>
       </template>
@@ -335,7 +282,7 @@
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
-import { cnyCost, currencyRate } from '@/utils/currency'
+import { cnyCost } from '@/utils/currency'
 
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -352,44 +299,27 @@ import type {
   UserSpendingRankingItem
 } from '@/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
-import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
-import Icon from '@/components/icons/Icon.vue'
+import GlitchValue from '@/components/common/GlitchValue.vue'
+import RefreshButton from '@/components/common/RefreshButton.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
-import Select from '@/components/common/Select.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
+import AdminQuickActions from '@/components/admin/dashboard/AdminQuickActions.vue'
+import AdminUserTrendPanel from '@/components/admin/dashboard/AdminUserTrendPanel.vue'
+import Icon from '@/components/icons/Icon.vue'
+import { useActiveUsers } from '@/composables/useActiveUsers'
 import { useBatchImageAccess } from '@/composables/useBatchImageAccess'
-
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler
-} from 'chart.js'
-import { Line } from 'vue-chartjs'
-
-// Register Chart.js components
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Tooltip,
-  Legend,
-  Filler
-)
 
 const appStore = useAppStore()
 const router = useRouter()
-const { canUseBatchImage, refreshBatchImageAccess } = useBatchImageAccess()
+const { refreshBatchImageAccess } = useBatchImageAccess()
 const stats = ref<DashboardStats | null>(null)
 const loading = ref(false)
+/** True only while there is nothing to show yet; a refresh keeps the current charts on screen. */
 const chartsLoading = ref(false)
+/** Any chart load in flight (the refresh button's spinner). */
+const chartsBusy = ref(false)
 const userTrendLoading = ref(false)
 const userTrendRefreshing = ref(false)
 const rankingLoading = ref(false)
@@ -410,8 +340,19 @@ let usersTrendLoadSeq = 0
 let rankingLoadSeq = 0
 const rankingLimit = 12
 const selectedUserLimit = 24
-const dashboardRefreshInterval = 30 * 60 * 1000
-let userTrendRefreshTimer: number | undefined
+// Background refresh, on unless the administrator turns it off; remembered per browser.
+const AUTO_REFRESH_SECONDS = 30
+const AUTO_REFRESH_KEY = 'ag.admin.dashboard.autoRefresh'
+const readAutoRefresh = (): boolean => {
+  try {
+    return localStorage.getItem(AUTO_REFRESH_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+const autoRefresh = ref(readAutoRefresh())
+let autoRefreshTimer: number | undefined
+const { active: activeUsers, refresh: refreshActiveUsers } = useActiveUsers()
 let activeUserTrendRequest: Promise<void> | null = null
 
 // Helper function to format date in local timezone
@@ -434,90 +375,11 @@ const defaultRange = getLast24HoursRangeDates()
 const startDate = ref(defaultRange.start)
 const endDate = ref(defaultRange.end)
 
-// Granularity options for Select component
-const granularityOptions = computed(() => [
-  { value: 'day', label: t('admin.dashboard.day') },
-  { value: 'hour', label: t('admin.dashboard.hour') }
-])
-
-// Dark mode detection
-const isDarkMode = computed(() => {
-  return document.documentElement.classList.contains('dark')
-})
-
-// Chart colors
-const chartColors = computed(() => ({
-  text: isDarkMode.value ? '#e5e7eb' : '#374151',
-  grid: isDarkMode.value ? '#374151' : '#e5e7eb'
-}))
-
-// Line chart options (for user trend chart)
-const lineOptions = computed(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  animation: false as const,
-  interaction: {
-    intersect: false,
-    mode: 'index' as const
-  },
-  plugins: {
-    legend: {
-      position: 'top' as const,
-      labels: {
-        color: chartColors.value.text,
-        usePointStyle: true,
-        pointStyle: 'circle',
-        padding: 15,
-        font: {
-          size: 11
-        }
-      }
-    },
-    tooltip: {
-      itemSort: (a: any, b: any) => {
-        const aValue = typeof a?.raw === 'number' ? a.raw : Number(a?.parsed?.y ?? 0)
-        const bValue = typeof b?.raw === 'number' ? b.raw : Number(b?.parsed?.y ?? 0)
-        return bValue - aValue
-      },
-      callbacks: {
-        label: (context: any) => {
-          return `${context.dataset.label}: ${formatUserTrendValue(Number(context.raw))}`
-        }
-      }
-    }
-  },
-  scales: {
-    x: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        maxRotation: 0,
-        maxTicksLimit: 8,
-        callback: (value: string | number) => {
-          const label = dashboardChartLabels.value[Number(value)] ?? String(value)
-          return label.replace(/^\d{4}-/, '')
-        },
-        font: {
-          size: 10
-        }
-      }
-    },
-    y: {
-      grid: {
-        color: chartColors.value.grid
-      },
-      ticks: {
-        color: chartColors.value.text,
-        font: {
-          size: 10
-        },
-        callback: (value: string | number) => formatUserTrendValue(Number(value))
-      }
-    }
-  }
-}))
+const setGranularity = (value: 'day' | 'hour') => {
+  if (granularity.value === value) return
+  granularity.value = value
+  void loadChartData()
+}
 
 // Both dashboard charts use the same server-provided buckets so each timestamp
 // can be compared directly across token and user activity series.
@@ -529,83 +391,7 @@ const dashboardChartLabels = computed(() => {
   return Array.from(new Set(userTrend.value.map((point) => point.date))).sort()
 })
 
-// User trend chart data
-const userTrendChartData = computed(() => {
-  if (!userTrend.value?.length) return null
-
-  const getDisplayName = (point: UserUsageTrendPoint): string => {
-    const username = point.username?.trim()
-    if (username) {
-      return username
-    }
-
-    const email = point.email?.trim()
-    if (email) {
-      return email
-    }
-
-    return t('admin.redeem.userPrefix', { id: point.user_id })
-  }
-
-  // Group by user_id to avoid merging different users with the same display name
-  const userGroups = new Map<number, { name: string; data: Map<string, number> }>()
-  userTrend.value.forEach((point) => {
-    const key = point.user_id
-    if (!userGroups.has(key)) {
-      userGroups.set(key, { name: getDisplayName(point), data: new Map() })
-    }
-    userGroups.get(key)!.data.set(point.date, userTrendDataMetric.value === 'tokens' ? point.tokens : point.actual_cost)
-  })
-
-  const chartLabels = dashboardChartLabels.value
-  const colors = [
-    '#3b82f6',
-    '#10b981',
-    '#f59e0b',
-    '#ef4444',
-    '#8b5cf6',
-    '#ec4899',
-    '#14b8a6',
-    '#f97316',
-    '#6366f1',
-    '#84cc16',
-    '#06b6d4',
-    '#a855f7',
-    '#0f766e',
-    '#b45309',
-    '#be123c',
-    '#4338ca',
-    '#15803d',
-    '#c2410c',
-    '#7e22ce',
-    '#0369a1',
-    '#4d7c0f',
-    '#9f1239',
-    '#7c2d12'
-  ]
-
-  const datasets = Array.from(userGroups.values()).map((group, idx) => ({
-    label: group.name,
-    data: chartLabels.map((date) => group.data.get(date) || 0),
-    borderColor: colors[idx % colors.length],
-    backgroundColor: `${colors[idx % colors.length]}20`,
-    fill: false,
-    tension: 0.3,
-    pointRadius: 0,
-    pointHoverRadius: 3,
-    spanGaps: true
-  }))
-
-  return {
-    labels: chartLabels,
-    datasets
-  }
-})
-
 // Format helpers
-const formatUserTrendValue = (value: number): string =>
-  userTrendDataMetric.value === 'tokens' ? formatTokens(value) : `¥${formatCost(value)}`
-
 const formatTokens = (value: number | undefined): string => {
   if (value === undefined || value === null) return '0'
   if (value >= 1_000_000_000) {
@@ -676,9 +462,10 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
   if (includeStats && !stats.value) {
     loading.value = true
   }
-  if (!background) {
+  if (!background && !trendData.value.length && !modelStats.value.length) {
     chartsLoading.value = true
   }
+  chartsBusy.value = true
   try {
     const response = await adminAPI.dashboard.getSnapshotV2({
       start_date: startDate.value,
@@ -705,9 +492,8 @@ const loadDashboardSnapshot = async (includeStats: boolean, background = false) 
   } finally {
     if (currentSeq === chartLoadSeq) {
       loading.value = false
-      if (!background) {
-        chartsLoading.value = false
-      }
+      chartsLoading.value = false
+      chartsBusy.value = false
     }
   }
 }
@@ -763,7 +549,8 @@ const loadUsersTrend = (force = false): Promise<void> => {
 
 const loadUserSpendingRanking = async () => {
   const currentSeq = ++rankingLoadSeq
-  rankingLoading.value = true
+  // Only the first load shows a loading state; later loads replace the ranking in place.
+  rankingLoading.value = !rankingItems.value.length
   rankingError.value = false
   try {
     const response = await adminAPI.dashboard.getUserSpendingRanking({
@@ -807,34 +594,57 @@ const loadChartData = async () => {
   ])
 }
 
-const refreshDashboardCharts = () => {
+// The quiet refresh: figures, charts, ranking and who is active, with no loading state anywhere.
+const refreshQuietly = () => {
+  if (document.hidden || chartsBusy.value) return
   void Promise.all([
-    loadDashboardSnapshot(false, true),
+    loadDashboardSnapshot(true, true),
     loadUsersTrend(),
-    loadUserSpendingRanking()
+    loadUserSpendingRanking(),
+    refreshActiveUsers()
   ])
+}
+
+const scheduleAutoRefresh = () => {
+  if (autoRefreshTimer !== undefined) window.clearInterval(autoRefreshTimer)
+  autoRefreshTimer = autoRefresh.value ? window.setInterval(refreshQuietly, AUTO_REFRESH_SECONDS * 1000) : undefined
+}
+
+const toggleAutoRefresh = () => {
+  autoRefresh.value = !autoRefresh.value
+  try {
+    localStorage.setItem(AUTO_REFRESH_KEY, autoRefresh.value ? 'on' : 'off')
+  } catch {
+    // Not remembered in this browser; the choice still holds for this visit.
+  }
+  scheduleAutoRefresh()
+  if (autoRefresh.value) refreshQuietly()
+}
+
+// Back on the tab after a while: catch up at once instead of waiting for the next tick.
+const onVisibilityChange = () => {
+  if (!document.hidden && autoRefresh.value) refreshQuietly()
 }
 
 onMounted(() => {
   void refreshBatchImageAccess()
   loadDashboardStats()
-  userTrendRefreshTimer = window.setInterval(refreshDashboardCharts, dashboardRefreshInterval)
+  scheduleAutoRefresh()
+  document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
 onUnmounted(() => {
-  if (userTrendRefreshTimer !== undefined) {
-    window.clearInterval(userTrendRefreshTimer)
-  }
+  if (autoRefreshTimer !== undefined) window.clearInterval(autoRefreshTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 
 <style scoped>
-.ag-dashboard-charts :deep(.ag-token-canvas),
-.ag-dashboard-chart-canvas {
-  height: clamp(360px, 32vw, 480px);
-}
-
-.ag-dashboard-chart-canvas {
-  min-height: 360px;
+/* Full-width charts are double golden rectangles (2.618 : 1); the split user chart is one golden rectangle. */
+.ag-dashboard-charts :deep(.ag-token-canvas) {
+  height: auto;
+  aspect-ratio: 2.618 / 1;
+  min-height: 240px;
+  max-height: 480px;
 }
 </style>

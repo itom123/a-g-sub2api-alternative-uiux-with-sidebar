@@ -3,12 +3,7 @@
     <h3 class="mb-4 text-sm font-semibold text-gray-900 dark:text-white">
       {{ t('payment.admin.topUsers') }}
     </h3>
-    <div
-      v-if="!hasUsers(props.users)"
-      class="flex h-32 items-center justify-center text-sm text-gray-500 dark:text-gray-400"
-    >
-      {{ t('payment.admin.noData') }}
-    </div>
+    <div v-if="!hasUsers(props.users)" class="h-32"><EmptyState compact :title="t('payment.admin.noData')" /></div>
     <div v-else class="space-y-2">
       <div v-for="[currency, currencyUsers] in sortedUsers(props.users)" :key="currency" class="space-y-2">
         <p class="text-xs font-semibold text-gray-500 dark:text-gray-400">{{ currency }}</p>
@@ -38,6 +33,7 @@
 </template>
 
 <script setup lang="ts">
+import EmptyState from '@/components/common/EmptyState.vue'
 import { formatPaymentAmount } from '@/components/payment/currency'
 import { useI18n } from 'vue-i18n'
 import type { TopUserPaymentStats } from '@/types/payment'

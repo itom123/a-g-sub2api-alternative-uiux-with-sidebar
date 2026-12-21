@@ -48,21 +48,6 @@
         </div>
 
         <template v-else-if="currentAction === 'reset_quota'">
-          <legend class="text-sm font-medium text-gray-700 dark:text-gray-200">
-            {{ t('admin.subscriptions.bulk.resetWindows') }}
-          </legend>
-          <div class="flex flex-wrap gap-5">
-            <label v-for="window in quotaWindows" :key="window" class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-              <input
-                v-model="windows[window]"
-                :name="window"
-                type="checkbox"
-                class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                :disabled="parametersLocked"
-              />
-              {{ t(`admin.subscriptions.${window}`) }}
-            </label>
-          </div>
           <p class="text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.subscriptions.bulk.resetHint') }}
           </p>
@@ -115,12 +100,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import type { SubscriptionBulkAction, SubscriptionBulkActionRequest, SubscriptionBulkActionResult } from '@/api/admin/subscriptions'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import type { UserSubscription } from '@/types'
+import { weeklySubscriptionQuotaReset } from '@/utils/subscriptionDisplay'
 import { completeBulkSubscriptionOperation, prepareBulkSubscriptionOperation, type BulkSubscriptionOperation } from './bulkSubscriptionOperation'
 
 const props = defineProps<{
@@ -135,9 +121,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const quotaWindows = ['daily', 'weekly', 'monthly'] as const
 const days = ref<number | string>(30)
-const windows = reactive({ daily: true, weekly: true, monthly: true })
 const submitting = ref(false)
 const requestError = ref('')
 const result = shallowRef<SubscriptionBulkActionResult | null>(null)
@@ -157,9 +141,6 @@ const validationError = computed(() => {
     if (!Number.isInteger(value) || value === 0 || Math.abs(value) > 36500) {
       return t('admin.subscriptions.bulk.invalidDays')
     }
-  }
-  if (currentAction.value === 'reset_quota' && !quotaWindows.some(window => windows[window])) {
-    return t('admin.subscriptions.bulk.selectWindow')
   }
   return ''
 })
@@ -192,7 +173,7 @@ async function submit() {
       action: props.action
     }
     if (request.action === 'extend') request.days = Number(days.value)
-    if (request.action === 'reset_quota') Object.assign(request, { ...windows })
+    if (request.action === 'reset_quota') Object.assign(request, weeklySubscriptionQuotaReset())
     pendingOperation.value = prepareBulkSubscriptionOperation(request)
     submittedAction.value = request.action
   }

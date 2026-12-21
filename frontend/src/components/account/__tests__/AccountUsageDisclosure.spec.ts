@@ -66,6 +66,23 @@ describe('AccountUsageDisclosure', () => {
     wrapper.unmount()
   })
 
+  it('keeps expired weekly usage out of both the table summary and details meters', async () => {
+    const Usage = defineComponent({
+      components: { UsageProgressBar },
+      template: '<div><UsageProgressBar detailed label="7d" :utilization="4" resets-at="2099-11-28T02:00:00Z" color="emerald" expire-at-reset/><UsageProgressBar detailed label="7d F" :utilization="85" resets-at="2020-11-21T02:00:00Z" color="amber" expire-at-reset/></div>',
+    })
+    const wrapper = mount(AccountUsageDisclosure, { attachTo: document.body, props: { accountName: 'Review' }, slots: { default: Usage } })
+    await flushPromises()
+    expect(wrapper.findAll('[role="progressbar"]').map(e => e.attributes('aria-valuenow'))).toEqual(['4'])
+    await wrapper.get('.ag-usage-details-trigger').trigger('click')
+    await flushPromises()
+    const summary = wrapper.get('.ag-usage-retained-summary')
+    expect(summary.findAll('[role="progressbar"]').map(e => e.attributes('aria-valuenow'))).toEqual(['4'])
+    expect(summary.text()).toContain('usage.resetPending')
+    expect(document.querySelectorAll('.ag-usage-popover [role="progressbar"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('lets Escape close details and returns focus to the disclosure', async () => {
     const wrapper = mountDisclosure()
     const trigger = wrapper.get('.ag-usage-details-trigger')
@@ -122,7 +139,7 @@ describe('AccountUsageDisclosure', () => {
     wrapper.unmount()
   })
 
-  it.each([1440, 375])('positions details beside or above the retained summaries at viewport width %s', async (width) => {
+  it.each([1440, 375])('places details beside the summaries on wide screens and in place on phones, at %spx', async (width) => {
     vi.stubGlobal('innerWidth', width)
     vi.stubGlobal('innerHeight', 1000)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
@@ -142,9 +159,12 @@ describe('AccountUsageDisclosure', () => {
       expect(panel.style.top).toBe('288px')
       expect(panel.style.maxHeight).toBe('976px')
     } else {
-      expect(panel.style.left).toBe('12px')
-      expect(panel.style.bottom).toBe('312px')
-      expect(panel.style.maxHeight).toBe('676px')
+      // Phones open the details in place inside the card (owner, 7 December 2026): no floating position, not moved
+      // to <body>, and the summary is not repeated above them.
+      expect(panel.dataset.inline).toBe('true')
+      expect(panel.style.left).toBe('')
+      expect(wrapper.element.contains(panel)).toBe(true)
+      expect(wrapper.find('.ag-usage-retained-summary').exists()).toBe(false)
     }
     panel.dispatchEvent(new Event('scroll', { bubbles: true }))
     await flushPromises()

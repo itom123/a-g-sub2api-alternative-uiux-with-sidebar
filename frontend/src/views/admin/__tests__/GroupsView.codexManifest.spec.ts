@@ -56,13 +56,6 @@ vi.mock("@/stores/app", () => ({
   }),
 }));
 
-vi.mock("@/stores/onboarding", () => ({
-  useOnboardingStore: () => ({
-    isCurrentStep: vi.fn(() => false),
-    nextStep: vi.fn(),
-  }),
-}));
-
 vi.mock("vue-i18n", async () => {
   const actual = await vi.importActual<typeof import("vue-i18n")>("vue-i18n");
   return {
@@ -86,6 +79,7 @@ const sourceGroup = {
   monthly_limit_usd: null,
   long_context_pricing_enabled: true,
   force_openai_fast: false,
+  force_openai_ultrafast: false,
   free_openai_fast: false,
   model_pricing: [],
   profit_control_enabled: false,
@@ -267,13 +261,16 @@ describe("GroupsView Codex manifest binding", () => {
 
     const editButton = wrapper
       .findAll("button")
-      .find((button) => button.text().includes("common.edit"));
+      .find((button) => button.attributes("aria-label") === "common.edit");
     expect(editButton).toBeTruthy();
     await editButton!.trigger("click");
     await flushPromises();
 
     expect(wrapper.get('[data-testid="codex-manifest-value"]').text()).toBe(
-      JSON.stringify(sourceGroup.codex_models_manifest_config),
+      JSON.stringify({
+        ...sourceGroup.codex_models_manifest_config,
+        keep_hidden_auto_modes: false,
+      }),
     );
 
     await wrapper.get('[data-testid="codex-manifest-enable"]').trigger("click");
@@ -291,6 +288,7 @@ describe("GroupsView Codex manifest binding", () => {
         enabled: true,
         account_ids: [17],
         fallback_to_scheduler: false,
+        keep_hidden_auto_modes: false,
       }),
     );
 

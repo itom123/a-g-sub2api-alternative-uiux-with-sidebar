@@ -1,5 +1,5 @@
 <template>
-  <AuthLayout>
+  <AuthLayout :inert="show2FAModal">
     <div class="space-y-6">
       <!-- Title -->
       <div class="text-center">
@@ -576,17 +576,12 @@ async function handleLogin(): Promise<void> {
   isLoading.value = true
 
   try {
-    // Call auth store login（阿里云 captchaVerifyParam 复用 turnstile_token 字段）
-    const response = await authStore.login({
-      email: formData.email,
-      password: formData.password,
-      turnstile_token:
-        turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
+    const proof = {
+      turnstile_token: turnstileEnabled.value || aliyunCaptchaEnabled.value ? turnstileToken.value : undefined,
       tencent_captcha_ticket: tencentCaptchaEnabled.value ? turnstileToken.value : undefined,
-      tencent_captcha_randstr: tencentCaptchaEnabled.value
-        ? tencentCaptchaRandstr.value
-        : undefined
-    })
+      tencent_captcha_randstr: tencentCaptchaEnabled.value ? tencentCaptchaRandstr.value : undefined
+    }
+    const response = await authStore.login({ email: formData.email, password: formData.password, ...proof })
 
     // Check if 2FA is required
     if (isTotp2FARequired(response)) {

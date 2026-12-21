@@ -110,7 +110,9 @@ func (m *PluginManager) Start(ctx context.Context) error {
 	return nil
 }
 
-func (m *PluginManager) Stop() {
+// StopBackground joins reconciliation without removing routes used by requests
+// that are still draining. Stop performs the runtime teardown afterwards.
+func (m *PluginManager) StopBackground() {
 	m.mu.Lock()
 	cancel := m.reconcileCancel
 	done := m.reconcileDone
@@ -123,6 +125,10 @@ func (m *PluginManager) Stop() {
 	if done != nil {
 		<-done
 	}
+}
+
+func (m *PluginManager) Stop() {
+	m.StopBackground()
 	m.operationMu.Lock()
 	m.mu.Lock()
 	runtimes := make([]*pluginRuntime, 0, len(m.runtimes))
@@ -583,7 +589,7 @@ func (m *PluginManager) Enable(ctx context.Context, id int64, acceptUntested boo
 		return nil, errors.Join(errors.New(compatibility.Message), stateErr)
 	}
 	if !compatibility.Tested && !acceptUntested {
-		return nil, errors.New("插件未声明已测试当前 Sub2API 版本，需要管理员确认后启用")
+		return nil, errors.New("插件未声明已测试当前 AG_> 版本，需要管理员确认后启用")
 	}
 	installation, err = m.ensureLocalInstallation(ctx, installation)
 	if err != nil {

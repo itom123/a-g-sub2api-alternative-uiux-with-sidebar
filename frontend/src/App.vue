@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { RouterView, useRouter, useRoute } from 'vue-router'
-import { computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onBeforeUnmount, watch } from 'vue'
 import Toast from '@/components/common/Toast.vue'
 import NavigationProgress from '@/components/common/NavigationProgress.vue'
 import AdminComplianceDialog from '@/components/admin/AdminComplianceDialog.vue'
@@ -12,6 +12,7 @@ import { updateFavicon } from '@/utils/branding'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
 import { resolveSiteBillingMode } from '@/utils/siteBillingMode'
 
+const HarnessInbox = defineAsyncComponent(() => import('@/components/harness/HarnessInbox.vue'))
 const router = useRouter()
 const route = useRoute()
 const appStore = useAppStore()
@@ -20,6 +21,16 @@ const subscriptionStore = useSubscriptionStore()
 const announcementStore = useAnnouncementStore()
 const adminComplianceStore = useAdminComplianceStore()
 const adminSettingsStore = useAdminSettingsStore()
+
+watch(() => [route.name, authStore.harnessOwnerId, authStore.harnessRecheckNeeded] as const, async ([name, owner]) => {
+  if (name === 'Harness' && !owner) {
+    // Private content disappears synchronously. A peer token rotation can
+    // restore this same route after a fresh /auth/me starts during the event.
+    await authStore.awaitHarnessOwner()
+    if (route.name !== 'Harness' || authStore.harnessOwnerId || (authStore.isAuthenticated && authStore.harnessRecheckNeeded)) return
+    void router.replace(authStore.isAuthenticated ? (authStore.isAdmin ? '/admin/dashboard' : '/dashboard') : '/login')
+  }
+}, { immediate: true })
 
 function updateDocumentTitle() {
   const customMenuItems = [
@@ -80,6 +91,12 @@ function startSubscriptionSync() {
   subscriptionStore.startPolling()
 }
 
+watch(() => authStore.user?.id, (id, previous) => {
+  if (previous == null || id === previous) return
+  subscriptionStore.clear()
+  if (id != null && subscriptionFeatureEnabled.value) startSubscriptionSync()
+})
+
 watch(subscriptionFeatureEnabled, (enabled) => {
   if (!authStore.isAuthenticated) return
   if (enabled) {
@@ -137,10 +154,12 @@ router.afterEach(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
   window.removeEventListener('admin-compliance-required', onAdminComplianceRequired)
+  window.removeEventListener('storage', authStore.onAuthStorage)
 })
 
 onMounted(async () => {
   window.addEventListener('admin-compliance-required', onAdminComplianceRequired)
+  window.addEventListener('storage', authStore.onAuthStorage)
 
   // Check if setup is needed
   try {
@@ -166,5 +185,6 @@ onMounted(async () => {
   <RouterView />
   <Toast />
   <AnnouncementPopup />
+  <HarnessInbox v-if="authStore.harnessOwnerId" />
   <AdminComplianceDialog />
 </template>

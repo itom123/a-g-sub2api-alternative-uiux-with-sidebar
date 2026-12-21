@@ -11,6 +11,15 @@
         </p>
       </div>
 
+      <!-- Not a public service (owner, 6 December 2026: "声明不对外开放注册，仅供内部调试学习使用", legally clear about
+           AG_>'s non-public nature). Shown whether or not registration is switched on; the form below also asks for an
+           explicit confirmation before any sign-up, by email or by a third-party account. -->
+      <aside class="ag-private-notice" role="note" data-testid="register-private-notice" :aria-label="t('auth.privateNotice.title')">
+        <p class="ag-private-notice-title"><span aria-hidden="true">[!]</span> {{ t('auth.privateNotice.title') }}</p>
+        <p>{{ t('auth.privateNotice.body', { siteName }) }}</p>
+        <p>{{ t('auth.privateNotice.invitedOnly') }}</p>
+      </aside>
+
       <!-- Registration Disabled Message -->
       <div
         v-if="!registrationEnabled && settingsLoaded"
@@ -164,6 +173,16 @@
               </span>
             </div>
           </transition>
+          <p
+            v-if="invitationValidation.unavailable"
+            class="input-hint"
+            data-testid="invitation-check-unavailable"
+          >
+            {{ t('auth.invitationCodeCheckUnavailable') }}
+          </p>
+          <p v-else-if="affiliateEnabled && !invitationValidation.valid" class="input-hint">
+            {{ t('auth.invitationCodeReferralHint') }}
+          </p>
         </div>
 
         <!-- Affiliate Invitation Code Input (Optional) -->
@@ -233,6 +252,9 @@
               </span>
             </div>
           </transition>
+          <p v-if="promoValidation.unavailable" class="input-hint" data-testid="promo-check-unavailable">
+            {{ t('auth.promoCodeCheckUnavailable') }}
+          </p>
         </div>
 
         <!-- Turnstile Widget -->
@@ -253,6 +275,28 @@
             @error="onTurnstileError"
           />
         </div>
+
+        <!-- Why the last submit stopped; stays until the next attempt -->
+        <div
+          v-if="errorMessage"
+          role="alert"
+          data-testid="register-error"
+          class="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-400"
+        >
+          <Icon name="exclamationCircle" size="sm" class="mt-0.5 flex-shrink-0" />
+          <span>{{ errorMessage }}</span>
+        </div>
+
+        <label class="ag-private-ack">
+          <input
+            v-model="privateAck"
+            type="checkbox"
+            required
+            data-testid="register-private-ack"
+            :aria-invalid="privateAckMissing || undefined"
+          >
+          <span>{{ t('auth.privateNotice.ack', { siteName }) }}</span>
+        </label>
 
         <LoginAgreementPrompt
           v-if="loginAgreementEnabled"
@@ -389,6 +433,7 @@ import {
 } from '@/api/auth'
 import { buildAuthErrorMessage } from '@/utils/authError'
 import { extractApiErrorCode, extractI18nErrorMessage } from '@/utils/apiError'
+import { DEFAULT_SITE_NAME } from '@/utils/branding'
 import {
   formatRegistrationEmailSuffixWhitelistForMessage,
   isRegistrationEmailSuffixAllowed,
@@ -441,7 +486,7 @@ const aliyunCaptchaEnabled = ref<boolean>(false)
 const aliyunCaptchaSceneId = ref<string>('')
 const aliyunCaptchaPrefix = ref<string>('')
 const aliyunCaptchaRegion = ref<string>('cn')
-const siteName = ref<string>('Sub2API')
+const siteName = ref<string>(DEFAULT_SITE_NAME)
 const linuxdoOAuthEnabled = ref<boolean>(false)
 const wechatOAuthEnabled = ref<boolean>(false)
 const oidcOAuthEnabled = ref<boolean>(false)
@@ -457,6 +502,9 @@ const loginAgreementUpdatedAt = ref<string>('')
 const loginAgreementRevision = ref<string>('')
 const loginAgreementDocuments = ref<LoginAgreementDocument[]>([])
 const agreementAccepted = ref<boolean>(false)
+const privateAck = ref(false)
+const privateAckMissing = ref(false)
+watch(privateAck, (ticked) => { if (ticked) privateAckMissing.value = false })
 const showAgreementModal = ref<boolean>(false)
 
 // Turnstile
@@ -480,24 +528,56 @@ const captchaEnabled = computed(
     (turnstileEnabled.value && Boolean(turnstileSiteKey.value)) || actionCaptchaEnabled.value
 )
 
-// Promo code validation
+// Runs code checks so that only the latest one counts: a slower response for an
+// older value never overwrites the result for what is in the field now.
+function createLatestCheck() {
+  let seq = 0
+  let current: Promise<void> | null = null
+  return {
+    cancel(): void {
+      seq++
+      current = null
+    },
+    run(task: (isCurrent: () => boolean) => Promise<void>): Promise<void> {
+      const id = ++seq
+      const isCurrent = () => id === seq
+      const check = task(isCurrent).finally(() => {
+        if (isCurrent()) current = null
+      })
+      current = check
+      return check
+    },
+    pending(): Promise<void> | null {
+      return current
+    }
+  }
+}
+
+// Promo code validation. `unavailable` means the check itself could not run
+// (rate limit, network, server error); it says nothing about the code.
 const promoValidating = ref<boolean>(false)
 const promoValidation = reactive({
   valid: false,
   invalid: false,
+  unavailable: false,
   bonusAmount: null as number | null,
   message: ''
 })
 let promoValidateTimeout: ReturnType<typeof setTimeout> | null = null
+const promoCheck = createLatestCheck()
+let promoCheckedCode = ''
 
-// Invitation code validation
+// Invitation code validation (same states as the promo code)
 const invitationValidating = ref<boolean>(false)
 const invitationValidation = reactive({
   valid: false,
   invalid: false,
+  unavailable: false,
   message: ''
 })
 let invitationValidateTimeout: ReturnType<typeof setTimeout> | null = null
+const invitationCheck = createLatestCheck()
+let invitationCheckedCode = ''
 
 const formData = reactive({
   email: '',
@@ -557,6 +637,16 @@ function syncAffiliateReferralCode(): string {
   return code
 }
 
+// Invitation-only mode also accepts an inviter's affiliate code, so the code
+// from an invite link (/register?aff=CODE) fills the required invitation field.
+function prefillInvitationFromReferral(code: string): void {
+  if (!code || !invitationCodeEnabled.value || !affiliateEnabled.value || formData.invitation_code.trim()) {
+    return
+  }
+  formData.invitation_code = code
+  void validateInvitationCodeDebounced(code)
+}
+
 // ==================== Lifecycle ====================
 
 onMounted(async () => {
@@ -578,7 +668,7 @@ onMounted(async () => {
     aliyunCaptchaSceneId.value = settings.aliyun_captcha_scene_id || ''
     aliyunCaptchaPrefix.value = settings.aliyun_captcha_prefix || ''
     aliyunCaptchaRegion.value = settings.aliyun_captcha_region || 'cn'
-    siteName.value = settings.site_name || 'Sub2API'
+    siteName.value = settings.site_name || DEFAULT_SITE_NAME
     linuxdoOAuthEnabled.value = settings.linuxdo_oauth_enabled
     wechatOAuthEnabled.value = isWeChatWebOAuthEnabled(settings)
     oidcOAuthEnabled.value = settings.oidc_oauth_enabled
@@ -600,7 +690,7 @@ onMounted(async () => {
         await validatePromoCodeDebounced(promoParam)
       }
     }
-    syncAffiliateReferralCode()
+    prefillInvitationFromReferral(syncAffiliateReferralCode())
   } catch (error) {
     console.error('Failed to load public settings:', error)
     loginAgreementEnabled.value = false
@@ -613,7 +703,7 @@ onMounted(async () => {
 watch(
   () => [route.query.aff, route.query.aff_code],
   () => {
-    syncAffiliateReferralCode()
+    prefillInvitationFromReferral(syncAffiliateReferralCode())
   }
 )
 
@@ -690,57 +780,88 @@ function rejectLoginAgreement(): void {
 
 // ==================== Promo Code Validation ====================
 
+function clearPromoValidateTimeout(): void {
+  if (promoValidateTimeout) {
+    clearTimeout(promoValidateTimeout)
+    promoValidateTimeout = null
+  }
+}
+
 function handlePromoCodeInput(): void {
   const code = formData.promo_code.trim()
 
-  // Clear previous validation
+  // Clear previous validation and drop any check for the old value
+  clearPromoValidateTimeout()
+  promoCheck.cancel()
+  promoCheckedCode = ''
+  promoValidating.value = false
   promoValidation.valid = false
   promoValidation.invalid = false
+  promoValidation.unavailable = false
   promoValidation.bonusAmount = null
   promoValidation.message = ''
+  errorMessage.value = ''
 
   if (!code) {
-    promoValidating.value = false
     return
   }
 
   // Debounce validation
-  if (promoValidateTimeout) {
-    clearTimeout(promoValidateTimeout)
-  }
-
   promoValidateTimeout = setTimeout(() => {
-    validatePromoCodeDebounced(code)
+    promoValidateTimeout = null
+    void validatePromoCodeDebounced(code)
   }, 500)
 }
 
-async function validatePromoCodeDebounced(code: string): Promise<void> {
-  if (!code.trim()) return
+function validatePromoCodeDebounced(code: string): Promise<void> {
+  if (!code.trim()) return Promise.resolve()
 
   promoValidating.value = true
 
-  try {
-    const result = await validatePromoCode(code)
+  return promoCheck.run(async (isCurrent) => {
+    try {
+      const result = await validatePromoCode(code)
+      if (!isCurrent()) return
 
-    if (result.valid) {
-      promoValidation.valid = true
-      promoValidation.invalid = false
-      promoValidation.bonusAmount = result.bonus_amount || 0
-      promoValidation.message = ''
-    } else {
+      promoCheckedCode = code
+      promoValidation.unavailable = false
+      if (result.valid) {
+        promoValidation.valid = true
+        promoValidation.invalid = false
+        promoValidation.bonusAmount = result.bonus_amount || 0
+        promoValidation.message = ''
+      } else {
+        promoValidation.valid = false
+        promoValidation.invalid = true
+        promoValidation.bonusAmount = null
+        // 根据错误码显示对应的翻译
+        promoValidation.message = getPromoErrorMessage(result.error_code)
+      }
+    } catch (error) {
+      if (!isCurrent()) return
+      // The check could not run, so the code is neither valid nor invalid yet.
+      // Registration ignores a promo code the server rejects, so this never blocks.
+      console.error('Failed to validate promo code:', error)
+      promoCheckedCode = code
       promoValidation.valid = false
-      promoValidation.invalid = true
+      promoValidation.invalid = false
+      promoValidation.unavailable = true
       promoValidation.bonusAmount = null
-      // 根据错误码显示对应的翻译
-      promoValidation.message = getPromoErrorMessage(result.error_code)
+      promoValidation.message = ''
+    } finally {
+      if (isCurrent()) promoValidating.value = false
     }
-  } catch (error) {
-    console.error('Failed to validate promo code:', error)
-    promoValidation.valid = false
-    promoValidation.invalid = true
-    promoValidation.message = t('auth.promoCodeInvalid')
-  } finally {
-    promoValidating.value = false
+  })
+}
+
+// Waits for a promo check still running and checks once more a code that has
+// no definite answer yet (never checked, or the last check could not run).
+async function settlePromoCheck(code: string): Promise<void> {
+  clearPromoValidateTimeout()
+  await promoCheck.pending()
+  const answered = promoCheckedCode === code && (promoValidation.valid || promoValidation.invalid)
+  if (!answered) {
+    await validatePromoCodeDebounced(code)
   }
 }
 
@@ -763,50 +884,84 @@ function getPromoErrorMessage(errorCode?: string): string {
 
 // ==================== Invitation Code Validation ====================
 
+function clearInvitationValidateTimeout(): void {
+  if (invitationValidateTimeout) {
+    clearTimeout(invitationValidateTimeout)
+    invitationValidateTimeout = null
+  }
+}
+
 function handleInvitationCodeInput(): void {
   const code = formData.invitation_code.trim()
 
-  // Clear previous validation
+  // Clear previous validation and drop any check for the old value
+  clearInvitationValidateTimeout()
+  invitationCheck.cancel()
+  invitationCheckedCode = ''
+  invitationValidating.value = false
   invitationValidation.valid = false
   invitationValidation.invalid = false
+  invitationValidation.unavailable = false
   invitationValidation.message = ''
   errors.invitation_code = ''
+  errorMessage.value = ''
 
   if (!code) {
     return
   }
 
   // Debounce validation
-  if (invitationValidateTimeout) {
-    clearTimeout(invitationValidateTimeout)
-  }
-
   invitationValidateTimeout = setTimeout(() => {
-    validateInvitationCodeDebounced(code)
+    invitationValidateTimeout = null
+    void validateInvitationCodeDebounced(code)
   }, 500)
 }
 
-async function validateInvitationCodeDebounced(code: string): Promise<void> {
+function validateInvitationCodeDebounced(code: string): Promise<void> {
   invitationValidating.value = true
 
-  try {
-    const result = await validateInvitationCode(code)
+  return invitationCheck.run(async (isCurrent) => {
+    try {
+      const result = await validateInvitationCode(code)
+      if (!isCurrent()) return
 
-    if (result.valid) {
-      invitationValidation.valid = true
-      invitationValidation.invalid = false
-      invitationValidation.message = ''
-    } else {
+      invitationCheckedCode = code
+      invitationValidation.unavailable = false
+      if (result.valid) {
+        invitationValidation.valid = true
+        invitationValidation.invalid = false
+        invitationValidation.message = ''
+      } else {
+        invitationValidation.valid = false
+        invitationValidation.invalid = true
+        invitationValidation.message = getInvitationErrorMessage(result.error_code)
+      }
+    } catch {
+      if (!isCurrent()) return
+      // The check could not run (for example the check endpoint's per-IP rate
+      // limit, which visitors behind one shared address hit together). That says
+      // nothing about the code, so it must not block sign-up: the server checks
+      // the code again when the account is created.
+      invitationCheckedCode = code
       invitationValidation.valid = false
-      invitationValidation.invalid = true
-      invitationValidation.message = getInvitationErrorMessage(result.error_code)
+      invitationValidation.invalid = false
+      invitationValidation.unavailable = true
+      invitationValidation.message = ''
+    } finally {
+      if (isCurrent()) invitationValidating.value = false
     }
-  } catch {
-    invitationValidation.valid = false
-    invitationValidation.invalid = true
-    invitationValidation.message = t('auth.invitationCodeInvalid')
-  } finally {
-    invitationValidating.value = false
+  })
+}
+
+// Waits for an invitation check still running and checks once more a code that
+// has no definite answer yet (never checked, or the last check could not run).
+async function settleInvitationCheck(code: string): Promise<void> {
+  clearInvitationValidateTimeout()
+  await invitationCheck.pending()
+  const answered =
+    invitationCheckedCode === code && (invitationValidation.valid || invitationValidation.invalid)
+  if (!answered) {
+    await validateInvitationCodeDebounced(code)
   }
 }
 
@@ -865,6 +1020,7 @@ async function acquireActionProof(): Promise<boolean> {
 
 async function handleOAuthStart(request: OAuthLoginStart): Promise<void> {
   if (registrationActionDisabled.value) return
+  if (!requirePrivateAck()) return
 
   if (!actionCaptchaEnabled.value) {
     window.location.href = buildOAuthLoginStartURL(request)
@@ -921,6 +1077,14 @@ function buildEmailSuffixNotAllowedMessage(): string {
       more: (count) => t('auth.emailSuffixAllowedMore', { count })
     })
   })
+}
+
+/** The non-public confirmation: false (with the reason shown) until the box is ticked. */
+function requirePrivateAck(): boolean {
+  privateAckMissing.value = !privateAck.value
+  if (privateAck.value) return true
+  stopSubmit(t('auth.privateNotice.ackRequired'), validationToastMessage.value)
+  return false
 }
 
 function validateForm(): boolean {
@@ -994,59 +1158,85 @@ function validateForm(): boolean {
 
 // ==================== Form Handlers ====================
 
+// Shows why a submit stopped: inline until the next attempt, and as a toast.
+// The validation watcher already toasts a message that has just appeared in
+// validationToastMessage, so the toast is skipped then; a click must never end
+// with nothing on screen, but should not raise the same toast twice either.
+function stopSubmit(message: string, toastBefore: string): void {
+  if (!message) return
+  errorMessage.value = message
+  const watcherToasts = message === validationToastMessage.value && message !== toastBefore
+  if (!watcherToasts) {
+    appStore.showError(message)
+  }
+}
+
+// Waits for promo and invitation checks still in flight (or still debounced)
+// instead of giving up on the click. Only a definite "invalid" answer stops the
+// submit; when a check could not run, the server decides at registration.
+async function codesAllowSubmit(): Promise<boolean> {
+  const promoCode = formData.promo_code.trim()
+  if (promoCode) {
+    const toastBefore = validationToastMessage.value
+    await settlePromoCheck(promoCode)
+    if (promoValidation.invalid) {
+      stopSubmit(promoValidation.message || t('auth.promoCodeInvalidCannotRegister'), toastBefore)
+      return false
+    }
+  }
+
+  const invitationCode = formData.invitation_code.trim()
+  if (invitationCodeEnabled.value && invitationCode) {
+    const toastBefore = validationToastMessage.value
+    await settleInvitationCheck(invitationCode)
+    if (invitationValidation.invalid) {
+      stopSubmit(
+        invitationValidation.message || t('auth.invitationCodeInvalidCannotRegister'),
+        toastBefore
+      )
+      return false
+    }
+  }
+
+  return true
+}
+
 async function handleRegister(): Promise<void> {
+  if (isLoading.value) return
+
   // Clear previous error
   errorMessage.value = ''
 
+  // Nobody signs up without confirming they were invited and know AG_> is not a public service.
+  if (!requirePrivateAck()) return
+
   // Validate form
+  const toastBeforeValidation = validationToastMessage.value
   if (!validateForm()) {
+    // The agreement gate explains itself with its own warning and modal.
+    if (!agreementGateActive.value) {
+      stopSubmit(validationToastMessage.value, toastBeforeValidation)
+    }
     return
   }
 
-  // Check promo code validation status
-  if (formData.promo_code.trim()) {
-    // If promo code is being validated, wait
-    if (promoValidating.value) {
-      errorMessage.value = t('auth.promoCodeValidating')
-      return
-    }
-    // If promo code is invalid, block submission
-    if (promoValidation.invalid) {
-      errorMessage.value = t('auth.promoCodeInvalidCannotRegister')
-      return
-    }
-  }
-
-  // Check invitation code validation status (if enabled and code provided)
-  if (invitationCodeEnabled.value) {
-    // If still validating, wait
-    if (invitationValidating.value) {
-      errorMessage.value = t('auth.invitationCodeValidating')
-      return
-    }
-    // If invitation code is invalid, block submission
-    if (invitationValidation.invalid) {
-      errorMessage.value = t('auth.invitationCodeInvalidCannotRegister')
-      return
-    }
-    // If invitation code is required but not validated yet
-    if (formData.invitation_code.trim() && !invitationValidation.valid) {
-      errorMessage.value = t('auth.invitationCodeValidating')
-      // Trigger validation
-      await validateInvitationCodeDebounced(formData.invitation_code.trim())
-      if (!invitationValidation.valid) {
-        errorMessage.value = t('auth.invitationCodeInvalidCannotRegister')
-        return
-      }
-    }
-  }
-
-  if (!(await acquireActionProof())) {
-    return
-  }
-
+  // Busy from here on, so a second click cannot start a parallel submit while
+  // the code checks or the captcha are still pending.
   isLoading.value = true
+  try {
+    if (!(await codesAllowSubmit())) {
+      return
+    }
+    if (!(await acquireActionProof())) {
+      return
+    }
+    await submitRegistration()
+  } finally {
+    isLoading.value = false
+  }
+}
 
+async function submitRegistration(): Promise<void> {
   try {
     const affCode = formData.aff_code.trim() || loadAffiliateReferralCode()
     if (affCode) {
@@ -1105,13 +1295,19 @@ async function handleRegister(): Promise<void> {
     if (captchaEnabled.value) {
       resetCaptchaProof()
     }
-    isLoading.value = false
   }
 }
 
 function buildRegistrationErrorMessage(error: unknown, fallback: string): string {
-  if (extractApiErrorCode(error) === 'EMAIL_DOMAIN_REGISTRATION_LIMIT') {
-    return t('auth.emailDomainRegistrationLimit')
+  switch (extractApiErrorCode(error)) {
+    case 'EMAIL_DOMAIN_REGISTRATION_LIMIT':
+      return t('auth.emailDomainRegistrationLimit')
+    case 'EMAIL_BLOCKED':
+      return t('auth.errors.EMAIL_BLOCKED')
+    case 'INVITATION_CODE_REQUIRED':
+      return t('auth.invitationCodeRequired')
+    case 'INVITATION_CODE_INVALID':
+      return t('auth.invitationCodeInvalid')
   }
   return buildAuthErrorMessage(error, { fallback })
 }

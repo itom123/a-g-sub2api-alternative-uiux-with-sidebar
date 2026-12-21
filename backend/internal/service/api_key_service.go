@@ -7,17 +7,19 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"log/slog"
 	"math"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/harnessidentity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/ip"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/timezone"
@@ -26,9 +28,16 @@ import (
 )
 
 var (
-	ErrAPIKeyNotFound       = infraerrors.NotFound("API_KEY_NOT_FOUND", "api key not found")
-	ErrGroupNotAllowed      = infraerrors.Forbidden("GROUP_NOT_ALLOWED", "user is not allowed to bind this group")
-	ErrAPIKeyExists         = infraerrors.Conflict("API_KEY_EXISTS", "api key already exists")
+	ErrAPIKeyNotFound  = infraerrors.NotFound("API_KEY_NOT_FOUND", "api key not found")
+	ErrGroupNotAllowed = infraerrors.Forbidden("GROUP_NOT_ALLOWED", "user is not allowed to bind this group")
+	// ErrAPIKeyExists is internal only: it may describe a unique-constraint race
+	// or an existing key owned by another user. It must never reach API clients,
+	// otherwise key creation becomes an API key existence oracle.
+	ErrAPIKeyExists = infraerrors.Conflict("API_KEY_EXISTS", "api key already exists")
+	// ErrAPIKeyUnavailable is the single client-facing rejection for custom keys.
+	// It intentionally does not distinguish a malformed key from a collision with
+	// an existing key, so callers cannot probe which keys exist.
+	ErrAPIKeyUnavailable    = infraerrors.BadRequest("API_KEY_UNAVAILABLE", "unable to use this key, please choose another")
 	ErrAPIKeyTooShort       = infraerrors.BadRequest("API_KEY_TOO_SHORT", "api key must be at least 16 characters")
 	ErrAPIKeyInvalidChars   = infraerrors.BadRequest("API_KEY_INVALID_CHARS", "api key can only contain letters, numbers, underscores, and hyphens")
 	ErrAPIKeyRateLimited    = infraerrors.TooManyRequests("API_KEY_RATE_LIMITED", "too many failed attempts, please try again later")
@@ -223,8 +232,9 @@ type CreateAPIKeyRequest struct {
 	IPBlacklist []string `json:"ip_blacklist"` // IP 黑名单
 
 	// Quota fields
-	Quota         float64 `json:"quota"`           // Quota limit in USD (0 = unlimited)
-	ExpiresInDays *int    `json:"expires_in_days"` // Days until expiry (nil = never expires)
+	Quota         float64    `json:"quota"`           // Quota limit in USD (0 = unlimited)
+	ExpiresInDays *int       `json:"expires_in_days"` // Days until expiry (nil = never expires)
+	ExactExpiry   *time.Time `json:"-"`               // Internal transactional issuance may only shorten the ordinary cutoff.
 
 	// Rate limit fields (0 = unlimited)
 	RateLimit5h float64 `json:"rate_limit_5h"`
@@ -366,6 +376,10 @@ func (s *APIKeyService) EnsureOpenClawGroup(ctx context.Context) (*Group, error)
 			IsExclusive:      false,
 			Status:           StatusActive,
 			SubscriptionType: SubscriptionTypeStandard,
+			// Defaults for a new group only. Afterwards the administrator owns
+			// the model allowlist and the reasoning-effort mappings.
+			ModelAllowlist:          openClawModelAllowlist(),
+			ReasoningEffortMappings: openClawReasoningEffortMappings(),
 		}
 		if err := s.groupRepo.Create(ctx, managed); err != nil {
 			// Another instance may have created the group after the lookup.
@@ -382,7 +396,9 @@ func (s *APIKeyService) EnsureOpenClawGroup(ctx context.Context) (*Group, error)
 	}
 
 	changed := false
-	if managed.RateMultiplier != OpenClawBillingRateMultiplier {
+	// Existing groups use the administrator's price. Only repair invalid rates;
+	// provisioning a workspace must not reset an intentional billing change.
+	if managed.RateMultiplier <= 0 || math.IsNaN(managed.RateMultiplier) || math.IsInf(managed.RateMultiplier, 0) {
 		managed.RateMultiplier = OpenClawBillingRateMultiplier
 		changed = true
 	}
@@ -406,21 +422,15 @@ func (s *APIKeyService) EnsureOpenClawGroup(ctx context.Context) (*Group, error)
 		managed.SubscriptionType = SubscriptionTypeStandard
 		changed = true
 	}
-	allowlist := openClawModelAllowlist()
-	if managed.ModelAllowlist.Enabled != allowlist.Enabled || !slices.Equal(managed.ModelAllowlist.Models, allowlist.Models) {
-		managed.ModelAllowlist = allowlist
-		changed = true
-	}
+	// The model allowlist and reasoning-effort mappings of an existing group
+	// belong to the administrator, like the price: they are set when the group
+	// is created and never reset here.
 	if managed.MaxReasoningEffort != "max" {
 		managed.MaxReasoningEffort = "max"
 		changed = true
 	}
 	if managed.MaxReasoningEffortOverLimit != ReasoningEffortOverLimitDowngrade {
 		managed.MaxReasoningEffortOverLimit = ReasoningEffortOverLimitDowngrade
-		changed = true
-	}
-	if !slices.Equal(managed.ReasoningEffortMappings, openClawReasoningEffortMappings()) {
-		managed.ReasoningEffortMappings = openClawReasoningEffortMappings()
 		changed = true
 	}
 	if changed {
@@ -618,6 +628,22 @@ func (s *APIKeyService) Create(ctx context.Context, userID int64, req CreateAPIK
 
 // create is also used by the private Claw Hub provisioning path.
 func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIKeyRequest, managed bool) (*APIKey, error) {
+	return s.createWith(ctx, userID, req, managed, nil)
+}
+
+// CreateDesktopKey is only for automatically issued grant-owned keys. No
+// request field or label can switch an ordinary key into this lifecycle.
+func (s *APIKeyService) CreateDesktopKey(ctx context.Context, userID int64, req CreateAPIKeyRequest) (*APIKey, error) {
+	issuer, ok := s.apiKeyRepo.(interface {
+		CreateDesktopKey(context.Context, *APIKey) error
+	})
+	if !ok {
+		return nil, errors.New("desktop key issuance unavailable")
+	}
+	return s.createWith(ctx, userID, req, false, issuer.CreateDesktopKey)
+}
+
+func (s *APIKeyService) createWith(ctx context.Context, userID int64, req CreateAPIKeyRequest, managed bool, persist func(context.Context, *APIKey) error) (*APIKey, error) {
 	if err := validateCreateAPIKeyRequest(req); err != nil {
 		return nil, err
 	}
@@ -659,17 +685,21 @@ func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIK
 	}
 
 	var key string
+	isCustomKey := req.CustomKey != nil && *req.CustomKey != ""
 
 	// 判断是否使用自定义Key
-	if req.CustomKey != nil && *req.CustomKey != "" {
+	if isCustomKey {
 		// 检查限流（仅对自定义key进行限流）
 		if err := s.checkAPIKeyRateLimit(ctx, userID); err != nil {
 			return nil, err
 		}
 
-		// 验证自定义Key格式
+		// 验证自定义Key格式。具体的失败原因只写入服务端日志：
+		// 客户端错误必须与"Key 已被占用"完全一致，否则创建接口会变成
+		// API Key 存在性探测器。
 		if err := s.ValidateCustomKey(*req.CustomKey); err != nil {
-			return nil, err
+			slog.Info("custom_api_key_rejected", "user_id", userID, "reason", "invalid_format", "detail", err)
+			return nil, ErrAPIKeyUnavailable
 		}
 
 		// 检查Key是否已存在
@@ -678,9 +708,10 @@ func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIK
 			return nil, fmt.Errorf("check key exists: %w", err)
 		}
 		if exists {
-			// Key已存在，增加错误计数
+			// Key已存在，增加错误计数；响应与格式错误保持一致，不暴露存在性。
 			s.incrementAPIKeyErrorCount(ctx, userID)
-			return nil, ErrAPIKeyExists
+			slog.Warn("custom_api_key_rejected", "user_id", userID, "reason", "already_exists")
+			return nil, ErrAPIKeyUnavailable
 		}
 
 		key = *req.CustomKey
@@ -718,12 +749,31 @@ func (s *APIKeyService) create(ctx context.Context, userID int64, req CreateAPIK
 		expiresAt := time.Now().AddDate(0, 0, *req.ExpiresInDays)
 		apiKey.ExpiresAt = &expiresAt
 	}
+	if req.ExactExpiry != nil && (apiKey.ExpiresAt == nil || req.ExactExpiry.Before(*apiKey.ExpiresAt)) {
+		apiKey.ExpiresAt = req.ExactExpiry
+	}
 
-	if err := s.apiKeyRepo.Create(ctx, apiKey); err != nil {
+	desktop := persist != nil
+	if !desktop {
+		persist = s.apiKeyRepo.Create
+	}
+	if err := persist(ctx, apiKey); err != nil {
+		// 并发创建可能在校验之后抢到同一个 Key（唯一约束冲突），
+		// 对外仍返回同一个通用错误，避免泄露存在性。
+		if isCustomKey && errors.Is(err, ErrAPIKeyExists) {
+			s.incrementAPIKeyErrorCount(ctx, userID)
+			slog.Warn("custom_api_key_rejected", "user_id", userID, "reason", "already_exists")
+			return nil, ErrAPIKeyUnavailable
+		}
 		return nil, fmt.Errorf("create api key: %w", err)
 	}
 
-	s.InvalidateAuthCacheByKey(ctx, apiKey.Key)
+	if desktop {
+		key = apiKey.Key
+		AfterAccountCommit(ctx, func(ctx context.Context) { s.InvalidateAuthCacheByKey(ctx, key) })
+	} else {
+		s.InvalidateAuthCacheByKey(ctx, key)
+	}
 	s.compileAPIKeyIPRules(apiKey)
 
 	return apiKey, nil
@@ -865,8 +915,13 @@ func (s *APIKeyService) GetByID(ctx context.Context, id int64) (*APIKey, error) 
 
 // GetByKey 根据Key字符串获取API Key（用于认证）
 func (s *APIKeyService) GetByKey(ctx context.Context, key string) (*APIKey, error) {
-	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes {
+	// 非 UTF-8 的 key 不可能存在（生成和自定义的 key 都是 ASCII），且 Postgres 会以
+	// invalid byte sequence 拒绝该参数；直接按不存在处理，避免返回 500。
+	if len(key) == 0 || len(key) > MaxAPIKeyCredentialBytes || !utf8.ValidString(key) {
 		return nil, ErrAPIKeyNotFound
+	}
+	if strings.HasPrefix(key, harnessidentity.LedgerPrefix) {
+		return s.harnessLedgerForAuth(ctx, key)
 	}
 	cacheKey := s.authCacheKey(key)
 
@@ -933,7 +988,9 @@ func (s *APIKeyService) update(ctx context.Context, id int64, userID int64, req 
 	}
 
 	// 验证所有权
-	if apiKey.UserID != userID {
+	ledger, _ := ctx.Value(ledgerEditKey{}).(string)
+	if apiKey.UserID != userID || (apiKey.Status == harnessidentity.LedgerStatus && (ledger == "" || ledger != apiKey.Key)) ||
+		(ledger != "" && apiKey.Status != harnessidentity.LedgerStatus) {
 		return nil, ErrInsufficientPerms
 	}
 
@@ -1073,12 +1130,17 @@ func (s *APIKeyService) update(ctx context.Context, id int64, userID int64, req 
 		return nil, fmt.Errorf("update api key: %w", err)
 	}
 
-	s.InvalidateAuthCacheByKey(ctx, apiKey.Key)
+	// The employee version, audit row and shared key limits commit together.
+	// Invalidate only once the updated limits are visible to other sessions.
+	key := apiKey.Key
+	AfterAccountCommit(ctx, func(ctx context.Context) { s.InvalidateAuthCacheByKey(ctx, key) })
 	s.compileAPIKeyIPRules(apiKey)
 
 	// Invalidate Redis rate limit cache so reset takes effect immediately
-	if resetRateLimit && s.rateLimitCacheInvalid != nil {
-		_ = s.rateLimitCacheInvalid.InvalidateAPIKeyRateLimit(ctx, apiKey.ID)
+	if (resetRateLimit || ledger != "") && s.rateLimitCacheInvalid != nil {
+		AfterAccountCommit(ctx, func(ctx context.Context) {
+			_ = s.rateLimitCacheInvalid.InvalidateAPIKeyRateLimit(ctx, apiKey.ID)
+		})
 	}
 
 	return apiKey, nil
@@ -1092,7 +1154,7 @@ func (s *APIKeyService) Delete(ctx context.Context, id int64, userID int64) erro
 	}
 
 	// 验证当前用户是否为该 API Key 的所有者
-	if ownerID != userID {
+	if ownerID != userID || strings.HasPrefix(key, harnessidentity.LedgerPrefix) {
 		return ErrInsufficientPerms
 	}
 
@@ -1103,8 +1165,10 @@ func (s *APIKeyService) Delete(ctx context.Context, id int64, userID int64) erro
 
 	// 删除成功后再清理缓存,避免"缓存已清但删除失败"的竞态。
 	// 注意:不清零创建相关计数,否则"删除后反复新建"即可绕过创建限流。
-	s.InvalidateAuthCacheByKey(ctx, key)
-	s.lastUsedTouchL1.Delete(id)
+	AfterAccountCommit(ctx, func(ctx context.Context) {
+		s.InvalidateAuthCacheByKey(ctx, key)
+		s.lastUsedTouchL1.Delete(id)
+	})
 
 	return nil
 }
@@ -1180,6 +1244,22 @@ func (s *APIKeyService) IncrementUsage(ctx context.Context, keyID int64) error {
 		_ = s.cache.SetDailyUsageExpiry(ctx, cacheKey, 24*time.Hour)
 	}
 	return nil
+}
+
+// BillingGroupInfo contains the display text for the group bound to an API key.
+type BillingGroupInfo struct {
+	Name        string `json:"group_name"`
+	Description string `json:"group_description"`
+}
+
+// GetBillingGroupInfo loads display text only when requested by the billing endpoint.
+func (s *APIKeyService) GetBillingGroupInfo(ctx context.Context, groupID int64, language string) (*BillingGroupInfo, error) {
+	group, err := s.groupRepo.GetByIDLite(ctx, groupID)
+	if err != nil {
+		return nil, err
+	}
+	name, description := group.I18n.Localize(language, group.Name, group.Description)
+	return &BillingGroupInfo{Name: name, Description: description}, nil
 }
 
 // GetAvailableGroups 获取用户有权限绑定的分组列表
@@ -1328,7 +1408,7 @@ func (s *APIKeyService) UpdateQuotaUsed(ctx context.Context, apiKeyID int64, cos
 	}
 
 	// If quota is set and now exhausted, update status
-	if apiKey.Quota > 0 && newQuotaUsed >= apiKey.Quota {
+	if apiKey.Quota > 0 && newQuotaUsed >= apiKey.Quota && !isEmployeeLedger(apiKey) {
 		apiKey.Status = StatusAPIKeyQuotaExhausted
 		// 只写 status：这条位于计费热路径，若整行回写会把刚刚原子递增的
 		// quota_used 与限流用量按快照覆盖掉。

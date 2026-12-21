@@ -151,15 +151,11 @@
           </div>
         </template>
 
-        <template #cell-actions="{ row }">
-          <button
-            type="button"
-            class="rounded p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-600 dark:hover:text-primary-400"
-            :title="t('admin.ops.errorLog.details')"
-            @click.stop="emit('openErrorDetail', row.id)"
-          >
-            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M4 2H14L20 8V22H4ZM14 2V8H20M8 12H16M8 17H16" /></svg>
-          </button>
+        <template #cell-actions="{ row, mobile }">
+          <RowActions
+            :mobile="mobile"
+            :actions="[{ key: 'detail', icon: 'document', label: t('admin.ops.errorLog.details'), onSelect: (event: MouseEvent) => { event.stopPropagation(); emit('openErrorDetail', row.id) } }]"
+          />
         </template>
 
         <template #empty><EmptyState :message="t('admin.ops.errorLog.noErrors')" /></template>
@@ -182,6 +178,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import Pagination from '@/components/common/Pagination.vue'

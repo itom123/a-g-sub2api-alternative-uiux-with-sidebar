@@ -1,13 +1,20 @@
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, nextTick, useId } from 'vue'
+import { getTooltipPosition } from '@/utils/floatingPanel'
 
 const props = withDefaults(defineProps<{
   content?: string
   trigger?: 'hover' | 'click'
   widthClass?: string
+  /** Small gap before the trigger, for a help icon placed after a label. Turn it off when the tooltip wraps
+   *  content (a badge, a chip, a name) that has to line up with its neighbours: a parent cannot cancel the gap
+   *  with a negative margin class, because ml-1 wins over -ml-1 in the stylesheet. */
+  spaced?: boolean
 }>(), {
   trigger: 'hover',
   widthClass: 'w-64',
+  spaced: true,
 })
 
 const show = ref(false)
@@ -85,16 +92,22 @@ function onViewportChange() {
 
 function updatePosition() {
   const el = triggerRef.value
-  if (!el) return
+  const tip = tooltipRef.value
+  if (!el || !tip) return
   const rect = el.getBoundingClientRect()
-  const tooltip = tooltipRef.value?.getBoundingClientRect()
-  const width = tooltip?.width || 256
-  const height = tooltip?.height || 0
-  const below = rect.bottom
-  tooltipStyle.value = {
-    top: `${Math.max(8, Math.min(below + height <= window.innerHeight - 8 ? below : rect.top - height, window.innerHeight - height - 8))}px`,
-    left: `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`,
-  }
+  const { width, height } = tip.getBoundingClientRect()
+  const { left, top } = getTooltipPosition(
+    rect,
+    { width, height },
+    document.documentElement.clientWidth || window.innerWidth,
+    window.innerHeight,
+    'bottom',
+    // 9px clear of the trigger and 16px clear of the window's edges (owner, 6 December: the tooltip sat "过于紧密"
+    // against its chip and too close to the right).
+    9,
+    16
+  )
+  tooltipStyle.value = { top: `${top}px`, left: `${left}px` }
 }
 
 onMounted(() => {
@@ -115,7 +128,8 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="trigger"
-    class="group relative ml-1 inline-flex items-center align-middle"
+    class="group relative inline-flex items-center align-middle"
+    :class="{ 'ml-1': props.spaced, 'ag-help-icon-trigger': !$slots.trigger }"
     tabindex="0"
     :role="props.trigger === 'click' ? 'button' : undefined"
     :aria-describedby="show ? tooltipId : undefined"
@@ -129,24 +143,11 @@ onBeforeUnmount(() => {
   >
     <!-- Trigger Icon -->
     <slot name="trigger">
-      <svg
-        class="h-4 w-4 cursor-help text-gray-400 transition-colors hover:text-primary-600 dark:text-gray-500 dark:hover:text-primary-400"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-        stroke-width="2"
-      >
-        <path
-          stroke-linecap="square"
-          stroke-linejoin="miter"
-          fill="none" stroke="currentColor" stroke-width="1.5" d="M3 3H21V21H3ZM12 6V8M10 11H12V18M9 18H15"
-        />
-      </svg>
+      <Icon name="infoCircle" size="sm" class="cursor-help text-gray-400 transition-colors hover:text-primary-600 dark:text-gray-500 dark:hover:text-primary-400" :stroke-width="2" />
     </slot>
 
     <!-- Teleport to body to escape modal overflow clipping -->
     <Teleport to="body">
-      <!-- before: 伪元素向下延伸一段透明区域，盖住提示框与触发图标之间的空隙，让指针能连续移入提示框。 -->
       <div
         ref="tooltip"
         :id="tooltipId"
@@ -166,9 +167,7 @@ onBeforeUnmount(() => {
           aria-label="Close"
           @click.stop="closeTooltip"
         >
-          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="square" stroke-linejoin="miter" d="M5 5L19 19M5 19L19 5" />
-          </svg>
+          <Icon name="x" size="compact" :stroke-width="2" />
         </button>
         <slot>{{ content }}</slot>
       </div>

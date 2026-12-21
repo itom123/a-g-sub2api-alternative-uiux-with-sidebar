@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
+  <div class="flex flex-col justify-between gap-4 lg:flex-row lg:flex-wrap lg:items-start">
     <!-- Left: Search + Filters -->
     <div class="flex flex-1 flex-wrap items-center gap-3">
       <div class="relative w-full sm:w-64">
@@ -35,7 +35,7 @@
     </div>
 
     <!-- Right: Actions -->
-    <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:w-auto">
+    <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:ml-auto lg:w-auto">
       <button
         @click="$emit('reload')"
         :disabled="loading"
@@ -77,6 +77,7 @@ import {
   PROVIDER_DEEPSEEK,
   PROVIDER_MINIMAX,
   PROVIDER_OPENCODE_GO,
+  PROVIDER_OLLAMA_CLOUD,
 } from '@/constants/channelMonitor'
 
 defineProps<{
@@ -108,6 +109,7 @@ const providerFilterOptions = computed(() => [
   { value: PROVIDER_DEEPSEEK, label: t('monitorCommon.providers.deepseek') },
   { value: PROVIDER_MINIMAX, label: t('monitorCommon.providers.minimax') },
   { value: PROVIDER_OPENCODE_GO, label: t('monitorCommon.providers.opencode_go') },
+  { value: PROVIDER_OLLAMA_CLOUD, label: t('monitorCommon.providers.ollama_cloud') },
 ])
 
 const enabledFilterOptions = computed(() => [
