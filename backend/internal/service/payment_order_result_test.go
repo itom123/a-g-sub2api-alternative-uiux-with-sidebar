@@ -9,6 +9,7 @@ import (
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/internal/payment"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/shopspring/decimal"
 )
 
 func TestShouldUseAlipayMobilePrecreate(t *testing.T) {
@@ -279,6 +280,19 @@ func TestCalculateCreateOrderPayAmountForBalanceIgnoresSubscriptionRate(t *testi
 
 func TestCalculateCreditedBalanceStillUsesRechargeMultiplier(t *testing.T) {
 	t.Parallel()
+
+	// Keep CNY recharge amounts stable when the USD ledger is rendered back to CNY.
+	const cnyPerUsd = 0.149170107
+	for _, amount := range []float64{100, 200, 1000} {
+		credited := calculateCreditedBalance(amount, cnyPerUsd)
+		backToCNY := decimal.NewFromFloat(credited).
+			Div(decimal.NewFromFloat(cnyPerUsd)).
+			Round(2).
+			InexactFloat64()
+		if backToCNY != amount {
+			t.Fatalf("CNY recharge %v converted to %v USD and back to %v CNY", amount, credited, backToCNY)
+		}
+	}
 
 	got := calculateCreditedBalance(10, 0.14)
 	if got != 1.4 {

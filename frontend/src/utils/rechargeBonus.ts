@@ -163,7 +163,9 @@ export function quoteRechargeBonus(
   const amount = Number.isFinite(paymentAmount) && paymentAmount > 0 ? paymentAmount : 0
   const rate = typeof opts.multiplier === 'number' && Number.isFinite(opts.multiplier) && opts.multiplier > 0 ? opts.multiplier : 1
   const digits = typeof opts.currencyDigits === 'number' && Number.isInteger(opts.currencyDigits) && opts.currencyDigits >= 0 ? opts.currencyDigits : 2
-  const base = roundRechargeAmount(amount * rate)
+  // Match backend ledger precision: retain 8 USD decimals for CNY conversion
+  // so displaying the credited balance back in CNY does not drift by cents.
+  const base = roundRechargeAmount(amount * rate, 8)
   const quote: RechargeBonusQuote = { mode, percent: 0, payBase: amount, base, bonus: 0, credited: base, tier: null }
   const tier = matchRechargeBonusTier(tiers, amount)
   if (!tier || tier.bonus_percent <= 0) return quote
@@ -172,7 +174,7 @@ export function quoteRechargeBonus(
     if (tier.bonus_percent >= 100) return quote
     const payBase = roundRechargeAmount((amount * (100 - tier.bonus_percent)) / 100, digits)
     if (payBase <= 0 || payBase >= amount) return quote
-    const paidCredit = roundRechargeAmount(payBase * rate)
+    const paidCredit = roundRechargeAmount(payBase * rate, 8)
     quote.payBase = payBase
     quote.bonus = Math.max(0, roundRechargeAmount(base - paidCredit))
     quote.percent = tier.bonus_percent

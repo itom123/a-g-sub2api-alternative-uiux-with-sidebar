@@ -26,9 +26,13 @@ func normalizeSubscriptionUSDToCNYRate(rate float64) float64 {
 }
 
 func calculateCreditedBalance(paymentAmount, multiplier float64) float64 {
+	// The USD ledger and users.balance support 8 decimal places. Do not round
+	// the CNY-to-USD conversion to cents: the UI converts the ledger amount
+	// back to CNY, and cent rounding here creates visible errors such as
+	// ¥100 -> ¥100.02. Persist at ledger precision instead.
 	return decimal.NewFromFloat(paymentAmount).
 		Mul(decimal.NewFromFloat(normalizeBalanceRechargeMultiplier(multiplier))).
-		Round(2).
+		Round(8).
 		InexactFloat64()
 }
 

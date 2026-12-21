@@ -82,6 +82,15 @@ describe('rechargeBonus helpers', () => {
     expect(calculateRechargeBonus(100, 0)).toBe(0)
   })
 
+  it('preserves CNY recharge amounts through the USD ledger conversion', () => {
+    const rate = 0.149170107
+    for (const amount of [100, 200, 1000]) {
+      const quote = quoteRechargeBonus([], amount, rate)
+      expect(quote.base).toBe(Number((amount * rate).toFixed(8)))
+      expect(Number((quote.base / rate).toFixed(2))).toBe(amount)
+    }
+  })
+
   it('quotes threshold by payment amount and bonus by credited base', () => {
     expect(quoteRechargeBonus(tiers, 100)).toMatchObject({ percent: 20, base: 100, bonus: 20, credited: 120 })
     // 1000 CNY × 0.14 = 140 USD base; threshold matched by the entered 1000 → 35%
