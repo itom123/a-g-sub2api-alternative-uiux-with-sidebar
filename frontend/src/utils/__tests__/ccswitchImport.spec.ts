@@ -46,7 +46,7 @@ describe('CC Switch credential routing and model policy', () => {
   it.each(['http://example.com', 'https://user:secret@example.com', 'https://example.com/?key=x', 'https://example.com/#secret', '/relative', 'javascript:alert(1)'])('rejects unsafe endpoint %s', value => expect(normalizeCcSwitchRoute(value)).toBeNull())
   it('rejects unknown group protocols and does not default them to Claude', () => {
     expect(ccSwitchClients(null)).toEqual([])
-    expect(ccSwitchClients({ platform: 'composite', claude_code_only: false })).toEqual(['codex'])
+    expect(ccSwitchClients({ platform: 'composite', claude_code_only: false })).toEqual(['codex', 'claude', 'gemini'])
     expect(ccSwitchClients({ platform: 'anthropic', claude_code_only: true })).toEqual(['claude'])
   })
   it('blocks removed models and role overrides absent from the key catalog', () => {
@@ -97,10 +97,27 @@ describe('CC Switch credential routing and model policy', () => {
   it('excludes dedicated media endpoints from chat/code model choices', () => {
     expect(ccSwitchModelsForClient(['gpt-test', 'gpt-image-2', 'grok-imagine-video', 'gemini-flash-image', 'text-embedding-3', 'gpt-audio'], 'openai', 'codex')).toEqual(['gpt-test'])
   })
+
+  it.each([
+    ['claude', 'claude-sonnet-test'], ['gemini', 'gemini-test'], ['codex', 'gpt-test']
+  ] as const)('imports an eligible Composite model into %s', (clientType, model) => {
+    const result = new URL(buildCcSwitchImportDeeplink({ ...base, platform: 'composite', clientType, model, allowedModels: [model] })).searchParams
+    expect(result.get('app')).toBe(clientType)
+    expect(result.get('endpoint')).toBe(base.baseUrl)
+    expect(result.get('model')).toBe(model)
+    if (clientType === 'codex') expect(JSON.parse(atob(result.get('config')!)).config).toContain('supports_websockets = false')
+  })
+
 })
 
 describe('selected-route model discovery', () => {
   afterEach(() => vi.unstubAllGlobals())
+  it.each(['claude', 'gemini'] as const)('uses the general authenticated Composite catalog for %s', async client => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [{ id: 'claude-test' }, { id: 'gemini-test' }] }) })
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await fetchCcSwitchModels('sk-test', 'composite', 'https://route.example', new AbortController().signal, client)).toEqual(['claude-test', 'gemini-test'])
+    expect(fetchMock.mock.calls[0][0]).toBe('https://route.example/v1/models')
+  })
   it.each([[401, 'discoveryUnauthorized'], [403, 'discoveryForbidden'], [429, 'discoveryRateLimited'], [503, 'discoveryError']])('preserves HTTP %s without displaying a gateway response body', async (status, expected) => {
     const body = vi.fn().mockResolvedValue({ message: 'private gateway response' })
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status, json: body }))

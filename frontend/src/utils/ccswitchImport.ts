@@ -55,15 +55,17 @@ export function ccSwitchClients(group: Pick<Group, 'platform' | 'claude_code_onl
   if (group.platform === 'antigravity') return group.claude_code_only ? ['claude'] : ['claude', 'claude-desktop', 'gemini']
   if (group.platform === 'gemini') return ['gemini']
   if (group.platform === 'grok') return ['grokbuild']
-  // The authenticated Codex manifest resolves composite Responses routes server-side.
-  if (group.platform === 'composite') return ['codex']
+  // Composite client choices retain authenticated, client-specific model discovery.
+  if (group.platform === 'composite') return ['codex', 'claude', 'gemini']
   if (getPlatformSpec(group.platform)?.gateway === 'openai') return ['codex']
-  return [] // Composite per-model protocol is not exposed by the current user API.
+  return []
 }
 
 export function ccSwitchModelsForClient(models: string[], platform: GroupPlatform, client: CcSwitchClientType): string[] {
   // /models also lists dedicated media/embedding endpoints; these are not coding/chat defaults.
   models = models.filter(model => !/(?:^|[\/_-])(?:image|imagine|video|embedding|embeddings|whisper|tts|stt|audio|realtime|moderation)(?:$|[\/_-])/i.test(model))
+  if (platform === 'composite' && client === 'claude') return models.filter(model => /^(?:anthropic\/)?claude-/i.test(model))
+  if (platform === 'composite' && client === 'gemini') return models.filter(model => /^(?:models\/)?gemini-/i.test(model))
   if (client === 'claude-desktop') return models.filter(isClaudeDesktopModel)
   if (platform === 'antigravity') return models.filter(model => client === 'gemini' ? /^(?:models\/)?gemini-/i.test(model) : /^(?:anthropic\/)?claude-/i.test(model))
   return models
@@ -90,13 +92,13 @@ export function ccSwitchDiscoveryErrorCode(error: unknown): CcSwitchDiscoveryErr
 }
 
 /** Query the selected configured route, including its prefix; never use a public price catalog. */
-export async function fetchCcSwitchModels(apiKey: string, platform: GroupPlatform, baseUrl: string, signal: AbortSignal): Promise<string[]> {
+export async function fetchCcSwitchModels(apiKey: string, platform: GroupPlatform, baseUrl: string, signal: AbortSignal, client: CcSwitchClientType = 'codex'): Promise<string[]> {
   const route = normalizeCcSwitchRoute(baseUrl)
   if (!route) throw new Error('Invalid model discovery route')
   let endpoint = route.replace(/\/v1$/, '')
   if (platform === 'antigravity' && !endpoint.endsWith('/antigravity')) endpoint += '/antigravity'
   endpoint += '/v1/models'
-  if (platform === 'composite') endpoint += '?client_version=ccswitch-import'
+  if (platform === 'composite' && client === 'codex') endpoint += '?client_version=ccswitch-import'
   let response: Response
   try {
     response = await fetch(endpoint, {
@@ -116,7 +118,7 @@ export async function fetchCcSwitchModels(apiKey: string, platform: GroupPlatfor
     throw new CcSwitchDiscoveryError(response.status === 401 ? 'discoveryUnauthorized'
       : response.status === 403 ? 'discoveryForbidden' : response.status === 429 ? 'discoveryRateLimited' : 'discoveryError')
   }
-  try { return parseCcSwitchModels(await response.json(), platform === 'composite') }
+  try { return parseCcSwitchModels(await response.json(), platform === 'composite' && client === 'codex') }
   catch (failure) { throw new CcSwitchDiscoveryError(signal.aborted ? 'discoveryTimeout' : failure instanceof TypeError ? 'discoveryNetworkError' : 'discoveryInvalidCatalog') }
 }
 
@@ -171,7 +173,8 @@ export function buildCcSwitchImportDeeplink(input: CcSwitchImportDeeplinkInput):
   }
   if (config.app === 'codex') {
     // Keep AG's authenticated provider config; only set transport when explicitly chosen.
-    const transport = input.codexTransport ? `supports_websockets = ${input.codexTransport === 'websocket'}\n` : ''
+    const selectedTransport = input.platform === 'composite' ? 'http' : input.codexTransport
+    const transport = selectedTransport ? `supports_websockets = ${selectedTransport === 'websocket'}\n` : ''
     const codexConfig = `model_provider = "sub2api"
 model = ${JSON.stringify(config.model)}
 web_search = "live"

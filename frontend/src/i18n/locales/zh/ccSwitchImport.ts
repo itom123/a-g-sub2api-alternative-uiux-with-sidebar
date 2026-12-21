@@ -5,7 +5,7 @@ export default {
   clients: { claude: 'Claude Code', 'claude-desktop': 'Claude Desktop（第三方推理）', codex: 'Codex', gemini: 'Gemini CLI', grokbuild: 'Grok Build' },
   desktopNote: '需要 CC Switch 4.0.26+。此操作将 Desktop 切换到独立的第三方配置，用于 Chat、Cowork 和 Code，历史保存在本机。在 CC Switch 确认后，请完全退出并重启 Desktop；此模式不保留 claude.ai 云端聊天同步。',
   unsupported: '无法确认此 Key 的客户端协议，或暂不支持自动导入。请使用手动配置说明。',
-  compositeNote: '此复合分组使用已核实的 Codex 模型目录进行自动导入；其他应用请按手动配置说明接入。',
+  compositeNote: '为此复合分组选择客户端及已核实的模型。Codex 使用 HTTP。',
   noRoutes: '尚未配置有效的 HTTPS 线路，请联系管理员设置 API 地址。',
   loading: '正在核实此 Key 的当前模型目录…', noModels: '此应用暂无可导入的模型。',
   catalogNote: '目录反映当前 Key 的分组策略，不代表上游此刻一定有可用容量。导入前将再次核实权限。',

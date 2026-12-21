@@ -101,11 +101,10 @@ type channelCache struct {
 	groupPlatform           map[int64]string                                    // groupID → platform
 
 	// 冷路径（CRUD 操作）
-	byID     map[int64]*Channel
-	loadedAt time.Time
-
-	// A retry backoff entry is not evidence that the group has no channel.
-	loadFailed bool
+	byID            map[int64]*Channel
+	loadedAt        time.Time
+	loadFailed      bool
+	isErrorFallback bool
 }
 
 // ChannelMappingResult 渠道映射查找结果
@@ -286,6 +285,7 @@ func (s *ChannelService) storeErrorCache() {
 	errorCache := newEmptyChannelCache()
 	errorCache.loadFailed = true
 	errorCache.loadedAt = time.Now().Add(-(channelCacheTTL - channelErrorTTL))
+	errorCache.isErrorFallback = true
 	s.cache.Store(errorCache)
 }
 
@@ -508,6 +508,23 @@ func (s *ChannelService) GetChannelForGroup(ctx context.Context, groupID int64) 
 		return nil, nil
 	}
 
+	return ch.Clone(), nil
+}
+
+// GetChannelForGroupStrict 与 GetChannelForGroup 类似，但在数据库加载失败后的短时
+// error-backoff 空缓存窗口期内仍返回错误，供安全/特性开关实现 fail-closed 策略。
+func (s *ChannelService) GetChannelForGroupStrict(ctx context.Context, groupID int64) (*Channel, error) {
+	cache, err := s.loadCache(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if cache.isErrorFallback {
+		return nil, fmt.Errorf("channel cache is in error backoff state")
+	}
+	ch, ok := cache.channelByGroupID[groupID]
+	if !ok || !ch.IsActive() {
+		return nil, nil
+	}
 	return ch.Clone(), nil
 }
 

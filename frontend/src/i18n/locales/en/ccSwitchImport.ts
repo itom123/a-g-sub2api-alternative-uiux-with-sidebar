@@ -1,6 +1,6 @@
 export default {
   codexTransport: 'Codex transport', codexTransportDefault: 'Keep client default', codexTransportHttp: 'HTTP streaming', codexTransportWebSocket: 'WebSocket',
-  compositeNote: 'Automatic import for this composite group uses its verified Codex model catalog. Use the manual setup guide for other applications.',
+  compositeNote: 'Choose a client and a verified model for this Composite group. Codex uses HTTP.',
   title: 'Import into CC Switch', description: 'Choose the application, configured route and a model available to this key.',
   client: 'Application', route: 'Region / route', model: 'Default model', chooseModel: 'Choose a model', defaultRoute: 'Default route',
   clients: { claude: 'Claude Code', 'claude-desktop': 'Claude Desktop (third-party inference)', codex: 'Codex', gemini: 'Gemini CLI', grokbuild: 'Grok Build' },
