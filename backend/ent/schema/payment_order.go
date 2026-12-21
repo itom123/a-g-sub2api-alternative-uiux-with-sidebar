@@ -44,8 +44,9 @@ func (PaymentOrder) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "text"}),
 
 		// 金额信息
+		// USD credited to the balance ledger; same precision as users.balance.
 		field.Float("amount").
-			SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}),
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}),
 		field.Float("pay_amount").
 			SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}),
 		field.Float("fee_rate").
@@ -53,7 +54,7 @@ func (PaymentOrder) Fields() []ent.Field {
 			Default(0),
 		// 充值赠送额度（USD）。已计入 amount；单独记录用于订单展示与推广返利基数剔除。
 		field.Float("bonus_amount").
-			SchemaType(map[string]string{dialect.Postgres: "decimal(20,2)"}).
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}).
 			Default(0),
 		field.String("recharge_code").
 			MaxLen(64),

@@ -79,7 +79,8 @@ describe('rechargeBonus helpers', () => {
 
   it('calculates bonus on the credited base with cent rounding', () => {
     expect(calculateRechargeBonus(100, 20)).toBe(20)
-    expect(calculateRechargeBonus(33.33, 15)).toBe(5)
+    // Ledger precision (8 decimals), matching backend calculateRechargeBonus.
+    expect(calculateRechargeBonus(33.33, 15)).toBe(4.9995)
     expect(calculateRechargeBonus(100, 0)).toBe(0)
   })
 
@@ -89,6 +90,13 @@ describe('rechargeBonus helpers', () => {
       const quote = quoteRechargeBonus([], amount, rate)
       expect(quote.base).toBe(Number((amount * rate).toFixed(8)))
       expect(Number((quote.base / rate).toFixed(2))).toBe(amount)
+
+      const bonus = quoteRechargeBonus([{ min_amount: 100, bonus_percent: 20 }], amount, rate)
+      expect(Number((bonus.credited / rate).toFixed(2))).toBe(Number((amount * 1.2).toFixed(2)))
+      expect(Number((bonus.bonus / rate).toFixed(2))).toBe(Number((amount * 0.2).toFixed(2)))
+
+      const discount = quoteRechargeBonus([{ min_amount: 100, bonus_percent: 20 }], amount, { mode: 'discount', multiplier: rate })
+      expect(Number((discount.credited / rate).toFixed(2))).toBe(amount)
     }
   })
 

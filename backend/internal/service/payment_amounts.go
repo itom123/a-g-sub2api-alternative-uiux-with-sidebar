@@ -25,14 +25,17 @@ func normalizeSubscriptionUSDToCNYRate(rate float64) float64 {
 	return rate
 }
 
+// rechargeLedgerDigits is the USD precision of users.balance, redeem_codes.value
+// and payment_orders.amount/bonus_amount (migration 913).
+const rechargeLedgerDigits = 8
+
 func calculateCreditedBalance(paymentAmount, multiplier float64) float64 {
-	// The USD ledger and users.balance support 8 decimal places. Do not round
-	// the CNY-to-USD conversion to cents: the UI converts the ledger amount
-	// back to CNY, and cent rounding here creates visible errors such as
-	// ¥100 -> ¥100.02. Persist at ledger precision instead.
+	// Do not round the CNY-to-USD conversion to cents: the UI converts the
+	// ledger amount back to CNY, and cent rounding creates visible errors such
+	// as ¥100 -> ¥100.02. Persist at ledger precision instead.
 	return decimal.NewFromFloat(paymentAmount).
 		Mul(decimal.NewFromFloat(normalizeBalanceRechargeMultiplier(multiplier))).
-		Round(8).
+		Round(rechargeLedgerDigits).
 		InexactFloat64()
 }
 
