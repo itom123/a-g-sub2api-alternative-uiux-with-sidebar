@@ -1,5 +1,8 @@
 # Syncing with upstream (Wei-Shaw/sub2api)
 
+See [v0.2.32](upgrades/v0.2.32/README.md) for the production listener contract,
+8K pricing migration and preservation inventory.
+
 The v0.2.30 integration review and current preservation inventory are in
 [`upgrades/v0.2.30/`](upgrades/v0.2.30/README.md). Stable `v0.2.30` resolves to
 `bbdd6de93857a7c3c1a678488f9a963ba4406896`; it introduces no SQL migration.

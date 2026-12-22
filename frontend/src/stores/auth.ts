@@ -6,6 +6,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed, onScopeDispose, readonly } from 'vue'
 import { authAPI, isTotp2FARequired, passkeyAPI, type LoginResponse } from '@/api'
+import { getStoredUserID } from '@/api/tokenRefresh'
 import type {
   User,
   LoginRequest,
@@ -21,6 +22,16 @@ const TOKEN_EXPIRES_AT_KEY = 'token_expires_at' // 存储过期时间戳而非�
 const PENDING_AUTH_SESSION_KEY = 'pending_auth_session'
 const AUTO_REFRESH_INTERVAL = 60 * 1000 // 60 seconds for user data refresh
 const TOKEN_REFRESH_BUFFER = 120 * 1000 // 120 seconds before expiry to refresh token
+
+function sessionChangedError() {
+  return Object.assign(new Error('Session changed while refreshing.'), {
+    code: 'AUTH_SESSION_CHANGED'
+  })
+}
+
+function sessionChanged(error: unknown) {
+  return (error as { code?: string } | null)?.code === 'AUTH_SESSION_CHANGED'
+}
 
 type PendingAuthTokenField = 'pending_auth_token' | 'pending_oauth_token'
 
@@ -85,6 +96,9 @@ export const useAuthStore = defineStore('auth', () => {
   const pendingAuthSession = ref<PendingAuthSessionSummary | null>(null)
   let refreshIntervalId: ReturnType<typeof setInterval> | null = null
   let tokenRefreshTimeoutId: ReturnType<typeof setTimeout> | null = null
+  // Profile reads from the timer, dashboard and payments can finish out of order.
+  // Token rotation keeps the session, while login, restoration and logout replace it.
+  let appliedProfileRequest = 0
 
   // ==================== Computed ====================
 
@@ -515,7 +529,7 @@ export const useAuthStore = defineStore('auth', () => {
       clearPendingAuthSession()
       return userData
     } catch (error) {
-      if (current()) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
+      if (current() && !sessionChanged(error)) clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       throw error
     }
   }
@@ -571,7 +585,17 @@ export const useAuthStore = defineStore('auth', () => {
     const initialToken = localStorage.getItem(AUTH_TOKEN_KEY)
     try {
       const response = await authAPI.getCurrentUser(profileController.signal)
-      if (version !== session || request !== profile || !acceptingProfile) {
+      if (version !== session || !acceptingProfile) {
+        if (user.value) return user.value
+        throw sessionChangedError()
+      }
+      const currentToken = localStorage.getItem(AUTH_TOKEN_KEY)
+      if (initialToken !== currentToken && (!currentToken || getStoredUserID() !== response.data.id)) {
+        clearHarnessOwner()
+        if (response.data.harness_owner && user.value) return user.value
+        throw sessionChangedError()
+      }
+      if (request < appliedProfileRequest || (request !== profile && (response.data.harness_owner || harnessRecheckNeeded.value))) {
         if (user.value) return user.value
         throw new Error('Session changed')
       }
@@ -583,6 +607,7 @@ export const useAuthStore = defineStore('auth', () => {
         if (user.value) return user.value
         throw new Error('Session changed')
       }
+      appliedProfileRequest = request
       if (response.data.run_mode) {
         runMode.value = response.data.run_mode
       }
@@ -606,7 +631,7 @@ export const useAuthStore = defineStore('auth', () => {
       clearHarnessOwner()
       harnessRecheckNeeded.value = recheck
       // If refresh fails with 401, clear auth state
-      if (status === 401) {
+      if (status === 401 && !sessionChanged(error)) {
         clearAuth({ preservePendingAuthSession: pendingAuthSession.value !== null })
       }
       throw error

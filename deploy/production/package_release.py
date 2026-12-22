@@ -168,7 +168,7 @@ def build(args):
     if temporary.exists():
         raise ValueError("Temporary package binary already exists")
     try:
-        ldflags = "-s -w -X main.Version=" + version + " -X main.Commit=" + sha + " -X main.Date=" + build_date + " -X main.BuildType=source"
+        ldflags = "-s -w -X main.Version=" + version + " -X main.Commit=" + sha + " -X main.Date=" + build_date + " -X main.BuildType=source -X main.controllerManaged=true"
         subprocess.run(["go", "build", "-mod=readonly", "-tags=embed", "-trimpath", "-buildvcs=false", "-ldflags=" + ldflags,
                         "-o", str(temporary), "./cmd/server"], cwd=root / "backend", env=env, check=True)
         if source_inventory(root) != files:

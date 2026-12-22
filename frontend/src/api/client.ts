@@ -171,7 +171,12 @@ apiClient.interceptors.response.use(
       // whether it still owns the session when the response arrives.
       const signingIn = url === '/auth/login' || url === '/auth/login/2fa' || url === '/auth/register' ||
         url === '/auth/passkey/login/begin' || url === '/auth/passkey/login/finish'
-      if (status === 401 && !signingIn && !originalRequest._retry) {
+      // 401: Try to refresh the token if we have a refresh token
+      // This handles TOKEN_EXPIRED, INVALID_TOKEN, TOKEN_REVOKED, etc.
+      // The upstream account can lose authorization while the admin session is valid.
+      const quotaAuthFailure = apiData.reason === 'OPENAI_QUOTA_UPSTREAM_ERROR' ||
+        apiData.reason === 'OPENAI_QUOTA_RESET_UPSTREAM_ERROR'
+      if (status === 401 && !signingIn && !quotaAuthFailure && !originalRequest._retry) {
         const refreshToken = localStorage.getItem('refresh_token')
         const isAuthEndpoint =
           url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh')
