@@ -30,6 +30,8 @@ function mountView() {
   return mount(ChannelsView, {
     global: {
       stubs: {
+        PricingVisibilityPanel: true,
+        StandardPricingCatalog: true,
         AppLayout: defineComponent({ template: '<main><slot /></main>' }),
         TablePageLayout: defineComponent({
           template: '<section><slot name="filters" /><slot name="table" /><slot name="pagination" /></section>'
@@ -67,7 +69,7 @@ function makeChannel(): Channel {
 async function editAndSubmitDescription(value: string) {
   const wrapper = mountView()
   await flushPromises()
-  const edit = wrapper.findAll('button').find(button => button.text() === 'common.edit')
+  const edit = wrapper.findAll('button').find(button => button.attributes('aria-label') === 'common.edit')
   expect(edit).toBeDefined()
   await edit!.trigger('click')
   await flushPromises()
