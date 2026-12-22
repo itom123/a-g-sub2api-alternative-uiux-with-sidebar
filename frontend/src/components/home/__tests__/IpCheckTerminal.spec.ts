@@ -28,7 +28,7 @@ function render(locale = 'en') {
   return mount(IpCheckTerminal, {
     global: {
       plugins: [createI18n({ legacy: false, locale, messages: { en: { ipCheck: en }, zh: { ipCheck: zh } } })],
-      stubs: { AgGlitchMark: true, SignalIcon: { props: ['aspect', 'label'], template: '<i :data-aspect="aspect" />' } },
+      stubs: { NetworkGlobe: true, SignalIcon: { props: ['aspect', 'label'], template: '<i :data-aspect="aspect" />' } },
     },
   })
 }
@@ -43,8 +43,7 @@ describe('IpCheckTerminal', () => {
   it('asks nothing until the visitor presses run, and says plainly that nothing is collected', () => {
     const wrapper = render()
     expect(api.check).not.toHaveBeenCalled()
-    expect(wrapper.text()).toContain('Nothing happens until you do')
-    // The promise is always on screen, not folded away.
+    expect(wrapper.text()).toContain('No lookup runs until you start')
     expect(wrapper.get('[data-testid="ip-check-promise"]').text()).toContain('We do not collect your data')
     expect(wrapper.find('[data-testid="ip-check-result"]').exists()).toBe(false)
   })
@@ -62,7 +61,6 @@ describe('IpCheckTerminal', () => {
     expect(line('datacenter').text()).toContain('[hit]')
     expect(line('datacenter').text()).toContain('203.0.112.0/20')
     expect(line('tor').text()).toContain('[ok]')
-    // A list that could not be asked is shown as unverified, never as clear.
     expect(line('dnsbl:dronebl').text()).toContain('[??]')
     expect(line('dnsbl:dronebl').text()).toContain('not reached')
     expect(line('dnsbl:spamcop').text()).toContain('[--]')
@@ -88,7 +86,6 @@ describe('IpCheckTerminal', () => {
     expect(wrapper.get('[data-testid="ip-check-verdict"]').text()).toBe('Local network')
   })
 
-  // Kind words, nothing about the site's business, and an honest account of how the lists are asked.
   it('explains privacy in plain words without naming the business', () => {
     const wrapper = render('zh')
     expect(wrapper.get('[data-testid="ip-check-promise"]').text()).toContain('我们不收集你的数据')

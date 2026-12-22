@@ -1,10 +1,4 @@
-/**
- * The IP check's browser-side signals. They are computed here and never sent anywhere: the browser's time zone and
- * language are compared with the country the server found for the IP. A time zone outside the table below is
- * "unverified", never a match.
- */
-
-/** IANA time zone → ISO country, for the places AG_>'s visitors most often connect from. */
+// Compare locally. A missing time zone mapping is unverified.
 const ZONE_COUNTRY: Record<string, string> = {
   'Asia/Shanghai': 'CN', 'Asia/Chongqing': 'CN', 'Asia/Harbin': 'CN', 'Asia/Urumqi': 'CN', 'PRC': 'CN',
   'Asia/Hong_Kong': 'HK', 'Asia/Macau': 'MO', 'Asia/Taipei': 'TW', 'Asia/Tokyo': 'JP', 'Asia/Seoul': 'KR',

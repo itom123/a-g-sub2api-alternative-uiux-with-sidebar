@@ -1,13 +1,10 @@
 <template>
   <div class="ag-landing">
-    <!-- The public home (owner, 6 December 2026): the IP check and nothing else — no game, no model plaza, no pricing or
-         exchange rate, no docs, nothing that says what the site is for. The header keeps the mark, language, theme and
-         the way in for members. -->
     <header class="ag-landing-nav">
-      <!-- The mark is the letters AG: no wordmark beside it; the name stays for screen readers. -->
       <RouterLink class="ag-brand" to="/home" :aria-label="app.siteName"><AgGlitchMark :size="56" :label="app.siteName" /></RouterLink>
       <nav :aria-label="t('ipCheck.siteNav')">
-        <LocaleSwitcher /><ThemeToggle />
+        <LocaleSwitcher in-place />
+        <ThemeToggle />
         <RouterLink class="btn btn-secondary" :to="entry" data-testid="landing-entry">{{ auth.isAuthenticated ? t('home.dashboard') : t('home.login') }}</RouterLink>
       </nav>
     </header>
@@ -36,14 +33,44 @@ const entry = computed(() => auth.isAuthenticated ? auth.isAdmin ? '/admin/dashb
 const year = new Date().getFullYear()
 </script>
 <style scoped>
-.ag-landing { display: flex; flex-direction: column; min-height: 100vh; max-width: 1180px; margin: auto; padding: 0 clamp(14px, 3vw, 32px); line-height: 1.6; }
-.ag-landing-nav { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; border-block: 1px solid; background: var(--ag-paper); }
-.ag-brand { display: inline-flex; align-items: center; }
-nav { display: flex; align-items: center; gap: clamp(8px, 1.5vw, 16px); font-size: 14px; }
-nav .btn { min-height: 39px; }
-/* The check sits on the golden section of the free height: 38.2% of it above, 61.8% below, not dead centre. */
-.ag-landing-main { flex: 1; display: flex; flex-direction: column; padding: clamp(12px, 4vh, 48px) 0; }
-.ag-landing-main::before { content: ''; flex: 382 1 0; }
-.ag-landing-main::after { content: ''; flex: 618 1 0; }
-footer { border-top: 1px solid; padding: 18px 0; font-size: 13px; }
+:global(html:has(.ag-landing)) { scrollbar-gutter: auto; }
+.ag-landing {
+  --gutter: clamp(18px, 5vw, 120px);
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--ag-paper);
+  font-family: var(--ag-font-mono);
+}
+.ag-landing-nav, footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px var(--gutter);
+}
+.ag-landing-nav {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  gap: 8px;
+  background: var(--ag-paper);
+  border-bottom: 1px solid;
+}
+.ag-brand { display: inline-flex; }
+nav { display: flex; align-items: center; gap: clamp(6px, 1vw, 16px); font-size: 14px; }
+nav :deep(.btn) { min-height: 40px; }
+.ag-landing-main { flex: 1; display: flex; min-width: 0; }
+footer { border-top: 1px solid; font-size: 13px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+@media (max-width: 540px) {
+  .ag-landing-nav { padding-block: 10px; }
+  footer { padding-block: 10px max(10px, env(safe-area-inset-bottom)); }
+  .ag-brand :deep(svg) { width: 44px; }
+  .ag-landing-nav nav { gap: 6px !important; }
+  .ag-landing-nav nav :deep(.btn:not(.ag-theme-toggle)) {
+    padding-inline: 9px !important;
+    white-space: nowrap;
+    font-size: 13px !important;
+  }
+}
 </style>

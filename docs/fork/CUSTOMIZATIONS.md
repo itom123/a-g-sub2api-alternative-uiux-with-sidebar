@@ -578,8 +578,8 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
   header and © in its footer; the game (`ArcadeGame.vue`, its tests), the model plaza, channels, monitor and docs links,
   the exchange rate and the signed-in live-models list are gone, and `HomeView.vue` shows the same page whatever the
   compact-home setting says (an administrator's own home content still replaces it). The `/api/v1/arcade` routes remain
-  but nothing links to them. The terminal: a fixed dark surface with the glitching mark and `$ agctl ip-check --self`;
-  under the lead an always-visible promise, "我们不收集你的数据 …", in kind words with nothing about the business. The
+  but nothing links to them. The full-viewport terminal shares the page background in both themes. It keeps
+  the glitching mark, `$ agctl ip-check --self` and the privacy notice "我们不收集你的数据 …" visible. The
   fetch is a plain `fetch` with `credentials: 'omit'`, no Authorization header, `no-referrer`, `no-store`, so a member's
   check is never tied to their account. Nothing is asked until the visitor presses run (the blocklist and
   Cymru lookups send the IP to those operators as DNS names, so the visit alone never does). Then the checks type out one
@@ -587,8 +587,8 @@ CLI 界面，也可以提供给客户检查自己的ip纯洁度（非侵入，�
   browser's time zone and language are compared with the IP's country on the device only (`ipCheckLocal.ts`). Under the
   terminal, "关于你的隐私" says that only the visitor's own network is checked, that blocklists are asked the way mail
   servers ask, that nothing is uploaded from the browser, the one-minute limit, and that the score is only for their own
-  reference. The score carries its grade letter. Inside the terminal the state tokens take their dark-surface values in
-  both themes.
+  reference. The score carries its grade letter. Changing language on the landing page translates the current report
+  or error in place without another lookup.
 - **Registration notice (`RegisterView.vue`).** Above the form, whether registration is on or off: "{site} 不对外开放注册，也
   不是面向公众提供的服务；本站仅供受邀成员内部调试与学习使用" and a request not to register uninvited, as an amber-rail note.
   In the form, a required confirmation ("我是受邀成员，已知悉 … 不对外开放，仅供内部调试与学习使用"): neither the email

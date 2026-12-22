@@ -1,14 +1,12 @@
-// The home page's network check (owner, 6 December 2026: the home page keeps only this check, in kind words, with nothing
-// sensitive, clear that no data is collected and that it is purely for the visitor's own knowledge).
 export default {
   siteNav: 'Site',
-  title: 'Network check',
-  lead: 'See how the IP you are online with right now looks on public lists. The result shows only on your own screen, for your own knowledge.',
+  title: 'IP check',
+  lead: 'Check whether your public IP is listed as a VPN, a relay or a source of spam.',
   command: 'agctl ip-check --self',
   run: 'Start check',
   rerun: 'Check again',
   running: 'Checking…',
-  idle: 'Press “Start check” when you are ready. Nothing happens until you do.',
+  idle: 'No lookup runs until you start.',
   querying: 'Reading the public lists',
   score: 'Cleanliness',
   scoreNote: 'Out of 100: the higher the score, the fewer marks on public lists. It is only a reference, not how any website will see your network.',
@@ -41,7 +39,7 @@ export default {
   rateLimited: 'That was a lot of checks. Please try again in a minute.',
   privacyTitle: 'About your privacy',
   privacy: {
-    nothing: 'We do not collect your data. The result of this check shows only on your screen; it is not written to any record, not tied to any account, and gone when you close the page.',
+    nothing: 'We do not collect your data. Results stay on this page and are never linked to your account.',
     self: 'It only checks your own current network; there is no way to check anyone else.',
     dns: 'For the public blocklists it asks each list’s public lookup service whether this address is listed, the way mail servers check incoming mail; the Tor, datacenter and VPN lists are compared here directly.',
     browser: 'Time zone and language are compared in your browser and never uploaded. No cookies, no tracking, no sign-in needed.',
