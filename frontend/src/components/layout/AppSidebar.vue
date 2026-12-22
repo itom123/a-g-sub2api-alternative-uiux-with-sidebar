@@ -355,7 +355,7 @@ function buildSelfNavItems(withDashboard: boolean): NavItem[] {
   const items: NavItem[] = []
   items.push(
     { path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, section: 'connect' },
-    { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, hideInSimpleMode: true, featureFlag: flagAvailableChannels, section: 'connect' },
+    { path: '/available-channels', label: t('nav.availableChannels'), icon: RouteIcon, featureFlag: flagAvailableChannels, section: 'connect' },
     { path: '/model-plaza', query: { embedded: '1' }, label: t('nav.modelPlaza'), icon: PlazaIcon, featureFlag: flagModelPlaza, section: 'connect' },
     { path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, featureFlag: flagMCP, section: 'connect' },
     { path: '/connections', label: extensionLabel('nav.openclawWorkspace',extensionAccess.value.clawhub), icon: LinkIcon, section: 'apps' },
@@ -445,7 +445,7 @@ const adminNavItems = computed((): NavItem[] => {
   const baseItems: NavItem[] = [
     { path: '/admin/dashboard', label: t('nav.dashboard'), icon: DashboardIcon, section: 'monitor' },
     { path: '/admin/ops', label: t('nav.ops'), icon: OpsIcon, featureFlag: flagOpsMonitoring, section: 'monitor' },
-    { path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: ChannelMonitorIcon, hideInSimpleMode: true, featureFlag: flagChannelMonitor, section: 'monitor' },
+    { path: '/admin/channels/monitor', label: t('nav.channelMonitor'), icon: ChannelMonitorIcon, featureFlag: flagChannelMonitor, section: 'monitor' },
     { path: '/admin/usage', label: t('nav.usage'), icon: UsageIcon, section: 'monitor' },
     { path: '/admin/accounts', label: t('nav.accounts'), icon: DatabaseIcon, section: 'upstream' },
     { path: '/admin/groups', label: t('nav.groups'), icon: GroupsIcon, section: 'upstream' },
@@ -474,6 +474,8 @@ const adminNavItems = computed((): NavItem[] => {
   if (authStore.isSimpleMode) {
     const filtered = visible.filter(item => !item.hideInSimpleMode)
     filtered.push({ path: '/keys', label: t('nav.apiKeys'), icon: KeyIcon, section: 'connect' })
+    filtered.push(...applyFeatureFlags(buildSelfNavItems(false).filter(item =>
+      item.path === '/available-channels' || item.path === '/monitor')))
     if (flagMCP()) filtered.push({ path: '/settings/mcp', label: t('mcp.title'), icon: MCPIcon, section: 'connect' })
     filtered.push({ path: '/admin/settings', label: t('nav.settings'), icon: CogIcon, section: 'system' })
     for (const cm of customMenuItemsForAdmin.value) {

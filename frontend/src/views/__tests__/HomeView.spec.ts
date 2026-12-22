@@ -44,8 +44,6 @@ describe('public home', () => {
     expect(mountHome({ home_content: 'https://example.com/home' }).get('iframe').attributes('src')).toBe('https://example.com/home')
   })
 
-  // Owner, 6 December 2026: the IP check and nothing else — no game, model plaza, pricing, docs or anything about the
-  // business — whatever the compact-home or feature settings say.
   it('shows the IP check and nothing about the business, in every mode', () => {
     for (const settings of [{}, { compact_home_enabled: true, model_plaza_enabled: true, doc_url: 'https://docs.example.com', available_channels_enabled: true, channel_monitor_enabled: true }]) {
       const wrapper = mountHome(settings)

@@ -1,11 +1,3 @@
-/**
- * The home page's IP check (backend `internal/ipcheck`): the report for the address this browser connects from. The
- * server checks nothing else; there is no parameter for another address.
- *
- * It is a plain fetch, not the API client: no credentials, no Authorization header and no referrer, so a signed-in
- * member's check is never tied to their account, and nothing is cached (owner, 6 December 2026: "purely for their own
- * knowledge", "no data is collected").
- */
 import { buildApiUrl } from './url'
 
 export type IpCheckState = 'hit' | 'clear' | 'unverified' | 'na'
@@ -44,6 +36,7 @@ export class IpCheckError extends Error {
   }
 }
 
+// Keep this request outside the authenticated API client so it cannot acquire account headers.
 export async function checkMyIp(): Promise<IpCheckReport> {
   const response = await fetch(buildApiUrl('/ip-check'), {
     method: 'GET',

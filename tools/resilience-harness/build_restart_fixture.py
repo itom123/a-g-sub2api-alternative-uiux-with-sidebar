@@ -105,7 +105,7 @@ def main():
     (target / token_path).write_bytes(patched_token)
     (target / "internal/service/handover_fixture_ci.go").write_text(HANDOVER_SOURCE)
     env = dict(os.environ, CGO_ENABLED="0")
-    subprocess.run(["go", "build", "-trimpath", "-ldflags=-s -w -X main.Commit=" + args.source_sha,
+    subprocess.run(["go", "build", "-trimpath", "-ldflags=-s -w -X main.controllerManaged=true -X main.Commit=" + args.source_sha,
                     "-o", str(output), "./cmd/server"], cwd=target, env=env, check=True)
     controls = binary_controls(args.normal_app, output)
     controls["workspace_source_unchanged"] = source_hash(source) == original_tree_hash

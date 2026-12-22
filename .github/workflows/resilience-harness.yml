@@ -128,7 +128,7 @@ jobs:
         env:
           APP_SHA: ${{ matrix.lane == 'main' && needs.refs.outputs.main || needs.refs.outputs.candidate }}
         run: |
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.Commit=$APP_SHA" -o "$RUNNER_TEMP/sub2api" ./cmd/server
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.Commit=$APP_SHA -X main.controllerManaged=true" -o "$RUNNER_TEMP/sub2api" ./cmd/server
       - name: Verify immutable handover wrapper contract
         if: matrix.profile == 'handover'
         shell: bash

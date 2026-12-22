@@ -417,6 +417,8 @@ require_text deploy/production/launchd-run.sh 'finish_drainer drain_preempted' "
 require_text deploy/production/launchd-run.sh 'SHUTDOWN_GRACE_SECONDS' "wrapper shares the backend environment"
 require_text deploy/production/tests/test_launchd_wrapper.py 'test_successor_crash_controller_restore_starts_old_bytes_while_predecessor_drains' "wrapper rollback executes the controller restore path"
 require_text deploy/production/tests/test_launchd_wrapper.py 'test_external_stop_forces_ignoring_children_within_five_seconds' "wrapper external stop fits launchd default"
+require_text deploy/production/package_release.py 'main.controllerManaged=true' "production uses a single listener"
+require_text backend/cmd/server/main.go 'controllerManaged != "true" && graceful.ShouldSupervise()' "external controller owns production supervision"
 # 26. Synthetic resilience gate survives upstream merges without weakening existing guards.
 require_text .github/workflows/resilience-harness.yml '727b91701a392de6ebc5027509f548bf39979e5216340d0faed8fa5e69c84f8b' "resilience harness pins Caddy archive checksum"
 require_text .github/workflows/resilience-harness.yml 'retention-days: 7' "resilience artifacts have bounded retention"
