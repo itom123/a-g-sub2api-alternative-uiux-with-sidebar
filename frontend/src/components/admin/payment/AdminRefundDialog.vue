@@ -94,12 +94,13 @@
         <label class="input-label">{{ t('payment.admin.refundAmount') }}</label>
         <div class="relative">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{{ creditedAmountSymbol }}</span>
-          <CurrencyInput
-            v-model.number="form.amount"
+          <input
+            v-model.number="refundCny"
+            :disabled="!currencyRate"
             type="number"
             step="0.01"
             min="0.01"
-            :max="toCny(maxRefundable)"
+            :max="maxRefundableCny"
             class="input pl-7"
             required
           />
@@ -151,7 +152,7 @@
         <button
           type="submit"
           form="refund-form"
-          :disabled="submitting || form.amount <= 0 || (requireForce && !form.force)"
+          :disabled="submitting || !currencyRate || form.amount <= 0 || (requireForce && !form.force)"
           class="rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-dark-800"
         >
           {{ submitting ? t('common.processing') : t('payment.admin.confirmRefund') }}
@@ -163,8 +164,7 @@
 
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { formatCny, toCny } from '@/utils/currency'
-import CurrencyInput from '@/components/common/CurrencyInput.vue'
+import { currencyRate, formatCny, fromCny, toCny } from '@/utils/currency'
 import { reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -212,6 +212,24 @@ const maxRefundable = computed(() => {
   return props.order.amount - actuallyRefunded.value
 })
 
+// Show whole fen in the input but keep the exact ledger credit for a full refund.
+const maxRefundableCny = computed(() => Number(toCny(maxRefundable.value).toFixed(2)))
+const refundCny = computed({
+  get: () => {
+    if (!currencyRate.value || form.amount <= 0) return ''
+    if (form.amount === maxRefundable.value) return maxRefundableCny.value
+    return Number(toCny(form.amount).toPrecision(12))
+  },
+  set: (value: number | string) => {
+    if (!currencyRate.value || value === '') {
+      form.amount = 0
+      return
+    }
+    const cny = Number(value)
+    form.amount = cny === maxRefundableCny.value ? maxRefundable.value : fromCny(cny)
+  }
+})
+
 const balanceInsufficient = computed(() => {
   if (props.userBalance == null || !props.order) return false
   return props.userBalance < form.amount
@@ -236,7 +254,7 @@ function formatDateTime(dateStr: string): string {
 }
 
 function handleSubmit() {
-  if (form.amount <= 0 || form.amount > maxRefundable.value) return
+  if (!currencyRate.value || !Number.isFinite(form.amount) || form.amount <= 0 || form.amount > maxRefundable.value) return
   if (props.requireForce && !form.force) return
   emit('confirm', { ...form })
 }

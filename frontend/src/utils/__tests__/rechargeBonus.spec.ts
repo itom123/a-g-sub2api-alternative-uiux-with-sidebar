@@ -77,10 +77,27 @@ describe('rechargeBonus helpers', () => {
     expect(matchRechargeBonusTier([{ min_amount: 0.3, bonus_percent: 1 }], 0.1 + 0.2)).not.toBeNull()
   })
 
-  it('calculates bonus on the credited base with cent rounding', () => {
+  it('calculates bonus on the credited base at ledger precision', () => {
     expect(calculateRechargeBonus(100, 20)).toBe(20)
-    expect(calculateRechargeBonus(33.33, 15)).toBe(5)
+    // Ledger precision (8 decimals), matching backend calculateRechargeBonus.
+    expect(calculateRechargeBonus(33.33, 15)).toBe(4.9995)
     expect(calculateRechargeBonus(100, 0)).toBe(0)
+  })
+
+  it('preserves CNY recharge amounts through the USD ledger conversion', () => {
+    const rate = 0.149170107
+    for (const amount of [100, 200, 1000]) {
+      const quote = quoteRechargeBonus([], amount, rate)
+      expect(quote.base).toBe(Number((amount * rate).toFixed(8)))
+      expect(Number((quote.base / rate).toFixed(2))).toBe(amount)
+
+      const bonus = quoteRechargeBonus([{ min_amount: 100, bonus_percent: 20 }], amount, rate)
+      expect(Number((bonus.credited / rate).toFixed(2))).toBe(Number((amount * 1.2).toFixed(2)))
+      expect(Number((bonus.bonus / rate).toFixed(2))).toBe(Number((amount * 0.2).toFixed(2)))
+
+      const discount = quoteRechargeBonus([{ min_amount: 100, bonus_percent: 20 }], amount, { mode: 'discount', multiplier: rate })
+      expect(Number((discount.credited / rate).toFixed(2))).toBe(amount)
+    }
   })
 
   it('quotes threshold by payment amount and bonus by credited base', () => {

@@ -623,6 +623,9 @@ func TestQueryAndFinalizeRefundPassesPendingAuditTimeToProvider(t *testing.T) {
 	ctx := context.Background()
 	client := newPaymentConfigServiceTestClient(t)
 	order := createPendingRefundOrderForTest(t, ctx, client, "query-requested-at")
+	const credit = 14.9170107
+	order, err := order.Update().SetAmount(credit).SetRefundAmount(credit).SetPayAmount(100).Save(ctx)
+	require.NoError(t, err)
 	pendingAudit, err := client.PaymentAuditLog.Query().
 		Where(paymentauditlog.OrderIDEQ(strconv.FormatInt(order.ID, 10)), paymentauditlog.ActionEQ("REFUND_PENDING")).
 		Only(ctx)
@@ -636,6 +639,8 @@ func TestQueryAndFinalizeRefundPassesPendingAuditTimeToProvider(t *testing.T) {
 	_, err = svc.QueryAndFinalizeRefund(ctx, order.ID)
 	require.NoError(t, err)
 	require.Equal(t, "rf_test", prov.lastQuery.RefundID)
+	require.Equal(t, "100.00", prov.lastQuery.Amount)
+	require.Equal(t, credit, svc.refundFinalizePlan(order).BalanceToDeduct)
 	require.True(t, pendingAudit.CreatedAt.Equal(prov.lastQuery.RequestedAt), "RequestedAt = %v, want %v", prov.lastQuery.RequestedAt, pendingAudit.CreatedAt)
 }
 

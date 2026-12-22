@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import type { PaymentOrder } from '@/types/payment'
+import { currencyRate } from '@/utils/currency'
 import AdminRefundDialog from '../AdminRefundDialog.vue'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
@@ -24,6 +25,23 @@ async function openRefund(overrides: Partial<PaymentOrder> = {}) {
 const warning = 'payment.admin.insufficientBalance'
 
 describe('refund balance warning', () => {
+  it('keeps the exact ledger credit when the full CNY refund is displayed or re-entered', async () => {
+    currencyRate.value = { ...currencyRate.value!, cnyPerUsd: 6.70376 }
+    const credit = 14.9170107
+    const wrapper = await openRefund({ amount: credit, refund_amount: credit, status: 'REFUND_REQUESTED' })
+    const field = wrapper.get('input[type="number"]')
+    const input = field.element as HTMLInputElement
+    expect(input.valueAsNumber).toBe(Number((credit * 6.70376).toFixed(2)))
+    expect(input.checkValidity()).toBe(true)
+    const full = input.value
+    await field.setValue('20')
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')?.[0]?.[0]).toMatchObject({ amount: 20 / 6.70376 })
+    await field.setValue(full)
+    await wrapper.get('form').trigger('submit')
+    expect(wrapper.emitted('confirm')?.[1]?.[0]).toMatchObject({ amount: credit })
+  })
+
   it('compares the available balance with the edited refund amount', async () => {
     const wrapper = await openRefund()
     expect(wrapper.text()).toContain(warning)
