@@ -1206,3 +1206,11 @@ Retire this fork layer only after an upstream replacement preserves existing
 personal installs, managed device/security epochs, owner isolation, shared key
 quotas, single-use approvals and financial privacy. Migrate durable identities
 explicitly; do not drop the new tables or silently convert a managed session.
+
+## 39. Controller-managed startup
+
+The dedicated production and resilience builds select standalone startup via
+main.controllerManaged=true. Preserve the single listening process required by
+the external controller and prebind before initializing providers. Other Unix
+builds can use the upstream supervisor and worker. See the
+[v0.2.32 review](upgrades/v0.2.32/README.md) and both server shutdown suites.

@@ -3,40 +3,49 @@ package sysutil
 
 import (
 	"log"
-	"os"
 	"runtime"
-	"time"
+	"sync"
 )
 
-// RestartService triggers a service restart by gracefully exiting.
-//
-// The process supervisor owns the restart: systemd on Linux and launchd on
-// macOS. Both deployments configure the service to stay alive, so exiting is
-// safer than trying to replace the running process from inside the request.
+var (
+	reloadMu   sync.RWMutex
+	reloadHook func() error
+)
+
+// SetSupervisorReloadFunc registers a zero-downtime reload callback provided by
+// the in-process blue-green supervisor worker runtime.
+func SetSupervisorReloadFunc(fn func() error) {
+	reloadMu.Lock()
+	reloadHook = fn
+	reloadMu.Unlock()
+}
+
+// HasSupervisorReload reports whether the current process can trigger a
+// zero-downtime supervisor reload without exiting PID 1 / MainPID.
+func HasSupervisorReload() bool {
+	reloadMu.RLock()
+	ok := reloadHook != nil
+	reloadMu.RUnlock()
+	return ok
+}
+
+// RestartService triggers a zero-downtime blue-green worker switch when running
+// under the built-in supervisor (Linux, macOS, FreeBSD, Docker, systemd), or
+// falls back to a graceful process exit on unsupervised Linux deployments.
 func RestartService() error {
-	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
-		log.Printf("Service restart is not configured for %s", runtime.GOOS)
-		return nil
+	reloadMu.RLock()
+	fn := reloadHook
+	reloadMu.RUnlock()
+
+	if fn != nil {
+		log.Println("Initiating zero-downtime blue-green worker reload via supervisor...")
+		return fn()
 	}
 
-	log.Println("Initiating service restart by graceful exit...")
-	if runtime.GOOS == "darwin" {
-		log.Println("launchd will automatically restart the service (KeepAlive=true)")
-	} else {
-		log.Println("systemd will automatically restart the service (Restart=always)")
-	}
-
-	// Give a moment for logs to flush and response to be sent
-	go func() {
-		time.Sleep(100 * time.Millisecond)
-		os.Exit(0)
-	}()
-
-	return nil
+	return fallbackRestartService()
 }
 
 // RestartServiceAsync is a fire-and-forget version of RestartService.
-// It logs errors instead of returning them, suitable for goroutine usage.
 func RestartServiceAsync() {
 	if err := RestartService(); err != nil {
 		log.Printf("Service restart failed: %v", err)
