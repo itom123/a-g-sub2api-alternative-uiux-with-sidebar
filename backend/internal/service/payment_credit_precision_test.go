@@ -32,6 +32,7 @@ func TestPaymentOrderCreditColumnsMatchBalanceLedgerPrecision(t *testing.T) {
 	require.Equal(t, "decimal(20,8)", ledger)
 	require.Equal(t, ledger, schemaType(migrate.PaymentOrdersTable, "amount"))
 	require.Equal(t, ledger, schemaType(migrate.PaymentOrdersTable, "bonus_amount"))
+	require.Equal(t, ledger, schemaType(migrate.PaymentOrdersTable, "refund_amount"))
 	require.Equal(t, ledger, schemaType(migrate.RedeemCodesTable, "value"))
 	require.Equal(t, "decimal(20,2)", schemaType(migrate.PaymentOrdersTable, "pay_amount"), "the money actually paid keeps currency precision")
 }

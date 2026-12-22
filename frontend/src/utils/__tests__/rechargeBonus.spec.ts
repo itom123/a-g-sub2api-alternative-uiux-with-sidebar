@@ -77,7 +77,7 @@ describe('rechargeBonus helpers', () => {
     expect(matchRechargeBonusTier([{ min_amount: 0.3, bonus_percent: 1 }], 0.1 + 0.2)).not.toBeNull()
   })
 
-  it('calculates bonus on the credited base with cent rounding', () => {
+  it('calculates bonus on the credited base at ledger precision', () => {
     expect(calculateRechargeBonus(100, 20)).toBe(20)
     // Ledger precision (8 decimals), matching backend calculateRechargeBonus.
     expect(calculateRechargeBonus(33.33, 15)).toBe(4.9995)

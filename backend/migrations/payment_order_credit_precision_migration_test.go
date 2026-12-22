@@ -22,7 +22,9 @@ func TestPaymentOrderCreditPrecisionMigration(t *testing.T) {
 		statements = append(statements, line)
 	}
 	require.Equal(t, []string{
-		"ALTER TABLE payment_orders ALTER COLUMN amount TYPE DECIMAL(20,8);",
-		"ALTER TABLE payment_orders ALTER COLUMN bonus_amount TYPE DECIMAL(20,8);",
-	}, statements, "only the USD credit columns change; pay_amount and refund_amount keep currency precision")
+		"ALTER TABLE payment_orders",
+		"ALTER COLUMN amount TYPE DECIMAL(20,8),",
+		"ALTER COLUMN bonus_amount TYPE DECIMAL(20,8),",
+		"ALTER COLUMN refund_amount TYPE DECIMAL(20,8);",
+	}, statements, "credit and refund share ledger precision; pay_amount keeps currency precision")
 }
