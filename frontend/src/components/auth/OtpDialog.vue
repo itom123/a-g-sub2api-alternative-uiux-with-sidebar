@@ -5,9 +5,9 @@
     aria-modal="true"
     :aria-labelledby="titleId"
     :aria-busy="busy"
-    class="fixed inset-0 overflow-y-auto"
+    class="fixed inset-0 overflow-y-auto overscroll-contain"
     tabindex="-1"
-    @keydown.esc.stop.prevent="!busy && emit('cancel')"
+    @keydown.esc.stop="cancel"
     @keydown.tab.stop="panel && keepTabInDialog($event, panel)"
   >
     <div class="flex min-h-full items-center justify-center p-4">
@@ -18,14 +18,22 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { enterDialog, keepTabInDialog } from '@/utils/dialogFocus'
+import { useModalScrollLock } from '@/composables/useModalScrollLock'
 
 const props = defineProps<{ busy: boolean; dismissOnBackdrop?: boolean }>()
 const emit = defineEmits<{ cancel: [] }>()
 const panel = ref<HTMLElement | null>(null)
 const titleId = useId()
 let trigger: HTMLElement | null = null
+useModalScrollLock(computed(() => panel.value !== null))
+
+function cancel(event: KeyboardEvent) {
+  if (event.isComposing || event.defaultPrevented) return
+  event.preventDefault()
+  if (!props.busy) emit('cancel')
+}
 
 onMounted(() => {
   trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null

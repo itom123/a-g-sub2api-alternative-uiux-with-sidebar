@@ -1,12 +1,12 @@
 <template>
   <OtpDialog v-slot="{ titleId }" class="z-50" :busy="methodLoading || setupLoading || verifying" dismiss-on-backdrop @cancel="emit('close')">
-    <div class="relative min-w-0 w-full max-w-md transform rounded-xl bg-white p-6 shadow-xl transition-all dark:bg-dark-800">
+    <div class="ag-modal-panel relative min-w-0 w-full max-w-md p-6">
       <!-- Header -->
       <div class="mb-6 text-center">
         <h3 :id="titleId" class="text-xl font-semibold text-gray-900 dark:text-white">
           {{ t('profile.totp.setupTitle') }}
         </h3>
-        <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+        <p ref="instructions" tabindex="-1" class="mt-2 text-sm text-gray-500 dark:text-gray-400">
           {{ stepDescription }}
         </p>
       </div>
@@ -18,7 +18,7 @@
           <LoadingSpinner size="xl" />
         </div>
 
-        <template v-else>
+        <form v-else class="space-y-6" @submit.prevent="handleVerifyAndSetup">
           <!-- Email verification -->
           <div v-if="verificationMethod === 'email'" class="space-y-4">
             <div>
@@ -29,13 +29,14 @@
                   type="text"
                   maxlength="6"
                   inputmode="numeric"
+                  :disabled="setupLoading"
                   class="input min-w-0 flex-[1_1_11rem]" autocomplete="one-time-code"
                   :placeholder="t('profile.totp.enterEmailCode')"
                 />
                 <button
                   type="button"
                   class="btn btn-secondary whitespace-nowrap"
-                  :disabled="sendingCode || codeCooldown > 0"
+                  :disabled="setupLoading || sendingCode || codeCooldown > 0"
                   @click="handleSendCode"
                 >
                   {{ codeCooldown > 0 ? `${codeCooldown}s` : (sendingCode ? t('common.sending') : t('profile.totp.sendCode')) }}
@@ -51,6 +52,7 @@
               <input :id="`${fieldId}-verify-form-password`"
                 v-model="verifyForm.password"
                 type="password"
+                :disabled="setupLoading"
                 autocomplete="current-password"
                 class="input"
                 :placeholder="t('profile.totp.enterPassword')"
@@ -59,19 +61,18 @@
           </div>
 
           <div class="flex justify-end gap-3 pt-4">
-            <button type="button" class="btn btn-secondary" @click="$emit('close')">
+            <button type="button" class="btn btn-secondary" :disabled="setupLoading" @click="$emit('close')">
               {{ t('common.cancel') }}
             </button>
             <button
-              type="button"
+              type="submit"
               class="btn btn-primary"
               :disabled="!canProceedFromVerify || setupLoading"
-              @click="handleVerifyAndSetup"
             >
               {{ setupLoading ? t('common.loading') : t('common.next') }}
             </button>
           </div>
-        </template>
+        </form>
       </div>
 
       <!-- Step 1: Show QR Code -->
@@ -80,7 +81,7 @@
         <template v-if="setupData">
           <div class="flex justify-center">
             <div class="rounded-lg border border-gray-200 p-4 bg-white dark:border-dark-600 dark:bg-white">
-              <img :src="qrCodeDataUrl" alt="QR Code" class="h-48 w-48" />
+              <img :src="qrCodeDataUrl" :alt="t('profile.totp.qrCode')" class="h-auto w-48 max-w-full" />
             </div>
           </div>
 
@@ -89,13 +90,13 @@
               {{ t('profile.totp.manualEntry') }}
             </p>
             <div class="flex items-center justify-center gap-2">
-              <code class="rounded bg-gray-100 px-3 py-2 font-mono text-sm dark:bg-dark-700">
+              <code class="min-w-0 break-all py-2 font-mono text-sm">
                 {{ setupData.secret }}
               </code>
               <button
                 :aria-label="t('common.copy')"
                 type="button"
-                class="rounded p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-700"
+                class="shrink-0 p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-700"
                 @click="copySecret"
               >
                 <Icon name="clipboard" size="md" />
@@ -183,6 +184,7 @@ const setupData = ref<TotpSetupResponse | null>(null)
 const verifying = ref(false)
 const code = ref<string[]>(['', '', '', '', '', ''])
 const digits = ref<InstanceType<typeof OtpDigits> | null>(null)
+const instructions = ref<HTMLElement | null>(null)
 const qrCodeDataUrl = ref('')
 
 const stepDescription = computed(() => {
@@ -230,8 +232,9 @@ watch(
 )
 
 watch(step, value => {
-  if (value === 2) nextTick(() => digits.value?.focus())
-})
+  if (value === 1) instructions.value?.focus()
+  if (value === 2) digits.value?.focus()
+}, { flush: 'post' })
 
 const copySecret = async () => {
   if (setupData.value) {
@@ -286,6 +289,7 @@ const handleSendCode = async () => {
 }
 
 const handleVerifyAndSetup = async () => {
+  if (setupLoading.value || !canProceedFromVerify.value) return
   setupLoading.value = true
 
   try {

@@ -1,6 +1,6 @@
 <template>
   <OtpDialog v-slot="{ titleId }" class="z-50" :busy="methodLoading || loading" dismiss-on-backdrop @cancel="emit('close')">
-    <div class="relative min-w-0 w-full max-w-md transform rounded-xl bg-white p-6 shadow-xl transition-all dark:bg-dark-800">
+    <div class="ag-modal-panel relative min-w-0 w-full max-w-md p-6">
       <!-- Header -->
       <div class="mb-6">
         <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
@@ -29,13 +29,14 @@
               type="text"
               maxlength="6"
               inputmode="numeric"
+              :disabled="loading"
               class="input min-w-0 flex-[1_1_11rem]" autocomplete="one-time-code"
               :placeholder="t('profile.totp.enterEmailCode')"
             />
             <button
               type="button"
               class="btn btn-secondary whitespace-nowrap"
-              :disabled="sendingCode || codeCooldown > 0"
+              :disabled="loading || sendingCode || codeCooldown > 0"
               @click="handleSendCode"
             >
               {{ codeCooldown > 0 ? `${codeCooldown}s` : (sendingCode ? t('common.sending') : t('profile.totp.sendCode')) }}
@@ -45,11 +46,12 @@
 
         <!-- Password verification -->
         <div v-else>
-          <label for="password" class="input-label">
+          <label :for="`${fieldId}-password`" class="input-label">
             {{ t('profile.currentPassword') }}
           </label>
           <input
-            id="password"
+            :id="`${fieldId}-password`"
+            :disabled="loading"
             v-model="form.password"
             type="password"
             autocomplete="current-password"
@@ -59,8 +61,8 @@
         </div>
 
         <!-- Actions -->
-        <div class="flex justify-end gap-3 pt-4">
-          <button type="button" class="btn btn-secondary" @click="$emit('close')">
+        <div class="flex flex-wrap justify-end gap-3 pt-4">
+          <button type="button" class="btn btn-secondary" :disabled="loading" @click="$emit('close')">
             {{ t('common.cancel') }}
           </button>
           <button
@@ -157,7 +159,7 @@ const handleSendCode = async () => {
 }
 
 const handleDisable = async () => {
-  if (!canSubmit.value) return
+  if (loading.value || !canSubmit.value) return
 
   loading.value = true
 

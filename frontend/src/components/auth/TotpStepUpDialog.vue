@@ -1,6 +1,6 @@
 <template>
   <OtpDialog v-if="controller.visible.value" v-slot="{ titleId }" class="z-[60]" :busy="verifying" dismiss-on-backdrop @cancel="handleCancel">
-    <div class="relative min-w-0 w-full max-w-md transform rounded-xl bg-white p-6 shadow-xl transition-all dark:bg-dark-800">
+    <div class="ag-modal-panel relative min-w-0 w-full max-w-md p-6">
       <div class="mb-6 text-center">
         <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-100 dark:bg-primary-900/30">
           <Icon name="lock" size="lg" class="text-primary-600 dark:text-primary-400" />
