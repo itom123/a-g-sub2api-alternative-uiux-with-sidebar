@@ -24,18 +24,14 @@
                 <h2 class="min-w-0 [overflow-wrap:anywhere] text-2xl font-semibold text-gray-900 dark:text-white">
                   {{ displayName }}
                 </h2>
-                <span :class="['badge', user?.role === 'admin' ? 'badge-primary' : 'badge-gray']">
-                  {{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}
-                </span>
-                <span aria-hidden="true" class="text-xs">·</span>
-                <span
-                  :class="['badge', user?.status === 'active' ? 'badge-success' : 'badge-danger']"
-                >
-                  {{
-                    user?.status === 'active'
-                      ? t('common.active')
-                      : t('common.disabled')
-                  }}
+                <span class="inline-flex items-center gap-2">
+                  <span :class="['badge', user?.role === 'admin' ? 'badge-primary' : 'badge-gray']">
+                    {{ user?.role === 'admin' ? t('profile.administrator') : t('profile.user') }}
+                  </span>
+                  <span aria-hidden="true" class="text-xs">·</span>
+                  <span :class="['badge', user?.status === 'active' ? 'badge-success' : 'badge-danger']">
+                    {{ user?.status === 'active' ? t('common.active') : t('common.disabled') }}
+                  </span>
                 </span>
               </div>
 

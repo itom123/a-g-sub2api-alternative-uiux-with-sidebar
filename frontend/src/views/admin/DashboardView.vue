@@ -71,7 +71,7 @@
                   {{ t('admin.dashboard.users') }}
                 </p>
                 <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                  +<GlitchValue :value="formatNumber(stats.today_new_users)" />
+                  <GlitchValue :value="formatNumber(stats.today_new_users, true)" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
                   {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_users)" />
@@ -353,13 +353,10 @@ const formatTokens = (value: number | undefined): string => {
   return value.toLocaleString()
 }
 
-const toFiniteNumber = (value: unknown): number => {
-  const numberValue = Number(value)
-  return Number.isFinite(numberValue) ? numberValue : 0
-}
-
-const formatNumber = (value: number | null | undefined): string => {
-  return value == null ? '—' : toFiniteNumber(value).toLocaleString()
+const formatNumber = (value: number | null | undefined, signed = false): string => {
+  const count = Number(value)
+  if (value == null || !Number.isFinite(count)) return '—'
+  return signed ? count.toLocaleString(undefined, { signDisplay: 'exceptZero' }) : count.toLocaleString()
 }
 
 function tokenCost(label: string, value: number | null | undefined, tone: string) {

@@ -121,6 +121,23 @@ describe('admin DashboardView', () => {
     })
   })
 
+  it.each([[null, '—'], [0, '0'], [17, '+17']] as const)('shows the new user count for %s', async (value, expected) => {
+    getSnapshotV2.mockResolvedValueOnce({
+      stats: { ...createDashboardStats(), today_new_users: value }, trend: [], models: []
+    })
+    const wrapper = mount(DashboardView, {
+      global: { stubs: {
+        RouterLink: RouterLinkStub,
+        AppLayout: { template: '<div><slot /></div>' }, LoadingSpinner: true,
+        Icon: true, DateRangePicker: true, Select: true, ModelDistributionChart: true,
+        TokenUsageTrend: true, Line: true
+      } }
+    })
+    await flushPromises()
+    const label = wrapper.findAll('p').find(el => el.text() === 'admin.dashboard.users')
+    expect(label?.element.nextElementSibling?.textContent?.trim()).toBe(expected)
+  })
+
   it('switches metrics and ignores a stale tokens response', async () => {
     let resolveTokens!: (value: any) => void
     getUserUsageTrend.mockImplementationOnce(() => new Promise(resolve => { resolveTokens = resolve }))
