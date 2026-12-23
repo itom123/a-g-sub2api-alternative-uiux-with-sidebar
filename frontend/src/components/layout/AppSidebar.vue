@@ -127,6 +127,8 @@
       </div>
     </nav>
 
+    <ApiStatus v-if="isDesktop ? !appStore.sidebarCollapsed : mobileOpen" />
+
     <!-- Bottom Section -->
     <div class="mt-auto border-t border-gray-100 p-3 dark:border-dark-800">
       <!-- Theme Toggle -->
@@ -168,6 +170,7 @@
 
 <script setup lang="ts">
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
+import ApiStatus from './ApiStatus.vue'
 import GlitchText from '@/components/brand/GlitchText.vue'
 import { glitchNow } from '@/components/brand/glitchClock'
 import { useRoutePrefetch } from '@/composables/useRoutePrefetch'

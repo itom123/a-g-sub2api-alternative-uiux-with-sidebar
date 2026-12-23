@@ -203,6 +203,18 @@ export default {
 
   // Navigation
   nav: {
+    apiStatus: {
+      title: 'API 状态',
+      hour: '近一小时',
+      passed: '通过数',
+      now: '当前',
+      pass: '正常',
+      fail: '失败',
+      unknown: '暂无',
+      missing: '暂无数据',
+      checked: '检测时间 {time}',
+      help: '每格代表五分钟。出现失败时显示红色，缺少数据时显示灰色。通过数为检测通过次数与实际检测总次数之比。'
+    },
     dashboard: '仪表盘',
     announcements: '公告',
     apiKeys: 'API 密钥',
