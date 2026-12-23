@@ -55,7 +55,7 @@
             { key: 'detail', icon: 'eye', label: t('common.view'), onSelect: () => emit('detail', row) },
             row.status === 'PENDING' && { key: 'cancel', icon: 'x', label: t('payment.orders.cancel'), onSelect: () => emit('cancel', row) },
             row.status === 'FAILED' && { key: 'retry', icon: 'refresh', label: t('payment.admin.retry'), onSelect: () => emit('retry', row) },
-            canRefundRow(row) && { key: 'refund', icon: 'dollar', label: t('payment.admin.refund'), tone: 'danger', onSelect: () => emit('refund', row) }
+            canRefundRow(row) && { key: 'refund', icon: 'banknote', label: t('payment.admin.refund'), tone: 'danger', onSelect: () => emit('refund', row) }
           ]"
         />
       </template>

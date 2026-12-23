@@ -21,7 +21,7 @@
             :mobile="mobile"
             :actions="[
               row.status === 'PENDING' && { key: 'cancel', icon: 'x', label: t('payment.orders.cancel'), onSelect: () => handleCancel(row.id) },
-              canRequestRefund(row) && { key: 'refund', icon: 'dollar', label: t('payment.orders.requestRefund'), onSelect: () => openRefundDialog(row) }
+              canRequestRefund(row) && { key: 'refund', icon: 'banknote', label: t('payment.orders.requestRefund'), onSelect: () => openRefundDialog(row) }
             ]"
           />
         </template>

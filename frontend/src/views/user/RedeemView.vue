@@ -212,7 +212,7 @@
                   <!-- 余额类型图标 -->
                   <Icon
                     v-if="isBalanceType(item.type)"
-                    name="dollar"
+                    name="banknote"
                     size="md"
                     :class="
                       item.value >= 0

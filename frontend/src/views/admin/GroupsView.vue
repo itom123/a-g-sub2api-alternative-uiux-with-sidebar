@@ -306,7 +306,7 @@
                 :disabled="isManagedOpenClawGroup(row.name)"
                 @click="handleRateMultipliers(row)"
               >
-                <Icon name="dollar" size="sm" aria-hidden="true" />
+                <Icon name="banknote" size="sm" aria-hidden="true" />
               </button>
               <button
                 v-if="!authStore.isSimpleMode"

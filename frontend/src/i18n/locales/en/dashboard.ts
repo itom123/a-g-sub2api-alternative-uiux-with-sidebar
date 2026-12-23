@@ -854,7 +854,7 @@ export default {
     concurrency: 'Concurrency',
     requests: 'requests',
     redeemCodeLabel: 'Redeem Code',
-    redeemCodePlaceholder: 'Enter your redeem code',
+    redeemCodePlaceholder: 'Redeem code',
     redeemCodeHint: 'Redeem codes are case-sensitive',
     redeeming: 'Redeeming...',
     redeemButton: 'Redeem Code',

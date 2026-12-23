@@ -737,7 +737,7 @@
                 @click="handleBalanceHistory(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="dollar" size="sm" class="text-gray-400" />
+                <Icon name="banknote" size="sm" class="text-gray-400" />
                 {{ t('admin.users.balanceHistory') }}
               </button>
 

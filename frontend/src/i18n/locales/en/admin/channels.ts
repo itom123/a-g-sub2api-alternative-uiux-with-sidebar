@@ -578,7 +578,7 @@ export default {
         currentFilter: 'Current filter',
       },
       filters: {
-        search: 'Search user/key/summary',
+        search: 'User, key or summary',
         from: 'From',
         to: 'To',
         allGroups: 'All Groups',
@@ -676,7 +676,7 @@ export default {
         apiModeResponses: 'Responses API',
         apiModeResponsesHint: 'Use /v1/responses with default instructions + input; best for self-check/Codex paths.',
         endpoint: 'Endpoint',
-        endpointPlaceholder: 'https://api.example.com',
+        endpointPlaceholder: 'https://api.example',
         useCurrentDomain: 'Use current service',
         apiKey: 'API Key',
         apiKeyPlaceholder: 'Enter API Key',

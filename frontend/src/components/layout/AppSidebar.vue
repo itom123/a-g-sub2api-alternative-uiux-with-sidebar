@@ -307,7 +307,7 @@ const AuditLogIcon = { render: () => h(Icon, { name: 'auditLog' }) }
 const TenantsIcon = { render: () => h(Icon, { name: 'navTenants' }) }
 const RouteIcon = { render: () => h(Icon, { name: 'railway' }) }
 const PlazaIcon = { render: () => h(Icon, { name: 'sparkles' }) }
-const TopUpIcon = { render: () => h(Icon, { name: 'dollar' }) }
+const TopUpIcon = { render: () => h(Icon, { name: 'banknote' }) }
 const PlanIcon = { render: () => h(Icon, { name: 'badge' }) }
 const OrdersIcon = { render: () => h(Icon, { name: 'clipboard' }) }
 const TicketIcon = { render: () => h(Icon, { name: 'ticket' }) }

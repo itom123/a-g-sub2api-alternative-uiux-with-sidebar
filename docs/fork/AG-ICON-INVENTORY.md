@@ -10,6 +10,7 @@ Use `Icon` for an AG action. Use its translated label for the button name. The d
 | Configure the service or a policy | `cog` | Settings, user defaults, operations, setup |
 | Read an overview | `grid` | Dashboard and overview navigation |
 | Choose a group | `navGroups`, provider mark and `sort` | Groups, API Keys, User API Keys, Upstream Accounts, selectors |
+| Show money, add funds or refund | `banknote` | Balance, quota, referrals, funding, orders, refunds and group pricing. Use the currency of the reading. |
 | Show concurrency | `capacity` | Account capacity, users and group limits |
 | Reload or set automatic refresh | `refresh`, `clock` | List toolbars, usage windows, monitoring |
 | Wait for a request | `loading` | Forms, imports, pending dialogs, payments, sign-in and connection jobs |
@@ -41,7 +42,7 @@ The 110 drawings use a 20-unit optical frame and a 1.5-unit stroke. Test the fra
 | Accounts and records | `gift`, `creditCard`, `mail`, `globe`, `user`, `userCircle`, `userPlus`, `users`, `waveform`, `document`, `clipboard`, `copy`, `inbox`, `folder`, `book`, `ticket` |
 | Access | `key`, `lock`, `lockOpen`, `shield`, `shieldX`, `login`, `logout` |
 | Data and service | `chartBar`, `presentation`, `trendingUp`, `trendingDown`, `database`, `cube`, `signal`, `cloud`, `server`, `cpu`, `calculator`, `bell` |
-| Appearance and feature marks | `sun`, `moon`, `trophy`, `bolt`, `sparkles`, `dollar`, `ban`, `swap`, `beaker`, `fire`, `badge`, `brain`, `camera`, `photo`, `lighthouse`, `priceTag` |
+| Appearance and feature marks | `sun`, `moon`, `trophy`, `bolt`, `sparkles`, `banknote`, `ban`, `swap`, `beaker`, `fire`, `badge`, `brain`, `camera`, `photo`, `lighthouse`, `priceTag` |
 
 Use `LoadingSpinner` for a pending state without a visible description. Use `Icon name="loading"` with `aria-hidden="true"` next to a status message. Honor reduced motion. Use `refresh` for an action that fetches the data again.
 

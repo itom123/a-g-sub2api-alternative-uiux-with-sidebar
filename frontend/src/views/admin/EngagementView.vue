@@ -188,7 +188,7 @@ const cards = computed<Array<{ key: string; icon: IconName; label: string; figur
   if (!s) return []
   return [
     { key: 'topups-7d', icon: 'trendingUp', label: t('engagement.stats.topups7'), figure: t('engagement.people', { count: s.expected_topups_7d.toFixed(1) }), caption: t('engagement.stats.topups7Caption', { count: s.likely_topup_7d }) },
-    { key: 'amount-30d', icon: 'dollar', label: t('engagement.stats.amount30'), figure: formatCny(s.expected_topup_amount_30d), caption: t('engagement.stats.amount30Caption') },
+    { key: 'amount-30d', icon: 'banknote', label: t('engagement.stats.amount30'), figure: formatCny(s.expected_topup_amount_30d), caption: t('engagement.stats.amount30Caption') },
     { key: 'spend-30d', icon: 'chartBar', label: t('engagement.stats.spend30'), figure: formatCny(s.expected_spend_30d), caption: t('engagement.stats.spend30Caption', { amount: formatCny(s.expected_balance_spend_30d) }) },
     { key: 'deplete-7d', icon: 'exclamationTriangle', label: t('engagement.stats.deplete7'), figure: t('engagement.people', { count: s.deplete_7d }), caption: t('engagement.stats.deplete7Caption', { amount: formatCny(s.balances) }) },
   ]

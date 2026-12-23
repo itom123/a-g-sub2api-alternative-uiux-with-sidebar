@@ -20,7 +20,7 @@
                 row.status === 'REFUND_REQUESTED' && { key: 'approve-refund', icon: 'check', label: t('payment.admin.approveRefund'), tone: 'go', onSelect: () => openRefundDialog(row) },
                 row.status === 'REFUND_FAILED' && { key: 'retry-refund', icon: 'refresh', label: t('payment.admin.retryRefund'), onSelect: () => openRefundDialog(row) },
                 row.status === 'REFUND_PENDING' && { key: 'query-refund', icon: 'sync', label: t('payment.admin.queryRefundStatus'), busy: refundQueryingIds.has(row.id), onSelect: () => handleQueryRefund(row) },
-                (row.status === 'COMPLETED' || row.status === 'PARTIALLY_REFUNDED') && { key: 'refund', icon: 'dollar', label: t('payment.admin.refund'), tone: 'danger', onSelect: () => openRefundDialog(row) }
+                (row.status === 'COMPLETED' || row.status === 'PARTIALLY_REFUNDED') && { key: 'refund', icon: 'banknote', label: t('payment.admin.refund'), tone: 'danger', onSelect: () => openRefundDialog(row) }
               ]"
             />
           </div>

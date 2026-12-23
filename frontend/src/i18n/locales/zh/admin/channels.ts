@@ -578,7 +578,7 @@ export default {
         currentFilter: '当前筛选结果',
       },
       filters: {
-        search: '按用户/Key/摘要搜索',
+        search: '用户、密钥或摘要',
         from: '开始时间',
         to: '结束时间',
         allGroups: '全部分组',
@@ -676,7 +676,7 @@ export default {
         apiModeResponses: 'Responses API',
         apiModeResponsesHint: '使用 /v1/responses，默认带 instructions + input；适合本站自检/Codex。',
         endpoint: '上游地址',
-        endpointPlaceholder: 'https://api.example.com',
+        endpointPlaceholder: 'https://api.example',
         useCurrentDomain: '使用当前服务',
         apiKey: 'API Key',
         apiKeyPlaceholder: '请输入 API Key',

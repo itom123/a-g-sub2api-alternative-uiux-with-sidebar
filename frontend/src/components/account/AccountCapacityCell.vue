@@ -7,7 +7,7 @@
 
     <!-- 5h窗口费用限制 -->
     <CapacityBadge v-if="showWindowCost" :color-class="windowCostClass" :tooltip="windowCostTooltip" :current="'¥' + formatCost(currentWindowCost)" :max="'¥' + formatCost(account.window_cost_limit)">
-      <Icon name="dollar" size="2xs" />
+      <Icon name="banknote" size="2xs" />
     </CapacityBadge>
 
     <!-- 会话数量限制 -->

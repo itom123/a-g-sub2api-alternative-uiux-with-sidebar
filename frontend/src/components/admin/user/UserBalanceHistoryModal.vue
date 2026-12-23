@@ -251,7 +251,7 @@ const isSubscriptionType = (type: string) => type === 'subscription'
 
 // Icon name based on type
 const getIconName = (item: BalanceHistoryItem) => {
-  if (isBalanceType(item.type)) return 'dollar'
+  if (isBalanceType(item.type)) return 'banknote'
   if (isSubscriptionType(item.type)) return 'badge'
   return 'bolt' // concurrency
 }
