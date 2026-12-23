@@ -904,6 +904,14 @@ html.dark {
 :root body .select-trigger:not(#ag),
 :root body .date-picker-trigger:not(#ag) { min-height: var(--ag-control); height: var(--ag-control); padding-block: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .select-trigger:not(#ag) { padding-inline: var(--ag-g-12); gap: var(--ag-g-7); }
+/* Show the full selected value when granting access or changing a setting. */
+:root body :is(.ag-consent, .ag-settings) .select-trigger:not(#ag) { height: auto; padding-block: var(--ag-g-7); }
+:root body :is(.ag-consent, .ag-settings) .select-value:not(#ag) { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+:root body .ag-consent p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+@media (max-width: 639px) {
+  .ag-consent { padding: var(--ag-g-24) var(--ag-g-15); }
+  :root body .ag-consent .card:not(#ag) { padding: var(--ag-g-15); }
+}
 /* Account for the chevron without losing space to two large insets. Use each label's
    intrinsic size in a flexible row. The grid takes over when the row no longer fits. */
 :root body [data-ag-toolbar] .select-trigger:not(#ag) { padding-inline: var(--ag-g-9); }
@@ -991,6 +999,7 @@ html.dark {
 :root body [data-ag-fit='fill'] :is([class~='flex-wrap'], [class~='flex-wrap-reverse'], [class~='sm:flex-wrap'], [class~='md:flex-wrap'], [class~='lg:flex-wrap']):has(> .btn):not(:has(input, .select-trigger, select)) > * > .btn:not(#ag) { width: 100%; min-width: 0; justify-content: center; }
 @media (max-width: 639px) {
   :root body :is(.card-header, .card-footer, .card-body, .modal-header, .modal-footer, .modal-body, .dialog-header, .dialog-footer, .dialog-body):not(#ag),
+  :root body .card > :is(.p-6, .px-6.py-4):not(#ag),
   :root body .card:is(.p-3, .p-4, .p-5, .p-6):not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
 }
 

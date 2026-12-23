@@ -10,7 +10,7 @@
       :aria-controls="isOpen ? listId : undefined"
       :id="id"
       :aria-label="ariaLabel || (id ? undefined : selectedLabel || placeholderText)"
-      :aria-describedby="ariaDescribedby || (ariaLabel || id ? valueId : undefined)"
+      :aria-describedby="descriptionIds"
       :class="[
         'select-trigger',
         canClear && 'select-has-clear',
@@ -189,6 +189,12 @@ const props = withDefaults(defineProps<Props>(), {
   remote: false,
   loading: false
 })
+// Announce both the selected value and the caller's instructions.
+const descriptionIds = computed(() => {
+  const value = props.ariaLabel || props.id ? valueId : undefined
+  return [value, props.ariaDescribedby].filter(Boolean).join(' ') || undefined
+})
+
 
 const emit = defineEmits<Emits>()
 

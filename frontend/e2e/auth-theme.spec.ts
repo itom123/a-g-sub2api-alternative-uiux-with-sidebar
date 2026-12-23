@@ -50,3 +50,29 @@ for (const locale of ['zh', 'en'] as const) {
     await expect.poll(() => sampleTheme(page)).toEqual({ samePaper: true, fades: true, visible: true, ink: 'black' })
   })
 }
+
+for (const locale of ['zh', 'en'] as const) {
+  test(`email verification keeps a stable resend target · ${locale}`, async ({ page }) => {
+    await prepare(page, 'light', false, 'user', locale)
+    await page.addInitScript(() => {
+      sessionStorage.setItem('register_data', JSON.stringify({
+        email: 'reviewer@example.invalid', password: 'fixture-form-only'
+      }))
+    })
+    let sends = 0
+    await page.route('**/api/v1/auth/send-verify-code', route => route.fulfill({
+      json: { code: 0, data: { countdown: sends++ ? 60 : 0 } }
+    }))
+    await page.goto('/email-verify')
+    const resend = page.getByRole('button', { name: locale === 'en' ? 'Resend verification code' : '重新发送验证码' })
+    await expect.poll(() => sends).toBe(1)
+    await expect(resend).toBeEnabled()
+    const height = await resend.evaluate(el => el.getBoundingClientRect().height)
+    expect(height).toBeGreaterThanOrEqual(39)
+    await resend.press('Enter')
+    const countdown = page.getByRole('button', { name: locale === 'en' ? /Resend code in/ : /秒后可重新发送/ })
+    await expect(countdown).toBeDisabled()
+    expect(await countdown.evaluate(el => el.getBoundingClientRect().height)).toBe(height)
+    expect(sends).toBe(2)
+  })
+}

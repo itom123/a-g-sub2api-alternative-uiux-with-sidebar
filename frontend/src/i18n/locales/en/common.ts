@@ -330,7 +330,7 @@ export default {
     emailPlaceholder: 'Enter your email',
     passwordLabel: 'Password',
     passwordPlaceholder: 'Enter your password',
-    createPasswordPlaceholder: 'Create a strong password',
+    createPasswordPlaceholder: 'Create a password',
     passwordHint: 'At least 6 characters',
     emailRequired: 'Email is required',
     invalidEmail: 'Please enter a valid email address',
@@ -503,6 +503,7 @@ export default {
       callbackMissingResumeToken: 'The WeChat payment callback is missing the resume token.'
     },
     oauth: {
+      denied: 'Authorization was declined. Return to the app to try again.',
       callbackTitle: 'OAuth Callback',
       callbackHint: 'Copy the code and state back to the admin authorization flow when needed.',
       invalidCallbackTitle: 'Invalid sign-in callback',
@@ -526,9 +527,9 @@ export default {
     resetPasswordTitle: 'Set New Password',
     resetPasswordHint: 'Enter your new password below.',
     newPassword: 'New Password',
-    newPasswordPlaceholder: 'Enter your new password',
+    newPasswordPlaceholder: 'New password',
     confirmPassword: 'Confirm Password',
-    confirmPasswordPlaceholder: 'Confirm your new password',
+    confirmPasswordPlaceholder: 'Repeat password',
     confirmPasswordRequired: 'Please confirm your password',
     passwordsDoNotMatch: 'Passwords do not match',
     resetPassword: 'Reset Password',

@@ -501,6 +501,7 @@ export default {
       callbackMissingResumeToken: '微信支付回调缺少恢复令牌。'
     },
     oauth: {
+      denied: '已取消授权。你可以返回应用重试。',
       callbackTitle: 'OAuth 回调',
       callbackHint: '按需将授权码和状态值复制回后台授权流程。',
       invalidCallbackTitle: '无效的登录回调',

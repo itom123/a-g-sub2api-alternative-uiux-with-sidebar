@@ -380,7 +380,7 @@ onMounted(async () => {
     params.get('error_description') || params.get('error_message') || ''
 
   if (fragmentError) {
-    appStore.showError(fragmentErrorDescription || fragmentError)
+    appStore.showError(fragmentError === 'access_denied' ? t('auth.oauth.denied') : fragmentErrorDescription || fragmentError)
     return
   }
   if (!tokenResponse) {
@@ -409,7 +409,7 @@ watch(
   error,
   (message) => {
     if (message) {
-      appStore.showError(message)
+      appStore.showError(message === 'access_denied' ? t('auth.oauth.denied') : message)
     }
   },
   { immediate: true }
