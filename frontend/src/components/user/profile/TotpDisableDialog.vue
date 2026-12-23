@@ -25,9 +25,9 @@
         <form v-else @submit.prevent="handleDisable" class="space-y-4">
           <!-- Email verification -->
           <div v-if="verificationMethod === 'email'">
-            <label class="input-label">{{ t('profile.totp.emailCode') }}</label>
+            <label :for="`${fieldId}-email-code`" class="input-label">{{ t('profile.totp.emailCode') }}</label>
             <div class="flex gap-2">
-              <input
+              <input :id="`${fieldId}-email-code`"
                 v-model="form.emailCode"
                 type="text"
                 maxlength="6"
@@ -82,11 +82,13 @@
 
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { useId, ref, onMounted, onUnmounted, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { totpAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
+
+const fieldId = useId()
 
 const emit = defineEmits<{
   close: []

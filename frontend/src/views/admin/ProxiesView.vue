@@ -136,52 +136,52 @@
           </template>
 
           <template #cell-address="{ row }">
-            <div class="flex items-center gap-1.5">
-              <code class="code text-xs">{{ row.host }}:{{ row.port }}</code>
-              <div class="relative">
+            <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+              <code class="code break-all text-xs">{{ row.host }}:{{ row.port }}</code>
+              <span class="inline-flex shrink-0 items-center">
                 <button
                   type="button"
-                  class="rounded p-0.5 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400"
+                  class="ag-row-action"
                   :title="t('admin.proxies.copyProxyUrl')"
+                  :aria-label="t('admin.proxies.copyProxyUrl')"
                   @click.stop="copyProxyUrl(row)"
-                  @contextmenu.prevent="toggleCopyMenu(row.id)"
+                  @contextmenu.prevent.stop="toggleCopyMenu(row, $event)"
+                  @keydown.down.prevent="toggleCopyMenu(row, $event)"
                 >
-                  <Icon name="copy" size="sm" />
+                  <Icon name="copy" size="sm" aria-hidden="true" />
                 </button>
-                <!-- 右键展开格式选择菜单 -->
-                <div
-                  v-if="copyMenuProxyId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1 w-auto min-w-[180px] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-500 dark:bg-dark-700"
+                <button
+                  type="button"
+                  class="ag-row-action"
+                  aria-haspopup="menu"
+                  :title="t('admin.proxies.copyFormats')"
+                  :aria-label="t('admin.proxies.copyFormats')"
+                  :aria-expanded="copyMenu?.row.id === row.id"
+                  :aria-controls="copyMenu?.row.id === row.id ? copyMenuId : undefined"
+                  @click.stop="toggleCopyMenu(row, $event)"
+                  @keydown.down.prevent="toggleCopyMenu(row, $event)"
                 >
-                  <button
-                    v-for="fmt in getCopyFormats(row)"
-                    :key="fmt.label"
-                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-gray-100 dark:hover:bg-dark-600"
-                    @click.stop="copyFormat(fmt.value)"
-                  >
-                    <span class="truncate font-mono text-gray-600 dark:text-gray-300">{{ fmt.label }}</span>
-                  </button>
-                </div>
-              </div>
+                  <Icon name="chevronDown" size="sm" aria-hidden="true" />
+                </button>
+              </span>
             </div>
           </template>
 
           <template #cell-auth="{ row }">
-            <div v-if="row.username || row.password" class="flex items-center gap-1.5">
-              <div class="flex flex-col text-xs">
+            <div v-if="row.username || row.password" class="flex min-w-0 items-center gap-1.5">
+              <div class="flex min-w-0 flex-col whitespace-normal break-all text-xs">
                 <span v-if="row.username" class="text-gray-700 dark:text-gray-200">{{ row.username }}</span>
                 <span v-if="row.password" class="font-mono text-gray-500 dark:text-gray-400">
                   {{ visiblePasswordIds.has(row.id) ? row.password : '••••••' }}
                 </span>
               </div>
-              <button
+              <RevealButton
                 v-if="row.password"
-                type="button"
-                class="ml-1 rounded p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                @click.stop="visiblePasswordIds.has(row.id) ? visiblePasswordIds.delete(row.id) : visiblePasswordIds.add(row.id)"
-              >
-                <Icon :name="visiblePasswordIds.has(row.id) ? 'eyeOff' : 'eye'" size="sm" />
-              </button>
+                inline
+                :model-value="visiblePasswordIds.has(row.id)"
+                @update:model-value="$event ? visiblePasswordIds.add(row.id) : visiblePasswordIds.delete(row.id)"
+                @click.stop
+              />
             </div>
             <span v-else class="text-sm text-gray-400">-</span>
           </template>
@@ -366,8 +366,8 @@
         class="space-y-5"
       >
         <div>
-          <label class="input-label">{{ t('admin.proxies.name') }}</label>
-          <input
+          <label :for="`${fieldId}-create-form-name`" class="input-label">{{ t('admin.proxies.name') }}</label>
+          <input :id="`${fieldId}-create-form-name`"
             v-model="createForm.name"
             type="text"
             required
@@ -376,13 +376,13 @@
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select v-model="createForm.protocol" :options="protocolSelectOptions" />
+          <label :for="`${fieldId}-create-form-protocol`" class="input-label">{{ t('admin.proxies.protocol') }}</label>
+          <Select :id="`${fieldId}-create-form-protocol`" v-model="createForm.protocol" :options="protocolSelectOptions" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
-            <input
+            <label :for="`${fieldId}-create-form-host`" class="input-label">{{ t('admin.proxies.host') }}</label>
+            <input :id="`${fieldId}-create-form-host`"
               v-model="createForm.host"
               type="text"
               required
@@ -391,8 +391,8 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
-            <input
+            <label :for="`${fieldId}-create-form-port`" class="input-label">{{ t('admin.proxies.port') }}</label>
+            <input :id="`${fieldId}-create-form-port`"
               v-model.number="createForm.port"
               type="number"
               required
@@ -404,8 +404,8 @@
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.username') }}</label>
-          <input
+          <label :for="`${fieldId}-create-form-username`" class="input-label">{{ t('admin.proxies.username') }}</label>
+          <input :id="`${fieldId}-create-form-username`"
             v-model="createForm.username"
             type="text"
             class="input"
@@ -413,9 +413,9 @@
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.password') }}</label>
+          <label :for="`${fieldId}-create-form-password`" class="input-label">{{ t('admin.proxies.password') }}</label>
           <div class="relative">
-            <input
+            <input :id="`${fieldId}-create-form-password`"
               v-model="createForm.password"
               :type="createPasswordVisible ? 'text' : 'password'"
               class="input pr-10"
@@ -448,16 +448,16 @@
           <input v-model="createForm.expires_at" type="date" max="9999-12-31" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select v-model="createForm.fallback_mode" :options="[
+          <label :for="`${fieldId}-create-form-fallback-mode`" class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
+          <Select :id="`${fieldId}-create-form-fallback-mode`" v-model="createForm.fallback_mode" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
           ]" />
         </div>
         <div v-if="createForm.fallback_mode === 'proxy'">
-          <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select v-model="createForm.backup_proxy_id" :options="backupProxyOptions()" />
+          <label :for="`${fieldId}-create-form-backup-proxy-id`" class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
+          <Select :id="`${fieldId}-create-form-backup-proxy-id`" v-model="createForm.backup_proxy_id" :options="backupProxyOptions()" />
         </div>
 
       </form>
@@ -465,8 +465,8 @@
       <!-- Batch Add Form -->
       <div v-else class="space-y-5">
         <div>
-          <label class="input-label">{{ t('admin.proxies.batchInput') }}</label>
-          <textarea
+          <label :for="`${fieldId}-batch-input`" class="input-label">{{ t('admin.proxies.batchInput') }}</label>
+          <textarea :id="`${fieldId}-batch-input`"
             v-model="batchInput"
             rows="10"
             class="input font-mono text-sm"
@@ -555,21 +555,21 @@
         class="space-y-5"
       >
         <div>
-          <label class="input-label">{{ t('admin.proxies.name') }}</label>
-          <input v-model="editForm.name" type="text" required class="input" />
+          <label :for="`${fieldId}-edit-form-name`" class="input-label">{{ t('admin.proxies.name') }}</label>
+          <input :id="`${fieldId}-edit-form-name`" v-model="editForm.name" type="text" required class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select v-model="editForm.protocol" :options="protocolSelectOptions" />
+          <label :for="`${fieldId}-edit-form-protocol`" class="input-label">{{ t('admin.proxies.protocol') }}</label>
+          <Select :id="`${fieldId}-edit-form-protocol`" v-model="editForm.protocol" :options="protocolSelectOptions" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
-            <input v-model="editForm.host" type="text" required class="input" />
+            <label :for="`${fieldId}-edit-form-host`" class="input-label">{{ t('admin.proxies.host') }}</label>
+            <input :id="`${fieldId}-edit-form-host`" v-model="editForm.host" type="text" required class="input" />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
-            <input
+            <label :for="`${fieldId}-edit-form-port`" class="input-label">{{ t('admin.proxies.port') }}</label>
+            <input :id="`${fieldId}-edit-form-port`"
               v-model.number="editForm.port"
               type="number"
               required
@@ -580,13 +580,13 @@
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.username') }}</label>
-          <input v-model="editForm.username" type="text" class="input" />
+          <label :for="`${fieldId}-edit-form-username`" class="input-label">{{ t('admin.proxies.username') }}</label>
+          <input :id="`${fieldId}-edit-form-username`" v-model="editForm.username" type="text" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.password') }}</label>
+          <label :for="`${fieldId}-edit-form-password`" class="input-label">{{ t('admin.proxies.password') }}</label>
           <div class="relative">
-            <input
+            <input :id="`${fieldId}-edit-form-password`"
               v-model="editForm.password"
               :type="editPasswordVisible ? 'text' : 'password'"
               :placeholder="t('admin.proxies.leaveEmptyToKeep')"
@@ -597,8 +597,8 @@
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.status') }}</label>
-          <Select v-model="editForm.status" :options="editStatusOptions" />
+          <label :for="`${fieldId}-edit-form-status`" class="input-label">{{ t('admin.proxies.status') }}</label>
+          <Select :id="`${fieldId}-edit-form-status`" v-model="editForm.status" :options="editStatusOptions" />
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.expiresAt') }}</label>
@@ -624,16 +624,16 @@
           <input v-model="editForm.expires_at" type="date" max="9999-12-31" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select v-model="editForm.fallback_mode" :options="[
+          <label :for="`${fieldId}-edit-form-fallback-mode`" class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
+          <Select :id="`${fieldId}-edit-form-fallback-mode`" v-model="editForm.fallback_mode" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
           ]" />
         </div>
         <div v-if="editForm.fallback_mode === 'proxy'">
-          <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
+          <label :for="`${fieldId}-edit-form-backup-proxy-id`" class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
+          <Select :id="`${fieldId}-edit-form-backup-proxy-id`" v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
         </div>
 
       </form>
@@ -816,13 +816,38 @@
         </div>
       </template>
     </BaseDialog>
+    <FloatingMenu
+      :id="copyMenuId"
+      :open="!!copyMenu"
+      :anchor="copyMenu?.anchor"
+      :label="t('admin.proxies.copyFormats')"
+      role="menu"
+      align="start"
+      class="border bg-white py-1 dark:bg-dark-800"
+      @update:open="copyMenu = null"
+    >
+      <template v-if="copyMenu">
+        <button
+          v-for="fmt in getCopyFormats(copyMenu.row)"
+          :key="fmt.label"
+          type="button"
+          role="menuitem"
+          class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
+          @click="copyFormat(fmt.value)"
+        >
+          <Icon name="copy" size="sm" aria-hidden="true" />
+          <span>{{ fmt.label }}</span>
+        </button>
+      </template>
+    </FloatingMenu>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
 import RecordName from '@/components/common/RecordName.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import RevealButton from '@/components/common/RevealButton.vue'
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useId, ref, shallowRef, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -846,6 +871,8 @@ import { useTableSelection } from '@/composables/useTableSelection'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatDateTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -897,7 +924,8 @@ const editStatusOptions = computed(() => [
 
 const proxies = ref<Proxy[]>([])
 const visiblePasswordIds = reactive(new Set<number>())
-const copyMenuProxyId = ref<number | null>(null)
+const copyMenuId = useId()
+const copyMenu = shallowRef<{ row: Proxy; anchor: HTMLElement } | null>(null)
 const loading = ref(false)
 const searchQuery = ref('')
 const filters = reactive({
@@ -1063,6 +1091,8 @@ const loadProxies = async () => {
     if (currentAbortController.signal.aborted || abortController !== currentAbortController) {
       return
     }
+    copyMenu.value = null
+    visiblePasswordIds.clear()
     proxies.value = response.items
     pagination.total = response.total
     pagination.pages = response.pages
@@ -1883,7 +1913,7 @@ const closeAccountsModal = () => {
 }
 
 // ── Proxy URL copy ──
-function buildAuthPart(row: any): string {
+function buildAuthPart(row: Proxy): string {
   const user = row.username ? encodeURIComponent(row.username) : ''
   const pass = row.password ? encodeURIComponent(row.password) : ''
   if (user && pass) return `${user}:${pass}@`
@@ -1892,51 +1922,48 @@ function buildAuthPart(row: any): string {
   return ''
 }
 
-function buildProxyUrl(row: any): string {
+function buildProxyUrl(row: Proxy): string {
   return `${row.protocol}://${buildAuthPart(row)}${row.host}:${row.port}`
 }
 
-function getCopyFormats(row: any) {
+function getCopyFormats(row: Proxy) {
   const hasAuth = row.username || row.password
   const fullUrl = buildProxyUrl(row)
   const formats = [
-    { label: fullUrl, value: fullUrl },
+    { label: t(hasAuth ? 'admin.proxies.copyAuthenticatedUrl' : 'admin.proxies.copyProxyUrl'), value: fullUrl },
   ]
   if (hasAuth) {
     const withoutProtocol = fullUrl.replace(/^[^:]+:\/\//, '')
-    formats.push({ label: withoutProtocol, value: withoutProtocol })
+    formats.push({ label: t('admin.proxies.copyWithoutProtocol'), value: withoutProtocol })
   }
-  formats.push({ label: `${row.host}:${row.port}`, value: `${row.host}:${row.port}` })
+  formats.push({ label: t('admin.proxies.copyHostPort'), value: `${row.host}:${row.port}` })
   return formats
 }
 
-function copyProxyUrl(row: any) {
+function copyProxyUrl(row: Proxy) {
   copyToClipboard(buildProxyUrl(row), t('admin.proxies.urlCopied'))
-  copyMenuProxyId.value = null
+  copyMenu.value = null
 }
 
-function toggleCopyMenu(id: number) {
-  copyMenuProxyId.value = copyMenuProxyId.value === id ? null : id
+function toggleCopyMenu(row: Proxy, event: Event) {
+  const anchor = event.currentTarget
+  if (!(anchor instanceof HTMLElement)) return
+  copyMenu.value = copyMenu.value?.anchor === anchor ? null : { row, anchor }
 }
 
 function copyFormat(value: string) {
   copyToClipboard(value, t('admin.proxies.urlCopied'))
-  copyMenuProxyId.value = null
-}
-
-function closeCopyMenu() {
-  copyMenuProxyId.value = null
+  copyMenu.value?.anchor.focus({ preventScroll: true })
+  copyMenu.value = null
 }
 
 onMounted(() => {
   loadProxies()
   loadBackupProxyOptions()
-  document.addEventListener('click', closeCopyMenu)
 })
 
 onUnmounted(() => {
   clearTimeout(searchTimeout)
   abortController?.abort()
-  document.removeEventListener('click', closeCopyMenu)
 })
 </script>

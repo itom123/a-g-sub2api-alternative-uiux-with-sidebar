@@ -74,12 +74,12 @@
           <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-4">
             <PhoneFilterDisclosure :active-count="errorFilterCount">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
-              <label class="input-label">{{ t('usage.errors.keyName') }}</label>
-              <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
+              <label :for="`${fieldId}-error-filter-api-key-id`" class="input-label">{{ t('usage.errors.keyName') }}</label>
+              <Select :id="`${fieldId}-error-filter-api-key-id`" v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[220px]">
-              <label class="input-label">{{ t('usage.errors.model') }}</label>
-              <Select
+              <label :for="`${fieldId}-error-filter-model`" class="input-label">{{ t('usage.errors.model') }}</label>
+              <Select :id="`${fieldId}-error-filter-model`"
                 v-model="errorFilter.model"
                 :options="errorModelOptions"
                 searchable
@@ -90,44 +90,44 @@
               />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[200px]">
-              <label class="input-label">{{ t('usage.errors.category') }}</label>
-              <Select v-model="errorFilter.category" :options="errorCategoryOptions" @change="applyErrorFilters" />
+              <label :for="`${fieldId}-error-filter-category`" class="input-label">{{ t('usage.errors.category') }}</label>
+              <Select :id="`${fieldId}-error-filter-category`" v-model="errorFilter.category" :options="errorCategoryOptions" @change="applyErrorFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[180px]">
-              <label class="input-label">{{ t('usage.errors.status') }}</label>
-              <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
+              <label :for="`${fieldId}-error-filter-status-code`" class="input-label">{{ t('usage.errors.status') }}</label>
+              <Select :id="`${fieldId}-error-filter-status-code`" v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
             </div>
             </PhoneFilterDisclosure>
           </div>
           <div v-else class="flex flex-1 flex-wrap items-end gap-4">
             <PhoneFilterDisclosure :active-count="usageFilterCount">
             <div class="w-full sm:w-auto sm:min-w-[220px]">
-              <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
-              <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
+              <label :for="`${fieldId}-filters-api-key-id`" class="input-label">{{ t('usage.apiKeyFilter') }}</label>
+              <Select :id="`${fieldId}-filters-api-key-id`" v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[220px]">
-              <label class="input-label">{{ t('usage.model') }}</label>
-              <Select v-model="filters.model" :options="modelOptions" searchable @change="applyFilters" />
+              <label :for="`${fieldId}-filters-model`" class="input-label">{{ t('usage.model') }}</label>
+              <Select :id="`${fieldId}-filters-model`" v-model="filters.model" :options="modelOptions" searchable @change="applyFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[200px]">
-              <label class="input-label">{{ t('admin.usage.group') }}</label>
-              <Select v-model="filters.group_id" :options="groupOptions" searchable @change="applyFilters" />
+              <label :for="`${fieldId}-filters-group-id`" class="input-label">{{ t('admin.usage.group') }}</label>
+              <Select :id="`${fieldId}-filters-group-id`" v-model="filters.group_id" :options="groupOptions" searchable @change="applyFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[180px]">
-              <label class="input-label">{{ t('usage.type') }}</label>
-              <Select v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />
+              <label :for="`${fieldId}-filters-request-type`" class="input-label">{{ t('usage.type') }}</label>
+              <Select :id="`${fieldId}-filters-request-type`" v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[180px]">
-              <label class="input-label">{{ t('usage.compactionFilter') }}</label>
-              <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
+              <label :for="`${fieldId}-filters-native-compaction-v2`" class="input-label">{{ t('usage.compactionFilter') }}</label>
+              <Select :id="`${fieldId}-filters-native-compaction-v2`" v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
             </div>
             <div v-if="subscriptionFeatureEnabled" class="w-full sm:w-auto sm:min-w-[200px]">
-              <label class="input-label">{{ t('admin.usage.billingType') }}</label>
-              <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
+              <label :for="`${fieldId}-filters-billing-type`" class="input-label">{{ t('admin.usage.billingType') }}</label>
+              <Select :id="`${fieldId}-filters-billing-type`" v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
             </div>
             <div class="w-full sm:w-auto sm:min-w-[200px]">
-              <label class="input-label">{{ t('admin.usage.billingMode') }}</label>
-              <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
+              <label :for="`${fieldId}-filters-billing-mode`" class="input-label">{{ t('admin.usage.billingMode') }}</label>
+              <Select :id="`${fieldId}-filters-billing-mode`" v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
             </div>
             </PhoneFilterDisclosure>
           </div>
@@ -236,7 +236,7 @@
 
 <script setup lang="ts">
 import { cnyNumber } from '@/utils/currency'
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useId, computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
@@ -273,6 +273,8 @@ import type {
 } from '@/types'
 import type { Column } from '@/components/common/types'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

@@ -2,6 +2,7 @@
   <button
     type="button"
     class="ag-reveal"
+    :class="{ 'ag-reveal-inline': inline }"
     :aria-label="action"
     :title="action"
     @mousedown.prevent
@@ -18,7 +19,7 @@ import Icon from '@/components/icons/Icon.vue'
 
 const { t } = useI18n()
 const visible = defineModel<boolean>({ default: false })
-const props = defineProps<{ field?: string }>()
+const props = defineProps<{ field?: string; inline?: boolean }>()
 const action = computed(() => props.field
   ? t(visible.value ? 'common.hideField' : 'common.showField', { field: props.field })
   : t(visible.value ? 'common.hidePassword' : 'common.showPassword'))
@@ -35,6 +36,11 @@ const action = computed(() => props.field
   height: 100%;
   padding: 0;
   color: color-mix(in srgb, var(--ag-ink) 72%, var(--ag-paper)) !important;
+}
+:root body .ag-reveal.ag-reveal-inline:not(#ag) {
+  position: static;
+  flex: none;
+  height: 39px;
 }
 :root body .ag-reveal:enabled:is(:hover, :focus-visible):not(#ag) {
   color: var(--ag-ink) !important;

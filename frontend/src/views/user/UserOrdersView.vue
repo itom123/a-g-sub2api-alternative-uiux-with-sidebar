@@ -63,8 +63,8 @@
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('payment.refundReason') }}</label>
-          <textarea v-model="refundReason" rows="3" class="input mt-1 w-full" :placeholder="t('payment.refundReasonPlaceholder')" />
+          <label :for="`${fieldId}-refund-reason`" class="input-label">{{ t('payment.refundReason') }}</label>
+          <textarea :id="`${fieldId}-refund-reason`" v-model="refundReason" rows="3" class="input mt-1 w-full" :placeholder="t('payment.refundReasonPlaceholder')" />
         </div>
       </div>
       <template #footer>
@@ -80,7 +80,7 @@
 <script setup lang="ts">
 import { formatCny } from '@/utils/currency'
 
-import { ref, reactive, computed, onMounted } from 'vue'
+import { useId, ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores'
@@ -94,6 +94,8 @@ import Select from '@/components/common/Select.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import Icon from '@/components/icons/Icon.vue'
 import OrderTable from '@/components/payment/OrderTable.vue'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const router = useRouter()

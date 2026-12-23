@@ -37,7 +37,7 @@
         ><b class="ag-live-marker-rank" :data-side="marker.side">{{ marker.rank }}</b></span>
       </div>
       <div class="ag-user-trend-list" data-testid="dashboard-user-trend-list">
-        <div class="ag-user-trend-panel">
+        <div class="ag-user-trend-panel ag-user-roster">
           <div class="ag-user-trend-row ag-user-trend-columns" aria-hidden="true">
             <span />
             <span>#</span>
@@ -53,7 +53,7 @@
                 :aria-pressed="!hidden.has(user.id)"
                 :data-slot="user.slot ?? 'context'"
                 :data-active="highlight === user.id ? 'true' : undefined"
-                :title="t('admin.dashboard.userTrend.toggle')"
+                :title="[user.name, t('admin.dashboard.userTrend.toggle')].join(' · ')"
                 @pointerenter="highlight = user.id"
                 @pointerleave="highlight = null"
                 @focus="highlight = user.id"

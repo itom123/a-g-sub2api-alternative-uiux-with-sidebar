@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
 import GlitchValue from '@/components/common/GlitchValue.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { useId, computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
@@ -16,6 +16,8 @@ import type { OpsRequestDetailsPreset } from './OpsRequestDetailsModal.vue'
 import { useAdminSettingsStore } from '@/stores'
 import { formatDateTimeLocalInput, formatNumber } from '@/utils/format'
 import { formatMemorySizeMB } from '../utils/opsFormatters'
+
+const fieldId = useId()
 
 type RealtimeWindow = '1min' | '5min' | '30min' | '1h'
 
@@ -1752,20 +1754,20 @@ function handleToolbarRefresh() {
     <BaseDialog :show="showCustomTimeRangeDialog" :title="t('admin.ops.timeRange.custom')" width="narrow" @close="handleCustomTimeRangeCancel">
       <div class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label :for="`${fieldId}-custom-start-time-input`" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             {{ t('admin.ops.customTimeRange.startTime') }}
           </label>
-          <input
+          <input :id="`${fieldId}-custom-start-time-input`"
             v-model="customStartTimeInput"
             type="datetime-local"
             class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-dark-600 dark:bg-dark-800 dark:text-white"
           />
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label :for="`${fieldId}-custom-end-time-input`" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             {{ t('admin.ops.customTimeRange.endTime') }}
           </label>
-          <input
+          <input :id="`${fieldId}-custom-end-time-input`"
             v-model="customEndTimeInput"
             type="datetime-local"
             class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-dark-600 dark:bg-dark-800 dark:text-white"

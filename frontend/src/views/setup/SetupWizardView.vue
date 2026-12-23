@@ -71,8 +71,8 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.database.host') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-database-host`" class="input-label">{{ t('setup.database.host') }}</label>
+              <input :id="`${fieldId}-form-data-database-host`"
                 v-model="formData.database.host"
                 type="text"
                 class="input"
@@ -80,8 +80,8 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.database.port') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-database-port`" class="input-label">{{ t('setup.database.port') }}</label>
+              <input :id="`${fieldId}-form-data-database-port`"
                 v-model.number="formData.database.port"
                 type="number"
                 class="input"
@@ -104,8 +104,8 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.database.username') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-database-user`" class="input-label">{{ t('setup.database.username') }}</label>
+              <input :id="`${fieldId}-form-data-database-user`"
                 v-model="formData.database.user"
                 type="text"
                 class="input"
@@ -113,8 +113,8 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.database.password') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-database-password`" class="input-label">{{ t('setup.database.password') }}</label>
+              <input :id="`${fieldId}-form-data-database-password`"
                 v-model="formData.database.password"
                 type="password"
                 class="input"
@@ -125,8 +125,8 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.database.databaseName') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-database-dbname`" class="input-label">{{ t('setup.database.databaseName') }}</label>
+              <input :id="`${fieldId}-form-data-database-dbname`"
                 v-model="formData.database.dbname"
                 type="text"
                 class="input"
@@ -134,8 +134,8 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.database.sslMode') }}</label>
-              <Select
+              <label :for="`${fieldId}-form-data-database-sslmode`" class="input-label">{{ t('setup.database.sslMode') }}</label>
+              <Select :id="`${fieldId}-form-data-database-sslmode`"
                 v-model="formData.database.sslmode"
                 :options="[
                   { value: 'disable', label: t('setup.database.ssl.disable') },
@@ -177,8 +177,8 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.redis.host') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-redis-host`" class="input-label">{{ t('setup.redis.host') }}</label>
+              <input :id="`${fieldId}-form-data-redis-host`"
                 v-model="formData.redis.host"
                 type="text"
                 class="input"
@@ -186,8 +186,8 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.redis.port') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-redis-port`" class="input-label">{{ t('setup.redis.port') }}</label>
+              <input :id="`${fieldId}-form-data-redis-port`"
                 v-model.number="formData.redis.port"
                 type="number"
                 class="input"
@@ -198,8 +198,8 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('setup.redis.username') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-redis-username`" class="input-label">{{ t('setup.redis.username') }}</label>
+              <input :id="`${fieldId}-form-data-redis-username`"
                 v-model="formData.redis.username"
                 type="text"
                 class="input"
@@ -207,8 +207,8 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.redis.password') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-redis-password`" class="input-label">{{ t('setup.redis.password') }}</label>
+              <input :id="`${fieldId}-form-data-redis-password`"
                 v-model="formData.redis.password"
                 type="password"
                 class="input"
@@ -216,8 +216,8 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('setup.redis.database') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-redis-db`" class="input-label">{{ t('setup.redis.database') }}</label>
+              <input :id="`${fieldId}-form-data-redis-db`"
                 v-model.number="formData.redis.db"
                 type="number"
                 class="input"
@@ -272,8 +272,8 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('setup.admin.email') }}</label>
-            <input
+            <label :for="`${fieldId}-form-data-admin-email`" class="input-label">{{ t('setup.admin.email') }}</label>
+            <input :id="`${fieldId}-form-data-admin-email`"
               v-model="formData.admin.email"
               type="email"
               class="input"
@@ -282,8 +282,8 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('setup.admin.password') }}</label>
-            <input
+            <label :for="`${fieldId}-form-data-admin-password`" class="input-label">{{ t('setup.admin.password') }}</label>
+            <input :id="`${fieldId}-form-data-admin-password`"
               v-model="formData.admin.password"
               type="password"
               class="input"
@@ -292,8 +292,8 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('setup.admin.confirmPassword') }}</label>
-            <input
+            <label :for="`${fieldId}-confirm-password`" class="input-label">{{ t('setup.admin.confirmPassword') }}</label>
+            <input :id="`${fieldId}-confirm-password`"
               v-model="confirmPassword"
               type="password"
               class="input"
@@ -421,13 +421,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { useId, ref, reactive, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { testDatabase, testRedis, install, type InstallRequest } from '@/api/setup'
 import { buildGatewayUrl } from '@/api/client'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 

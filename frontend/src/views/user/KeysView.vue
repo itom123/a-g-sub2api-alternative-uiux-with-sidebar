@@ -13,12 +13,14 @@
               />
               <PhoneFilterDisclosure :active-count="keyFilterCount">
                 <Select
+                  :aria-label="t('keys.groupLabel')"
                   :model-value="filterGroupId"
                   class="w-40"
                   :options="groupFilterOptions"
                   @update:model-value="onGroupFilterChange"
                 />
                 <Select
+                  :aria-label="t('keys.statusLabel')"
                   :model-value="filterStatus"
                   class="w-40"
                   :options="statusFilterOptions"
@@ -348,8 +350,8 @@
     >
       <form id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
         <div>
-          <label class="input-label">{{ t('keys.nameLabel') }}</label>
-          <input
+          <label :for="`${fieldId}-form-data-name`" class="input-label">{{ t('keys.nameLabel') }}</label>
+          <input :id="`${fieldId}-form-data-name`"
             v-model="formData.name"
             type="text"
             required
@@ -458,11 +460,11 @@
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal" class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
-            <Toggle v-model="formData.use_custom_key" :aria-label="t('keys.customKeyLabel')" />
+            <label :for="`${fieldId}-custom-key-enabled`" class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
+            <Toggle :id="`${fieldId}-custom-key-enabled`" v-model="formData.use_custom_key" :aria-label="t('keys.customKeyLabel')" />
           </div>
           <div v-if="formData.use_custom_key">
-            <input
+            <input :aria-label="t('keys.customKeyLabel')"
               v-model="formData.custom_key"
               type="text"
               class="input font-mono"
@@ -475,8 +477,8 @@
         </div>
 
         <div v-if="showEditModal">
-          <label class="input-label">{{ t('keys.statusLabel') }}</label>
-          <Select
+          <label :for="`${fieldId}-form-data-status`" class="input-label">{{ t('keys.statusLabel') }}</label>
+          <Select :id="`${fieldId}-form-data-status`"
             v-model="formData.status"
             :options="statusOptions"
             :placeholder="t('keys.selectStatus')"
@@ -486,14 +488,14 @@
         <!-- IP Restriction Section -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
-            <Toggle v-model="formData.enable_ip_restriction" :aria-label="t('keys.ipRestriction')" />
+            <label :for="`${fieldId}-switch-form-data-enable-ip-restriction`" class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
+            <Toggle :id="`${fieldId}-switch-form-data-enable-ip-restriction`" v-model="formData.enable_ip_restriction" :aria-label="t('keys.ipRestriction')" />
           </div>
 
           <div v-if="formData.enable_ip_restriction" class="space-y-4 pt-2">
             <div>
-              <label class="input-label">{{ t('keys.ipWhitelist') }}</label>
-              <textarea
+              <label :for="`${fieldId}-form-data-ip-whitelist`" class="input-label">{{ t('keys.ipWhitelist') }}</label>
+              <textarea :id="`${fieldId}-form-data-ip-whitelist`"
                 v-model="formData.ip_whitelist"
                 rows="3"
                 class="input font-mono text-sm"
@@ -503,8 +505,8 @@
             </div>
 
             <div>
-              <label class="input-label">{{ t('keys.ipBlacklist') }}</label>
-              <textarea
+              <label :for="`${fieldId}-form-data-ip-blacklist`" class="input-label">{{ t('keys.ipBlacklist') }}</label>
+              <textarea :id="`${fieldId}-form-data-ip-blacklist`"
                 v-model="formData.ip_blacklist"
                 rows="3"
                 class="input font-mono text-sm"
@@ -517,7 +519,7 @@
 
         <!-- Quota Limit Section -->
         <div class="space-y-3">
-          <label class="input-label">{{ t('keys.quotaLimit') }}</label>
+          <label :for="`${fieldId}-form-data-quota`" class="input-label">{{ t('keys.quotaLimit') }}</label>
           <!-- Switch commented out - always show input, 0 = unlimited
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.quotaLimit') }}</label>
@@ -529,7 +531,7 @@
             <div>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-form-data-quota`"
                   v-model.number="formData.quota"
                   type="number"
                   step="any"
@@ -570,18 +572,18 @@
         <!-- Rate Limit Section -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
-            <Toggle v-model="formData.enable_rate_limit" :aria-label="t('keys.rateLimitSection')" />
+            <label :for="`${fieldId}-switch-form-data-enable-rate-limit`" class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
+            <Toggle :id="`${fieldId}-switch-form-data-enable-rate-limit`" v-model="formData.enable_rate_limit" :aria-label="t('keys.rateLimitSection')" />
           </div>
 
           <div v-if="formData.enable_rate_limit" class="space-y-4 pt-2">
             <p class="input-hint -mt-2">{{ t('keys.rateLimitHint') }}</p>
             <!-- 5-Hour Limit -->
             <div>
-              <label class="input-label">{{ t('keys.rateLimit5h') }}</label>
+              <label :for="`${fieldId}-form-data-rate-limit-5h`" class="input-label">{{ t('keys.rateLimit5h') }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-5h`"
                   v-model.number="formData.rate_limit_5h"
                   type="number"
                   step="any"
@@ -624,10 +626,10 @@
 
             <!-- Daily Limit -->
             <div>
-              <label class="input-label">{{ t('keys.rateLimit1d') }}</label>
+              <label :for="`${fieldId}-form-data-rate-limit-1d`" class="input-label">{{ t('keys.rateLimit1d') }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-1d`"
                   v-model.number="formData.rate_limit_1d"
                   type="number"
                   step="any"
@@ -670,10 +672,10 @@
 
             <!-- 7-Day Limit -->
             <div>
-              <label class="input-label">{{ t('keys.rateLimit7d') }}</label>
+              <label :for="`${fieldId}-form-data-rate-limit-7d`" class="input-label">{{ t('keys.rateLimit7d') }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-7d`"
                   v-model.number="formData.rate_limit_7d"
                   type="number"
                   step="any"
@@ -736,8 +738,8 @@
         <!-- Expiration Section -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.expiration') }}</label>
-            <Toggle v-model="formData.enable_expiration" :aria-label="t('keys.expiration')" />
+            <label :for="`${fieldId}-switch-form-data-enable-expiration`" class="input-label mb-0">{{ t('keys.expiration') }}</label>
+            <Toggle :id="`${fieldId}-switch-form-data-enable-expiration`" v-model="formData.enable_expiration" :aria-label="t('keys.expiration')" />
           </div>
 
           <div v-if="formData.enable_expiration" class="space-y-4 pt-2">
@@ -773,8 +775,8 @@
 
             <!-- Date picker (always show for precise adjustment) -->
             <div>
-              <label class="input-label">{{ t('keys.expirationDate') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-expiration-date`" class="input-label">{{ t('keys.expirationDate') }}</label>
+              <input :id="`${fieldId}-form-data-expiration-date`"
                 v-model="formData.expiration_date"
                 type="datetime-local"
                 class="input"
@@ -973,7 +975,7 @@ import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { cnyNumber } from '@/utils/currency'
 
-	import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
+	import { useId, ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
 	import { useClipboard } from '@/composables/useClipboard'
@@ -1013,6 +1015,8 @@ import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, typ
 import CcSwitchImportModal from '@/components/keys/CcSwitchImportModal.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { useFloatingPanel } from '@/composables/useFloatingPanel'
+
+const fieldId = useId()
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1923,19 +1927,6 @@ onUnmounted(() => {
   .ag-key-tools > .btn-primary { min-width: 0; flex: 1; }
 }
 .ag-key-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; }
-.ag-key-group-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 100%;
-  min-height: var(--ag-g-31);
-  gap: var(--ag-g-7);
-  text-align: start;
-}
-.ag-key-group-button:not(:disabled):is(:hover, :focus-visible, [aria-expanded='true']) {
-  outline: 1px solid var(--ag-ink);
-  outline-offset: 3px;
-}
 .ag-key-usage { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .ag-key-usage > div:not(.ag-meter) { justify-content: space-between; flex-wrap: wrap; }
 .ag-key-usage > div > span { white-space: nowrap; }
@@ -1957,10 +1948,6 @@ onUnmounted(() => {
     font-variant-numeric: tabular-nums;
   }
 }
-/* Keep identity, multiplier and disclosure together when a name needs a second line. */
-.ag-key-group-button :deep(.ag-group-badge) { flex-wrap: nowrap; }
-.ag-key-group-button :deep(.ag-badge-label) { flex: none; max-width: 48%; }
-.ag-key-group-button :deep(.ag-group-badge:has(.ag-badge-label + .ag-badge-label)) { flex-wrap: wrap; }
 .data-card .ag-key-usage { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 .data-card .ag-key-group-button { width: 100%; min-height: var(--ag-control); }
 @container ag-table (min-width: 676px) {

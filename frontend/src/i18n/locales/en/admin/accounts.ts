@@ -237,6 +237,7 @@ export default {
       status: {
         active: 'Active',
         inactive: 'Inactive',
+        disabled: 'Disabled',
         expired: 'Expired',
         error: 'Error',
         cooldown: 'Cooldown',
@@ -422,6 +423,7 @@ export default {
         batchPartial: 'Probe partially completed: {success} succeeded, {failed} failed'
       },
       allPrivacyModes: 'All Privacy States',
+      privacyState: 'Privacy status',
       privacyUnset: 'Unset',
       privacyTrainingOff: 'Training data sharing disabled',
       privacyCfBlocked: 'Blocked by Cloudflare, training may still be on',
@@ -545,6 +547,8 @@ export default {
       quotaLimitAmount: 'Total Limit',
       quotaLimitAmountHint: 'Cumulative spending limit. Does not auto-reset.',
       quotaNotify: {
+        unit: 'Alert unit',
+        percent: 'Alert percentage',
         alert: 'Alert',
         enabled: 'Enable Alert',
         threshold: 'Alert Amount',
@@ -638,6 +642,7 @@ export default {
       // Create/Edit Account Modal
       platform: 'Platform',
       accountName: 'Account Name',
+      authorizationUrl: 'Authorization URL',
       enterAccountName: 'Enter account name',
       accountType: 'Account Type',
       claudeCode: 'Claude Code',
@@ -645,6 +650,8 @@ export default {
       bedrockLabel: 'AWS Bedrock',
       bedrockDesc: 'SigV4 / API Key',
       vertexLabel: 'Agent Platform (Vertex)',
+      vertexProject: 'Project ID',
+      vertexEmail: 'Service account email',
       vertexDesc: 'Service Account',
       vertexGeminiDesc: 'Service Account / API Key',
       vertexAnthropicHint: 'Use a Google Cloud Service Account JSON to call Anthropic Claude via Agent Platform (Vertex). It is recommended to configure model mapping to map client Claude model names to Agent Platform (Vertex) model IDs.',
@@ -907,8 +914,7 @@ export default {
       fromModel: 'Request model',
       toModel: 'Target model',
       selectAllowedModels: 'Select allowed models. Leave empty to support all models.',
-      mapRequestModels:
-        'Map request models to actual models. Left is the requested model, right is the actual model sent to API.',
+      mapRequestModels: 'Enter the requested model first, then the model to send to the API.',
       selectedModels: 'Selected {count} model(s)',
       supportsAllModels: '(supports all models)',
       requestModel: 'Request model',
@@ -965,6 +971,7 @@ export default {
         '529 already has built-in overload handling. Adding it to custom error codes will disable the account instead of temporary overload marking. Are you sure?',
       selectedErrorCodes: 'Selected',
       noneSelectedUsesDefault: 'None selected (uses default policy)',
+      addErrorCode: 'Add error code',
       enterErrorCode: 'Enter error code (100-599)',
       invalidErrorCode: 'Please enter a valid HTTP error code (100-599)',
       errorCodeExists: 'This error code is already selected',
@@ -1012,6 +1019,9 @@ export default {
           websocket: 'In OpenAI WebSocket mode handshake headers are per connection: headers containing the request ID are not sent, and requests with different reported identities never share an upstream connection.'
         }
       },
+      mappingFromAria: 'Requested model {index}',
+      mappingTargetAria: 'Forwarded target {index}',
+      removeMappingAria: 'Remove mapping {index}',
       grokModelDiagnostics: {
         title: 'Model catalog diagnostics',
         configuredModels: 'Local configuration',
@@ -1059,9 +1069,6 @@ export default {
         savedConfigHint: 'Diagnostics use the saved configuration. Save your changes, then sync again.',
         requestColumn: 'Requested model',
         targetColumn: 'Forwarded target',
-        mappingFromAria: 'Requested model {index}',
-        mappingTargetAria: 'Forwarded target {index}',
-        removeMappingAria: 'Remove mapping {index}',
         errorConfiguration: 'Upstream configuration is unavailable',
         errorHTTP: 'The upstream request failed',
         errorTransport: 'Could not connect to the upstream',
@@ -1214,6 +1221,7 @@ export default {
           umqModeSerialize: 'Serialize',
         },
         tlsFingerprint: {
+          profile: 'TLS fingerprint profile',
           label: 'TLS Fingerprint Simulation',
           hint: 'Simulate Node.js/Claude Code client TLS fingerprint',
           defaultProfile: 'Built-in Default',

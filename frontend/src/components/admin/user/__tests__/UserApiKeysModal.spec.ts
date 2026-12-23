@@ -3,15 +3,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import UserApiKeysModal from '../UserApiKeysModal.vue'
 import type { AdminUser } from '@/types'
 
-const { getKeys } = vi.hoisted(() => ({ getKeys: vi.fn() }))
+const { getKeys, getGroups, updateGroup } = vi.hoisted(() => ({
+  getKeys: vi.fn(), getGroups: vi.fn(), updateGroup: vi.fn()
+}))
 vi.mock('@/api/admin', () => ({ adminAPI: {
-  users: { getUserApiKeys: getKeys }, groups: { getAll: vi.fn().mockResolvedValue([]) },
+  users: { getUserApiKeys: getKeys }, groups: { getAll: getGroups },
+  apiKeys: { updateApiKeyGroup: updateGroup },
 } }))
 vi.mock('@/stores/app', () => ({ useAppStore: () => ({ showError: vi.fn(), showSuccess: vi.fn() }) }))
 vi.mock('@/utils/format', () => ({ formatDateTime: (value: string) => value }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
-beforeEach(() => { getKeys.mockReset(); vi.spyOn(console, 'error').mockImplementation(() => {}) })
+beforeEach(() => {
+  getKeys.mockReset()
+  getGroups.mockReset().mockResolvedValue([])
+  updateGroup.mockReset()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
 afterEach(() => vi.restoreAllMocks())
 function deferred() {
   let resolve!: (value: unknown) => void
@@ -27,6 +35,7 @@ async function open() {
     global: { stubs: {
       BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
       GroupBadge: true, GroupOptionItem: true,
+      FloatingMenu: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
     } },
   })
   await wrapper.setProps({ show: true })
@@ -76,5 +85,53 @@ describe('user API key loading', () => {
     expect(getKeys).toHaveBeenLastCalledWith(2)
     expect(wrapper.text()).toContain('second-user-key')
     expect(wrapper.text()).not.toContain('first-user-key')
+  })
+})
+
+describe('user API key group controls', () => {
+  it('masks the key and reads groups only on demand, once per user', async () => {
+    getKeys.mockResolvedValue(keys(1, 'team key'))
+    getGroups.mockResolvedValue([{ id: 7, name: 'Standard' }, { id: 8, name: 'Claw' }])
+    const wrapper = await open()
+    await flushPromises()
+    expect(wrapper.get('code').text()).toBe('sk-exa...ests')
+    expect(wrapper.text()).not.toContain('example-key')
+    expect(getGroups).not.toHaveBeenCalled()
+    const toggle = wrapper.get('button[aria-haspopup="menu"]')
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(getGroups).toHaveBeenCalledTimes(1)
+    const items = wrapper.findAll('[role=menuitemradio]')
+    expect(items).toHaveLength(2)
+    expect(items[0].attributes('aria-checked')).toBe('true')
+    await items[0].trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(updateGroup).not.toHaveBeenCalled()
+    await toggle.trigger('click')
+    expect(getGroups).toHaveBeenCalledTimes(1)
+    await switchUser(wrapper)
+    await flushPromises()
+    expect(wrapper.find('[role=menuitemradio]').exists()).toBe(false)
+    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
+    expect(getGroups).toHaveBeenCalledTimes(2)
+  })
+
+  it('discards a late group update after a user change, even for a reused row ID', async () => {
+    const pending = deferred()
+    getKeys.mockResolvedValueOnce(keys(1, 'old key')).mockResolvedValueOnce(keys(1, 'new key'))
+    getGroups.mockResolvedValue([{ id: 7, name: 'Standard' }])
+    updateGroup.mockReturnValue(pending.promise)
+    const wrapper = await open()
+    await flushPromises()
+    await wrapper.get('button[aria-haspopup="menu"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[role=menuitemradio][aria-checked=false]').trigger('click')
+    expect(updateGroup).toHaveBeenCalledWith(1, 7)
+    await switchUser(wrapper)
+    pending.resolve({ api_key: keys(1, 'late response').items[0] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('new key')
+    expect(wrapper.text()).not.toContain('late response')
+    expect(wrapper.get('button[aria-haspopup="menu"]').attributes('disabled')).toBeUndefined()
   })
 })

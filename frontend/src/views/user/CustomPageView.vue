@@ -32,7 +32,7 @@
           >
             <div class="toc-header">
               <span class="toc-title">{{ t('customPage.tableOfContents') }}</span>
-              <button class="toc-close-btn" @click="tocVisible = false">
+              <button :aria-label="t('common.close')" class="toc-close-btn" @click="tocVisible = false">
                 <Icon name="chevronLeft" size="sm" />
               </button>
             </div>

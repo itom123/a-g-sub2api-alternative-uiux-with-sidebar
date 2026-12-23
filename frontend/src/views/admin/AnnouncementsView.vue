@@ -157,36 +157,36 @@
     >
       <form id="announcement-form" @submit.prevent="handleSave" class="space-y-4">
         <div>
-          <label class="input-label">{{ t('admin.announcements.form.title') }}</label>
-          <input v-model="form.title" type="text" class="input" required />
+          <label :for="`${fieldId}-title`" class="input-label">{{ t('admin.announcements.form.title') }}</label>
+          <input :id="`${fieldId}-title`" v-model="form.title" type="text" class="input" required />
         </div>
 
         <div>
-          <label class="input-label">{{ t('admin.announcements.form.content') }}</label>
-          <textarea v-model="form.content" rows="6" class="input" required></textarea>
+          <label :for="`${fieldId}-content`" class="input-label">{{ t('admin.announcements.form.content') }}</label>
+          <textarea :id="`${fieldId}-content`" v-model="form.content" rows="6" class="input" required></textarea>
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.status') }}</label>
-            <Select v-model="form.status" :options="statusOptions" />
+            <label :for="`${fieldId}-status`" class="input-label">{{ t('admin.announcements.form.status') }}</label>
+            <Select :id="`${fieldId}-status`" v-model="form.status" :options="statusOptions" />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.notifyMode') }}</label>
-            <Select v-model="form.notify_mode" :options="notifyModeOptions" />
+            <label :for="`${fieldId}-notify-mode`" class="input-label">{{ t('admin.announcements.form.notifyMode') }}</label>
+            <Select :id="`${fieldId}-notify-mode`" v-model="form.notify_mode" :options="notifyModeOptions" />
             <p class="input-hint">{{ t('admin.announcements.form.notifyModeHint') }}</p>
           </div>
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.startsAt') }}</label>
-            <input v-model="form.starts_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
+            <label :for="`${fieldId}-starts-at-str`" class="input-label">{{ t('admin.announcements.form.startsAt') }}</label>
+            <input :id="`${fieldId}-starts-at-str`" v-model="form.starts_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
             <p class="input-hint">{{ t('admin.announcements.form.startsAtHint') }}</p>
           </div>
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.endsAt') }}</label>
-            <input v-model="form.ends_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
+            <label :for="`${fieldId}-ends-at-str`" class="input-label">{{ t('admin.announcements.form.endsAt') }}</label>
+            <input :id="`${fieldId}-ends-at-str`" v-model="form.ends_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
             <p class="input-hint">{{ t('admin.announcements.form.endsAtHint') }}</p>
           </div>
         </div>
@@ -237,7 +237,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useId, computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -260,6 +260,8 @@ import Icon from '@/components/icons/Icon.vue'
 import AnnouncementTargetingEditor from '@/components/admin/announcements/AnnouncementTargetingEditor.vue'
 import AnnouncementReadStatusDialog from '@/components/admin/announcements/AnnouncementReadStatusDialog.vue'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

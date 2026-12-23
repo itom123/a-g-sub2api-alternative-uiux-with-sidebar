@@ -1262,6 +1262,7 @@ export default {
         }
       },
       codexModelsManifest: {
+        removeAccount: '移除账号 #{id}',
         title: '固定账号获取模型列表',
         hint: '开启后，普通模型列表与 Codex Model Manifest 均优先从选定账号获取并合并，再应用账号映射和分组列表过滤；限流/过载中的选定账号仍会被使用。',
         enable: '使用特定账号获取模型列表',

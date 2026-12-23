@@ -75,9 +75,9 @@
       </div>
 
       <div>
-        <label class="input-label">{{ t('admin.affiliates.withdraw.amount') }}</label>
+        <label :for="`${fieldId}-amount`" class="input-label">{{ t('admin.affiliates.withdraw.amount') }}</label>
         <div class="flex gap-2">
-          <CurrencyInput
+          <CurrencyInput :id="`${fieldId}-amount`"
             v-model="amount"
             type="number"
             min="0"
@@ -138,7 +138,7 @@ import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { cnyPreciseNumber } from '@/utils/currency'
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useId, computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { useAppStore } from '@/stores/app'
@@ -149,6 +149,8 @@ import {
   prepareAffiliateWithdrawOperation,
   type AffiliateWithdrawOperation,
 } from './affiliateWithdrawOperation'
+
+const fieldId = useId()
 
 const props = defineProps<{
   show: boolean

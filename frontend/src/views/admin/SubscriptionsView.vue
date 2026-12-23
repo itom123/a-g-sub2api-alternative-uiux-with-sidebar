@@ -376,9 +376,9 @@
         </label>
         <p v-if="batchAssignEnabled" class="input-hint">{{ t('admin.subscriptions.batchAssign.hint') }}</p>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.user') }}</label>
+          <label :for="`${fieldId}-user-search-keyword`" class="input-label">{{ t('admin.subscriptions.form.user') }}</label>
           <div class="relative" data-assign-user-search>
-            <input
+            <input :id="`${fieldId}-user-search-keyword`"
               v-model="userSearchKeyword"
               type="text"
               :disabled="submitting || (batchAssignEnabled && assignUsers.length >= 100)"
@@ -388,6 +388,7 @@
               @focus="showUserDropdown = true"
             />
             <button
+              :aria-label="t('common.clear')"
               v-if="selectedUser"
               @click="clearUserSelection"
               type="button"
@@ -445,8 +446,8 @@
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.group') }}</label>
-          <Select
+          <label :for="`${fieldId}-assign-form-group-id`" class="input-label">{{ t('admin.subscriptions.form.group') }}</label>
+          <Select :id="`${fieldId}-assign-form-group-id`"
             v-model="assignForm.group_id"
             :disabled="submitting"
             :options="subscriptionGroupOptions"
@@ -476,8 +477,8 @@
           <p class="input-hint">{{ t('admin.subscriptions.groupHint') }}</p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.validityDays') }}</label>
-          <input v-model.number="assignForm.validity_days" type="number" min="1" max="36500" step="1" :disabled="submitting" class="input" />
+          <label :for="`${fieldId}-assign-form-validity-days`" class="input-label">{{ t('admin.subscriptions.form.validityDays') }}</label>
+          <input :id="`${fieldId}-assign-form-validity-days`" v-model.number="assignForm.validity_days" type="number" min="1" max="36500" step="1" :disabled="submitting" class="input" />
           <p class="input-hint">{{ t('admin.subscriptions.validityHint') }}</p>
         </div>
         <div v-if="batchAssignResult" class="space-y-2 text-sm" role="status" data-test="batch-assign-result">
@@ -544,9 +545,9 @@
           </p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.adjustDays') }}</label>
+          <label :for="`${fieldId}-extend-form-days`" class="input-label">{{ t('admin.subscriptions.form.adjustDays') }}</label>
           <div class="flex items-center gap-2">
-            <input
+            <input :id="`${fieldId}-extend-form-days`"
               v-model.number="extendForm.days"
               type="number"
               required
@@ -613,7 +614,7 @@
         <div v-if="showGuideModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" @mousedown.self="showGuideModal = false">
           <div class="fixed inset-0 bg-black/50" @click="showGuideModal = false"></div>
           <div class="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
-            <button type="button" class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" @click="showGuideModal = false">
+            <button :aria-label="t('common.close')" type="button" class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" @click="showGuideModal = false">
               <Icon name="x" size="md" />
             </button>
 
@@ -690,7 +691,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useId, ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -726,6 +727,8 @@ import {
 } from '@/utils/subscriptionQuota'
 import { subscriptionWeeklyCopy, weeklySubscriptionQuotaReset } from '@/utils/subscriptionDisplay'
 import { GROUP_PLATFORM_OPTIONS } from '@/constants/platforms'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

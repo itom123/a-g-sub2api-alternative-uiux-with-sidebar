@@ -3,12 +3,12 @@
     <form id="plan-form" @submit.prevent="handleSavePlan" class="space-y-4">
       <div class="grid grid-cols-2 gap-4">
         <div>
-          <label class="input-label">{{ t('payment.admin.planName') }} <span class="text-red-500">*</span></label>
-          <input v-model="planForm.name" type="text" class="input" required />
+          <label :for="`${fieldId}-plan-form-name`" class="input-label">{{ t('payment.admin.planName') }} <span class="text-red-500">*</span></label>
+          <input :id="`${fieldId}-plan-form-name`" v-model="planForm.name" type="text" class="input" required />
         </div>
         <div>
-          <label class="input-label">{{ t('payment.admin.group') }} <span class="text-red-500">*</span></label>
-          <Select v-model="planForm.group_id" :options="groupOptions" :placeholder="t('payment.admin.selectGroup')" class="w-full">
+          <label :for="`${fieldId}-plan-form-group-id`" class="input-label">{{ t('payment.admin.group') }} <span class="text-red-500">*</span></label>
+          <Select :id="`${fieldId}-plan-form-group-id`" v-model="planForm.group_id" :options="groupOptions" :placeholder="t('payment.admin.selectGroup')" class="w-full">
             <template #selected="{ option }">
               <span v-if="option?.platform" :class="platformTextClass(String(option.platform))">{{ option.label }}</span>
               <span v-else>{{ option?.label || t('payment.admin.selectGroup') }}</span>
@@ -31,11 +31,11 @@
         </div>
       </div>
 
-      <div><label class="input-label">{{ t('payment.admin.planDescription') }} <span class="text-red-500">*</span></label><textarea v-model="planForm.description" rows="2" class="input" required></textarea></div>
+      <div><label :for="`${fieldId}-plan-form-description`" class="input-label">{{ t('payment.admin.planDescription') }} <span class="text-red-500">*</span></label><textarea :id="`${fieldId}-plan-form-description`" v-model="planForm.description" rows="2" class="input" required></textarea></div>
       <div class="grid grid-cols-2 gap-4">
         <div>
-          <label class="input-label">{{ t('payment.admin.price') }} <span class="text-red-500">*</span></label>
-          <CurrencyInput v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input" required />
+          <label :for="`${fieldId}-plan-form-price`" class="input-label">{{ t('payment.admin.price') }} <span class="text-red-500">*</span></label>
+          <CurrencyInput :id="`${fieldId}-plan-form-price`" v-model.number="planForm.price" type="number" step="0.01" min="0.01" class="input" required />
           <p v-if="subscriptionCnyPreview" class="mt-1 text-xs font-medium text-primary-600 dark:text-primary-400">
             {{ t('payment.admin.subscriptionCnyPayPreview', { amount: subscriptionCnyPreview.amount }) }}
             <span v-if="subscriptionCnyPreview.feeRate > 0">
@@ -43,11 +43,11 @@
             </span>
           </p>
         </div>
-        <div><label class="input-label">{{ t('payment.admin.originalPrice') }}</label><CurrencyInput v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input" /></div>
+        <div><label :for="`${fieldId}-plan-form-original-price`" class="input-label">{{ t('payment.admin.originalPrice') }}</label><CurrencyInput :id="`${fieldId}-plan-form-original-price`" v-model.number="planForm.original_price" type="number" step="0.01" min="0" class="input" /></div>
       </div>
       <div>
-        <label class="input-label">{{ t('payment.admin.fixedCnyPrice') }}</label>
-        <input v-model.number="planForm.fixed_price_cny" type="number" step="0.01" min="0" class="input" />
+        <label :for="`${fieldId}-plan-form-fixed-price-cny`" class="input-label">{{ t('payment.admin.fixedCnyPrice') }}</label>
+        <input :id="`${fieldId}-plan-form-fixed-price-cny`" v-model.number="planForm.fixed_price_cny" type="number" step="0.01" min="0" class="input" />
         <p class="mt-1 text-xs text-gray-500">{{ t('payment.admin.fixedCnyPriceHint') }}</p>
       </div>
       <fieldset class="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-dark-600">
@@ -60,25 +60,25 @@
         </div>
       </fieldset>
       <div class="grid grid-cols-2 gap-4">
-        <div><label class="input-label">{{ t('payment.admin.validity') }} <span class="text-red-500">*</span></label><input v-model.number="planForm.validity_days" type="number" min="1" class="input" required /></div>
-        <div><label class="input-label">{{ t('payment.admin.validityUnit') }} <span class="text-red-500">*</span></label><Select v-model="planForm.validity_unit" :options="validityUnitOptions" /></div>
+        <div><label :for="`${fieldId}-plan-form-validity-days`" class="input-label">{{ t('payment.admin.validity') }} <span class="text-red-500">*</span></label><input :id="`${fieldId}-plan-form-validity-days`" v-model.number="planForm.validity_days" type="number" min="1" class="input" required /></div>
+        <div><label :for="`${fieldId}-plan-form-validity-unit`" class="input-label">{{ t('payment.admin.validityUnit') }} <span class="text-red-500">*</span></label><Select :id="`${fieldId}-plan-form-validity-unit`" v-model="planForm.validity_unit" :options="validityUnitOptions" /></div>
       </div>
       <div class="grid grid-cols-2 gap-4">
-        <div><label class="input-label">{{ t('payment.admin.sortOrder') }}</label><input v-model.number="planForm.sort_order" type="number" min="0" class="input" /></div>
+        <div><label :for="`${fieldId}-plan-form-sort-order`" class="input-label">{{ t('payment.admin.sortOrder') }}</label><input :id="`${fieldId}-plan-form-sort-order`" v-model.number="planForm.sort_order" type="number" min="0" class="input" /></div>
         <div>
-          <label class="input-label">{{ t('payment.admin.currency') }}</label>
-          <input value="CNY" disabled type="text" maxlength="3" class="input uppercase" :placeholder="t('payment.admin.currencyPlaceholder')" />
+          <label :for="`${fieldId}-cny`" class="input-label">{{ t('payment.admin.currency') }}</label>
+          <input :id="`${fieldId}-cny`" value="CNY" disabled type="text" maxlength="3" class="input uppercase" :placeholder="t('payment.admin.currencyPlaceholder')" />
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.currencyHint') }}</p>
         </div>
       </div>
       <div>
-        <label class="input-label">{{ t('payment.admin.features') }}</label>
-        <textarea v-model="planFeaturesText" rows="3" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
+        <label :for="`${fieldId}-plan-features-text`" class="input-label">{{ t('payment.admin.features') }}</label>
+        <textarea :id="`${fieldId}-plan-features-text`" v-model="planFeaturesText" rows="3" class="input" :placeholder="t('payment.admin.featuresPlaceholder')"></textarea>
         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('payment.admin.featuresHint') }}</p>
       </div>
       <div class="flex items-center gap-3">
-        <label class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.admin.forSale') }}</label>
-        <Toggle v-model="planForm.for_sale" :aria-label="t('payment.admin.forSale')" />
+        <label :for="`${fieldId}-switch-plan-form-for-sale`" class="text-sm text-gray-700 dark:text-gray-300">{{ t('payment.admin.forSale') }}</label>
+        <Toggle :id="`${fieldId}-switch-plan-form-for-sale`" v-model="planForm.for_sale" :aria-label="t('payment.admin.forSale')" />
       </div>
     </form>
     <template #footer>
@@ -94,7 +94,7 @@
 import Toggle from '@/components/common/Toggle.vue'
 import { formatCny } from '@/utils/currency'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
-import { ref, reactive, computed, watch } from 'vue'
+import { useId, ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -109,6 +109,8 @@ import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import { platformTextClass } from '@/utils/platformColors'
+
+const fieldId = useId()
 
 const props = defineProps<{
   show: boolean

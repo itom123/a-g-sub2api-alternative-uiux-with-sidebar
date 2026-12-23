@@ -47,9 +47,9 @@
       <!-- Add Method Selection (Claude only) -->
       <fieldset v-if="isAnthropic" class="border-0 p-0">
         <legend class="input-label">{{ t('admin.accounts.oauth.authMethod') }}</legend>
-        <div class="mt-2 flex gap-4">
+        <div class="ag-radio-options mt-2">
           <label class="flex cursor-pointer items-center">
-            <input
+            <input :name="`${fieldId}-add-method`"
               v-model="addMethod"
               type="radio"
               value="oauth"
@@ -60,7 +60,7 @@
             }}</span>
           </label>
           <label class="flex cursor-pointer items-center">
-            <input
+            <input :name="`${fieldId}-add-method`"
               v-model="addMethod"
               type="radio"
               value="setup-token"
@@ -161,7 +161,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { useId, ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -193,6 +193,8 @@ interface Props {
   show: boolean
   account: Account | null
 }
+
+const fieldId = useId()
 
 const props = defineProps<Props>()
 const emit = defineEmits<{

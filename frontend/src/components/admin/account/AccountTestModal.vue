@@ -43,10 +43,10 @@
 
       <!-- Grok: mode first, then optional model / mode params -->
       <div v-if="isGrokAccount" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label :for="`${fieldId}-grok-test-mode`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t('admin.accounts.grok.testMode') }}
         </label>
-        <Select
+        <Select :id="`${fieldId}-grok-test-mode`"
           v-model="grokTestMode"
           :options="grokTestModeOptions"
           :disabled="status === 'connecting'"
@@ -57,10 +57,10 @@
       </div>
 
       <div v-if="showModelSelect" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label :for="`${fieldId}-selected-model-id`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t('admin.accounts.selectTestModel') }}
         </label>
-        <Select
+        <Select :id="`${fieldId}-selected-model-id`"
           v-model="selectedModelId"
           :options="modelOptionsForMode"
           :disabled="loadingModels || status === 'connecting'"
@@ -71,10 +71,10 @@
       </div>
 
       <div v-if="isOpenAIAccount" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label :for="`${fieldId}-test-mode`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t('admin.accounts.openai.testMode') }}
         </label>
-        <Select
+        <Select :id="`${fieldId}-test-mode`"
           v-model="testMode"
           :options="openAITestModeOptions"
           :disabled="status === 'connecting'"
@@ -100,7 +100,7 @@
 
       <!-- Optional media uploads for real generation / transcription -->
       <div v-if="supportsImageUpload" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label :for="`${fieldId}-image-file-input`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ imageUploadLabel }}
         </label>
         <div class="flex items-center gap-3">
@@ -119,7 +119,7 @@
                 : t('common.noFileSelected')
             }}
           </span>
-          <input
+          <input :id="`${fieldId}-image-file-input`"
             ref="imageFileInput"
             type="file"
             accept="image/png,image/jpeg,image/webp,image/gif"
@@ -139,7 +139,7 @@
       </div>
 
       <div v-if="supportsAudioUpload" class="space-y-1.5">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label :for="`${fieldId}-audio-file-input`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t('admin.accounts.grok.audioUploadLabel') }}
         </label>
         <div class="flex items-center gap-3">
@@ -158,7 +158,7 @@
                 : t('common.noFileSelected')
             }}
           </span>
-          <input
+          <input :id="`${fieldId}-audio-file-input`"
             ref="audioFileInput"
             type="file"
             accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm"
@@ -289,6 +289,7 @@
             @click.self="previewImageUrl = ''"
           >
             <button
+              :aria-label="t('common.close')"
               class="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
               @click="previewImageUrl = ''"
             >
@@ -364,7 +365,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, nextTick } from 'vue'
+import { useId, computed, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
@@ -375,6 +376,8 @@ import { buildApiUrl } from '@/api/client'
 import { ADMIN_UI_REQUEST_HEADER } from '@/api/adminUIRequest'
 import { adminAPI } from '@/api/admin'
 import type { Account, ClaudeModel } from '@/types'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const { copyToClipboard } = useClipboard()

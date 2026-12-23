@@ -21,13 +21,13 @@
       <template v-if="notifyEnabled">
         <!-- Custom threshold with save button -->
         <div>
-          <label class="input-label">
+          <label :for="`${fieldId}-custom-threshold`" class="input-label">
             {{ t('profile.balanceNotify.threshold') }}
             <span class="text-xs text-gray-400 ml-2">{{ t('profile.balanceNotify.thresholdHint') }}</span>
           </label>
           <div class="flex items-center gap-2">
             <span class="text-gray-500">¥</span>
-            <CurrencyInput
+            <CurrencyInput :id="`${fieldId}-custom-threshold`"
               v-model.number="customThreshold"
               type="number"
               min="0"
@@ -159,13 +159,15 @@
 <script setup lang="ts">
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 import { formatCny } from '@/utils/currency'
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useId, ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { userAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import type { NotifyEmailEntry } from '@/types'
+
+const fieldId = useId()
 
 const maxTotalEmails = 3
 

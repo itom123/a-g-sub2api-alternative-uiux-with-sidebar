@@ -1,4 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test'
+import { labelIssues } from './field-labels'
+import { gotoPortal } from './page-readiness'
 import { prepare } from './fixtures'
 
 // A dialog can have no horizontal scrollbar while an icon sticks out of its
@@ -39,12 +41,25 @@ for (const locale of ['en', 'zh'] as const) {
       test.setTimeout(120_000)
       const phone = info.project.name === 'phone'
       await prepare(page, theme, true, 'admin', locale)
-      await page.goto('/admin/accounts')
+      const errors: string[] = []
+      page.on('pageerror', error => errors.push(error.message))
+      await page.route(url => url.pathname === '/api/v1/admin/accounts/antigravity/default-model-mapping', route =>
+        route.fulfill({ json: { code: 0, data: { 'default-alias': 'default-target' } } }))
+      await gotoPortal(page, '/admin/accounts')
       await page.locator('.btn-primary').filter({ hasText: /添加账号|Add Account|Create Account/i }).first().click()
       const form = page.locator('#create-account-form')
+      await form.locator('label[for="create-account-name"]').click()
+      await expect(form.locator('#create-account-name')).toBeFocused()
+      expect(await labelIssues(form)).toEqual([])
       const choices = form.locator('.ag-platform-grid button')
       await expect(choices.filter({ hasText: 'Ollama' })).toHaveCount(1)
       await expect(choices.filter({ hasText: 'Antigravity' })).toHaveCount(1)
+      const method = form.locator('.ag-radio-options input[type=radio][value=oauth]')
+      await expect(method).toBeChecked()
+      await method.press('ArrowRight')
+      await expect(form.locator('.ag-radio-options input[value=setup-token]')).toBeChecked()
+      await page.keyboard.press('ArrowLeft')
+      await expect(method).toBeChecked()
       const count = await choices.count()
       expect(count).toBeGreaterThanOrEqual(14)
       for (const width of phone ? [639, 390, 360, 320] : [640, 767, 768, 1023, 1024, 1920, 1440]) {
@@ -63,7 +78,23 @@ for (const locale of ['en', 'zh'] as const) {
         else await option.press('Space')
         await expect(option).toHaveAttribute('aria-pressed', 'true')
         await expect(form.locator('.ag-platform-grid [aria-pressed=true]')).toHaveCount(1)
+        if ((await option.innerText()).includes('Antigravity')) {
+          const row = form.locator('.ag-model-mapping').first()
+          const fields = row.getByRole('textbox')
+          await expect(fields.first()).toHaveValue('default-alias')
+          await expect(fields.last()).toHaveValue('default-target')
+          const [source, target] = await fields.evaluateAll(els => els.map(e => e.getBoundingClientRect().toJSON()))
+          expect(source.width).toBeGreaterThan(140)
+          expect(phone ? target.top >= source.bottom : target.left >= source.right).toBeTruthy()
+          await fields.last().fill('bad*')
+          await expect(fields.last()).toHaveAttribute('aria-invalid', 'true')
+          await fields.last().fill('model-variant')
+          await expect(fields.last()).not.toHaveAttribute('aria-invalid', 'true')
+          await row.getByRole('button').click()
+          await expect(row).toHaveCount(0)
+        }
         expect(await choiceIssues(form), await option.innerText()).toEqual([])
+        expect(await labelIssues(form), await option.innerText()).toEqual([])
       }
       await choices.filter({ hasText: 'Ollama' }).click()
       const modes = form.locator('.ag-choice-grid').first().locator('button')
@@ -71,6 +102,7 @@ for (const locale of ['en', 'zh'] as const) {
       await expect(modes.nth(0)).toHaveAttribute('aria-pressed', 'false')
       await expect(modes.nth(1)).toHaveAttribute('aria-pressed', 'true')
       expect(await choiceIssues(form)).toEqual([])
+      expect(errors).toEqual([])
     })
   }
 }

@@ -270,20 +270,21 @@
           </h2>
           <form @submit.prevent="handleGenerateCodes" class="space-y-4">
             <div>
-              <label class="input-label">{{ t('admin.redeem.codeType') }}</label>
-              <Select v-model="generateForm.type" :options="typeOptions" />
+              <label :for="`${fieldId}-generate-form-type`" class="input-label">{{ t('admin.redeem.codeType') }}</label>
+              <Select :id="`${fieldId}-generate-form-type`" v-model="generateForm.type" :options="typeOptions" />
             </div>
             <!-- 余额/并发类型：显示数值输入 -->
             <div v-if="generateForm.type !== 'subscription' && generateForm.type !== 'invitation'">
-              <label class="input-label">
+              <label :for="`${fieldId}-generate-form-value`" class="input-label">
                 {{
                   generateForm.type === 'balance'
                     ? t('admin.redeem.amount')
                     : t('admin.redeem.columns.value')
                 }}
               </label>
-              <CurrencyInput v-if="generateForm.type === 'balance'" v-model.number="generateForm.value" min="0.01" step="0.01" required class="input" />
+              <CurrencyInput :id="`${fieldId}-generate-form-value`" v-if="generateForm.type === 'balance'" v-model.number="generateForm.value" min="0.01" step="0.01" required class="input" />
               <input v-else
+                :id="`${fieldId}-generate-form-value`"
                 v-model.number="generateForm.value"
                 type="number"
                 step="1"
@@ -301,8 +302,8 @@
             <!-- 订阅类型：显示分组选择和有效天数 -->
             <template v-if="generateForm.type === 'subscription'">
               <div>
-                <label class="input-label">{{ t('admin.redeem.selectGroup') }}</label>
-                <Select
+                <label :for="`${fieldId}-generate-form-group-id`" class="input-label">{{ t('admin.redeem.selectGroup') }}</label>
+                <Select :id="`${fieldId}-generate-form-group-id`"
                   v-model="generateForm.group_id"
                   :options="subscriptionGroupOptions"
                   :placeholder="t('admin.redeem.selectGroupPlaceholder')"
@@ -332,8 +333,8 @@
                 </Select>
               </div>
               <div>
-                <label class="input-label">{{ t('admin.redeem.validityDays') }}</label>
-                <input
+                <label :for="`${fieldId}-generate-form-validity-days`" class="input-label">{{ t('admin.redeem.validityDays') }}</label>
+                <input :id="`${fieldId}-generate-form-validity-days`"
                   v-model.number="generateForm.validity_days"
                   type="number"
                   min="1"
@@ -373,8 +374,8 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('admin.redeem.count') }}</label>
-              <input
+              <label :for="`${fieldId}-generate-form-count`" class="input-label">{{ t('admin.redeem.count') }}</label>
+              <input :id="`${fieldId}-generate-form-count`"
                 v-model.number="generateForm.count"
                 type="number"
                 min="1"
@@ -535,6 +536,7 @@
               </div>
             </div>
             <button
+              :aria-label="t('common.close')"
               @click="closeResultDialog"
               class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
             >
@@ -582,7 +584,7 @@
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 import { cnyNumber } from '@/utils/currency'
 
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useId, ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
@@ -613,6 +615,8 @@ import Select from '@/components/common/Select.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import Icon from '@/components/icons/Icon.vue'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

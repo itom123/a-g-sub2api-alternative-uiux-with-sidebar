@@ -266,6 +266,7 @@ export default {
         batchPartial: '倍率探测部分完成：成功 {success} 个，失败 {failed} 个'
       },
       allPrivacyModes: '全部隐私状态',
+      privacyState: '隐私状态',
       privacyUnset: '未设置',
       privacyTrainingOff: '已关闭训练数据共享',
       privacyCfBlocked: '被 Cloudflare 拦截，训练可能仍开启',
@@ -336,6 +337,8 @@ export default {
       quotaLimitAmount: '总限额',
       quotaLimitAmountHint: '累计消费上限，不会自动重置。',
       quotaNotify: {
+        unit: '提醒单位',
+        percent: '提醒百分比',
         alert: '提醒阈值',
         enabled: '启用告警',
         threshold: '告警金额',
@@ -489,6 +492,7 @@ export default {
       status: {
         active: '正常',
         inactive: '停用',
+        disabled: '已禁用',
         expired: '已过期',
         error: '错误',
         cooldown: '冷却中',
@@ -798,6 +802,7 @@ export default {
       // Create/Edit Account Modal
       platform: '平台',
       accountName: '账号名称',
+      authorizationUrl: '授权链接',
       enterAccountName: '请输入账号名称',
       accountType: '账号类型',
       claudeCode: 'Claude Code',
@@ -805,6 +810,8 @@ export default {
       bedrockLabel: 'AWS Bedrock',
       bedrockDesc: 'SigV4 / API Key',
       vertexLabel: 'Agent Platform (Vertex)',
+      vertexProject: '项目 ID',
+      vertexEmail: '服务账号邮箱',
       vertexDesc: 'Service Account',
       vertexGeminiDesc: 'Service Account / API Key',
       vertexAnthropicHint: '使用 Google Cloud Service Account JSON 通过 Agent Platform (Vertex) 调用 Anthropic Claude。建议配置模型映射，将客户端 Claude 模型名映射到 Agent Platform (Vertex) 模型 ID。',
@@ -1056,7 +1063,7 @@ export default {
       fromModel: '请求模型',
       toModel: '目标模型',
       selectAllowedModels: '选择允许的模型。留空则支持所有模型。',
-      mapRequestModels: '将请求模型映射到实际模型。左边是请求的模型，右边是发送到 API 的实际模型。',
+      mapRequestModels: '先填写请求的模型，再填写实际发送给 API 的模型。',
       selectedModels: '已选择 {count} 个模型',
       supportsAllModels: '（支持所有模型）',
       requestModel: '请求模型',
@@ -1109,6 +1116,7 @@ export default {
         '529 已有内置的过载处理机制。添加到自定义错误码后，将直接停止调度而非临时标记过载。确定要添加吗？',
       selectedErrorCodes: '已选择',
       noneSelectedUsesDefault: '未选择（使用默认策略）',
+      addErrorCode: '添加错误码',
       enterErrorCode: '输入错误码 (100-599)',
       invalidErrorCode: '请输入有效的 HTTP 错误码 (100-599)',
       errorCodeExists: '该错误码已被选中',
@@ -1155,6 +1163,9 @@ export default {
           websocket: 'OpenAI WebSocket 模式下握手头按连接发送：含请求 ID 的请求头不发送，不同上报身份的请求不会共用上游连接。'
         }
       },
+      mappingFromAria: '第 {index} 项请求模型',
+      mappingTargetAria: '第 {index} 项转发目标',
+      removeMappingAria: '移除第 {index} 项映射',
       grokModelDiagnostics: {
         title: '模型目录诊断',
         configuredModels: '本地配置',
@@ -1202,9 +1213,6 @@ export default {
         savedConfigHint: '诊断基于已保存配置。当前修改尚未保存，保存后请重新同步。',
         requestColumn: '请求模型',
         targetColumn: '转发至',
-        mappingFromAria: '第 {index} 项请求模型',
-        mappingTargetAria: '第 {index} 项转发目标',
-        removeMappingAria: '移除第 {index} 项映射',
         errorConfiguration: '上游配置不可用',
         errorHTTP: '上游请求失败',
         errorTransport: '连接上游失败',
@@ -1357,6 +1365,7 @@ export default {
           umqModeSerialize: '串行队列',
         },
         tlsFingerprint: {
+          profile: 'TLS 指纹配置',
           label: 'TLS 指纹模拟',
           hint: '模拟 Node.js/Claude Code 客户端的 TLS 指纹',
           defaultProfile: '内置默认',

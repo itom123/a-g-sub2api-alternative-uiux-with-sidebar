@@ -104,6 +104,10 @@ export default {
         allStatuses: '全部状态'
       },
       // Additional keys used in ProxiesView
+      copyFormats: '选择复制格式',
+      copyAuthenticatedUrl: '完整 URL（含凭据）',
+      copyWithoutProtocol: '凭据与地址（不含协议）',
+      copyHostPort: '仅主机和端口',
       copyProxyUrl: '复制代理 URL',
       urlCopied: '代理 URL 已复制',
       allProtocols: '全部协议',

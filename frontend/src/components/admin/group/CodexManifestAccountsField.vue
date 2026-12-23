@@ -2,14 +2,14 @@
   <div class="border-t border-gray-200 pt-4 mt-4 dark:border-dark-400">
     <div class="mb-3 flex items-start justify-between gap-3">
       <div class="min-w-0 flex-1">
-        <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label :for="`${fieldId}-pinned-accounts-enabled`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
           {{ t("admin.groups.codexModelsManifest.title") }}
         </label>
         <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
           {{ t("admin.groups.codexModelsManifest.hint") }}
         </p>
       </div>
-      <Toggle
+      <Toggle :id="`${fieldId}-pinned-accounts-enabled`"
         data-testid="codex-manifest-toggle"
         :aria-label="t('admin.groups.codexModelsManifest.enable')"
         :model-value="config.enabled"
@@ -25,7 +25,7 @@
         {{ t("admin.groups.codexModelsManifest.enabledHint") }}
       </p>
 
-      <label class="input-label">
+      <label :for="`${fieldId}-search-keyword`" class="input-label">
         {{ t("admin.groups.codexModelsManifest.accounts") }}
       </label>
 
@@ -44,7 +44,7 @@
           <button
             type="button"
             class="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200"
-            :aria-label="`remove account ${id}`"
+            :aria-label="t('admin.groups.codexModelsManifest.removeAccount', { id })"
             @click="removeAccount(id)"
           >
             <Icon name="x" size="xs" />
@@ -54,7 +54,7 @@
 
       <!-- 搜索输入 + 下拉 -->
       <div class="relative" ref="searchContainerRef">
-        <input
+        <input :id="`${fieldId}-search-keyword`"
           v-model="searchKeyword"
           type="text"
           class="input text-sm"
@@ -95,14 +95,14 @@
       <!-- 回退子开关 -->
       <div class="mt-3 flex items-start justify-between gap-3">
         <div class="min-w-0 flex-1">
-          <label class="text-sm text-gray-700 dark:text-gray-300">
+          <label :for="`${fieldId}-switch-config-fallback-to-scheduler`" class="text-sm text-gray-700 dark:text-gray-300">
             {{ t("admin.groups.codexModelsManifest.fallback") }}
           </label>
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
             {{ t("admin.groups.codexModelsManifest.fallbackHint") }}
           </p>
         </div>
-        <Toggle
+        <Toggle :id="`${fieldId}-switch-config-fallback-to-scheduler`"
           data-testid="codex-manifest-fallback-toggle"
           :aria-label="t('admin.groups.codexModelsManifest.fallback')"
           :model-value="config.fallback_to_scheduler"
@@ -144,13 +144,15 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { useId, computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import Icon from "@/components/icons/Icon.vue";
 import Toggle from "@/components/common/Toggle.vue";
 import { useKeyedDebouncedSearch } from "@/composables/useKeyedDebouncedSearch";
 import { adminAPI } from "@/api/admin";
 import type { CodexModelsManifestConfig } from "@/types";
+
+const fieldId = useId();
 
 interface SimpleAccount {
   id: number;

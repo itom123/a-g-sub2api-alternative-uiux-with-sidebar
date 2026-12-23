@@ -7,44 +7,44 @@
   >
     <form id="create-user-form" @submit.prevent="submit" class="space-y-5">
       <div>
-        <label class="input-label">{{ t('admin.users.email') }}</label>
-        <input v-model="form.email" type="email" required class="input" :placeholder="t('admin.users.enterEmail')" />
+        <label :for="`${fieldId}-email`" class="input-label">{{ t('admin.users.email') }}</label>
+        <input :id="`${fieldId}-email`" v-model="form.email" type="email" required class="input" :placeholder="t('admin.users.enterEmail')" />
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.password') }}</label>
+        <label :for="`${fieldId}-password`" class="input-label">{{ t('admin.users.password') }}</label>
         <div class="flex gap-2">
           <div class="relative flex-1">
-            <input v-model="form.password" type="text" required class="input pr-10" :placeholder="t('admin.users.enterPassword')" />
+            <input :id="`${fieldId}-password`" v-model="form.password" type="text" required class="input pr-10" :placeholder="t('admin.users.enterPassword')" />
           </div>
-          <button type="button" @click="generateRandomPassword" class="btn btn-secondary px-3">
+          <button :aria-label="t('admin.users.generatePassword')" type="button" @click="generateRandomPassword" class="btn btn-secondary px-3">
             <Icon name="refresh" size="md" />
           </button>
         </div>
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.username') }}</label>
-        <input v-model="form.username" type="text" class="input" :placeholder="t('admin.users.enterUsername')" />
+        <label :for="`${fieldId}-username`" class="input-label">{{ t('admin.users.username') }}</label>
+        <input :id="`${fieldId}-username`" v-model="form.username" type="text" class="input" :placeholder="t('admin.users.enterUsername')" />
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
-        <select v-model="form.role" class="input">
+        <label :for="`${fieldId}-role`" class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
+        <select :id="`${fieldId}-role`" v-model="form.role" class="input">
           <option value="user">{{ t('admin.users.roles.user') }}</option>
           <option value="admin">{{ t('admin.users.roles.admin') }}</option>
         </select>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label class="input-label">{{ t('admin.users.columns.balance') }}</label>
-          <CurrencyInput v-model="form.balance" type="number" step="any" class="input" />
+          <label :for="`${fieldId}-balance`" class="input-label">{{ t('admin.users.columns.balance') }}</label>
+          <CurrencyInput :id="`${fieldId}-balance`" v-model="form.balance" type="number" step="any" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
-          <input v-model.number="form.concurrency" type="number" class="input" />
+          <label :for="`${fieldId}-concurrency`" class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
+          <input :id="`${fieldId}-concurrency`" v-model.number="form.concurrency" type="number" class="input" />
         </div>
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
-        <input
+        <label :for="`${fieldId}-rpm-limit`" class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
+        <input :id="`${fieldId}-rpm-limit`"
           v-model.number="form.rpm_limit"
           type="number"
           min="0"
@@ -72,13 +72,15 @@
 <script setup lang="ts">
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
-import { reactive, ref, watch } from 'vue'
+import { useId, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'; import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
+
+const fieldId = useId()
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits(['close', 'success']); const { t } = useI18n()

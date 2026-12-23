@@ -1265,6 +1265,7 @@ export default {
         }
       },
       codexModelsManifest: {
+        removeAccount: 'Remove account #{id}',
         title: 'Pinned Accounts for Model Lists',
         hint: 'When enabled, ordinary model lists and Codex Model Manifest are discovered from the pinned accounts first, then merged and filtered using account mappings and the group model list. Rate-limited or overloaded pinned accounts are still used.',
         enable: 'Fetch model lists with specific accounts',

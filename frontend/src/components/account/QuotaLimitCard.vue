@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { ref, watch, computed } from 'vue'
+import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import QuotaDimensionRow from './QuotaDimensionRow.vue'
 import type { QuotaThresholdType, QuotaResetMode } from '@/constants/account'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 
@@ -139,13 +141,13 @@ const dailyFixedHint = computed(() =>
         <div class="flex items-center gap-2 flex-1 cursor-pointer" @click="localEnabled && (collapsed = !collapsed)">
           <Icon name="chevronDown" size="sm" v-if="localEnabled" class="text-gray-400 transition-transform" :class="{ '-rotate-90': collapsed }" />
           <div>
-            <label class="input-label mb-0 cursor-pointer">{{ t('admin.accounts.quotaLimitToggle') }}</label>
+            <label :for="`${fieldId}-switch-local-enabled`" class="input-label mb-0 cursor-pointer">{{ t('admin.accounts.quotaLimitToggle') }}</label>
             <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.quotaLimitToggleHint') }}
             </p>
           </div>
         </div>
-        <Toggle v-model="localEnabled" :aria-label="t('admin.accounts.quotaLimitToggle')" />
+        <Toggle :id="`${fieldId}-switch-local-enabled`" v-model="localEnabled" :aria-label="t('admin.accounts.quotaLimitToggle')" />
       </div>
 
       <!-- Collapsible content -->

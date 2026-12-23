@@ -872,7 +872,12 @@ describe('BulkEditAccountModal', () => {
     await wrapper.get('[data-testid="bulk-edit-openai-compact-mode-select"]').setValue('force_on')
     await wrapper.get('#bulk-edit-openai-compact-model-mapping-enabled').setValue(true)
     await wrapper.get('[data-testid="bulk-edit-openai-compact-model-mapping-add"]').trigger('click')
-    const inputs = wrapper.findAll('[data-testid="bulk-edit-openai-compact-model-mapping-input"]')
+    const inputs = wrapper.findAll('#bulk-edit-openai-compact-model-mapping input')
+    expect(inputs).toHaveLength(2)
+    expect(inputs.map(input => input.attributes('aria-label'))).toEqual([
+      'admin.accounts.mappingFromAria',
+      'admin.accounts.mappingTargetAria'
+    ])
     await inputs[0].setValue('gpt-5.4')
     await inputs[1].setValue('gpt-5.4-openai-compact')
     await wrapper.get('#bulk-edit-account-form').trigger('submit.prevent')

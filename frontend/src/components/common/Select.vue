@@ -9,8 +9,8 @@
       aria-haspopup="listbox"
       :aria-controls="isOpen ? listId : undefined"
       :id="id"
-      :aria-label="ariaLabel || selectedLabel || placeholderText"
-      :aria-describedby="ariaDescribedby || (ariaLabel ? valueId : undefined)"
+      :aria-label="ariaLabel || (id ? undefined : selectedLabel || placeholderText)"
+      :aria-describedby="ariaDescribedby || (ariaLabel || id ? valueId : undefined)"
       :class="[
         'select-trigger',
         canClear && 'select-has-clear',
@@ -82,7 +82,8 @@
             class="select-options"
             role="listbox"
             tabindex="-1"
-            :aria-label="ariaLabel || selectedLabel || placeholderText"
+            :aria-labelledby="!ariaLabel && id ? id : undefined"
+            :aria-label="ariaLabel || (id ? undefined : selectedLabel || placeholderText)"
             :aria-activedescendant="isSearchable ? undefined : focusedOptionId"
           >
             <div

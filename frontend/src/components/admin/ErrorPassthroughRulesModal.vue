@@ -211,8 +211,8 @@
         <!-- Basic Info -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label">{{ t('admin.errorPassthrough.form.name') }}</label>
-            <input
+            <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.errorPassthrough.form.name') }}</label>
+            <input :id="`${fieldId}-name`"
               v-model="form.name"
               type="text"
               required
@@ -221,8 +221,8 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.errorPassthrough.form.priority') }}</label>
-            <input
+            <label :for="`${fieldId}-priority`" class="input-label">{{ t('admin.errorPassthrough.form.priority') }}</label>
+            <input :id="`${fieldId}-priority`"
               v-model.number="form.priority"
               type="number"
               min="0"
@@ -233,8 +233,8 @@
         </div>
 
         <div>
-          <label class="input-label">{{ t('admin.errorPassthrough.form.description') }}</label>
-          <input
+          <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.errorPassthrough.form.description') }}</label>
+          <input :id="`${fieldId}-description`"
             v-model="form.description"
             type="text"
             class="input"
@@ -250,8 +250,8 @@
 
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.errorCodes') }}</label>
-              <input
+              <label :for="`${fieldId}-error-codes-input`" class="input-label text-xs">{{ t('admin.errorPassthrough.form.errorCodes') }}</label>
+              <input :id="`${fieldId}-error-codes-input`"
                 v-model="errorCodesInput"
                 type="text"
                 class="input text-sm"
@@ -260,8 +260,8 @@
               <p class="input-hint text-xs">{{ t('admin.errorPassthrough.form.errorCodesHint') }}</p>
             </div>
             <div>
-              <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.keywords') }}</label>
-              <textarea
+              <label :for="`${fieldId}-keywords-input`" class="input-label text-xs">{{ t('admin.errorPassthrough.form.keywords') }}</label>
+              <textarea :id="`${fieldId}-keywords-input`"
                 v-model="keywordsInput"
                 rows="2"
                 class="input font-mono text-xs"
@@ -271,15 +271,15 @@
             </div>
           </div>
 
-          <div class="mt-3">
-            <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.matchMode') }}</label>
+          <fieldset class="mt-3">
+            <legend class="input-label text-xs">{{ t('admin.errorPassthrough.form.matchMode') }}</legend>
             <div class="mt-1 space-y-2">
               <label
                 v-for="option in matchModeOptions"
                 :key="option.value"
                 class="flex items-start gap-2 cursor-pointer"
               >
-                <input
+                <input :name="`${fieldId}-match-mode`"
                   type="radio"
                   :value="option.value"
                   v-model="form.match_mode"
@@ -291,7 +291,7 @@
                 </div>
               </label>
             </div>
-          </div>
+          </fieldset>
 
           <div class="mt-3">
             <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.platforms') }}</label>
@@ -333,8 +333,8 @@
                 </span>
               </label>
               <div v-if="!form.passthrough_code" class="mt-2">
-                <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.responseCode') }}</label>
-                <input
+                <label :for="`${fieldId}-response-code`" class="input-label text-xs">{{ t('admin.errorPassthrough.form.responseCode') }}</label>
+                <input :id="`${fieldId}-response-code`"
                   v-model.number="form.response_code"
                   type="number"
                   min="100"
@@ -356,8 +356,8 @@
                 </span>
               </label>
               <div v-if="!form.passthrough_body" class="mt-2">
-                <label class="input-label text-xs">{{ t('admin.errorPassthrough.form.customMessage') }}</label>
-                <input
+                <label :for="`${fieldId}-custom-message`" class="input-label text-xs">{{ t('admin.errorPassthrough.form.customMessage') }}</label>
+                <input :id="`${fieldId}-custom-message`"
                   v-model="form.custom_message"
                   type="text"
                   class="input text-sm"
@@ -423,7 +423,7 @@
 
 <script setup lang="ts">
 import Toggle from '@/components/common/Toggle.vue'
-import { ref, reactive, computed, watch } from 'vue'
+import { useId, ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
@@ -432,6 +432,8 @@ import type { ErrorPassthroughRule } from '@/api/admin/errorPassthrough'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
+
+const fieldId = useId()
 
 const props = defineProps<{
   show: boolean

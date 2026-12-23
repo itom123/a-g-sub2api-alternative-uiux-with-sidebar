@@ -72,7 +72,7 @@
     <!-- Body JSON (仅当 mode != off) -->
     <div v-if="bodyOverrideMode !== 'off'">
       <div class="mb-1 flex items-center justify-between">
-        <label class="input-label !mb-0">{{ t('admin.channelMonitor.advanced.bodyJson') }}</label>
+        <label :for="`${fieldId}-body-text`" class="input-label !mb-0">{{ t('admin.channelMonitor.advanced.bodyJson') }}</label>
         <button
           type="button"
           class="text-xs text-primary-600 hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline dark:text-primary-400"
@@ -82,7 +82,7 @@
           {{ t('admin.channelMonitor.advanced.bodyJsonFormat') }}
         </button>
       </div>
-      <textarea
+      <textarea :id="`${fieldId}-body-text`"
         v-model="bodyText"
         rows="10"
         :placeholder="bodyPlaceholder"
@@ -101,7 +101,7 @@
 
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { computed, ref, watch } from 'vue'
+import { useId, computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { APIMode, BodyOverrideMode, Provider } from '@/api/admin/channelMonitor'
 import {
@@ -110,6 +110,8 @@ import {
   PROVIDER_GROK,
   PROVIDER_OPENAI,
 } from '@/constants/channelMonitor'
+
+const fieldId = useId()
 
 const props = defineProps<{
   provider?: Provider

@@ -30,6 +30,7 @@ const emit = defineEmits<{
     <template v-if="enabled">
       <input
         v-if="thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE"
+        :aria-label="t('admin.accounts.quotaNotify.percent')"
         :value="threshold"
         @input="emit('update:threshold', parseFloat(($event.target as HTMLInputElement).value) || null)"
         type="number"
@@ -38,8 +39,9 @@ const emit = defineEmits<{
         :step="thresholdType === QUOTA_THRESHOLD_TYPE_PERCENTAGE ? 1 : 0.01"
         class="input py-1 text-sm flex-1 min-w-0"
       />
-      <CurrencyInput v-else :model-value="threshold" @update:model-value="emit('update:threshold', $event === '' ? null : $event)" min="0" step="0.01" class="input py-1 text-sm flex-1 min-w-0" />
+      <CurrencyInput v-else :aria-label="t('admin.accounts.quotaNotify.threshold')" :model-value="threshold" @update:model-value="emit('update:threshold', $event === '' ? null : $event)" min="0" step="0.01" class="input py-1 text-sm flex-1 min-w-0" />
       <select
+        :aria-label="t('admin.accounts.quotaNotify.unit')"
         :value="thresholdType || QUOTA_THRESHOLD_TYPE_FIXED"
         @change="emit('update:thresholdType', ($event.target as HTMLSelectElement).value as QuotaThresholdType)"
         class="input py-1 text-xs w-[4.5rem] flex-shrink-0 text-center"

@@ -766,6 +766,8 @@ export default {
         reportConfig: '评估报告配置',
         enableReport: '开启评估报告',
         reportRecipients: '评估报告接收邮箱',
+        dailySummarySchedule: '每日摘要计划（Cron）',
+        weeklySummarySchedule: '每周摘要计划（Cron）',
         dailySummary: '每日摘要',
         weeklySummary: '每周摘要',
         metricThresholds: '指标阈值配置',

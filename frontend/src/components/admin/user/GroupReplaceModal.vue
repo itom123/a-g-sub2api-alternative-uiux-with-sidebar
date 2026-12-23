@@ -29,7 +29,7 @@
             ? 'border-primary-400 bg-primary-50/50 dark:border-primary-500 dark:bg-primary-900/20'
             : 'border-gray-200 hover:border-gray-300 dark:border-dark-600 dark:hover:border-dark-500'"
         >
-          <input
+          <input :name="`${fieldId}-selected-group-id`"
             type="radio"
             :value="group.id"
             v-model="selectedGroupId"
@@ -73,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -88,6 +88,8 @@ interface Props {
   oldGroup: { id: number; name: string } | null
   allGroups: AdminGroup[]
 }
+
+const fieldId = useId()
 
 const props = defineProps<Props>()
 const emit = defineEmits(['close', 'success'])

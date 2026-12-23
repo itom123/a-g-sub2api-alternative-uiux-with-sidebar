@@ -1336,7 +1336,19 @@ html.dark {
   color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important;
 }
 .ag-user-trend-name { display: flex; align-items: center; gap: var(--ag-g-7); min-width: 0; }
-.ag-user-trend-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A rank can sit beside a wide plot or below a narrow plot. Size the rows
+   from their own list so a username stays readable in either position. */
+.ag-user-roster { container: ag-trend-list / inline-size; }
+.ag-user-trend-name-text { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+@container ag-trend-list (max-width: 380px) {
+  :root body button.ag-user-trend-row:not(#ag) {
+    grid-template-columns: var(--ag-g-19) var(--ag-g-19) minmax(0, 1fr) 3.25rem;
+    padding-block: var(--ag-g-4);
+    row-gap: 0;
+  }
+  .ag-user-trend-name { grid-column: 3 / -1; }
+  button.ag-user-trend-row .ag-user-trend-value { grid-column: 2 / 4; }
+}
 :root body .ag-user-trend-row[data-active='true'] .ag-user-trend-name:not(#ag) { font-weight: 650; }
 .ag-user-trend-value, .ag-user-trend-share { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 :root body .ag-user-trend-foot:not(#ag) {
@@ -1641,6 +1653,17 @@ html.dark {
 @media (max-width: 639px) { :root body .account-metric-value:not(#ag) { font-size: clamp(var(--ag-type-caption), 160cqi / var(--ag-digits, 1), var(--ag-type-title)); line-height: var(--ag-lead-title); } }
 .account-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-15) var(--ag-g-24); }
 @media (min-width: 768px) { .account-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Align amounts when only one of the adjacent readings has an explanation. */
+@supports (grid-template-rows: subgrid) {
+  :root body .ag-affiliate-summary > .account-metric:not(#ag) {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 3;
+    row-gap: 0;
+  }
+  .ag-affiliate-summary { row-gap: 0; }
+  .ag-affiliate-summary > .account-metric { margin-block-end: var(--ag-g-12); }
+}
 
 /* Token composition: one stacked bar in the series inks (colour follows the bucket, as in the token chart) */
 .account-composition { margin-top: var(--ag-g-24); }

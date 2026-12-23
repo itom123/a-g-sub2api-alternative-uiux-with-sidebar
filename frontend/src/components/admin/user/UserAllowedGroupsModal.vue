@@ -72,8 +72,8 @@
 
                 <!-- 专属倍率输入 -->
                 <div class="flex flex-shrink-0 items-center gap-3">
-                  <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
-                  <input
+                  <label :for="`${fieldId}-config-custom-rate-${config.groupId}`" class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
+                  <input :id="`${fieldId}-config-custom-rate-${config.groupId}`"
                     type="number"
                     step="0.001"
                     min="0.001"
@@ -150,8 +150,8 @@
 
                 <!-- 专属倍率输入 -->
                 <div class="flex flex-shrink-0 items-center gap-3">
-                  <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
-                  <input
+                  <label :for="`${fieldId}-config-custom-rate-2-${config.groupId}`" class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
+                  <input :id="`${fieldId}-config-custom-rate-2-${config.groupId}`"
                     type="number"
                     step="0.001"
                     min="0.001"
@@ -191,13 +191,15 @@
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
-import { ref, watch, computed } from 'vue'
+import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, Group, GroupPlatform } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
+
+const fieldId = useId()
 
 interface GroupRateConfig {
   groupId: number

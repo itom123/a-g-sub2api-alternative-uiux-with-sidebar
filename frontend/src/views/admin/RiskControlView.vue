@@ -430,37 +430,37 @@
                 <Toggle :aria-label="t('admin.riskControl.enabled')" v-model="configForm.enabled" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.mode') }}</label>
-                <Select v-model="configForm.mode" :options="modeOptions" />
+                <label :for="`${fieldId}-config-form-mode`" class="input-label">{{ t('admin.riskControl.mode') }}</label>
+                <Select :id="`${fieldId}-config-form-mode`" v-model="configForm.mode" :options="modeOptions" />
                 <p class="mt-2 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ modeDescription(configForm.mode) }}</p>
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.engine') }}</label>
-                <Select data-test="audit-engine-select" :model-value="configForm.engine" :options="engineOptions" :disabled="apiKeyTesting || saving" @update:model-value="switchEngine" />
+                <label :for="`${fieldId}-config-form-engine`" class="input-label">{{ t('admin.riskControl.engine') }}</label>
+                <Select :id="`${fieldId}-config-form-engine`" data-test="audit-engine-select" :model-value="configForm.engine" :options="engineOptions" :disabled="apiKeyTesting || saving" @update:model-value="switchEngine" />
               </div>
               <div v-if="configForm.engine === 'typesafe'" class="lg:col-span-2 text-sm text-amber-700 dark:text-amber-300" role="status">
                 {{ t('admin.riskControl.typeSafeNotice') }}
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.baseUrl') }}</label>
-                <input v-model.trim="configForm.base_url" data-test="audit-base-url" type="url" class="input" :placeholder="configForm.engine === 'typesafe' ? 'https://api.typesafe.ai' : 'https://api.openai.com'" />
+                <label :for="`${fieldId}-config-form-base-url`" class="input-label">{{ t('admin.riskControl.baseUrl') }}</label>
+                <input :id="`${fieldId}-config-form-base-url`" v-model.trim="configForm.base_url" data-test="audit-base-url" type="url" class="input" :placeholder="configForm.engine === 'typesafe' ? 'https://api.typesafe.ai' : 'https://api.openai.com'" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.model') }}</label>
-                <input v-model.trim="configForm.model" data-test="audit-model" type="text" class="input" :placeholder="configForm.engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'" />
+                <label :for="`${fieldId}-config-form-model`" class="input-label">{{ t('admin.riskControl.model') }}</label>
+                <input :id="`${fieldId}-config-form-model`" v-model.trim="configForm.model" data-test="audit-model" type="text" class="input" :placeholder="configForm.engine === 'typesafe' ? 'jev-latest' : 'omni-moderation-latest'" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.timeoutMs') }}</label>
-                <input v-model.number="configForm.timeout_ms" type="number" min="500" max="30000" class="input" />
+                <label :for="`${fieldId}-config-form-timeout-ms`" class="input-label">{{ t('admin.riskControl.timeoutMs') }}</label>
+                <input :id="`${fieldId}-config-form-timeout-ms`" v-model.number="configForm.timeout_ms" type="number" min="500" max="30000" class="input" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.retryCount') }}</label>
-                <input v-model.number="configForm.retry_count" type="number" min="0" max="5" class="input" />
+                <label :for="`${fieldId}-config-form-retry-count`" class="input-label">{{ t('admin.riskControl.retryCount') }}</label>
+                <input :id="`${fieldId}-config-form-retry-count`" v-model.number="configForm.retry_count" type="number" min="0" max="5" class="input" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.sampleRate') }}</label>
+                <label :for="`${fieldId}-config-form-sample-rate`" class="input-label">{{ t('admin.riskControl.sampleRate') }}</label>
                 <div class="relative">
-                  <input v-model.number="configForm.sample_rate" type="number" min="0" max="100" step="1" class="input pr-8" />
+                  <input :id="`${fieldId}-config-form-sample-rate`" v-model.number="configForm.sample_rate" type="number" min="0" max="100" step="1" class="input pr-8" />
                   <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">%</span>
                 </div>
               </div>
@@ -616,6 +616,7 @@
                         >
                           <img :src="image" alt="" class="h-full w-full object-cover" />
                           <button
+                            :aria-label="t('common.remove')"
                             type="button"
                             class="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100"
                             @click="removeModerationTestImage(index)"
@@ -856,12 +857,12 @@
 
           <div v-else-if="activeSettingsTab === 'runtime'" class="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('admin.riskControl.workerCount') }}</label>
-              <input v-model.number="configForm.worker_count" type="number" min="1" max="32" class="input" />
+              <label :for="`${fieldId}-config-form-worker-count`" class="input-label">{{ t('admin.riskControl.workerCount') }}</label>
+              <input :id="`${fieldId}-config-form-worker-count`" v-model.number="configForm.worker_count" type="number" min="1" max="32" class="input" />
             </div>
             <div>
-              <label class="input-label">{{ t('admin.riskControl.queueSize') }}</label>
-              <input v-model.number="configForm.queue_size" type="number" min="100" max="100000" class="input" />
+              <label :for="`${fieldId}-config-form-queue-size`" class="input-label">{{ t('admin.riskControl.queueSize') }}</label>
+              <input :id="`${fieldId}-config-form-queue-size`" v-model.number="configForm.queue_size" type="number" min="100" max="100000" class="input" />
             </div>
             <div class="flex items-center justify-between rounded-lg border border-gray-100 p-4 dark:border-dark-700 lg:col-span-2">
               <div>
@@ -923,12 +924,12 @@
           <div v-else-if="activeSettingsTab === 'response'" class="space-y-5">
             <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
               <div>
-                <label class="input-label">{{ t('admin.riskControl.blockStatus') }}</label>
-                <input v-model.number="configForm.block_status" type="number" min="400" max="599" class="input" />
+                <label :for="`${fieldId}-config-form-block-status`" class="input-label">{{ t('admin.riskControl.blockStatus') }}</label>
+                <input :id="`${fieldId}-config-form-block-status`" v-model.number="configForm.block_status" type="number" min="400" max="599" class="input" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.blockMessage') }}</label>
-                <input v-model.trim="configForm.block_message" type="text" class="input" />
+                <label :for="`${fieldId}-config-form-block-message`" class="input-label">{{ t('admin.riskControl.blockMessage') }}</label>
+                <input :id="`${fieldId}-config-form-block-message`" v-model.trim="configForm.block_message" type="text" class="input" />
               </div>
               <div class="flex items-center justify-between rounded-lg border border-gray-100 p-4 dark:border-dark-700">
                 <div>
@@ -955,12 +956,12 @@
                 />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.banThreshold') }}</label>
-                <input v-model.number="configForm.ban_threshold" type="number" min="1" max="1000" class="input" />
+                <label :for="`${fieldId}-config-form-ban-threshold`" class="input-label">{{ t('admin.riskControl.banThreshold') }}</label>
+                <input :id="`${fieldId}-config-form-ban-threshold`" v-model.number="configForm.ban_threshold" type="number" min="1" max="1000" class="input" />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.riskControl.violationWindowHours') }}</label>
-                <input v-model.number="configForm.violation_window_hours" type="number" min="1" max="8760" class="input" />
+                <label :for="`${fieldId}-config-form-violation-window-hours`" class="input-label">{{ t('admin.riskControl.violationWindowHours') }}</label>
+                <input :id="`${fieldId}-config-form-violation-window-hours`" v-model.number="configForm.violation_window_hours" type="number" min="1" max="8760" class="input" />
               </div>
             </div>
           </div>
@@ -1071,12 +1072,12 @@
 
             <div>
               <div class="mb-2 flex items-center justify-between">
-                <label class="input-label mb-0">{{ t('admin.riskControl.blockedKeywords') }}</label>
+                <label :for="`${fieldId}-config-form-blocked-keywords-text`" class="input-label mb-0">{{ t('admin.riskControl.blockedKeywords') }}</label>
                 <span class="inline-flex rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-500 dark:bg-dark-700 dark:text-gray-300">
                   {{ t('admin.riskControl.blockedKeywordCount', { count: blockedKeywordCount }) }}
                 </span>
               </div>
-              <textarea
+              <textarea :id="`${fieldId}-config-form-blocked-keywords-text`"
                 v-model="configForm.blocked_keywords_text"
                 class="input min-h-52 resize-y font-mono text-sm"
                 :placeholder="t('admin.riskControl.blockedKeywordsPlaceholder')"
@@ -1090,12 +1091,12 @@
 
           <div v-else class="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <div>
-              <label class="input-label">{{ t('admin.riskControl.hitRetentionDays') }}</label>
-              <input v-model.number="configForm.hit_retention_days" type="number" min="1" max="3650" class="input" />
+              <label :for="`${fieldId}-config-form-hit-retention-days`" class="input-label">{{ t('admin.riskControl.hitRetentionDays') }}</label>
+              <input :id="`${fieldId}-config-form-hit-retention-days`" v-model.number="configForm.hit_retention_days" type="number" min="1" max="3650" class="input" />
             </div>
             <div>
-              <label class="input-label">{{ t('admin.riskControl.nonHitRetentionDays') }}</label>
-              <input v-model.number="configForm.non_hit_retention_days" type="number" min="1" max="3" class="input" />
+              <label :for="`${fieldId}-config-form-non-hit-retention-days`" class="input-label">{{ t('admin.riskControl.nonHitRetentionDays') }}</label>
+              <input :id="`${fieldId}-config-form-non-hit-retention-days`" v-model.number="configForm.non_hit_retention_days" type="number" min="1" max="3" class="input" />
             </div>
             <div class="rounded-lg border border-gray-100 p-4 text-sm text-gray-500 dark:border-dark-700 dark:text-gray-400 lg:col-span-2">
               <div class="flex flex-wrap items-center gap-3">
@@ -1197,7 +1198,7 @@
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
-import { computed, onMounted, onUnmounted, reactive, ref, toRaw } from 'vue'
+import { useId, computed, onMounted, onUnmounted, reactive, ref, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
@@ -1229,6 +1230,8 @@ import type { AdminGroup, Proxy, SelectOption } from '@/types'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import { formatDateTime as formatDateTimeValue } from '@/utils/format'
+
+const fieldId = useId()
 
 type SettingsTab = 'basic' | 'scope' | 'runtime' | 'response' | 'riskThresholds' | 'retention' | 'keywords'
 type WorkerSlotState = 'active' | 'idle' | 'disabled'

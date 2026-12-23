@@ -585,6 +585,7 @@ export default {
         systemBlockTypeText: 'Text',
         systemBlockText: 'Content',
         systemBlockCacheControl: 'Cache control',
+        cacheDuration: 'Cache duration',
         systemBlockHide: 'Hide block details',
         systemBlockShow: 'Show block details',
         addSystemBlock: 'Add block',

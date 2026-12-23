@@ -9,16 +9,18 @@ Use `Icon` for an AG action. Use its translated label for the button name. The d
 | Change visible columns | `columns` | API Keys, Usage Records, Groups, Upstream Accounts, Users, Subscriptions and admin Usage |
 | Configure the service or a policy | `cog` | Settings, user defaults, operations, setup |
 | Read an overview | `grid` | Dashboard and overview navigation |
-| Choose a group | `navGroups`, provider mark and `sort` | Groups, API Keys, Upstream Accounts, selectors |
+| Choose a group | `navGroups`, provider mark and `sort` | Groups, API Keys, User API Keys, Upstream Accounts, selectors |
 | Show concurrency | `capacity` | Account capacity, users and group limits |
 | Reload or set automatic refresh | `refresh`, `clock` | List toolbars, usage windows, monitoring |
 | Wait for a request | `loading` | Forms, imports, pending dialogs and jobs |
 | Add, edit or delete a record | `plus`, `edit`, `trash` | Groups, keys, accounts, users, subscriptions and configuration lists |
 | Show secondary actions | `more` | Row actions and mobile overflow menus |
-| Find, filter or order rows | `search`, `filter`, `sort`, `chevronUp`, `chevronDown` | Search, filters, sortable table headings |
+| Find, filter or order rows | `search`, `filter`, `sort`, `arrowUp`, `arrowDown` | Search, filters, sortable table headings |
 | Select or dismiss | `check`, `x` | Provider, account type, column menu, select and dialog |
 | Show or hide a secret | `eye`, `eyeOff` | Sign-in, registration, password reset, key lookup, proxy and payment forms |
 | Copy a value or duplicate an item | `clipboard`, `copy` | API Keys, endpoints, setup examples and row actions |
+| Show proxy copy formats | `copy`, `chevronDown` | Proxy endpoint and format menu |
+| Pair a request with a target | `arrowRight`, `trash` | Account creation, edit and bulk model mapping. The arrow points down on stacked rows. |
 | Import, export or synchronize | `upload`, `download`, `sync` | Accounts, API Keys and reports |
 | Use a key, configure a client or change access | `terminal`, `cube`, `ban`, `checkCircle` | API Keys and key action menus |
 | Open, close or expand a menu | `menu`, `x`, `chevronDown` | Header, navigation, tabs and disclosures |

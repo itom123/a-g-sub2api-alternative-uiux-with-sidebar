@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { hasStoredHarnessOwner, mockHarnessOwner, prepare } from './fixtures'
 import { rowActionRoutes } from './row-action-fixtures'
 import { iconPaths } from '../src/components/icons/iconPaths'
+import { labelIssues } from './field-labels'
 import { trackPageReads } from './page-readiness'
 
 // Include sibling tabs as well as visible sidebar destinations. Payment handoffs,
@@ -147,6 +148,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(tab).toHaveAttribute('aria-selected', 'true')
       await settled()
       await page.evaluate(() => document.fonts.ready)
+      expect(await labelIssues(page.locator('main.ag-workspace')), await tab.innerText()).toEqual([])
       const glyph = await tab.locator('.ag-icon').boundingBox()
       expect(glyph!.width).toBeGreaterThanOrEqual(19)
       expect(glyph!.height).toBeGreaterThanOrEqual(19)

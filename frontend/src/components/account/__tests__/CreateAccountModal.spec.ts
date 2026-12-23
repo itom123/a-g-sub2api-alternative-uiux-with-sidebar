@@ -79,6 +79,7 @@ vi.mock('vue-i18n', async () => {
   }
 })
 
+import * as whitelist from '@/composables/useModelWhitelist'
 import CreateAccountModal from '../CreateAccountModal.vue'
 
 const BaseDialogStub = defineComponent({
@@ -1057,6 +1058,30 @@ describe('CreateAccountModal OpenAI long-context billing', () => {
       })
     }
     wrapper.unmount()
+  })
+
+  it('preserves a manual mapping when Antigravity defaults arrive late', async () => {
+    let finish!: (rows: { from: string; to: string }[]) => void
+    const request = vi.spyOn(whitelist, 'fetchAntigravityDefaultMappings')
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const wrapper = mountModal()
+    try {
+      expect(request).not.toHaveBeenCalled()
+      await selectButtonByText(wrapper, 'Antigravity')
+      expect(request).toHaveBeenCalledTimes(1)
+      await selectButtonByText(wrapper, 'admin.accounts.addMapping')
+      const source = wrapper.get('.ag-model-mapping input')
+      await source.setValue('my-alias')
+      finish([{ from: 'suggestion', to: 'model' }])
+      await flushPromises()
+      expect(wrapper.findAll('.ag-model-mapping')).toHaveLength(1)
+      expect((wrapper.get('.ag-model-mapping input').element as HTMLInputElement).value).toBe('my-alias')
+      await wrapper.setProps({ show: false })
+      expect(request).toHaveBeenCalledTimes(1)
+    } finally {
+      request.mockRestore()
+      wrapper.unmount()
+    }
   })
 
   it('antigravity upstream 创建默认携带上游倍率探测开关', async () => {

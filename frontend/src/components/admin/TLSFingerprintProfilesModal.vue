@@ -131,8 +131,8 @@
       <form @submit.prevent="handleSubmit" class="space-y-4">
         <!-- Paste YAML -->
         <div>
-          <label class="input-label">{{ t('admin.tlsFingerprintProfiles.form.pasteYaml') }}</label>
-          <textarea
+          <label :for="`${fieldId}-yaml-input`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.pasteYaml') }}</label>
+          <textarea :id="`${fieldId}-yaml-input`"
             v-model="yamlInput"
             rows="4"
             class="input font-mono text-xs"
@@ -155,8 +155,8 @@
         <!-- Basic Info -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label">{{ t('admin.tlsFingerprintProfiles.form.name') }}</label>
-            <input
+            <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.name') }}</label>
+            <input :id="`${fieldId}-name`"
               v-model="form.name"
               type="text"
               required
@@ -165,8 +165,8 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.tlsFingerprintProfiles.form.description') }}</label>
-            <input
+            <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.tlsFingerprintProfiles.form.description') }}</label>
+            <input :id="`${fieldId}-description`"
               v-model="form.description"
               type="text"
               class="input"
@@ -194,8 +194,8 @@
         <!-- TLS Array Fields - 2 column grid -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.cipherSuites') }}</label>
-            <textarea
+            <label :for="`${fieldId}-field-inputs-cipher-suites`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.cipherSuites') }}</label>
+            <textarea :id="`${fieldId}-field-inputs-cipher-suites`"
               v-model="fieldInputs.cipher_suites"
               rows="2"
               class="input font-mono text-xs"
@@ -205,8 +205,8 @@
           </div>
 
           <div>
-            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.curves') }}</label>
-            <textarea
+            <label :for="`${fieldId}-field-inputs-curves`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.curves') }}</label>
+            <textarea :id="`${fieldId}-field-inputs-curves`"
               v-model="fieldInputs.curves"
               rows="2"
               class="input font-mono text-xs"
@@ -216,8 +216,8 @@
           </div>
 
           <div>
-            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.signatureAlgorithms') }}</label>
-            <textarea
+            <label :for="`${fieldId}-field-inputs-signature-algorithms`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.signatureAlgorithms') }}</label>
+            <textarea :id="`${fieldId}-field-inputs-signature-algorithms`"
               v-model="fieldInputs.signature_algorithms"
               rows="2"
               class="input font-mono text-xs"
@@ -226,8 +226,8 @@
           </div>
 
           <div>
-            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.supportedVersions') }}</label>
-            <textarea
+            <label :for="`${fieldId}-field-inputs-supported-versions`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.supportedVersions') }}</label>
+            <textarea :id="`${fieldId}-field-inputs-supported-versions`"
               v-model="fieldInputs.supported_versions"
               rows="2"
               class="input font-mono text-xs"
@@ -236,8 +236,8 @@
           </div>
 
           <div>
-            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.keyShareGroups') }}</label>
-            <textarea
+            <label :for="`${fieldId}-field-inputs-key-share-groups`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.keyShareGroups') }}</label>
+            <textarea :id="`${fieldId}-field-inputs-key-share-groups`"
               v-model="fieldInputs.key_share_groups"
               rows="2"
               class="input font-mono text-xs"
@@ -246,8 +246,8 @@
           </div>
 
           <div>
-            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.extensions') }}</label>
-            <textarea
+            <label :for="`${fieldId}-field-inputs-extensions`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.extensions') }}</label>
+            <textarea :id="`${fieldId}-field-inputs-extensions`"
               v-model="fieldInputs.extensions"
               rows="2"
               class="input font-mono text-xs"
@@ -256,8 +256,8 @@
           </div>
 
           <div>
-            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.pointFormats') }}</label>
-            <textarea
+            <label :for="`${fieldId}-field-inputs-point-formats`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.pointFormats') }}</label>
+            <textarea :id="`${fieldId}-field-inputs-point-formats`"
               v-model="fieldInputs.point_formats"
               rows="2"
               class="input font-mono text-xs"
@@ -266,8 +266,8 @@
           </div>
 
           <div>
-            <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.pskModes') }}</label>
-            <textarea
+            <label :for="`${fieldId}-field-inputs-psk-modes`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.pskModes') }}</label>
+            <textarea :id="`${fieldId}-field-inputs-psk-modes`"
               v-model="fieldInputs.psk_modes"
               rows="2"
               class="input font-mono text-xs"
@@ -278,8 +278,8 @@
 
         <!-- ALPN Protocols - full width -->
         <div>
-          <label class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.alpnProtocols') }}</label>
-          <textarea
+          <label :for="`${fieldId}-field-inputs-alpn-protocols`" class="input-label text-xs">{{ t('admin.tlsFingerprintProfiles.form.alpnProtocols') }}</label>
+          <textarea :id="`${fieldId}-field-inputs-alpn-protocols`"
             v-model="fieldInputs.alpn_protocols"
             rows="2"
             class="input font-mono text-xs"
@@ -317,7 +317,7 @@
 
 <script setup lang="ts">
 import Toggle from '@/components/common/Toggle.vue'
-import { ref, reactive, watch } from 'vue'
+import { useId, ref, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -325,6 +325,8 @@ import type { TLSFingerprintProfile } from '@/api/admin/tlsFingerprintProfile'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
+
+const fieldId = useId()
 
 const props = defineProps<{
   show: boolean

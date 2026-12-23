@@ -52,6 +52,7 @@
 
       <!-- Remove button (always visible, stop propagation) -->
       <button
+        :aria-label="t('common.remove')"
         type="button"
         @click.stop="emit('remove')"
         class="flex-shrink-0 rounded p-1 text-gray-400 hover:text-red-500"
@@ -82,10 +83,10 @@
             />
           </div>
           <div class="w-40">
-            <label class="text-xs font-medium text-gray-500 dark:text-gray-400">
+            <label :for="`${fieldId}-entry-billing-mode`" class="text-xs font-medium text-gray-500 dark:text-gray-400">
               {{ t('admin.channels.form.billingMode') }}
             </label>
-            <Select
+            <Select :id="`${fieldId}-entry-billing-mode`"
               :modelValue="entry.billing_mode"
               @update:modelValue="emit('update', {
                 ...entry,
@@ -108,61 +109,61 @@
           </label>
           <div class="pricing-default-grid mt-1 grid gap-2">
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.inputPrice') }}</label>
-              <CurrencyInput :model-value="entry.input_price" @update:model-value="emitField('input_price', String($event))"
+              <label :for="`${fieldId}-entry-input-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.inputPrice') }}</label>
+              <CurrencyInput :id="`${fieldId}-entry-input-price`" :model-value="entry.input_price" @update:model-value="emitField('input_price', String($event))"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.outputPrice') }}</label>
-              <CurrencyInput :model-value="entry.output_price" @update:model-value="emitField('output_price', String($event))"
+              <label :for="`${fieldId}-entry-output-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.outputPrice') }}</label>
+              <CurrencyInput :id="`${fieldId}-entry-output-price`" :model-value="entry.output_price" @update:model-value="emitField('output_price', String($event))"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPrice') }}</label>
-              <CurrencyInput :model-value="entry.cache_write_price" @update:model-value="emitField('cache_write_price', String($event))"
+              <label :for="`${fieldId}-entry-cache-write-price`" class="text-xs text-gray-400">{{ t(props.platform === 'openai' ? 'admin.channels.form.cacheWrite30mPrice' : 'admin.channels.form.cacheWrite5mPrice') }}</label>
+              <CurrencyInput :id="`${fieldId}-entry-cache-write-price`" :model-value="entry.cache_write_price" @update:model-value="emitField('cache_write_price', String($event))"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div v-if="props.platform !== 'openai'">
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.cacheWrite1hPrice') }}</label>
-              <CurrencyInput :model-value="entry.cache_write_1h_price" @update:model-value="emitField('cache_write_1h_price', String($event))"
+              <label :for="`${fieldId}-entry-cache-write-1h-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.cacheWrite1hPrice') }}</label>
+              <CurrencyInput :id="`${fieldId}-entry-cache-write-1h-price`" :model-value="entry.cache_write_1h_price" @update:model-value="emitField('cache_write_1h_price', String($event))"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div v-if="props.platform === 'openai'">
-              <label class="text-xs text-gray-400" :title="t('admin.channels.form.cacheWrite12hHint')">{{ t('admin.channels.form.cacheWrite12hPrice') }}</label>
-              <CurrencyInput :model-value="entry.cache_write_12h_price" @update:model-value="emitField('cache_write_12h_price', String($event))"
+              <label :for="`${fieldId}-entry-cache-write-12h-price`" class="text-xs text-gray-400" :title="t('admin.channels.form.cacheWrite12hHint')">{{ t('admin.channels.form.cacheWrite12hPrice') }}</label>
+              <CurrencyInput :id="`${fieldId}-entry-cache-write-12h-price`" :model-value="entry.cache_write_12h_price" @update:model-value="emitField('cache_write_12h_price', String($event))"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.cacheReadPrice') }}</label>
-              <CurrencyInput :model-value="entry.cache_read_price" @update:model-value="emitField('cache_read_price', String($event))"
+              <label :for="`${fieldId}-entry-cache-read-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.cacheReadPrice') }}</label>
+              <CurrencyInput :id="`${fieldId}-entry-cache-read-price`" :model-value="entry.cache_read_price" @update:model-value="emitField('cache_read_price', String($event))"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.imageInputPrice') }}</label>
-              <CurrencyInput :model-value="entry.image_input_price" @update:model-value="emitField('image_input_price', String($event))"
+              <label :for="`${fieldId}-entry-image-input-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.imageInputPrice') }}</label>
+              <CurrencyInput :id="`${fieldId}-entry-image-input-price`" :model-value="entry.image_input_price" @update:model-value="emitField('image_input_price', String($event))"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.imageTokenPrice') }}</label>
-              <CurrencyInput :model-value="entry.image_output_price" @update:model-value="emitField('image_output_price', String($event))"
+              <label :for="`${fieldId}-entry-image-output-price`" class="text-xs text-gray-400">{{ t('admin.channels.form.imageTokenPrice') }}</label>
+              <CurrencyInput :id="`${fieldId}-entry-image-output-price`" :model-value="entry.image_output_price" @update:model-value="emitField('image_output_price', String($event))"
                 type="number" step="any" min="0" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
             </div>
           </div>
 
           <div v-if="enableTierMultipliers" class="mt-3 grid max-w-3xl grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.fastMultiplier') }}</label>
-              <input :value="entry.fast_multiplier" @input="emitField('fast_multiplier', ($event.target as HTMLInputElement).value)"
+              <label :for="`${fieldId}-entry-fast-multiplier`" class="text-xs text-gray-400">{{ t('admin.channels.form.fastMultiplier') }}</label>
+              <input :id="`${fieldId}-entry-fast-multiplier`" :value="entry.fast_multiplier" @input="emitField('fast_multiplier', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0.000001" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.multiplierPlaceholder')" />
             </div>
             <div>
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.flexMultiplier') }}</label>
-              <input :value="entry.flex_multiplier" @input="emitField('flex_multiplier', ($event.target as HTMLInputElement).value)"
+              <label :for="`${fieldId}-entry-flex-multiplier`" class="text-xs text-gray-400">{{ t('admin.channels.form.flexMultiplier') }}</label>
+              <input :id="`${fieldId}-entry-flex-multiplier`" :value="entry.flex_multiplier" @input="emitField('flex_multiplier', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0.000001" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.multiplierPlaceholder')" />
             </div>
             <div v-if="props.platform === 'openai'">
-              <label class="text-xs text-gray-400">{{ t('admin.channels.form.ultrafastMultiplier') }}</label>
-              <input :value="entry.ultrafast_multiplier" @input="emitField('ultrafast_multiplier', ($event.target as HTMLInputElement).value)"
+              <label :for="`${fieldId}-entry-ultrafast-multiplier`" class="text-xs text-gray-400">{{ t('admin.channels.form.ultrafastMultiplier') }}</label>
+              <input :id="`${fieldId}-entry-ultrafast-multiplier`" :value="entry.ultrafast_multiplier" @input="emitField('ultrafast_multiplier', ($event.target as HTMLInputElement).value)"
                 type="number" step="any" min="0.000001" class="input mt-0.5 text-sm" :placeholder="t('admin.channels.form.multiplierPlaceholder')" />
             </div>
           </div>
@@ -202,12 +203,12 @@
         <!-- Per-request mode -->
         <div v-else-if="entry.billing_mode === 'per_request'">
           <!-- Default per-request price -->
-          <label class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
+          <label :for="`${fieldId}-entry-per-request-price`" class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
             {{ t('admin.channels.form.defaultPerRequestPrice') }}
             <span class="ml-1 font-normal text-gray-400">¥</span>
           </label>
           <div class="mt-1 w-48">
-            <CurrencyInput :model-value="entry.per_request_price" @update:model-value="emitField('per_request_price', String($event))"
+            <CurrencyInput :id="`${fieldId}-entry-per-request-price`" :model-value="entry.per_request_price" @update:model-value="emitField('per_request_price', String($event))"
               type="number" step="any" min="0" class="input text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
           </div>
 
@@ -238,12 +239,12 @@
         <!-- Image/video mode -->
         <div v-else-if="entry.billing_mode === 'image' || entry.billing_mode === 'video'">
           <!-- Default image price (per-request, same as per_request mode) -->
-          <label class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
+          <label :for="`${fieldId}-entry-per-request-price-2`" class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
             {{ entry.billing_mode === 'video' ? t('admin.channels.form.defaultVideoPrice') : t('admin.channels.form.defaultImagePrice') }}
             <span class="ml-1 font-normal text-gray-400">¥</span>
           </label>
           <div class="mt-1 w-48">
-            <CurrencyInput :model-value="entry.per_request_price" @update:model-value="emitField('per_request_price', String($event))"
+            <CurrencyInput :id="`${fieldId}-entry-per-request-price-2`" :model-value="entry.per_request_price" @update:model-value="emitField('per_request_price', String($event))"
               type="number" step="any" min="0" class="input text-sm" :placeholder="t('admin.channels.form.pricePlaceholder')" />
           </div>
 
@@ -312,7 +313,7 @@
 <script setup lang="ts">
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
-import { ref, computed } from 'vue'
+import { useId, ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -325,6 +326,8 @@ import { perTokenToMTok, getPlatformTagClass, isValidPositiveMultiplier, validat
 import { REASONING_EFFORT_LEVELS, type ReasoningEffortLevel } from '@/constants/channel'
 import type { BillingMode } from '@/api/admin/channels'
 import channelsAPI from '@/api/admin/channels'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 

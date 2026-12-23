@@ -410,32 +410,14 @@
 
               <!-- Model Mapping List -->
               <div v-if="modelMappings.length > 0" class="mb-3 space-y-2">
-                <div
+                <ModelMappingRow
                   v-for="(mapping, index) in modelMappings"
                   :key="index"
-                  class="flex items-center gap-2"
-                >
-                  <input
-                    v-model="mapping.from"
-                    type="text"
-                    class="input flex-1"
-                    :placeholder="t('admin.accounts.requestModel')"
-                  />
-                  <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" />
-                  <input
-                    v-model="mapping.to"
-                    type="text"
-                    class="input flex-1"
-                    :placeholder="t('admin.accounts.actualModel')"
-                  />
-                  <button
-                    type="button"
-                    class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                    @click="removeModelMapping(index)"
-                  >
-                    <Icon name="trash" size="sm" />
-                  </button>
-                </div>
+                  :index="index"
+                  v-model:from="mapping.from"
+                  v-model:to="mapping.to"
+                  @remove="removeModelMapping(index)"
+                />
               </div>
 
               <button
@@ -527,7 +509,7 @@
               aria-labelledby="bulk-edit-custom-error-codes-label"
               @keyup.enter="addCustomErrorCode"
             />
-            <button type="button" class="btn btn-secondary px-3" @click="addCustomErrorCode">
+            <button :aria-label="t('admin.accounts.addErrorCode')" type="button" class="btn btn-secondary px-3" @click="addCustomErrorCode">
               <Icon name="plus" size="sm" />
             </button>
           </div>
@@ -541,6 +523,7 @@
             >
               {{ code }}
               <button
+                :aria-label="t('common.removeValue', { value: code })"
                 type="button"
                 class="hover:text-red-900 dark:hover:text-red-300"
                 @click="removeErrorCode(code)"
@@ -1207,34 +1190,15 @@
           :class="!enableOpenAICompactModelMapping && 'pointer-events-none opacity-50'"
         >
           <div v-if="openAICompactModelMappings.length > 0" class="mb-3 space-y-2">
-            <div
+            <ModelMappingRow
               v-for="(mapping, index) in openAICompactModelMappings"
               :key="index"
-              class="flex items-center gap-2"
-            >
-              <input
-                v-model="mapping.from"
-                type="text"
-                class="input flex-1"
-                :placeholder="t('admin.accounts.fromModel')"
-                data-testid="bulk-edit-openai-compact-model-mapping-input"
-              />
-              <span class="text-gray-400">→</span>
-              <input
-                v-model="mapping.to"
-                type="text"
-                class="input flex-1"
-                :placeholder="t('admin.accounts.toModel')"
-                data-testid="bulk-edit-openai-compact-model-mapping-input"
-              />
-              <button
-                type="button"
-                class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                @click="removeOpenAICompactModelMapping(index)"
-              >
-                <Icon name="trash" size="sm" />
-              </button>
-            </div>
+              short-labels
+              :index="index"
+              v-model:from="mapping.from"
+              v-model:to="mapping.to"
+              @remove="removeOpenAICompactModelMapping(index)"
+            />
           </div>
           <button
             type="button"
@@ -1279,8 +1243,8 @@
 
           <div v-if="rpmLimitEnabled" class="space-y-3">
             <div>
-              <label class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
-              <input
+              <label :for="`${fieldId}-bulk-base-rpm`" class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
+              <input :id="`${fieldId}-bulk-base-rpm`"
                 v-model.number="bulkBaseRpm"
                 type="number"
                 min="1"
@@ -1323,8 +1287,8 @@
             </div>
 
             <div v-if="bulkRpmStrategy === 'tiered'">
-              <label class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
-              <input
+              <label :for="`${fieldId}-bulk-rpm-sticky-buffer`" class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
+              <input :id="`${fieldId}-bulk-rpm-sticky-buffer`"
                 v-model.number="bulkRpmStickyBuffer"
                 type="number"
                 min="1"
@@ -1420,8 +1384,9 @@
 </template>
 
 <script setup lang="ts">
+import ModelMappingRow from './ModelMappingRow.vue'
 import Toggle from '@/components/common/Toggle.vue'
-import { ref, watch, computed } from 'vue'
+import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -1472,6 +1437,8 @@ import {
   resolveOpenAIWSModeHintKey
 } from '@/utils/openaiWsMode'
 import type { OpenAIWSMode } from '@/utils/openaiWsMode'
+
+const fieldId = useId()
 interface Props {
   show: boolean
   accountIds: number[]

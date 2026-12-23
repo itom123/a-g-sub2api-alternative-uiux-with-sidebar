@@ -138,11 +138,11 @@
     >
       <form id="create-promo-form" @submit.prevent="handleCreate" class="space-y-4">
         <div>
-          <label class="input-label">
+          <label :for="`${fieldId}-create-form-code`" class="input-label">
             {{ t('admin.promo.code') }}
             <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.autoGenerate') }})</span>
           </label>
-          <input
+          <input :id="`${fieldId}-create-form-code`"
             v-model="createForm.code"
             type="text"
             class="input font-mono uppercase"
@@ -150,8 +150,8 @@
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
-          <CurrencyInput
+          <label :for="`${fieldId}-create-form-bonus-amount`" class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
+          <CurrencyInput :id="`${fieldId}-create-form-bonus-amount`"
             v-model.number="createForm.bonus_amount"
             type="number"
             step="0.01"
@@ -161,11 +161,11 @@
           />
         </div>
         <div>
-          <label class="input-label">
+          <label :for="`${fieldId}-create-form-max-uses`" class="input-label">
             {{ t('admin.promo.maxUses') }}
             <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.zeroUnlimited') }})</span>
           </label>
-          <input
+          <input :id="`${fieldId}-create-form-max-uses`"
             v-model.number="createForm.max_uses"
             type="number"
             min="0"
@@ -173,22 +173,22 @@
           />
         </div>
         <div>
-          <label class="input-label">
+          <label :for="`${fieldId}-create-form-expires-at-str`" class="input-label">
             {{ t('admin.promo.expiresAt') }}
             <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
           </label>
-          <input
+          <input :id="`${fieldId}-create-form-expires-at-str`"
             v-model="createForm.expires_at_str"
             type="datetime-local"
             class="input"
           />
         </div>
         <div>
-          <label class="input-label">
+          <label :for="`${fieldId}-create-form-notes`" class="input-label">
             {{ t('admin.promo.notes') }}
             <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
           </label>
-          <textarea
+          <textarea :id="`${fieldId}-create-form-notes`"
             v-model="createForm.notes"
             rows="2"
             class="input"
@@ -217,16 +217,16 @@
     >
       <form id="edit-promo-form" @submit.prevent="handleUpdate" class="space-y-4">
         <div>
-          <label class="input-label">{{ t('admin.promo.code') }}</label>
-          <input
+          <label :for="`${fieldId}-edit-form-code`" class="input-label">{{ t('admin.promo.code') }}</label>
+          <input :id="`${fieldId}-edit-form-code`"
             v-model="editForm.code"
             type="text"
             class="input font-mono uppercase"
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
-          <CurrencyInput
+          <label :for="`${fieldId}-edit-form-bonus-amount`" class="input-label">{{ t('admin.promo.bonusAmount') }}</label>
+          <CurrencyInput :id="`${fieldId}-edit-form-bonus-amount`"
             v-model.number="editForm.bonus_amount"
             type="number"
             step="0.01"
@@ -236,11 +236,11 @@
           />
         </div>
         <div>
-          <label class="input-label">
+          <label :for="`${fieldId}-edit-form-max-uses`" class="input-label">
             {{ t('admin.promo.maxUses') }}
             <span class="ml-1 text-xs font-normal text-gray-400">({{ t('admin.promo.zeroUnlimited') }})</span>
           </label>
-          <input
+          <input :id="`${fieldId}-edit-form-max-uses`"
             v-model.number="editForm.max_uses"
             type="number"
             min="0"
@@ -248,26 +248,26 @@
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.promo.status') }}</label>
-          <Select v-model="editForm.status" :options="statusOptions" />
+          <label :for="`${fieldId}-edit-form-status`" class="input-label">{{ t('admin.promo.status') }}</label>
+          <Select :id="`${fieldId}-edit-form-status`" v-model="editForm.status" :options="statusOptions" />
         </div>
         <div>
-          <label class="input-label">
+          <label :for="`${fieldId}-edit-form-expires-at-str`" class="input-label">
             {{ t('admin.promo.expiresAt') }}
             <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
           </label>
-          <input
+          <input :id="`${fieldId}-edit-form-expires-at-str`"
             v-model="editForm.expires_at_str"
             type="datetime-local"
             class="input"
           />
         </div>
         <div>
-          <label class="input-label">
+          <label :for="`${fieldId}-edit-form-notes`" class="input-label">
             {{ t('admin.promo.notes') }}
             <span class="ml-1 text-xs font-normal text-gray-400">({{ t('common.optional') }})</span>
           </label>
-          <textarea
+          <textarea :id="`${fieldId}-edit-form-notes`"
             v-model="editForm.notes"
             rows="2"
             class="input"
@@ -363,7 +363,7 @@ import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { cnyNumber } from '@/utils/currency'
 
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useId, ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
@@ -381,6 +381,8 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Icon from '@/components/icons/Icon.vue'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

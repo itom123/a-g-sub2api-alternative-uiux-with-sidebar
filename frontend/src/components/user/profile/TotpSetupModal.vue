@@ -25,9 +25,9 @@
             <!-- Email verification -->
             <div v-if="verificationMethod === 'email'" class="space-y-4">
               <div>
-                <label class="input-label">{{ t('profile.totp.emailCode') }}</label>
+                <label :for="`${fieldId}-verify-form-email-code`" class="input-label">{{ t('profile.totp.emailCode') }}</label>
                 <div class="flex gap-2">
-                  <input
+                  <input :id="`${fieldId}-verify-form-email-code`"
                     v-model="verifyForm.emailCode"
                     type="text"
                     maxlength="6"
@@ -50,8 +50,8 @@
             <!-- Password verification -->
             <div v-else class="space-y-4">
               <div>
-                <label class="input-label">{{ t('profile.currentPassword') }}</label>
-                <input
+                <label :for="`${fieldId}-verify-form-password`" class="input-label">{{ t('profile.currentPassword') }}</label>
+                <input :id="`${fieldId}-verify-form-password`"
                   v-model="verifyForm.password"
                   type="password"
                   autocomplete="current-password"
@@ -96,6 +96,7 @@
                   {{ setupData.secret }}
                 </code>
                 <button
+                  :aria-label="t('common.copy')"
                   type="button"
                   class="rounded p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-dark-700"
                   @click="copySecret"
@@ -167,13 +168,15 @@
 
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
-import { ref, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
+import { useId, ref, onMounted, onUnmounted, nextTick, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { totpAPI } from '@/api'
 import { extractApiErrorMessage } from '@/utils/apiError'
 import type { TotpSetupResponse } from '@/types'
 import QRCode from 'qrcode'
+
+const fieldId = useId()
 
 const emit = defineEmits<{
   close: []

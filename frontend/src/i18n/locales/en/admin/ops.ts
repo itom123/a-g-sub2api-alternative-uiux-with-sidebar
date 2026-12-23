@@ -766,6 +766,8 @@ export default {
         reportConfig: 'Report Configuration',
         enableReport: 'Enable Reports',
         reportRecipients: 'Report Recipient Emails',
+        dailySummarySchedule: 'Daily summary schedule (cron)',
+        weeklySummarySchedule: 'Weekly summary schedule (cron)',
         dailySummary: 'Daily Summary',
         weeklySummary: 'Weekly Summary',
         metricThresholds: 'Metric Thresholds',

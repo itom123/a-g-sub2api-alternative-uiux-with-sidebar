@@ -7,43 +7,43 @@
   >
     <form v-if="user" id="edit-user-form" @submit.prevent="handleUpdateUser" class="space-y-5">
       <div>
-        <label class="input-label">{{ t('admin.users.email') }}</label>
-        <input v-model="form.email" type="email" class="input" />
+        <label :for="`${fieldId}-email`" class="input-label">{{ t('admin.users.email') }}</label>
+        <input :id="`${fieldId}-email`" v-model="form.email" type="email" class="input" />
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.password') }}</label>
+        <label :for="`${fieldId}-password`" class="input-label">{{ t('admin.users.password') }}</label>
         <div class="flex gap-2">
           <div class="relative flex-1">
-            <input v-model="form.password" type="text" class="input pr-10" :placeholder="t('admin.users.enterNewPassword')" />
-            <button v-if="form.password" type="button" @click="copyPassword" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700" :class="passwordCopied ? 'text-green-500' : 'text-gray-400'">
+            <input :id="`${fieldId}-password`" v-model="form.password" type="text" class="input pr-10" :placeholder="t('admin.users.enterNewPassword')" />
+            <button :aria-label="t('admin.users.copyPassword')" v-if="form.password" type="button" @click="copyPassword" class="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700" :class="passwordCopied ? 'text-green-500' : 'text-gray-400'">
               <Icon name="check" size="sm" v-if="passwordCopied" />
               <Icon name="clipboard" size="sm" v-else />
             </button>
           </div>
-          <button type="button" @click="generatePassword" class="btn btn-secondary px-3">
+          <button :aria-label="t('admin.users.generatePassword')" type="button" @click="generatePassword" class="btn btn-secondary px-3">
             <Icon name="refresh" size="md" />
           </button>
         </div>
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.username') }}</label>
-        <input v-model="form.username" type="text" class="input" />
+        <label :for="`${fieldId}-username`" class="input-label">{{ t('admin.users.username') }}</label>
+        <input :id="`${fieldId}-username`" v-model="form.username" type="text" class="input" />
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
-        <Select
+        <label :for="`${fieldId}-role`" class="input-label">{{ t('admin.users.form.roleLabel') }}</label>
+        <Select :id="`${fieldId}-role`"
           v-model="form.role"
           :options="roleOptions"
           :searchable="false"
         />
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.notes') }}</label>
-        <textarea v-model="form.notes" rows="3" class="input"></textarea>
+        <label :for="`${fieldId}-notes`" class="input-label">{{ t('admin.users.notes') }}</label>
+        <textarea :id="`${fieldId}-notes`" v-model="form.notes" rows="3" class="input"></textarea>
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
-        <input
+        <label :for="`${fieldId}-concurrency`" class="input-label">{{ t('admin.users.columns.concurrency') }}</label>
+        <input :id="`${fieldId}-concurrency`"
           v-model.number="form.concurrency"
           type="number"
           min="0"
@@ -55,8 +55,8 @@
         <p class="input-hint">{{ t('admin.users.form.concurrencyHint') }}</p>
       </div>
       <div>
-        <label class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
-        <input
+        <label :for="`${fieldId}-rpm-limit`" class="input-label">{{ t('admin.users.form.rpmLimit') }}</label>
+        <input :id="`${fieldId}-rpm-limit`"
           v-model.number="form.rpm_limit"
           type="number"
           min="0"
@@ -68,10 +68,10 @@
       </div>
       <div class="flex items-center justify-between gap-3">
         <div>
-          <label class="input-label">{{ t('admin.users.form.balanceOverflowAdminAllowed') }}</label>
+          <label :for="`${fieldId}-switch-balance-overflow-admin-allowed`" class="input-label">{{ t('admin.users.form.balanceOverflowAdminAllowed') }}</label>
           <p class="input-hint">{{ t('admin.users.form.balanceOverflowAdminAllowedHint') }}</p>
         </div>
-        <Toggle
+        <Toggle :id="`${fieldId}-switch-balance-overflow-admin-allowed`"
           :aria-label="t('admin.users.form.balanceOverflowAdminAllowed')"
           v-model="form.balance_overflow_admin_allowed" data-test="balance-overflow-admin-toggle"
         />
@@ -94,7 +94,7 @@
 
 <script setup lang="ts">
 import Toggle from '@/components/common/Toggle.vue'
-import { computed, ref, reactive, watch } from 'vue'
+import { useId, computed, ref, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
@@ -106,6 +106,8 @@ import UserAttributeForm from '@/components/user/UserAttributeForm.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
+
+const fieldId = useId()
 
 const props = defineProps<{ show: boolean, user: AdminUser | null }>()
 const emit = defineEmits(['close', 'success'])

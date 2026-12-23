@@ -100,8 +100,8 @@
     <form id="attribute-form" @submit.prevent="handleSave" class="space-y-4">
       <!-- Key -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.key') }}</label>
-        <input
+        <label :for="`${fieldId}-key`" class="input-label">{{ t('admin.users.attributes.key') }}</label>
+        <input :id="`${fieldId}-key`"
           v-model="form.key"
           type="text"
           required
@@ -115,8 +115,8 @@
 
       <!-- Name -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.name') }}</label>
-        <input
+        <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.users.attributes.name') }}</label>
+        <input :id="`${fieldId}-name`"
           v-model="form.name"
           type="text"
           required
@@ -127,8 +127,8 @@
 
       <!-- Type -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.type') }}</label>
-        <Select
+        <label :for="`${fieldId}-type`" class="input-label">{{ t('admin.users.attributes.type') }}</label>
+        <Select :id="`${fieldId}-type`"
           v-model="form.type"
           :options="attributeTypes.map(type => ({ value: type, label: t(`admin.users.attributes.types.${type}`) }))"
         />
@@ -153,6 +153,7 @@
             required
           />
           <button
+            :aria-label="t('common.remove')"
             type="button"
             @click="removeOption(index)"
             class="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
@@ -168,8 +169,8 @@
 
       <!-- Description -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.fieldDescription') }}</label>
-        <input
+        <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.users.attributes.fieldDescription') }}</label>
+        <input :id="`${fieldId}-description`"
           v-model="form.description"
           type="text"
           class="input"
@@ -179,8 +180,8 @@
 
       <!-- Placeholder -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.placeholder') }}</label>
-        <input
+        <label :for="`${fieldId}-placeholder`" class="input-label">{{ t('admin.users.attributes.placeholder') }}</label>
+        <input :id="`${fieldId}-placeholder`"
           v-model="form.placeholder"
           type="text"
           class="input"
@@ -228,7 +229,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
+import { useId, ref, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -238,6 +239,8 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

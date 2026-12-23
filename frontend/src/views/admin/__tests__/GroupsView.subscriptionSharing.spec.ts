@@ -292,9 +292,15 @@ describe('GroupsView subscription sharing', () => {
     expect(wrapper.get('#edit-group-form').text()).not.toContain('admin.groups.subscription.dailyLimit')
     expect(wrapper.get('#edit-group-form').text()).not.toContain('admin.groups.subscription.monthlyLimit')
     expect(wrapper.get('[data-test="group-billing-17"]').text()).not.toContain('admin.groups.limitMonth')
-    // The weekly allowance sits in the billing chip's hover (owner, 6 December), teleported to the body.
+    // The billing trigger mounts the weekly allowance on focus or hover.
+    const billing = wrapper.get('[data-test="group-billing-17"] [tabindex="0"]')
+    expect(document.body.querySelector('[data-testid="group-subscription-details"]')).toBeNull()
+    await billing.trigger('focusin')
     expect(document.body.querySelector('[data-testid="group-subscription-weekly"]')?.textContent).toContain('admin.groups.limitWeek')
     expect(document.body.querySelector('[data-testid="group-subscription-details"]')?.textContent).not.toContain('admin.groups.limitMonth')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(document.body.querySelector('[data-testid="group-subscription-details"]')).toBeNull()
     expect(sourceSelect(wrapper)).toBeUndefined()
     expect(wrapper.find('[data-testid="group-source-any-edit"]').exists()).toBe(false)
 

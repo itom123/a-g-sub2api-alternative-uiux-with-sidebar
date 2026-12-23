@@ -496,20 +496,26 @@ const bedrockPresetMappings = [
 // 使用 fetchAntigravityDefaultMappings() 异步获取
 import { getAntigravityDefaultModelMapping } from '@/api/admin/accounts'
 
-let _antigravityDefaultMappingsCache: { from: string; to: string }[] | null = null
+let antigravityDefaults: ModelMappingEntry[] | null = null
 
-export async function fetchAntigravityDefaultMappings(): Promise<{ from: string; to: string }[]> {
-  if (_antigravityDefaultMappingsCache !== null) {
-    return _antigravityDefaultMappingsCache
+export async function fetchAntigravityDefaultMappings(): Promise<ModelMappingEntry[]> {
+  if (antigravityDefaults === null) {
+    try {
+      const mapping = await getAntigravityDefaultModelMapping()
+      // A list response can contain a numeric total or an array of items.
+      // The editor needs string targets for wildcard checks and text inputs.
+      if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping) ||
+          Object.values(mapping).some(target => typeof target !== 'string')) {
+        return []
+      }
+      antigravityDefaults = Object.entries(mapping).map(([from, to]) => ({ from, to }))
+    } catch (e) {
+      console.warn('[fetchAntigravityDefaultMappings] API failed, using empty fallback', e)
+      return []
+    }
   }
-  try {
-    const mapping = await getAntigravityDefaultModelMapping()
-    _antigravityDefaultMappingsCache = Object.entries(mapping).map(([from, to]) => ({ from, to }))
-  } catch (e) {
-    console.warn('[fetchAntigravityDefaultMappings] API failed, using empty fallback', e)
-    return []
-  }
-  return _antigravityDefaultMappingsCache
+  // Each dialog edits its own rows. A shallow array copy shares the objects.
+  return antigravityDefaults.map(row => ({ ...row }))
 }
 
 // =====================

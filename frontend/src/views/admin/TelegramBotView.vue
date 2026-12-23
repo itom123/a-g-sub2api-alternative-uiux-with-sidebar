@@ -21,8 +21,8 @@
 
           <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.telegramBot.setup.token') }}</label>
-              <input
+              <label :for="`${fieldId}-bot-token`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.telegramBot.setup.token') }}</label>
+              <input :id="`${fieldId}-bot-token`"
                 v-model="form.bot_token"
                 type="password"
                 autocomplete="off"
@@ -31,18 +31,18 @@
               />
             </div>
             <div>
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.telegramBot.setup.proxy') }}</label>
-              <input v-model="form.proxy_url" class="input w-full" placeholder="socks5://127.0.0.1:1080" />
+              <label :for="`${fieldId}-proxy-url`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.telegramBot.setup.proxy') }}</label>
+              <input :id="`${fieldId}-proxy-url`" v-model="form.proxy_url" class="input w-full" placeholder="socks5://127.0.0.1:1080" />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.telegramBot.setup.proxyHint') }}</p>
             </div>
             <div>
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.telegramBot.setup.newsChannel') }}</label>
-              <input v-model="form.news_channel_url" class="input w-full" placeholder="https://t.me/yournews" />
+              <label :for="`${fieldId}-news-channel-url`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.telegramBot.setup.newsChannel') }}</label>
+              <input :id="`${fieldId}-news-channel-url`" v-model="form.news_channel_url" class="input w-full" placeholder="https://t.me/yournews" />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.telegramBot.setup.newsChannelHint') }}</p>
             </div>
             <div>
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.telegramBot.setup.group') }}</label>
-              <input v-model="form.group_invite_url" class="input w-full" placeholder="https://t.me/+AbCdEf123" />
+              <label :for="`${fieldId}-group-invite-url`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.telegramBot.setup.group') }}</label>
+              <input :id="`${fieldId}-group-invite-url`" v-model="form.group_invite_url" class="input w-full" placeholder="https://t.me/+AbCdEf123" />
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.telegramBot.setup.groupHint') }}</p>
             </div>
           </div>
@@ -154,12 +154,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { useId, computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import { telegramAdminAPI, type TelegramBotSettings, type TelegramBotSettingsInput } from '@/api/admin/telegram'
 import { useAppStore } from '@/stores/app'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

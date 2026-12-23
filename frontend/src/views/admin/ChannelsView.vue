@@ -188,8 +188,8 @@
           <div v-show="activeTab === 'basic'" class="space-y-5">
             <!-- Name -->
             <div>
-              <label class="input-label">{{ t('admin.channels.form.name', 'Name') }} <span class="text-red-500">*</span></label>
-              <input
+              <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.channels.form.name', 'Name') }} <span class="text-red-500">*</span></label>
+              <input :id="`${fieldId}-name`"
                 v-model="form.name"
                 type="text"
                 required
@@ -200,8 +200,8 @@
 
             <!-- Description -->
             <div>
-              <label class="input-label">{{ t('admin.channels.form.description', 'Description') }}</label>
-              <textarea
+              <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.channels.form.description', 'Description') }}</label>
+              <textarea :id="`${fieldId}-description`"
                 v-model="form.description"
                 rows="2"
                 class="input"
@@ -211,8 +211,8 @@
 
             <!-- Status (edit only) -->
             <div v-if="editingChannel">
-              <label class="input-label">{{ t('admin.channels.form.status', 'Status') }}</label>
-              <Select v-model="form.status" :options="statusEditOptions" />
+              <label :for="`${fieldId}-status`" class="input-label">{{ t('admin.channels.form.status', 'Status') }}</label>
+              <Select :id="`${fieldId}-status`" v-model="form.status" :options="statusEditOptions" />
             </div>
 
             <!-- Model Restriction -->
@@ -248,8 +248,8 @@
 
             <!-- Billing Basis -->
             <div>
-              <label class="input-label">{{ t('admin.channels.form.billingModelSource', 'Billing Basis') }}</label>
-              <Select v-model="form.billing_model_source" :options="billingModelSourceOptions" />
+              <label :for="`${fieldId}-billing-model-source`" class="input-label">{{ t('admin.channels.form.billingModelSource', 'Billing Basis') }}</label>
+              <Select :id="`${fieldId}-billing-model-source`" v-model="form.billing_model_source" :options="billingModelSourceOptions" />
               <p class="mt-1 text-xs text-gray-400">
                 {{ t('admin.channels.form.billingModelSourceHint', 'Controls which model name is used for pricing lookup') }}
               </p>
@@ -283,14 +283,14 @@
             <div class="border-t border-gray-200 pt-4 dark:border-dark-700">
               <div class="flex items-center justify-between">
                 <div>
-                  <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-switch-apply-pricing-to-account-stats`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.applyPricingToAccountStats') }}
                   </label>
                   <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                     {{ t('admin.channels.form.applyPricingToAccountStatsDesc') }}
                   </p>
                 </div>
-                <Toggle
+                <Toggle :id="`${fieldId}-switch-apply-pricing-to-account-stats`"
                   :aria-label="t('admin.channels.form.applyPricingToAccountStats')"
                   :modelValue="form.apply_pricing_to_account_stats"
                   @update:modelValue="form.apply_pricing_to_account_stats = $event"
@@ -356,14 +356,14 @@
             <div v-if="WEB_SEARCH_EMULATION_PLATFORMS.has(section.platform) && webSearchGlobalEnabled" class="border-t border-gray-200 pt-3 dark:border-dark-600">
               <div class="flex items-center justify-between">
                 <div>
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-switch-section-web-search-emulation-${sIdx}`" class="text-xs font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.webSearchEmulation') }}
                   </label>
                   <p class="mt-0.5 text-[11px] text-red-500 dark:text-red-400">
                     {{ t('admin.channels.form.webSearchEmulationHint') }}
                   </p>
                 </div>
-                <Toggle
+                <Toggle :id="`${fieldId}-switch-section-web-search-emulation-${sIdx}`"
                   :aria-label="t('admin.channels.form.webSearchEmulation')"
                   v-model="section.web_search_emulation"
                 />
@@ -374,14 +374,14 @@
             <div v-if="section.platform === 'openai'" class="border-t border-gray-200 pt-3 dark:border-dark-600">
               <div class="flex items-center justify-between gap-4">
                 <div>
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-switch-section-codex-image-generation-bridge-${sIdx}`" class="text-xs font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.codexImageGenerationBridge') }}
                   </label>
                   <p class="mt-0.5 text-[11px] text-amber-600 dark:text-amber-400">
                     {{ t('admin.channels.form.codexImageGenerationBridgeHint') }}
                   </p>
                 </div>
-                <Toggle
+                <Toggle :id="`${fieldId}-switch-section-codex-image-generation-bridge-${sIdx}`"
                   :aria-label="t('admin.channels.form.codexImageGenerationBridge')"
                   v-model="section.codex_image_generation_bridge"
                 />
@@ -392,7 +392,7 @@
             <div v-if="section.platform === 'openai'" class="border-t border-gray-200 pt-3 dark:border-dark-600">
               <div class="flex items-center justify-between gap-4">
                 <div class="min-w-0">
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-section-codex-video-read-bridge-${sIdx}`" class="text-xs font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.codexVideoReadBridge') }}
                   </label>
                   <p class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
@@ -400,7 +400,7 @@
                   </p>
                 </div>
                 <div class="w-36 flex-shrink-0">
-                  <Select
+                  <Select :id="`${fieldId}-section-codex-video-read-bridge-${sIdx}`"
                     v-model="section.codex_video_read_bridge"
                     data-testid="channel-codex-video-read-bridge-select"
                     :options="codexVideoReadBridgeOptions"
@@ -413,14 +413,14 @@
             <div v-if="section.platform === 'anthropic'" class="border-t border-gray-200 pt-3 dark:border-dark-600">
               <div class="flex items-center justify-between gap-4">
                 <div>
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-switch-section-bedrock-cc-compat-${sIdx}`" class="text-xs font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.bedrockCCCompat') }}
                   </label>
                   <p class="mt-0.5 text-[11px] text-amber-600 dark:text-amber-400">
                     {{ t('admin.channels.form.bedrockCCCompatHint') }}
                   </p>
                 </div>
-                <Toggle
+                <Toggle :id="`${fieldId}-switch-section-bedrock-cc-compat-${sIdx}`"
                   :aria-label="t('admin.channels.form.bedrockCCCompat')"
                   v-model="section.bedrock_cc_compat"
                 />
@@ -613,7 +613,7 @@
                       class="inline-flex items-center gap-1 rounded-md border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs dark:border-primary-700 dark:bg-primary-900/20"
                     >
                       <span :class="['font-medium', platformTextClass(section.platform)]">{{ getRuleAccountLabel(accountId) }}</span>
-                      <button type="button" @click="removeRuleAccount(rule, accountId)" class="text-gray-400 hover:text-red-500">
+                      <button :aria-label="t('common.remove')" type="button" @click="removeRuleAccount(rule, accountId)" class="text-gray-400 hover:text-red-500">
                         <Icon name="x" size="xs" />
                       </button>
                     </span>
@@ -717,7 +717,7 @@
 
 <script setup lang="ts">
 import { navigateOptions } from '@/utils/optionNavigation'
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useId, ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -747,6 +747,8 @@ import { useRoute } from 'vue-router'
 import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

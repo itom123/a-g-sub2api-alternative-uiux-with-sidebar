@@ -232,8 +232,8 @@
         </div>
         <!-- credits 模式的月度信用额度（USD）：额度分母，告警与面板按此派生百分比 -->
         <div v-if="ollamaAccountMode === 'ollama_credits'" class="mt-3">
-          <label class="input-label">{{ t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsd') }}</label>
-          <input
+          <label :for="`${fieldId}-ollama-monthly-credit-usd-input`" class="input-label">{{ t('admin.accounts.ollamaCloud.accountMode.monthlyCreditUsd') }}</label>
+          <input :id="`${fieldId}-ollama-monthly-credit-usd-input`"
             v-model="ollamaMonthlyCreditUsdInput"
             type="number"
             min="0"
@@ -271,12 +271,12 @@
       >
         <div class="mb-2 flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.accountSchedulingThresholdOverride') }}</label>
+            <label :for="`${fieldId}-create-scheduling-threshold-override-enabled`" class="input-label mb-0">{{ t('admin.accounts.accountSchedulingThresholdOverride') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.cnProviders.schedulingThresholdCreateHint') }}
             </p>
           </div>
-          <input
+          <input :id="`${fieldId}-create-scheduling-threshold-override-enabled`"
             v-model="createSchedulingThresholdOverrideEnabled"
             data-testid="create-account-scheduling-threshold-enabled"
             type="checkbox"
@@ -284,8 +284,8 @@
           />
         </div>
         <div v-if="createSchedulingThresholdOverrideEnabled">
-          <label class="input-label">{{ t('admin.accounts.accountSchedulingThresholdOverrideValue') }}</label>
-          <input
+          <label :for="`${fieldId}-create-scheduling-threshold-override-value`" class="input-label">{{ t('admin.accounts.accountSchedulingThresholdOverrideValue') }}</label>
+          <input :id="`${fieldId}-create-scheduling-threshold-override-value`"
             v-model.number="createSchedulingThresholdOverrideValue"
             data-testid="create-account-scheduling-threshold-value"
             type="number"
@@ -371,12 +371,12 @@
         </div>
         <div class="mt-2 grid gap-4 sm:grid-cols-2">
           <div>
-            <label class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.organization') }}</label>
-            <input v-model="zhipuOrganization" type="text" class="input" :placeholder="t('admin.accounts.cnProviders.zhipuTeam.organizationPlaceholder')" />
+            <label :for="`${fieldId}-zhipu-organization`" class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.organization') }}</label>
+            <input :id="`${fieldId}-zhipu-organization`" v-model="zhipuOrganization" type="text" class="input" :placeholder="t('admin.accounts.cnProviders.zhipuTeam.organizationPlaceholder')" />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.project') }}</label>
-            <input v-model="zhipuProject" type="text" class="input" :placeholder="t('admin.accounts.cnProviders.zhipuTeam.projectPlaceholder')" />
+            <label :for="`${fieldId}-zhipu-project`" class="input-label">{{ t('admin.accounts.cnProviders.zhipuTeam.project') }}</label>
+            <input :id="`${fieldId}-zhipu-project`" v-model="zhipuProject" type="text" class="input" :placeholder="t('admin.accounts.cnProviders.zhipuTeam.projectPlaceholder')" />
           </div>
         </div>
         <p class="input-hint mt-2">{{ t('admin.accounts.cnProviders.zhipuTeam.hint') }}</p>
@@ -565,10 +565,11 @@
 
         <!-- Tier selection (used as fallback when auto-detection is unavailable/fails) -->
         <div v-if="accountCategory === 'oauth-based'" class="mt-4" data-testid="gemini-oauth-tier">
-          <label class="input-label">{{ t('admin.accounts.gemini.tier.label') }}</label>
+          <label :for="`${fieldId}-gemini-tier`" class="input-label">{{ t('admin.accounts.gemini.tier.label') }}</label>
           <div class="mt-2">
             <select
               v-if="geminiOAuthType === 'google_one'"
+              :id="`${fieldId}-gemini-tier`"
               v-model="geminiTierGoogleOne"
               class="input"
             >
@@ -579,6 +580,7 @@
 
             <select
               v-else-if="geminiOAuthType === 'code_assist'"
+              :id="`${fieldId}-gemini-tier`"
               v-model="geminiTierGcp"
               class="input"
             >
@@ -588,6 +590,7 @@
 
             <select
               v-else
+              :id="`${fieldId}-gemini-tier`"
               v-model="geminiTierAIStudio"
               class="input"
             >
@@ -622,8 +625,8 @@
       </div>
 
       <div v-if="form.platform === 'antigravity' && antigravityAccountType === 'oauth'">
-        <label class="input-label">{{ t('admin.accounts.antigravityProjectIdLabel') }}</label>
-        <input
+        <label :for="`${fieldId}-antigravity-project-id`" class="input-label">{{ t('admin.accounts.antigravityProjectIdLabel') }}</label>
+        <input :id="`${fieldId}-antigravity-project-id`"
           v-model="antigravityProjectId"
           data-testid="antigravity-project-id-input"
           type="text"
@@ -636,8 +639,8 @@
       <!-- Upstream config (only for Antigravity upstream type) -->
       <div v-if="form.platform === 'antigravity' && antigravityAccountType === 'upstream'" class="space-y-4">
         <div>
-          <label class="input-label">{{ t('admin.accounts.upstream.baseUrl') }}</label>
-          <input
+          <label :for="`${fieldId}-upstream-base-url`" class="input-label">{{ t('admin.accounts.upstream.baseUrl') }}</label>
+          <input :id="`${fieldId}-upstream-base-url`"
             v-model="upstreamBaseUrl"
             type="text"
             required
@@ -647,8 +650,8 @@
           <p class="input-hint">{{ t('admin.accounts.upstream.baseUrlHint') }}</p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.accounts.upstream.apiKey') }}</label>
-          <input
+          <label :for="`${fieldId}-upstream-api-key`" class="input-label">{{ t('admin.accounts.upstream.apiKey') }}</label>
+          <input :id="`${fieldId}-upstream-api-key`"
             v-model="upstreamApiKey"
             type="password"
             required
@@ -660,12 +663,12 @@
         <!-- 上游倍率自动探测：antigravity upstream 也是 API-key 账号 -->
         <div class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.upstreamBilling.autoProbe') }}</label>
+            <label :for="`${fieldId}-switch-upstream-billing-auto-probe-enabled`" class="input-label mb-0">{{ t('admin.accounts.upstreamBilling.autoProbe') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.upstreamBilling.autoProbeHint') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-switch-upstream-billing-auto-probe-enabled`"
             v-model="upstreamBillingAutoProbeEnabled"
             data-testid="upstream-billing-auto-probe-antigravity"
             :aria-label="t('admin.accounts.upstreamBilling.autoProbe')"
@@ -675,11 +678,11 @@
 
       <!-- Vertex Service Account -->
       <div v-if="(form.platform === 'gemini' || form.platform === 'anthropic') && accountCategory === 'service_account'" class="space-y-4">
-        <div v-if="form.platform === 'gemini'">
-          <label class="input-label">{{ t('admin.accounts.vertexAuthMode') }}</label>
-          <div class="mt-2 flex gap-4">
+        <fieldset v-if="form.platform === 'gemini'">
+          <legend class="input-label">{{ t('admin.accounts.vertexAuthMode') }}</legend>
+          <div class="ag-radio-options mt-2">
             <label class="flex cursor-pointer items-center">
-              <input
+              <input :name="`${fieldId}-vertex-auth-mode`"
                 v-model="vertexAuthMode"
                 type="radio"
                 value="service_account"
@@ -688,7 +691,7 @@
               <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.vertexAuthModeServiceAccount') }}</span>
             </label>
             <label class="flex cursor-pointer items-center">
-              <input
+              <input :name="`${fieldId}-vertex-auth-mode`"
                 v-model="vertexAuthMode"
                 type="radio"
                 value="apikey"
@@ -698,12 +701,12 @@
               <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.vertexAuthModeApiKey') }}</span>
             </label>
           </div>
-        </div>
+        </fieldset>
 
         <template v-if="vertexUsesApiKey">
           <div>
-            <label class="input-label">API Key</label>
-            <input
+            <label :for="`${fieldId}-vertex-api-key`" class="input-label">{{ t('admin.accounts.vertexAuthModeApiKey') }}</label>
+            <input :id="`${fieldId}-vertex-api-key`"
               v-model="vertexApiKey"
               type="password"
               required
@@ -714,8 +717,8 @@
           </div>
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">Project ID</label>
-              <input
+              <label :for="`${fieldId}-vertex-project-id`" class="input-label">{{ t('admin.accounts.vertexProject') }}</label>
+              <input :id="`${fieldId}-vertex-project-id`"
                 v-model="vertexProjectId"
                 type="text"
                 class="input font-mono"
@@ -725,8 +728,8 @@
               <p class="input-hint">{{ t('admin.accounts.vertexApiKeyProjectIdHint') }}</p>
             </div>
             <div v-if="vertexProjectId.trim()">
-              <label class="input-label">Location</label>
-              <select
+              <label :for="`${fieldId}-vertex-location`" class="input-label">Location</label>
+              <select :id="`${fieldId}-vertex-location`"
                 v-model="vertexLocation"
                 required
                 class="input font-mono"
@@ -752,8 +755,8 @@
 
         <template v-else>
           <div>
-            <label class="input-label">Service Account JSON</label>
-            <input
+            <label :for="`${fieldId}-vertex-service-account-file-input`" class="input-label">{{ t('admin.accounts.vertexSaJsonLabel') }}</label>
+            <input :id="`${fieldId}-vertex-service-account-file-input`"
               ref="vertexServiceAccountFileInput"
               type="file"
               accept="application/json,.json"
@@ -795,8 +798,8 @@
                 v-if="vertexClientEmail"
                 class="mt-3 rounded-md border border-sky-200 bg-white px-3 py-2 text-xs text-sky-900 dark:border-sky-800/50 dark:bg-dark-800 dark:text-sky-200"
               >
-                <div class="truncate">Project ID: <span class="font-mono">{{ vertexProjectId }}</span></div>
-                <div class="truncate">Client Email: <span class="font-mono">{{ vertexClientEmail }}</span></div>
+                <div class="flex min-w-0 flex-wrap gap-x-2">{{ t('admin.accounts.vertexProject') }} <span class="min-w-0 break-all font-mono">{{ vertexProjectId }}</span></div>
+                <div class="flex min-w-0 flex-wrap gap-x-2">{{ t('admin.accounts.vertexEmail') }} <span class="min-w-0 break-all font-mono">{{ vertexClientEmail }}</span></div>
               </div>
             </div>
             <p class="input-hint">{{ t('admin.accounts.vertexSaJsonUploadHint') }}</p>
@@ -804,8 +807,8 @@
 
           <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label class="input-label">Project ID</label>
-              <input
+              <label :for="`${fieldId}-vertex-project-id-2`" class="input-label">{{ t('admin.accounts.vertexProject') }}</label>
+              <input :id="`${fieldId}-vertex-project-id-2`"
                 v-model="vertexProjectId"
                 type="text"
                 class="input font-mono"
@@ -814,8 +817,8 @@
               />
             </div>
             <div>
-              <label class="input-label">Location</label>
-              <select
+              <label :for="`${fieldId}-vertex-location-2`" class="input-label">Location</label>
+              <select :id="`${fieldId}-vertex-location-2`"
                 v-model="vertexLocation"
                 required
                 class="input font-mono"
@@ -859,34 +862,14 @@
               :key="getAntigravityModelMappingKey(mapping)"
               class="space-y-1"
             >
-              <div class="flex items-center gap-2">
-                <input
-                  v-model="mapping.from"
-                  type="text"
-                  :class="[
-                    'input flex-1',
-                    !isValidWildcardPattern(mapping.from) ? 'border-red-500 dark:border-red-500' : ''
-                  ]"
-                  :placeholder="t('admin.accounts.requestModel')"
-                />
-                <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" />
-                <input
-                  v-model="mapping.to"
-                  type="text"
-                  :class="[
-                    'input flex-1',
-                    mapping.to.includes('*') ? 'border-red-500 dark:border-red-500' : ''
-                  ]"
-                  :placeholder="t('admin.accounts.actualModel')"
-                />
-                <button
-                  type="button"
-                  @click="removeAntigravityModelMapping(index)"
-                  class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                >
-                  <Icon name="trash" size="sm" />
-                </button>
-              </div>
+              <ModelMappingRow
+                :invalid-source="!isValidWildcardPattern(mapping.from)"
+                :invalid-target="mapping.to.includes('*')"
+                :index="index"
+                v-model:from="mapping.from"
+                v-model:to="mapping.to"
+                @remove="removeAntigravityModelMapping(index)"
+              />
               <!-- 校验错误提示 -->
               <p v-if="!isValidWildcardPattern(mapping.from)" class="text-xs text-red-500">
                 {{ t('admin.accounts.wildcardOnlyAtEnd') }}
@@ -921,11 +904,11 @@
       </div>
 
       <!-- Add Method (only for Anthropic OAuth-based type) -->
-      <div v-if="form.platform === 'anthropic' && isOAuthFlow">
-        <label class="input-label">{{ t('admin.accounts.addMethod') }}</label>
-        <div class="mt-2 flex gap-4">
+      <fieldset v-if="form.platform === 'anthropic' && isOAuthFlow">
+        <legend class="input-label">{{ t('admin.accounts.addMethod') }}</legend>
+        <div class="ag-radio-options mt-2">
           <label class="flex cursor-pointer items-center">
-            <input
+            <input :name="`${fieldId}-add-method`"
               v-model="addMethod"
               type="radio"
               value="oauth"
@@ -934,7 +917,7 @@
             <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.types.oauth') }}</span>
           </label>
           <label class="flex cursor-pointer items-center">
-            <input
+            <input :name="`${fieldId}-add-method`"
               v-model="addMethod"
               type="radio"
               value="setup-token"
@@ -945,13 +928,13 @@
             }}</span>
           </label>
         </div>
-      </div>
+      </fieldset>
 
       <!-- API Key input (only for apikey type, excluding Antigravity which has its own fields) -->
       <div v-if="form.type === 'apikey' && form.platform !== 'antigravity'" class="space-y-4">
         <div v-if="!isMultiProtocolPlatform || apiProtocol !== 'adaptive'">
-          <label class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
-          <input
+          <label :for="`${fieldId}-api-key-base-url`" class="input-label">{{ t('admin.accounts.baseUrl') }}</label>
+          <input :id="`${fieldId}-api-key-base-url`"
             v-model="apiKeyBaseUrl"
             type="text"
             class="input"
@@ -999,8 +982,8 @@
           :plan="currentOpenCodeOrCNMode()"
         />
         <div>
-          <label class="input-label">{{ t('admin.accounts.apiKeyRequired') }}</label>
-          <input
+          <label :for="`${fieldId}-api-key-value`" class="input-label">{{ t('admin.accounts.apiKeyRequired') }}</label>
+          <input :id="`${fieldId}-api-key-value`"
             v-model="apiKeyValue"
             type="password"
             required
@@ -1015,12 +998,12 @@
           class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600"
         >
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.upstreamBilling.autoProbe') }}</label>
+            <label :for="`${fieldId}-switch-upstream-billing-auto-probe-enabled-2`" class="input-label mb-0">{{ t('admin.accounts.upstreamBilling.autoProbe') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.upstreamBilling.autoProbeHint') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-switch-upstream-billing-auto-probe-enabled-2`"
             v-model="upstreamBillingAutoProbeEnabled"
             data-testid="upstream-billing-auto-probe"
             :aria-label="t('admin.accounts.upstreamBilling.autoProbe')"
@@ -1029,8 +1012,8 @@
 
         <!-- Gemini API Key tier selection -->
         <div v-if="form.platform === 'gemini' && isOfficialGeminiBaseUrl(apiKeyBaseUrl)">
-          <label class="input-label">{{ t('admin.accounts.gemini.tier.label') }}</label>
-          <select v-model="geminiTierAIStudio" class="input" data-testid="gemini-apikey-tier">
+          <label :for="`${fieldId}-gemini-tier-aistudio`" class="input-label">{{ t('admin.accounts.gemini.tier.label') }}</label>
+          <select :id="`${fieldId}-gemini-tier-aistudio`" v-model="geminiTierAIStudio" class="input" data-testid="gemini-apikey-tier">
             <option value="aistudio_free">{{ t('admin.accounts.gemini.tier.aiStudio.free') }}</option>
             <option value="aistudio_paid">{{ t('admin.accounts.gemini.tier.aiStudio.paid') }}</option>
           </select>
@@ -1109,32 +1092,14 @@
 
             <!-- Model Mapping List -->
             <div v-if="modelMappings.length > 0" class="mb-3 space-y-2">
-              <div
+              <ModelMappingRow
                 v-for="(mapping, index) in modelMappings"
                 :key="getModelMappingKey(mapping)"
-                class="flex items-center gap-2"
-              >
-                <input
-                  v-model="mapping.from"
-                  type="text"
-                  class="input flex-1"
-                  :placeholder="t('admin.accounts.requestModel')"
-                />
-                <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" />
-                <input
-                  v-model="mapping.to"
-                  type="text"
-                  class="input flex-1"
-                  :placeholder="t('admin.accounts.actualModel')"
-                />
-                <button
-                  type="button"
-                  @click="removeModelMapping(index)"
-                  class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                >
-                  <Icon name="trash" size="sm" />
-                </button>
-              </div>
+                :index="index"
+                v-model:from="mapping.from"
+                v-model:to="mapping.to"
+                @remove="removeModelMapping(index)"
+              />
             </div>
 
             <button
@@ -1166,12 +1131,12 @@
         <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
           <div class="mb-3 flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.poolMode') }}</label>
+              <label :for="`${fieldId}-switch-pool-mode-enabled`" class="input-label mb-0">{{ t('admin.accounts.poolMode') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.poolModeHint') }}
               </p>
             </div>
-            <Toggle v-model="poolModeEnabled" :aria-label="t('admin.accounts.poolMode')" />
+            <Toggle :id="`${fieldId}-switch-pool-mode-enabled`" v-model="poolModeEnabled" :aria-label="t('admin.accounts.poolMode')" />
           </div>
           <div v-if="poolModeEnabled" class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
@@ -1180,8 +1145,8 @@
             </p>
           </div>
           <div v-if="poolModeEnabled" class="mt-3">
-            <label class="input-label">{{ t('admin.accounts.poolModeRetryCount') }}</label>
-            <input
+            <label :for="`${fieldId}-pool-mode-retry-count`" class="input-label">{{ t('admin.accounts.poolModeRetryCount') }}</label>
+            <input :id="`${fieldId}-pool-mode-retry-count`"
               v-model.number="poolModeRetryCount"
               type="number"
               min="0"
@@ -1199,8 +1164,8 @@
             </p>
           </div>
           <div v-if="poolModeEnabled" class="mt-3">
-            <label class="input-label">{{ t('admin.accounts.poolModeRetryStatusCodes') }}</label>
-            <input
+            <label :for="`${fieldId}-pool-mode-retry-status-codes-input`" class="input-label">{{ t('admin.accounts.poolModeRetryStatusCodes') }}</label>
+            <input :id="`${fieldId}-pool-mode-retry-status-codes-input`"
               v-model="poolModeRetryStatusCodesInput"
               type="text"
               class="input"
@@ -1220,12 +1185,12 @@
         >
           <div class="flex items-center justify-between gap-4">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.explicitCacheUpstream') }}</label>
+              <label :for="`${fieldId}-switch-explicit-cache-upstream-enabled`" class="input-label mb-0">{{ t('admin.accounts.explicitCacheUpstream') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.explicitCacheUpstreamHint') }}
               </p>
             </div>
-            <Toggle
+            <Toggle :id="`${fieldId}-switch-explicit-cache-upstream-enabled`"
               v-model="explicitCacheUpstreamEnabled"
               data-testid="explicit-cache-upstream-toggle"
               :aria-label="t('admin.accounts.explicitCacheUpstream')"
@@ -1238,8 +1203,8 @@
             </p>
           </div>
           <div v-if="explicitCacheUpstreamEnabled" class="mt-3">
-            <label class="input-label">{{ t('admin.accounts.explicitCacheUpstreamMaxTTL') }}</label>
-            <input
+            <label :for="`${fieldId}-explicit-cache-upstream-max-ttl`" class="input-label">{{ t('admin.accounts.explicitCacheUpstreamMaxTTL') }}</label>
+            <input :id="`${fieldId}-explicit-cache-upstream-max-ttl`"
               v-model="explicitCacheUpstreamMaxTTL"
               data-testid="explicit-cache-upstream-max-ttl"
               type="number"
@@ -1258,12 +1223,12 @@
         <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
           <div class="mb-3 flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.customErrorCodes') }}</label>
+              <label :for="`${fieldId}-custom-error-codes-enabled`" class="input-label mb-0">{{ t('admin.accounts.customErrorCodes') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.customErrorCodesHint') }}
               </p>
             </div>
-            <Toggle v-model="customErrorCodesEnabled" :aria-label="t('admin.accounts.customErrorCodes')" />
+            <Toggle :id="`${fieldId}-custom-error-codes-enabled`" v-model="customErrorCodesEnabled" :aria-label="t('admin.accounts.customErrorCodes')" />
           </div>
 
           <div v-if="customErrorCodesEnabled" class="space-y-3">
@@ -1294,7 +1259,7 @@
 
             <!-- Manual input -->
             <div class="flex items-center gap-2">
-              <input
+              <input :aria-label="t('admin.accounts.enterErrorCode')"
                 v-model.number="customErrorCodeInput"
                 type="number"
                 min="100"
@@ -1303,7 +1268,7 @@
                 :placeholder="t('admin.accounts.enterErrorCode')"
                 @keyup.enter="addCustomErrorCode"
               />
-              <button type="button" @click="addCustomErrorCode" class="btn btn-secondary px-3">
+              <button :aria-label="t('admin.accounts.addErrorCode')" type="button" @click="addCustomErrorCode" class="btn btn-secondary px-3">
                 <Icon name="plus" size="sm" />
               </button>
             </div>
@@ -1317,6 +1282,7 @@
               >
                 {{ code }}
                 <button
+                  :aria-label="t('common.removeValue', { value: code })"
                   type="button"
                   @click="removeErrorCode(code)"
                   class="hover:text-red-900 dark:hover:text-red-300"
@@ -1338,12 +1304,12 @@
         >
           <div class="mb-3 flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.headerOverride.title') }}</label>
+              <label :for="`${fieldId}-switch-header-override-enabled`" class="input-label mb-0">{{ t('admin.accounts.headerOverride.title') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.headerOverride.hint') }}
               </p>
             </div>
-            <Toggle v-model="headerOverrideEnabled" :aria-label="t('admin.accounts.headerOverride.title')" />
+            <Toggle :id="`${fieldId}-switch-header-override-enabled`" v-model="headerOverrideEnabled" :aria-label="t('admin.accounts.headerOverride.title')" />
           </div>
 
           <div v-if="headerOverrideEnabled" class="space-y-3">
@@ -1366,11 +1332,11 @@
       <!-- Bedrock credentials (only for Anthropic Bedrock type) -->
       <div v-if="form.platform === 'anthropic' && accountCategory === 'bedrock'" class="space-y-4">
         <!-- Auth Mode Radio -->
-        <div>
-          <label class="input-label">{{ t('admin.accounts.bedrockAuthMode') }}</label>
-          <div class="mt-2 flex gap-4">
+        <fieldset>
+          <legend class="input-label">{{ t('admin.accounts.bedrockAuthMode') }}</legend>
+          <div class="ag-radio-options mt-2">
             <label class="flex cursor-pointer items-center">
-              <input
+              <input :name="`${fieldId}-bedrock-auth-mode`"
                 v-model="bedrockAuthMode"
                 type="radio"
                 value="sigv4"
@@ -1379,7 +1345,7 @@
               <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.bedrockAuthModeSigv4') }}</span>
             </label>
             <label class="flex cursor-pointer items-center">
-              <input
+              <input :name="`${fieldId}-bedrock-auth-mode`"
                 v-model="bedrockAuthMode"
                 type="radio"
                 value="apikey"
@@ -1388,13 +1354,13 @@
               <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.bedrockAuthModeApikey') }}</span>
             </label>
           </div>
-        </div>
+        </fieldset>
 
         <!-- SigV4 fields -->
         <template v-if="bedrockAuthMode === 'sigv4'">
           <div>
-            <label class="input-label">{{ t('admin.accounts.bedrockAccessKeyId') }}</label>
-            <input
+            <label :for="`${fieldId}-bedrock-access-key-id`" class="input-label">{{ t('admin.accounts.bedrockAccessKeyId') }}</label>
+            <input :id="`${fieldId}-bedrock-access-key-id`"
               v-model="bedrockAccessKeyId"
               type="text"
               required
@@ -1403,8 +1369,8 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.accounts.bedrockSecretAccessKey') }}</label>
-            <input
+            <label :for="`${fieldId}-bedrock-secret-access-key`" class="input-label">{{ t('admin.accounts.bedrockSecretAccessKey') }}</label>
+            <input :id="`${fieldId}-bedrock-secret-access-key`"
               v-model="bedrockSecretAccessKey"
               type="password"
               required
@@ -1412,8 +1378,8 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.accounts.bedrockSessionToken') }}</label>
-            <input
+            <label :for="`${fieldId}-bedrock-session-token`" class="input-label">{{ t('admin.accounts.bedrockSessionToken') }}</label>
+            <input :id="`${fieldId}-bedrock-session-token`"
               v-model="bedrockSessionToken"
               type="password"
               class="input font-mono"
@@ -1424,8 +1390,8 @@
 
         <!-- API Key field -->
         <div v-if="bedrockAuthMode === 'apikey'">
-          <label class="input-label">{{ t('admin.accounts.bedrockApiKeyInput') }}</label>
-          <input
+          <label :for="`${fieldId}-bedrock-api-key-value`" class="input-label">{{ t('admin.accounts.bedrockApiKeyInput') }}</label>
+          <input :id="`${fieldId}-bedrock-api-key-value`"
             v-model="bedrockApiKeyValue"
             type="password"
             required
@@ -1435,8 +1401,8 @@
 
         <!-- Shared: Region -->
         <div>
-          <label class="input-label">{{ t('admin.accounts.bedrockRegion') }}</label>
-          <select v-model="bedrockRegion" class="input">
+          <label :for="`${fieldId}-bedrock-region`" class="input-label">{{ t('admin.accounts.bedrockRegion') }}</label>
+          <select :id="`${fieldId}-bedrock-region`" v-model="bedrockRegion" class="input">
             <optgroup label="US">
               <option value="us-east-1">us-east-1 (N. Virginia)</option>
               <option value="us-east-2">us-east-2 (Ohio)</option>
@@ -1536,14 +1502,15 @@
 
           <!-- Mapping Mode -->
           <div v-else class="space-y-3">
-            <div v-for="(mapping, index) in modelMappings" :key="index" class="flex items-center gap-2">
-              <input v-model="mapping.from" type="text" class="input flex-1" :placeholder="t('admin.accounts.fromModel')" />
-              <span class="text-gray-400">→</span>
-              <input v-model="mapping.to" type="text" class="input flex-1" :placeholder="t('admin.accounts.toModel')" />
-              <button type="button" @click="modelMappings.splice(index, 1)" class="text-red-500 hover:text-red-700">
-                <Icon name="trash" size="sm" />
-              </button>
-            </div>
+            <ModelMappingRow
+              v-for="(mapping, index) in modelMappings"
+              :key="index"
+              short-labels
+              :index="index"
+              v-model:from="mapping.from"
+              v-model:to="mapping.to"
+              @remove="modelMappings.splice(index, 1)"
+            />
             <button type="button" @click="modelMappings.push({ from: '', to: '' })" class="btn btn-secondary text-sm">
               + {{ t('admin.accounts.addMapping') }}
             </button>
@@ -1566,12 +1533,12 @@
         <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
           <div class="mb-3 flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.poolMode') }}</label>
+              <label :for="`${fieldId}-switch-pool-mode-enabled-2`" class="input-label mb-0">{{ t('admin.accounts.poolMode') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.poolModeHint') }}
               </p>
             </div>
-            <Toggle v-model="poolModeEnabled" :aria-label="t('admin.accounts.poolMode')" />
+            <Toggle :id="`${fieldId}-switch-pool-mode-enabled-2`" v-model="poolModeEnabled" :aria-label="t('admin.accounts.poolMode')" />
           </div>
           <div v-if="poolModeEnabled" class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
@@ -1580,8 +1547,8 @@
             </p>
           </div>
           <div v-if="poolModeEnabled" class="mt-3">
-            <label class="input-label">{{ t('admin.accounts.poolModeRetryCount') }}</label>
-            <input
+            <label :for="`${fieldId}-pool-mode-retry-count-2`" class="input-label">{{ t('admin.accounts.poolModeRetryCount') }}</label>
+            <input :id="`${fieldId}-pool-mode-retry-count-2`"
               v-model.number="poolModeRetryCount"
               type="number"
               min="0"
@@ -1599,8 +1566,8 @@
             </p>
           </div>
           <div v-if="poolModeEnabled" class="mt-3">
-            <label class="input-label">{{ t('admin.accounts.poolModeRetryStatusCodes') }}</label>
-            <input
+            <label :for="`${fieldId}-pool-mode-retry-status-codes-input-2`" class="input-label">{{ t('admin.accounts.poolModeRetryStatusCodes') }}</label>
+            <input :id="`${fieldId}-pool-mode-retry-status-codes-input-2`"
               v-model="poolModeRetryStatusCodesInput"
               type="text"
               class="input"
@@ -1724,19 +1691,19 @@
       >
         <div class="mb-3 flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.grokCustomBaseUrl.title') }}</label>
+            <label :for="`${fieldId}-grok-custom-base-url-enabled`" class="input-label mb-0">{{ t('admin.accounts.grokCustomBaseUrl.title') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.grokCustomBaseUrl.hint') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-grok-custom-base-url-enabled`"
             data-testid="grok-custom-base-url-toggle"
             v-model="grokOAuthCustomBaseUrlEnabled"
             :aria-label="t('admin.accounts.grokCustomBaseUrl.title')"
           />
         </div>
         <div v-if="grokOAuthCustomBaseUrlEnabled" class="space-y-2">
-          <input
+          <input :aria-label="t('admin.accounts.grokCustomBaseUrl.title')"
             v-model="grokOAuthBaseUrl"
             type="text"
             class="input"
@@ -1754,12 +1721,12 @@
       >
         <div class="mb-3 flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.headerOverride.title') }}</label>
+            <label :for="`${fieldId}-switch-header-override-enabled-2`" class="input-label mb-0">{{ t('admin.accounts.headerOverride.title') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.headerOverride.hint') }}
             </p>
           </div>
-          <Toggle v-model="headerOverrideEnabled" :aria-label="t('admin.accounts.headerOverride.title')" />
+          <Toggle :id="`${fieldId}-switch-header-override-enabled-2`" v-model="headerOverrideEnabled" :aria-label="t('admin.accounts.headerOverride.title')" />
         </div>
 
         <div v-if="headerOverrideEnabled" class="space-y-3">
@@ -1849,32 +1816,14 @@
             </div>
 
             <div v-if="modelMappings.length > 0" class="mb-3 space-y-2">
-              <div
+              <ModelMappingRow
                 v-for="(mapping, index) in modelMappings"
                 :key="'oauth-' + getModelMappingKey(mapping)"
-                class="flex items-center gap-2"
-              >
-                <input
-                  v-model="mapping.from"
-                  type="text"
-                  class="input flex-1"
-                  :placeholder="t('admin.accounts.requestModel')"
-                />
-                <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" />
-                <input
-                  v-model="mapping.to"
-                  type="text"
-                  class="input flex-1"
-                  :placeholder="t('admin.accounts.actualModel')"
-                />
-                <button
-                  type="button"
-                  @click="removeModelMapping(index)"
-                  class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                >
-                  <Icon name="trash" size="sm" />
-                </button>
-              </div>
+                :index="index"
+                v-model:from="mapping.from"
+                v-model:to="mapping.to"
+                @remove="removeModelMapping(index)"
+              />
             </div>
 
             <button
@@ -1905,12 +1854,12 @@
       <div class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4">
         <div class="mb-3 flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.tempUnschedulable.title') }}</label>
+            <label :for="`${fieldId}-switch-temp-unsched-enabled`" class="input-label mb-0">{{ t('admin.accounts.tempUnschedulable.title') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.tempUnschedulable.hint') }}
             </p>
           </div>
-          <Toggle v-model="tempUnschedEnabled" :aria-label="t('admin.accounts.tempUnschedulable.title')" />
+          <Toggle :id="`${fieldId}-switch-temp-unsched-enabled`" v-model="tempUnschedEnabled" :aria-label="t('admin.accounts.tempUnschedulable.title')" />
         </div>
 
         <div v-if="tempUnschedEnabled" class="space-y-3">
@@ -1945,6 +1894,7 @@
                 </span>
                 <div class="flex items-center gap-2">
                   <button
+                    :aria-label="t('common.moveItemUp', { index: index + 1 })"
                     type="button"
                     :disabled="index === 0"
                     @click="moveTempUnschedRule(index, -1)"
@@ -1953,6 +1903,7 @@
                     <Icon name="chevronUp" size="sm" />
                   </button>
                   <button
+                    :aria-label="t('common.moveItemDown', { index: index + 1 })"
                     type="button"
                     :disabled="index === tempUnschedRules.length - 1"
                     @click="moveTempUnschedRule(index, 1)"
@@ -1961,6 +1912,7 @@
                     <Icon name="chevronDown" size="sm" />
                   </button>
                   <button
+                    :aria-label="t('common.remove')"
                     type="button"
                     @click="removeTempUnschedRule(index)"
                     class="rounded p-1 text-red-500 transition-colors hover:text-red-600"
@@ -1972,8 +1924,8 @@
 
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label class="input-label">{{ t('admin.accounts.tempUnschedulable.errorCode') }}</label>
-                  <input
+                  <label :for="`${fieldId}-rule-error-code-${index}`" class="input-label">{{ t('admin.accounts.tempUnschedulable.errorCode') }}</label>
+                  <input :id="`${fieldId}-rule-error-code-${index}`"
                     v-model.number="rule.error_code"
                     type="number"
                     min="100"
@@ -1983,8 +1935,8 @@
                   />
                 </div>
                 <div>
-                  <label class="input-label">{{ t('admin.accounts.tempUnschedulable.durationMinutes') }}</label>
-                  <input
+                  <label :for="`${fieldId}-rule-duration-minutes-${index}`" class="input-label">{{ t('admin.accounts.tempUnschedulable.durationMinutes') }}</label>
+                  <input :id="`${fieldId}-rule-duration-minutes-${index}`"
                     v-model.number="rule.duration_minutes"
                     type="number"
                     min="1"
@@ -2031,8 +1983,8 @@
                   <p class="input-hint">{{ t('admin.accounts.tempUnschedulable.scopeHint') }}</p>
                 </div>
                 <div class="sm:col-span-2">
-                  <label class="input-label">{{ t('admin.accounts.tempUnschedulable.keywords') }}</label>
-                  <input
+                  <label :for="`${fieldId}-rule-keywords-${index}`" class="input-label">{{ t('admin.accounts.tempUnschedulable.keywords') }}</label>
+                  <input :id="`${fieldId}-rule-keywords-${index}`"
                     v-model="rule.keywords"
                     type="text"
                     class="input"
@@ -2041,8 +1993,8 @@
                   <p class="input-hint">{{ t('admin.accounts.tempUnschedulable.keywordsHint') }}</p>
                 </div>
                 <div class="sm:col-span-2">
-                  <label class="input-label">{{ t('admin.accounts.tempUnschedulable.description') }}</label>
-                  <input
+                  <label :for="`${fieldId}-rule-description-${index}`" class="input-label">{{ t('admin.accounts.tempUnschedulable.description') }}</label>
+                  <input :id="`${fieldId}-rule-description-${index}`"
                     v-model="rule.description"
                     type="text"
                     class="input"
@@ -2071,14 +2023,14 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{
+            <label :for="`${fieldId}-switch-intercept-warmup-requests`" class="input-label mb-0">{{
               t('admin.accounts.interceptWarmupRequests')
             }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.interceptWarmupRequestsDesc') }}
             </p>
           </div>
-          <Toggle v-model="interceptWarmupRequests" :aria-label="t('admin.accounts.interceptWarmupRequests')" />
+          <Toggle :id="`${fieldId}-switch-intercept-warmup-requests`" v-model="interceptWarmupRequests" :aria-label="t('admin.accounts.interceptWarmupRequests')" />
         </div>
       </div>
 
@@ -2098,20 +2050,20 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
           <div class="mb-3 flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.windowCost.label') }}</label>
+              <label :for="`${fieldId}-switch-window-cost-enabled`" class="input-label mb-0">{{ t('admin.accounts.quotaControl.windowCost.label') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.quotaControl.windowCost.hint') }}
               </p>
             </div>
-            <Toggle v-model="windowCostEnabled" :aria-label="t('admin.accounts.quotaControl.windowCost.label')" />
+            <Toggle :id="`${fieldId}-switch-window-cost-enabled`" v-model="windowCostEnabled" :aria-label="t('admin.accounts.quotaControl.windowCost.label')" />
           </div>
 
           <div v-if="windowCostEnabled" class="grid grid-cols-2 gap-4">
             <div>
-              <label class="input-label">{{ t('admin.accounts.quotaControl.windowCost.limit') }}</label>
+              <label :for="`${fieldId}-window-cost-limit`" class="input-label">{{ t('admin.accounts.quotaControl.windowCost.limit') }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-window-cost-limit`"
                   v-model.number="windowCostLimit"
                   type="number"
                   min="0"
@@ -2123,10 +2075,10 @@
               <p class="input-hint">{{ t('admin.accounts.quotaControl.windowCost.limitHint') }}</p>
             </div>
             <div>
-              <label class="input-label">{{ t('admin.accounts.quotaControl.windowCost.stickyReserve') }}</label>
+              <label :for="`${fieldId}-window-cost-sticky-reserve`" class="input-label">{{ t('admin.accounts.quotaControl.windowCost.stickyReserve') }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-window-cost-sticky-reserve`"
                   v-model.number="windowCostStickyReserve"
                   type="number"
                   min="0"
@@ -2144,12 +2096,12 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
           <div class="mb-3 flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.sessionLimit.label') }}</label>
+              <label :for="`${fieldId}-switch-session-limit-enabled`" class="input-label mb-0">{{ t('admin.accounts.quotaControl.sessionLimit.label') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.quotaControl.sessionLimit.hint') }}
               </p>
             </div>
-            <Toggle
+            <Toggle :id="`${fieldId}-switch-session-limit-enabled`"
               v-model="sessionLimitEnabled"
               :aria-label="t('admin.accounts.quotaControl.sessionLimit.label')"
             />
@@ -2157,8 +2109,8 @@
 
           <div v-if="sessionLimitEnabled" class="grid grid-cols-2 gap-4">
             <div>
-              <label class="input-label">{{ t('admin.accounts.quotaControl.sessionLimit.maxSessions') }}</label>
-              <input
+              <label :for="`${fieldId}-max-sessions`" class="input-label">{{ t('admin.accounts.quotaControl.sessionLimit.maxSessions') }}</label>
+              <input :id="`${fieldId}-max-sessions`"
                 v-model.number="maxSessions"
                 type="number"
                 min="1"
@@ -2169,9 +2121,9 @@
               <p class="input-hint">{{ t('admin.accounts.quotaControl.sessionLimit.maxSessionsHint') }}</p>
             </div>
             <div>
-              <label class="input-label">{{ t('admin.accounts.quotaControl.sessionLimit.idleTimeout') }}</label>
+              <label :for="`${fieldId}-session-idle-timeout`" class="input-label">{{ t('admin.accounts.quotaControl.sessionLimit.idleTimeout') }}</label>
               <div class="relative">
-                <input
+                <input :id="`${fieldId}-session-idle-timeout`"
                   v-model.number="sessionIdleTimeout"
                   type="number"
                   min="1"
@@ -2190,18 +2142,18 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
           <div class="mb-3 flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.rpmLimit.label') }}</label>
+              <label :for="`${fieldId}-switch-rpm-limit-enabled`" class="input-label mb-0">{{ t('admin.accounts.quotaControl.rpmLimit.label') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.quotaControl.rpmLimit.hint') }}
               </p>
             </div>
-            <Toggle v-model="rpmLimitEnabled" :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')" />
+            <Toggle :id="`${fieldId}-switch-rpm-limit-enabled`" v-model="rpmLimitEnabled" :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')" />
           </div>
 
           <div v-if="rpmLimitEnabled" class="space-y-4">
             <div>
-              <label class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
-              <input
+              <label :for="`${fieldId}-base-rpm`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
+              <input :id="`${fieldId}-base-rpm`"
                 v-model.number="baseRpm"
                 type="number"
                 min="1"
@@ -2250,8 +2202,8 @@
             </div>
 
             <div v-if="rpmStrategy === 'tiered'">
-              <label class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
-              <input
+              <label :for="`${fieldId}-rpm-sticky-buffer`" class="input-label">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
+              <input :id="`${fieldId}-rpm-sticky-buffer`"
                 v-model.number="rpmStickyBuffer"
                 type="number"
                 min="1"
@@ -2289,19 +2241,19 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
           <div class="flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.tlsFingerprint.label') }}</label>
+              <label :for="`${fieldId}-tls-fingerprint-enabled`" class="input-label mb-0">{{ t('admin.accounts.quotaControl.tlsFingerprint.label') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.quotaControl.tlsFingerprint.hint') }}
               </p>
             </div>
-            <Toggle
+            <Toggle :id="`${fieldId}-tls-fingerprint-enabled`"
               v-model="tlsFingerprintEnabled"
               :aria-label="t('admin.accounts.quotaControl.tlsFingerprint.label')"
             />
           </div>
           <!-- Profile selector -->
           <div v-if="tlsFingerprintEnabled" class="mt-3">
-            <select v-model="tlsFingerprintProfileId" class="input">
+            <select :aria-label="t('admin.accounts.quotaControl.tlsFingerprint.profile')" v-model="tlsFingerprintProfileId" class="input">
               <option :value="null">{{ t('admin.accounts.quotaControl.tlsFingerprint.defaultProfile') }}</option>
               <option v-if="tlsFingerprintProfiles.length > 0" :value="-1">{{ t('admin.accounts.quotaControl.tlsFingerprint.randomProfile') }}</option>
               <option v-for="p in tlsFingerprintProfiles" :key="p.id" :value="p.id">{{ p.name }}</option>
@@ -2313,12 +2265,12 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
           <div class="flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.sessionIdMasking.label') }}</label>
+              <label :for="`${fieldId}-switch-session-id-masking-enabled`" class="input-label mb-0">{{ t('admin.accounts.quotaControl.sessionIdMasking.label') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.quotaControl.sessionIdMasking.hint') }}
               </p>
             </div>
-            <Toggle
+            <Toggle :id="`${fieldId}-switch-session-id-masking-enabled`"
               v-model="sessionIdMaskingEnabled"
               :aria-label="t('admin.accounts.quotaControl.sessionIdMasking.label')"
             />
@@ -2329,19 +2281,19 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
           <div class="flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.cacheTTLOverride.label') }}</label>
+              <label :for="`${fieldId}-switch-cache-ttloverride-enabled`" class="input-label mb-0">{{ t('admin.accounts.quotaControl.cacheTTLOverride.label') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.quotaControl.cacheTTLOverride.hint') }}
               </p>
             </div>
-            <Toggle
+            <Toggle :id="`${fieldId}-switch-cache-ttloverride-enabled`"
               v-model="cacheTTLOverrideEnabled"
               :aria-label="t('admin.accounts.quotaControl.cacheTTLOverride.label')"
             />
           </div>
           <div v-if="cacheTTLOverrideEnabled" class="mt-3">
-            <label class="input-label text-xs">{{ t('admin.accounts.quotaControl.cacheTTLOverride.target') }}</label>
-            <select
+            <label :for="`${fieldId}-cache-ttloverride-target`" class="input-label text-xs">{{ t('admin.accounts.quotaControl.cacheTTLOverride.target') }}</label>
+            <select :id="`${fieldId}-cache-ttloverride-target`"
               v-model="cacheTTLOverrideTarget"
               class="mt-1 block w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 dark:border-dark-500 dark:bg-dark-700 dark:text-white"
             >
@@ -2358,18 +2310,18 @@
         <div class="rounded-lg border border-gray-200 p-4 dark:border-dark-600">
           <div class="flex items-center justify-between">
             <div>
-              <label class="input-label mb-0">{{ t('admin.accounts.quotaControl.customBaseUrl.label') }}</label>
+              <label :for="`${fieldId}-custom-base-url-enabled`" class="input-label mb-0">{{ t('admin.accounts.quotaControl.customBaseUrl.label') }}</label>
               <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
                 {{ t('admin.accounts.quotaControl.customBaseUrl.hint') }}
               </p>
             </div>
-            <Toggle
+            <Toggle :id="`${fieldId}-custom-base-url-enabled`"
               v-model="customBaseUrlEnabled"
               :aria-label="t('admin.accounts.quotaControl.customBaseUrl.label')"
             />
           </div>
           <div v-if="customBaseUrlEnabled" class="mt-3">
-            <input
+            <input :aria-label="t('admin.accounts.quotaControl.customBaseUrl.urlHint')"
               v-model="customBaseUrl"
               type="text"
               class="input"
@@ -2394,20 +2346,20 @@
 
       <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div>
-          <label class="input-label">{{ t('admin.accounts.concurrency') }}</label>
-          <input v-model.number="form.concurrency" type="number" min="1" class="input"
+          <label :for="`${fieldId}-concurrency`" class="input-label">{{ t('admin.accounts.concurrency') }}</label>
+          <input :id="`${fieldId}-concurrency`" v-model.number="form.concurrency" type="number" min="1" class="input"
             @input="form.concurrency = Math.max(1, form.concurrency || 1)" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.accounts.loadFactor') }}</label>
-          <input v-model.number="form.load_factor" type="number" min="1"
+          <label :for="`${fieldId}-load-factor`" class="input-label">{{ t('admin.accounts.loadFactor') }}</label>
+          <input :id="`${fieldId}-load-factor`" v-model.number="form.load_factor" type="number" min="1"
             class="input" :placeholder="String(form.concurrency || 1)"
             @input="form.load_factor = (form.load_factor &amp;&amp; form.load_factor >= 1) ? form.load_factor : null" />
           <p class="input-hint">{{ t('admin.accounts.loadFactorHint') }}</p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.accounts.priority') }}</label>
-          <input
+          <label :for="`${fieldId}-priority`" class="input-label">{{ t('admin.accounts.priority') }}</label>
+          <input :id="`${fieldId}-priority`"
             v-model.number="form.priority"
             type="number"
             min="1"
@@ -2416,14 +2368,14 @@
           <p class="input-hint">{{ t('admin.accounts.priorityHint') }}</p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.accounts.billingRateMultiplier') }}</label>
-          <input v-model.number="form.rate_multiplier" type="number" min="0" step="0.001" class="input" />
+          <label :for="`${fieldId}-rate-multiplier`" class="input-label">{{ t('admin.accounts.billingRateMultiplier') }}</label>
+          <input :id="`${fieldId}-rate-multiplier`" v-model.number="form.rate_multiplier" type="number" min="0" step="0.001" class="input" />
           <p class="input-hint">{{ t('admin.accounts.billingRateMultiplierHint') }}</p>
         </div>
       </div>
       <div class="border-t border-gray-200 pt-4 dark:border-dark-600">
-        <label class="input-label">{{ t('admin.accounts.expiresAt') }}</label>
-        <input v-model="expiresAtInput" type="datetime-local" class="input" />
+        <label :for="`${fieldId}-expires-at-input`" class="input-label">{{ t('admin.accounts.expiresAt') }}</label>
+        <input :id="`${fieldId}-expires-at-input`" v-model="expiresAtInput" type="datetime-local" class="input" />
         <div class="mt-2 flex gap-2">
           <button type="button" class="btn btn-secondary btn-sm" @click="form.expires_at = getAccountExpiryTimestamp(1)">
             {{ t('payment.oneMonth') }}
@@ -2445,12 +2397,12 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.oauthPassthrough') }}</label>
+            <label :for="`${fieldId}-switch-openai-passthrough-enabled`" class="input-label mb-0">{{ t('admin.accounts.openai.oauthPassthrough') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.oauthPassthroughDesc') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-switch-openai-passthrough-enabled`"
             data-testid="create-openai-passthrough-toggle"
             v-model="openaiPassthroughEnabled"
             :aria-label="t('admin.accounts.openai.oauthPassthrough')"
@@ -2479,12 +2431,12 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.flattenNamespaces') }}</label>
+            <label :for="`${fieldId}-switch-openai-flatten-namespaces-enabled`" class="input-label mb-0">{{ t('admin.accounts.openai.flattenNamespaces') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.flattenNamespacesDesc') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-switch-openai-flatten-namespaces-enabled`"
             data-testid="create-openai-flatten-namespaces-toggle"
             v-model="openaiFlattenNamespacesEnabled"
             :aria-label="t('admin.accounts.openai.flattenNamespaces')"
@@ -2500,7 +2452,7 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.wsMode') }}</label>
+            <label :for="`${fieldId}-openai-responses-web-socket-v2-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.wsMode') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.wsModeDesc') }}
             </p>
@@ -2509,7 +2461,7 @@
             </p>
           </div>
           <div class="w-52">
-            <Select v-model="openaiResponsesWebSocketV2Mode" :options="openAIWSModeOptions" />
+            <Select :id="`${fieldId}-openai-responses-web-socket-v2-mode`" v-model="openaiResponsesWebSocketV2Mode" :options="openAIWSModeOptions" />
           </div>
         </div>
       </div>
@@ -2521,12 +2473,12 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.anthropic.apiKeyPassthrough') }}</label>
+            <label :for="`${fieldId}-switch-anthropic-passthrough-enabled`" class="input-label mb-0">{{ t('admin.accounts.anthropic.apiKeyPassthrough') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.anthropic.apiKeyPassthroughDesc') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-switch-anthropic-passthrough-enabled`"
             v-model="anthropicPassthroughEnabled"
             :aria-label="t('admin.accounts.anthropic.apiKeyPassthrough')"
           />
@@ -2539,12 +2491,12 @@
       >
         <div class="flex items-center justify-between gap-4">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.anthropic.apiKeyAuthScheme') }}</label>
+            <label :for="`${fieldId}-anthropic-apikey-auth-scheme`" class="input-label mb-0">{{ t('admin.accounts.anthropic.apiKeyAuthScheme') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.anthropic.apiKeyAuthSchemeDesc') }}
             </p>
           </div>
-          <select v-model="anthropicAPIKeyAuthScheme" class="input w-52 text-sm">
+          <select :id="`${fieldId}-anthropic-apikey-auth-scheme`" v-model="anthropicAPIKeyAuthScheme" class="input w-52 text-sm">
             <option value="x_api_key">{{ t('admin.accounts.anthropic.apiKeyAuthSchemeXApiKey') }}</option>
             <option value="authorization_bearer">{{ t('admin.accounts.anthropic.apiKeyAuthSchemeBearer') }}</option>
           </select>
@@ -2558,12 +2510,12 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.anthropic.webSearchEmulation') }}</label>
+            <label :for="`${fieldId}-web-search-emulation-mode`" class="input-label mb-0">{{ t('admin.accounts.anthropic.webSearchEmulation') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.anthropic.webSearchEmulationDesc') }}
             </p>
           </div>
-          <select v-model="webSearchEmulationMode" class="input w-24 text-sm">
+          <select :id="`${fieldId}-web-search-emulation-mode`" v-model="webSearchEmulationMode" class="input w-24 text-sm">
             <option value="default">{{ t('admin.accounts.anthropic.webSearchDefault') }}</option>
             <option value="enabled">{{ t('admin.accounts.anthropic.webSearchEnabled') }}</option>
             <option value="disabled">{{ t('admin.accounts.anthropic.webSearchDisabled') }}</option>
@@ -2578,12 +2530,12 @@
       >
         <div class="flex items-center justify-between gap-4">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.longContextBilling') }}</label>
+            <label :for="`${fieldId}-switch-open-ailong-context-billing-enabled`" class="input-label mb-0">{{ t('admin.accounts.openai.longContextBilling') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.longContextBillingDesc') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-switch-open-ailong-context-billing-enabled`"
             data-testid="openai-long-context-billing-toggle"
             :model-value="openAILongContextBillingEnabled"
             @update:model-value="toggleOpenAILongContextBilling"
@@ -2632,24 +2584,24 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.codexCLIOnly') }}</label>
+            <label :for="`${fieldId}-switch-codex-clionly-enabled`" class="input-label mb-0">{{ t('admin.accounts.openai.codexCLIOnly') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.codexCLIOnlyDesc') }}
             </p>
           </div>
-          <Toggle v-model="codexCLIOnlyEnabled" :aria-label="t('admin.accounts.openai.codexCLIOnly')" />
+          <Toggle :id="`${fieldId}-switch-codex-clionly-enabled`" v-model="codexCLIOnlyEnabled" :aria-label="t('admin.accounts.openai.codexCLIOnly')" />
         </div>
         <div
           v-if="codexCLIOnlyEnabled"
           class="mt-4 flex items-center justify-between border-l-2 border-gray-200 pl-4 dark:border-dark-600"
         >
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.codexCLIOnlyAppServer') }}</label>
+            <label :for="`${fieldId}-switch-codex-clionly-app-server-enabled`" class="input-label mb-0">{{ t('admin.accounts.openai.codexCLIOnlyAppServer') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.codexCLIOnlyAppServerDesc') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-switch-codex-clionly-app-server-enabled`"
             v-model="codexCLIOnlyAppServerEnabled"
             :aria-label="t('admin.accounts.openai.codexCLIOnlyAppServer')"
           />
@@ -2662,12 +2614,12 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.codexRequestCompression') }}</label>
+            <label :for="`${fieldId}-switch-codex-request-compression-enabled`" class="input-label mb-0">{{ t('admin.accounts.openai.codexRequestCompression') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.codexRequestCompressionDesc') }}
             </p>
           </div>
-          <Toggle
+          <Toggle :id="`${fieldId}-switch-codex-request-compression-enabled`"
             data-testid="create-codex-request-compression-toggle"
             v-model="codexRequestCompressionEnabled"
             :aria-label="t('admin.accounts.openai.codexRequestCompression')"
@@ -2682,7 +2634,7 @@
       >
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0">
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.codexVideoReadBridge') }}</label>
+            <label :for="`${fieldId}-codex-video-read-bridge-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.codexVideoReadBridge') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{
                 form.type === 'apikey'
@@ -2692,7 +2644,7 @@
             </p>
           </div>
           <div class="w-52 flex-shrink-0">
-            <Select
+            <Select :id="`${fieldId}-codex-video-read-bridge-mode`"
               v-model="codexVideoReadBridgeMode"
               data-testid="create-codex-video-read-bridge-select"
               :options="codexVideoReadBridgeModeOptions"
@@ -2708,13 +2660,13 @@
       >
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0">
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.codexFingerprintMode') }}</label>
+            <label :for="`${fieldId}-codex-fingerprint-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.codexFingerprintMode') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.codexFingerprintModeDesc') }}
             </p>
           </div>
           <div class="w-52 flex-shrink-0">
-            <Select v-model="codexFingerprintMode" data-testid="create-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" />
+            <Select :id="`${fieldId}-codex-fingerprint-mode`" v-model="codexFingerprintMode" data-testid="create-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" />
           </div>
         </div>
       </div>
@@ -2726,31 +2678,28 @@
       >
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.compactMode') }}</label>
+            <label :for="`${fieldId}-open-aicompact-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.compactMode') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.compactModeDesc') }}
             </p>
           </div>
           <div class="w-44">
-            <Select v-model="openAICompactMode" :options="openAICompactModeOptions" />
+            <Select :id="`${fieldId}-open-aicompact-mode`" v-model="openAICompactMode" :options="openAICompactModeOptions" />
           </div>
         </div>
         <div>
           <label class="input-label">{{ t('admin.accounts.openai.compactModelMapping') }}</label>
           <p class="input-hint">{{ t('admin.accounts.openai.compactModelMappingDesc') }}</p>
           <div v-if="openAICompactModelMappings.length > 0" class="mb-3 space-y-2">
-            <div
+            <ModelMappingRow
               v-for="(mapping, index) in openAICompactModelMappings"
               :key="getOpenAICompactModelMappingKey(mapping)"
-              class="flex items-center gap-2"
-            >
-              <input v-model="mapping.from" type="text" class="input flex-1" :placeholder="t('admin.accounts.fromModel')" />
-              <span class="text-gray-400">→</span>
-              <input v-model="mapping.to" type="text" class="input flex-1" :placeholder="t('admin.accounts.toModel')" />
-              <button type="button" @click="removeOpenAICompactModelMapping(index)" class="text-red-500 hover:text-red-700">
-                <Icon name="trash" size="sm" />
-              </button>
-            </div>
+              short-labels
+              :index="index"
+              v-model:from="mapping.from"
+              v-model:to="mapping.to"
+              @remove="removeOpenAICompactModelMapping(index)"
+            />
           </div>
           <button type="button" @click="addOpenAICompactModelMapping" class="btn btn-secondary text-sm">
             + {{ t('admin.accounts.addMapping') }}
@@ -2765,13 +2714,13 @@
       >
         <div class="flex items-center justify-between gap-4">
           <div>
-            <label class="input-label mb-0">{{ t('admin.accounts.openai.responsesMode') }}</label>
+            <label :for="`${fieldId}-open-airesponses-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.responsesMode') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.responsesModeDesc') }}
             </p>
           </div>
           <div class="w-56">
-            <Select
+            <Select :id="`${fieldId}-open-airesponses-mode`"
               v-model="openAIResponsesMode"
               :options="openAIResponsesModeOptions"
               :disabled="!openAITextGenerationCapabilityEnabled"
@@ -2814,12 +2763,12 @@
         class="flex items-center justify-between gap-4 border-t border-gray-200 pt-4 dark:border-dark-600"
       >
         <div>
-          <label class="input-label mb-0">{{ t('admin.accounts.openai.imagesUrlToB64Json') }}</label>
+          <label :for="`${fieldId}-switch-open-aiimages-url-to-b64-json-enabled`" class="input-label mb-0">{{ t('admin.accounts.openai.imagesUrlToB64Json') }}</label>
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.imagesUrlToB64JsonDesc') }}
           </p>
         </div>
-        <Toggle
+        <Toggle :id="`${fieldId}-switch-open-aiimages-url-to-b64-json-enabled`"
           data-testid="openai-images-url-to-b64-json-toggle"
           v-model="openAIImagesUrlToB64JsonEnabled"
           :aria-label="t('admin.accounts.openai.imagesUrlToB64Json')"
@@ -2837,14 +2786,14 @@
       <div>
         <div class="flex items-center justify-between">
           <div>
-            <label class="input-label mb-0">{{
+            <label :for="`${fieldId}-switch-auto-pause-on-expired`" class="input-label mb-0">{{
               t('admin.accounts.autoPauseOnExpired')
             }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.autoPauseOnExpiredDesc') }}
             </p>
           </div>
-          <Toggle v-model="autoPauseOnExpired" :aria-label="t('admin.accounts.autoPauseOnExpired')" />
+          <Toggle :id="`${fieldId}-switch-auto-pause-on-expired`" v-model="autoPauseOnExpired" :aria-label="t('admin.accounts.autoPauseOnExpired')" />
         </div>
       </div>
 
@@ -3217,10 +3166,11 @@
 </template>
 
 <script setup lang="ts">
+import ModelMappingRow from './ModelMappingRow.vue'
 import { navigateOptions } from '@/utils/optionNavigation'
 import ChoiceButton from '@/components/common/ChoiceButton.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
-import { ref, reactive, computed, watch } from 'vue'
+import { useId, ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 
@@ -3336,6 +3286,8 @@ import {
   type OpenAIWSMode
 } from '@/utils/openaiWsMode'
 import OAuthAuthorizationFlow from './OAuthAuthorizationFlow.vue'
+
+const fieldId = useId()
 
 // Type for exposed OAuthAuthorizationFlow component
 // Note: defineExpose automatically unwraps refs, so we use the unwrapped types
@@ -4299,6 +4251,23 @@ const canExchangeCode = computed(() => {
   return authCode.trim() && oauth.sessionId.value && !oauth.loading.value
 })
 
+// Load defaults only while this provider is active. Stop on close, a
+// platform change or an edit made before the request finishes.
+watch(
+  () => props.show && form.platform === 'antigravity',
+  async (active, _, onCleanup) => {
+    if (!active) return
+    let current = true
+    onCleanup(() => { current = false })
+    const initial = antigravityModelMappings.value
+    const mappings = await fetchAntigravityDefaultMappings()
+    if (current && initial === antigravityModelMappings.value && !initial.length) {
+      antigravityModelMappings.value = mappings
+    }
+  },
+  { immediate: true }
+)
+
 // Watchers
 watch(
   () => props.show,
@@ -4310,18 +4279,6 @@ watch(
         .catch(() => { tlsFingerprintProfiles.value = [] })
       // Modal opened - fill related models
       allowedModels.value = [...getModelsByPlatform(form.platform)]
-      // Antigravity: 默认使用映射模式并填充默认映射
-      if (form.platform === 'antigravity') {
-        antigravityModelRestrictionMode.value = 'mapping'
-        fetchAntigravityDefaultMappings().then(mappings => {
-          antigravityModelMappings.value = [...mappings]
-        })
-        antigravityWhitelistModels.value = []
-      } else {
-        antigravityWhitelistModels.value = []
-        antigravityModelMappings.value = []
-        antigravityModelRestrictionMode.value = 'mapping'
-      }
     } else if (wasOpen) {
       resetForm()
     }
@@ -4392,9 +4349,6 @@ watch(
     // Antigravity: 默认使用映射模式并填充默认映射
     if (newPlatform === 'antigravity') {
       antigravityModelRestrictionMode.value = 'mapping'
-      fetchAntigravityDefaultMappings().then(mappings => {
-        antigravityModelMappings.value = [...mappings]
-      })
       antigravityWhitelistModels.value = []
       accountCategory.value = 'oauth-based'
       antigravityAccountType.value = 'oauth'
@@ -4564,7 +4518,7 @@ const addPresetMapping = (from: string, to: string) => {
 }
 
 const addAntigravityModelMapping = () => {
-  antigravityModelMappings.value.push({ from: '', to: '' })
+  antigravityModelMappings.value = [...antigravityModelMappings.value, { from: '', to: '' }]
 }
 
 const removeAntigravityModelMapping = (index: number) => {
@@ -4576,7 +4530,7 @@ const addAntigravityPresetMapping = (from: string, to: string) => {
     appStore.showInfo(t('admin.accounts.mappingExists', { model: from }))
     return
   }
-  antigravityModelMappings.value.push({ from, to })
+  antigravityModelMappings.value = [...antigravityModelMappings.value, { from, to }]
 }
 
 // Error code toggle helper
@@ -4894,9 +4848,7 @@ const resetForm = () => {
 
   antigravityModelRestrictionMode.value = 'mapping'
   antigravityWhitelistModels.value = []
-  fetchAntigravityDefaultMappings().then(mappings => {
-    antigravityModelMappings.value = [...mappings]
-  })
+  antigravityModelMappings.value = []
   poolModeEnabled.value = false
   poolModeRetryCount.value = DEFAULT_POOL_MODE_RETRY_COUNT
   poolModeRetryStatusCodesInput.value = ''

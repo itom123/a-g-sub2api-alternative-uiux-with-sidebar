@@ -13,10 +13,10 @@
       <div class="divide-y divide-gray-200 border-y border-gray-200 dark:divide-dark-700 dark:border-dark-700">
         <div class="space-y-3 py-4">
           <div class="flex items-center justify-between gap-4">
-            <label for="bulk-concurrency" class="input-label mb-0">
+            <label for="bulk-concurrency-enabled" class="input-label mb-0">
               {{ t('admin.users.columns.concurrency') }}
             </label>
-            <Toggle
+            <Toggle id="bulk-concurrency-enabled"
               v-model="enableConcurrency"
               :aria-label="t('admin.users.bulkLimits.enableConcurrency')"
               data-test="enable-concurrency"
@@ -24,7 +24,7 @@
           </div>
           <input
             v-if="enableConcurrency"
-            id="bulk-concurrency"
+            id="bulk-concurrency" :aria-label="t('admin.users.columns.concurrency')"
             v-model="concurrencyValue"
             type="number"
             min="0"
@@ -36,10 +36,10 @@
 
         <div class="space-y-3 py-4">
           <div class="flex items-center justify-between gap-4">
-            <label for="bulk-rpm-limit" class="input-label mb-0">
+            <label for="bulk-rpm-limit-enabled" class="input-label mb-0">
               {{ t('admin.users.form.rpmLimit') }}
             </label>
-            <Toggle
+            <Toggle id="bulk-rpm-limit-enabled"
               v-model="enableRPMLimit"
               :aria-label="t('admin.users.bulkLimits.enableRPMLimit')"
               data-test="enable-rpm-limit"
@@ -47,7 +47,7 @@
           </div>
           <div v-if="enableRPMLimit">
             <input
-              id="bulk-rpm-limit"
+              id="bulk-rpm-limit" :aria-label="t('admin.users.form.rpmLimit')"
               v-model="rpmLimitValue"
               type="number"
               min="0"
