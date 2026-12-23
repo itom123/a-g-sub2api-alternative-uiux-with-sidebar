@@ -2,13 +2,15 @@
   <div class="pricing-currency" aria-live="polite">
     <template v-if="currencyRate">
       <span class="pricing-currency-value">$1 = ¥{{ currencyRate.cnyPerUsd.toFixed(6) }}</span>
-      <span class="pricing-currency-date">汇率参考日 {{ currencyRate.rateDate }}</span>
+      <span class="pricing-currency-date">{{ t('catalog.rateDate', { date: currencyRate.rateDate }) }}</span>
     </template>
-    <span v-else>人民币换算暂不可用，正在获取汇率</span>
+    <span v-else>{{ t('catalog.loadingFx') }}</span>
   </div>
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { currencyRate } from '@/utils/currency'
+const { t } = useI18n()
 </script>
 <style scoped>
 .pricing-currency { display: flex; flex-wrap: wrap; gap: 4px 15px; font-size: 12px; line-height: 19px; font-variant-numeric: tabular-nums; }

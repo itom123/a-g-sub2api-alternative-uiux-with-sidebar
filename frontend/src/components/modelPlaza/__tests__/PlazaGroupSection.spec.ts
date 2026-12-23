@@ -1,3 +1,4 @@
+import { catalogI18n } from '@/__tests__/catalogI18n'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PlazaGroupSection from '../PlazaGroupSection.vue'
@@ -6,15 +7,6 @@ import type { ModelPlazaGroup, PlazaModel } from '@/api/modelPlaza'
 
 vi.mock('@/stores/modelStatus', () => ({ useModelStatusStore: () => ({ channels: [], channelsUpdatedAt: '', filter: { groupIds: [] }, monitorEnabled: false, findModel: () => undefined }) }))
 
-vi.mock('vue-i18n', async () => {
-  const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
-  return {
-    ...actual,
-    useI18n: () => ({
-      t: (key: string) => key
-    })
-  }
-})
 
 vi.mock('@/stores/app', () => ({
   useAppStore: () => ({ cachedPublicSettings: null })
@@ -82,6 +74,7 @@ function mountSection(g: ModelPlazaGroup) {
   return mount(PlazaGroupSection, {
     props: { group: g },
     global: {
+      plugins: [catalogI18n()],
       stubs: {
         RouterLink: true,
         Icon: true,

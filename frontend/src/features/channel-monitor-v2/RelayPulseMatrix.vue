@@ -55,7 +55,7 @@
           >
             <div class="dimension-cell flex min-w-0 items-center gap-2 bg-white dark:bg-dark-800" :title="rowLabel(entry.row)">
               <span :class="['status-dot', cellClass(entry.row.health, entry.row.metrics.request_count)]"></span>
-              <strong class="truncate text-xs font-semibold text-gray-800 dark:text-gray-100">{{ rowLabel(entry.row) }}<span class="block">{{ { healthy: '正常', warning: '性能下降', critical: '异常', unknown: '待观测' }[entry.row.health.overall] }} · 样本数未公开</span></strong>
+              <strong class="truncate text-xs font-semibold text-gray-800 dark:text-gray-100">{{ rowLabel(entry.row) }}<span class="block">{{ t(`monitorHealth.${entry.row.health.overall}`) }} · {{ t('monitorHealth.hidden') }}</span></strong>
             </div>
             <strong class="summary-value bg-white text-xs font-medium tabular-nums text-gray-600 dark:bg-dark-800 dark:text-gray-300">
               {{ successRate(entry.row.metrics) }}
@@ -270,7 +270,7 @@ const pulseStyle = computed(() => {
   }
 })
 const axisStart = computed(() =>
-  bucketStarts.value.length ? formatAxisTime(bucketStarts.value[0]) : '时间脉冲'
+  bucketStarts.value.length ? formatAxisTime(bucketStarts.value[0]) : t('monitorHealth.pulse')
 )
 const axisEnd = computed(() =>
   bucketStarts.value.length ? formatAxisTime(bucketStarts.value[bucketStarts.value.length - 1]) : ''

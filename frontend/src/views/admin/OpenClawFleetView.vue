@@ -6,8 +6,8 @@
          (the backend re-reads every workspace's channels), and set-ups left unfinished for a day are cleared. -->
     <div class="fleet-page">
       <div class="fleet-toolbar">
-        <input v-model="search" class="input fleet-search" placeholder="Search user or workspace" aria-label="Search user or workspace" />
-        <div class="fleet-sort"><Select v-model="sortKey" :options="sortOptions" aria-label="Sort workspaces" /></div>
+        <input v-model="search" class="input fleet-search" :placeholder="t('fleet.search')" :aria-label="t('fleet.search')" />
+        <div class="fleet-sort"><Select v-model="sortKey" :options="sortOptions" :aria-label="t('fleet.sort')" /></div>
         <RefreshButton :loading="loading" @refresh="load" />
       </div>
 
@@ -21,9 +21,9 @@
         </article>
       </DashboardStatGrid>
 
-      <section class="fleet-list" aria-label="Customer workspaces">
+      <section class="fleet-list" :aria-label="t('fleet.customers')">
         <PageLoading v-if="loading && !items.length" />
-        <div v-else-if="!filteredItems.length" class="card fleet-empty">No matching customer workspaces.</div>
+        <div v-else-if="!filteredItems.length" class="card fleet-empty">{{ t('fleet.empty') }}</div>
         <template v-else>
         <article v-for="item in filteredItems" :key="item.id" class="card fleet-ws" data-testid="fleet-workspace" :data-queued="item.deletion_scheduled_at ? '' : undefined">
           <!-- Owner, 7 December 2026: each workspace read as one large editor. Now a summary first — who, state, billing,
@@ -37,63 +37,63 @@
             <RowActions
               class="fleet-ws-actions"
               :mobile="phone"
-              :label="`Workspace actions · ${item.name}`"
+              :label="t('fleet.workspaceActions', { name: item.name })"
               :actions="[
-                { key: 'revoke', icon: 'ban', label: 'Revoke ClawHub access', busy: policyBusy === item.user_id, testid: 'fleet-revoke', onSelect: () => setSelfService(item.user_id, false) },
-                !item.deletion_scheduled_at && { key: 'delete', icon: 'trash', label: 'Queue delete', tone: 'danger', testid: 'fleet-delete', onSelect: () => remove(item) }
+                { key: 'revoke', icon: 'ban', label: t('fleet.revoke'), busy: policyBusy === item.user_id, testid: 'fleet-revoke', onSelect: () => setSelfService(item.user_id, false) },
+                !item.deletion_scheduled_at && { key: 'delete', icon: 'trash', label: t('fleet.queue'), tone: 'danger', testid: 'fleet-delete', onSelect: () => remove(item) }
               ]"
             />
           </header>
 
-          <p v-if="item.deletion_scheduled_at" class="fleet-alert" data-testid="fleet-deletion">Queued for deletion on {{ formatDate(item.deletion_scheduled_at) }}. Its models can no longer be changed.</p>
+          <p v-if="item.deletion_scheduled_at" class="fleet-alert" data-testid="fleet-deletion">{{ t('fleet.deletion', { date: formatDate(item.deletion_scheduled_at) }) }}</p>
 
           <dl class="fleet-summary" data-testid="fleet-summary">
             <div>
-              <dt>State</dt>
-              <dd><span class="fleet-chip" :data-state="item.status">{{ item.status }}</span></dd>
+              <dt>{{ t('fleet.state') }}</dt>
+              <dd><span class="fleet-chip" :data-state="item.status">{{ stateLabel(item.status) }}</span></dd>
             </div>
             <div>
-              <dt>Billing</dt>
+              <dt>{{ t('fleet.billing') }}</dt>
               <dd>
-                <span class="fleet-strong">{{ item.billing_group || 'Unbound' }}</span>
-                <span class="fleet-caption">x{{ item.billing_rate.toFixed(2) }} · key {{ item.api_key_status || 'missing' }}</span>
+                <span class="fleet-strong">{{ item.billing_group || t('fleet.unbound') }}</span>
+                <span class="fleet-caption">x{{ item.billing_rate.toFixed(2) }} · {{ t('fleet.key', { status: stateLabel(item.api_key_status || 'missing') }) }}</span>
               </dd>
             </div>
             <div data-testid="fleet-services">
-              <dt>Services</dt>
+              <dt>{{ t('fleet.services') }}</dt>
               <dd>
                 <ul v-if="connectionsOf(item).length" class="fleet-services">
                   <li v-for="connection in connectionsOf(item)" :key="`${connection.kind}-${connection.label}`">
                     <span class="fleet-service-name">{{ connection.title || connection.kind }}<template v-if="connection.label"> · {{ connection.label }}</template></span>
-                    <span class="fleet-chip" :data-state="connection.status">{{ connectionStatus(connection.status) }}</span>
+                    <span class="fleet-chip" :data-state="connection.status">{{ stateLabel(connection.status) }}</span>
                   </li>
                 </ul>
-                <p v-else class="fleet-caption">No services</p>
+                <p v-else class="fleet-caption">{{ t('fleet.noServices') }}</p>
               </dd>
             </div>
             <div data-testid="fleet-usage">
-              <dt>Usage</dt>
+              <dt>{{ t('fleet.usage') }}</dt>
               <dd>
                 <template v-if="item.request_count">
-                  <p><strong class="fleet-usage-cost">{{ money(item.usage_cost) }}</strong> <span class="fleet-caption">billed</span></p>
-                  <p>{{ plural(item.request_count, 'request') }} · {{ formatCompactNumber(item.token_count) }} tokens</p>
-                  <p class="fleet-caption">Last 7 days: {{ plural(item.requests_7d, 'request') }} · {{ money(item.usage_cost_7d) }}</p>
-                  <p v-if="item.last_request_at" class="fleet-caption">Last call <time :datetime="item.last_request_at" :title="formatDate(item.last_request_at)">{{ formatRelativeTime(item.last_request_at) }}</time></p>
+                  <p><strong class="fleet-usage-cost">{{ money(item.usage_cost) }}</strong> <span class="fleet-caption">{{ t('fleet.billed') }}</span></p>
+                  <p>{{ requestsLabel(item.request_count) }} · {{ t('fleet.tokens', { value: formatCompactNumber(item.token_count) }) }}</p>
+                  <p class="fleet-caption">{{ t('fleet.week', { requests: requestsLabel(item.requests_7d), amount: money(item.usage_cost_7d) }) }}</p>
+                  <p v-if="item.last_request_at" class="fleet-caption">{{ t('fleet.lastCall') }} <time :datetime="item.last_request_at" :title="formatDate(item.last_request_at)">{{ formatRelativeTime(item.last_request_at) }}</time></p>
                 </template>
-                <p v-else class="fleet-caption">No API calls yet</p>
+                <p v-else class="fleet-caption">{{ t('fleet.noCalls') }}</p>
               </dd>
             </div>
           </dl>
 
-          <section class="fleet-models" data-testid="fleet-models" :aria-label="`Models of ${item.name}`">
+          <section class="fleet-models" data-testid="fleet-models" :aria-label="t('fleet.modelsOf', { name: item.name })">
             <div class="fleet-models-head">
               <div class="fleet-models-summary">
-                <h4>Models</h4>
-                <p v-if="item.mapping_error" class="fleet-alert">Model mapping error: {{ item.mapping_error }}</p>
-                <p v-else-if="!item.mapping_enabled" class="fleet-caption">Model mapping is off for workspaces, so AG does not send models to them.</p>
+                <h4>{{ t('fleet.models') }}</h4>
+                <p v-if="item.mapping_error" class="fleet-alert">{{ t('fleet.mappingError', { error: item.mapping_error }) }}</p>
+                <p v-else-if="!item.mapping_enabled" class="fleet-caption">{{ t('fleet.mappingOff') }}</p>
                 <template v-else>
                   <p class="fleet-models-line" data-testid="fleet-model-summary">
-                    <span>{{ draftOf(item).models.size }} of {{ offeredModels(item).length }} on</span><span class="fleet-sep" aria-hidden="true"> · </span><span>default <strong>{{ draftOf(item).defaultModel || '—' }}</strong></span><span class="fleet-sep" aria-hidden="true"> · </span><span class="fleet-caption">{{ item.models_customized ? 'Custom for this workspace' : 'Inherited from the group' }}</span>
+                    <span>{{ t('fleet.on', { count: draftOf(item).models.size, total: offeredModels(item).length }) }}</span><span class="fleet-sep" aria-hidden="true"> · </span><span>{{ t('fleet.defaultPrefix') }} <strong>{{ draftOf(item).defaultModel || '—' }}</strong></span><span class="fleet-sep" aria-hidden="true"> · </span><span class="fleet-caption">{{ item.models_customized ? t('fleet.custom') : t('fleet.inherited') }}</span>
                   </p>
                   <p class="fleet-sync" :data-state="syncState(item)" data-testid="fleet-model-sync">{{ syncLabel(item) }}</p>
                 </template>
@@ -107,51 +107,51 @@
                 data-testid="fleet-model-edit"
                 @click="toggleEditor(item)"
               >
-                {{ isEditing(item) ? 'Close editor' : item.deletion_scheduled_at ? 'Show models' : 'Edit models' }}
+                {{ isEditing(item) ? t('fleet.closeEditor') : item.deletion_scheduled_at ? t('fleet.showModels') : t('fleet.editModels') }}
               </button>
             </div>
 
             <div v-if="isEditing(item) && item.mapping_enabled && !item.mapping_error" :id="`fleet-editor-${item.id}`" class="fleet-editor" data-testid="fleet-model-editor">
               <p class="fleet-caption">{{ modelsSource(item) }}</p>
               <div class="fleet-default">
-                <span :id="`fleet-default-label-${item.id}`" class="fleet-field-label">Default model</span>
+                <span :id="`fleet-default-label-${item.id}`" class="fleet-field-label">{{ t('fleet.defaultModel') }}</span>
                 <Select
                   class="fleet-default-select"
                   :model-value="draftOf(item).defaultModel"
                   :options="enabledModels(item).map(model => ({ value: model, label: model }))"
                   :disabled="busy(item) || !!item.deletion_scheduled_at"
-                  :aria-label="`Default model of ${item.name}`"
+                  :aria-label="t('fleet.defaultOf', { name: item.name })"
                   data-testid="fleet-model-default"
                   @update:model-value="(value: unknown) => setDefault(item, String(value))"
                 />
-                <span class="fleet-caption">Only a switched-on model can be the default.</span>
+                <span class="fleet-caption">{{ t('fleet.defaultHint') }}</span>
               </div>
               <fieldset class="fleet-model-set" :disabled="busy(item) || !!item.deletion_scheduled_at">
-                <legend class="fleet-field-label">Offered models</legend>
+                <legend class="fleet-field-label">{{ t('fleet.offered') }}</legend>
                 <ul class="fleet-model-list">
                   <li v-for="model in offeredModels(item)" :key="model" class="fleet-model" :data-on="isOn(item, model) || undefined">
                     <Toggle
                       class="ag-switch-fluid fleet-model-switch"
                       :model-value="isOn(item, model)"
-                      :aria-label="`Offer ${model}`"
+                      :aria-label="t('fleet.offer', { model })"
                       :disabled="busy(item) || !!item.deletion_scheduled_at"
                       data-testid="fleet-model-toggle"
                       @update:model-value="toggleModel(item, model)"
                     >{{ model }}</Toggle>
-                    <span v-if="draftOf(item).defaultModel === model" class="fleet-default-tag" data-testid="fleet-model-default-tag">Default</span>
+                    <span v-if="draftOf(item).defaultModel === model" class="fleet-default-tag" data-testid="fleet-model-default-tag">{{ t('fleet.defaultTag') }}</span>
                   </li>
                 </ul>
               </fieldset>
               <div class="fleet-model-actions">
                 <button class="btn btn-primary btn-sm" :disabled="busy(item) || !!item.deletion_scheduled_at || !draftOf(item).models.size" data-testid="fleet-model-apply" @click="apply(item)">
-                  {{ busy(item) ? 'Applying…' : isDirty(item) ? 'Apply to workspace' : 'Apply again' }}
+                  {{ busy(item) ? t('fleet.applying') : isDirty(item) ? t('fleet.apply') : t('fleet.again') }}
                 </button>
-                <button v-if="isDirty(item)" class="btn btn-secondary btn-sm" :disabled="busy(item)" data-testid="fleet-model-discard" @click="discard(item)">Discard changes</button>
+                <button v-if="isDirty(item)" class="btn btn-secondary btn-sm" :disabled="busy(item)" data-testid="fleet-model-discard" @click="discard(item)">{{ t('fleet.discard') }}</button>
                 <button v-if="item.models_customized" class="btn btn-secondary btn-sm" :disabled="busy(item) || !!item.deletion_scheduled_at" data-testid="fleet-model-reset" @click="resetModels(item)">
-                  Use the group's models
+                  {{ t('fleet.groupModels') }}
                 </button>
               </div>
-              <p class="fleet-caption">Applying replaces the workspace's model list and default model and can restart its gateway for a few seconds.</p>
+              <p class="fleet-caption">{{ t('fleet.applyHint') }}</p>
             </div>
           </section>
         </article>
@@ -159,26 +159,26 @@
       </section>
 
       <section class="card fleet-section">
-        <div class="fleet-section-head"><h4>ClawHub members</h4><span class="fleet-caption">Only approved accounts appear here. Removing access returns the account to the application process.</span></div>
+        <div class="fleet-section-head"><h4>{{ t('fleet.members') }}</h4><span class="fleet-caption">{{ t('fleet.membersHint') }}</span></div>
         <DataTable :columns="memberColumns" :data="members" row-key="user_id" :loading="loading" :actions-count="1">
           <template #cell-email="{row}"><div>{{ row.email }}</div><div class="text-xs">{{ row.username }}</div></template>
           <template #cell-granted_at="{value}">{{ formatDate(value) }}</template>
-          <template #cell-actions="{row, mobile}"><RowActions :mobile="mobile" :label="`Member actions · ${row.email}`" :actions="[{ key: 'revoke', icon: 'ban', label: 'Revoke ClawHub access', busy: policyBusy === row.user_id, onSelect: () => setSelfService(row.user_id, false) }]" /></template>
+          <template #cell-actions="{row, mobile}"><RowActions :mobile="mobile" :label="t('fleet.memberActions', { email: row.email })" :actions="[{ key: 'revoke', icon: 'ban', label: t('fleet.revoke'), busy: policyBusy === row.user_id, onSelect: () => setSelfService(row.user_id, false) }]" /></template>
         </DataTable>
       </section>
 
       <section class="card fleet-section">
-        <div class="fleet-section-head"><h4>Access requests</h4><span class="fleet-caption">Glaud and ClawHub are separate internal features. Approve an application here to grant ClawHub access; new accounts have no access by default.</span></div>
-        <p v-if="!requests.length" class="fleet-caption">No pending access requests.</p>
+        <div class="fleet-section-head"><h4>{{ t('fleet.access') }}</h4><span class="fleet-caption">{{ t('fleet.accessHint') }}</span></div>
+        <p v-if="!requests.length" class="fleet-caption">{{ t('fleet.nonePending') }}</p>
         <ul v-else class="fleet-requests">
           <li v-for="request in requests" :key="request.id">
             <div>
-              <p class="fleet-service-name">{{ request.user_email || `User #${request.user_id}` }} · {{ request.action }}</p>
+              <p class="fleet-service-name">{{ request.user_email || t('fleet.user', { id: request.user_id }) }} · {{ request.action === 'create' ? t('fleet.create') : t('fleet.delete') }}</p>
               <p class="fleet-caption">{{ request.reason || '—' }} · {{ formatDate(request.created_at) }}</p>
             </div>
             <div class="fleet-request-actions">
-              <button class="btn btn-primary btn-sm" :disabled="decisionBusy === request.id" @click="decide(request, true)">Approve</button>
-              <button class="btn btn-danger btn-sm" :disabled="decisionBusy === request.id" @click="decide(request, false)">Reject</button>
+              <button class="btn btn-primary btn-sm" :disabled="decisionBusy === request.id" @click="decide(request, true)">{{ t('fleet.approve') }}</button>
+              <button class="btn btn-danger btn-sm" :disabled="decisionBusy === request.id" @click="decide(request, false)">{{ t('fleet.reject') }}</button>
             </div>
           </li>
         </ul>
@@ -188,6 +188,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import Toggle from '@/components/common/Toggle.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -202,9 +203,14 @@ import { cnyCost } from '@/utils/currency'
 import { formatCompactNumber, formatRelativeTime } from '@/utils/format'
 import { clearAdminOpenClawInstanceModels, listAdminOpenClawAccessMembers, type OpenClawAccessMember, deleteAdminOpenClawInstance, listAdminOpenClawAccessRequests, listAdminOpenClawInstances, reconcileAdminOpenClawInstance, reviewAdminOpenClawAccessRequest, setAdminOpenClawAccessPolicy, setAdminOpenClawInstanceModels, type OpenClawAccessRequest, type OpenClawAdminConnection, type OpenClawAdminInstance } from '@/api/openclaw'
 
+const { t, te, locale } = useI18n()
 const items = ref<OpenClawAdminInstance[]>([])
 const members = ref<OpenClawAccessMember[]>([])
-const memberColumns = [{key:'email',label:'AG account'},{key:'granted_at',label:'Approved'},{key:'actions',label:'Actions'}]
+const memberColumns = computed(() => [
+  { key: 'email', label: t('fleet.account') },
+  { key: 'granted_at', label: t('fleet.approved') },
+  { key: 'actions', label: t('fleet.actions') },
+])
 const loading = ref(true)
 const error = ref('')
 const requests = ref<OpenClawAccessRequest[]>([])
@@ -214,12 +220,12 @@ const policyBusy = ref<number | null>(null)
 const applyBusy = ref<number | null>(null)
 type SortKey = 'newest' | 'spend' | 'requests' | 'recent'
 const sortKey = ref<SortKey>('newest')
-const sortOptions: { value: SortKey; label: string }[] = [
-  { value: 'newest', label: 'Newest first' },
-  { value: 'spend', label: 'Highest spend' },
-  { value: 'requests', label: 'Most requests' },
-  { value: 'recent', label: 'Recently active' },
-]
+const sortOptions = computed<{ value: SortKey; label: string }[]>(() => [
+  { value: 'newest', label: t('fleet.newest') },
+  { value: 'spend', label: t('fleet.spend') },
+  { value: 'requests', label: t('fleet.most') },
+  { value: 'recent', label: t('fleet.recent') },
+])
 
 // Model drafts: what the admin has switched on and chosen as default, per workspace, until applied.
 interface ModelDraft { models: Set<string>; defaultModel: string }
@@ -299,12 +305,12 @@ const metrics = computed(() => {
     cost7d: sum.cost7d + item.usage_cost_7d,
   }), { running: 0, requests: 0, requests7d: 0, cost: 0, cost7d: 0 })
   const { connected, unfinished } = services.value
-  const servicesHint = unfinished ? `${plural(unfinished, 'set-up')} not finished · cleared after 24 h` : connected ? 'All set-ups finished' : 'No services set up yet'
+  const servicesHint = unfinished ? t('fleet.setups', { value: count(unfinished) }, unfinished) : connected ? t('fleet.finished') : t('fleet.noneSet')
   return [
-    { label: 'Workspaces', value: count(items.value.length), hint: `${count(totals.running)} running` },
-    { label: 'Connected services', value: count(connected), hint: servicesHint },
-    { label: 'API requests', value: count(totals.requests), hint: `${count(totals.requests7d)} in the last 7 days` },
-    { label: 'Billed', value: money(totals.cost), hint: `${money(totals.cost7d)} in the last 7 days` },
+    { label: t('fleet.workspaces'), value: count(items.value.length), hint: t('fleet.numRunning', { value: count(totals.running) }) },
+    { label: t('fleet.numConnected'), value: count(connected), hint: servicesHint },
+    { label: t('fleet.numRequests'), value: count(totals.requests), hint: t('fleet.lastSeven', { value: count(totals.requests7d) }) },
+    { label: t('fleet.totalBilled'), value: money(totals.cost), hint: t('fleet.lastSeven', { value: money(totals.cost7d) }) },
   ]
 })
 const filteredItems = computed(() => {
@@ -321,19 +327,18 @@ const filteredItems = computed(() => {
   return [...matches].sort((a, b) => score(b) - score(a))
 })
 
-function count(value: number) { return value.toLocaleString() }
+function count(value: number) { return value.toLocaleString(locale.value) }
 function connectionsOf(item: OpenClawAdminInstance): OpenClawAdminConnection[] { return item.connections ?? [] }
-function connectionStatus(status: string) {
-  if (status === 'connected') return 'Connected'
-  if (status === 'pending') return 'Set-up not finished'
-  if (status === 'disconnected') return 'Disconnected'
-  return status
+function stateLabel(status: string) {
+  const key = `fleet.${status}`
+  return te(key) ? t(key) : status
 }
 function modelsSource(item: OpenClawAdminInstance) {
-  if (item.models_customized) return `Chosen for this workspace from the ${item.billing_group || 'billing'} group's models`
-  if (item.models_source === 'group') return `From the ${item.billing_group || 'billing'} group's model allowlist`
-  if (item.models_source === 'fallback') return `Built-in defaults: the ${item.billing_group || 'billing'} group's allowlist names no model a workspace can offer`
-  return 'Built-in defaults: the group allows every model'
+  const group = item.billing_group || t('fleet.billingName')
+  if (item.models_customized) return t('fleet.chosen', { group })
+  if (item.models_source === 'group') return t('fleet.fromGroup', { group })
+  if (item.models_source === 'fallback') return t('fleet.fallback', { group })
+  return t('fleet.builtin')
 }
 function syncState(item: OpenClawAdminInstance) {
   if (isDirty(item)) return 'draft'
@@ -341,14 +346,18 @@ function syncState(item: OpenClawAdminInstance) {
 }
 // Says plainly whether the workspace holds this list, and what to press when it does not.
 function syncLabel(item: OpenClawAdminInstance) {
-  if (isDirty(item)) return 'Unsaved changes: Apply sends them to the workspace.'
-  if (item.model_sync === 'synced') return `Applied to the workspace${item.model_synced_at ? ` ${formatRelativeTime(item.model_synced_at)}` : ''}.`
-  if (item.model_sync === 'failed') return 'The last apply failed. Apply again.'
-  if (item.model_sync === 'pending') return 'Waiting for the background sync to apply this list.'
-  if (item.model_sync === 'unconfirmed') return 'Not applied by AG yet: the workspace keeps the list it was given when it was created. Apply sends this one.'
+  if (isDirty(item)) return t('fleet.unsaved')
+  if (item.model_sync === 'synced') {
+    return item.model_synced_at
+      ? t('fleet.appliedAt', { time: formatRelativeTime(item.model_synced_at) })
+      : t('fleet.applied')
+  }
+  if (item.model_sync === 'failed') return t('fleet.applyFailed')
+  if (item.model_sync === 'pending') return t('fleet.waiting')
+  if (item.model_sync === 'unconfirmed') return t('fleet.unconfirmed')
   return ''
 }
-function plural(value: number, noun: string) { return `${count(value)} ${noun}${value === 1 ? '' : 's'}` }
+function requestsLabel(value: number) { return t('fleet.requests', { value: count(value) }, value) }
 // Ledger amounts are USD; the console displays CNY like every other billing view.
 function money(usd: number) { const value = cnyCost(usd); return value === '-' ? '—' : `¥${value}` }
 
@@ -361,12 +370,12 @@ async function load() {
     requests.value = nextRequests
     members.value = nextMembers
     drafts.clear()
-  } catch (err: any) { error.value = err?.message || 'Fleet could not be loaded.' } finally { loading.value = false }
+  } catch (err: any) { error.value = err?.message || t('fleet.loadError') } finally { loading.value = false }
 }
 
 async function remove(item: OpenClawAdminInstance) {
-  if (!window.confirm(`Queue ${item.name} for deletion? Claw Hub I cleanup runs after seven days.`)) return
-  try { const queued = await deleteAdminOpenClawInstance(item.id); items.value = items.value.map(current => current.id === item.id ? { ...current, ...queued } : current) } catch (err: any) { error.value = err?.message || 'Workspace deletion could not be queued.' }
+  if (!window.confirm(t('fleet.confirmDelete', { name: item.name }))) return
+  try { const queued = await deleteAdminOpenClawInstance(item.id); items.value = items.value.map(current => current.id === item.id ? { ...current, ...queued } : current) } catch (err: any) { error.value = err?.message || t('fleet.deleteError') }
 }
 
 // Apply: a changed choice is saved and sent; an unchanged one is re-sent (Repair), which also re-reads the services.
@@ -381,7 +390,7 @@ async function apply(item: OpenClawAdminInstance) {
       await reconcileAdminOpenClawInstance(item.id)
     }
     await load()
-  } catch (err: any) { error.value = err?.message || 'The models could not be applied to the workspace.' } finally { applyBusy.value = null }
+  } catch (err: any) { error.value = err?.message || t('fleet.applyError') } finally { applyBusy.value = null }
 }
 
 async function resetModels(item: OpenClawAdminInstance) {
@@ -390,14 +399,14 @@ async function resetModels(item: OpenClawAdminInstance) {
   try {
     await clearAdminOpenClawInstanceModels(item.id)
     await load()
-  } catch (err: any) { error.value = err?.message || "The group's models could not be applied." } finally { applyBusy.value = null }
+  } catch (err: any) { error.value = err?.message || t('fleet.groupError') } finally { applyBusy.value = null }
 }
 
-function formatDate(value: string) { return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) }
+function formatDate(value: string) { return new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) }
 
 async function decide(request: OpenClawAccessRequest, approved: boolean) {
   decisionBusy.value = request.id
-  try { await reviewAdminOpenClawAccessRequest(request.id, approved); await load() } catch (err: any) { error.value = err?.message || 'Access request could not be reviewed.' } finally { decisionBusy.value = null }
+  try { await reviewAdminOpenClawAccessRequest(request.id, approved); await load() } catch (err: any) { error.value = err?.message || t('fleet.accessError') } finally { decisionBusy.value = null }
 }
 
 async function setSelfService(userId: number, enabled: boolean) {
@@ -405,7 +414,7 @@ async function setSelfService(userId: number, enabled: boolean) {
   try {
     await setAdminOpenClawAccessPolicy(userId, enabled)
     await load()
-  } catch (err: any) { error.value = err?.message || 'User policy could not be changed.' } finally { policyBusy.value = null }
+  } catch (err: any) { error.value = err?.message || t('fleet.policyError') } finally { policyBusy.value = null }
 }
 
 onMounted(load)
@@ -434,8 +443,8 @@ onMounted(load)
 
 /* Summary: equal cells that wrap by available width (four across on a laptop, two on a tablet, one on a phone), each a
    caption heading over its value, ruled like the stat grid above. */
-.fleet-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); margin: 0; border-top: 1px solid var(--ag-rule); border-left: 1px solid var(--ag-rule); }
-.fleet-summary > div { display: grid; align-content: start; gap: var(--ag-g-5); min-width: 0; padding: var(--ag-g-12); border-right: 1px solid var(--ag-rule); border-bottom: 1px solid var(--ag-rule); }
+.fleet-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); margin: 0; border-block: 1px solid var(--ag-rule); column-gap: var(--ag-g-12); }
+.fleet-summary > div { display: grid; align-content: start; gap: var(--ag-g-5); min-width: 0; padding-block: var(--ag-g-12); overflow-wrap: anywhere; }
 .fleet-summary dt { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent); }
 .fleet-summary dd { display: grid; gap: var(--ag-g-4); margin: 0; min-width: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 .fleet-summary dd p { margin: 0; }

@@ -1,3 +1,7 @@
+import monitorHealth from './monitorHealth'
+import priceCompare from './priceCompare'
+import catalog from './catalog'
+import fleet from './fleet'
 import serviceNotices from './serviceNotices'
 import ccSwitchImport from './ccSwitchImport'
 import glaud from './glaud'
@@ -21,6 +25,10 @@ import ipCheck from './ipCheck'
 import chartKey from './chartKey'
 
 export default {
+  monitorHealth,
+  priceCompare,
+  catalog,
+  fleet,
   serviceNotices,
   ccSwitchImport,
   glaud,

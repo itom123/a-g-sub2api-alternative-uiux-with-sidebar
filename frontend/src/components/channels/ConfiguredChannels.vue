@@ -1,22 +1,22 @@
 <template>
   <div data-testid="configured-channels" class="configured-channel-list">
-    <p class="mb-4 leading-relaxed">管理视图展示服务器已配置的渠道、分组和模型映射。它不代表管理员个人密钥拥有这些组的权限；员工看到的是各自获授权的分组。</p>
-    <EmptyState v-if="error" role="alert" title="配置读取失败。" description="请刷新重试。" />
-    <p v-else-if="loading && !channels.length">正在读取渠道配置…</p>
-    <EmptyState v-else-if="!filtered.length" :title="channels.length ? '没有符合搜索条件的渠道。' : '尚未配置渠道。'" />
+    <p class="mb-4 leading-relaxed">{{ t('catalog.configured') }}</p>
+    <EmptyState v-if="error" role="alert" :title="t('catalog.configFailed')" :description="t('catalog.retry')" />
+    <p v-else-if="loading && !channels.length">{{ t('catalog.loadingConfig') }}</p>
+    <EmptyState v-else-if="!filtered.length" :title="channels.length ? t('catalog.noChannelsMatch') : t('catalog.noChannels')" />
     <section v-for="channel in filtered" :key="channel.id" class="configured-channel">
       <header class="flex flex-wrap items-baseline justify-between gap-3 border-b pb-4">
         <h2 class="text-2xl font-bold">{{ channel.name }}</h2>
-        <span class="ag-status">{{ channel.status === 'active' ? '已启用' : '已停用' }}</span>
+        <span class="ag-status">{{ channel.status === 'active' ? t('catalog.active') : t('catalog.inactive') }}</span>
       </header>
-      <p class="my-4 leading-relaxed">{{ channel.description || '暂无说明' }}</p>
+      <p class="my-4 leading-relaxed">{{ channel.description || t('catalog.noDescription') }}</p>
       <div class="flex flex-wrap gap-3">
         <div v-for="group in groups.filter(g => channel.group_ids.includes(g.id))" :key="group.id" class="flex flex-wrap items-baseline gap-3 border p-3">
           <strong>{{ groupDisplayName(group.name, group.platform) }}</strong>
-          <span>{{ group.platform }} · {{ group.rate_multiplier }}× · {{ group.status === 'active' ? '启用' : '停用' }}</span>
+          <span>{{ group.platform }} · {{ group.rate_multiplier }}× · {{ group.status === 'active' ? t('catalog.enabled') : t('catalog.disabled') }}</span>
         </div>
       </div>
-      <details class="configured-model-mappings"><summary>模型映射 · {{ Object.values(channel.model_mapping).reduce((count, mapping) => count + Object.keys(mapping).length, 0) }}</summary>
+      <details class="configured-model-mappings"><summary>{{ t('catalog.mappings') }} · {{ Object.values(channel.model_mapping).reduce((count, mapping) => count + Object.keys(mapping).length, 0) }}</summary>
       <ul class="grid gap-2 sm:grid-cols-2">
         <template v-for="(mapping, platform) in channel.model_mapping" :key="platform">
           <li v-for="(target, source) in mapping" :key="source" class="min-w-0 border p-3 text-sm">
@@ -26,18 +26,20 @@
         </template>
       </ul>
       </details>
-      <p class="my-3 text-sm">{{ channel.restrict_models ? '该渠道限制模型范围。' : '映射表用于路由；它不是完整的可用模型白名单。' }} 实际可用性由账户权限与上游状态共同决定。</p>
-      <RouterLink to="/admin/channels/pricing?view=custom" class="btn btn-secondary">维护渠道报价与模型</RouterLink>
+      <p class="my-3 text-sm">{{ channel.restrict_models ? t('catalog.restricted') : t('catalog.routing') }} {{ t('catalog.accessDepends') }}</p>
+      <RouterLink to="/admin/channels/pricing?view=custom" class="btn btn-secondary">{{ t('catalog.editMapping') }}</RouterLink>
     </section>
   </div>
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, onMounted, ref } from 'vue'
 import { list, type Channel } from '@/api/admin/channels'
 import { getAllIncludingInactive } from '@/api/admin/groups'
 import type { AdminGroup } from '@/types'
 import { groupDisplayName } from '@/utils/groupDisplayName'
+const { t } = useI18n()
 const props = defineProps<{ search: string }>()
 const channels = ref<Channel[]>([])
 const groups = ref<AdminGroup[]>([])

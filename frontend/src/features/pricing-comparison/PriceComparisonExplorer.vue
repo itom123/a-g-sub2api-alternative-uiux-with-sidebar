@@ -1,38 +1,38 @@
 <template>
-  <section class="cmp-explorer" data-testid="price-comparison-explorer" :data-mode="mode" aria-label="模型价格对比">
+  <section class="cmp-explorer" data-testid="price-comparison-explorer" :data-mode="mode" :aria-label="t('priceCompare.region')">
     <header class="cmp-heading">
       <div>
-        <h2>价格对比</h2>
-        <p>标准时段 · 基础档实付价 <span class="cmp-unit">{{ unit }}</span></p>
+        <h2>{{ t('priceCompare.heading') }}</h2>
+        <p>{{ t('priceCompare.basis') }} <span class="cmp-unit">{{ unit }}</span></p>
       </div>
       <div class="cmp-toolbar">
-        <div class="cmp-segments" role="group" aria-label="图表视图">
-          <button type="button" data-testid="comparison-mode-3d" :aria-pressed="mode === '3d'" @click="mode = '3d'">3D 轮廓</button>
-          <button type="button" data-testid="comparison-mode-2d" :aria-pressed="mode === '2d'" @click="mode = '2d'">2D 条形</button>
+        <div class="cmp-segments" role="group" :aria-label="t('priceCompare.view')">
+          <button type="button" data-testid="comparison-mode-3d" :aria-pressed="mode === '3d'" @click="mode = '3d'">{{ t('priceCompare.profiles') }}</button>
+          <button type="button" data-testid="comparison-mode-2d" :aria-pressed="mode === '2d'" @click="mode = '2d'">{{ t('priceCompare.bars') }}</button>
         </div>
-        <div class="cmp-segments" role="group" aria-label="价格刻度">
-          <button type="button" data-testid="comparison-scale-log" :aria-pressed="scale === 'log'" @click="scale = 'log'">对数</button>
-          <button type="button" data-testid="comparison-scale-linear" :aria-pressed="scale === 'linear'" @click="scale = 'linear'">线性</button>
+        <div class="cmp-segments" role="group" :aria-label="t('priceCompare.scale')">
+          <button type="button" data-testid="comparison-scale-log" :aria-pressed="scale === 'log'" @click="scale = 'log'">{{ t('priceCompare.log') }}</button>
+          <button type="button" data-testid="comparison-scale-linear" :aria-pressed="scale === 'linear'" @click="scale = 'linear'">{{ t('priceCompare.linear') }}</button>
         </div>
       </div>
     </header>
 
     <p class="cmp-method" data-testid="comparison-scale-description">
-      {{ scale === 'log' ? '正价格采用对数刻度，每个数量级等距；◇ 0 免费单独标记，不进入正价格刻度。' : '线性刻度从 0 起，适合比较价格的绝对差额；◇ 表示 0 免费。' }}
-      空缺表示未提供报价。
+      {{ scale === 'log' ? t('priceCompare.logHint') : t('priceCompare.linearHint') }}
+      {{ t('priceCompare.gaps') }}
     </p>
-    <p v-if="!hasFx" class="cmp-fx" data-testid="comparison-fx-unavailable">人民币汇率暂不可用，按 USD / 百万 tokens 显示。</p>
+    <p v-if="!hasFx" class="cmp-fx" data-testid="comparison-fx-unavailable">{{ t('priceCompare.noFx') }}</p>
 
     <div v-if="selectedModels.length" class="cmp-main">
       <div class="cmp-diagram">
-        <div v-if="mode === '3d'" class="cmp-orbit-controls" role="group" aria-label="3D 图表操作">
-          <button type="button" aria-label="向左旋转" @click="orbit(-0.16, 0)">←</button>
-          <button type="button" aria-label="向右旋转" @click="orbit(0.16, 0)">→</button>
-          <button type="button" aria-label="向上旋转" @click="orbit(0, 0.1)">↑</button>
-          <button type="button" aria-label="向下旋转" @click="orbit(0, -0.1)">↓</button>
-          <button type="button" data-testid="comparison-zoom-out" aria-label="缩小图表" :disabled="camera.zoom <= 0.7" @click="zoom(-0.1)">−</button>
-          <button type="button" data-testid="comparison-zoom-in" aria-label="放大图表" :disabled="camera.zoom >= 1.25" @click="zoom(0.1)">+</button>
-          <button type="button" data-testid="comparison-reset" @click="resetCamera">重置视角</button>
+        <div v-if="mode === '3d'" class="cmp-orbit-controls" role="group" :aria-label="t('priceCompare.orbit')">
+          <button type="button" :aria-label="t('priceCompare.left')" @click="orbit(-0.16, 0)"><Icon name="arrowLeft" size="sm" aria-hidden="true" /></button>
+          <button type="button" :aria-label="t('priceCompare.right')" @click="orbit(0.16, 0)"><Icon name="arrowRight" size="sm" aria-hidden="true" /></button>
+          <button type="button" :aria-label="t('priceCompare.up')" @click="orbit(0, 0.1)"><Icon name="arrowUp" size="sm" aria-hidden="true" /></button>
+          <button type="button" :aria-label="t('priceCompare.down')" @click="orbit(0, -0.1)"><Icon name="arrowDown" size="sm" aria-hidden="true" /></button>
+          <button type="button" data-testid="comparison-zoom-out" :aria-label="t('priceCompare.zoomOut')" :disabled="camera.zoom <= 0.7" @click="zoom(-0.1)"><Icon name="minus" size="sm" aria-hidden="true" /></button>
+          <button type="button" data-testid="comparison-zoom-in" :aria-label="t('priceCompare.zoomIn')" :disabled="camera.zoom >= 1.25" @click="zoom(0.1)"><Icon name="plus" size="sm" aria-hidden="true" /></button>
+          <button type="button" data-testid="comparison-reset" @click="resetCamera">{{ t('priceCompare.reset') }}</button>
         </div>
         <div ref="plotElement" class="cmp-plot" :class="{ 'cmp-flat-plot': mode === '2d' }">
           <svg
@@ -46,7 +46,7 @@
             :data-scale="scale"
             role="group"
             tabindex="0"
-            aria-label="可旋转模型价格图。方向键旋转，加减键缩放，Home 重置。每条轮廓可聚焦并选择。"
+            :aria-label="t('priceCompare.keyboard')"
             :aria-describedby="`${uid}-instructions`"
             @keydown="onChartKey"
             @pointerdown="onPointerDown"
@@ -97,10 +97,10 @@
             </g>
           </svg>
 
-          <div v-else class="cmp-bars" data-testid="comparison-bars" :data-scale="scale" role="region" aria-label="共享刻度的二维价格条形图" tabindex="0">
+          <div v-else class="cmp-bars" data-testid="comparison-bars" :data-scale="scale" role="region" :aria-label="t('priceCompare.barRegion')" tabindex="0">
             <div class="cmp-bar-head" aria-hidden="true">
-              <span>模型 / 分组</span>
-              <span v-for="category in PRICE_CATEGORIES" :key="category.key">{{ category.label }}</span>
+              <span>{{ t('priceCompare.modelGroup') }}</span>
+              <span v-for="category in categories" :key="category.key">{{ category.label }}</span>
             </div>
             <button
               v-for="(model, index) in selectedModels"
@@ -116,7 +116,7 @@
               @click="activeId = model.id"
             >
               <span class="cmp-bar-name"><strong>{{ index + 1 }}. {{ model.name }}</strong><small>{{ model.groupName }} · {{ model.platform }}</small></span>
-              <span v-for="category in PRICE_CATEGORIES" :key="category.key" class="cmp-bar-cell">
+              <span v-for="category in categories" :key="category.key" class="cmp-bar-cell">
                 <span class="cmp-mobile-category">{{ category.label }}</span>
                 <span class="cmp-bar-value">{{ displayPrice(model.prices[category.key]) }}</span>
                 <span class="cmp-bar-track" aria-hidden="true">
@@ -125,28 +125,31 @@
                 </span>
               </span>
             </button>
-            <p class="cmp-bar-scale">全部条形共用{{ scale === 'log' ? '对数' : '线性' }}刻度：{{ axis.ticks.map(tick => `${symbol}${compactPrice(tick)}`).join(' / ') || '仅有免费报价' }}。</p>
+            <p class="cmp-bar-scale">{{ t('priceCompare.barScale', {
+              scale: scale === 'log' ? t('priceCompare.log') : t('priceCompare.linear'),
+              ticks: axis.ticks.map(tick => `${symbol}${compactPrice(tick)}`).join(' / ') || t('priceCompare.freeOnly')
+            }) }}</p>
           </div>
         </div>
         <p :id="`${uid}-instructions`" class="cmp-instructions">
-          {{ mode === '3d' ? '拖动旋转；触屏横拖，纵向可滚动。方向键旋转，+/− 缩放，Home 重置。' : '三列条形共用价格刻度；点击或聚焦任一模型查看实付明细。' }}
+          {{ mode === '3d' ? t('priceCompare.rotateHint') : t('priceCompare.barHint') }}
         </p>
       </div>
 
-      <aside v-if="activeModel" class="cmp-inspector" data-testid="comparison-selection-panel" aria-label="所选模型实付明细" aria-live="polite" aria-atomic="true">
+      <aside v-if="activeModel" class="cmp-inspector" data-testid="comparison-selection-panel" :aria-label="t('priceCompare.inspector')" aria-live="polite" aria-atomic="true">
         <div class="cmp-model-heading">
           <span class="cmp-swatch" aria-hidden="true" />
           <h3>{{ activeModel.name }}</h3>
           <p>{{ activeModel.groupName }} · {{ activeModel.platform }}</p>
         </div>
         <dl class="cmp-prices">
-          <div v-for="category in PRICE_CATEGORIES" :key="category.key" :data-price-category="category.key" :data-price-usd="activeModel.prices[category.key]">
+          <div v-for="category in categories" :key="category.key" :data-price-category="category.key" :data-price-usd="activeModel.prices[category.key]">
             <dt>{{ category.label }}</dt>
             <dd>{{ displayPrice(activeModel.prices[category.key]) }}<small v-if="hasFx && activeModel.prices[category.key] != null">USD {{ exactPrice(activeModel.prices[category.key]) }}</small></dd>
           </div>
         </dl>
-        <p class="cmp-unit">{{ unit }}<br />已计入{{ activeModel.personalRate ? '个人' : '分组' }}倍率 {{ exactPrice(activeModel.rate) }}×</p>
-        <div class="cmp-legend" role="group" aria-label="已对比模型，点击查看明细">
+        <p class="cmp-unit">{{ unit }}<br />{{ t(activeModel.personalRate ? 'priceCompare.personal' : 'priceCompare.group', { rate: exactPrice(activeModel.rate) }) }}</p>
+        <div class="cmp-legend" role="group" :aria-label="t('priceCompare.legend')">
           <button
             v-for="(model, index) in selectedModels"
             :key="model.id"
@@ -165,45 +168,47 @@
       </aside>
     </div>
     <div v-else class="cmp-empty" data-testid="comparison-empty">
-      {{ catalog.models.length ? '尚未选择模型。展开“选择模型”添加对比，或恢复默认选择。' : '当前筛选下没有可对比的 token 实付报价。' }}
-      <button v-if="catalog.models.length" type="button" @click="resetSelection">恢复默认选择</button>
+      {{ catalog.models.length ? t('priceCompare.noSelection') : t('priceCompare.empty') }}
+      <button v-if="catalog.models.length" type="button" @click="resetSelection">{{ t('priceCompare.restoreSelection') }}</button>
     </div>
 
     <details class="cmp-picker" data-testid="comparison-model-picker">
-      <summary>选择模型 <span>{{ selectedIds.length }} / {{ MAX_COMPARISON_MODELS }} · 可选 {{ catalog.models.length }}</span></summary>
+      <summary>{{ t('priceCompare.choose') }} <span>{{ selectedIds.length }} / {{ MAX_COMPARISON_MODELS }} · {{ t('priceCompare.available', { count: catalog.models.length }) }}</span></summary>
       <div class="cmp-picker-tools">
-        <label class="cmp-search"><span class="cmp-sr">搜索模型、平台或分组</span><input v-model="query" data-testid="comparison-model-search" type="search" placeholder="搜索模型、平台或分组" /></label>
-        <button type="button" data-testid="comparison-selection-default" @click="resetSelection">恢复默认</button>
-        <button type="button" data-testid="comparison-selection-clear" @click="selectedIds = []">清空</button>
+        <label class="cmp-search"><span class="cmp-sr">{{ t('priceCompare.search') }}</span><input v-model="query" data-testid="comparison-model-search" type="search" :placeholder="t('priceCompare.search')" /></label>
+        <button type="button" data-testid="comparison-selection-default" @click="resetSelection">{{ t('priceCompare.restore') }}</button>
+        <button type="button" data-testid="comparison-selection-clear" @click="selectedIds = []">{{ t('priceCompare.clear') }}</button>
       </div>
-      <p class="cmp-picker-hint">最多同时对比 10 个。相同模型在不同分组的实付价分别列出；默认选择包含价格两端及不同平台 / 分组。</p>
+      <p class="cmp-picker-hint">{{ t('priceCompare.hint', { max: MAX_COMPARISON_MODELS }) }}</p>
       <div class="cmp-options">
         <label v-for="model in matchingModels" :key="model.id" class="cmp-option" :data-model-id="model.id">
           <input type="checkbox" data-testid="comparison-model-option" :data-model-id="model.id" :checked="selectedIds.includes(model.id)" :disabled="!selectedIds.includes(model.id) && selectedIds.length >= MAX_COMPARISON_MODELS" @change="toggleModel(model.id, $event)" />
           <span>{{ model.name }}<small>{{ model.groupName }} · {{ model.platform }}</small></span>
         </label>
-        <p v-if="!matchingModels.length" class="cmp-picker-hint">没有匹配的可用 token 报价。</p>
+        <p v-if="!matchingModels.length" class="cmp-picker-hint">{{ t('priceCompare.noMatches') }}</p>
       </div>
     </details>
 
     <details v-if="selectedModels.length" class="cmp-data" data-testid="comparison-exact-data">
-      <summary>查看所选模型的完整数值</summary>
+      <summary>{{ t('priceCompare.exact') }}</summary>
       <ul>
         <li v-for="model in selectedModels" :key="model.id" :data-model-id="model.id">
           <strong>{{ model.name }}</strong><span>{{ model.groupName }} · {{ model.platform }}</span>
-          <dl><div v-for="category in PRICE_CATEGORIES" :key="category.key"><dt>{{ category.label }}</dt><dd>{{ displayPrice(model.prices[category.key]) }}<small v-if="hasFx && model.prices[category.key] != null">USD {{ exactPrice(model.prices[category.key]) }}</small></dd></div></dl>
+          <dl><div v-for="category in categories" :key="category.key"><dt>{{ category.label }}</dt><dd>{{ displayPrice(model.prices[category.key]) }}<small v-if="hasFx && model.prices[category.key] != null">USD {{ exactPrice(model.prices[category.key]) }}</small></dd></div></dl>
         </li>
       </ul>
     </details>
     <footer class="cmp-notes">
-      <p>仅比较标准时段的基础档 token 价格。额外分时、高峰、长上下文和推理强度规则请查看下方完整价目表。</p>
-      <p>每条独立轮廓对应一个模型 / 分组；输入、输出、缓存读取之间的连线仅辅助阅读，不表示连续计费。图片、视频、按次计费单位不同，不纳入此图。</p>
-      <p v-if="catalog.hiddenCount || catalog.nonTokenCount || catalog.unavailableCount" data-testid="comparison-excluded">未纳入：{{ catalog.hiddenCount }} 个未公开报价，{{ catalog.nonTokenCount }} 个非 token 计费，{{ catalog.unavailableCount }} 个暂无有效 token 报价。</p>
+      <p>{{ t('priceCompare.limits') }}</p>
+      <p>{{ t('priceCompare.guide') }}</p>
+      <p v-if="catalog.hiddenCount || catalog.nonTokenCount || catalog.unavailableCount" data-testid="comparison-excluded">{{ t('priceCompare.excluded', { hidden: catalog.hiddenCount, other: catalog.nonTokenCount, unavailable: catalog.unavailableCount }) }}</p>
     </footer>
   </section>
 </template>
 
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
+import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch } from 'vue'
 import type { ModelPlazaGroup } from '@/api/modelPlaza'
 import { currencyRate } from '@/utils/currency'
@@ -213,6 +218,10 @@ import {
   type ComparisonModel, type Point2, type Point3, type PriceScale
 } from './pricingComparison'
 
+const { t } = useI18n()
+const categories = computed(() => PRICE_CATEGORIES.map(({ key }) => ({
+  key, label: t(`priceCompare.${key}`)
+})))
 const props = defineProps<{ groups: ModelPlazaGroup[] }>()
 const uid = useId()
 const catalog = computed(() => buildComparisonCatalog(props.groups))
@@ -246,7 +255,7 @@ const matchingModels = computed(() => {
 const hasFx = computed(() => typeof currencyRate.value?.cnyPerUsd === 'number' && Number.isFinite(currencyRate.value.cnyPerUsd) && currencyRate.value.cnyPerUsd > 0)
 const fx = computed(() => hasFx.value ? currencyRate.value!.cnyPerUsd : 1)
 const symbol = computed(() => hasFx.value ? '¥' : '$')
-const unit = computed(() => `${hasFx.value ? 'CNY' : 'USD'} / 百万 tokens`)
+const unit = computed(() => t('priceCompare.unit', { currency: hasFx.value ? 'CNY' : 'USD' }))
 const converted = (value: number | null) => value == null ? null : (Number.isFinite(value * fx.value) ? value * fx.value : null)
 const axis = computed(() => createPriceAxis(selectedModels.value.flatMap(model => Object.values(model.prices).map(converted)), scale.value))
 const hasZero = computed(() => selectedModels.value.some(model => Object.values(model.prices).includes(0)))
@@ -266,7 +275,7 @@ const grid = computed(() => axis.value.ticks.map(value => {
   const y = heightFor(value)
   return { value, label: pointAt(-1.4, y, -0.9), path: worldPath([{ x: -1.4, y, z: -0.9 }, { x: 1.4, y, z: -0.9 }]) }
 }))
-const categoryPositions = computed(() => PRICE_CATEGORIES.map((category, index) => {
+const categoryPositions = computed(() => categories.value.map((category, index) => {
   const x = (index - 1) * 1.4
   return { label: category.label, point: pointAt(x, -0.26, 0.9), line: worldPath([{ x, y: 0, z: -0.9 }, { x, y: 0, z: 0.9 }]) }
 }))
@@ -303,14 +312,17 @@ function diamond(x: number, y: number, radius: number): string {
 }
 function displayPrice(value: number | null): string {
   const display = converted(value)
-  if (display == null) return '未提供'
-  return `${symbol.value}${exactPrice(display)}${display === 0 ? ' 免费' : ''}`
+  if (display == null) return t('priceCompare.missing')
+  return `${symbol.value}${exactPrice(display)}${display === 0 ? ` ${t('priceCompare.free')}` : ''}`
 }
 function barFraction(value: number | null): number {
   return Math.max(0, Math.min(1, axis.value.fraction(converted(value)) ?? 0))
 }
 function modelDescription(model: ComparisonModel): string {
-  return `${model.name}，分组 ${model.groupName}，平台 ${model.platform}。${PRICE_CATEGORIES.map(category => `${category.label} ${displayPrice(model.prices[category.key])}`).join('，')}。${unit.value}`
+  return t('priceCompare.description', {
+    name: model.name, group: model.groupName, platform: model.platform, unit: unit.value,
+    prices: categories.value.map(category => `${category.label} ${displayPrice(model.prices[category.key])}`).join(' · ')
+  })
 }
 function resetSelection(): void { selectedIds.value = defaultModelSelection(catalog.value.models) }
 function toggleModel(id: string, event: Event): void {
@@ -410,7 +422,7 @@ onBeforeUnmount(() => { resizeObserver?.disconnect() })
 .cmp-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(210px, 28%); border-top: 1px solid var(--cmp-rule); }
 .cmp-diagram { min-width: 0; }
 .cmp-orbit-controls { gap: 0; padding: 9px 12px 0; }
-.cmp-orbit-controls button { min-width: 39px; padding-inline: 9px; }
+.cmp-orbit-controls button { display: inline-flex; align-items: center; justify-content: center; min-width: 39px; padding-inline: 9px; }
 .cmp-orbit-controls button + button { margin-left: -1px; }
 .cmp-orbit-controls button:last-child { margin-left: auto; }
 .cmp-plot { width: 100%; height: 370px; }

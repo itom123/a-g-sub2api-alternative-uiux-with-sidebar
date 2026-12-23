@@ -1,3 +1,4 @@
+import { catalogI18n } from '@/__tests__/catalogI18n'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PlazaModelPricingTable from '../PlazaModelPricingTable.vue'
@@ -12,15 +13,6 @@ vi.mock('@/composables/useClipboard', () => ({
   useClipboard: () => ({ copyToClipboard })
 }))
 
-vi.mock('vue-i18n', async () => {
-  const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
-  return {
-    ...actual,
-    useI18n: () => ({
-      t: (key: string) => key
-    })
-  }
-})
 
 function tokenModel(overrides: Partial<PlazaModel> = {}): PlazaModel {
   return {
@@ -63,7 +55,7 @@ function mountTable(
 ) {
   return mount(PlazaModelPricingTable, {
     props: { models, rateMultiplier, userRateMultiplier: userRateMultiplier ?? null, ...extraProps },
-    global: { stubs: { RouterLink: true } }
+    global: { plugins: [catalogI18n()], stubs: { RouterLink: true } }
   })
 }
 
@@ -86,7 +78,7 @@ describe('PlazaModelPricingTable', () => {
     const wrapper = mount(PlazaModelPricingTable, {
       props: { models: [tokenModel()], rateMultiplier: 1.2 },
       attachTo: document.body,
-      global: { stubs: { RouterLink: true } }
+      global: { plugins: [catalogI18n()], stubs: { RouterLink: true } }
     })
     const payable = wrapper.get('[data-label="实付 · 输入"]')
     const reference = wrapper.get('[data-label="官方参考 · 输入"]')
@@ -614,6 +606,7 @@ describe('PlazaModelPricingTable', () => {
     const anthropic = tokenModel({ name: 'shared-model', platform: 'anthropic' })
     const openai = tokenModel({ name: 'shared-model', platform: 'openai' })
     const wrapper = mount(PlazaModelPricingTable, {
+      global: { plugins: [catalogI18n()] },
       props: {
         models: [anthropic, openai],
         platform: 'composite',

@@ -1,14 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { catalogI18n } from '@/__tests__/catalogI18n'
+import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import PlazaFilterBar from '../PlazaFilterBar.vue'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 const groups = [
   { id: 41, name: '混合模型', platform: 'multi', platforms: ['openai', 'deepseek'], rate: 0 },
   { id: 42, name: 'Claude', platform: 'anthropic', rate: .3 }
 ]
 function render(overrides = {}) {
-  return mount(PlazaFilterBar, { props: { platforms: ['openai', 'deepseek', 'anthropic'], groups, rates: [0, .3], platform: 'all', groupId: 'all', rate: 'all', search: '', ...overrides } })
+  return mount(PlazaFilterBar, { global: { plugins: [catalogI18n()] }, props: { platforms: ['openai', 'deepseek', 'anthropic'], groups, rates: [0, .3], platform: 'all', groupId: 'all', rate: 'all', search: '', ...overrides } })
 }
 describe('compact faceted price filters', () => {
   it('keeps concrete providers in a composite group available', () => {

@@ -4,9 +4,9 @@ import { resolveIntervalPrices } from '@/utils/pricing'
 
 export const MAX_COMPARISON_MODELS = 10
 export const PRICE_CATEGORIES = [
-  { key: 'input', label: '输入', field: 'input_price', multiplier: 'input_multiplier' },
-  { key: 'output', label: '输出', field: 'output_price', multiplier: 'output_multiplier' },
-  { key: 'cacheRead', label: '缓存读取', field: 'cache_read_price', multiplier: 'cache_read_multiplier' }
+  { key: 'input', field: 'input_price', multiplier: 'input_multiplier' },
+  { key: 'output', field: 'output_price', multiplier: 'output_multiplier' },
+  { key: 'cacheRead', field: 'cache_read_price', multiplier: 'cache_read_multiplier' }
 ] as const
 export type PriceCategory = typeof PRICE_CATEGORIES[number]['key']
 export type PriceValues = Record<PriceCategory, number | null>
