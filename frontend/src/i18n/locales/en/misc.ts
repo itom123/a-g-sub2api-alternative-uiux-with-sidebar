@@ -138,6 +138,7 @@ export default {
     notConfiguredTitle: 'Page URL not configured',
     notConfiguredDesc: 'The URL for this custom page has not been properly configured.',
     tableOfContents: 'Contents',
+    loadFailed: 'Could not load this page. Try again.',
     copyCode: 'Copy',
     copiedCode: 'Copied',
     copyCodeFailed: 'Failed'

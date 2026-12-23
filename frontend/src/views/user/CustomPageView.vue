@@ -24,23 +24,28 @@
         </div>
 
         <!-- Markdown mode with TOC -->
-        <div v-else-if="isMarkdownMode" class="flex h-full overflow-hidden">
+        <div v-else-if="isMarkdownMode" class="flex h-full flex-col overflow-hidden"
+          :class="{ 'sm:flex-row': tocVisible && tocItems.length }" @keydown.esc="closeContents">
           <!-- TOC Sidebar -->
           <aside
+            v-if="tocItems.length"
             v-show="tocVisible"
+            :id="tocId"
             class="toc-sidebar"
+            :aria-label="t('customPage.tableOfContents')"
           >
             <div class="toc-header">
               <span class="toc-title">{{ t('customPage.tableOfContents') }}</span>
-              <button :aria-label="t('common.close')" class="toc-close-btn" @click="tocVisible = false">
+              <button ref="tocClose" type="button" :aria-label="t('common.close')" class="toc-close-btn" @click="closeContents">
                 <Icon name="chevronLeft" size="sm" />
               </button>
             </div>
-            <nav class="toc-nav">
+            <nav class="toc-nav" :aria-label="t('customPage.tableOfContents')">
               <a
                 v-for="item in tocItems"
                 :key="item.id"
                 :href="'#' + item.id"
+                :aria-current="activeHeadingId === item.id ? 'location' : undefined"
                 class="toc-item"
                 :class="[
                   `toc-level-${item.level}`,
@@ -55,18 +60,24 @@
 
           <!-- TOC Toggle Button (when collapsed) -->
           <button
-            v-show="!tocVisible && tocItems.length > 0"
+            v-if="!tocVisible && tocItems.length"
+            ref="tocToggle"
+            type="button"
+            :aria-controls="tocId"
+            :aria-expanded="tocVisible"
             class="toc-toggle-btn"
-            @click="tocVisible = true"
+            @click="openContents"
           >
             <Icon name="menu" size="sm" />
-            <span class="ml-1 text-xs">{{ t('customPage.tableOfContents') }}</span>
+            <span class="text-xs">{{ t('customPage.tableOfContents') }}</span>
           </button>
 
           <!-- Content -->
+          <p v-if="markdownError" class="p-6 text-red-600 dark:text-red-400" role="alert">{{ t(markdownError) }}</p>
           <div
+            v-else
             ref="markdownContainer"
-            class="markdown-page-content flex-1 h-full overflow-auto p-6 md:p-10"
+            class="markdown-page-content min-h-0 min-w-0 flex-1 overflow-auto p-4 sm:p-6 md:p-10"
             v-html="renderedHtml"
             @scroll="onContentScroll"
           ></div>
@@ -123,13 +134,14 @@
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useId, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useResizeObserver } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores'
 import { useAuthStore } from '@/stores/auth'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
+import { usePhoneWidth } from '@/composables/usePhoneWidth'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { buildApiUrl } from '@/api/client'
@@ -152,9 +164,15 @@ const adminSettingsStore = useAdminSettingsStore()
 const loading = ref(false)
 const pageTheme = ref<'light' | 'dark'>('light')
 const renderedHtml = ref('')
+const markdownError = ref('')
 const markdownContainer = ref<HTMLElement | null>(null)
 const tocItems = ref<TocItem[]>([])
-const tocVisible = ref(typeof window !== 'undefined' ? window.innerWidth > 768 : true)
+const phone = usePhoneWidth()
+const tocVisible = ref(!phone.value)
+const tocId = useId()
+const tocToggle = ref<HTMLButtonElement | null>(null)
+const tocClose = ref<HTMLButtonElement | null>(null)
+watch(phone, small => { tocVisible.value = !small })
 const activeHeadingId = ref('')
 let themeObserver: MutationObserver | null = null
 let markdownRequestVersion = 0
@@ -287,18 +305,21 @@ function buildPageImageUrl(slug: string, src: string): string {
   return buildApiUrl(`/pages/${encodeURIComponent(slug)}/images/${encodedPath}${suffix}`)
 }
 
-async function fetchAndRenderMarkdown(slug: string) {
+async function fetchAndRenderMarkdown(slug: string, signal: AbortSignal) {
   const version = ++markdownRequestVersion
   loading.value = true
+  renderedHtml.value = ''
+  markdownError.value = ''
   tocItems.value = []
   activeHeadingId.value = ''
   try {
     const resp = await fetch(buildApiUrl(`/pages/${encodeURIComponent(slug)}`), {
+      signal,
       headers: authStore.token ? { Authorization: `Bearer ${authStore.token}` } : {},
     })
     if (version !== markdownRequestVersion) return
     if (!resp.ok) {
-      renderedHtml.value = `<p class="text-red-500">${t('common.pageNotFound')}</p>`
+      markdownError.value = resp.status === 404 ? 'common.pageNotFound' : 'customPage.loadFailed'
       return
     }
     let raw = await resp.text()
@@ -310,51 +331,47 @@ async function fetchAndRenderMarkdown(slug: string) {
     )
 
     const html = marked.parse(raw) as string
-    const sanitized = DOMPurify.sanitize(html, {
+    renderedHtml.value = DOMPurify.sanitize(html, {
       ADD_TAGS: ['iframe'],
       ADD_ATTR: ['allowfullscreen', 'frameborder', 'src'],
     })
-
-    // Inject IDs into headings and build TOC
-    const toc: TocItem[] = []
-    let headingIndex = 0
-    const withIds = sanitized.replace(
-      /<(h[1-4])[^>]*>(.*?)<\/h[1-4]>/gi,
-      (_, tag: string, content: string) => {
-        const level = parseInt(tag[1])
-        const text = content.replace(/<[^>]+>/g, '').trim()
-        const id = generateHeadingId(text, headingIndex++)
-        toc.push({ id, text, level })
-        return `<${tag} id="${id}">${content}</${tag}>`
-      }
-    )
-
-    renderedHtml.value = withIds
-    tocItems.value = toc
   } catch {
     if (version === markdownRequestVersion) {
-      renderedHtml.value = '<p class="text-red-500">Failed to load page</p>'
+      markdownError.value = 'customPage.loadFailed'
     }
   } finally {
     if (version === markdownRequestVersion) {
       loading.value = false
       await nextTick()
-      await nextTick()
-      if (version === markdownRequestVersion) injectCopyButtons()
+      if (version === markdownRequestVersion && markdownContainer.value) prepareContent(markdownContainer.value)
     }
   }
 }
 
-function scrollToHeading(id: string) {
+async function openContents() {
+  tocVisible.value = true
+  await nextTick()
+  tocClose.value?.focus()
+}
+
+async function closeContents() {
+  if (!tocVisible.value || !tocItems.value.length) return
+  tocVisible.value = false
+  await nextTick()
+  tocToggle.value?.focus()
+}
+
+async function scrollToHeading(id: string) {
+  if (phone.value) tocVisible.value = false
+  await nextTick()
   const container = markdownContainer.value
   if (!container) return
-  const el = container.querySelector(`#${CSS.escape(id)}`)
+  const el = container.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
   if (el) {
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    el.focus({ preventScroll: true })
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ behavior: reduceMotion ? 'instant' : 'smooth', block: 'start' })
     activeHeadingId.value = id
-    if (window.innerWidth <= 640) {
-      tocVisible.value = false
-    }
   }
 }
 
@@ -367,7 +384,7 @@ function onContentScroll() {
     if (!container || tocItems.value.length === 0) return
 
     const containerRect = container.getBoundingClientRect()
-    let current = ''
+    let current = tocItems.value[0].id
 
     for (const item of tocItems.value) {
       const el = container.querySelector(`#${CSS.escape(item.id)}`) as HTMLElement | null
@@ -375,41 +392,71 @@ function onContentScroll() {
         const elRect = el.getBoundingClientRect()
         if (elRect.top - containerRect.top <= 100) {
           current = item.id
-        }
+        } else break
       }
     }
     activeHeadingId.value = current
   })
 }
 
-function injectCopyButtons() {
-  const container = markdownContainer.value
-  if (!container) return
-
+const copyTimers = new Map<HTMLButtonElement, number>()
+function prepareContent(container: HTMLElement) {
+  // Use the rendered text, including entities and inline formatting.
+  const headings = container.querySelectorAll<HTMLElement>('h1,h2,h3,h4')
+  tocItems.value = Array.from(headings).flatMap((heading, index) => {
+    const text = heading.textContent?.trim()
+    if (!text) return []
+    const id = generateHeadingId(text, index)
+    heading.id = id
+    heading.tabIndex = -1
+    return [{ id, text, level: Number(heading.tagName[1]) }]
+  })
+  activeHeadingId.value = tocItems.value[0]?.id ?? ''
   container.querySelectorAll('pre').forEach((pre) => {
-    if (pre.querySelector('.copy-btn')) return
+    const row = document.createElement('div')
+    row.className = 'markdown-code-row'
     const btn = document.createElement('button')
-    btn.className = 'copy-btn'
+    btn.type = 'button'
+    btn.className = 'btn btn-secondary copy-btn'
+    btn.setAttribute('aria-live', 'polite')
     btn.textContent = t('customPage.copyCode')
     btn.addEventListener('click', async () => {
       const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? ''
       try {
         await navigator.clipboard.writeText(code)
         btn.textContent = t('customPage.copiedCode')
-        setTimeout(() => { btn.textContent = t('customPage.copyCode') }, 2000)
       } catch {
         btn.textContent = t('customPage.copyCodeFailed')
-        setTimeout(() => { btn.textContent = t('customPage.copyCode') }, 2000)
       }
+      if (!btn.isConnected) return
+      window.clearTimeout(copyTimers.get(btn))
+      copyTimers.set(btn, window.setTimeout(() => {
+        btn.textContent = t('customPage.copyCode')
+        copyTimers.delete(btn)
+      }, 2000))
     })
-    pre.style.position = 'relative'
-    pre.appendChild(btn)
+    pre.replaceWith(row)
+    row.append(pre, btn)
   })
 }
 
-watch(markdownSlug, (slug) => {
+watch(() => locale.value, () => {
+  markdownContainer.value?.querySelectorAll('.markdown-code-row > .copy-btn').forEach(btn => {
+    btn.textContent = t('customPage.copyCode')
+  })
+})
+
+watch(markdownSlug, (slug, _old, onCleanup) => {
   if (slug) {
-    fetchAndRenderMarkdown(slug)
+    const controller = new AbortController()
+    onCleanup(() => {
+      controller.abort()
+      if (scrollRafId) cancelAnimationFrame(scrollRafId)
+      scrollRafId = 0
+      copyTimers.forEach(timer => window.clearTimeout(timer))
+      copyTimers.clear()
+    })
+    fetchAndRenderMarkdown(slug, controller.signal)
   } else {
     markdownRequestVersion++
     loading.value = false
@@ -456,28 +503,22 @@ onUnmounted(() => {
 }
 
 .toc-sidebar {
-  @apply flex flex-col h-full border-r border-gray-200 dark:border-dark-600 bg-gray-50 dark:bg-dark-800;
-  width: min(240px, 30%);
-  min-width: 160px;
-  max-width: 280px;
-  overflow: hidden;
+  @apply flex min-h-0 shrink-0 flex-col overflow-hidden border-b sm:border-b-0 sm:border-r;
+  max-height: 45%;
+  background: var(--ag-paper-2);
+  border-color: var(--ag-rule);
 }
 
-@media (max-width: 640px) {
+@media (min-width: 640px) {
   .toc-sidebar {
-    position: absolute;
-    left: 0;
-    top: 0;
-    z-index: 20;
-    width: 70%;
-    max-width: 240px;
-    height: 100%;
-    box-shadow: 2px 0 8px rgba(0, 0, 0, 0.1);
+    width: clamp(160px, 30%, 240px);
+    max-height: none;
   }
 }
 
 .toc-header {
-  @apply flex items-center justify-between px-4 py-3 border-b border-gray-200 dark:border-dark-600;
+  @apply flex items-center justify-between gap-2 border-b px-3 py-1;
+  border-color: var(--ag-rule);
 }
 
 .toc-title {
@@ -485,7 +526,8 @@ onUnmounted(() => {
 }
 
 .toc-close-btn {
-  @apply p-1 rounded text-gray-400 hover:text-gray-600 dark:hover:text-dark-200 hover:bg-gray-200 dark:hover:bg-dark-600 transition-colors;
+  @apply flex h-10 w-10 items-center justify-center transition-colors;
+  color: var(--ag-ink);
 }
 
 .toc-nav {
@@ -493,12 +535,20 @@ onUnmounted(() => {
 }
 
 .toc-item {
-  @apply block px-2 py-1.5 text-sm rounded transition-colors truncate;
-  @apply text-gray-600 dark:text-dark-300 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-dark-600;
+  @apply block px-2 py-2 text-sm transition-colors;
+  color: var(--ag-ink);
+  border-inline-start: 3px solid transparent;
+  overflow-wrap: anywhere;
 }
 
+.toc-close-btn:hover,
+.toc-item:hover { background: var(--ag-paper); }
+
 .toc-item.toc-active {
-  @apply text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20 font-medium;
+  background: var(--ag-paper);
+  border-inline-start-color: var(--ag-zone-connect);
+  color: var(--ag-ink);
+  font-weight: 600;
 }
 
 .toc-level-1 { padding-left: 8px; }
@@ -507,11 +557,10 @@ onUnmounted(() => {
 .toc-level-4 { padding-left: 44px; }
 
 .toc-toggle-btn {
-  @apply absolute left-2 top-2 z-10 flex items-center px-2 py-1.5 rounded-md text-sm;
-  @apply bg-white dark:bg-dark-700 border border-gray-200 dark:border-dark-500;
-  @apply text-gray-600 dark:text-dark-300 hover:bg-gray-100 dark:hover:bg-dark-600;
-  @apply shadow-sm transition-colors cursor-pointer;
+  @apply flex min-h-10 shrink-0 items-center gap-1 self-start px-4 text-sm transition-colors;
+  color: var(--ag-ink);
 }
+.toc-toggle-btn:hover { background: var(--ag-paper-2); }
 
 .custom-embed-shell {
   @apply relative;
@@ -541,6 +590,7 @@ onUnmounted(() => {
 .markdown-page-content {
   line-height: 1.7;
   color: inherit;
+  overflow-wrap: anywhere;
 }
 .markdown-page-content h1 { @apply text-3xl font-bold mt-8 mb-4 pb-2 border-b border-gray-200 dark:border-dark-600; }
 .markdown-page-content h2 { @apply text-2xl font-bold mt-6 mb-3; }
@@ -557,25 +607,20 @@ onUnmounted(() => {
 .markdown-page-content th { @apply border border-gray-300 dark:border-dark-500 px-3 py-2 bg-gray-50 dark:bg-dark-700 font-semibold text-left; }
 .markdown-page-content td { @apply border border-gray-300 dark:border-dark-500 px-3 py-2; }
 .markdown-page-content code { @apply bg-gray-100 dark:bg-dark-700 px-1.5 py-0.5 rounded text-sm font-mono; }
-.markdown-page-content pre { @apply p-4 rounded-lg overflow-x-auto my-4 relative; background: var(--ag-paper); color: var(--ag-ink); border: 1px solid var(--ag-rule); }
-.markdown-page-content pre code { @apply bg-transparent p-0 text-inherit; }
+.markdown-page-content > :first-child { margin-top: 0; }
+.markdown-page-content pre { @apply min-w-0 overflow-x-auto p-3; color: var(--ag-ink); }
+.markdown-page-content pre code { @apply p-0 text-inherit; background: transparent !important; }
 .markdown-page-content hr { @apply my-6 border-gray-200 dark:border-dark-600; }
 
-.copy-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 4px 10px;
-  font-size: 12px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.15);
-  color: #e2e8f0;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.2s, background 0.2s;
-  font-family: inherit;
+.markdown-code-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  margin-block: 1rem;
+  background: var(--ag-paper-2);
 }
-.copy-btn:hover { background: rgba(255, 255, 255, 0.25); }
-pre:hover .copy-btn { opacity: 1; }
+.markdown-code-row .copy-btn {
+  margin: 0.25rem;
+  min-height: 2.5rem;
+}
 </style>
