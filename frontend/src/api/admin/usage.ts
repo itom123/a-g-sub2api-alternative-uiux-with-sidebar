@@ -195,8 +195,9 @@ export async function getPerformance(params: {
  * @param keyword - Email keyword to search
  * @returns List of matching users (max 30)
  */
-export async function searchUsers(keyword: string): Promise<SimpleUser[]> {
+export async function searchUsers(keyword: string, signal?: AbortSignal): Promise<SimpleUser[]> {
   const { data } = await apiClient.get<SimpleUser[]>('/admin/usage/search-users', {
+    signal,
     params: { q: keyword }
   })
   return data
@@ -208,7 +209,7 @@ export async function searchUsers(keyword: string): Promise<SimpleUser[]> {
  * @param keyword - Optional keyword to search in key name
  * @returns List of matching API keys (max 30)
  */
-export async function searchApiKeys(userId?: number, keyword?: string): Promise<SimpleApiKey[]> {
+export async function searchApiKeys(userId?: number, keyword?: string, signal?: AbortSignal): Promise<SimpleApiKey[]> {
   const params: Record<string, unknown> = {}
   if (userId !== undefined) {
     params.user_id = userId
@@ -217,6 +218,7 @@ export async function searchApiKeys(userId?: number, keyword?: string): Promise<
     params.q = keyword
   }
   const { data } = await apiClient.get<SimpleApiKey[]>('/admin/usage/search-api-keys', {
+    signal,
     params
   })
   return data

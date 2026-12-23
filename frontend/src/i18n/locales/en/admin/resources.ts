@@ -591,7 +591,7 @@ export default {
       billingModeVideo: 'Video',
       allBillingModes: 'All Billing Modes',
 	  upstreamModelAudit: 'Upstream model audit',
-	  allUpstreamModelAudit: 'All response model states',
+	  allUpstreamModelAudit: 'All states',
 	  upstreamModelMismatchOnly: 'Mismatched only',
 	  upstreamModelMatchedOnly: 'Matched only',
       ipAddress: 'IP',

@@ -99,7 +99,11 @@ export function useUsageBreakdown() {
       document.removeEventListener('keydown', keyboard, true)
     })
   })
-  watch(anchorVisible, visible => { if (!visible) close() })
+  watch(anchorVisible, visible => {
+    // WebKit moves focus first and scrolls the new column into view afterwards.
+    // The positioner hides the panel during that scroll and restores it on arrival.
+    if (!visible && detail.value?.anchor !== document.activeElement) close()
+  })
   onBeforeUnmount(stay)
 
   function active(kind: DetailKind, row: AdminUsageLog) {

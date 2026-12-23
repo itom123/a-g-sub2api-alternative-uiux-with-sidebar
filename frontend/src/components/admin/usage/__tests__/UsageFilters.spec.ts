@@ -235,6 +235,84 @@ describe('UsageFilters — user search dropdown', () => {
   })
 })
 
+describe('UsageFilters — linked search fields', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockAccountsList.mockClear()
+    mockSearchApiKeys.mockClear()
+    mockSearchUsers.mockReset()
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('cancels a pending key lookup when the selected user changes', async () => {
+    const first = deferred<{ id: number; name: string }[]>()
+    mockSearchApiKeys.mockReturnValueOnce(first.promise)
+    mockSearchUsers.mockResolvedValue([{ id: 42, email: 'sample@example.test' }])
+    const filters = defaultFilters()
+    const wrapper = mountFilters(filters)
+    const [user, key] = wrapper.findAll('input[type="text"]')
+    await key.trigger('focus')
+    await vi.advanceTimersByTimeAsync(0)
+    const signal = mockSearchApiKeys.mock.calls[0][2] as AbortSignal
+    expect(signal.aborted).toBe(false)
+    await user.setValue('sample')
+    await vi.advanceTimersByTimeAsync(300)
+    await user.trigger('keydown', { key: 'ArrowDown' })
+    await user.trigger('keydown', { key: 'Enter' })
+    expect(filters.user_id).toBe(42)
+    expect(signal.aborted).toBe(true)
+    first.resolve([{ id: 11, name: 'Prior key' }])
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Prior key')
+    await wrapper.findAll('input[type="text"]')[1].trigger('focus')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mockSearchApiKeys).toHaveBeenLastCalledWith(42, '', expect.any(AbortSignal))
+    wrapper.unmount()
+  })
+
+  it('keeps the latest account match and aborts work on unmount', async () => {
+    const pending = deferred<{ items: { id: number; name: string }[] }>()
+    mockAccountsList.mockReturnValueOnce(pending.promise)
+      .mockResolvedValueOnce({ items: [{ id: 2, name: 'Latest account' }] })
+    const wrapper = mountFilters()
+    const account = wrapper.findAll('input[type="text"]')[2]
+    await account.setValue('old')
+    await vi.advanceTimersByTimeAsync(300)
+    const { signal } = mockAccountsList.mock.calls[0][3]
+    await account.setValue('latest')
+    expect(signal.aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(300)
+    pending.resolve({ items: [{ id: 1, name: 'Earlier account' }] })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Latest account')
+    expect(wrapper.text()).not.toContain('Earlier account')
+    mockAccountsList.mockReturnValueOnce(deferred<never>().promise)
+    await account.setValue('pending')
+    await vi.advanceTimersByTimeAsync(300)
+    const last = mockAccountsList.mock.calls[2][3].signal
+    wrapper.unmount()
+    expect(last.aborted).toBe(true)
+  })
+
+  it('discards the old suggestions when Chinese text composition starts', async () => {
+    mockSearchUsers.mockResolvedValue([{ id: 42, email: 'test@example.test' }])
+    const wrapper = mountFilters()
+    const user = wrapper.find('input[type="text"]')
+    await user.setValue('t')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(true)
+    await user.trigger('compositionstart')
+    await user.trigger('keydown', { key: 'Enter', isComposing: true })
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+    expect(wrapper.emitted('change')).toBeUndefined()
+    await user.setValue('田')
+    await user.trigger('compositionend')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(mockSearchUsers).toHaveBeenLastCalledWith('田', expect.any(AbortSignal))
+    wrapper.unmount()
+  })
+})
+
 describe('UsageFilters — model options come from prop (no dup request)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
