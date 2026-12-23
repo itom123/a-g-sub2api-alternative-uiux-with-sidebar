@@ -1,11 +1,6 @@
 <template>
   <div class="ag-auth" data-testid="auth-layout">
-    <!-- Sign-in, sign-up and every other auth page (owner, 6 December 2026: "completely redesign log-in page … make it
-       cooler and shift away from the original design"). Two fields on the golden section: a terminal panel (61.8%) that
-       carries the glitching AG mark and a short session log over a field of ASCII noise, and the form on
-       paper (38.2%) under a mono path. On phones the terminal is a band above the form. Patterns taken from the design
-       references: the brand as its own ASCII art and bracket markers (opencode.ai), mono eyebrows (x.ai), one dark
-       terminal surface as the page's only picture; the rest is AG's ink, paper, square and golden-section system. -->
+    <!-- The mark and log use the same paper as the form. Only the texture fades at the join. -->
     <section class="ag-auth-terminal" :aria-label="siteName">
       <canvas ref="noiseCanvas" class="ag-auth-noise" aria-hidden="true" />
       <!-- The host alone: the page's path already heads the form on the paper side (> login), so the terminal does not
@@ -17,7 +12,9 @@
         <!-- The mark alone: it is the letters AG, so no wordmark repeats it here (owner, 6 December 2026). -->
         <AgGlitchMark class="ag-auth-mark" size="100%" :label="siteName" />
         <ol class="ag-auth-log" aria-hidden="true">
-          <li v-for="(line, index) in typedLines" :key="index"><span class="ag-auth-prompt">{{ line.prompt }}</span>{{ line.text }}<span v-if="index === typedLines.length - 1" class="ag-auth-caret">_</span></li>
+          <li v-for="(line, index) in lines" :key="index" :data-line="line.prompt + line.text + '_'">
+            <span v-if="typedLines[index]"><span class="ag-auth-prompt">{{ line.prompt }}</span>{{ typedLines[index]?.text }}<span v-if="index === typedLines.length - 1" class="ag-auth-caret">_</span></span>
+          </li>
         </ol>
         <p class="sr-only">{{ siteSubtitle }}</p>
       </div>
@@ -42,6 +39,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useDocumentVisibility, usePreferredReducedMotion } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 import ThemeToggle from '@/components/common/ThemeToggle.vue'
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
@@ -77,19 +75,28 @@ const typedLines = computed(() => {
   }
   return out
 })
+const reducedMotion = usePreferredReducedMotion()
+const visibility = useDocumentVisibility()
 let typer: ReturnType<typeof setInterval> | undefined
+function finishTyping() {
+  if (typer) clearInterval(typer)
+  typer = undefined
+  typed.value = Number.POSITIVE_INFINITY
+}
 onMounted(() => {
   appStore.fetchPublicSettings()
-  const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (reduced) return
+  if (reducedMotion.value === 'reduce' || visibility.value === 'hidden') return
   typed.value = 0
-  const total = () => lines.value.reduce((sum, line) => sum + line.text.length, 0)
+  const total = computed(() => lines.value.reduce((sum, line) => sum + line.text.length, 0))
   typer = setInterval(() => {
     typed.value += 2
-    if (typed.value >= total()) { typed.value = Number.POSITIVE_INFINITY; if (typer) clearInterval(typer) }
+    if (typed.value >= total.value) finishTyping()
   }, 28)
 })
-onBeforeUnmount(() => { if (typer) clearInterval(typer) })
+watch([reducedMotion, visibility], () => {
+  if (reducedMotion.value === 'reduce' || visibility.value === 'hidden') finishTyping()
+})
+onBeforeUnmount(finishTyping)
 
 // A field of faint ASCII signs behind the terminal, drawn on a canvas (it is texture, not text); on the mark's glitch
 // frames two of its rows re-scramble.
@@ -141,8 +148,10 @@ function drawNoise(reset = false) {
     lastWidth = width
     lastHeight = height
     context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0)
-    context.font = `12px ${getComputedStyle(canvas).getPropertyValue('--ag-font-mono') || 'monospace'}`
-    context.fillStyle = 'rgba(242, 242, 242, 0.075)'
+    const style = getComputedStyle(canvas)
+    context.font = `12px ${style.getPropertyValue('--ag-font-mono') || 'monospace'}`
+    context.fillStyle = style.getPropertyValue('--ag-ink').trim() || 'currentColor'
+    context.globalAlpha = 0.095
     context.textBaseline = 'top'
     for (let i = 0; i < rows; i++) paint(i)
   } else {
@@ -152,15 +161,29 @@ function drawNoise(reset = false) {
   changedRows = next
 }
 
+let theme: MutationObserver | undefined
 let resize: ResizeObserver | undefined
 onMounted(() => {
   drawNoise(true)
+  // Theme changes do not resize the canvas. Repaint its ink in place.
+  const root = document.documentElement
+  let dark = root.classList.contains('dark')
+  theme = new MutationObserver(() => {
+    const next = root.classList.contains('dark')
+    if (next === dark) return
+    dark = next
+    drawNoise(true)
+  })
+  theme.observe(root, { attributes: true, attributeFilter: ['class'] })
   if (typeof ResizeObserver !== 'undefined' && noiseCanvas.value) {
     resize = new ResizeObserver(() => drawNoise())
     resize.observe(noiseCanvas.value)
   }
   if (document.fonts?.status === 'loading') void document.fonts.ready.then(() => drawNoise(true))
 })
-onBeforeUnmount(() => resize?.disconnect())
+onBeforeUnmount(() => {
+  theme?.disconnect()
+  resize?.disconnect()
+})
 watch(() => frame.value.tick, () => drawNoise())
 </script>

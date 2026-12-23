@@ -1,0 +1,76 @@
+import { expect, test, type Locator } from '@playwright/test'
+import { prepare } from './fixtures'
+
+// A dialog can have no horizontal scrollbar while an icon sticks out of its
+// button. Measure the ink and text within each frame, including off-screen rows.
+async function choiceIssues(form: Locator) {
+  return form.evaluate(async (el) => {
+    await document.fonts.ready
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const issues: string[] = []
+    const body = el.closest<HTMLElement>('.modal-body')!
+    if (body.scrollWidth > body.clientWidth + 1) issues.push('dialog body overflow')
+    for (const button of el.querySelectorAll<HTMLButtonElement>('.ag-platform-grid button, .ag-choice-grid button')) {
+      if (!button.getClientRects().length) continue
+      const label = button.innerText.trim()
+      const frame = button.getBoundingClientRect()
+      const style = getComputedStyle(button)
+      if (style.borderTopWidth !== '1px' || !button.hasAttribute('aria-pressed')) issues.push(label + ' frame or state')
+      if (button.scrollWidth > button.clientWidth + 1) issues.push(label + ' content')
+      for (const child of button.querySelectorAll('svg, .ag-choice-label, .ag-choice-detail')) {
+        const rect = child.getBoundingClientRect()
+        if (rect.left < frame.left + 1 || rect.right > frame.right - 1 ||
+          rect.top < frame.top + 1 || rect.bottom > frame.bottom - 1) issues.push(label + ' crosses frame')
+        if (child.matches('svg') && rect.width < 14) issues.push(label + ' squeezed glyph')
+        const range = document.createRange()
+        range.selectNodeContents(child)
+        for (const line of range.getClientRects()) {
+          if (line.left < frame.left + 1 || line.right > frame.right - 1) issues.push(label + ' text')
+        }
+      }
+    }
+    return issues
+  })
+}
+
+for (const locale of ['en', 'zh'] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`add account choices fit and keep their state · ${locale} ${theme}`, async ({ page }, info) => {
+      test.setTimeout(120_000)
+      const phone = info.project.name === 'phone'
+      await prepare(page, theme, true, 'admin', locale)
+      await page.goto('/admin/accounts')
+      await page.locator('.btn-primary').filter({ hasText: /添加账号|Add Account|Create Account/i }).first().click()
+      const form = page.locator('#create-account-form')
+      const choices = form.locator('.ag-platform-grid button')
+      await expect(choices.filter({ hasText: 'Ollama' })).toHaveCount(1)
+      await expect(choices.filter({ hasText: 'Antigravity' })).toHaveCount(1)
+      const count = await choices.count()
+      expect(count).toBeGreaterThanOrEqual(14)
+      for (const width of phone ? [639, 390, 360, 320] : [640, 767, 768, 1023, 1024, 1920, 1440]) {
+        await page.setViewportSize({ width, height: phone ? 820 : 1000 })
+        expect(await choiceIssues(form), `${width}px`).toEqual([])
+        const types = form.locator('.ag-choice-grid').first().locator('button')
+        await expect(types).toHaveCount(4)
+        const columns = await types.evaluateAll(items => new Set(items.map(b => b.getBoundingClientRect().left)).size)
+        expect(columns).toBeLessThanOrEqual(2)
+        if (width <= 390) expect(columns).toBe(1)
+        if (width >= 1024) expect(columns).toBe(2)
+      }
+      for (let i = 0; i < count; i++) {
+        const option = choices.nth(i)
+        if (phone) await option.tap()
+        else await option.press('Space')
+        await expect(option).toHaveAttribute('aria-pressed', 'true')
+        await expect(form.locator('.ag-platform-grid [aria-pressed=true]')).toHaveCount(1)
+        expect(await choiceIssues(form), await option.innerText()).toEqual([])
+      }
+      await choices.filter({ hasText: 'Ollama' }).click()
+      const modes = form.locator('.ag-choice-grid').first().locator('button')
+      await modes.nth(1).click()
+      await expect(modes.nth(0)).toHaveAttribute('aria-pressed', 'false')
+      await expect(modes.nth(1)).toHaveAttribute('aria-pressed', 'true')
+      expect(await choiceIssues(form)).toEqual([])
+    })
+  }
+}

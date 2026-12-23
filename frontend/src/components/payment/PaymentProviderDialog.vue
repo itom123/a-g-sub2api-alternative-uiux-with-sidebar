@@ -183,14 +183,7 @@
                 spellcheck="false"
                 :placeholder="editing ? t('admin.accounts.leaveEmptyToKeep') : (field.defaultValue || '')"
               />
-              <button
-                type="button"
-                @click="visibleFields[field.key] = !visibleFields[field.key]"
-                class="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              >
-                <Icon name="eyeOff" size="sm" v-if="visibleFields[field.key]" />
-                <Icon name="eye" size="sm" v-else />
-              </button>
+              <RevealButton v-model="visibleFields[field.key]" :field="field.label" />
             </div>
             <Select
               v-else-if="field.options?.length"
@@ -320,6 +313,7 @@
 </template>
 
 <script setup lang="ts">
+import RevealButton from '@/components/common/RevealButton.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { reactive, computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'

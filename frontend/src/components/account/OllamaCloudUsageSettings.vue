@@ -116,6 +116,7 @@
           </p>
         </div>
         <Toggle
+          :aria-label="t('admin.accounts.ollamaCloud.autoRefresh')"
           :model-value="state.auto_refresh_enabled"
           :disabled="saving"
           data-testid="ollama-cloud-auto-refresh"

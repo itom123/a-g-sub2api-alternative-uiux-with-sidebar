@@ -130,19 +130,14 @@
                 <legend class="fleet-field-label">Offered models</legend>
                 <ul class="fleet-model-list">
                   <li v-for="model in offeredModels(item)" :key="model" class="fleet-model" :data-on="isOn(item, model) || undefined">
-                    <button
-                      type="button"
-                      class="ag-switch ag-switch-fluid fleet-model-switch"
-                      role="switch"
-                      :aria-checked="isOn(item, model)"
+                    <Toggle
+                      class="ag-switch-fluid fleet-model-switch"
+                      :model-value="isOn(item, model)"
                       :aria-label="`Offer ${model}`"
                       :disabled="busy(item) || !!item.deletion_scheduled_at"
                       data-testid="fleet-model-toggle"
-                      @click="toggleModel(item, model)"
-                    >
-                      <span class="ag-switch-track" aria-hidden="true"><span class="ag-switch-knob" /></span>
-                      <span class="ag-switch-label">{{ model }}</span>
-                    </button>
+                      @update:model-value="toggleModel(item, model)"
+                    >{{ model }}</Toggle>
                     <span v-if="draftOf(item).defaultModel === model" class="fleet-default-tag" data-testid="fleet-model-default-tag">Default</span>
                   </li>
                 </ul>
@@ -193,6 +188,7 @@
 </template>
 
 <script setup lang="ts">
+import Toggle from '@/components/common/Toggle.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Select from '@/components/common/Select.vue'

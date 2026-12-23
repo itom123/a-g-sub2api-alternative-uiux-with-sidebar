@@ -56,15 +56,7 @@
               :class="{ 'input-error': errors.password }"
               :placeholder="t('auth.passwordPlaceholder')"
             />
-            <button
-              type="button"
-              @click="showPassword = !showPassword"
-              :disabled="authActionDisabled"
-              class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-gray-400 transition-colors hover:text-gray-600 dark:hover:text-dark-300"
-            >
-              <Icon v-if="showPassword" name="eyeOff" size="md" />
-              <Icon v-else name="eye" size="md" />
-            </button>
+            <RevealButton v-model="showPassword" :disabled="authActionDisabled" aria-controls="password" />
           </div>
           <div class="mt-1 flex items-center justify-between">
             <span></span>
@@ -222,6 +214,7 @@
 </template>
 
 <script setup lang="ts">
+import RevealButton from '@/components/common/RevealButton.vue'
 import { computed, ref, reactive, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'

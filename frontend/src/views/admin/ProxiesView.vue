@@ -418,13 +418,7 @@
               class="input pr-10"
               :placeholder="t('admin.proxies.optionalAuth')"
             />
-            <button
-              type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              @click="createPasswordVisible = !createPasswordVisible"
-            >
-              <Icon :name="createPasswordVisible ? 'eyeOff' : 'eye'" size="md" />
-            </button>
+            <RevealButton v-model="createPasswordVisible" />
           </div>
         </div>
         <div>
@@ -635,13 +629,7 @@
               class="input pr-10"
               @input="editPasswordDirty = true"
             />
-            <button
-              type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              @click="editPasswordVisible = !editPasswordVisible"
-            >
-              <Icon :name="editPasswordVisible ? 'eyeOff' : 'eye'" size="md" />
-            </button>
+            <RevealButton v-model="editPasswordVisible" />
           </div>
         </div>
         <div>
@@ -887,6 +875,7 @@
 </template>
 
 <script setup lang="ts">
+import RevealButton from '@/components/common/RevealButton.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

@@ -16,6 +16,7 @@
       </p>
     </div>
     <Toggle
+      :aria-label="t('userSubscriptions.balanceOverflow.title')"
       :model-value="adminAllowed && enabled"
       :disabled="!adminAllowed || saving"
       data-testid="balance-overflow-toggle"

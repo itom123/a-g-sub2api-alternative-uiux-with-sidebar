@@ -71,7 +71,10 @@
           <label class="input-label">{{ t('admin.users.form.balanceOverflowAdminAllowed') }}</label>
           <p class="input-hint">{{ t('admin.users.form.balanceOverflowAdminAllowedHint') }}</p>
         </div>
-        <Toggle v-model="form.balance_overflow_admin_allowed" data-test="balance-overflow-admin-toggle" />
+        <Toggle
+          :aria-label="t('admin.users.form.balanceOverflowAdminAllowed')"
+          v-model="form.balance_overflow_admin_allowed" data-test="balance-overflow-admin-toggle"
+        />
       </div>
       <UserAttributeForm v-model="form.customAttributes" :user-id="user?.id" />
     </form>

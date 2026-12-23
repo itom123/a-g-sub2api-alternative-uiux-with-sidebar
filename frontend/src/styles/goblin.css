@@ -247,24 +247,103 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 .ag-filter-label { width: auto; min-width: 0; overflow-wrap: anywhere; }
 .ag-filter-row > :last-child { min-width: 0; }
 .ag-filter-row button { border: 1px solid var(--ag-rule); }
-:root body .ag-choice { position: relative; border: 1px solid var(--ag-rule) !important; padding-right: 28px; min-width: 0; }
-:root body .ag-choice[aria-pressed="true"], :root body .ag-choice[aria-pressed="true"] * { background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
-:root body .ag-choice[aria-pressed="true"]::before { content: '✓'; position: absolute; top: 0; right: 0; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; background: var(--ag-ink); color: var(--ag-paper) !important; font-size: 12px; line-height: 1; pointer-events: none; }
-:root body .ag-choice:hover:not([aria-pressed="true"]) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
-.ag-platform-grid { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; padding: 0 !important; }
+/* A choice owns one frame. Keep the state mark outside the copy. */
+:root body .ag-choice {
+  position: relative;
+  min-width: 0;
+  min-height: 39px;
+  padding-inline-end: 24px;
+  border: 1px solid var(--ag-rule) !important;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root body .ag-choice[aria-pressed="true"]:not(#ag),
+:root body .ag-choice[aria-pressed="true"] *:not(#ag) {
+  background: var(--ag-paper) !important;
+  color: var(--ag-ink) !important;
+  --ag-select-fill: var(--ag-ink);
+  --ag-select-text: var(--ag-paper);
+}
+:root body .ag-choice[aria-pressed="true"]::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: 19px;
+  height: 19px;
+  background: var(--ag-ink) var(--ag-check-on) no-repeat center / 13px 13px;
+  pointer-events: none;
+}
+@media (hover: hover) {
+  :root body .ag-choice:enabled:hover:not([aria-pressed="true"]):not(#ag) {
+    background: color-mix(in srgb, var(--ag-ink) 7%, var(--ag-paper)) !important;
+  }
+}
+:root body .ag-choice:enabled:active:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+.ag-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
 :root body .ag-platform-grid > div { display: contents !important; }
-.ag-platform-grid .ag-choice { padding: 12px 28px 12px 12px; }
-:root body .ag-switch { min-width: 5.75rem; justify-content: center; min-height: 30px; padding: 4px 8px; border: 1px solid var(--ag-rule); background: var(--ag-paper) !important; color: var(--ag-ink) !important; font-size: 12px; white-space: nowrap; }
-:root body .ag-switch > span { background: transparent !important; border: 0; color: inherit !important; }
-:root body .ag-switch[aria-checked="true"] { background: var(--ag-ink) !important; color: var(--ag-paper) !important; }
-:root body .ag-switch[aria-checked="true"] > span { background: transparent !important; color: var(--ag-paper) !important; }
-.ag-switch-indicator { font-size: 16px; font-weight: 700; line-height: 1; }
-/* Older inline switches retain their thumb and gain an explicit state label. */
-:root body button:has(> span.pointer-events-none.inline-block.bg-white) { width: 64px !important; height: 28px !important; padding: 0 !important; position: relative; }
-:root body button > span.pointer-events-none.inline-block.bg-white { position: absolute; left: 2px; top: 2px; width: 22px; height: 22px; transform: none !important; border: 1px solid var(--ag-rule); }
-:root body button > span.pointer-events-none.inline-block.bg-white:is(.translate-x-4, .translate-x-5) { left: auto; right: 2px; }
-:root body button:has(> span.pointer-events-none.inline-block.bg-white)::after { content: 'OFF'; position: absolute; right: 8px; top: 4px; font-size: 12px; line-height: 18px; color: var(--ag-ink) !important; }
-:root body button:has(> span.pointer-events-none.inline-block.bg-white:is(.translate-x-4, .translate-x-5))::after { content: 'ON'; left: 8px; right: auto; color: var(--ag-paper) !important; }
+:root body .ag-platform-grid .ag-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 4px;
+  text-align: center;
+}
+:root body .ag-platform-grid .ag-choice > svg { width: 19px; height: 19px; flex-shrink: 0; }
+.ag-choice-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 8px;
+}
+:root body .ag-choice-grid > .ag-choice {
+  flex: 1 1 16rem;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 24px 12px 12px;
+  text-align: start;
+}
+:root body .ag-choice-grid:has(> :nth-child(4)) > .ag-choice {
+  flex-basis: max(16rem, 50% - 4px);
+}
+:root body .ag-choice-grid.ag-choice-compact > .ag-choice {
+  flex-basis: 9rem;
+  justify-content: center;
+  padding: 8px 22px;
+  text-align: center;
+}
+.ag-choice-grid .ag-choice > svg { flex-shrink: 0; }
+.ag-choice-copy { min-width: 0; max-width: 100%; display: grid; gap: 3px; }
+.ag-choice-label { font-weight: 600; font-size: 15px; line-height: 1.45; text-wrap: balance; }
+.ag-platform-grid .ag-choice-label { font-size: 12px; }
+:root body .ag-choice .ag-choice-detail:not(#ag),
+:root body .ag-choice .ag-choice-notes:not(#ag) {
+  font-size: 12px;
+  line-height: 1.6;
+  color: color-mix(in srgb, var(--ag-ink) 69%, var(--ag-paper)) !important;
+  text-wrap: pretty;
+}
+.ag-choice-notes { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.ag-choice-notes > span + span { padding-inline-start: 12px; border-inline-start: 1px solid currentColor; }
+.ag-form-steps > div { min-width: 0; }
+.ag-form-steps > div > div > div { flex: none; }
+.ag-form-steps > div > div > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+@media (max-width: 639px) {
+  .ag-form-steps > div { display: grid; grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr); gap: 12px; }
+  .ag-form-steps > div > div { margin-left: 0 !important; }
+  .ag-form-steps > div > div:nth-child(2) { width: 100%; }
+  .ag-form-steps > div > div > span { font-size: 12px; }
+  :root body .ag-choice-grid > .ag-choice { gap: 8px; padding: 10px 22px 10px 10px; }
+}
 :root body :is(.ag-help-tooltip, .ag-chart-tooltip) { max-width: calc(100vw - 16px); background: var(--ag-ink) !important; color: var(--ag-paper) !important; border: 1px solid var(--ag-paper) !important; outline: 1px solid var(--ag-ink); opacity: 1; overflow-wrap: anywhere; }
 :root body :is(.ag-help-tooltip, .ag-chart-tooltip) * { color: inherit !important; background: transparent !important; }
 .ag-chart-tooltip { position: fixed; z-index: 100000; width: max-content; max-height: calc(100dvh - 24px); overflow: auto; padding: 12px; font: 13px/1.5 var(--ag-font); pointer-events: none; }
@@ -304,12 +383,6 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 }
 
 :root body .date-picker-input { background: var(--ag-paper) !important; border: 1px solid var(--ag-rule); }
-/* Legacy inline toggles also need a visible thumb in their off state. */
-:root body button:has(> span.pointer-events-none.inline-block.bg-white) { background: var(--ag-paper) !important; border: 1px solid var(--ag-rule) !important; }
-:root body button > span.pointer-events-none.inline-block.bg-white { background: var(--ag-ink) !important; }
-:root body button:has(> span.pointer-events-none.inline-block.bg-white:is(.translate-x-4, .translate-x-5)) { background: var(--ag-ink) !important; }
-:root body button > span.pointer-events-none.inline-block.bg-white:is(.translate-x-4, .translate-x-5) { background: var(--ag-paper) !important; }
-
 /* Usage windows distinguish read-only measurements from credit-spending actions. */
 .ag-account-usage { width: 360px; max-width: 100%; min-width: 280px; white-space: normal; font-size: 13px; line-height: 1.5; }
 :root body .ag-account-usage :is(.text-\[9px\], .text-\[10px\], .text-\[11px\]) { font-size: 12px; line-height: 1.5; }

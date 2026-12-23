@@ -194,7 +194,10 @@
                       {{ t("admin.settings.overloadCooldown.enabledHint") }}
                     </p>
                   </div>
-                  <Toggle v-model="overloadCooldownForm.enabled" />
+                  <Toggle
+                    :aria-label="t('admin.settings.overloadCooldown.enabled')"
+                    v-model="overloadCooldownForm.enabled"
+                  />
                 </div>
 
                 <div
@@ -295,7 +298,10 @@
                       {{ t("admin.settings.rateLimit429Cooldown.enabledHint") }}
                     </p>
                   </div>
-                  <Toggle v-model="rateLimit429CooldownForm.enabled" />
+                  <Toggle
+                    :aria-label="t('admin.settings.rateLimit429Cooldown.enabled')"
+                    v-model="rateLimit429CooldownForm.enabled"
+                  />
                 </div>
 
                 <div
@@ -404,7 +410,10 @@
                       {{ t("admin.settings.streamTimeout.enabledHint") }}
                     </p>
                   </div>
-                  <Toggle v-model="streamTimeoutForm.enabled" />
+                  <Toggle
+                    :aria-label="t('admin.settings.streamTimeout.enabled')"
+                    v-model="streamTimeoutForm.enabled"
+                  />
                 </div>
 
                 <!-- Settings - Only show when enabled -->
@@ -584,7 +593,7 @@
                       {{ t("admin.settings.rectifier.enabledHint") }}
                     </p>
                   </div>
-                  <Toggle v-model="rectifierForm.enabled" />
+                  <Toggle :aria-label="t('admin.settings.rectifier.enabled')" v-model="rectifierForm.enabled" />
                 </div>
 
                 <!-- Sub-toggles (only show when master is enabled) -->
@@ -608,6 +617,7 @@
                       </p>
                     </div>
                     <Toggle
+                      :aria-label="t('admin.settings.rectifier.thinkingSignature')"
                       v-model="rectifierForm.thinking_signature_enabled"
                     />
                   </div>
@@ -625,7 +635,10 @@
                         {{ t("admin.settings.rectifier.thinkingBudgetHint") }}
                       </p>
                     </div>
-                    <Toggle v-model="rectifierForm.thinking_budget_enabled" />
+                    <Toggle
+                      :aria-label="t('admin.settings.rectifier.thinkingBudget')"
+                      v-model="rectifierForm.thinking_budget_enabled"
+                    />
                   </div>
 
                   <!-- API Key Signature Rectifier -->
@@ -641,7 +654,10 @@
                         {{ t("admin.settings.rectifier.apikeySignatureHint") }}
                       </p>
                     </div>
-                    <Toggle v-model="rectifierForm.apikey_signature_enabled" />
+                    <Toggle
+                      :aria-label="t('admin.settings.rectifier.apikeySignature')"
+                      v-model="rectifierForm.apikey_signature_enabled"
+                    />
                   </div>
 
                   <!-- Custom Patterns (only when apikey_signature_enabled) -->
@@ -1323,7 +1339,10 @@
                     }}
                   </p>
                 </div>
-                <Toggle v-model="form.registration_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.registration.enableRegistration')"
+                  v-model="form.registration_enabled"
+                />
               </div>
 
               <!-- Email Verification -->
@@ -1338,7 +1357,10 @@
                     {{ t("admin.settings.registration.emailVerificationHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.email_verify_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.registration.emailVerification')"
+                  v-model="form.email_verify_enabled"
+                />
               </div>
 
               <!-- Email Suffix Whitelist -->
@@ -1423,6 +1445,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.registration.emailDomainQuota')"
                   v-model="form.registration_email_domain_quota_enabled"
                 />
               </div>
@@ -1442,7 +1465,10 @@
                     {{ t("admin.settings.registration.promoCodeHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.promo_code_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.registration.promoCode')"
+                  v-model="form.promo_code_enabled"
+                />
               </div>
 
               <!-- Invitation Code -->
@@ -1457,7 +1483,10 @@
                     {{ t("admin.settings.registration.invitationCodeHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.invitation_code_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.registration.invitationCode')"
+                  v-model="form.invitation_code_enabled"
+                />
               </div>
               <!-- Which invitation codes admit a new user right now -->
               <p
@@ -1485,7 +1514,10 @@
                     {{ t("admin.settings.registration.passwordResetHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.password_reset_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.registration.passwordReset')"
+                  v-model="form.password_reset_enabled"
+                />
               </div>
               <!-- Frontend URL - Only show when password reset is enabled -->
               <div
@@ -1530,6 +1562,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.registration.totp')"
                   v-model="form.totp_enabled"
                   data-testid="totp-toggle"
                   :disabled="!form.totp_encryption_key_configured"
@@ -1551,6 +1584,7 @@
                     </p>
                   </div>
                   <Toggle
+                    :aria-label="t('admin.settings.security.passkey')"
                     v-model="form.passkey_enabled"
                     data-testid="passkey-toggle"
                     :disabled="!form.passkey_configured"
@@ -1607,7 +1641,10 @@
                     {{ t("admin.settings.security.stepUpHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.step_up_enabled" data-testid="step-up-toggle" />
+                <Toggle
+                  :aria-label="t('admin.settings.security.stepUp')"
+                  v-model="form.step_up_enabled" data-testid="step-up-toggle"
+                />
               </div>
 
               <!-- 会话 IP/UA 绑定 -->
@@ -1622,7 +1659,10 @@
                     {{ t("admin.settings.security.sessionBindingHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.session_binding_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.security.sessionBinding')"
+                  v-model="form.session_binding_enabled"
+                />
               </div>
 
               <!-- 审计日志保留天数 -->
@@ -1669,7 +1709,10 @@
                     {{ t("admin.settings.apiKeyAcl.trustForwardedIpHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.api_key_acl_trust_forwarded_ip" />
+                <Toggle
+                  :aria-label="t('admin.settings.apiKeyAcl.trustForwardedIp')"
+                  v-model="form.api_key_acl_trust_forwarded_ip"
+                />
               </div>
 
               <div
@@ -1790,7 +1833,10 @@
                       {{ t("admin.settings.panelRateLimit.enabledHint") }}
                     </p>
                   </div>
-                  <Toggle v-model="panelRateLimitForm.enabled" />
+                  <Toggle
+                    :aria-label="t('admin.settings.panelRateLimit.enabled')"
+                    v-model="panelRateLimitForm.enabled"
+                  />
                 </div>
 
                 <div
@@ -1880,7 +1926,10 @@
                         {{ t("admin.settings.panelRateLimit.exemptAdminHint") }}
                       </p>
                     </div>
-                    <Toggle v-model="panelRateLimitForm.exempt_admin" />
+                    <Toggle
+                      :aria-label="t('admin.settings.panelRateLimit.exemptAdmin')"
+                      v-model="panelRateLimitForm.exempt_admin"
+                    />
                   </div>
                 </div>
 
@@ -1949,6 +1998,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.captcha.enable')"
                   v-model="captchaMasterEnabled"
                   data-testid="captcha-enabled-toggle"
                 />
@@ -2356,7 +2406,7 @@
                     {{ t("admin.settings.linuxdo.enableHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.linuxdo_connect_enabled" />
+                <Toggle :aria-label="t('admin.settings.linuxdo.enable')" v-model="form.linuxdo_connect_enabled" />
               </div>
 
               <div
@@ -2486,7 +2536,7 @@
                         }}
                       </p>
                     </div>
-                    <Toggle v-model="form.github_oauth_enabled" />
+                    <Toggle aria-label="GitHub OAuth" v-model="form.github_oauth_enabled" />
                   </div>
 
                   <div v-if="form.github_oauth_enabled" class="mt-4 space-y-4">
@@ -2596,7 +2646,7 @@
                         }}
                       </p>
                     </div>
-                    <Toggle v-model="form.google_oauth_enabled" />
+                    <Toggle aria-label="Google OAuth" v-model="form.google_oauth_enabled" />
                   </div>
 
                   <div v-if="form.google_oauth_enabled" class="mt-4 space-y-4">
@@ -2701,6 +2751,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.wechatConnect.enabledLabel')"
                   v-model="form.wechat_connect_enabled"
                   data-testid="wechat-connect-enabled"
                 />
@@ -2729,6 +2780,7 @@
                         </p>
                       </div>
                       <Toggle
+                        :aria-label="localText('PC 应用', 'PC App')"
                         :model-value="form.wechat_connect_open_enabled"
                         data-testid="wechat-connect-open-enabled"
                         @update:model-value="handleWeChatOpenEnabledChange"
@@ -2802,6 +2854,7 @@
                         </p>
                       </div>
                       <Toggle
+                        :aria-label="localText('公众号', 'Official Account')"
                         :model-value="form.wechat_connect_mp_enabled"
                         data-testid="wechat-connect-mp-enabled"
                         @update:model-value="handleWeChatMPEnabledChange"
@@ -2880,6 +2933,7 @@
                         </p>
                       </div>
                       <Toggle
+                        :aria-label="localText('移动应用', 'Mobile App')"
                         :model-value="form.wechat_connect_mobile_enabled"
                         data-testid="wechat-connect-mobile-enabled"
                         @update:model-value="handleWeChatMobileEnabledChange"
@@ -3042,7 +3096,7 @@
                     {{ t("admin.settings.dingtalk.enableHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.dingtalk_connect_enabled" />
+                <Toggle :aria-label="t('admin.settings.dingtalk.enable')" v-model="form.dingtalk_connect_enabled" />
               </div>
 
               <div
@@ -3164,7 +3218,10 @@
                         {{ t("admin.settings.dingtalk.bypassRegistrationHint") }}
                       </p>
                     </div>
-                    <Toggle v-model="form.dingtalk_connect_bypass_registration" />
+                    <Toggle
+                      :aria-label="t('admin.settings.dingtalk.bypassRegistration')"
+                      v-model="form.dingtalk_connect_bypass_registration"
+                    />
                   </div>
 
                   <!-- 身份同步开关（仅 internal_only 模式下可见） -->
@@ -3181,7 +3238,10 @@
                           {{ t("admin.settings.dingtalk.syncDisplayNameHint") }}
                         </p>
                       </div>
-                      <Toggle v-model="form.dingtalk_connect_sync_display_name" />
+                      <Toggle
+                        :aria-label="t('admin.settings.dingtalk.syncDisplayName')"
+                        v-model="form.dingtalk_connect_sync_display_name"
+                      />
                     </div>
                     <div v-if="form.dingtalk_connect_sync_display_name" class="space-y-2">
                       <div class="flex items-center gap-2">
@@ -3227,7 +3287,10 @@
                           {{ t("admin.settings.dingtalk.syncCorpEmailPermissionHint") }}
                         </p>
                       </div>
-                      <Toggle v-model="form.dingtalk_connect_sync_corp_email" />
+                      <Toggle
+                        :aria-label="t('admin.settings.dingtalk.syncCorpEmail')"
+                        v-model="form.dingtalk_connect_sync_corp_email"
+                      />
                     </div>
                     <div v-if="form.dingtalk_connect_sync_corp_email" class="space-y-2">
                       <div class="flex items-center gap-2">
@@ -3273,7 +3336,10 @@
                           {{ t("admin.settings.dingtalk.syncDeptPermissionHint") }}
                         </p>
                       </div>
-                      <Toggle v-model="form.dingtalk_connect_sync_dept" />
+                      <Toggle
+                        :aria-label="t('admin.settings.dingtalk.syncDept')"
+                        v-model="form.dingtalk_connect_sync_dept"
+                      />
                     </div>
                     <div v-if="form.dingtalk_connect_sync_dept" class="space-y-2">
                       <div class="flex items-center gap-2">
@@ -3330,7 +3396,7 @@
                     {{ t("admin.settings.oidc.enableHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.oidc_connect_enabled" />
+                <Toggle :aria-label="t('admin.settings.oidc.enable')" v-model="form.oidc_connect_enabled" />
               </div>
 
               <div
@@ -3631,6 +3697,7 @@
                       </label>
                     </div>
                     <Toggle
+                      :aria-label="t('admin.settings.oidc.usePkce')"
                       v-model="form.oidc_connect_use_pkce"
                       data-testid="oidc-connect-use-pkce"
                     />
@@ -3645,6 +3712,7 @@
                       </label>
                     </div>
                     <Toggle
+                      :aria-label="t('admin.settings.oidc.validateIdToken')"
                       v-model="form.oidc_connect_validate_id_token"
                       data-testid="oidc-connect-validate-id-token"
                     />
@@ -3659,6 +3727,7 @@
                       </label>
                     </div>
                     <Toggle
+                      :aria-label="t('admin.settings.oidc.requireEmailVerified')"
                       v-model="form.oidc_connect_require_email_verified"
                     />
                   </div>
@@ -4021,7 +4090,10 @@
                     {{ t("admin.settings.authSourceDefaults.requireEmailHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.force_email_on_third_party_signup" />
+                <Toggle
+                  :aria-label="t('admin.settings.authSourceDefaults.requireEmailLabel')"
+                  v-model="form.force_email_on_third_party_signup"
+                />
               </div>
 
               <div class="space-y-4">
@@ -4040,6 +4112,7 @@
                       </p>
                     </div>
                     <Toggle
+                      :aria-label="authSource.title"
                       v-model="
                         authSourceDefaults[authSource.source].grant_on_signup
                       "
@@ -4108,6 +4181,7 @@
                         </p>
                       </div>
                       <Toggle
+                        :aria-label="t('admin.settings.authSourceDefaults.grantOnFirstBindLabel')"
                         v-model="
                           authSourceDefaults[authSource.source]
                             .grant_on_first_bind
@@ -4517,6 +4591,7 @@
                     </p>
                   </div>
                   <Toggle
+                    :aria-label="t('admin.settings.gatewayForwarding.codexAllowAppServer')"
                     v-model="form.codex_cli_only_allow_app_server_clients"
                   />
                 </div>
@@ -4921,7 +4996,10 @@
                     {{ t("admin.settings.scheduling.allowUngroupedKeyHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.allow_ungrouped_key_scheduling" />
+                <Toggle
+                  :aria-label="t('admin.settings.scheduling.allowUngroupedKey')"
+                  v-model="form.allow_ungrouped_key_scheduling"
+                />
               </div>
 
               <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
@@ -5013,6 +5091,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.openaiExperimentalScheduler.lowRatePriorityTitle')"
                   v-model="form.openai_low_upstream_rate_priority_enabled"
                   data-testid="openai-low-rate-priority-toggle"
                 />
@@ -5063,6 +5142,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.openaiExperimentalScheduler.title')"
                   v-model="form.openai_advanced_scheduler_enabled"
                   data-testid="openai-advanced-scheduler-toggle"
                 />
@@ -5084,7 +5164,10 @@
                     }}
                   </p>
                 </div>
-                <Toggle v-model="form.openai_advanced_scheduler_sticky_weighted_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.openaiExperimentalScheduler.stickyWeightedTitle')"
+                  v-model="form.openai_advanced_scheduler_sticky_weighted_enabled"
+                />
               </div>
 
               <div
@@ -5103,7 +5186,10 @@
                     }}
                   </p>
                 </div>
-                <Toggle v-model="form.openai_advanced_scheduler_subscription_priority_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.openaiExperimentalScheduler.subscriptionPriorityTitle')"
+                  v-model="form.openai_advanced_scheduler_subscription_priority_enabled"
+                />
               </div>
 
               <div
@@ -5225,6 +5311,7 @@
                     </p>
                   </div>
                   <Toggle
+                    :aria-label="t('admin.settings.gatewayForwarding.grokCrossClientMap')"
                     v-model="form.grok_cross_client_model_map_enabled"
                     data-testid="grok-cross-client-model-map-toggle"
                   />
@@ -5300,7 +5387,10 @@
                     }}
                   </p>
                 </div>
-                <Toggle v-model="form.enable_fingerprint_unification" />
+                <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.fingerprintUnification')"
+                  v-model="form.enable_fingerprint_unification"
+                />
               </div>
 
               <!-- Metadata Passthrough -->
@@ -5321,7 +5411,10 @@
                     }}
                   </p>
                 </div>
-                <Toggle v-model="form.enable_metadata_passthrough" />
+                <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.metadataPassthrough')"
+                  v-model="form.enable_metadata_passthrough"
+                />
               </div>
 
               <!-- CCH Signing -->
@@ -5336,7 +5429,10 @@
                     {{ t("admin.settings.gatewayForwarding.cchSigningHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.enable_cch_signing" />
+                <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.cchSigning')"
+                  v-model="form.enable_cch_signing"
+                />
               </div>
 
               <!-- Claude OAuth System Prompt Injection -->
@@ -5360,6 +5456,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.claudeOAuthSystemPromptInjection')"
                   v-model="form.enable_claude_oauth_system_prompt_injection"
                 />
               </div>
@@ -5450,7 +5547,10 @@
                         >
                           <Icon name="arrowDown" size="xs" />
                         </button>
-                        <Toggle v-model="block.enabled" />
+                        <Toggle
+                          :aria-label="t('admin.settings.gatewayForwarding.claudeOAuthSystemPromptBlocks') + ' ' + (index + 1)"
+                          v-model="block.enabled"
+                        />
                         <button
                           type="button"
                           class="btn btn-secondary btn-sm px-2 text-red-600 hover:text-red-700 dark:text-red-400"
@@ -5528,7 +5628,10 @@
                               }}
                             </label>
                           </div>
-                          <Toggle v-model="block.cacheControlEnabled" />
+                          <Toggle
+                            :aria-label="t('admin.settings.gatewayForwarding.systemBlockCacheControl')"
+                            v-model="block.cacheControlEnabled"
+                          />
                         </div>
                         <div v-if="block.cacheControlEnabled">
                           <Select
@@ -5591,6 +5694,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.anthropicCacheTTL1hInjection')"
                   v-model="form.enable_anthropic_cache_ttl_1h_injection"
                 />
               </div>
@@ -5615,7 +5719,10 @@
                     }}
                   </p>
                 </div>
-                <Toggle v-model="form.rewrite_message_cache_control" />
+                <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.rewriteMessageCacheControl')"
+                  v-model="form.rewrite_message_cache_control"
+                />
               </div>
 
               <!-- 客户端 dateline 归一化（仅 Anthropic OAuth/SetupToken） -->
@@ -5639,6 +5746,7 @@
                   </p>
                 </div>
                 <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.clientDatelineNormalization')"
                   v-model="form.enable_client_dateline_normalization"
                 />
               </div>
@@ -5759,7 +5867,10 @@
                     {{ codexSyncedVersionLabel }}
                   </p>
                 </div>
-                <Toggle v-model="form.openai_codex_version_auto_sync_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.openaiCodexVersionAutoSync')"
+                  v-model="form.openai_codex_version_auto_sync_enabled"
+                />
               </div>
 
               <!-- Claude Code 客户端版本号 -->
@@ -5814,7 +5925,10 @@
                     {{ claudeSyncedVersionLabel }}
                   </p>
                 </div>
-                <Toggle v-model="form.claude_code_version_auto_sync_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.gatewayForwarding.claudeCodeVersionAutoSync')"
+                  v-model="form.claude_code_version_auto_sync_enabled"
+                />
               </div>
 
             </div>
@@ -5845,7 +5959,10 @@
                     {{ t("admin.settings.webSearchEmulation.enabledHint") }}
                   </p>
                 </div>
-                <Toggle v-model="webSearchConfig.enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.webSearchEmulation.enabled')"
+                  v-model="webSearchConfig.enabled"
+                />
               </div>
 
               <!-- Providers -->
@@ -6259,7 +6376,7 @@
                     {{ t("admin.settings.site.backendModeDescription") }}
                   </p>
 	                </div>
-	                <Toggle v-model="form.backend_mode_enabled" />
+	                <Toggle :aria-label="t('admin.settings.site.backendMode')" v-model="form.backend_mode_enabled" />
 	              </div>
 
 	              <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -6557,7 +6674,10 @@
                     {{ t("admin.settings.site.compactHomeHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.compact_home_enabled" data-testid="compact-home-toggle" />
+                <Toggle
+                  :aria-label="t('admin.settings.site.compactHome')"
+                  v-model="form.compact_home_enabled" data-testid="compact-home-toggle"
+                />
               </div>
 
               <!-- Hide CCS Import Button -->
@@ -6572,7 +6692,10 @@
                     {{ t("admin.settings.site.hideCcsImportButtonHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.hide_ccs_import_button" />
+                <Toggle
+                  :aria-label="t('admin.settings.site.hideCcsImportButton')"
+                  v-model="form.hide_ccs_import_button"
+                />
               </div>
             </div>
           </div>
@@ -6755,7 +6878,10 @@
 	                  <span class="text-sm text-gray-600 dark:text-gray-300">
 	                    {{ form.login_agreement_enabled ? localText("已启用", "Enabled") : localText("未启用", "Disabled") }}
 	                  </span>
-	                  <Toggle v-model="form.login_agreement_enabled" />
+	                  <Toggle
+	                    compact :aria-label="localText('登录条款确认', 'Login agreement')"
+	                    v-model="form.login_agreement_enabled"
+	                  />
 	                </div>
 	              </div>
 	            </div>
@@ -6968,7 +7094,10 @@
                   {{ t('admin.settings.features.channelMonitor.enabledHint') }}
                 </p>
               </div>
-              <Toggle v-model="form.channel_monitor_enabled" />
+              <Toggle
+                :aria-label="t('admin.settings.features.channelMonitor.enabled')"
+                v-model="form.channel_monitor_enabled"
+              />
             </div>
 
             <div v-if="form.channel_monitor_enabled" class="space-y-5">
@@ -7036,7 +7165,10 @@
                       {{ t('admin.settings.features.channelMonitor.hideThroughputHint') }}
                     </p>
                   </div>
-                  <Toggle v-model="form.channel_monitor_hide_throughput" />
+                  <Toggle
+                    :aria-label="t('admin.settings.features.channelMonitor.hideThroughput')"
+                    v-model="form.channel_monitor_hide_throughput"
+                  />
                 </div>
                 <div class="flex items-start justify-between gap-4">
                   <div class="min-w-0">
@@ -7047,7 +7179,10 @@
                       {{ t('admin.settings.features.channelMonitor.hideUserRankingHint') }}
                     </p>
                   </div>
-                  <Toggle v-model="form.channel_monitor_hide_user_ranking" />
+                  <Toggle
+                    :aria-label="t('admin.settings.features.channelMonitor.hideUserRanking')"
+                    v-model="form.channel_monitor_hide_user_ranking"
+                  />
                 </div>
               </div>
 
@@ -7060,7 +7195,10 @@
                     {{ t('admin.settings.features.channelMonitor.showQuotaHint') }}
                   </p>
                 </div>
-                <Toggle v-model="form.channel_monitor_show_quota" />
+                <Toggle
+                  :aria-label="t('admin.settings.features.channelMonitor.showQuota')"
+                  v-model="form.channel_monitor_show_quota"
+                />
               </div>
             </div>
           </div>
@@ -7094,7 +7232,10 @@
                   {{ t('admin.settings.features.availableChannels.enabledHint') }}
                 </p>
               </div>
-              <Toggle v-model="form.available_channels_enabled" />
+              <Toggle
+                :aria-label="t('admin.settings.features.availableChannels.enabled')"
+                v-model="form.available_channels_enabled"
+              />
             </div>
           </div>
         </div>
@@ -7118,7 +7259,10 @@
                   {{ t('admin.settings.features.modelPlaza.enabledHint') }}
                 </p>
               </div>
-              <Toggle v-model="form.model_plaza_enabled" />
+              <Toggle
+                :aria-label="t('admin.settings.features.modelPlaza.enabled')"
+                v-model="form.model_plaza_enabled"
+              />
             </div>
 
             <div v-if="form.model_plaza_enabled" class="flex items-center justify-between">
@@ -7130,7 +7274,10 @@
                   {{ t('admin.settings.features.modelPlaza.requireAuthHint') }}
                 </p>
               </div>
-              <Toggle v-model="form.model_plaza_require_auth" />
+              <Toggle
+                :aria-label="t('admin.settings.features.modelPlaza.requireAuth')"
+                v-model="form.model_plaza_require_auth"
+              />
             </div>
 
             <div v-if="form.model_plaza_enabled">
@@ -7198,7 +7345,10 @@
                   {{ t('admin.settings.features.pluginManagement.enabledHint') }}
                 </p>
               </div>
-              <Toggle v-model="form.plugin_management_enabled" />
+              <Toggle
+                :aria-label="t('admin.settings.features.pluginManagement.enabled')"
+                v-model="form.plugin_management_enabled"
+              />
             </div>
           </div>
         </div>
@@ -7231,7 +7381,10 @@
                   {{ t('admin.settings.features.riskControl.enabledHint') }}
                 </p>
               </div>
-              <Toggle v-model="form.risk_control_enabled" />
+              <Toggle
+                :aria-label="t('admin.settings.features.riskControl.enabled')"
+                v-model="form.risk_control_enabled"
+              />
             </div>
 
             <div>
@@ -7255,7 +7408,10 @@
                   {{ t('admin.settings.features.riskControl.cyberSessionBlockHint') }}
                 </p>
               </div>
-              <Toggle v-model="form.cyber_session_block_enabled" />
+              <Toggle
+                :aria-label="t('admin.settings.features.riskControl.cyberSessionBlock')"
+                v-model="form.cyber_session_block_enabled"
+              />
             </div>
 
             <div v-if="form.cyber_session_block_enabled">
@@ -7293,7 +7449,10 @@
                   {{ t('admin.settings.features.affiliate.enabledHint') }}
                 </p>
               </div>
-              <Toggle v-model="form.affiliate_enabled" />
+              <Toggle
+                :aria-label="t('admin.settings.features.affiliate.enabled')"
+                v-model="form.affiliate_enabled"
+              />
             </div>
 
             <div v-if="form.affiliate_enabled" class="space-y-6">
@@ -7306,7 +7465,10 @@
                     {{ t('admin.settings.features.affiliate.adminRechargeRebateHint') }}
                   </p>
                 </div>
-                <Toggle v-model="form.affiliate_admin_recharge_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.features.affiliate.adminRechargeRebate')"
+                  v-model="form.affiliate_admin_recharge_enabled"
+                />
               </div>
 
               <div>
@@ -7731,7 +7893,7 @@
                     {{ t("admin.settings.payment.enabledHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.payment_enabled" />
+                <Toggle :aria-label="t('admin.settings.payment.enabled')" v-model="form.payment_enabled" />
               </div>
               <template v-if="form.payment_enabled">
                 <!-- Row 1: Product name -->
@@ -7953,28 +8115,10 @@
                       t("admin.settings.payment.cancelRateLimit")
                     }}</label>
                     <div class="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        :class="[
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'bg-primary-500'
-                            : 'bg-gray-300 dark:bg-dark-600',
-                        ]"
-                        @click="
-                          form.payment_cancel_rate_limit_enabled =
-                            !form.payment_cancel_rate_limit_enabled
-                        "
-                      >
-                        <span
-                          :class="[
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                            form.payment_cancel_rate_limit_enabled
-                              ? 'translate-x-5'
-                              : 'translate-x-0',
-                          ]"
-                        />
-                      </button>
+                      <Toggle
+                        v-model="form.payment_cancel_rate_limit_enabled"
+                        :aria-label="t('admin.settings.payment.cancelRateLimit')"
+                      />
                       <Select
                         v-model="form.payment_cancel_rate_limit_window_mode"
                         :options="cancelRateLimitModeOptions"
@@ -8043,28 +8187,10 @@
                       t("admin.settings.payment.alipayForceQRCode")
                     }}</label>
                     <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        :class="[
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                          form.payment_alipay_force_qrcode
-                            ? 'bg-primary-500'
-                            : 'bg-gray-300 dark:bg-dark-600',
-                        ]"
-                        @click="
-                          form.payment_alipay_force_qrcode =
-                            !form.payment_alipay_force_qrcode
-                        "
-                      >
-                        <span
-                          :class="[
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                            form.payment_alipay_force_qrcode
-                              ? 'translate-x-5'
-                              : 'translate-x-0',
-                          ]"
-                        />
-                      </button>
+                      <Toggle
+                        v-model="form.payment_alipay_force_qrcode"
+                        :aria-label="t('admin.settings.payment.alipayForceQRCode')"
+                      />
                       <span class="text-sm text-gray-500 dark:text-gray-400">{{
                         t("admin.settings.payment.alipayForceQRCodeHint")
                       }}</span>
@@ -8075,28 +8201,10 @@
                       t("admin.settings.payment.alipayMobilePrecreateDeepLink")
                     }}</label>
                     <div class="flex items-center gap-2">
-                      <button
-                        type="button"
-                        :class="[
-                          'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                          form.payment_alipay_mobile_precreate_deep_link
-                            ? 'bg-primary-500'
-                            : 'bg-gray-300 dark:bg-dark-600',
-                        ]"
-                        @click="
-                          form.payment_alipay_mobile_precreate_deep_link =
-                            !form.payment_alipay_mobile_precreate_deep_link
-                        "
-                      >
-                        <span
-                          :class="[
-                            'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                            form.payment_alipay_mobile_precreate_deep_link
-                              ? 'translate-x-5'
-                              : 'translate-x-0',
-                          ]"
-                        />
-                      </button>
+                      <Toggle
+                        v-model="form.payment_alipay_mobile_precreate_deep_link"
+                        :aria-label="t('admin.settings.payment.alipayMobilePrecreateDeepLink')"
+                      />
                       <span class="text-sm text-gray-500 dark:text-gray-400">{{
                         t("admin.settings.payment.alipayMobilePrecreateDeepLinkHint")
                       }}</span>
@@ -8368,7 +8476,7 @@
                     {{ t("admin.settings.smtp.useTlsHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.smtp_use_tls" />
+                <Toggle :aria-label="t('admin.settings.smtp.useTls')" v-model="form.smtp_use_tls" />
               </div>
             </div>
           </div>
@@ -8464,7 +8572,10 @@
                     {{ t("admin.settings.subscriptionExpiryNotify.enabledHint") }}
                   </p>
                 </div>
-                <Toggle v-model="form.subscription_expiry_notify_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.subscriptionExpiryNotify.enabled')"
+                  v-model="form.subscription_expiry_notify_enabled"
+                />
               </div>
             </div>
           </div>
@@ -8489,7 +8600,10 @@
                   class="mb-0 block text-sm font-medium text-gray-700 dark:text-gray-300"
                   >{{ t("admin.settings.balanceNotify.enabled") }}</label
                 >
-                <Toggle v-model="form.balance_low_notify_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.balanceNotify.enabled')"
+                  v-model="form.balance_low_notify_enabled"
+                />
               </div>
               <div v-if="form.balance_low_notify_enabled">
                 <label
@@ -8549,7 +8663,10 @@
                   class="mb-0 block text-sm font-medium text-gray-700 dark:text-gray-300"
                   >{{ t("admin.settings.quotaNotify.enabled") }}</label
                 >
-                <Toggle v-model="form.account_quota_notify_enabled" />
+                <Toggle
+                  :aria-label="t('admin.settings.quotaNotify.enabled')"
+                  v-model="form.account_quota_notify_enabled"
+                />
               </div>
               <div v-if="form.account_quota_notify_enabled">
                 <label

@@ -58,13 +58,7 @@
               class="input-ring w-full h-12 pl-12 pr-12 rounded-xl border border-gray-200 bg-white text-sm text-gray-900 placeholder:text-gray-400 transition-all dark:border-dark-700 dark:bg-dark-900 dark:text-white dark:placeholder:text-dark-500"
               @keydown.enter="queryKey"
             />
-            <button
-              @click="keyVisible = !keyVisible"
-              class="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 dark:text-dark-500 dark:hover:text-white transition-colors"
-            >
-              <Icon name="eyeOff" size="md" v-if="!keyVisible" :stroke-width="2" />
-              <Icon name="eye" size="md" v-else :stroke-width="2" />
-            </button>
+            <RevealButton v-model="keyVisible" :field="t('common.apiKeyField')" />
           </div>
           <button
             @click="queryKey"
@@ -388,6 +382,7 @@
 </template>
 
 <script setup lang="ts">
+import RevealButton from '@/components/common/RevealButton.vue'
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import { formatCny } from '@/utils/currency'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'

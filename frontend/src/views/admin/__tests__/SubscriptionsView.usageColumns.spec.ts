@@ -62,7 +62,6 @@ const DataTableStub = defineComponent({
 })
 
 const PERIODS = ['weekly'] as const
-const USAGE_KEYS = ['weekly_usage']
 const HIDDEN_COLUMNS_KEY = 'subscription-hidden-columns'
 
 function subscription(overrides: Partial<UserSubscription> = {}): UserSubscription {

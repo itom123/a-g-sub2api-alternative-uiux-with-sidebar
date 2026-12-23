@@ -4,11 +4,13 @@
     @click="toggle"
     class="ag-switch"
     role="switch"
-    :aria-checked="modelValue"
+    :aria-checked="!!modelValue"
   >
     <!-- A golden-rectangle switch (ag-system.css §15): track and knob show the state, the word follows. -->
     <span class="ag-switch-track" aria-hidden="true"><span class="ag-switch-knob" /></span>
-    <span class="ag-switch-label">{{ t(modelValue ? 'common.enabled' : 'common.disabled') }}</span>
+    <span v-if="!compact" class="ag-switch-label">
+      <slot>{{ t(modelValue ? 'common.enabled' : 'common.disabled') }}</slot>
+    </span>
   </button>
 </template>
 
@@ -16,7 +18,8 @@
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 const props = defineProps<{
-  modelValue: boolean
+  modelValue: boolean | null | undefined
+  compact?: boolean
 }>()
 
 const emit = defineEmits<{
