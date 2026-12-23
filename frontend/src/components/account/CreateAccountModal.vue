@@ -457,12 +457,7 @@
               :detail="t('admin.accounts.gemini.oauthType.googleOneDesc')"
               :selected="geminiOAuthType === 'google_one'"
               @click="handleSelectGeminiOAuthType('google_one')"
-            >
-              <span class="ag-choice-notes">
-                <span>{{ t('admin.accounts.gemini.oauthType.badges.individuals') }}</span>
-                <span>{{ t('admin.accounts.gemini.oauthType.badges.noGcp') }}</span>
-              </span>
-            </ChoiceButton>
+            />
 
             <!-- GCP Code Assist OAuth -->
             <ChoiceButton
@@ -471,12 +466,7 @@
               :detail="t('admin.accounts.gemini.oauthType.codeAssistDesc')"
               :selected="geminiOAuthType === 'code_assist'"
               @click="handleSelectGeminiOAuthType('code_assist')"
-            >
-              <span class="ag-choice-notes">
-                <span>{{ t('admin.accounts.gemini.oauthType.badges.enterprise') }}</span>
-                <span>{{ t('admin.accounts.gemini.oauthType.badges.highConcurrency') }}</span>
-              </span>
-            </ChoiceButton>
+            />
           </div>
 
           <!-- Advanced Options Toggle -->
@@ -484,8 +474,9 @@
             <button
               type="button"
               :aria-expanded="showAdvancedOAuth"
+              :aria-controls="showAdvancedOAuth ? `${fieldId}-studio-options` : undefined"
               @click="showAdvancedOAuth = !showAdvancedOAuth"
-              class="flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
+              class="flex min-h-10 items-center gap-2 text-left text-sm text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
             >
               <Icon name="chevronRight" size="sm" :class="['transition-transform', showAdvancedOAuth ? 'rotate-90' : '']" />
               <span>
@@ -499,7 +490,7 @@
           </div>
 
           <!-- Custom OAuth Client (Advanced) -->
-          <div v-if="showAdvancedOAuth" class="mt-3" data-testid="gemini-advanced">
+          <div v-if="showAdvancedOAuth" :id="`${fieldId}-studio-options`" class="mt-2" data-testid="gemini-advanced">
             <div class="ag-choice-grid">
               <ChoiceButton
                 icon="sparkles"
@@ -511,16 +502,27 @@
                 @click="handleSelectGeminiOAuthType('ai_studio')"
               >
                 <span class="ag-choice-detail">{{ t('admin.accounts.gemini.oauthType.customRequirement') }}</span>
-                <span class="ag-choice-notes">
-                  <span>{{ t('admin.accounts.gemini.oauthType.badges.orgManaged') }}</span>
-                  <span>{{ t('admin.accounts.gemini.oauthType.badges.adminRequired') }}</span>
-                </span>
                 <strong v-if="!geminiAIStudioOAuthEnabled">{{ t('admin.accounts.oauth.gemini.aiStudioNotConfiguredShort') }}</strong>
               </ChoiceButton>
             </div>
-            <p v-if="!geminiAIStudioOAuthEnabled" :id="`${fieldId}-studio-hint`" class="input-hint [overflow-wrap:anywhere]">
-              {{ t('admin.accounts.oauth.gemini.aiStudioNotConfiguredTip') }}
-            </p>
+            <div v-if="!geminiAIStudioOAuthEnabled" :id="`${fieldId}-studio-hint`" class="mt-3">
+              <p class="text-sm font-medium">{{ t('admin.accounts.oauth.gemini.studioSetup') }}</p>
+              <dl class="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,28ch),1fr))] gap-3 text-sm [overflow-wrap:anywhere]">
+                <div>
+                  <dt class="text-gray-500">{{ t('admin.accounts.oauth.gemini.studioVariables') }}</dt>
+                  <dd class="select-all">GEMINI_OAUTH_CLIENT_ID</dd>
+                  <dd class="select-all">GEMINI_OAUTH_CLIENT_SECRET</dd>
+                </div>
+                <div>
+                  <dt class="text-gray-500">{{ t('admin.accounts.oauth.gemini.studioRedirect') }}</dt>
+                  <dd class="select-all">http://localhost:1455/<wbr>auth/callback</dd>
+                </div>
+                <div>
+                  <dt class="text-gray-500">{{ t('admin.accounts.oauth.gemini.studioScope') }}</dt>
+                  <dd class="select-all">https://www.googleapis.com/<wbr>auth/generative-language.retriever</dd>
+                </div>
+              </dl>
+            </div>
           </div>
         </div>
 

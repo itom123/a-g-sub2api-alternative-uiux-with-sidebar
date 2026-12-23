@@ -366,15 +366,12 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 .ag-choice-copy { min-width: 0; max-width: 100%; display: grid; gap: 3px; }
 .ag-choice-label { font-weight: 600; font-size: 15px; line-height: 1.45; text-wrap: balance; }
 .ag-platform-grid .ag-choice-label { font-size: 12px; }
-:root body .ag-choice .ag-choice-detail:not(#ag),
-:root body .ag-choice .ag-choice-notes:not(#ag) {
+:root body .ag-choice .ag-choice-detail:not(#ag) {
   font-size: 12px;
   line-height: 1.6;
   color: color-mix(in srgb, var(--ag-ink) 69%, var(--ag-paper)) !important;
   text-wrap: pretty;
 }
-.ag-choice-notes { display: flex; flex-wrap: wrap; column-gap: 12px; }
-.ag-choice-notes > span + span { padding-inline-start: 12px; border-inline-start: 1px solid currentColor; }
 /* A mapping always reads from the requested model to the target. A
    narrow row uses the same direction from top to bottom. */
 .ag-model-mapping,

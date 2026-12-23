@@ -114,6 +114,10 @@ for (const locale of ['en', 'zh'] as const) {
           await expect(studio.locator('button')).toBeDisabled()
           await expect(studio.locator('button')).toHaveAccessibleDescription(/GEMINI_OAUTH_CLIENT_ID/)
           await expect(studio.locator('p')).toBeVisible()
+          await expect(studio.locator('dd')).toHaveText([
+            'GEMINI_OAUTH_CLIENT_ID', 'GEMINI_OAUTH_CLIENT_SECRET', 'http://localhost:1455/auth/callback',
+            'https://www.googleapis.com/auth/generative-language.retriever',
+          ])
           expect(await studio.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
         }
         if ((await option.innerText()).includes('Antigravity')) {

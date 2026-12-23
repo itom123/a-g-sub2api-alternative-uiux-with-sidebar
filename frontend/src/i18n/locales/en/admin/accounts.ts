@@ -1570,12 +1570,14 @@ export default {
           needsProjectIdDesc: 'Requires GCP project and Project ID',
           noProjectIdNeeded: 'Custom OAuth (AI Studio)',
           noProjectIdNeededDesc: 'Requires admin-configured OAuth client',
-	          aiStudioNotConfiguredShort: 'Not configured',
-	          aiStudioNotConfiguredTip:
-	            'AI Studio OAuth is not configured: set GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET and add Redirect URI: http://localhost:1455/auth/callback (Consent screen scopes must include https://www.googleapis.com/auth/generative-language.retriever)',
-	          aiStudioNotConfigured:
-	            'AI Studio OAuth is not configured: set GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET and add Redirect URI: http://localhost:1455/auth/callback'
-	        },
+          aiStudioNotConfiguredShort: 'Not configured',
+          studioSetup: 'Google OAuth setup',
+          studioVariables: 'Environment variables',
+          studioRedirect: 'Redirect URI',
+          studioScope: 'Consent screen scope',
+          aiStudioNotConfigured:
+            'AI Studio OAuth is not configured: set GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET and add Redirect URI: http://localhost:1455/auth/callback'
+        },
         // Antigravity specific
         antigravity: {
           title: 'Antigravity Account Authorization',
@@ -1650,25 +1652,15 @@ export default {
           builtInTitle: 'Built-in OAuth (Gemini CLI / Code Assist)',
           builtInDesc: 'Uses Google built-in client ID. No admin configuration required.',
           builtInRequirement: 'Requires a GCP project and Project ID.',
-          googleOneDesc: 'Personal account with Google One subscription quota',
-          codeAssistDesc: 'Enterprise-grade, requires a GCP project',
+          googleOneDesc: 'Use your personal Google One quota without a GCP project.',
+          codeAssistDesc: 'Use an enterprise GCP project for higher concurrency.',
           codeAssistRequirement: 'Requires an active GCP project with billing enabled',
-          showAdvanced: 'Show advanced options (custom OAuth Client)',
-          hideAdvanced: 'Hide advanced options (custom OAuth Client)',
+          showAdvanced: 'Show advanced options',
+          hideAdvanced: 'Hide advanced options',
           gcpProjectLink: 'Create project',
-          customTitle: 'Custom OAuth (AI Studio OAuth)',
-          customDesc: 'Uses admin-configured OAuth client for org management.',
-          customRequirement: 'Admin must configure Client ID and add you as a test user.',
-          badges: {
-            recommended: 'Recommended',
-            highConcurrency: 'High concurrency',
-            individuals: 'Recommended for individuals',
-            noGcp: 'No GCP required',
-            enterprise: 'Enterprise users',
-            noAdmin: 'No admin setup',
-            orgManaged: 'Org managed',
-            adminRequired: 'Admin required'
-          }
+          customTitle: 'AI Studio OAuth',
+          customDesc: 'Use your organization’s custom OAuth client.',
+          customRequirement: 'Ask an admin to set the client ID and add you as a test user.'
         },
         setupGuide: {
           title: 'Gemini Setup Checklist',

@@ -1704,8 +1704,10 @@ export default {
           noProjectIdNeeded: '自定义授权（AI Studio）',
           noProjectIdNeededDesc: '需管理员配置 OAuth Client',
           aiStudioNotConfiguredShort: '未配置',
-          aiStudioNotConfiguredTip:
-            'AI Studio OAuth 未配置：请先设置 GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET，并在 Google OAuth Client 添加 Redirect URI：http://localhost:1455/auth/callback（Consent Screen scopes 需包含 https://www.googleapis.com/auth/generative-language.retriever）',
+          studioSetup: '配置 Google OAuth',
+          studioVariables: '环境变量',
+          studioRedirect: '重定向 URI',
+          studioScope: '授权同意屏幕所需范围',
           aiStudioNotConfigured:
             'AI Studio OAuth 未配置：请先设置 GEMINI_OAUTH_CLIENT_ID / GEMINI_OAUTH_CLIENT_SECRET，并在 Google OAuth Client 添加 Redirect URI：http://localhost:1455/auth/callback'
         },
@@ -1782,25 +1784,15 @@ export default {
           builtInTitle: '内置授权（Gemini CLI / Code Assist）',
           builtInDesc: '使用 Google 内置客户端 ID，无需管理员配置。',
           builtInRequirement: '需要 GCP 项目并填写 Project ID。',
-          googleOneDesc: '个人账号，享受 Google One 订阅配额',
-          codeAssistDesc: '企业级，需要 GCP 项目',
+          googleOneDesc: '使用个人 Google One 订阅配额，无需 GCP 项目。',
+          codeAssistDesc: '使用企业 GCP 项目，支持更高并发。',
           codeAssistRequirement: '需要激活 GCP 项目并绑定信用卡',
-          showAdvanced: '显示高级选项（自建 OAuth Client）',
-          hideAdvanced: '隐藏高级选项（自建 OAuth Client）',
+          showAdvanced: '显示高级选项',
+          hideAdvanced: '隐藏高级选项',
           gcpProjectLink: '创建项目',
-          customTitle: '自定义授权（AI Studio OAuth）',
-          customDesc: '使用管理员预设的 OAuth 客户端，适合组织管理。',
-          customRequirement: '需管理员配置 Client ID 并加入测试用户白名单。',
-          badges: {
-            recommended: '推荐',
-            highConcurrency: '高并发',
-            individuals: '推荐个人用户',
-            noGcp: '无需 GCP',
-            enterprise: '企业用户',
-            noAdmin: '无需管理员配置',
-            orgManaged: '组织管理',
-            adminRequired: '需要管理员'
-          }
+          customTitle: 'AI Studio OAuth',
+          customDesc: '使用组织的自定义 OAuth 客户端。',
+          customRequirement: '请管理员配置客户端 ID，并将你加入测试用户列表。'
         },
         setupGuide: {
           title: 'Gemini 使用准备',
