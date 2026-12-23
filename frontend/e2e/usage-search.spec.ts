@@ -79,6 +79,9 @@ for (const locale of ['zh', 'en'] as const) {
         return controls.length > 0 && controls.every(label => label.scrollWidth <= label.clientWidth + 1)
           && el.scrollWidth <= el.clientWidth + 1
       })).toBe(true)
+      if (width > 640) await expect.poll(() => form.locator('.usage-fields').evaluate(el =>
+        new Set([...el.children].map(field => Math.round(field.getBoundingClientRect().bottom))).size
+      )).toBe(width === 1440 ? 2 : 3)
     }
     if (phone) await page.setViewportSize(small)
     await form.locator('.usage-filter-actions .btn-danger').click()
@@ -100,5 +103,39 @@ for (const locale of ['zh', 'en'] as const) {
     expect(keys.at(-1)).toBeNull()
     await key.press('Escape')
     await expect(options).toHaveCount(0)
+  })
+
+  test('usage search keeps explicit user defaults · ' + locale, async ({ page }, info) => {
+    test.setTimeout(90_000)
+    const phone = info.project.name === 'phone'
+    await page.setViewportSize({ width: phone ? 320 : 1200, height: 820 })
+    await prepare(page, locale === 'zh' ? 'light' : 'dark', true, 'user', locale, subscriptionFixtures)
+    await gotoPortal(page, '/usage')
+    const form = page.locator('main .usage-filter-form').first()
+    const toggle = form.getByTestId('phone-filters-toggle')
+    if (phone) await toggle.tap()
+    const values = form.locator('.usage-fields .select-value')
+    const defaults = locale === 'zh'
+      ? ['全部密钥', '全部模型', '全部分组', '全部类型']
+      : ['All API Keys', 'All Models', 'All Groups', 'All Types']
+    for (const [index, label] of defaults.entries()) await expect(values.nth(index)).toHaveText(label)
+    const type = form.locator('.usage-fields .select-trigger').nth(3)
+    await type.click()
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(values.nth(3)).not.toHaveText(defaults[3])
+    if (phone) {
+      await toggle.tap()
+      await expect(toggle.locator('.ag-phone-filters-count')).toContainText('1')
+    }
+    await form.getByRole('button', { name: locale === 'zh' ? '重置' : 'Reset', exact: true }).click()
+    if (phone) {
+      await expect(toggle.locator('.ag-phone-filters-count')).toHaveCount(0)
+      await toggle.tap()
+    }
+    await expect(values.nth(3)).toHaveText(defaults[3])
+    await expect.poll(() => values.evaluateAll(fields =>
+      fields.every(field => field.scrollWidth <= field.clientWidth + 1)
+    )).toBe(true)
   })
 }

@@ -21,9 +21,9 @@ defineProps<{ activeCount: number; alwaysVisible?: boolean }>()
 }
 .usage-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
   align-items: end;
-  gap: var(--ag-g-12);
+  gap: 0.75rem;
 }
 .usage-fields > :slotted(*) { min-width: 0; }
 .usage-filter-actions {
@@ -33,16 +33,28 @@ defineProps<{ activeCount: number; alwaysVisible?: boolean }>()
   flex-wrap: wrap;
   gap: var(--ag-g-12);
 }
-/* Keep 10 fields in two equal rows. Smaller sets can use a single wide row. */
-@container (min-width: 68rem) {
+/* A track needs 12.5 rem plus a 0.75 rem gap. Give spare tracks to long
+   search terms. Keep the reading order and tab order the same. */
+@container (min-width: 65.5rem) {
   .usage-fields:has(> :nth-child(10)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
-@container (min-width: 54.25rem) and (max-width: 95.49rem) {
+@container (39rem <= width < 52.25rem) {
+  .usage-fields:has(> :nth-child(10)) > :slotted(:is(:first-child, :nth-child(4))),
+  .usage-fields:has(> :nth-child(8):last-child) > :slotted(:first-child),
+  .usage-fields:has(> :nth-child(7):last-child) > :slotted(:nth-child(3)) { grid-column: span 2; }
+}
+@container (52.25rem <= width < 65.5rem) {
+  .usage-fields:has(> :nth-child(10)) > :slotted(:nth-child(-n + 2)) { grid-column: span 2; }
+}
+@container (25.75rem <= width < 92rem) {
+  .usage-fields:has(> :nth-child(7):last-child) > :slotted(:first-child) { grid-column: span 2; }
+}
+@container (52.25rem <= width < 92rem) {
   .usage-fields:has(> :nth-child(7):last-child) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
-@container (min-width: 54.25rem) and (max-width: 109.24rem) {
+@container (52.25rem <= width < 105.25rem) {
   .usage-fields:has(> :nth-child(8):last-child) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

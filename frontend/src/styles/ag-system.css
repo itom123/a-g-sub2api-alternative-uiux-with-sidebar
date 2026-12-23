@@ -906,6 +906,7 @@ html.dark {
 :root body .select-trigger:not(#ag),
 :root body .date-picker-trigger:not(#ag) { min-height: var(--ag-control); height: var(--ag-control); padding-block: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .select-trigger:not(#ag) { padding-inline: var(--ag-g-12); gap: var(--ag-g-7); }
+:root body .usage-fields .select-trigger:not(#ag) { padding-inline: var(--ag-g-9); gap: var(--ag-g-5); }
 /* Show the full selected value when granting access or changing a setting. */
 :root body :is(.ag-consent, .ag-settings) .select-trigger:not(#ag) { height: auto; padding-block: var(--ag-g-7); }
 :root body :is(.ag-consent, .ag-settings) .select-value:not(#ag) { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
