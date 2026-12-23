@@ -2,29 +2,29 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="min-w-[12rem] flex-1 sm:max-w-64">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.promo.searchCodes')"
-              :aria-label="t('admin.promo.searchCodes')"
-              :title="t('admin.promo.searchCodes')"
-              :data-ag-short-prompt="t('common.search')"
-              class="input"
-              @input="handleSearch"
+        <RecordToolbar>
+          <template #fields>
+            <div class="min-w-[12rem] flex-1 sm:max-w-64">
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.promo.searchCodes')"
+                :aria-label="t('admin.promo.searchCodes')"
+                :title="t('admin.promo.searchCodes')"
+                :data-ag-short-prompt="t('common.search')"
+                class="input"
+                @input="handleSearch"
+              />
+            </div>
+            <Select
+              v-model="filters.status"
+              :aria-label="t('admin.promo.columns.status')"
+              :options="filterStatusOptions"
+              class="w-36"
+              @change="loadCodes"
             />
-          </div>
-          <Select
-            v-model="filters.status"
-            :options="filterStatusOptions"
-            class="w-36"
-            @change="loadCodes"
-          />
-
-          <!-- Right: Action buttons -->
-          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+          </template>
+          <template #tools>
             <button
               @click="loadCodes"
               :disabled="loading"
@@ -37,8 +37,8 @@
               <Icon name="plus" size="md" class="mr-1" />
               {{ t('admin.promo.createCode') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -377,6 +377,7 @@ import type { PromoCode, PromoCodeUsage } from '@/types'
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'

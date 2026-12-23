@@ -3,8 +3,8 @@
     <TablePageLayout ref="keyPage" class="ag-keys-page" :cards="compactCards">
       <template #filters>
         <div class="flex flex-col gap-3">
-          <div class="ag-record-toolbar flex flex-wrap-reverse items-start justify-between gap-3">
-            <div class="ag-record-filters flex min-w-0 flex-1 flex-wrap items-center gap-3">
+          <RecordToolbar>
+            <template #fields>
               <SearchInput
                 v-model="filterSearch"
                 :short-prompt="t('common.search')"
@@ -28,8 +28,8 @@
                   @update:model-value="onStatusFilterChange"
                 />
               </PhoneFilterDisclosure>
-            </div>
-            <div class="ag-table-actions ag-record-tools flex shrink-0 items-center justify-end gap-3">
+            </template>
+            <template #tools>
               <button
                 @click="loadApiKeys"
                 :disabled="loading"
@@ -81,8 +81,8 @@
                 <Icon name="plus" size="md" class="mr-2" />
                 {{ t('keys.createKey') }}
               </button>
-            </div>
-          </div>
+            </template>
+          </RecordToolbar>
           <EndpointPopover
             v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
             :api-base-url="publicSettings?.api_base_url || ''"
@@ -986,6 +986,7 @@ const { t } = useI18n()
 import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import QuotaReading from '@/components/common/QuotaReading.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'

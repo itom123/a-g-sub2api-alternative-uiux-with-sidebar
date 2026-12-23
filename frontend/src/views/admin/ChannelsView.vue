@@ -15,9 +15,8 @@
     <p v-if="pricingView === 'custom'" class="channel-pricing-custom-hint">{{ t('admin.channels.catalog.customHint') }}</p>
     <TablePageLayout v-show="pricingView === 'custom'" class="channel-pricing-custom">
       <template #filters>
-        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:flex-wrap lg:items-start">
-          <!-- Left: Search + Filters -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
+        <RecordToolbar>
+          <template #fields>
             <div class="relative w-full sm:w-64">
               <Icon
                 name="search"
@@ -27,7 +26,10 @@
               <input
                 v-model="searchQuery"
                 type="text"
-                :placeholder="t('admin.channels.searchChannels', 'Search channels...')"
+                :placeholder="t('admin.channels.searchChannels')"
+                :aria-label="t('admin.channels.searchChannels')"
+                :title="t('admin.channels.searchChannels')"
+                :data-ag-short-prompt="t('common.search')"
                 class="input pl-10"
                 @input="handleSearch"
               />
@@ -35,15 +37,14 @@
 
             <Select
               v-model="filters.status"
+              :aria-label="t('admin.channels.columns.status')"
               :options="statusFilterOptions"
               :placeholder="t('admin.channels.allStatus', 'All Status')"
               class="w-40"
               @change="loadChannels"
             />
-          </div>
-
-          <!-- Right: Actions -->
-          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:ml-auto lg:w-auto">
+          </template>
+          <template #tools>
             <button
               @click="loadChannels"
               :disabled="loading"
@@ -56,8 +57,8 @@
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.channels.createChannel', 'Create Channel') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -731,6 +732,7 @@ import { platformTextClass, platformBadgeLightClass, platformLabel as catalogPla
 import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformCatalog'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'

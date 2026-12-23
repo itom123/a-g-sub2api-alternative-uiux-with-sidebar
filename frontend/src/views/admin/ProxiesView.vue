@@ -2,45 +2,47 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="relative w-full sm:w-64">
-            <Icon
-              name="search"
-              size="md"
-              class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-            />
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.proxies.searchProxies')"
-              :aria-label="t('admin.proxies.searchProxies')"
-              :title="t('admin.proxies.searchProxies')"
-              :data-ag-short-prompt="t('common.search')"
-              class="input pl-10"
-              @input="handleSearch"
-            />
-          </div>
-
-          <div class="w-full sm:w-40">
-            <Select
-              v-model="filters.protocol"
-              :options="protocolOptions"
-              :placeholder="t('admin.proxies.allProtocols')"
-              @change="handleFilterChange"
-            />
-          </div>
-          <div class="w-full sm:w-36">
-            <Select
-              v-model="filters.status"
-              :options="statusOptions"
-              :placeholder="t('admin.proxies.allStatus')"
-              @change="handleFilterChange"
-            />
-          </div>
-
-          <!-- Right: All action buttons -->
-          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+        <RecordToolbar class="ag-proxy-toolbar">
+          <template #fields>
+            <div class="relative w-full sm:w-64">
+              <Icon
+                name="search"
+                size="md"
+                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
+              />
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.proxies.searchProxies')"
+                :aria-label="t('admin.proxies.searchProxies')"
+                :title="t('admin.proxies.searchProxies')"
+                :data-ag-short-prompt="t('common.search')"
+                class="input pl-10"
+                @input="handleSearch"
+              />
+            </div>
+            <PhoneFilterDisclosure :active-count="activeFilterCount">
+              <div class="w-full sm:w-40">
+                <Select
+                  v-model="filters.protocol"
+                  :aria-label="t('admin.proxies.columns.protocol')"
+                  :options="protocolOptions"
+                  :placeholder="t('admin.proxies.allProtocols')"
+                  @change="handleFilterChange"
+                />
+              </div>
+              <div class="w-full sm:w-36">
+                <Select
+                  v-model="filters.status"
+                  :aria-label="t('admin.proxies.columns.status')"
+                  :options="statusOptions"
+                  :placeholder="t('admin.proxies.allStatus')"
+                  @change="handleFilterChange"
+                />
+              </div>
+            </PhoneFilterDisclosure>
+          </template>
+          <template #tools>
             <button
               @click="loadProxies"
               :disabled="loading"
@@ -54,40 +56,55 @@
               :disabled="batchTesting || loading"
               class="btn btn-secondary"
               :title="t('admin.proxies.testConnection')"
+              :aria-label="t('admin.proxies.testConnection')"
             >
               <Icon name="play" size="md" class="mr-2" />
-              {{ t('admin.proxies.testConnection') }}
+              <span class="ag-tool-label">{{ t('admin.proxies.testConnection') }}</span>
             </button>
             <button
               @click="handleBatchQualityCheck"
               :disabled="batchQualityChecking || loading"
               class="btn btn-secondary"
               :title="t('admin.proxies.batchQualityCheck')"
+              :aria-label="t('admin.proxies.batchQualityCheck')"
             >
               <Icon name="shield" size="md" class="mr-2" :class="batchQualityChecking ? 'animate-pulse' : ''" />
-              {{ t('admin.proxies.batchQualityCheck') }}
+              <span class="ag-tool-label">{{ t('admin.proxies.batchQualityCheck') }}</span>
             </button>
             <button
               @click="openBatchDelete"
               :disabled="selectedCount === 0"
               class="btn btn-danger"
               :title="t('admin.proxies.batchDeleteAction')"
+              :aria-label="t('admin.proxies.batchDeleteAction')"
             >
               <Icon name="trash" size="md" class="mr-2" />
-              {{ t('admin.proxies.batchDeleteAction') }}
+              <span class="ag-tool-label">{{ t('admin.proxies.batchDeleteAction') }}</span>
             </button>
-            <button @click="showImportData = true" class="btn btn-secondary">
-              {{ t('admin.proxies.dataImport') }}
+            <button
+              @click="showImportData = true"
+              class="btn btn-secondary"
+              :title="t('admin.proxies.dataImport')"
+              :aria-label="t('admin.proxies.dataImport')"
+            >
+              <Icon name="upload" size="md" class="mr-2" />
+              <span class="ag-tool-label">{{ t('admin.proxies.dataImport') }}</span>
             </button>
-            <button @click="showExportDataDialog = true" class="btn btn-secondary">
-              {{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
+            <button
+              @click="showExportDataDialog = true"
+              class="btn btn-secondary"
+              :title="selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport')"
+              :aria-label="selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport')"
+            >
+              <Icon name="download" size="md" class="mr-2" />
+              <span class="ag-tool-label">{{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}</span>
             </button>
             <button @click="showCreateModal = true" class="btn btn-primary">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.proxies.createProxy') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -858,6 +875,7 @@ import type { Proxy, ProxyAccountSummary, ProxyProtocol, ProxyQualityCheckResult
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -866,6 +884,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ImportDataModal from '@/components/admin/proxy/ImportDataModal.vue'
 import Select from '@/components/common/Select.vue'
+import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformTypeBadge from '@/components/common/PlatformTypeBadge.vue'
 import { useClipboard } from '@/composables/useClipboard'
@@ -935,6 +954,7 @@ const filters = reactive({
   protocol: '',
   status: ''
 })
+const activeFilterCount = computed(() => Object.values(filters).filter(Boolean).length)
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),

@@ -2,8 +2,8 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="ag-record-toolbar flex flex-wrap-reverse items-start justify-between gap-3">
-          <div class="ag-record-filters flex min-w-0 flex-1 flex-wrap items-center gap-3">
+        <RecordToolbar>
+          <template #fields>
             <div class="relative w-full sm:w-64">
               <Icon
                 name="search"
@@ -48,9 +48,8 @@
                 @change="loadGroups"
               />
             </PhoneFilterDisclosure>
-          </div>
-
-          <div class="ag-table-actions ag-record-tools flex shrink-0 items-center justify-end gap-3">
+          </template>
+          <template #tools>
             <button
               @click="loadGroups"
               :disabled="loading"
@@ -121,8 +120,8 @@
               <Icon name="plus" size="md" class="mr-2" />
               {{ t("admin.groups.createGroup") }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -4100,6 +4099,7 @@ import {
 import type { Column } from "@/components/common/types";
 import AppLayout from "@/components/layout/AppLayout.vue";
 import TablePageLayout from "@/components/layout/TablePageLayout.vue";
+import RecordToolbar from "@/components/layout/RecordToolbar.vue";
 import DataTable from "@/components/common/DataTable.vue";
 import Pagination from "@/components/common/Pagination.vue";
 import Toggle from "@/components/common/Toggle.vue";

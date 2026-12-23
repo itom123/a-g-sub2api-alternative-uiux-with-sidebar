@@ -2,35 +2,38 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="min-w-[12rem] flex-1 sm:max-w-64">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.redeem.searchCodes')"
-              :aria-label="t('admin.redeem.searchCodes')"
-              :title="t('admin.redeem.searchCodes')"
-              :data-ag-short-prompt="t('common.search')"
-              class="input"
-              @input="handleSearch"
-            />
-          </div>
-          <Select
-            v-model="filters.type"
-            :options="filterTypeOptions"
-            class="w-36"
-            @change="loadCodes"
-          />
-          <Select
-            v-model="filters.status"
-            :options="filterStatusOptions"
-            class="w-36"
-            @change="loadCodes"
-          />
-
-          <!-- Right: Action buttons -->
-          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+        <RecordToolbar>
+          <template #fields>
+            <div class="min-w-[12rem] flex-1 sm:max-w-64">
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.redeem.searchCodes')"
+                :aria-label="t('admin.redeem.searchCodes')"
+                :title="t('admin.redeem.searchCodes')"
+                :data-ag-short-prompt="t('common.search')"
+                class="input"
+                @input="handleSearch"
+              />
+            </div>
+            <PhoneFilterDisclosure :active-count="activeFilterCount">
+              <Select
+                v-model="filters.type"
+                :aria-label="t('admin.redeem.columns.type')"
+                :options="filterTypeOptions"
+                class="w-36"
+                @change="loadCodes"
+              />
+              <Select
+                v-model="filters.status"
+                :aria-label="t('admin.redeem.columns.status')"
+                :options="filterStatusOptions"
+                class="w-36"
+                @change="loadCodes"
+              />
+            </PhoneFilterDisclosure>
+          </template>
+          <template #tools>
             <button
               @click="loadCodes"
               :disabled="loading"
@@ -39,23 +42,26 @@
             >
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
             </button>
-            <button @click="handleExportCodes" class="btn btn-secondary">
-              {{ t('admin.redeem.exportCsv') }}
+            <button @click="handleExportCodes" class="btn btn-secondary" :title="t('admin.redeem.exportCsv')" :aria-label="t('admin.redeem.exportCsv')">
+              <Icon name="download" size="md" class="mr-2" />
+              <span class="ag-tool-label">{{ t('admin.redeem.exportCsv') }}</span>
             </button>
             <button
               data-test="batch-update-open"
+              :title="t('admin.redeem.batchUpdate')"
+              :aria-label="t('admin.redeem.batchUpdate')"
               @click="openBatchUpdateDialog"
               :disabled="selectedCount === 0 || batchUpdating"
               class="btn btn-secondary"
             >
               <Icon name="edit" size="md" class="mr-2" />
-              {{ t('admin.redeem.batchUpdate') }}
+              <span class="ag-tool-label">{{ t('admin.redeem.batchUpdate') }}</span>
             </button>
             <button @click="showGenerateDialog = true" class="btn btn-primary">
               {{ t('admin.redeem.generateCodes') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -610,11 +616,13 @@ import type {
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
+import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import Icon from '@/components/icons/Icon.vue'
@@ -760,6 +768,7 @@ const filters = reactive({
   type: '',
   status: ''
 })
+const activeFilterCount = computed(() => Object.values(filters).filter(Boolean).length)
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),

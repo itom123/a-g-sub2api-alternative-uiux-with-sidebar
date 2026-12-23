@@ -1,4 +1,5 @@
 import { onBeforeUnmount, onMounted, type Ref } from 'vue'
+import { markIconOnlyButtons } from '@/utils/iconButtonSizing'
 
 /**
  * Keeps a list page's toolbar (filters and actions) on one line by compressing it step by step, and wraps only when
@@ -167,6 +168,9 @@ function apply(root: HTMLElement, step: string | null): void {
 /** Picks the lightest step that keeps the toolbar on one line, or `fill` when none does. Returns the step chosen. */
 export function fitToolbar(root: HTMLElement): string | null {
   apply(root, null)
+  // A wider toolbar can reveal labels that the previous layout hid.
+  // Refresh these buttons before measuring the first row.
+  markIconOnlyButtons(root)
   if (sitsOnOneLine(root)) return null
   for (const step of STEPS) {
     apply(root, step)

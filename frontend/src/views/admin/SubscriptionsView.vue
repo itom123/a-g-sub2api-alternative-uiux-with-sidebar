@@ -2,10 +2,8 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <!-- Top Toolbar: Left (search + filters) / Right (actions) -->
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <!-- Left: Fuzzy user search + filters (wrap to multiple lines) -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
+        <RecordToolbar>
+          <template #fields>
             <!-- User Search -->
             <div
               class="relative w-full sm:w-64"
@@ -71,6 +69,7 @@
             <div class="w-full sm:w-40">
               <Select
                 v-model="filters.status"
+                :aria-label="t('admin.subscriptions.columns.status')"
                 :options="statusOptions"
                 :placeholder="t('admin.subscriptions.allStatus')"
                 @change="applyFilters"
@@ -79,6 +78,7 @@
             <div class="w-full sm:w-48">
               <Select
                 v-model="filters.group_id"
+                :aria-label="t('admin.subscriptions.allGroups')"
                 :options="groupOptions"
                 :placeholder="t('admin.subscriptions.allGroups')"
                 @change="applyFilters"
@@ -87,15 +87,14 @@
             <div class="w-full sm:w-40">
               <Select
                 v-model="filters.platform"
+                :aria-label="t('admin.subscriptions.allPlatforms')"
                 :options="platformFilterOptions"
                 :placeholder="t('admin.subscriptions.allPlatforms')"
                 @change="applyFilters"
               />
             </div>
-          </div>
-
-          <!-- Right: Actions -->
-          <div class="ml-auto flex flex-wrap items-center justify-end gap-3">
+          </template>
+          <template #tools>
             <button
               @click="loadSubscriptions"
               :disabled="loading"
@@ -173,12 +172,13 @@
             >
               <Icon name="questionCircle" size="md" />
             </button>
-            <button @click="showAssignModal = true" class="btn btn-primary">
+            <button @click="showAssignModal = true" class="btn btn-primary" :aria-label="t('admin.subscriptions.assignSubscription')" :title="t('admin.subscriptions.assignSubscription')">
               <Icon name="plus" size="md" class="mr-2" />
-              {{ t('admin.subscriptions.assignSubscription') }}
+              <span class="hidden sm:inline">{{ t('admin.subscriptions.assignSubscription') }}</span>
+              <span class="sm:hidden">{{ t('admin.subscriptions.assign') }}</span>
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
         <div
           v-if="selectedCount > 0"
           class="mt-3 space-y-2 rounded-xl border border-primary-200 bg-primary-50 p-3 dark:border-primary-800 dark:bg-primary-900/20"
@@ -709,6 +709,7 @@ import { formatDateTimeToMinute } from '@/utils/format'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'

@@ -95,6 +95,25 @@ for (const path of PAGES) {
 }
 
 for (const locale of ['en', 'zh'] as const) {
+  test(`proxy tools remain clear of filters after widening · ${locale}`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'desktop', 'the widths are set here')
+    await prepare(page, 'light', true, 'admin', locale)
+    await page.setViewportSize({ width: 640, height: 900 })
+    await page.goto('/admin/proxies', { waitUntil: 'networkidle' })
+    const bar = page.locator('.ag-proxy-toolbar')
+    await expect(bar).toBeVisible()
+    for (const width of [640, 767, 639, 750, 1920, 390, 768]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      await expect.poll(() => bar.evaluate((root) => {
+        const tools = root.querySelector<HTMLElement>('.ag-record-tools')!.getBoundingClientRect()
+        const filters = root.querySelector<HTMLElement>('.ag-record-filters')!.getBoundingClientRect()
+        return root.scrollWidth <= root.clientWidth + 1 &&
+          (tools.top >= filters.bottom || tools.bottom <= filters.top || tools.left >= filters.right)
+      }), { message: `Proxy buttons at ${width}px` }).toBe(true)
+    }
+  })
+
   for (const path of ['/admin/groups', '/admin/subscriptions']) {
     test(`${path} search adapts to available space without losing its name · ${locale}`, async ({ page }, info) => {
       test.skip(info.project.name !== 'desktop', 'the widths are set here')

@@ -2,166 +2,170 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="ag-record-toolbar flex flex-wrap-reverse items-start justify-between gap-3">
-          <AccountTableFilters
-            v-model:searchQuery="params.search"
-            :filters="params"
-            :groups="groups"
-            @update:filters="(newFilters) => Object.assign(params, newFilters)"
-            @change="debouncedReload"
-            @update:searchQuery="debouncedReload"
-          />
-          <AccountTableActions
-            :loading="loading"
-            @refresh="handleManualRefresh"
-            @create="showCreate = true"
-          >
-            <template #after>
-              <!-- Auto Refresh Dropdown -->
-              <div class="relative" ref="autoRefreshDropdownRef">
-                <button
-                  @click="
-                    showAutoRefreshDropdown = !showAutoRefreshDropdown;
-                    showAccountToolsDropdown = false
-                  "
-                  class="btn btn-secondary px-2 md:px-3"
-                  :title="t('admin.accounts.autoRefresh')"
-                  :aria-label="t('admin.accounts.autoRefresh')"
-                  aria-haspopup="menu"
-                  :aria-expanded="showAutoRefreshDropdown"
-                  data-testid="account-auto-refresh-toggle"
-                >
-                  <Icon name="clock" size="sm" :class="{ 'hidden sm:inline': autoRefreshEnabled }" />
-                  <span v-if="autoRefreshEnabled" class="tabular-nums md:hidden">{{ autoRefreshCountdown }}s</span>
-                  <span class="hidden md:inline">
-                    {{
-                      autoRefreshEnabled
-                        ? t('admin.accounts.autoRefreshCountdown', { seconds: autoRefreshCountdown })
-                        : t('admin.accounts.autoRefresh')
-                    }}
-                  </span>
-                </button>
-                <!-- FloatingMenu keeps the menu on screen wherever the toolbar wraps the button -->
-                <FloatingMenu
-                  v-model:open="showAutoRefreshDropdown"
-                  :anchor="autoRefreshDropdownRef"
-                  :width="224"
-                  role="menu"
-                  :label="t('admin.accounts.autoRefresh')"
-                  data-testid="account-auto-refresh-menu"
-                  class="rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
-                >
-                  <div class="p-2">
-                    <button
-                      role="menuitemcheckbox"
-                      :aria-checked="autoRefreshEnabled"
-                      @click="setAutoRefreshEnabled(!autoRefreshEnabled)"
-                      class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
-                    >
-                      <span>{{ t('admin.accounts.enableAutoRefresh') }}</span>
-                      <Icon v-if="autoRefreshEnabled" name="check" size="sm" class="text-primary-500" />
-                    </button>
-                    <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
-                    <button
-                      v-for="sec in autoRefreshIntervals"
-                      :key="sec"
-                      role="menuitemradio"
-                      :aria-checked="autoRefreshIntervalSeconds === sec"
-                      @click="setAutoRefreshInterval(sec)"
-                      class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
-                    >
-                      <span>{{ autoRefreshIntervalLabel(sec) }}</span>
-                      <Icon v-if="autoRefreshIntervalSeconds === sec" name="check" size="sm" class="text-primary-500" />
-                    </button>
-                  </div>
-                </FloatingMenu>
-              </div>
+        <RecordToolbar>
+          <template #fields>
+            <AccountTableFilters
+              v-model:searchQuery="params.search"
+              :filters="params"
+              :groups="groups"
+              @update:filters="(newFilters) => Object.assign(params, newFilters)"
+              @change="debouncedReload"
+              @update:searchQuery="debouncedReload"
+            />
+          </template>
+          <template #tools>
+            <AccountTableActions
+              :loading="loading"
+              @refresh="handleManualRefresh"
+              @create="showCreate = true"
+            >
+              <template #after>
+                <!-- Auto Refresh Dropdown -->
+                <div class="relative" ref="autoRefreshDropdownRef">
+                  <button
+                    @click="
+                      showAutoRefreshDropdown = !showAutoRefreshDropdown;
+                      showAccountToolsDropdown = false
+                    "
+                    class="btn btn-secondary px-2 md:px-3"
+                    :title="t('admin.accounts.autoRefresh')"
+                    :aria-label="t('admin.accounts.autoRefresh')"
+                    aria-haspopup="menu"
+                    :aria-expanded="showAutoRefreshDropdown"
+                    data-testid="account-auto-refresh-toggle"
+                  >
+                    <Icon name="clock" size="sm" :class="{ 'hidden sm:inline': autoRefreshEnabled }" />
+                    <span v-if="autoRefreshEnabled" class="tabular-nums md:hidden">{{ autoRefreshCountdown }}s</span>
+                    <span class="hidden md:inline">
+                      {{
+                        autoRefreshEnabled
+                          ? t('admin.accounts.autoRefreshCountdown', { seconds: autoRefreshCountdown })
+                          : t('admin.accounts.autoRefresh')
+                      }}
+                    </span>
+                  </button>
+                  <!-- FloatingMenu keeps the menu on screen wherever the toolbar wraps the button -->
+                  <FloatingMenu
+                    v-model:open="showAutoRefreshDropdown"
+                    :anchor="autoRefreshDropdownRef"
+                    :width="224"
+                    role="menu"
+                    :label="t('admin.accounts.autoRefresh')"
+                    data-testid="account-auto-refresh-menu"
+                    class="rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
+                  >
+                    <div class="p-2">
+                      <button
+                        role="menuitemcheckbox"
+                        :aria-checked="autoRefreshEnabled"
+                        @click="setAutoRefreshEnabled(!autoRefreshEnabled)"
+                        class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
+                      >
+                        <span>{{ t('admin.accounts.enableAutoRefresh') }}</span>
+                        <Icon v-if="autoRefreshEnabled" name="check" size="sm" class="text-primary-500" />
+                      </button>
+                      <div class="my-1 border-t border-gray-100 dark:border-dark-700"></div>
+                      <button
+                        v-for="sec in autoRefreshIntervals"
+                        :key="sec"
+                        role="menuitemradio"
+                        :aria-checked="autoRefreshIntervalSeconds === sec"
+                        @click="setAutoRefreshInterval(sec)"
+                        class="flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-dark-700"
+                      >
+                        <span>{{ autoRefreshIntervalLabel(sec) }}</span>
+                        <Icon v-if="autoRefreshIntervalSeconds === sec" name="check" size="sm" class="text-primary-500" />
+                      </button>
+                    </div>
+                  </FloatingMenu>
+                </div>
 
-              <!-- More Tools Dropdown -->
-              <div class="relative" ref="accountToolsDropdownRef">
-                <button
-                  data-testid="accounts-column-toggle"
-                  aria-haspopup="menu"
-                  :aria-label="t('admin.accounts.columnsAndTools')"
-                  @click="toggleAccountToolsDropdown"
-                  class="btn btn-secondary px-2 md:px-3"
-                  :title="t('admin.accounts.columnsAndTools')"
-                  :aria-expanded="showAccountToolsDropdown"
-                >
-                  <Icon name="columns" size="sm" class="md:mr-1.5" />
-                  <span class="hidden md:inline">{{ t('admin.accounts.columnsAndTools') }}</span>
-                </button>
-                <FloatingMenu
-                  v-model:open="showAccountToolsDropdown"
-                  :anchor="accountToolsDropdownRef"
-                  :width="320"
-                  role="menu"
-                  :label="t('admin.accounts.columnsAndTools')"
-                  data-testid="accounts-column-menu"
-                  class="border py-1"
-                >
-                  <div class="p-2">
-                    <div class="px-2 py-2">
-                      <div class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                        {{ t('admin.accounts.dataActions') }}
+                <!-- More Tools Dropdown -->
+                <div class="relative" ref="accountToolsDropdownRef">
+                  <button
+                    data-testid="accounts-column-toggle"
+                    aria-haspopup="menu"
+                    :aria-label="t('admin.accounts.columnsAndTools')"
+                    @click="toggleAccountToolsDropdown"
+                    class="btn btn-secondary px-2 md:px-3"
+                    :title="t('admin.accounts.columnsAndTools')"
+                    :aria-expanded="showAccountToolsDropdown"
+                  >
+                    <Icon name="columns" size="sm" class="md:mr-1.5" />
+                    <span class="hidden md:inline">{{ t('admin.accounts.columnsAndTools') }}</span>
+                  </button>
+                  <FloatingMenu
+                    v-model:open="showAccountToolsDropdown"
+                    :anchor="accountToolsDropdownRef"
+                    :width="320"
+                    role="menu"
+                    :label="t('admin.accounts.columnsAndTools')"
+                    data-testid="accounts-column-menu"
+                    class="border py-1"
+                  >
+                    <div class="p-2">
+                      <div class="px-2 py-2">
+                        <div class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                          {{ t('admin.accounts.dataActions') }}
+                        </div>
                       </div>
-                    </div>
-                    <button type="button" role="menuitem" class="account-tools-menu-item" @click="openSyncFromCrs">
-                      <Icon name="sync" size="sm" />
-                      <span class="flex-1 text-left">{{ t('admin.accounts.syncFromCrs') }}</span>
-                    </button>
-                    <button type="button" role="menuitem" class="account-tools-menu-item" @click="openImportData">
-                      <Icon name="upload" size="sm" />
-                      <span class="flex-1 text-left">{{ t('admin.accounts.dataImport') }}</span>
-                    </button>
-                    <button type="button" role="menuitem" class="account-tools-menu-item" @click="openExportDataDialogFromMenu">
-                      <Icon name="download" size="sm" />
-                      <span class="flex-1 text-left">
-                        {{ selIds.length ? t('admin.accounts.dataExportSelected') : t('admin.accounts.dataExport') }}
-                      </span>
-                      <span v-if="selIds.length" class="text-xs tabular-nums">
-                        {{ t('admin.accounts.selectedCount', { count: selIds.length }) }}
-                      </span>
-                    </button>
-                    <div class="my-2 border-t border-gray-100 dark:border-dark-700"></div>
-                    <div class="px-2 py-2">
-                      <div class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                        {{ t('admin.accounts.toolActions') }}
-                      </div>
-                    </div>
-                    <button type="button" role="menuitem" class="account-tools-menu-item" @click="openErrorPassthrough">
-                      <Icon name="shield" size="sm" />
-                      <span class="flex-1 text-left">{{ t('admin.errorPassthrough.title') }}</span>
-                    </button>
-                    <button type="button" role="menuitem" class="account-tools-menu-item" @click="openTLSFingerprintProfiles">
-                      <Icon name="lock" size="sm" />
-                      <span class="flex-1 text-left">{{ t('admin.tlsFingerprintProfiles.title') }}</span>
-                    </button>
-                    <div class="my-2 border-t border-gray-100 dark:border-dark-700"></div>
-                    <div class="px-2 py-2">
-                      <div class="flex items-center justify-between gap-3">
-                        <span class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
-                          {{ t('admin.accounts.viewColumns') }}
+                      <button type="button" role="menuitem" class="account-tools-menu-item" @click="openSyncFromCrs">
+                        <Icon name="sync" size="sm" />
+                        <span class="flex-1 text-left">{{ t('admin.accounts.syncFromCrs') }}</span>
+                      </button>
+                      <button type="button" role="menuitem" class="account-tools-menu-item" @click="openImportData">
+                        <Icon name="upload" size="sm" />
+                        <span class="flex-1 text-left">{{ t('admin.accounts.dataImport') }}</span>
+                      </button>
+                      <button type="button" role="menuitem" class="account-tools-menu-item" @click="openExportDataDialogFromMenu">
+                        <Icon name="download" size="sm" />
+                        <span class="flex-1 text-left">
+                          {{ selIds.length ? t('admin.accounts.dataExportSelected') : t('admin.accounts.dataExport') }}
                         </span>
+                        <span v-if="selIds.length" class="text-xs tabular-nums">
+                          {{ t('admin.accounts.selectedCount', { count: selIds.length }) }}
+                        </span>
+                      </button>
+                      <div class="my-2 border-t border-gray-100 dark:border-dark-700"></div>
+                      <div class="px-2 py-2">
+                        <div class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                          {{ t('admin.accounts.toolActions') }}
+                        </div>
                       </div>
+                      <button type="button" role="menuitem" class="account-tools-menu-item" @click="openErrorPassthrough">
+                        <Icon name="shield" size="sm" />
+                        <span class="flex-1 text-left">{{ t('admin.errorPassthrough.title') }}</span>
+                      </button>
+                      <button type="button" role="menuitem" class="account-tools-menu-item" @click="openTLSFingerprintProfiles">
+                        <Icon name="lock" size="sm" />
+                        <span class="flex-1 text-left">{{ t('admin.tlsFingerprintProfiles.title') }}</span>
+                      </button>
+                      <div class="my-2 border-t border-gray-100 dark:border-dark-700"></div>
+                      <div class="px-2 py-2">
+                        <div class="flex items-center justify-between gap-3">
+                          <span class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+                            {{ t('admin.accounts.viewColumns') }}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        v-for="col in toggleableColumns"
+                        :key="col.key"
+                        type="button"
+                        role="menuitemcheckbox"
+                        :aria-checked="isColumnVisible(col.key)"
+                        class="account-tools-menu-item"
+                        @click="toggleColumn(col.key)"
+                      >
+                        <span>{{ col.label }}</span>
+                      </button>
                     </div>
-                    <button
-                      v-for="col in toggleableColumns"
-                      :key="col.key"
-                      type="button"
-                      role="menuitemcheckbox"
-                      :aria-checked="isColumnVisible(col.key)"
-                      class="account-tools-menu-item"
-                      @click="toggleColumn(col.key)"
-                    >
-                      <span>{{ col.label }}</span>
-                    </button>
-                  </div>
-                </FloatingMenu>
-              </div>
-            </template>
-          </AccountTableActions>
-        </div>
+                  </FloatingMenu>
+                </div>
+              </template>
+            </AccountTableActions>
+          </template>
+        </RecordToolbar>
         <p v-if="compactAccountHeaders" class="ag-account-layout-hint">{{ t('admin.accounts.columnLayoutHint') }}</p>
         <div
           v-if="hasPendingListSync"
@@ -536,6 +540,7 @@ import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import type { Column } from '@/components/common/types'

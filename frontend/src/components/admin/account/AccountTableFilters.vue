@@ -1,21 +1,19 @@
 <template>
-  <div class="ag-record-filters flex min-w-0 flex-1 flex-wrap items-center gap-3">
-    <SearchInput
-      :model-value="searchQuery"
-      :short-prompt="t('common.search')"
-      :placeholder="t('admin.accounts.searchAccounts')"
-      class="ag-filter-search col-span-2 sm:w-52"
-      @update:model-value="$emit('update:searchQuery', $event)"
-      @search="$emit('change')"
-    />
-    <PhoneFilterDisclosure :active-count="activeFilterCount">
+  <SearchInput
+    :model-value="searchQuery"
+    :short-prompt="t('common.search')"
+    :placeholder="t('admin.accounts.searchAccounts')"
+    class="ag-filter-search col-span-2 sm:w-52"
+    @update:model-value="$emit('update:searchQuery', $event)"
+    @search="$emit('change')"
+  />
+  <PhoneFilterDisclosure :active-count="activeFilterCount">
     <Select :aria-label="t('admin.accounts.columns.platform')" :model-value="filters.platform" class="min-w-0 sm:w-40" :options="pOpts" @update:model-value="updatePlatform" @change="$emit('change')" />
     <Select :aria-label="t('admin.accounts.columns.type')" :model-value="filters.type" class="min-w-0 sm:w-40" :options="tOpts" @update:model-value="updateType" @change="$emit('change')" />
     <Select :aria-label="t('admin.accounts.columns.status')" :model-value="filters.status" class="min-w-0 sm:w-40" :options="sOpts" @update:model-value="updateStatus" @change="$emit('change')" />
     <Select :aria-label="t('admin.accounts.privacyState')" :model-value="filters.privacy_mode" class="min-w-0 sm:w-48" :options="privacyOpts" @update:model-value="updatePrivacyMode" @change="$emit('change')" />
     <Select :aria-label="t('admin.accounts.columns.groups')" :model-value="filters.group" class="col-span-2 min-w-0 sm:w-40" :options="gOpts" @update:model-value="updateGroup" @change="$emit('change')" />
-    </PhoneFilterDisclosure>
-  </div>
+  </PhoneFilterDisclosure>
 </template>
 
 <script setup lang="ts">

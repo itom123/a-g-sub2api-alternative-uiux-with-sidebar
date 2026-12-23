@@ -2,29 +2,29 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="min-w-[12rem] flex-1 sm:max-w-64">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.announcements.searchAnnouncements')"
-              :aria-label="t('admin.announcements.searchAnnouncements')"
-              :title="t('admin.announcements.searchAnnouncements')"
-              :data-ag-short-prompt="t('common.search')"
-              class="input"
-              @input="handleSearch"
+        <RecordToolbar>
+          <template #fields>
+            <div class="min-w-[12rem] flex-1 sm:max-w-64">
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.announcements.searchAnnouncements')"
+                :aria-label="t('admin.announcements.searchAnnouncements')"
+                :title="t('admin.announcements.searchAnnouncements')"
+                :data-ag-short-prompt="t('common.search')"
+                class="input"
+                @input="handleSearch"
+              />
+            </div>
+            <Select
+              v-model="filters.status"
+              :aria-label="t('admin.announcements.columns.status')"
+              :options="statusFilterOptions"
+              class="w-40"
+              @change="handleStatusChange"
             />
-          </div>
-          <Select
-            v-model="filters.status"
-            :options="statusFilterOptions"
-            class="w-40"
-            @change="handleStatusChange"
-          />
-
-          <!-- Right: Action buttons -->
-          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+          </template>
+          <template #tools>
             <button
               @click="loadAnnouncements"
               :disabled="loading"
@@ -37,8 +37,8 @@
               <Icon name="plus" size="md" class="mr-1" />
               {{ t('admin.announcements.createAnnouncement') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -251,6 +251,7 @@ import type { Column } from '@/components/common/types'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
