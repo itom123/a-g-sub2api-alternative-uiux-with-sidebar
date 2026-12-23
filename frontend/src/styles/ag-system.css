@@ -2592,7 +2592,7 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
    text (the sign-in type is plain text, not a second filled box); the usage section's Details sits on its label line. */
 :root body .ag-account-table .data-card [data-field='name'] .ag-account-name > span:not(#ag) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 :root body .ag-account-table .data-card .ag-account-platform :is(.ag-platform-primary, .ag-platform-plan-row):not(#ag) { display: flex; flex-wrap: wrap; gap: var(--ag-g-4) var(--ag-g-15); }
-:root body .ag-account-table .data-card .ag-account-platform .ag-platform-item:not(#ag) { flex: none; background: transparent !important; }
+:root body .ag-account-table .data-card .ag-account-platform .ag-platform-item:not(#ag) { flex: none; min-width: 0; background: transparent !important; }
 :root body .ag-account-table .data-card .ag-account-platform .ag-platform-item + .ag-platform-item:not(#ag) { color: color-mix(in srgb, var(--ag-ink) var(--ag-ink-2-share), transparent) !important; }
 :root body .ag-account-table .data-card [data-field='usage']:not(#ag) { position: relative; }
 :root body .ag-account-table .data-card [data-field='usage'] .ag-usage-details-trigger:not(#ag) { position: absolute; top: var(--ag-g-7); right: 0; width: auto; min-height: var(--ag-g-31); border: 0 !important; padding-inline: var(--ag-g-7) 0; }

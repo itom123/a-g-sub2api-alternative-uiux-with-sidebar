@@ -1879,7 +1879,7 @@ function getAntigravityTierClass(row: any): string {
 
 // Account names have a bounded share alongside the utility and usage columns.
 const ACCOUNT_COLUMN_WIDTHS: Record<string, number> = {
-  select: 32, name: 192, id: 72, platform_type: 176, capacity: 112, status: 116,
+  select: 32, name: 192, id: 72, platform_type: 216, capacity: 112, status: 116,
   schedulable: 96, today_stats: 156, groups: 128, usage: 240, proxy: 160,
   priority: 112, scheduler_score: 144, rate_multiplier: 112,
   upstream_billing_rate: 120, last_used_at: 112, created_at: 128,

@@ -427,6 +427,8 @@ export default {
       allPrivacyModes: 'All Privacy States',
       privacyState: 'Privacy status',
       privacyFilter: { off: 'Sharing off', blocked: 'Cloudflare block', failed: 'Update failed' },
+      privacyBadge: { off: 'Sharing off', blocked: 'Blocked', failed: 'Failed', optedOut: 'Opted out' },
+      shortApiKey: 'Key',
       privacyUnset: 'Unset',
       privacyTrainingOff: 'Training data sharing disabled',
       privacyCfBlocked: 'Blocked by Cloudflare, training may still be on',
@@ -438,6 +440,19 @@ export default {
       subscriptionExpires: 'Expires',
       // Capacity status tooltips
       capacity: {
+        labels: {
+          concurrency: 'Concurrency',
+          sessions: 'Active sessions',
+          rpm: 'Requests per minute',
+          windowCost: '5-hour spend',
+          daily: 'Daily quota',
+          weekly: 'Weekly quota',
+          total: 'Total quota',
+          nearLimit: 'Approaching limit',
+          limitReached: 'Limit reached',
+          dayMark: 'D',
+          weekMark: 'W'
+        },
         windowCost: {
           blocked: '5h window cost exceeded, account scheduling paused',
           stickyOnly: '5h window cost at threshold, only sticky sessions allowed',

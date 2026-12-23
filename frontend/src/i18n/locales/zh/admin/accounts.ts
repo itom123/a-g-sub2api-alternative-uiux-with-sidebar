@@ -268,6 +268,8 @@ export default {
       allPrivacyModes: '全部隐私状态',
       privacyState: '隐私状态',
       privacyFilter: { off: '已关闭共享', blocked: 'Cloudflare 拦截', failed: '设置失败' },
+      privacyBadge: { off: '共享已关闭', blocked: '被拦截', failed: '设置失败', optedOut: '遥测已关闭' },
+      shortApiKey: '密钥',
       privacyUnset: '未设置',
       privacyTrainingOff: '已关闭训练数据共享',
       privacyCfBlocked: '被 Cloudflare 拦截，训练可能仍开启',
@@ -279,6 +281,19 @@ export default {
       subscriptionExpires: '到期',
       // 容量状态提示
       capacity: {
+        labels: {
+          concurrency: '并发',
+          sessions: '活跃会话',
+          rpm: '每分钟请求数',
+          windowCost: '5 小时费用',
+          daily: '每日额度',
+          weekly: '每周额度',
+          total: '总额度',
+          nearLimit: '接近上限',
+          limitReached: '已达上限',
+          dayMark: '日',
+          weekMark: '周'
+        },
         windowCost: {
           blocked: '5h窗口费用超限，账号暂停调度',
           stickyOnly: '5h窗口费用达阈值，仅允许粘性会话',
@@ -987,8 +1002,8 @@ export default {
           '仅在 /responses/compact 请求中生效。当上游 compact 端点需要特殊 compact 模型时使用。',
         compactSupported: '支持 Compact',
         compactUnsupported: '不支持 Compact',
-        compactAuto: 'Compact Auto',
-        compactUnknown: 'Compact Auto',
+        compactAuto: 'Compact 自动',
+        compactUnknown: 'Compact 自动',
         compactLastChecked: '最近探测',
         testMode: '测试模式',
         testModeDefault: '常规请求',
