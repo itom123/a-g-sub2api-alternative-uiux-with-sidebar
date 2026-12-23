@@ -200,7 +200,7 @@ jobs:
             awk '/^# (tests|pass|fail|cancelled|skipped|todo) [0-9]+$/ || /^not ok [0-9]+ - / { print }
                  match($0, /check-payment-isolation([.]test)?[.]mjs:[0-9]+(:[0-9]+)?/) { print substr($0, RSTART, RLENGTH) }' |
             tee "$work/payment.tap"
-          for line in 'tests 6' 'pass 6' 'fail 0' 'cancelled 0' 'skipped 0' 'todo 0'; do
+          for line in 'tests 8' 'pass 8' 'fail 0' 'cancelled 0' 'skipped 0' 'todo 0'; do
             grep -Fx "# $line" "$work/payment.tap" >/dev/null
           done
       - name: Install browser for theme acceptance
