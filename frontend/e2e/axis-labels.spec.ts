@@ -3,6 +3,7 @@
 // at least as wide as its widest tick label plus its padding and tick, start inside the canvas, and linked charts must
 // share one gutter; every plot area stays finite. Checked with figures past 200M, through a resize and back.
 import { test, expect, type Page } from '@playwright/test'
+import { withChartLibrary } from './chart-library'
 import { prepare, response as fixtureResponse } from './fixtures'
 
 const ok = (data: unknown) => ({ json: { code: 0, data } })
@@ -17,10 +18,7 @@ const bigTrend = hours.map((date, hour) => {
 interface AxisReport { chart: string; axis: string; width: number; need: number; left: number; group: string | null }
 
 async function axes(page: Page): Promise<{ axes: AxisReport[]; finite: boolean }> {
-  return page.evaluate(async () => {
-    const url = performance.getEntriesByType('resource').map((entry) => entry.name).find((name) => /chart__js\.js|chart\.js\/dist\/chart\.js/.test(name))
-    if (!url) return { axes: [], finite: true }
-    const { Chart } = await import(/* @vite-ignore */ url)
+  return withChartLibrary(page, Chart => {
     let finite = true
     const out: AxisReport[] = []
     for (const chart of Object.values(Chart.instances) as Array<any>) {
@@ -51,9 +49,7 @@ test('narrow charts retain long signed decimal ticks after an enlarged fallback 
   await page.route('**/api/v1/admin/dashboard/snapshot-v2**', route => route.fulfill(ok({ ...(fixtureResponse('/admin/dashboard/snapshot-v2') as object), trend: bigTrend, granularity: 'hour' })))
   await page.goto('/admin/dashboard', { waitUntil: 'networkidle' })
   await expectReadable(page)
-  await page.evaluate(async () => {
-    const url = performance.getEntriesByType('resource').map(entry => entry.name).find(name => /chart__js\.js|chart\.js\/dist\/chart\.js/.test(name))!
-    const { Chart } = await import(/* @vite-ignore */ url)
+  await withChartLibrary(page, Chart => {
     // The production theme intentionally reapplies its font and compact format on beforeUpdate.
     // Apply this stress case after that hook, so it actually draws the enlarged, full tick strings.
     Chart.register({ id: 'fixture-enlarged-value-labels', beforeLayout(chart: any) {
