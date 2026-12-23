@@ -7,6 +7,7 @@ import {
   setPlatformCatalog
 } from '@/constants/platformCatalog'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
+import { channelRoute } from './channelViewFixtures'
 
 const { listChannels, getGroups, syncPricingModels, createChannel, updateChannel, showSuccess, showError } = vi.hoisted(() => ({
   listChannels: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock('vue-i18n', async () => ({
 function mountView() {
   return mount(ChannelsView, {
     global: {
+      provide: channelRoute(),
       stubs: {
         PricingVisibilityPanel: true,
         AppLayout: defineComponent({ template: '<main><slot /></main>' }),

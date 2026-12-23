@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Channel, CreateChannelRequest, UpdateChannelRequest } from '@/api/admin/channels'
 import ChannelsView from '@/views/admin/ChannelsView.vue'
+import { channelRoute, channelRows } from './channelViewFixtures'
 import PricingEntryCard from '@/components/admin/channel/PricingEntryCard.vue'
 
 const { list, create, update, getGroups, showError } = vi.hoisted(() => ({
@@ -28,7 +29,9 @@ vi.mock('vue-i18n', async () => ({
 function mountView() {
   return mount(ChannelsView, {
     global: {
+      provide: channelRoute('custom'),
       stubs: {
+        StandardPricingCatalog: true,
         PricingVisibilityPanel: true,
         ReferencePricePreview: true,
         AppLayout: defineComponent({ template: '<main><slot /></main>' }),
@@ -38,10 +41,7 @@ function mountView() {
         BaseDialog: defineComponent({
           props: ['show'], template: '<section v-if="show"><slot /><slot name="footer" /></section>'
         }),
-        DataTable: defineComponent({
-          props: ['data'],
-          template: '<div v-for="row in data" :key="row.id"><slot name="cell-actions" :row="row" /></div>'
-        }),
+        DataTable: channelRows,
         Pagination: true, ConfirmDialog: true, EmptyState: true,
         Select: true, Icon: true, PlatformIcon: true
       }
