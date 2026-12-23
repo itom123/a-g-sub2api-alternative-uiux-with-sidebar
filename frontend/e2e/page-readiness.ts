@@ -1,7 +1,7 @@
 import { expect, type Page, type Request } from '@playwright/test'
 
 /** Track this document's reads, rather than retaining cancelled preparation-page
- * requests forever. Fixtures prepare storage on /login before the target loads. */
+ * requests forever. Fixtures seed storage before the target loads. */
 export function trackPageReads(page: Page) {
   const active = new Set<Request>()
   let documentNavigation: Request | undefined
