@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { labelIssues } from './field-labels'
+import { cutChoices, labelIssues } from './field-labels'
 import { gotoPortal } from './page-readiness'
 import { prepare } from './fixtures'
 
@@ -56,6 +56,11 @@ for (const locale of ['en', 'zh'] as const) {
       const choices = form.locator('.ag-platform-grid button')
       await expect(choices.filter({ hasText: 'Ollama' })).toHaveCount(1)
       await expect(choices.filter({ hasText: 'Antigravity' })).toHaveCount(1)
+      await choices.first().press('End')
+      await expect(choices.last()).toBeFocused()
+      await page.keyboard.press('Home')
+      await expect(choices.first()).toBeFocused()
+      await expect(choices.first()).toHaveAttribute('aria-pressed', 'true')
       const method = form.locator('.ag-radio-options input[type=radio][value=oauth]')
       await expect(method).toBeChecked()
       await method.press('ArrowRight')
@@ -73,6 +78,18 @@ for (const locale of ['en', 'zh'] as const) {
         expect(columns).toBeLessThanOrEqual(2)
         if (width <= 390) expect(columns).toBe(1)
         if (width >= 1024) expect(columns).toBe(2)
+        if ([320, 390, 768, 1440].includes(width)) {
+          const topRow = await choices.evaluateAll(items => items.filter(item =>
+            Math.abs(item.getBoundingClientRect().top - items[0].getBoundingClientRect().top) < 1
+          ).length)
+          await choices.first().press('ArrowDown')
+          await expect(choices.nth(topRow)).toBeFocused()
+          await page.keyboard.press('ArrowUp')
+          await expect(choices.first()).toBeFocused()
+          await types.first().press('ArrowDown')
+          await expect(types.nth(columns)).toBeFocused()
+          await expect(types.first()).toHaveAttribute('aria-pressed', 'true')
+        }
       }
       const pause = form.getByRole('switch', { name: locale === 'zh' ? '出错时暂停调度' : 'Pause on error' })
       await pause.press('Space')
@@ -157,4 +174,72 @@ for (const locale of ['en', 'zh'] as const) {
       expect(errors).toEqual([])
     })
   }
+
+  test('provider settings show the selected mode in ' + locale, async ({ page }, info) => {
+    const phone = info.project.name === 'phone'
+    await page.setViewportSize({ width: phone ? 320 : 1440, height: 890 })
+    await prepare(page, phone ? 'light' : 'dark', true, 'admin', locale)
+    await gotoPortal(page, '/admin/accounts')
+    await page.locator('.btn-primary').filter({ hasText: /添加账号|Add Account|Create Account/i }).first().click()
+    const form = page.locator('#create-account-form')
+    const types = form.locator('.ag-choice-grid').first().locator('button')
+    for (const [name, type] of [['Anthropic', 1], ['OpenAI', 0], ['OpenAI', 1], ['Gemini', 1]] as const) {
+      await form.locator('.ag-platform-grid button').filter({ hasText: name }).click()
+      await types.nth(type).click()
+      await expect(types.nth(type)).toHaveAttribute('aria-pressed', 'true')
+      if (name === 'OpenAI') {
+        await expect(form.locator('.ag-setting-field .select-trigger').first()).toBeVisible()
+      } else {
+        const field = form.locator(name === 'Anthropic' ? 'select[id$="-auth-scheme"]' : '[data-testid="gemini-apikey-tier"]')
+        await expect(field).toBeVisible()
+        await field.selectOption({ index: 1 })
+        expect(await cutChoices(field), name).toEqual([])
+      }
+      expect(await choiceIssues(form), name).toEqual([])
+      const issues = await form.locator('.ag-setting-field, .select-value').evaluateAll(elements =>
+        elements.filter(el => el.clientWidth && el.scrollWidth > el.clientWidth + 1).map(el => el.textContent?.trim())
+      )
+      expect(issues, name).toEqual([])
+    }
+  })
+
+  test('Bedrock and Vertex use localized choices and keep canonical codes in ' + locale, async ({ page }, info) => {
+    const zh = locale === 'zh'
+    await prepare(page, zh ? 'light' : 'dark', true, 'admin', locale)
+    await page.setViewportSize({ width: info.project.name === 'phone' ? 320 : 1440, height: 940 })
+    await gotoPortal(page, '/admin/accounts')
+    await page.locator('.btn-primary').filter({ hasText: /添加账号|Add Account|Create Account/i }).first().click()
+    const form = page.locator('#create-account-form')
+    const types = form.locator('.ag-choice-grid').first().locator('button')
+    await types.filter({ hasText: 'AWS Bedrock' }).click()
+    const regions = form.locator('button[id$="-bedrock-region"]')
+    await expect(regions).toHaveAccessibleName(zh ? /AWS 区域.*us-east-1/ : /AWS Region.*us-east-1/)
+    const choices = page.locator('.select-dropdown-portal [role="option"][aria-disabled="false"]')
+    const search = page.locator('.select-dropdown-portal [role=combobox]')
+    await regions.click()
+    await expect(choices).toHaveCount(23)
+    await search.fill(zh ? '东京' : 'Tokyo')
+    await expect(choices).toHaveCount(1)
+    await expect(choices).toContainText('ap-northeast-1')
+    await search.press('Enter')
+    await expect(regions).toContainText('ap-northeast-1')
+    await regions.click()
+    await choices.filter({ hasText: 'us-gov-east-1' }).click()
+    await expect(regions).toContainText(zh ? 'GovCloud 美国东部' : 'GovCloud US-East')
+    await types.filter({ hasText: 'Agent Platform' }).click()
+    await expect(types.filter({ hasText: 'Agent Platform' })).toContainText(zh ? '服务账号' : 'Service Account')
+    const location = form.locator('button[id$="-vertex-location"]:visible,button[id$="-vertex-location-2"]:visible').first()
+    await expect(location).toHaveAccessibleName(zh ? /位置.*global/ : /Location.*global/)
+    await location.click()
+    await expect(choices).toHaveCount(24)
+    await search.fill('australia-southeast1')
+    await expect(choices).toHaveCount(1)
+    await choices.click()
+    await expect(location).toContainText(zh ? '悉尼' : 'Sydney')
+    await expect(location).toContainText('australia-southeast1')
+    for (const caption of await location.locator('.region-caption, .region-caption span').all()) {
+      expect(await caption.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    }
+    expect(await form.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  })
 }

@@ -4,7 +4,12 @@
       <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" />
       {{ t('admin.accounts.customErrorCodesWarning') }}
     </p>
-    <div class="code-options grid grid-cols-2 gap-2" role="group" :aria-label="t('admin.accounts.customErrorCodes')">
+    <div
+      class="code-options grid grid-cols-2 gap-2"
+      role="group"
+      :aria-label="t('admin.accounts.customErrorCodes')"
+      @keydown="focusChoice"
+    >
       <ChoiceButton
         v-for="code in presets"
         :key="code"
@@ -75,6 +80,7 @@ import { computed, nextTick, ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import ChoiceButton from '@/components/common/ChoiceButton.vue'
+import { focusChoice } from '@/utils/optionNavigation'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 

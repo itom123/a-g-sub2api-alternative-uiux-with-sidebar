@@ -8,8 +8,9 @@
     <form
       v-if="account"
       id="edit-account-form"
+      @keydown="focusChoice"
       @submit.prevent="handleSubmit"
-      class="space-y-5"
+      class="ag-account-options ag-select-full space-y-5"
     >
       <div>
         <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -869,27 +870,7 @@
             <p class="input-hint">{{ t('admin.accounts.vertexSaJsonEditHint') }}</p>
           </div>
           <div v-if="!isVertexAPIKeyMode || editVertexProjectId.trim()">
-            <label :for="`${fieldId}-edit-vertex-location`" class="input-label">Location</label>
-            <select :id="`${fieldId}-edit-vertex-location`"
-              v-model="editVertexLocation"
-              required
-              class="input font-mono"
-            >
-              <optgroup
-                v-for="group in VERTEX_LOCATION_OPTIONS"
-                :key="group.label"
-                :label="group.label"
-              >
-                <option
-                  v-for="option in group.options"
-                  :key="option.value"
-                  :value="option.value"
-                >
-                  {{ option.label }}
-                </option>
-              </optgroup>
-            </select>
-            <p class="input-hint">{{ t('admin.accounts.vertexLocationHint') }}</p>
+            <CloudRegionField :id="`${fieldId}-edit-vertex-location`" v-model="editVertexLocation" service="vertex" />
           </div>
         </div>
 
@@ -1033,14 +1014,7 @@
 
         <!-- Shared: Region -->
         <div>
-          <label :for="`${fieldId}-edit-bedrock-region`" class="input-label">{{ t('admin.accounts.bedrockRegion') }}</label>
-          <input :id="`${fieldId}-edit-bedrock-region`"
-            v-model="editBedrockRegion"
-            type="text"
-            class="input"
-            placeholder="us-east-1"
-          />
-          <p class="input-hint">{{ t('admin.accounts.bedrockRegionHint') }}</p>
+          <CloudRegionField :id="`${fieldId}-edit-bedrock-region`" v-model="editBedrockRegion" service="bedrock" editable />
         </div>
 
         <!-- Shared: Force Global -->
@@ -1597,7 +1571,7 @@
         v-if="account?.platform === 'openai' && (account?.type === 'oauth' || account?.type === 'setup-token' || account?.type === 'apikey')"
         class="border-t border-gray-200 pt-4 dark:border-dark-600"
       >
-        <div class="flex items-center justify-between">
+        <div class="ag-setting-field">
           <div>
             <label :for="`${fieldId}-openai-responses-web-socket-v2-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.wsMode') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -1607,7 +1581,7 @@
               {{ t(openAIWSModeHintKey) }}
             </p>
           </div>
-          <div class="w-52">
+          <div>
             <Select :id="`${fieldId}-openai-responses-web-socket-v2-mode`" v-model="openaiResponsesWebSocketV2Mode" data-testid="edit-openai-ws-mode-select" :options="openAIWSModeOptions" />
           </div>
         </div>
@@ -1618,14 +1592,14 @@
         v-if="account?.platform === 'openai' && account?.type === 'apikey'"
         class="space-y-4 border-t border-gray-200 pt-4 dark:border-dark-600"
       >
-        <div class="flex items-center justify-between gap-4">
+        <div class="ag-setting-field">
           <div>
             <label :for="`${fieldId}-open-airesponses-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.responsesMode') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.responsesModeDesc') }}
             </p>
           </div>
-          <div class="w-56">
+          <div>
             <Select :id="`${fieldId}-open-airesponses-mode`"
               v-model="openAIResponsesMode"
               :options="openAIResponsesModeOptions"
@@ -1828,14 +1802,14 @@
         v-if="account?.platform === 'anthropic' && account?.type === 'apikey'"
         class="border-t border-gray-200 pt-4 dark:border-dark-600"
       >
-        <div class="flex items-center justify-between gap-4">
+        <div class="ag-setting-field">
           <div>
             <label :for="`${fieldId}-anthropic-apikey-auth-scheme`" class="input-label mb-0">{{ t('admin.accounts.anthropic.apiKeyAuthScheme') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.anthropic.apiKeyAuthSchemeDesc') }}
             </p>
           </div>
-          <select :id="`${fieldId}-anthropic-apikey-auth-scheme`" v-model="anthropicAPIKeyAuthScheme" class="input w-52 text-sm">
+          <select :id="`${fieldId}-anthropic-apikey-auth-scheme`" v-model="anthropicAPIKeyAuthScheme" class="input">
             <option value="x_api_key">{{ t('admin.accounts.anthropic.apiKeyAuthSchemeXApiKey') }}</option>
             <option value="authorization_bearer">{{ t('admin.accounts.anthropic.apiKeyAuthSchemeBearer') }}</option>
           </select>
@@ -1847,14 +1821,14 @@
         v-if="(account?.platform === 'anthropic' || account?.platform === 'openai') && account?.type === 'apikey' && webSearchGlobalEnabled"
         class="border-t border-gray-200 pt-4 dark:border-dark-600"
       >
-        <div class="flex items-center justify-between">
+        <div class="ag-setting-field">
           <div>
             <label :for="`${fieldId}-web-search-emulation-mode`" class="input-label mb-0">{{ t('admin.accounts.anthropic.webSearchEmulation') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.anthropic.webSearchEmulationDesc') }}
             </p>
           </div>
-          <select :id="`${fieldId}-web-search-emulation-mode`" v-model="webSearchEmulationMode" class="input w-24 text-sm">
+          <select :id="`${fieldId}-web-search-emulation-mode`" v-model="webSearchEmulationMode" class="input">
             <option value="default">{{ t('admin.accounts.anthropic.webSearchDefault') }}</option>
             <option value="enabled">{{ t('admin.accounts.anthropic.webSearchEnabled') }}</option>
             <option value="disabled">{{ t('admin.accounts.anthropic.webSearchDisabled') }}</option>
@@ -2073,14 +2047,14 @@
         v-if="account?.platform === 'openai' && account?.type === 'oauth'"
         class="border-t border-gray-200 pt-4 dark:border-dark-600"
       >
-        <div class="flex items-center justify-between gap-4">
+        <div class="ag-setting-field">
           <div class="min-w-0">
             <label :for="`${fieldId}-codex-fingerprint-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.codexFingerprintMode') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.codexFingerprintModeDesc') }}
             </p>
           </div>
-          <div class="w-52 flex-shrink-0">
+          <div>
             <Select :id="`${fieldId}-codex-fingerprint-mode`" v-model="codexFingerprintMode" data-testid="edit-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" />
           </div>
         </div>
@@ -2091,14 +2065,14 @@
         v-if="account?.platform === 'openai' && account?.type === 'oauth' && !isSparkShadow"
         class="border-t border-gray-200 pt-4 dark:border-dark-600"
       >
-        <div class="flex items-center justify-between gap-4">
+        <div class="ag-setting-field">
           <div class="min-w-0">
             <label :for="`${fieldId}-edit-plan-type`" class="input-label mb-0">{{ t('admin.accounts.openai.planType') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.planTypeDesc') }}
             </p>
           </div>
-          <div class="w-44 flex-shrink-0">
+          <div>
             <Select :id="`${fieldId}-edit-plan-type`" v-model="editPlanType" :options="planTypeOptions" />
           </div>
         </div>
@@ -2108,14 +2082,14 @@
         v-if="account?.platform === 'openai' && (account?.type === 'oauth' || account?.type === 'setup-token' || account?.type === 'apikey')"
         class="border-t border-gray-200 pt-4 dark:border-dark-600 space-y-4"
       >
-        <div class="flex items-center justify-between">
+        <div class="ag-setting-field">
           <div>
             <label :for="`${fieldId}-open-aicompact-mode`" class="input-label mb-0">{{ t('admin.accounts.openai.compactMode') }}</label>
             <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {{ t('admin.accounts.openai.compactModeDesc') }}
             </p>
           </div>
-          <div class="w-44">
+          <div>
             <Select :id="`${fieldId}-open-aicompact-mode`" v-model="openAICompactMode" :options="openAICompactModeOptions" />
           </div>
         </div>
@@ -2667,6 +2641,7 @@
 import ModelMappingRow from './ModelMappingRow.vue'
 import PauseRulesEditor, { type TempUnschedRuleForm } from './PauseRulesEditor.vue'
 import ChoiceButton from '@/components/common/ChoiceButton.vue'
+import { focusChoice } from '@/utils/optionNavigation'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 import { useId, ref, reactive, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -2694,6 +2669,7 @@ import type {
 } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import CloudRegionField from './CloudRegionField.vue'
 import StatusCodePicker from './StatusCodePicker.vue'
 import Select from '@/components/common/Select.vue'
 import HelpTooltip from '@/components/common/HelpTooltip.vue'
@@ -2777,7 +2753,6 @@ import {
   OPENAI_IGNORE_DEFAULT_SERVICE_TIER_DOWNGRADE_EXTRA_KEY,
   isCustomOpenAIBaseUrl
 } from '@/components/account/openaiServiceTierBilling'
-import { VERTEX_LOCATION_OPTIONS } from '@/constants/account'
 import {
   OPENAI_WS_MODE_CTX_POOL,
   OPENAI_WS_MODE_OFF,

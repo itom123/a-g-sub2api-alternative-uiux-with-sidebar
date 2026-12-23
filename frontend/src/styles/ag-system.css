@@ -910,6 +910,16 @@ html.dark {
 /* Keep choices visible when the user grants access, changes settings or submits a job. */
 :root body :is(.ag-consent, .ag-settings, .ag-select-full) .select-trigger:not(#ag) { height: auto; padding-block: var(--ag-g-7); }
 :root body :is(.ag-consent, .ag-settings, .ag-select-full) .select-value:not(#ag) { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+/* Keep a full line for each setting when its description and value cannot share a row. */
+.ag-setting-field {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--ag-g-9) var(--ag-g-24);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.ag-setting-field > * { min-width: 0; }
+:root body .ag-account-options select.input:not(#ag) { padding-inline: var(--ag-g-9); min-width: 0; }
 :root body .ag-consent p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 @media (max-width: 639px) {
   .ag-consent { padding: var(--ag-g-24) var(--ag-g-15); }

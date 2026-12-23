@@ -17,10 +17,11 @@ vi.mock('@/api/admin', () => ({
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
+  const { default: en } = await import('@/i18n/locales/en/admin/accounts')
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key,
+      t: (key: string) => key === 'admin.accounts.requestUnit' ? en.accounts.requestUnit : key,
       locale: { value: 'en' }
     })
   }
@@ -159,7 +160,8 @@ describe('AccountUsageCell', () => {
     expect(getUsage).toHaveBeenCalledWith(6403)
     expect(wrapper.text()).toContain('56 req')
     expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A ¥2.63')
-    expect(wrapper.find('[title="usage.userBilled"]').text()).toBe('· U ¥0.00')
+    expect(wrapper.get('.ag-readings [title="usage.userBilled"]').text()).toBe('U ¥0.00')
+    expect(wrapper.get('.ag-readings [title="admin.accounts.stats.requests"]').text()).toBe('56 req')
     wrapper.unmount()
   })
 

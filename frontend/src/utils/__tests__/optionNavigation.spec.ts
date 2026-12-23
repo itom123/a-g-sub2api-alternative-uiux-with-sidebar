@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { navigateOptions } from '../optionNavigation'
+import { focusChoice, navigateOptions } from '../optionNavigation'
 
 afterEach(() => { document.body.replaceChildren() })
 
@@ -51,4 +51,46 @@ it('allows both arrow directions for radio choices and leaves Tab alone', () => 
   press('End')
   expect(document.activeElement).toBe(options[2])
   expect(press('Tab')).toBe(true)
+})
+
+it('moves across provider rows after a resize without changing a selection', () => {
+  const grid = document.createElement('div')
+  grid.className = 'ag-platform-grid'
+  document.body.append(grid)
+  grid.addEventListener('keydown', focusChoice)
+  const select = vi.fn()
+  let columns = 3
+  const buttons = Array.from({ length: 7 }, (_, i) => {
+    const row = document.createElement('div')
+    const button = document.createElement('button')
+    button.className = 'ag-choice'
+    button.setAttribute('aria-pressed', String(!i))
+    button.addEventListener('click', select)
+    button.getBoundingClientRect = () => new DOMRect(i % columns * 110, Math.floor(i / columns) * 60, 100, 50)
+    row.append(button)
+    grid.append(row)
+    return button
+  })
+  const press = (key: string, init: KeyboardEventInit = {}) => document.activeElement!.dispatchEvent(
+    new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key, ...init })
+  )
+  buttons[0].focus()
+  buttons[1].disabled = true
+  press('ArrowRight')
+  expect(document.activeElement).toBe(buttons[2])
+  press('ArrowDown')
+  expect(document.activeElement).toBe(buttons[5])
+  press('ArrowDown')
+  expect(document.activeElement).toBe(buttons[6])
+  press('Home')
+  columns = 2
+  press('ArrowDown')
+  expect(document.activeElement).toBe(buttons[2])
+  expect(press('ArrowDown', { isComposing: true })).toBe(true)
+  expect(press('ArrowUp', { altKey: true })).toBe(true)
+  expect(press('Tab')).toBe(true)
+  expect(document.activeElement).toBe(buttons[2])
+  press('End')
+  expect(document.activeElement).toBe(buttons[6])
+  expect(select).not.toHaveBeenCalled()
 })

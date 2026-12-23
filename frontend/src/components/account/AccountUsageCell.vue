@@ -219,10 +219,11 @@
 
     <!-- Antigravity OAuth accounts: fetch usage from API -->
     <template v-else-if="account.platform === 'antigravity' && account.type === 'oauth'">
-      <div v-if="todayStats" class="mb-1 text-[10px] text-gray-500 dark:text-gray-400">
-        {{ formatKeyRequests }} req · {{ formatKeyTokens }} ·
+      <div v-if="todayStats" class="ag-readings mb-1 text-xs text-gray-500 dark:text-gray-400">
+        <span :title="t('admin.accounts.stats.requests')">{{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}</span>
+        <span>{{ formatKeyTokens }}</span>
         <span :title="t('usage.accountBilled')">A ¥{{ formatKeyCost }}</span>
-        <span v-if="todayStats.user_cost != null" :title="t('usage.userBilled')"> · U ¥{{ formatKeyUserCost }}</span>
+        <span v-if="todayStats.user_cost != null" :title="t('usage.userBilled')">U ¥{{ formatKeyUserCost }}</span>
       </div>
       <!-- 账户类型徽章 -->
       <div v-if="antigravityTierLabel" class="mb-1 flex items-center gap-1">
@@ -316,7 +317,7 @@
         />
 
         <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-          💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
+          <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
         </div>
       </div>
 
@@ -367,11 +368,11 @@
         />
 
         <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-          💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
+          <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
         </div>
       </div>
       <div v-else-if="aiCreditsDisplay" class="text-[10px] text-gray-500 dark:text-gray-400">
-        💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
+        <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
       </div>
       <div v-else class="text-xs text-gray-400">-</div>
 
@@ -570,7 +571,7 @@
         >
           <div class="ag-readings text-xs text-gray-500 dark:text-gray-400">
             <span :title="t('admin.accounts.stats.requests')">
-              {{ formatKeyRequests }} req
+              {{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}
             </span>
             <span>
               {{ formatKeyTokens }}
@@ -684,7 +685,7 @@
       >
         <div class="ag-readings text-xs text-gray-500 dark:text-gray-400">
           <span :title="t('admin.accounts.stats.requests')">
-            {{ formatKeyRequests }} req
+            {{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}
           </span>
           <span>
             {{ formatKeyTokens }}

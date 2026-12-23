@@ -10,7 +10,8 @@ Use `Icon` for an AG action. Use its translated label for the button name. The d
 | Configure the service or a policy | `cog` | Settings, user defaults, operations, setup |
 | Read an overview | `grid` | Dashboard and overview navigation |
 | Choose a group | `navGroups`, provider mark and `sort` | Groups, API Keys, User API Keys, Upstream Accounts, selectors |
-| Show money, add funds or refund | `banknote` | Balance, quota, referrals, funding, orders, refunds and group pricing. Use the currency of the reading. |
+| Show money, add funds or refund | `banknote` | Balance, credits, quota, referrals, funding, orders, refunds and group pricing. Use the currency of the reading. |
+| Use credits during a model limit | `bolt` | Upstream account status when the account can still use credits |
 | Show concurrency | `capacity` | Account capacity, users and group limits |
 | Reload or set automatic refresh | `refresh`, `clock` | List toolbars, usage windows, monitoring |
 | Wait for a request | `loading` | Forms, imports, pending dialogs, payments, sign-in and connection jobs |

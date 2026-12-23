@@ -89,7 +89,7 @@
             v-else-if="item.kind === 'credits_active'"
             class="ag-status-chip cursor-help bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
           >
-            <span aria-hidden="true">⚡</span>
+            <Icon name="bolt" size="xs" />
             <span class="ag-status-chip-name">{{ formatScopeName(item.model) }}</span>
             <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
           </span>
