@@ -33,11 +33,14 @@
       <p v-if="enrollment.client === 'macos' && enrollment.state === 'connected'">{{ t('connections.gatewayEnrollment.macReconnectHint') }}</p>
       <button v-if="['created', 'awaiting_approval'].includes(enrollment.state)" type="button" class="btn btn-secondary btn-sm" :disabled="busy" @click="cancel">{{ t('connections.gatewayEnrollment.cancel') }}</button>
     </div>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import QRCode from 'qrcode'
 import { cancelOpenClawGatewayEnrollment, createOpenClawGatewayEnrollment, getOpenClawGatewayEnrollment, updateOpenClawGatewayDevice, type OpenClawGatewayEnrollment } from '@/api/openclaw'
@@ -45,17 +48,35 @@ import { cancelOpenClawGatewayEnrollment, createOpenClawGatewayEnrollment, getOp
 const props = defineProps<{ instanceId: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const busy = ref(false); const error = ref(''); const enrollment = ref<OpenClawGatewayEnrollment | null>(null); const canvas = ref<HTMLCanvasElement | null>(null)
 let pollTimer: ReturnType<typeof setInterval> | undefined
+let clockTimer: ReturnType<typeof setInterval> | undefined
+let disposed = false
 let polling = false
 let generation = 0
 const now = ref(Date.now())
 const remainingSeconds = computed(() => enrollment.value ? Math.max(0, Math.ceil((Date.parse(enrollment.value.expires_at) - now.value) / 1000)) : 0)
 const active = computed(() => Boolean(enrollment.value && !enrollment.value.delivery_uncertain && ['created', 'awaiting_approval', 'approved'].includes(enrollment.value.state) && remainingSeconds.value > 0))
-const clockTimer = setInterval(() => { now.value = Date.now() }, 1000)
-function stopPolling() { generation++; if (pollTimer) { clearInterval(pollTimer); pollTimer = undefined } }
+function stopPolling() {
+  generation++
+  clearInterval(clockTimer)
+  clearInterval(pollTimer)
+  clockTimer = pollTimer = undefined
+}
+function updateClock() {
+  now.value = Date.now()
+  if (remainingSeconds.value > 0) return
+  const item = enrollment.value
+  if (item && ['created', 'awaiting_approval'].includes(item.state)) item.state = 'expired'
+  stopPolling()
+}
 function startPolling() {
   stopPolling()
+  updateClock()
+  if (disposed || !enrollment.value || ['connected', 'expired', 'rejected', 'cancelled'].includes(enrollment.value.state)) return
+  if (remainingSeconds.value <= 0) return
+  clockTimer = setInterval(updateClock, 1000)
   const currentGeneration = generation
   pollTimer = setInterval(async () => {
     if (!enrollment.value || ['connected', 'expired', 'rejected', 'cancelled'].includes(enrollment.value.state)) { stopPolling(); return }
@@ -68,8 +89,9 @@ function startPolling() {
         enrollment.value = { ...current, ...status }
         error.value = ''
         if (status.state !== current.state) emit('changed')
+        if (['connected', 'expired', 'rejected', 'cancelled'].includes(status.state)) stopPolling()
       }
-    } catch { error.value = t('connections.gatewayEnrollment.statusFailed') }
+    } catch { if (generation === currentGeneration) error.value = t('connections.gatewayEnrollment.statusFailed') }
     finally { polling = false }
   }, 2000)
 }
@@ -80,14 +102,41 @@ async function create(client: 'ios' | 'macos') {
   catch { error.value = t('connections.gatewayEnrollment.failed') }
   finally { busy.value = false }
 }
+// The request can expire or change while the user reviews it.
+const reviewTarget = computed(() => {
+  const item = enrollment.value
+  const device = item?.device
+  if (!device || !item || item.state !== 'awaiting_approval' || remainingSeconds.value <= 0) return null
+  return JSON.stringify([props.instanceId, item.id, item.client, device.request_id,
+    device.device_id, device.roles, device.scopes])
+})
+watch(reviewTarget, () => {
+  if (pendingAction.value) {
+    pendingAction.value.finish(null)
+    error.value = t('connections.gatewayEnrollment.reviewChanged')
+  }
+})
+
 async function decide(action: 'approve' | 'reject') {
   const current = enrollment.value
   if (busy.value || !current?.device || current.state !== 'awaiting_approval' || remainingSeconds.value <= 0) return
   const device = current.device
-  if (action === 'approve' && !window.confirm(t('connections.gatewayDevices.approveConfirm', { device: current.client === 'ios' ? 'iPhone' : 'macOS', id: device.device_id, access: [...device.roles, ...device.scopes].join(', ') }))) return
+  const instance = props.instanceId
+  if (action === 'approve') {
+    const target = reviewTarget.value
+    const access = [...device.roles, ...device.scopes].join(', ')
+    const title = t('connections.gatewayDevices.approve')
+    if (!await confirmAction({
+      title, confirmText: title,
+      message: t('connections.gatewayDevices.approveConfirm', {
+        device: current.client === 'ios' ? 'iPhone' : 'macOS', id: device.device_id, access
+      })
+    })) return
+    if (!target || busy.value || reviewTarget.value !== target || Date.parse(current.expires_at) <= Date.now()) return
+  }
   busy.value = true; error.value = ''; stopPolling()
   try {
-    await updateOpenClawGatewayDevice(props.instanceId, action, { deviceId: device.device_id, requestId: device.request_id })
+    await updateOpenClawGatewayDevice(instance, action, { deviceId: device.device_id, requestId: device.request_id })
     const status = await getOpenClawGatewayEnrollment(props.instanceId, current.id)
     enrollment.value = { ...current, ...status }
     emit('changed')
@@ -102,7 +151,7 @@ async function cancel() {
   catch { error.value = t('connections.gatewayEnrollment.failed') }
   finally { busy.value = false; if (enrollment.value && ['created', 'awaiting_approval'].includes(enrollment.value.state)) startPolling() }
 }
-onBeforeUnmount(() => { stopPolling(); clearInterval(clockTimer) })
+onBeforeUnmount(() => { disposed = true; stopPolling() })
 </script>
 
 <style scoped>

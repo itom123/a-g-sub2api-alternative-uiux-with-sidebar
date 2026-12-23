@@ -184,10 +184,13 @@
         </ul>
       </section>
     </div>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import { useI18n } from 'vue-i18n'
 import Toggle from '@/components/common/Toggle.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -205,6 +208,7 @@ import { formatCompactNumber, formatRelativeTime } from '@/utils/format'
 import { clearAdminOpenClawInstanceModels, listAdminOpenClawAccessMembers, type OpenClawAccessMember, deleteAdminOpenClawInstance, listAdminOpenClawAccessRequests, listAdminOpenClawInstances, reconcileAdminOpenClawInstance, reviewAdminOpenClawAccessRequest, setAdminOpenClawAccessPolicy, setAdminOpenClawInstanceModels, type OpenClawAccessRequest, type OpenClawAdminConnection, type OpenClawAdminInstance } from '@/api/openclaw'
 
 const { t, te, locale } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const items = ref<OpenClawAdminInstance[]>([])
 const members = ref<OpenClawAccessMember[]>([])
 const memberColumns = computed(() => [
@@ -375,7 +379,12 @@ async function load() {
 }
 
 async function remove(item: OpenClawAdminInstance) {
-  if (!window.confirm(t('fleet.confirmDelete', { name: item.name }))) return
+  if (!await confirmAction({
+    title: t('common.delete'),
+    message: t('fleet.confirmDelete', { name: item.name }),
+    confirmText: t('common.delete'),
+    danger: true
+  })) return
   try { const queued = await deleteAdminOpenClawInstance(item.id); items.value = items.value.map(current => current.id === item.id ? { ...current, ...queued } : current) } catch (err: any) { error.value = err?.message || t('fleet.deleteError') }
 }
 

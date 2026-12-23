@@ -253,10 +253,13 @@
         </div>
       </div>
     </BaseDialog>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import Icon from '@/components/icons/Icon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
@@ -292,6 +295,7 @@ import GatewayEnrollment from '@/components/openclaw/GatewayEnrollment.vue'
 import { cnyCost } from '@/utils/currency'
 
 const { t } = useI18n()
+const { pendingAction, confirmAction, requestText } = useActionDialog()
 const { telegramAvailable } = useTelegramAvailability()
 const instance = ref<OpenClawInstance | null>(null)
 const lifecycle = ref<OpenClawLifecycle>({ can_create: false })
@@ -408,8 +412,13 @@ async function createInstance() {
 }
 async function requestLifecycleApproval(action: 'create' | 'delete') {
   const instanceId = action === 'delete' ? instance.value?.id : undefined
-  const reason = window.prompt(t(action === 'create' ? 'connections.createRequestPrompt' : 'connections.deleteRequestPrompt'), '')
-  if (reason === null) return
+  const reason = await requestText({
+    title: t(action === 'create' ? 'connections.requestCreate' : 'connections.requestDelete'),
+    message: t(action === 'create' ? 'connections.createRequestPrompt' : 'connections.deleteRequestPrompt'),
+    subject: action === 'delete' ? instance.value?.name : undefined,
+    confirmText: t('common.submit')
+  }, { type: 'text', label: t('connections.requestReason') })
+  if (reason === null || (action === 'delete' && instance.value?.id !== instanceId)) return
   error.value = ''
   try {
     await createOpenClawAccessRequest(action, instanceId, reason)
@@ -454,7 +463,12 @@ async function run(action: () => Promise<void>) {
   try { await action(); await load() } catch (err: any) { error.value = err?.message || t('connections.actionFailed') }
 }
 async function remove(target: OpenClawInstance) {
-  if (!window.confirm(t('connections.deleteConfirm', { name: target.name }))) return
+  if (!await confirmAction({
+    title: t('common.delete'),
+    message: t('connections.deleteConfirm', { name: target.name }),
+    confirmText: t('common.delete'),
+    danger: true
+  })) return
   await run(async () => { await deleteOpenClawInstance(target.id) })
 }
 function openConnection(kind: OpenClawConnectionKindInfo) {
