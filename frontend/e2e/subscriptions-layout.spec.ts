@@ -46,7 +46,7 @@ for (const theme of ['light', 'dark'] as const) test(`${theme} admin subscriptio
   await expect(page.locator('.subscription-usage-cell [role="progressbar"]').first()).toHaveAttribute('aria-valuenow', '0')
   await expect(page.locator('[data-column="daily_usage"], [data-column="monthly_usage"]')).toHaveCount(0)
   if (info.project.name === 'desktop') {
-    const geometry = await page.locator('tbody tr').evaluateAll(rows => rows.map(row => [...row.querySelectorAll('.subscription-usage-cell')].map(cell => ({ box:cell.getBoundingClientRect().toJSON(),amount:cell.querySelector('.subscription-usage-cell__amount')!.getBoundingClientRect().toJSON(),subline:cell.querySelector('.subscription-usage-cell__window')!.getBoundingClientRect().toJSON() }))))
+    const geometry = await page.locator('main tbody tr').evaluateAll(rows => rows.map(row => [...row.querySelectorAll('.subscription-usage-cell')].map(cell => ({ box:cell.getBoundingClientRect().toJSON(),amount:cell.querySelector('.subscription-usage-cell__amount')!.getBoundingClientRect().toJSON(),subline:cell.querySelector('.subscription-usage-cell__window')!.getBoundingClientRect().toJSON() }))))
     expect(geometry).toHaveLength(5)
     const reference = geometry[0][0]
     geometry.forEach(cells => {

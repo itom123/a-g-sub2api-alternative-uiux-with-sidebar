@@ -12,6 +12,26 @@ How to read each entry:
 
 ---
 
+## API service checks in the sidebar
+
+Keep `ApiStatus.vue` in the shared `AppSidebar.vue` for all signed-in accounts.
+Keep the English and Chinese labels in the two `common.ts` modules.
+Register `GET /api/v1/user/api-status` in the authenticated user group.
+The handler in `user_api_status.go` returns a Unix sample time and check histories
+by code. Always include SG and JP. Include US or NL only for the confirmed active
+API route. Omit both during an uncertain transition. Never send standby data.
+The browser never contacts a probe target.
+
+The private sampler replaces `~/.local/share/ag-status/checks.json` atomically
+each minute under the service account. Use a private directory and a file
+readable only by that account. Each string in the `checks` object contains
+60 one-minute slots, oldest first. Use `1` for a passing check, `0` for a failed
+check and `-` for a gap. Set `checked_at` to the sample time in Unix seconds.
+Missing, invalid or expired snapshots show no data. Keep the target mapping
+outside the repository. The counts describe recorded HTTPS health checks only.
+
+---
+
 ## Self-service invite code refresh
 
 The authenticated `POST /api/v1/user/aff/refresh` rotates the caller's affiliate code

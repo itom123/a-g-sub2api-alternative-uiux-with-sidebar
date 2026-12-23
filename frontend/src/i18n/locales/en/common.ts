@@ -203,6 +203,18 @@ export default {
 
   // Navigation
   nav: {
+    apiStatus: {
+      title: 'API status',
+      hour: 'Last hour',
+      passed: 'Passed',
+      now: 'Now',
+      pass: 'Pass',
+      fail: 'Fail',
+      unknown: 'N/A',
+      missing: 'No data',
+      checked: 'Checked at {time}',
+      help: 'Each bar covers five minutes. A failed check marks the bar red. Grey marks missing checks. The count shows passed checks out of all recorded checks.'
+    },
     dashboard: 'Dashboard',
     announcements: 'Announcements',
     apiKeys: 'API keys',
