@@ -27,6 +27,15 @@ for (const locale of ['en', 'zh'] as const) {
       await expect(enable).toBeChecked()
       await enable.press('Tab')
       await expect(child).toBeFocused()
+      if (field === 'status') {
+        const label = await form.locator('#bulk-edit-status-label').innerText()
+        expect(label.trim()).not.toBe('')
+        await expect(child).toHaveAttribute('aria-labelledby', /^bulk-edit-status-label /)
+        await child.press('Enter')
+        await expect(page.getByRole('listbox')).toHaveAccessibleName(label.trim())
+        await page.keyboard.press('Escape')
+        await expect(child).toBeFocused()
+      }
       await child.press('Shift+Tab')
       await expect(enable).toBeFocused()
       await enable.press('Space')

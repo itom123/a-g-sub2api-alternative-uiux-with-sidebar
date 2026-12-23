@@ -10,7 +10,7 @@
       :aria-controls="isOpen ? listId : undefined"
       :id="triggerId"
       :aria-label="ariaLabel"
-      :aria-labelledby="ariaLabel || id ? triggerId + ' ' + valueId : undefined"
+      :aria-labelledby="triggerLabelIds"
       :aria-describedby="ariaDescribedby"
       :class="[
         'select-trigger',
@@ -82,7 +82,7 @@
           class="select-options"
           role="listbox"
           tabindex="-1"
-          :aria-labelledby="!ariaLabel && id ? id : undefined"
+          :aria-labelledby="ariaLabelledby || (!ariaLabel && id ? id : undefined)"
           :aria-label="ariaLabel || (id ? undefined : selectedLabel || placeholderText)"
           :aria-activedescendant="isSearchable ? undefined : focusedOptionId"
         >
@@ -165,6 +165,7 @@ interface Props {
   clearable?: boolean
   id?: string
   ariaLabel?: string
+  ariaLabelledby?: string
   ariaDescribedby?: string
   /** 远程搜索模式：输入不在本地过滤 options，而是防抖后 emit('search', query)，由父组件请求数据更新 options */
   remote?: boolean
@@ -193,6 +194,10 @@ const props = withDefaults(defineProps<Props>(), {
 // A self-reference reads the native label or aria-label first. The next ID
 // includes the actual selection, including formatted values from a slot.
 const triggerId = computed(() => props.id || listId + '-trigger')
+const triggerLabelIds = computed(() => {
+  const labelId = props.ariaLabelledby || (props.ariaLabel || props.id ? triggerId.value : '')
+  return labelId ? labelId + ' ' + valueId : undefined
+})
 
 const emit = defineEmits<Emits>()
 

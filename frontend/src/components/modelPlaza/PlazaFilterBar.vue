@@ -52,4 +52,5 @@ function rateEnabled(value: number): boolean {
 .pricing-filters :is(input,select):focus-visible { outline: 2px solid var(--ag-zone-connect); outline-offset: 2px; }
 @media (max-width: 1000px) { .pricing-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 480px) { .pricing-filters { padding: 9px; gap: 7px 9px; } .pricing-filters input, .pricing-filters select { height: 39px; font-size: 12px; } }
+@media (max-width: 359px) { .pricing-filters > label:nth-child(-n + 2) { grid-column: 1 / -1; } }
 </style>

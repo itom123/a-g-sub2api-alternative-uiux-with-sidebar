@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { labelIssues } from './field-labels'
+import { cutChoices, labelIssues } from './field-labels'
 import { prepare } from './fixtures'
 import { gotoPortal, waitForToolbarLayout } from './page-readiness'
 import { rowActionRoutes } from './row-action-fixtures'
@@ -34,6 +34,11 @@ for (const { path, filters } of pages) {
         const compact = await page.evaluate(() => !matchMedia('(min-width: 640px)').matches)
         if (compact) {
           await expect(disclosure).toBeVisible()
+          if (path === '/keys') {
+            const sort = page.locator('.ag-card-sort select:visible')
+            await expect(sort).toHaveCount(1)
+            expect(await cutChoices(sort), 'Sort choices at ' + width + 'px').toEqual([])
+          }
           if (await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click()
           if (path !== '/admin/orders') {
             const actions = toolbar.locator('.ag-record-tools')

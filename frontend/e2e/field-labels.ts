@@ -1,5 +1,22 @@
 import type { Locator } from '@playwright/test'
 
+/** Native menus can cut a choice even when scrollWidth equals clientWidth. */
+export function cutChoices(fields: Locator) {
+  return fields.evaluateAll(async elements => {
+    await document.fonts.ready
+    const context = document.createElement('canvas').getContext('2d')!
+    return elements.flatMap(element => {
+      const select = element as HTMLSelectElement
+      const style = getComputedStyle(select)
+      context.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily
+      const arrow = style.appearance === 'none' ? 0 : 16
+      const space = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - arrow
+      return Array.from(select.options, option => option.label)
+        .filter(label => context.measureText(label).width > space + 1)
+    })
+  })
+}
+
 /** Check the browser's label association. A matching ID on a wrapper is not enough. */
 export function labelIssues(root: Locator) {
   return root.evaluate(el => {

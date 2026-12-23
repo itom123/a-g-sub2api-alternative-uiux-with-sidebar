@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { prepare } from './fixtures'
+import { cutChoices } from './field-labels'
 import { gotoPortal } from './page-readiness'
 
 const entries = [
@@ -53,6 +54,11 @@ for (const locale of ['zh', 'en'] as const) {
 
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 })
+      if (width < 640) {
+        const sort = page.locator('.ag-card-sort select:visible')
+        await expect(sort).toHaveCount(1)
+        expect(await cutChoices(sort), 'Sort choices at ' + width + 'px').toEqual([])
+      }
       await expect.poll(() => page.evaluate(() => {
         const issues: string[] = []
         const children = document.querySelectorAll<HTMLElement>(

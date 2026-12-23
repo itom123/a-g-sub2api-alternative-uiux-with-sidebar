@@ -95,6 +95,10 @@ describe('Select dropdown viewport constraints', () => {
       await wrapper.setProps({ ariaDescribedby: undefined })
       expect(trigger.attributes('aria-describedby')).toBeUndefined()
       expect(trigger.attributes('aria-labelledby')).toBe('scope ' + value.attributes('id'))
+      await wrapper.setProps({ ariaLabelledby: 'bulk-label' })
+      expect(trigger.attributes('aria-labelledby')).toBe('bulk-label ' + value.attributes('id'))
+      await trigger.trigger('click')
+      expect(document.querySelector('[role="listbox"]')?.getAttribute('aria-labelledby')).toBe('bulk-label')
     } finally {
       wrapper.unmount()
     }
