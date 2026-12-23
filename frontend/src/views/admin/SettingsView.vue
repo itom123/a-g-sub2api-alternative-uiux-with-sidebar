@@ -80,9 +80,7 @@
                 v-if="adminApiKeyLoading"
                 class="flex items-center gap-2 text-gray-500"
               >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
 
@@ -178,9 +176,7 @@
                 v-if="overloadCooldownLoading"
                 class="flex items-center gap-2 text-gray-500"
               >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
 
@@ -263,9 +259,7 @@
                 v-if="rateLimit429CooldownLoading"
                 class="flex items-center gap-2 text-gray-500"
               >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
 
@@ -355,9 +349,7 @@
                 v-if="streamTimeoutLoading"
                 class="flex items-center gap-2 text-gray-500"
               >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
 
@@ -519,9 +511,7 @@
                 v-if="rectifierLoading"
                 class="flex items-center gap-2 text-gray-500"
               >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
 
@@ -695,9 +685,7 @@
                 v-if="betaPolicyLoading"
                 class="flex items-center gap-2 text-gray-500"
               >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
 
@@ -1708,9 +1696,7 @@
                 v-if="panelRateLimitLoading"
                 class="flex items-center gap-2 text-gray-500"
               >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
 
@@ -4623,9 +4609,7 @@
                 v-if="upstreamBillingProbeLoading"
                 class="flex items-center gap-2 text-gray-500"
               >
-                <div
-                  class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"
-                ></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
 
@@ -4704,7 +4688,7 @@
             </div>
             <div class="space-y-5 p-6">
               <div v-if="ollamaCloudUsageLoading" class="flex items-center gap-2 text-gray-500">
-                <div class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
               <template v-else>
@@ -4788,7 +4772,7 @@
             </div>
             <div class="space-y-5 p-6">
               <div v-if="opencodeGoUsageLoading" class="flex items-center gap-2 text-gray-500">
-                <div class="h-4 w-4 animate-spin rounded-full border-b-2 border-primary-600"></div>
+                <Icon name="loading" size="sm" class="animate-spin text-primary-600" aria-hidden="true" />
                 {{ t("common.loading") }}
               </div>
               <template v-else>

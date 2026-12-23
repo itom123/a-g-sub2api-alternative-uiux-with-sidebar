@@ -107,7 +107,7 @@
 
       <!-- 加载状态 -->
       <div v-if="loading" class="flex justify-center py-6">
-        <Icon name="loading" size="lg" class="animate-spin" aria-hidden="true" />
+        <LoadingSpinner size="lg" />
       </div>
 
       <!-- 已设置的用户列表 -->
@@ -237,6 +237,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

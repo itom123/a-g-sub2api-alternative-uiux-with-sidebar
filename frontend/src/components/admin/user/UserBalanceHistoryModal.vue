@@ -77,7 +77,7 @@
 
       <!-- Loading -->
       <div v-if="loading" class="flex justify-center py-8">
-        <Icon name="loading" size="xl" class="animate-spin" aria-hidden="true" />
+        <LoadingSpinner size="xl" />
       </div>
 
       <!-- Empty state -->
@@ -167,6 +167,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { cnyNumber } from '@/utils/currency'
 
 import { ref, computed, watch, onUnmounted } from 'vue'

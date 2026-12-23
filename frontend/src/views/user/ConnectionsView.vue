@@ -15,7 +15,7 @@
 
       <p v-if="error" class="ag-error" role="alert">{{ error }}</p>
       <div v-if="loading" class="loading-state" aria-live="polite">
-        <span class="loading-spinner" aria-hidden="true"></span>
+        <Icon name="loading" size="lg" class="animate-spin" aria-hidden="true" />
         <div><strong>{{ t('connections.loading') }}</strong><p>{{ t('connections.loadingDescription') }}</p></div>
       </div>
 
@@ -151,7 +151,7 @@
         <input id="workspace-name" v-model="workspaceName" class="field-input" maxlength="100" :placeholder="t('connections.workspacePlaceholder')" autocomplete="off" />
         <p v-if="createError" class="field-error">{{ createError }}</p>
         <div v-if="creating" class="inline-progress" aria-live="polite">
-          <span class="loading-spinner" aria-hidden="true"></span>
+          <Icon name="loading" size="lg" class="animate-spin" aria-hidden="true" />
           <div><strong>{{ t('connections.creating') }}</strong><p>{{ t('connections.creatingDescription') }}</p></div>
         </div>
         <div class="dialog-actions">
@@ -197,7 +197,7 @@
               <a class="btn btn-primary" :href="activeConnection.setup_url" target="_blank" rel="noopener" data-testid="telegram-open-bot">{{ t('connections.telegramOpenBot', { bot: telegramClaimBot }) }}</a>
               <p class="setup-note">{{ t('connections.telegramClaimHint') }}</p>
               <p v-if="telegramClaimCode" class="setup-note">{{ t('connections.telegramClaimCodeHint') }} <code class="telegram-claim-code" data-testid="telegram-claim-code">{{ telegramClaimCode }}</code></p>
-              <p v-if="telegramPolling" class="wechat-waiting" role="status" aria-live="polite" data-testid="telegram-waiting"><span class="wechat-spinner" aria-hidden="true"></span>{{ t('connections.telegramWaiting') }}</p>
+              <p v-if="telegramPolling" class="wechat-waiting" role="status" aria-live="polite" data-testid="telegram-waiting"><Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />{{ t('connections.telegramWaiting') }}</p>
               <p class="wechat-links">
                 <button type="button" class="wechat-link wechat-link-button" data-testid="telegram-restart" @click="restartTelegramClaim">{{ t('connections.telegramUseOtherToken') }}</button>
               </p>
@@ -216,7 +216,7 @@
               <div v-if="wechatQrDataUrl" class="wechat-qr-tile">
                 <img class="wechat-qr-img" :src="wechatQrDataUrl" width="200" height="200" :alt="t('connections.wechatQrAlt')" />
               </div>
-              <p v-if="wechatPolling" class="wechat-waiting" role="status" aria-live="polite" data-testid="wechat-waiting"><span class="wechat-spinner" aria-hidden="true"></span>{{ t('connections.wechatWaiting') }}</p>
+              <p v-if="wechatPolling" class="wechat-waiting" role="status" aria-live="polite" data-testid="wechat-waiting"><Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />{{ t('connections.wechatWaiting') }}</p>
               <p class="setup-note">{{ t('connections.wechatScanHint') }}</p>
               <p class="wechat-links">
                 <a class="wechat-link" :href="activeConnection.setup_url" target="_blank" rel="noopener">{{ t('connections.wechatOpenLogin') }}</a>
@@ -257,6 +257,7 @@
 </template>
 
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
 import { WECHAT_QR_OPTIONS } from './wechatQr'
@@ -741,7 +742,6 @@ onBeforeUnmount(() => { clearInterval(accessTimer); window.removeEventListener('
 .loading-state p { margin: 5px 0 0; font-size: 13px; line-height: 1.6; opacity: .7; }
 .inline-progress { display: flex; align-items: center; gap: 12px; border: 1px solid var(--ag-ink); padding: 12px; }
 .inline-progress p { margin: 4px 0 0; font-size: 12px; line-height: 1.5; opacity: .7; }
-.loading-spinner { width: 24px; height: 24px; flex: 0 0 24px; border: 2px solid var(--ag-ink); border-right-color: transparent !important; border-radius: 50% !important; animation: connections-spin .8s linear infinite; }
 .provision-panel { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(180px, .7fr); align-items: center; gap: 24px; border: 1px solid var(--ag-ink); padding: 22px 24px; }
 .provision-copy h2 { margin: 0; font-size: 22px; }
 .provision-copy p:last-child { max-width: 68ch; margin: 8px 0 0; font-size: 14px; line-height: 1.6; opacity: .75; }
@@ -812,13 +812,11 @@ onBeforeUnmount(() => { clearInterval(accessTimer); window.removeEventListener('
 .wechat-link-button { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; cursor: pointer; }
 .wechat-link-button:disabled { opacity: .5; cursor: not-allowed; }
 .wechat-waiting { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-size: 13px; }
-.wechat-spinner { width: 14px; height: 14px; flex: 0 0 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: connections-spin .8s linear infinite; }
 .wechat-link:focus-visible { outline: 2px solid #a33c2d; outline-offset: 2px; }
 .setup-success { margin: 0; border-left: 3px solid #28704d; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
 .telegram-claim-code { display: inline-block; margin-top: 4px; padding: 2px 8px; border: 1px solid var(--ag-ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 15px; letter-spacing: .12em; user-select: all; }
-@keyframes connections-spin { to { transform: rotate(360deg); } }
 @keyframes connections-progress { 0% { transform: translateX(-120%); } 100% { transform: translateX(380%); } }
 @media (max-width: 840px) { .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .provision-panel { grid-template-columns: 1fr; } .provision-eta { grid-column: auto; margin: -10px 0 0; } }
 @media (max-width: 560px) { .metric-grid { grid-template-columns: 1fr; } .tenant-hero { align-items: flex-start; padding: 18px; } .tenant-actions { width: 100%; } .tenant-actions .btn { flex: 1 1 140px; } .connection-footer { align-items: flex-start; flex-direction: column; } .connection-footer .btn { width: 100%; } .provision-panel { padding: 18px; } .billing-api-panel { align-items: flex-start; padding: 18px; } .billing-api-stats { width: 100%; justify-content: flex-start; } }
-@media (prefers-reduced-motion: reduce) { .loading-spinner, .wechat-spinner, .provision-progress span.active { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .provision-progress span.active { animation: none; } }
 </style>

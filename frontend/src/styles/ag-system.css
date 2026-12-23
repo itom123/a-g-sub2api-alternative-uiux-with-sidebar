@@ -2662,7 +2662,10 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
   /* Phone instructions are body copy. Explicit prose roles keep this clear of
      paragraph-based metric figures and compact inline metadata. */
   :root body :is(main.ag-workspace, .modal-content) :is(p.text-xs, p.analytics-caption, p.ag-chart-hint, p.account-runway-note, p.fleet-caption, p.fleet-alert, p.ag-account-layout-hint, p.ag-study-quiet, .input-label, .input-hint, .page-description):not(#ag),
-  :root body main.ag-workspace :is(.availability-page, .standard-pricing, .price-visibility, .channel-pricing-heading) p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+  :root body :is(.ag-private-notice, .ag-private-ack, .ag-ipcheck-notice, .connect-note):not(#ag),
+  :root body .cmp-explorer :is(.cmp-method, .cmp-fx, .cmp-instructions, .cmp-picker-hint, .cmp-notes p):not(#ag),
+  :root body main.ag-workspace .models-groups-footer:not(#ag),
+  :root body main.ag-workspace :is(.availability-page, .models-groups-workspace, .standard-pricing, .price-visibility, .channel-pricing-heading) p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
   /* Shared placement follows the visible viewport, including a keyboard. */
   :root body .ag-group-picker-head strong:not(#ag) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 }

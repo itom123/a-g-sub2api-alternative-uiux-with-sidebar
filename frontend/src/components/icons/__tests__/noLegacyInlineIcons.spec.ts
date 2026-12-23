@@ -41,6 +41,13 @@ describe('interface icons', () => {
     expect(isComparisonDataSvg(path, '<svg><g class="cmp-canvas" data-testid="comparison-chart" /></svg>')).toBe(false)
   })
 
+  it('uses the shared loading symbol for pending actions and page loads', () => {
+    const legacy = Object.entries(sources).filter(([, source]) =>
+      /<(?:div|span)\b[^>]*\bclass="[^"]*\banimate-spin\b[^"]*"/.test(templateOf(source))
+    )
+    expect(legacy.map(([path]) => path)).toEqual([])
+  })
+
   it('uses the canonical Icon component instead of inline SVG glyphs', () => {
     const offenders: string[] = []
     for (const [path, source] of Object.entries(sources)) {

@@ -176,3 +176,24 @@ test('the complete canonical family fits its optical frame at real interface siz
   expect(outside, 'Every path retains cap/join clearance').toEqual([])
   await page.screenshot({ path: info.outputPath('canonical-family.png'), fullPage: true })
 })
+
+for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
+  test(`public notices stay readable on narrow screens · ${locale}`, async ({ page }, info) => {
+    await prepare(page, theme, false, 'user', locale)
+    await page.setViewportSize({ width: info.project.name === 'phone' ? 320 : 639, height: 844 })
+    for (const [path, selector] of [
+      ['/register', '.ag-private-notice p, .ag-private-ack'],
+      ['/home', '.ag-ipcheck-promise'],
+      ['/connect', '.connect-note'],
+    ]) {
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      const notes = page.locator(selector)
+      await expect(notes.first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      expect(await notes.evaluateAll(elements => elements.filter(el => {
+        const style = getComputedStyle(el)
+        return parseFloat(style.fontSize) < 14.9 || el.scrollWidth > el.clientWidth + 1
+      }).map(el => el.className)), path).toEqual([])
+    }
+  })
+}

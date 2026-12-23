@@ -140,7 +140,7 @@ describe('DataTable', () => {
     expect(wrapper.get('table').attributes('style')).toBeUndefined()
   })
 
-  it('renders paired sort arrows and highlights the active direction', async () => {
+  it('shows both directions for unsorted columns and the active direction for the sorted column', async () => {
     const wrapper = mount(DataTable, {
       props: {
         columns: [
@@ -161,24 +161,28 @@ describe('DataTable', () => {
 
     await wrapper.vm.$nextTick()
 
-    const nameHeader = wrapper.findAll('th')[0]
+    const [nameHeader, dateHeader] = wrapper.findAll('th')
+    const expectDirection = (header: typeof nameHeader, direction: 'ascending' | 'descending' | 'none') => {
+      const icon = { ascending: 'arrowUp', descending: 'arrowDown', none: 'sort' }[direction]
+      expect(header.attributes('aria-sort')).toBe(direction)
+      expect(header.findAll('svg')).toHaveLength(1)
+      expect(header.get('svg.ag-table-sort').attributes('data-ag-icon')).toBe(icon)
+      expect(header.get('svg.ag-table-sort').attributes('aria-hidden')).toBe('true')
+    }
     expect(nameHeader.find('[data-test="custom-name-header"]').exists()).toBe(true)
-    expect(nameHeader.attributes('aria-sort')).toBe('ascending')
-    expect(nameHeader.findAll('svg')).toHaveLength(2)
-    expect(nameHeader.findAll('svg')[0].classes()).toContain('text-primary-600')
-    expect(nameHeader.findAll('svg')[1].classes()).toContain('text-gray-300')
+    expectDirection(nameHeader, 'ascending')
+    expectDirection(dateHeader, 'none')
 
     await nameHeader.trigger('click')
-    await wrapper.vm.$nextTick()
-
-    expect(nameHeader.attributes('aria-sort')).toBe('descending')
-    expect(nameHeader.findAll('svg')[0].classes()).toContain('text-gray-300')
-    expect(nameHeader.findAll('svg')[1].classes()).toContain('text-primary-600')
+    expectDirection(nameHeader, 'descending')
     expect(nameHeader.attributes('tabindex')).toBe('0')
     await nameHeader.trigger('keydown', { key: 'Enter' })
-    expect(nameHeader.attributes('aria-sort')).toBe('ascending')
+    expectDirection(nameHeader, 'ascending')
     await nameHeader.trigger('keydown', { key: ' ' })
-    expect(nameHeader.attributes('aria-sort')).toBe('descending')
+    expectDirection(nameHeader, 'descending')
+    await dateHeader.trigger('click')
+    expectDirection(dateHeader, 'ascending')
+    expectDirection(nameHeader, 'none')
   })
 
   it('renders every row with no virtual padding spacer for small datasets (virtualization off)', async () => {

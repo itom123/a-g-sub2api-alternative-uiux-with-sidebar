@@ -2,7 +2,7 @@
   <BaseDialog :show="show" :title="t('usage.errors.detail.title')" width="wide" @close="emit('update:show', false)">
     <!-- Loading -->
     <div v-if="loading" class="flex justify-center py-10">
-      <Icon name="loading" size="xl" class="animate-spin" aria-hidden="true" />
+      <LoadingSpinner size="xl" />
     </div>
 
     <!-- Error state -->
@@ -68,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import Icon from '@/components/icons/Icon.vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'

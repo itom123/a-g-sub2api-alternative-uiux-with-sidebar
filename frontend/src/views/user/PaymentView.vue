@@ -117,7 +117,7 @@
             </div>
             <button :class="['btn w-full py-3 text-base font-medium', paymentButtonClass]" :disabled="!canSubmit || submitting" @click="handleSubmitRecharge">
               <span v-if="submitting" class="flex items-center justify-center gap-2">
-                <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                <Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />
                 {{ t('common.processing') }}
               </span>
               <span v-else>{{ t('payment.createOrder') }} {{ formatSelectedPaymentAmount(totalAmount) }}</span>
@@ -230,7 +230,7 @@
               <p v-if="!selectedSession && hasPlatformSubscription(selectedPlan)" role="status" class="text-sm text-gray-500">{{ t('payment.platformSubscriptionActive') }}</p>
               <button v-if="(!selectedSession || canContinueLegacyBill) && !sessionHasPendingOrder" :class="['btn w-full py-3 text-base font-medium', paymentButtonClass]" :disabled="!canSubmitSubscription || submitting" @click="confirmSubscribe">
                 <span v-if="submitting" class="flex items-center justify-center gap-2">
-                  <span class="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></span>
+                  <Icon name="loading" size="sm" class="animate-spin" aria-hidden="true" />
                   {{ t('common.processing') }}
                 </span>
                 <span v-else>{{ t('purchase.bill.pay', {amount: formatSubscriptionAmount(subscriptionPaymentDue)}) }}</span>

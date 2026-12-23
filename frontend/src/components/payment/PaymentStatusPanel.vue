@@ -75,10 +75,7 @@
       <template v-if="!deepLinkFallbackVisible">
         <div class="card p-6">
           <div class="flex flex-col items-center space-y-4 py-4 text-center">
-            <div
-              v-if="deepLinkState === 'launching'"
-              class="h-10 w-10 animate-spin rounded-full border-4 border-[#00AEEF] border-t-transparent"
-            ></div>
+            <Icon v-if="deepLinkState === 'launching'" name="loading" size="2xl" class="animate-spin text-[#00AEEF]" aria-hidden="true" />
             <div
               v-else
               class="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 dark:bg-blue-950/30"
@@ -203,7 +200,7 @@
     <template v-else>
       <div class="card p-6">
         <div class="flex flex-col items-center space-y-4 py-4">
-          <div class="h-10 w-10 animate-spin rounded-full border-4 border-primary-500 border-t-transparent"></div>
+          <Icon name="loading" size="2xl" class="animate-spin text-primary-500" aria-hidden="true" />
           <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('payment.qr.payInNewWindowHint') }}</p>
           <button v-if="payUrl" class="btn btn-secondary text-sm" @click="reopenPopup">
             {{ t('payment.qr.openPayWindow') }}

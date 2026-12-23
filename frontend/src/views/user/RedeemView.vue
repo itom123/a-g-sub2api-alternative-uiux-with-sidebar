@@ -184,7 +184,7 @@
         <div class="p-6">
           <!-- Loading State -->
           <div v-if="loadingHistory" class="flex items-center justify-center py-8">
-            <Icon name="loading" size="lg" class="animate-spin" aria-hidden="true" />
+            <LoadingSpinner size="lg" />
           </div>
 
           <!-- History List -->
@@ -328,6 +328,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { cnyNumber } from '@/utils/currency'
 
 import { ref, computed, onMounted } from 'vue'

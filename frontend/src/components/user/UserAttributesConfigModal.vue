@@ -14,7 +14,7 @@
 
       <!-- Loading State -->
       <div v-if="loading" class="flex justify-center py-12">
-        <Icon name="loading" size="xl" class="animate-spin" aria-hidden="true" />
+        <LoadingSpinner size="xl" />
       </div>
 
       <!-- Empty State -->
@@ -229,6 +229,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useId, ref, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

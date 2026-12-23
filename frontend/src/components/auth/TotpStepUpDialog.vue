@@ -46,7 +46,7 @@
             />
           </div>
           <div v-if="verifying" class="mt-3 flex items-center justify-center gap-2 text-sm text-gray-500">
-            <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-primary-500"></div>
+            <Icon name="loading" size="sm" class="animate-spin text-primary-500" aria-hidden="true" />
             {{ t('common.verifying') }}
           </div>
         </div>

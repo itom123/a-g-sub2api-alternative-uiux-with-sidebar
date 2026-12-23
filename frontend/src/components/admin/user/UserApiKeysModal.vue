@@ -10,9 +10,8 @@
           <p class="text-sm text-gray-500 dark:text-dark-400">{{ user.username }}</p>
         </div>
       </div>
-      <div v-if="loading" role="status" class="flex justify-center py-8">
-        <Icon name="loading" size="xl" class="animate-spin" aria-hidden="true" />
-        <span class="sr-only">{{ t('common.loading') }}</span>
+      <div v-if="loading" class="flex justify-center py-8">
+        <LoadingSpinner size="xl" />
       </div>
       <div v-else-if="loadFailed" role="alert" class="flex flex-wrap items-center justify-between gap-3 py-3">
         {{ t('keys.failedToLoad') }}
@@ -122,6 +121,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
 import { nextTick, ref, shallowRef, useId, watch } from 'vue'

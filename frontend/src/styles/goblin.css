@@ -116,7 +116,9 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 @media (min-width: 1024px) {
   :root body .ag-workspace .ag-page-loading { left: var(--ag-sidebar-width); }
 }
-:root body .spinner { border-radius: 50% !important; border-right-color: transparent !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root body .ag-icon.animate-spin { animation: none !important; }
+}
 :root body .ag-theme-toggle { width: 40px; height: 40px; min-width: 40px; flex-shrink: 0; padding: 0; gap: 0; justify-content: center; }
 .ag-theme-toggle svg { width: 20px; height: 20px; flex-shrink: 0; }
 :root body .ag-brand-image { background: var(--ag-paper); }

@@ -12,7 +12,7 @@ Use `Icon` for an AG action. Use its translated label for the button name. The d
 | Choose a group | `navGroups`, provider mark and `sort` | Groups, API Keys, User API Keys, Upstream Accounts, selectors |
 | Show concurrency | `capacity` | Account capacity, users and group limits |
 | Reload or set automatic refresh | `refresh`, `clock` | List toolbars, usage windows, monitoring |
-| Wait for a request | `loading` | Forms, imports, pending dialogs and jobs |
+| Wait for a request | `loading` | Forms, imports, pending dialogs, payments, sign-in and connection jobs |
 | Add, edit or delete a record | `plus`, `edit`, `trash` | Groups, keys, accounts, users, subscriptions and configuration lists |
 | Show secondary actions | `more` | Row actions and mobile overflow menus |
 | Find, filter or order rows | `search`, `filter`, `sort`, `arrowUp`, `arrowDown` | Search, filters, sortable table headings |
@@ -42,6 +42,8 @@ The 110 drawings use a 20-unit optical frame and a 1.5-unit stroke. Test the fra
 | Access | `key`, `lock`, `lockOpen`, `shield`, `shieldX`, `login`, `logout` |
 | Data and service | `chartBar`, `presentation`, `trendingUp`, `trendingDown`, `database`, `cube`, `signal`, `cloud`, `server`, `cpu`, `calculator`, `bell` |
 | Appearance and feature marks | `sun`, `moon`, `trophy`, `bolt`, `sparkles`, `dollar`, `ban`, `swap`, `beaker`, `fire`, `badge`, `brain`, `camera`, `photo`, `lighthouse`, `priceTag` |
+
+Use `LoadingSpinner` for a pending state without a visible description. Use `Icon name="loading"` with `aria-hidden="true"` next to a status message. Honor reduced motion. Use `refresh` for an action that fetches the data again.
 
 ## Other marks
 
