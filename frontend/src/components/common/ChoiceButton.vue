@@ -1,5 +1,12 @@
 <template>
-  <button type="button" class="ag-choice" :aria-pressed="selected">
+  <button
+    type="button"
+    class="ag-choice"
+    :role="radio ? 'radio' : undefined"
+    :aria-checked="radio ? selected : undefined"
+    :aria-pressed="radio ? undefined : selected"
+    :tabindex="radio ? (selected ? 0 : -1) : undefined"
+  >
     <PlatformIcon v-if="platform" :platform="platform" size="lg" aria-hidden="true" />
     <Icon v-else-if="icon" :name="icon" aria-hidden="true" />
     <span class="ag-choice-copy">
@@ -18,6 +25,7 @@ import PlatformIcon from './PlatformIcon.vue'
 
 defineProps<{
   selected: boolean
+  radio?: boolean
   label: string
   detail?: string
   platform?: GroupPlatform
