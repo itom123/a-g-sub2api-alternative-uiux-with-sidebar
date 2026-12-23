@@ -554,9 +554,9 @@ test('low balance uses purchase and redeem fallback, with an independent screens
   // scoped to the exact endpoint so the boundary assertion proves no admin
   // payment config request is needed for the fallback path.
   await fallbackPage.route('**/api/v1/payment/config**', route => route.fulfill({ json: { code: 0, data: { enabled: false, payment_enabled: false } } }))
-  await fallbackPage.evaluate(() => { if (window.__APP_CONFIG__) window.__APP_CONFIG__.payment_enabled = false })
-  await reloadPortal(fallbackPage)
+  // prepare() leaves a storage seed document. Reload the actual dashboard.
   await gotoPortal(fallbackPage, '/dashboard')
+  await reloadPortal(fallbackPage)
   await fallbackPage.getByTestId('service-top-up').click()
   await expect(fallbackPage).toHaveURL(/\/redeem$/)
   await assertRenderedBoundary(fallbackPage)

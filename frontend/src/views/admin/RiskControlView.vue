@@ -270,8 +270,8 @@
           </div>
 
           <div class="ag-records px-4">
-            <table class="w-full divide-y divide-gray-200 dark:divide-dark-700">
-              <thead class="bg-gray-50 dark:bg-dark-800">
+            <table class="w-full">
+              <thead class="border-b border-gray-200 bg-gray-50 dark:border-dark-700 dark:bg-dark-800">
                 <tr>
                   <th
                     v-for="(label, key) in logLabels"
