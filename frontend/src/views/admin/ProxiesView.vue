@@ -459,13 +459,14 @@
             </button>
           </div>
           <input
+            :aria-label="t('admin.proxies.expiryDaysPlaceholder')"
             v-model.number="createExpiresDays"
             type="number"
             min="0"
             class="input mb-2"
             :placeholder="t('admin.proxies.expiryDaysPlaceholder')"
           />
-          <input v-model="createForm.expires_at" type="date" max="9999-12-31" class="input" />
+          <input :aria-label="t('admin.proxies.expiresAt')" v-model="createForm.expires_at" type="date" max="9999-12-31" class="input" />
         </div>
         <div>
           <label :for="`${fieldId}-create-form-fallback-mode`" class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
@@ -635,13 +636,14 @@
             </button>
           </div>
           <input
+            :aria-label="t('admin.proxies.expiryDaysPlaceholder')"
             v-model.number="editExpiresDays"
             type="number"
             min="0"
             class="input mb-2"
             :placeholder="t('admin.proxies.expiryDaysPlaceholder')"
           />
-          <input v-model="editForm.expires_at" type="date" max="9999-12-31" class="input" />
+          <input :aria-label="t('admin.proxies.expiresAt')" v-model="editForm.expires_at" type="date" max="9999-12-31" class="input" />
         </div>
         <div>
           <label :for="`${fieldId}-edit-form-fallback-mode`" class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>

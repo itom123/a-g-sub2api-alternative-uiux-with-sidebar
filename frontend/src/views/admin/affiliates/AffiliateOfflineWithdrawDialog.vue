@@ -31,6 +31,7 @@
         </div>
         <template v-else>
           <input
+            :aria-label="t('admin.affiliates.withdraw.user')"
             v-model="userQuery"
             type="text"
             class="input"

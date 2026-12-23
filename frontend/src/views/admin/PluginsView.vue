@@ -25,6 +25,7 @@
 
         <div class="flex flex-shrink-0 items-center gap-2">
           <input
+            :aria-label="t('admin.plugins.upload')"
             ref="fileInput"
             class="hidden"
             type="file"
@@ -218,6 +219,7 @@
                 >
               </label>
               <input
+                :aria-label="t('admin.plugins.rollout') + ' · ' + plugin.name"
                 :value="rolloutValues[plugin.id] ?? currentRollout(plugin)"
                 type="range"
                 min="1"

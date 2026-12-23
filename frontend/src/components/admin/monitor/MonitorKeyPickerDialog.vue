@@ -12,6 +12,7 @@
 
       <div class="relative">
         <input
+          :aria-label="t('keys.searchPlaceholder')"
           v-model="search"
           type="text"
           class="input pl-9"

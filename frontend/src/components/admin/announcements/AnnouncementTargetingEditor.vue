@@ -121,6 +121,7 @@
                 <div class="w-full sm:flex-1">
                   <label class="input-label">{{ t('admin.announcements.form.balanceValue') }}</label>
                   <CurrencyInput
+                    :aria-label="t('admin.announcements.form.balanceValue')"
                     :model-value="String(cond.value ?? '')"
                     type="number"
                     step="any"

@@ -53,7 +53,7 @@
       <fieldset class="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-dark-600">
         <legend class="px-1 text-sm font-medium">{{ t('payment.admin.planEligibility') }}</legend>
         <p class="text-xs text-gray-500">{{ t('payment.admin.planEligibilityHint') }}</p>
-        <div class="flex gap-2"><input v-model="accountSearch" type="search" class="input" :placeholder="t('payment.admin.planAccountSearch')" @keydown.enter.prevent="loadAccounts" /><button type="button" class="btn btn-secondary" :disabled="accountsLoading" @click="loadAccounts">{{ t('common.search') }}</button></div>
+        <div class="flex gap-2"><input :aria-label="t('payment.admin.planAccountSearch')" v-model="accountSearch" type="search" class="input" :placeholder="t('payment.admin.planAccountSearch')" @keydown.enter.prevent="loadAccounts" /><button type="button" class="btn btn-secondary" :disabled="accountsLoading" @click="loadAccounts">{{ t('common.search') }}</button></div>
         <p v-if="accountError" role="alert" class="text-sm text-red-600">{{ accountError }}</p>
         <div class="max-h-48 divide-y divide-gray-100 overflow-y-auto dark:divide-dark-600">
           <label v-for="account in visibleAccounts" :key="account.id" class="flex cursor-pointer items-center gap-3 py-2 text-sm"><input v-model="eligibleUserIds" type="checkbox" :value="account.id" /><span>{{ account.username }} · {{ account.email }}</span></label>

@@ -50,6 +50,7 @@
       <!-- Type filter + Action buttons -->
       <div class="flex items-center gap-3">
         <Select
+          :aria-label="t('usage.type')"
           v-model="typeFilter"
           :options="typeOptions"
           class="w-56"

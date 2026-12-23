@@ -258,9 +258,9 @@
             </div>
 
             <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-              <Select v-model="filters.result" :options="resultOptions" @change="reloadLogsFromFirstPage" />
-              <Select v-model="filters.group_id" :options="groupFilterOptions" @change="reloadLogsFromFirstPage" />
-              <Select v-model="filters.endpoint" :options="endpointOptions" @change="reloadLogsFromFirstPage" />
+              <Select :aria-label="t('admin.riskControl.table.result')" v-model="filters.result" :options="resultOptions" @change="reloadLogsFromFirstPage" />
+              <Select :aria-label="t('admin.riskControl.table.group')" v-model="filters.group_id" :options="groupFilterOptions" @change="reloadLogsFromFirstPage" />
+              <Select :aria-label="t('admin.riskControl.table.endpoint')" v-model="filters.endpoint" :options="endpointOptions" @change="reloadLogsFromFirstPage" />
               <input v-model.trim="filters.search" type="search" class="input"
                 :aria-label="t('admin.riskControl.filters.search')" :placeholder="t('admin.riskControl.filters.search')"
                 @keyup.enter="!$event.isComposing && reloadLogsFromFirstPage()" />
@@ -505,6 +505,7 @@
                     </div>
                   </div>
                   <textarea
+                    :aria-label="t('admin.riskControl.apiKeys')"
                     v-model="configForm.api_keys_text"
                     class="input min-h-44 resize-y font-mono text-sm"
                     :placeholder="apiKeysPlaceholder"
@@ -546,6 +547,7 @@
                       </button>
                     </div>
                     <textarea
+                      :aria-label="t('admin.riskControl.auditTestInput')"
                       v-model="moderationTestPrompt"
                       class="input min-h-24 resize-y text-sm"
                       :placeholder="t('admin.riskControl.auditTestPromptPlaceholder')"
@@ -737,7 +739,7 @@
             <div v-if="!configForm.all_groups" class="space-y-4">
               <div class="relative">
                 <Icon name="search" size="sm" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <input v-model.trim="groupSearch" type="search" class="input pl-9" :placeholder="t('admin.riskControl.searchGroups')" />
+                <input :aria-label="t('admin.riskControl.searchGroups')" v-model.trim="groupSearch" type="search" class="input pl-9" :placeholder="t('admin.riskControl.searchGroups')" />
               </div>
               <div class="grid max-h-[420px] grid-cols-1 gap-3 overflow-y-auto pr-1 md:grid-cols-2 xl:grid-cols-3">
                 <button
@@ -863,6 +865,7 @@
                 </div>
                 <div class="mt-3 flex flex-col gap-2 sm:flex-row">
                   <input
+                    :aria-label="t('admin.riskControl.flaggedHashPlaceholder')"
                     v-model.trim="flaggedHashInput"
                     type="text"
                     class="input font-mono text-sm"

@@ -122,6 +122,7 @@
           <h3 class="text-base font-semibold text-gray-900 dark:text-white">{{ t('admin.telegramBot.notice.title') }}</h3>
           <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{ t('admin.telegramBot.notice.description') }}</p>
           <textarea
+            :aria-label="t('admin.telegramBot.notice.title')"
             v-model="noticeText"
             rows="3"
             class="input mt-4 w-full"

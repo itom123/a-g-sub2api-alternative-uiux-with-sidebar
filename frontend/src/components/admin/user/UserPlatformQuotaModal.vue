@@ -33,6 +33,7 @@
               <td class="px-3 py-2">
                 <div class="flex items-center gap-1">
                   <CurrencyInput
+                    :aria-label="row.platform + ' · ' + t('admin.users.platformQuota.columns.daily')"
                     whole
                     :clamp-min="false"
                     v-model.number="row.daily_limit_usd"
@@ -54,6 +55,7 @@
               <td class="px-3 py-2">
                 <div class="flex items-center gap-1">
                   <CurrencyInput
+                    :aria-label="row.platform + ' · ' + t('admin.users.platformQuota.columns.weekly')"
                     whole
                     :clamp-min="false"
                     v-model.number="row.weekly_limit_usd"
@@ -75,6 +77,7 @@
               <td class="px-3 py-2">
                 <div class="flex items-center gap-1">
                   <CurrencyInput
+                    :aria-label="row.platform + ' · ' + t('admin.users.platformQuota.columns.monthly')"
                     whole
                     :clamp-min="false"
                     v-model.number="row.monthly_limit_usd"

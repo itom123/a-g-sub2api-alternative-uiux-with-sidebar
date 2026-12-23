@@ -40,6 +40,7 @@
                   <label class="relative flex h-6 w-6 cursor-pointer items-center justify-center">
                     <input
                       type="checkbox"
+                      :aria-label="config.groupName"
                       :checked="config.isSelected"
                       @change="toggleExclusiveGroup(config.groupId)"
                       class="peer sr-only"
@@ -117,6 +118,7 @@
                 <!-- 未开启限制时公开分组恒可用，此处仅作展示；开启后才是真实开关 -->
                 <div class="flex-shrink-0">
                   <input
+                    :aria-label="config.groupName"
                     v-if="restrictPublicGroups"
                     type="checkbox"
                     :checked="config.isSelected"

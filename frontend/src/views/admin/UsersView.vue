@@ -28,6 +28,7 @@
             <!-- Role Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('role')" class="w-full sm:w-32">
               <Select
+                :aria-label="t('admin.users.columns.role')"
                 v-model="filters.role"
                 :options="[
                   { value: '', label: t('admin.users.allRoles') },
@@ -41,6 +42,7 @@
             <!-- Status Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('status')" class="w-full sm:w-32">
               <Select
+                :aria-label="t('admin.users.columns.status')"
                 v-model="filters.status"
                 :options="[
                   { value: '', label: t('admin.users.allStatus') },
@@ -54,6 +56,7 @@
             <!-- Group Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('group')" class="w-full sm:w-44">
               <Select
+                :aria-label="t('admin.users.columns.groups')"
                 v-model="filters.group"
                 :options="groupFilterOptions"
                 searchable
@@ -67,6 +70,7 @@
             <!-- API Key Group Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('apiKeyGroup')" class="w-full sm:w-44">
               <Select
+                :aria-label="t('admin.users.apiKeyGroupFilter')"
                 v-model="filters.apiKeyGroup"
                 :options="apiKeyGroupFilterOptions"
                 searchable
@@ -83,6 +87,7 @@
               >
                 <!-- Text/Email/URL/Textarea/Date type: styled input -->
                 <input
+                  :aria-label="getAttributeDefinitionName(Number(attrId))"
                   v-if="['text', 'textarea', 'email', 'url', 'date'].includes(getAttributeDefinition(Number(attrId))?.type || 'text')"
                   :value="value"
                   @input="(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)"
@@ -92,6 +97,7 @@
                 />
                 <!-- Number type: number input -->
                 <input
+                  :aria-label="getAttributeDefinitionName(Number(attrId))"
                   v-else-if="getAttributeDefinition(Number(attrId))?.type === 'number'"
                   :value="value"
                   type="number"
@@ -104,6 +110,7 @@
                 <template v-else-if="['select', 'multi_select'].includes(getAttributeDefinition(Number(attrId))?.type || '')">
                   <div class="w-full">
                     <Select
+                      :aria-label="getAttributeDefinitionName(Number(attrId))"
                       :model-value="value"
                       :options="[
                         { value: '', label: getAttributeDefinitionName(Number(attrId)) },
@@ -115,6 +122,7 @@
                 </template>
                 <!-- Fallback -->
                 <input
+                  :aria-label="getAttributeDefinitionName(Number(attrId))"
                   v-else
                   :value="value"
                   @input="(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)"

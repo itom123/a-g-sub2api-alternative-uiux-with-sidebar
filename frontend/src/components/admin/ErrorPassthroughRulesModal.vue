@@ -371,6 +371,7 @@
         <!-- Skip Monitoring -->
         <div class="flex items-center gap-1.5">
           <input
+            :aria-label="t('admin.errorPassthrough.form.skipMonitoring')"
             type="checkbox"
             v-model="form.skip_monitoring"
             class="h-3.5 w-3.5 rounded border-gray-300 text-yellow-600 focus:ring-yellow-500"
@@ -384,6 +385,7 @@
         <!-- Enabled -->
         <div class="flex items-center gap-1.5">
           <input
+            :aria-label="t('admin.errorPassthrough.form.enabled')"
             type="checkbox"
             v-model="form.enabled"
             class="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"

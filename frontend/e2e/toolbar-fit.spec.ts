@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { prepare } from './fixtures'
+import en from '../src/i18n/locales/en/admin/overview'
+import zh from '../src/i18n/locales/zh/admin/overview'
 
 // List toolbars fit onto one line (composables/useToolbarFit.ts; owner, 6 December: the two-row toolbar left "左上角空，
 // 右下角空"; keep the buttons on one line unless nothing else fits, on every peer page). Wide enough, every control sits
@@ -121,12 +123,12 @@ for (const locale of ['en', 'zh'] as const) {
       await page.goto(path, { waitUntil: 'networkidle' })
       const search = page.locator('[data-ag-toolbar] input[data-ag-short-prompt]').first()
       await expect(search).toBeVisible()
-      const label = await search.getAttribute('aria-label')
-      expect(label).toBeTruthy()
+      const copy = locale === 'zh' ? zh : en
+      const label = path === '/admin/groups' ? copy.groups.searchGroups : copy.users.searchUsers
       for (const width of [390, 320, 639, 640, 767, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 })
-        await expect(search).toHaveAccessibleName(label!)
-        await expect(search).toHaveAttribute('title', label!)
+        await expect(search).toHaveAccessibleName(label)
+        await expect(search).toHaveAttribute('title', label)
         await expect.poll(() => search.evaluate((input: HTMLInputElement) => {
           const style = getComputedStyle(input)
           const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)

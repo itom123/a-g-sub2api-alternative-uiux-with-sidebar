@@ -372,6 +372,7 @@
                 </button>
               </div>
               <input
+                :aria-label="t('admin.redeem.customExpiryDays')"
                 v-if="generateForm.expiry_option === 'custom'"
                 v-model.number="generateForm.custom_expiry_days"
                 type="number"
@@ -435,6 +436,7 @@
                 {{ t('admin.redeem.batchFields.status') }}
               </label>
               <Select
+                :aria-label="t('admin.redeem.batchFields.status')"
                 v-if="batchUpdateForm.update_status"
                 v-model="batchUpdateForm.status"
                 data-test="batch-status-select"
@@ -452,8 +454,9 @@
                 {{ t('admin.redeem.batchFields.expiresAt') }}
               </label>
               <template v-if="batchUpdateForm.update_expires_at">
-                <Select v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" />
+                <Select :aria-label="t('admin.redeem.batchFields.expiresAt')" v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" />
                 <input
+                  :aria-label="t('admin.redeem.batchFields.expiresAt')"
                   v-if="batchUpdateForm.expires_mode === 'custom'"
                   v-model="batchUpdateForm.expires_at_local"
                   type="datetime-local"
@@ -476,6 +479,7 @@
                 {{ t('admin.redeem.batchFields.notes') }}
               </label>
               <textarea
+                :aria-label="t('admin.redeem.batchFields.notes')"
                 v-if="batchUpdateForm.update_notes"
                 data-test="batch-notes-input"
                 v-model="batchUpdateForm.notes"
@@ -495,6 +499,7 @@
                 {{ t('admin.redeem.batchFields.group') }}
               </label>
               <Select
+                :aria-label="t('admin.redeem.batchFields.group')"
                 v-if="batchUpdateForm.update_group_id"
                 v-model="batchUpdateForm.group_id"
                 :options="batchGroupOptions"
@@ -556,6 +561,7 @@
           <div class="p-5">
             <div class="relative">
               <textarea
+                :aria-label="t('admin.redeem.generateCodesTitle')"
                 readonly
                 :value="generatedCodesText"
                 :style="{ height: textareaHeight }"

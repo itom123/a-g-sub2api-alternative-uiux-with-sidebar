@@ -24,6 +24,7 @@
         <div class="flex items-end gap-2">
           <div class="relative flex-1">
             <input
+              :aria-label="t('admin.groups.searchUserPlaceholder')"
               v-model="searchQuery"
               type="text"
               autocomplete="off"
@@ -51,6 +52,7 @@
           </div>
           <div class="w-24">
             <input
+              :aria-label="t('admin.groups.columns.rateMultiplier')"
               v-model.number="newRate"
               type="number"
               step="0.001"
@@ -76,6 +78,7 @@
           <div class="flex items-center gap-1.5">
             <span class="text-xs text-gray-400">×</span>
             <input
+              :aria-label="t('admin.groups.batchAdjust')"
               v-model.number="batchFactor"
               type="number"
               step="0.1"
@@ -161,6 +164,7 @@
                     </td>
                     <td class="whitespace-nowrap px-3 py-2">
                       <input
+                        :aria-label="t('admin.groups.columns.rateMultiplier') + ' · ' + (entry.user_email || String(entry.user_id))"
                         type="number"
                         step="0.001"
                         min="0.001"

@@ -14,7 +14,7 @@
         </div>
         <div class="ag-usage-range-field ag-usage-range-interval">
           <span class="ag-usage-range-label">{{ t('admin.dashboard.granularity') }}</span>
-          <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+          <Select :aria-label="t('dashboard.granularity')" v-model="granularity" :options="granularityOptions" @change="loadChartData" />
         </div>
       </div>
       <UsageStatsCards v-if="usageStats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />

@@ -450,6 +450,7 @@
           </div>
           <!-- 分组选择下拉 -->
           <select
+            :aria-label="t('admin.groups.copyAccounts.title')"
             class="input"
             @change="
               (e) => {
@@ -642,7 +643,7 @@
                 </button>
               </span>
             </div>
-            <select class="input" @change="addSubscriptionSource(createForm, $event)">
+            <select :aria-label="t('admin.groups.subscription.sourceGroups')" class="input" @change="addSubscriptionSource(createForm, $event)">
               <option value="">
                 {{ t("admin.groups.subscription.sourceGroupsPlaceholder") }}
               </option>
@@ -727,6 +728,7 @@
                 class="flex items-center gap-2 rounded border border-gray-200 bg-white px-3 py-2 dark:border-dark-600 dark:bg-dark-800"
               >
                 <input
+                  :aria-label="item.id"
                   v-model="item.selected"
                   type="checkbox"
                   class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
@@ -763,6 +765,7 @@
             <div class="border-t border-gray-200 px-3 py-2 dark:border-dark-600">
               <div class="flex items-center gap-2">
                 <input
+                  :aria-label="t('admin.groups.modelAllowlist.title')"
                   v-model="createAllowlistCustomEntry"
                   type="text"
                   :placeholder="t('admin.groups.modelAllowlist.customPlaceholder')"
@@ -1645,6 +1648,7 @@
                             t("admin.groups.openaiMessages.claudeModel")
                           }}</label>
                           <input
+                            :aria-label="t('admin.groups.openaiMessages.claudeModel')"
                             v-model="row.claude_model"
                             type="text"
                             :placeholder="
@@ -1669,6 +1673,7 @@
                             t("admin.groups.openaiMessages.targetModel")
                           }}</label>
                           <input
+                            :aria-label="t('admin.groups.openaiMessages.targetModel')"
                             v-model="row.target_model"
                             type="text"
                             :placeholder="
@@ -1981,6 +1986,7 @@
           </div>
           <!-- 分组选择下拉 -->
           <select
+            :aria-label="t('admin.groups.copyAccounts.title')"
             class="input"
             @change="
               (e) => {
@@ -2179,7 +2185,7 @@
                 </button>
               </span>
             </div>
-            <select class="input" @change="addSubscriptionSource(editForm, $event)">
+            <select :aria-label="t('admin.groups.subscription.sourceGroups')" class="input" @change="addSubscriptionSource(editForm, $event)">
               <option value="">
                 {{ t("admin.groups.subscription.sourceGroupsPlaceholder") }}
               </option>
@@ -2264,6 +2270,7 @@
                 class="flex items-center gap-2 rounded border border-gray-200 bg-white px-3 py-2 dark:border-dark-600 dark:bg-dark-800"
               >
                 <input
+                  :aria-label="item.id"
                   v-model="item.selected"
                   type="checkbox"
                   class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
@@ -2300,6 +2307,7 @@
             <div class="border-t border-gray-200 px-3 py-2 dark:border-dark-600">
               <div class="flex items-center gap-2">
                 <input
+                  :aria-label="t('admin.groups.modelAllowlist.title')"
                   v-model="editAllowlistCustomEntry"
                   type="text"
                   :placeholder="t('admin.groups.modelAllowlist.customPlaceholder')"
@@ -3188,6 +3196,7 @@
                             t("admin.groups.openaiMessages.claudeModel")
                           }}</label>
                           <input
+                            :aria-label="t('admin.groups.openaiMessages.claudeModel')"
                             v-model="row.claude_model"
                             type="text"
                             :placeholder="
@@ -3212,6 +3221,7 @@
                             t("admin.groups.openaiMessages.targetModel")
                           }}</label>
                           <input
+                            :aria-label="t('admin.groups.openaiMessages.targetModel')"
                             v-model="row.target_model"
                             type="text"
                             :placeholder="
@@ -3817,6 +3827,7 @@
             </h3>
             <div class="space-y-3">
               <input
+                :aria-label="t('usage.model')"
                 v-model.trim="compositePreviewModel"
                 type="text"
                 class="input"
@@ -3825,6 +3836,7 @@
               />
               <div class="flex gap-2">
                 <Select
+                  :aria-label="t('admin.groups.compositeRoutes.endpoint')"
                   v-model="compositePreviewEndpoint"
                   :options="compositeRouteEndpointOptions"
                   class="min-w-0 flex-1"

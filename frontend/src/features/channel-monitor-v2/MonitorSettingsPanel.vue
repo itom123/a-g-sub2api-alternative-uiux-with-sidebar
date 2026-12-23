@@ -106,6 +106,7 @@
             <Toggle :aria-label="platformLabel(platform.platform)" v-model="platform.enabled" />
             <strong class="text-sm font-medium text-gray-900 dark:text-white">{{ platformLabel(platform.platform) }}</strong>
             <input
+              :aria-label="platformLabel(platform.platform) + ' · ' + t('channelMonitorV2.settings.platformsTitle')"
               class="input"
               :value="platform.models.join(', ')"
               type="text"

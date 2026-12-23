@@ -165,17 +165,17 @@ function onNextPage() {
       </h3>
       <div class="flex flex-wrap items-center gap-2">
         <div class="w-36">
-          <Select v-model="timeRange" :options="timeRangeOptions" />
+          <Select :aria-label="t('admin.ops.systemLogs.timeRange')" v-model="timeRange" :options="timeRangeOptions" />
         </div>
         <div class="w-36">
-          <Select v-model="viewMode" :options="viewModeOptions" />
+          <Select :aria-label="t('admin.dashboard.viewSwitch')" v-model="viewMode" :options="viewModeOptions" />
         </div>
         <div v-if="viewMode === 'topn'" class="w-28">
-          <Select v-model="topN" :options="topNOptions" />
+          <Select :aria-label="t('admin.ops.openaiTokenStats.viewModeTopN')" v-model="topN" :options="topNOptions" />
         </div>
         <template v-else>
           <div class="w-24">
-            <Select v-model="pageSize" :options="pageSizeOptions" />
+            <Select :aria-label="t('pagination.perPage')" v-model="pageSize" :options="pageSizeOptions" />
           </div>
           <button
             class="btn btn-secondary btn-sm"

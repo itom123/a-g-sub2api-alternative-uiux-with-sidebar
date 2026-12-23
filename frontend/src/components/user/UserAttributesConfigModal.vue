@@ -139,6 +139,7 @@
         <label class="input-label">{{ t('admin.users.attributes.options') }}</label>
         <div v-for="(option, index) in form.options" :key="getOptionKey(option)" class="flex items-center gap-2">
           <input
+            :aria-label="t('admin.users.attributes.optionValue') + ' ' + (index + 1)"
             v-model="option.value"
             type="text"
             class="input flex-1 font-mono text-sm"
@@ -146,6 +147,7 @@
             required
           />
           <input
+            :aria-label="t('admin.users.attributes.optionLabel') + ' ' + (index + 1)"
             v-model="option.label"
             type="text"
             class="input flex-1 text-sm"

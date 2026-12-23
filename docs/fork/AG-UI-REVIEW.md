@@ -28,6 +28,8 @@ The owner approved the icon policy, the use of plain readings with thin rules, a
 | 18 | List tools / 列表工具 | Check Keys, Accounts, Groups, Subscriptions, Announcements, Channels, Proxies, Promo Codes and Redeem Codes. Change the proxy view from 640 to 767 px and back. No button should cover a field. Open Filters on a phone and check the active count. |
 | 19 | Recipients and account rules / 订阅用户与账号规则 | Filter historical subscriptions by a deleted user. Only current users can receive a subscription. Edit a recipient before submitting and verify that the old ID clears. Select two accounts for a rule and remove one. Check the list with Escape, arrow keys and touch. |
 | 20 | Verification / 身份验证 | Check the labels on the sign-in and account creation forms. Type or paste a six-digit code. Confirm that arrow keys move within the row and Escape returns to the previous control. |
+| 21 | Payment methods / 支付方式 | In Settings, add an EasyPay provider at 320 px. Add a custom method, open Limits and check each amount. Confirm that Delete and the callback addresses stay in view. Cancel without saving. |
+| 22 | Account limits and alerts / 账号限制与余额提醒 | Check the four limit fields in Add, Edit and Bulk Edit. Tab skips inactive edits. Check the default threshold while entering a custom amount. A failed save restores the previous alert switch. |
 
 ## Layout rules
 

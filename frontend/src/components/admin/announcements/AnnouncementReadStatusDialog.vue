@@ -9,6 +9,7 @@
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex-1">
           <input
+            :aria-label="t('admin.announcements.searchUsers')"
             v-model="search"
             type="text"
             class="input"

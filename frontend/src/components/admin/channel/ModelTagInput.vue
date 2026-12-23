@@ -19,6 +19,7 @@
         </button>
       </span>
       <input
+        :aria-label="placeholder || t('admin.channels.form.models')"
         ref="inputRef"
         v-model="inputValue"
         type="text"

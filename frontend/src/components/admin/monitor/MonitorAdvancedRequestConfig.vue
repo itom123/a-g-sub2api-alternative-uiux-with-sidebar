@@ -10,6 +10,7 @@
           class="flex items-center gap-2"
         >
           <input
+            :aria-label="t('admin.channelMonitor.advanced.headerNamePlaceholder') + ' ' + (i + 1)"
             v-model="row.name"
             type="text"
             spellcheck="false"
@@ -18,6 +19,7 @@
             @blur="commitHeaders"
           />
           <input
+            :aria-label="t('admin.channelMonitor.advanced.headerValuePlaceholder') + ' ' + (i + 1)"
             v-model="row.value"
             type="text"
             spellcheck="false"

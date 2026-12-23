@@ -1238,6 +1238,7 @@ function handleToolbarRefresh() {
       <div class="flex flex-wrap items-center gap-3">
         <template v-if="!props.fullscreen">
           <Select
+            :aria-label="t('admin.ops.errorLog.platform')"
             :model-value="platform"
             :options="platformOptions"
             class="w-full sm:w-[140px]"
@@ -1245,6 +1246,7 @@ function handleToolbarRefresh() {
           />
 
           <Select
+            :aria-label="t('admin.ops.errorLog.group')"
             :model-value="groupId"
             :options="groupOptions"
             class="w-full sm:w-[160px]"
@@ -1254,6 +1256,7 @@ function handleToolbarRefresh() {
           <div class="mx-1 hidden h-4 w-[1px] bg-gray-200 dark:bg-dark-700 sm:block"></div>
 
           <Select
+            :aria-label="t('admin.ops.systemLogs.timeRange')"
             :model-value="timeRange"
             :options="timeRangeOptions"
             class="relative w-full sm:w-44"
@@ -1262,6 +1265,7 @@ function handleToolbarRefresh() {
         </template>
 
         <Select
+          :aria-label="t('admin.settings.opsMonitoring.queryMode')"
           v-if="false"
           :model-value="queryMode"
           :options="queryModeOptions"

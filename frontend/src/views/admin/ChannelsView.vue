@@ -454,6 +454,7 @@
                   class="flex items-center gap-2"
                 >
                   <input
+                    :aria-label="t('admin.channels.form.mappingSource')"
                     :value="srcModel"
                     type="text"
                     class="input flex-1 text-xs"
@@ -463,6 +464,7 @@
                   />
                   <span class="text-gray-400 text-xs">→</span>
                   <input
+                    :aria-label="t('admin.channels.form.mappingTarget')"
                     :value="section.model_mapping[srcModel]"
                     type="text"
                     class="input flex-1 text-xs"

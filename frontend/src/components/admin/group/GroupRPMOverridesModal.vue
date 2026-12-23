@@ -23,6 +23,7 @@
         <div class="flex items-end gap-2">
           <div class="relative flex-1">
             <input
+              :aria-label="t('admin.groups.searchUserPlaceholder')"
               v-model="searchQuery"
               type="text"
               autocomplete="off"
@@ -50,6 +51,7 @@
           </div>
           <div class="w-24">
             <input
+              :aria-label="t('admin.groups.columns.rpmOverride')"
               v-model.number="newRpm"
               type="number"
               step="1"
@@ -136,6 +138,7 @@
                     </td>
                     <td class="whitespace-nowrap px-3 py-2">
                       <input
+                        :aria-label="t('admin.groups.columns.rpmOverride') + ' · ' + (entry.user_email || String(entry.user_id))"
                         type="number"
                         step="1"
                         min="0"

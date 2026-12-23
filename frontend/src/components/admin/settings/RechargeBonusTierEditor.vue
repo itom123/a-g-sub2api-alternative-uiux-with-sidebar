@@ -85,6 +85,7 @@
             data-testid="recharge-bonus-tier-row"
           >
             <input
+              :aria-label="t('admin.settings.payment.rechargeBonus.minAmountLabel') + ' ' + (index + 1)"
               :value="tier.min_amount ?? ''"
               type="number"
               step="0.01"
@@ -96,6 +97,7 @@
             />
             <div class="relative">
               <input
+                :aria-label="(currentMode === 'discount' ? t('admin.settings.payment.rechargeBonus.percentLabelDiscount') : t('admin.settings.payment.rechargeBonus.percentLabel')) + ' ' + (index + 1)"
                 :value="tier.bonus_percent ?? ''"
                 type="number"
                 step="0.01"
