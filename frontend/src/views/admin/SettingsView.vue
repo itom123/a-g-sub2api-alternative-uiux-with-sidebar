@@ -5,7 +5,7 @@
       <PageLoading v-if="loading" />
 
       <!-- Settings Form -->
-      <form v-else @submit.prevent="saveSettings" class="space-y-6" novalidate>
+      <form v-else @submit.prevent="saveSettings" class="settings-form" novalidate>
         <!-- Tab Navigation -->
         <div class="settings-tabs-shell">
           <nav
@@ -42,7 +42,7 @@
           </nav>
         </div>
 
-        <div id="settings-panel" role="tabpanel" :aria-labelledby="`settings-tab-${activeTab}`" class="space-y-6">
+        <div id="settings-panel" tabindex="0" role="tabpanel" :aria-labelledby="`settings-tab-${activeTab}`" class="space-y-6">
         <!-- Tab: Security — Admin API Key -->
         <div v-if="openedTabs.has('security')" v-show="activeTab === 'security'" class="space-y-6">
           <AdminAccessKeysSettings />
@@ -6118,19 +6118,20 @@
           </div>
           <div class="space-y-4 p-6">
             <!-- User error requests visibility -->
-            <div class="flex items-center justify-between">
-              <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+            <div class="flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <label :for="fieldId + '-error-requests'" class="text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('admin.settings.user_error_view.label') }}
                 </label>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
                   {{ t('admin.settings.user_error_view.description') }}
                 </p>
               </div>
-              <label class="toggle">
-                <input v-model="form.allow_user_view_error_requests" type="checkbox" />
-                <span class="toggle-slider"></span>
-              </label>
+              <Toggle
+                :id="fieldId + '-error-requests'"
+                v-model="form.allow_user_view_error_requests"
+                :aria-label="t('admin.settings.user_error_view.label')"
+              />
             </div>
           </div>
         </div>
@@ -8470,7 +8471,7 @@
         </div>
         </div>
 
-        <!-- Save dock — sticky so long tabs never require scrolling to the end -->
+        <!-- The save row has its own space below the panel. -->
         <div v-show="activeTab !== 'backup'" class="settings-save-dock">
           <button
             type="submit"
@@ -8696,11 +8697,8 @@ const settingsTabKeyboardActions = {
 function selectSettingsTab(tab: SettingsTab): void {
   openedTabs.add(tab);
   activeTab.value = tab;
-  const tabs = document.getElementById("settings-tab-" + tab)?.closest(".settings-tabs-shell");
-  const form = tabs?.parentElement;
-  if (tabs && form && tabs.getBoundingClientRect().top > form.getBoundingClientRect().top + 1) {
-    form.scrollIntoView?.({ block: "start" });
-  }
+  const panel = document.getElementById("settings-panel");
+  if (panel) panel.scrollTop = 0;
 }
 
 function focusSettingsTab(tab: SettingsTab): void {
@@ -12927,11 +12925,21 @@ watch(
   @apply h-[42px];
 }
 
-/* Settings keep labels centred independently of their leading icons. */
+/* Keep controls out of the area used by the tabs and the save action. */
+.settings-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: calc(100dvh - var(--ag-header-height, 64px) - 2 * var(--ag-page-inset));
+  gap: var(--ag-g-15);
+}
+#settings-panel {
+  min-height: 0;
+  overflow: auto;
+  scroll-padding-block: var(--ag-g-15);
+}
+#settings-panel:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .settings-tabs-shell {
-  position: sticky;
-  z-index: 20;
-  top: var(--ag-header-height, 64px);
   border: 1px solid var(--ag-rule);
   background: var(--ag-paper);
 }
@@ -12975,14 +12983,13 @@ watch(
 @container (max-width: 22rem) {
   .settings-tab { flex-direction: column; gap: var(--ag-g-4); }
 }
-@media (max-width: 767px), (max-height: 639px) {
-  .settings-tabs-shell { position: static; }
+/* On short screens keep one page scrollbar and let the tab grid scroll away. */
+@media (max-height: 639px) {
+  .settings-form { height: auto; grid-template-rows: auto auto auto; }
+  #settings-panel { overflow: visible; }
 }
 
 .settings-save-dock {
-  position: sticky;
-  inset-block-end: 0;
-  z-index: 20;
   display: flex;
   justify-content: end;
   border-top: 1px solid var(--ag-rule);
@@ -12993,7 +13000,6 @@ watch(
 @media (max-width: 479px) {
   .settings-save-dock > button { width: 100%; }
 }
-.ag-settings :deep(:is(input, select, textarea, button)) { scroll-margin-bottom: 80px; }
 
 .cancel-rate-fields {
   display: grid;

@@ -81,3 +81,69 @@ for (const lang of ['zh', 'en'] as const) {
     await expect(defaultDaily).toHaveValue('')
   })
 }
+
+for (const lang of ['zh', 'en'] as const) {
+  test(`backup records, the setup guide and split downloads fit the settings panel · ${lang}`, async ({ page }, info) => {
+    const phone = info.project.name === 'phone'
+    await page.setViewportSize({ width: phone ? 320 : 1600, height: phone ? 800 : 1050 })
+    await prepare(page, lang === 'en' ? 'light' : 'dark', true, 'admin', lang)
+    const id = '35a33602-f878-4422-9784-e967e15058d7'
+    const file = 'portal-monthly-2026-10-01T00-00-00-utc.sql.gz'
+    const parts = [1, 2, 3].map(index => ({ index, size_bytes: 1048576, url: 'https://example.test/part-' + index }))
+    const items = [{
+      id, file_name: file, status: 'completed', size_bytes: 3145728, parts,
+      triggered_by: 'scheduled', started_at: '2026-10-01T00:00:00Z'
+    }]
+    await page.route(url => url.pathname === '/api/v1/admin/backups', route =>
+      route.fulfill({ json: { code: 0, data: { items } } }))
+    await page.route(url => url.pathname === `/api/v1/admin/backups/${id}/download-url`, route =>
+      route.fulfill({ json: { code: 0, data: { parts } } }))
+    await page.goto('/admin/settings', { waitUntil: 'domcontentloaded' })
+    await page.locator('#settings-tab-security').click()
+    const editList = page.getByTestId('email-blacklist-edit')
+    await expect(editList).toBeVisible()
+    await editList.evaluate(el => el.scrollIntoView({ block: 'end' }))
+    await expect.poll(() => editList.evaluate(el => {
+      const button = el.getBoundingClientRect()
+      const panel = document.getElementById('settings-panel')!.getBoundingClientRect()
+      const save = document.querySelector('.settings-save-dock')!.getBoundingClientRect()
+      return button.top >= panel.top && button.bottom <= panel.bottom + 1 &&
+        panel.bottom <= save.top && save.bottom <= innerHeight + 1 &&
+        el.contains(document.elementFromPoint(button.x + button.width / 2, button.y + button.height / 2))
+    })).toBe(true)
+    await page.locator('#settings-tab-gateway').click()
+    await expect.poll(() => page.locator('#settings-panel').evaluate(el => el.scrollTop)).toBe(0)
+    const privacy = page.locator('[id$="-error-requests"]')
+    await expect(privacy).toHaveAccessibleName(/.+/)
+    await expect(privacy).toHaveRole('switch')
+    const state = await privacy.getAttribute('aria-checked')
+    await page.locator('label[for$="-error-requests"]').click()
+    await expect(privacy).toHaveAttribute('aria-checked', String(state !== 'true'))
+
+    await page.locator('#settings-tab-backup').click()
+    const container = page.locator('.backup-records')
+    const row = container.locator('tbody tr')
+    await expect(row).toContainText(file)
+    await expect(row).toHaveCSS('display', phone ? 'grid' : 'table-row')
+    await expect(row.locator('td[data-label]')).toHaveCount(9)
+    await page.evaluate(() => document.fonts.ready)
+    expect(await container.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    const dialog = page.getByRole('dialog')
+    const guide = page.getByRole('button', { name: 'Cloudflare R2', exact: true })
+    await guide.click()
+    await expect(dialog).toHaveAccessibleName(/R2/)
+    expect(await dialog.locator('.modal-body').evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(guide).toBeFocused()
+
+    const download = row.getByRole('button').first()
+    await download.press('Enter')
+    await expect(dialog.getByRole('link')).toHaveCount(3)
+    await expect(dialog.getByRole('link').last()).toHaveAccessibleName(/3/)
+    await expect(dialog.getByRole('link').last()).toHaveAttribute('href', parts[2].url)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(download).toBeFocused()
+  })
+}
