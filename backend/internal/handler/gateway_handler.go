@@ -392,7 +392,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						zap.Error(err),
 					)
 					if !cls.ModelNotFound {
-						cls.Message = "No available accounts: " + err.Error()
+						cls.Message = "No available accounts" // the reason is in the log above
 					}
 					cls = customizeCompositeNoAccountResponse(c, apiKey, err, cls)
 					h.handleStreamingAwareError(c, cls.Status, cls.ErrType, cls.Message, streamStarted)
@@ -785,7 +785,7 @@ func (h *GatewayHandler) Messages(c *gin.Context) {
 						zap.Error(err),
 					)
 					if !cls.ModelNotFound {
-						cls.Message = "No available accounts: " + err.Error()
+						cls.Message = "No available accounts" // the reason is in the log above
 					}
 					cls = customizeCompositeNoAccountResponse(c, schedAPIKey, err, cls)
 					h.handleStreamingAwareError(c, cls.Status, cls.ErrType, cls.Message, streamStarted)

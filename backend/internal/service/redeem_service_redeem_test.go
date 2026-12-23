@@ -100,3 +100,32 @@ func TestRedeemRejectsInvitationCodeBeforeTransaction(t *testing.T) {
 	require.Equal(t, StatusUnused, redeemRepo.code.Status)
 	require.Nil(t, redeemRepo.code.UsedBy)
 }
+
+func TestRedeemRejectsPaymentRechargeCode(t *testing.T) {
+	owner := int64(7)
+	for _, input := range []string{"PAY-12-0a1b2c3d4e5f6071", " pay-12-0a1b2c3d4e5f6071 ", "PAY-12-3000"} {
+		repo := &redeemRejectRepo{code: RedeemCode{ID: 1, Code: input, Type: RedeemTypeBalance, Value: 50, Status: StatusUnused}}
+		svc := NewRedeemService(repo, nil, nil, nil, nil, nil, nil, nil)
+
+		// Also refused for the buyer: payment fulfillment credits the order.
+		got, err := svc.Redeem(context.Background(), owner, input)
+
+		require.Nil(t, got)
+		require.ErrorIs(t, err, ErrRedeemCodeNotFound)
+		require.False(t, repo.useCalled)
+	}
+}
+
+func TestNewPaymentRechargeCode(t *testing.T) {
+	seen := map[string]bool{}
+	for range 200 {
+		code, err := newPaymentRechargeCode(12345678901)
+		require.NoError(t, err)
+		require.Regexp(t, `^PAY-12345678901-[0-9a-f]{16}$`, code)
+		require.LessOrEqual(t, len(code), 32) // redeem_codes.code is VARCHAR(32)
+		require.True(t, isPaymentRechargeCode(code))
+		require.False(t, seen[code])
+		seen[code] = true
+	}
+	require.False(t, isPaymentRechargeCode("PAYDAY-2027"))
+}

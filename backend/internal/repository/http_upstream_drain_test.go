@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Wei-Shaw/sub2api/internal/config"
 	pkghttputil "github.com/Wei-Shaw/sub2api/internal/pkg/httputil"
 	"github.com/stretchr/testify/require"
 )
@@ -64,4 +65,16 @@ func TestHTTPUpstreamDrainPreservesLateTerminalUsage(t *testing.T) {
 	body, err := io.ReadAll(resp.Body)
 	require.NoError(t, err)
 	require.True(t, strings.Contains(string(body), "output_tokens\":7") && strings.Contains(string(body), "message_stop"))
+}
+
+func TestHTTPUpstreamDrainTimeoutPrefersClientDisconnectSetting(t *testing.T) {
+	cfg := &config.Config{}
+	svc := &httpUpstreamService{cfg: cfg}
+	require.Equal(t, pkghttputil.DefaultUpstreamDrainTimeout, svc.upstreamDrainTimeout())
+
+	cfg.Gateway.StreamDataIntervalTimeout = 90
+	require.Equal(t, 90*time.Second, svc.upstreamDrainTimeout())
+
+	cfg.Gateway.StreamClientDisconnectTimeout = 600
+	require.Equal(t, 10*time.Minute, svc.upstreamDrainTimeout())
 }

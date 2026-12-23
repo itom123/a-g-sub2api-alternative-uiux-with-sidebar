@@ -1241,3 +1241,25 @@ main.controllerManaged=true. Preserve the single listening process required by
 the external controller and prebind before initializing providers. Other Unix
 builds can use the upstream supervisor and worker. See the
 [v0.2.32 review](upgrades/v0.2.32/README.md) and both server shutdown suites.
+
+## 40. Billing, payment code and update hardening
+
+- `gateway.stream_client_disconnect_timeout` (600 s) sets how long the gateway
+  reads an upstream stream after its client disconnects. The gateway bills the
+  usage that the upstream reports. `stream_data_interval_timeout` still ends a
+  silent upstream.
+- `POST /api/v1/redeem` refuses `PAY-` codes. Only payment fulfillment uses them.
+  New codes end in 16 random hex digits.
+- Source builds refuse the upstream update and rollback actions. The production
+  package is a source build. Its deployment process installs new versions.
+- `POST /payment/public/orders/resolve` has a limit for each client IP.
+- Access tokens last 2 hours by default. A signed-out token can work until it
+  expires. The website refreshes tokens automatically.
+- HTTPS responses carry `Strict-Transport-Security` for one day, for this host.
+- "No available accounts" errors do not include account counts. The log has the
+  reason.
+- The production poller accepts only release files that `github-actions[bot]`
+  uploaded.
+
+Keep these rules in each upstream merge. Remove one only when upstream has an
+equivalent rule.

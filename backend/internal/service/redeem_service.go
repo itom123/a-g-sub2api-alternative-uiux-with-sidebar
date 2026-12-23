@@ -392,6 +392,14 @@ func unsupportedRedeemTypeError(codeType string) error {
 
 // Redeem 使用兑换码
 func (s *RedeemService) Redeem(ctx context.Context, userID int64, code string) (*RedeemCode, error) {
+	// 支付订单的充值码只能由支付履约流程使用；对外按不存在处理，不暴露其状态。
+	if isPaymentRechargeCode(code) {
+		if err := s.checkRedeemRateLimit(ctx, userID); err != nil {
+			return nil, err
+		}
+		s.incrementRedeemErrorCount(ctx, userID)
+		return nil, ErrRedeemCodeNotFound
+	}
 	return s.redeem(ctx, userID, code, enforceRedeemRateLimit)
 }
 

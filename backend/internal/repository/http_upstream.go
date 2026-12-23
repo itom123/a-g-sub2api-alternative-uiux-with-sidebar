@@ -297,7 +297,12 @@ func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, acco
 	return resp, nil
 }
 
+// upstreamDrainTimeout is the total time an upstream attempt may keep running
+// after its client leaves, so that final usage is still read and billed.
 func (s *httpUpstreamService) upstreamDrainTimeout() time.Duration {
+	if s.cfg != nil && s.cfg.Gateway.StreamClientDisconnectTimeout > 0 {
+		return time.Duration(s.cfg.Gateway.StreamClientDisconnectTimeout) * time.Second
+	}
 	if s.cfg != nil && s.cfg.Gateway.StreamDataIntervalTimeout > 0 {
 		return time.Duration(s.cfg.Gateway.StreamDataIntervalTimeout) * time.Second
 	}

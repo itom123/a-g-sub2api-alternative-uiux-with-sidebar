@@ -516,3 +516,19 @@ func BenchmarkSecurityHeadersMiddleware(b *testing.B) {
 		middleware(c)
 	}
 }
+
+func TestSecurityHeadersSetsHSTSOnlyForHTTPS(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for proto, want := range map[string]string{"https": "max-age=86400", "HTTPS": "max-age=86400", "http": "", "": ""} {
+		for _, path := range []string{"/", "/api/v1/settings/public"} {
+			w := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(w)
+			c.Request = httptest.NewRequest(http.MethodGet, path, nil)
+			if proto != "" {
+				c.Request.Header.Set("X-Forwarded-Proto", proto)
+			}
+			SecurityHeaders(config.CSPConfig{Enabled: true}, nil)(c)
+			require.Equal(t, want, w.Header().Get("Strict-Transport-Security"), "proto %q path %q", proto, path)
+		}
+	}
+}
