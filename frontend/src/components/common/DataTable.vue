@@ -24,29 +24,13 @@
 
     <template v-else>
       <div v-if="selectable || cardSortOptions.length" class="ag-card-tools">
-        <div v-if="cardSortOptions.length" class="ag-card-sort">
-          <select
-            :aria-label="t('common.sortBy')"
-            :value="sortKey"
-            class="input"
-            @change="handleSort(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-if="!sortKey" value="" disabled>{{ t('common.sortBy') }}</option>
-            <option v-for="column in cardSortOptions" :key="column.key" :value="column.key">
-              {{ column.fullLabel || column.label }}
-            </option>
-          </select>
-          <button
-            type="button"
-            class="btn btn-icon"
-            :disabled="!sortKey"
-            :title="t(sortOrder === 'asc' ? 'common.sortDescending' : 'common.sortAscending')"
-            :aria-label="t(sortOrder === 'asc' ? 'common.sortDescending' : 'common.sortAscending')"
-            @click="handleSort(sortKey)"
-          >
-            <Icon :name="!sortKey ? 'sort' : sortOrder === 'asc' ? 'arrowUp' : 'arrowDown'" size="sm" />
-          </button>
-        </div>
+        <CardSort
+          v-if="cardSortOptions.length"
+          :columns="cardSortOptions"
+          :sort-key="sortKey"
+          :sort-order="sortOrder"
+          @sort="handleSort"
+        />
         <label v-if="selectable" class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-300">
           <input
             type="checkbox"
@@ -282,6 +266,7 @@
 
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
+import CardSort from './CardSort.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useVirtualizer, observeElementRect as observeElementRectDefault } from '@tanstack/vue-virtual'
@@ -1011,9 +996,6 @@ defineExpose({
 <style scoped>
 .ag-card-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ag-g-12); }
 .ag-card-tools > label { margin-inline-start: auto; min-height: var(--ag-control); }
-.ag-card-sort { display: flex; align-items: center; flex: 1 1 10rem; max-width: 22rem; gap: var(--ag-g-7); min-width: 0; }
-.ag-card-sort > select { min-width: 0; text-overflow: ellipsis; }
-.ag-card-sort > button { flex: none; }
 .data-card-label {
   flex-shrink: 0;
   max-width: 40%;

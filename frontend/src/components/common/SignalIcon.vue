@@ -25,12 +25,11 @@
       d="M9 2L16 9L9 16L2 9ZM9 6V9.5M9 12V12.2"
       stroke-width="1.4"
     />
-    <path
-      v-else
-      class="ag-signal-shape"
-      d="M3 6L6 3H12L15 6V12L12 15H6L3 12ZM5 13L13 5"
-      stroke-width="1.4"
-    />
+    <g v-else stroke-width="1.4">
+      <path class="ag-signal-shape" d="M3 6L6 3H12L15 6V12L12 15H6L3 12Z" />
+      <!-- A square cap adds 0.7 units along the diagonal. It ends on the frame. -->
+      <path class="ag-signal-mark" d="M5 13L13 5" />
+    </g>
   </svg>
 </template>
 

@@ -1,9 +1,9 @@
 <template>
   <div class="stat-card">
     <div class="min-w-0 flex-1">
-      <p class="stat-label truncate">{{ title }}</p>
-      <div class="mt-1 flex items-baseline gap-2">
-        <p class="stat-value" :title="String(formattedValue)">{{ formattedValue }}</p>
+      <p class="stat-label break-words">{{ title }}</p>
+      <div class="ag-stat-reading mt-1 flex flex-wrap items-baseline gap-2">
+        <p class="stat-value" :style="{ '--ag-digits': String(formattedValue).length || 1 }" :title="String(formattedValue)">{{ formattedValue }}</p>
         <span v-if="change !== undefined" :class="['stat-trend', trendClass]">
           <Icon
             v-if="changeType !== 'neutral'"
@@ -67,3 +67,11 @@ const trendClass = computed(() => {
   return classes[props.changeType]
 })
 </script>
+
+<style scoped>
+.ag-stat-reading { container-type: inline-size; }
+.ag-stat-reading .stat-value {
+  font-size: clamp(var(--ag-type-caption), 160cqi / var(--ag-digits), var(--ag-type-heading));
+  font-variant-numeric: tabular-nums;
+}
+</style>

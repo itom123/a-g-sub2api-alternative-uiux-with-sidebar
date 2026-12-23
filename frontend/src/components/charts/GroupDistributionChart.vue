@@ -39,79 +39,22 @@
          onward, in light greys, vanished into white or black): each group's share as a framed bar, two columns across
          the card, then every group in the table at the card's full width, never in a scroll box. Bars take the four
          series colours, then ink with a pattern, so every group reads on paper and on black. -->
-    <div v-else-if="layout === 'bars' && displayGroupStats.length > 0" class="ag-model-distribution-compact ag-group-distribution flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <div class="ag-distribution-mini shrink-0" data-testid="group-share-bars">
+    <div
+      v-else-if="displayGroupStats.length && (layout === 'bars' || chartData)"
+      class="ag-group-distribution flex flex-col items-center gap-4 sm:flex-row sm:gap-6"
+      :class="{ 'ag-model-distribution-compact': layout === 'bars' }"
+    >
+      <div v-if="layout === 'bars'" class="ag-distribution-mini shrink-0" data-testid="group-share-bars">
         <div v-for="(group, index) in displayGroupStats" :key="group.group_id">
           <div class="mb-1 flex justify-between gap-2"><span class="break-words">{{ groupName(group) }}</span><span>{{ formatShare(groupShare(group)) }}</span></div>
           <ModelShareMeter :share="groupShare(group)" :index="index" :label="`${groupName(group)}: ${formatShare(groupShare(group))}`" />
         </div>
       </div>
-      <div class="w-full min-w-0 flex-1 overflow-auto">
+      <div v-else-if="chartData" class="h-48 w-48 shrink-0">
+        <Doughnut :data="chartData" :options="doughnutOptions" :aria-label="t('admin.dashboard.groupDistribution')" />
+      </div>
+      <div class="ag-distribution-body w-full min-w-0 flex-1" :class="{ 'max-h-48 overflow-auto': layout === 'donut' }">
         <table class="ag-distribution-table w-full text-xs">
-          <thead>
-            <tr class="text-gray-500 dark:text-gray-400">
-              <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.requests') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.tokens') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.actual') }}</th>
-              <th v-if="showAccountCost" class="pb-2 text-right">{{ t('admin.dashboard.accountCost') }}</th>
-              <th class="pb-2 text-right">{{ t('admin.dashboard.standard') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <template v-for="group in displayGroupStats" :key="group.group_id">
-              <tr
-                class="border-t border-gray-100 transition-colors dark:border-dark-700"
-                :class="enableBreakdown && group.group_id > 0 ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-dark-700/40' : ''"
-                @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
-              >
-                <td
-                  class="max-w-[100px] truncate py-1.5 font-medium"
-                  :class="enableBreakdown && group.group_id > 0 ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
-                  :data-label="t('admin.dashboard.group')"
-                  :title="groupName(group)"
-                >
-                  <span class="inline-flex items-center gap-1">
-                    <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" />
-                    <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" />
-                    {{ groupName(group) }}
-                  </span>
-                </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400" :data-label="t('admin.dashboard.requests')">
-                  {{ formatNumber(group.requests) }}
-                </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400" :data-label="t('admin.dashboard.tokens')">
-                  {{ formatTokens(group.total_tokens) }}
-                </td>
-                <td class="py-1.5 text-right text-green-600 dark:text-green-400" :data-label="t('admin.dashboard.actual')">
-                  ¥{{ formatCost(group.actual_cost) }}
-                </td>
-                <td v-if="showAccountCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400" :data-label="t('admin.dashboard.accountCost')">
-                  ¥{{ formatCost(group.account_cost) }}
-                </td>
-                <td class="py-1.5 text-right text-gray-400 dark:text-gray-500" :data-label="t('admin.dashboard.standard')">
-                  ¥{{ formatCost(group.cost) }}
-                </td>
-              </tr>
-              <!-- User breakdown sub-rows -->
-              <UserBreakdownSubTable
-                v-if="expandedKey === `group-${group.group_id}`"
-                :items="breakdownItems"
-                :loading="breakdownLoading"
-                :show-account-cost="showAccountCost"
-              />
-            </template>
-          </tbody>
-        </table>
-      </div>
-    </div>
-    <!-- layout="donut": the account page's side card, where the donut grows to fill the card (UserDashboardCharts). -->
-    <div v-else-if="layout === 'donut' && displayGroupStats.length > 0 && chartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-      <div class="h-48 w-48 shrink-0">
-        <Doughnut :data="chartData" :options="doughnutOptions" />
-      </div>
-      <div class="max-h-48 w-full min-w-0 flex-1 overflow-auto">
-        <table class="w-full text-xs">
           <thead>
             <tr class="text-gray-500 dark:text-gray-400">
               <th class="pb-2 text-left">{{ t('admin.dashboard.group') }}</th>
@@ -130,30 +73,39 @@
                 @click="enableBreakdown && group.group_id > 0 && toggleBreakdown('group', group.group_id)"
               >
                 <td
-                  class="max-w-[100px] whitespace-normal break-words py-1.5 font-medium"
+                  class="whitespace-normal break-words py-1.5 font-medium"
                   :class="enableBreakdown && group.group_id > 0 ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'"
-                  :title="group.group_name || String(group.group_id)"
+                  :data-label="t('admin.dashboard.group')"
+                  :title="groupName(group)"
                 >
-                  <span class="inline-flex items-center gap-1">
-                    <SliceKey :index="index" />
-                    <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" />
-                    <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" />
-                    {{ group.group_name || t('admin.dashboard.noGroup') }}
-                  </span>
+                  <div class="flex min-w-0 items-center gap-1">
+                    <SliceKey v-if="layout === 'donut'" :index="index" />
+                    <button
+                      v-if="enableBreakdown && group.group_id > 0"
+                      type="button"
+                      class="ag-distribution-trigger"
+                      :aria-expanded="expandedKey === `group-${group.group_id}`"
+                    >
+                      <Icon :name="expandedKey === `group-${group.group_id}` ? 'chevronDown' : 'chevronRight'" size="xs" />
+                      <span>{{ groupName(group) }}</span>
+                    </button>
+                    <span v-else>{{ groupName(group) }}</span>
+                    <span v-if="layout === 'donut'" class="ml-auto shrink-0 tabular-nums">{{ formatShare(groupShare(group)) }}</span>
+                  </div>
                 </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
+                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400" :data-label="t('admin.dashboard.requests')">
                   {{ formatNumber(group.requests) }}
                 </td>
-                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400">
+                <td class="py-1.5 text-right text-gray-600 dark:text-gray-400" :data-label="t('admin.dashboard.tokens')">
                   {{ formatTokens(group.total_tokens) }}
                 </td>
-                <td class="py-1.5 text-right text-green-600 dark:text-green-400">
+                <td class="py-1.5 text-right text-green-600 dark:text-green-400" :data-label="t('admin.dashboard.actual')">
                   ¥{{ formatCost(group.actual_cost) }}
                 </td>
-                <td v-if="showAccountCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400">
+                <td v-if="showAccountCost" class="py-1.5 text-right text-orange-500 dark:text-orange-400" :data-label="t('admin.dashboard.accountCost')">
                   ¥{{ formatCost(group.account_cost) }}
                 </td>
-                <td class="py-1.5 text-right text-gray-400 dark:text-gray-500">
+                <td class="py-1.5 text-right text-gray-400 dark:text-gray-500" :data-label="t('admin.dashboard.standard')">
                   ¥{{ formatCost(group.cost) }}
                 </td>
               </tr>
@@ -272,7 +224,7 @@ const chartData = computed(() => {
   if (!props.groupStats?.length) return null
 
   return {
-    labels: displayGroupStats.value.map((g) => g.group_name || String(g.group_id)),
+    labels: displayGroupStats.value.map(groupName),
     datasets: [
       {
         data: displayGroupStats.value.map((g) => toFiniteNumber(props.metric === 'actual_cost' ? g.actual_cost : g.total_tokens)),

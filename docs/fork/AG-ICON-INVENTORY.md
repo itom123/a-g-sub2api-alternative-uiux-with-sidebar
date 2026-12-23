@@ -43,7 +43,7 @@ The 110 drawings use a 20-unit optical frame and a 1.5-unit stroke. Test the fra
 
 ## Other marks
 
-- `SignalIcon.vue` draws variable strength. `payment.svg` identifies a payment with no brand. The refresh mask uses the registry geometry for controls with a legacy label.
+- `SignalIcon.vue` shows a tick for go, a diamond for caution and a slashed octagon for stop. `payment.svg` identifies a payment with no brand. The refresh mask uses the registry geometry for controls with a legacy label.
 - Keep the main AG curves in `agMark.ts`, the public logo, the app icon and the two glitch exports.
 - Keep model and provider identities in `PlatformIcon`, `ModelIcon`, `ProviderIcon` and `GrokFreeIcon`. Keep the Google and GitHub sign-in marks. Use one GitHub drawing for sign-in and the release link.
 - Preserve the named payment assets for Alipay, Airwallex, EasyPay, Stripe and WeChat Pay. Keep operator logos and custom navigation assets.

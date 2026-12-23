@@ -58,6 +58,8 @@
         />
         <UserDashboardKeyRanking
           :rows="snapshot.keyRows"
+          :sort-key="keySort"
+          :sort-order="keyOrder"
           :loading="keyLoading"
           :selected-key-id="selectedKeyId"
           :unavailable="snapshot.keyActivityUnavailable"
@@ -159,6 +161,7 @@ import UserDashboardKeyDrilldown from '@/components/user/dashboard/insights/User
 import UserDashboardActiveNow from '@/components/user/dashboard/insights/UserDashboardActiveNow.vue'
 import UserDashboardConsistency from '@/components/user/dashboard/insights/UserDashboardConsistency.vue'
 import UserDashboardErrors from '@/components/user/dashboard/insights/UserDashboardErrors.vue'
+import { sortDashboardKeys, type KeySort } from '@/components/user/dashboard/insights/keyRanking'
 import { aggregateRollingAndConsistency, deriveDashboardHealth } from '@/components/user/dashboard/insights/aggregate'
 import { exportDashboardCsv } from '@/components/user/dashboard/insights/exportCsv'
 import type { DashboardRange, DashboardHealth, DashboardKeyUsageRow, DashboardRolling30d, ActiveNowWindow, DashboardConsistency, DashboardErrorRow, DashboardKeyDrilldownState, DashboardKeyInfo } from '@/components/user/dashboard/insights/types'
@@ -196,7 +199,8 @@ const updatedAt = ref('')
 const lastGoodAt = ref('')
 const selectedKeyId = ref<number | null>(null)
 const activeWindow = ref<'60m' | '12h' | '24h'>('60m')
-const keySort = ref<'cost' | 'calls' | 'tokens' | 'favouriteModel' | 'lastUsedAt'>('cost')
+const keySort = ref<KeySort>('cost')
+const keyOrder = ref<'asc' | 'desc'>('desc')
 const range = ref<DashboardRange>(makePreset('7d'))
 const requestSequence = ref(0)
 const documentHidden = ref(typeof document !== 'undefined' ? document.hidden : false)
@@ -278,16 +282,15 @@ function onTimerTick() { if (documentHidden.value || loading.value || refreshSec
 function isCurrent(sequence: number, accountId: number): boolean { return sequence === requestSequence.value && authStore.user?.id === accountId }
 function numeric(value: unknown): number { const parsed = Number(value); return Number.isFinite(parsed) ? parsed : 0 }
 function sortRows(rows: DashboardKeyUsageRow[]): DashboardKeyUsageRow[] {
-  const compareText = (a: string | null, b: string | null) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b))
-  return [...rows].sort((a, b) => {
-    if (keySort.value === 'cost') return numeric(b.selectedRangeCostUsd) - numeric(a.selectedRangeCostUsd) || a.apiKeyId - b.apiKeyId
-    if (keySort.value === 'calls') return numeric(b.requests) - numeric(a.requests) || a.apiKeyId - b.apiKeyId
-    if (keySort.value === 'tokens') return numeric(b.totalTokens) - numeric(a.totalTokens) || a.apiKeyId - b.apiKeyId
-    if (keySort.value === 'favouriteModel') return compareText(a.favouriteModel, b.favouriteModel) || a.apiKeyId - b.apiKeyId
-    return compareText(b.lastUsedAt, a.lastUsedAt) || a.apiKeyId - b.apiKeyId
-  })
+  return sortDashboardKeys(rows, keySort.value, keyOrder.value)
 }
-function setKeySort(value: typeof keySort.value) { keySort.value = value; if (snapshot.value) snapshot.value.keyRows = sortRows(snapshot.value.keyRows) }
+function setKeySort(value: KeySort) {
+  keyOrder.value = keySort.value === value
+    ? (keyOrder.value === 'asc' ? 'desc' : 'asc')
+    : (value === 'favouriteModel' ? 'asc' : 'desc')
+  keySort.value = value
+  if (snapshot.value) snapshot.value.keyRows = sortRows(snapshot.value.keyRows)
+}
 function exportCsv() { if (!snapshot.value) return; exportDashboardCsv({ range: snapshot.value.range, rangeStats: snapshot.value.rangeStats, models: snapshot.value.models, keys: snapshot.value.keyRows }) }
 function profileLowBalance(profile: User) {
   const thresholdCny = balanceWarningThreshold(profile, appStore.cachedPublicSettings, localStorage.getItem(userStorage('warning-threshold')))

@@ -237,7 +237,7 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
   await expect(page.getByTestId('balance-card')).not.toContainText('Frozen')
   await expect(page.getByTestId('health-card')).toHaveCount(0)
   await expect(page.getByTestId('health-chip')).toHaveCount(0)
-  await expect(page.getByTestId('account-consistency').locator('.account-consistency-metrics > div')).toHaveCount(8)
+  await expect(page.getByTestId('account-consistency').locator('.account-consistency-metrics > dl.account-metric')).toHaveCount(8)
   const trends = page.getByTestId('account-trends')
   await expect(trends.getByTestId('account-spending-trend')).toBeVisible()
   await expect(trends.getByTestId('account-token-trend')).toBeVisible()

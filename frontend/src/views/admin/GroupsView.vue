@@ -251,11 +251,11 @@
           <template #cell-usage="{ row }">
             <span v-if="usageLoading" class="text-xs text-gray-400">—</span>
             <span v-else class="ag-group-usage" data-testid="group-usage" :title="usageSummary(row)" :aria-label="usageSummary(row)">
-              <span aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.today_cost ?? 0) }}</span>
+              <span :data-label="t('admin.groups.usageToday')" aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.today_cost ?? 0) }}</span>
               <span class="ag-group-usage-sep" aria-hidden="true">/</span>
-              <span aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0) }}</span>
+              <span :data-label="t('admin.groups.usageYesterday')" aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0) }}</span>
               <span class="ag-group-usage-sep" aria-hidden="true">/</span>
-              <span aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.total_cost ?? 0) }}</span>
+              <span :data-label="t('admin.groups.usageTotal')" aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.total_cost ?? 0) }}</span>
             </span>
           </template>
 
@@ -4378,7 +4378,7 @@ const allColumns = computed<Column[]>(() => {
     { key: "is_exclusive", label: t("admin.groups.columns.type"), sortable: true },
     basic[3],
     { key: "capacity", label: t("admin.groups.columns.capacity"), sortable: false },
-    { key: "usage", label: t("admin.groups.columns.usageSplit"), sortable: false },
+    { key: "usage", label: t("admin.groups.columns.usageSplit"), sortable: false, mobileLayout: "stacked" },
     ...basic.slice(4),
   ];
 });

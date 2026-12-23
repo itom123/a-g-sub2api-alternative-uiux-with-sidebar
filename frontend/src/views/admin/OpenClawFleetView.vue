@@ -443,10 +443,11 @@ onMounted(load)
 .fleet-services { display: grid; gap: var(--ag-g-5); margin: 0; padding: 0; list-style: none; }
 .fleet-services li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ag-g-4) var(--ag-g-9); }
 .fleet-service-name { margin: 0; min-width: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
-.fleet-chip { display: inline-flex; align-items: center; height: var(--ag-g-24); padding: 0 var(--ag-g-9); border: 1px solid var(--ag-rule); font-size: var(--ag-type-caption); font-weight: 600; white-space: nowrap; }
-.fleet-chip[data-state='connected'], .fleet-chip[data-state='running'], .fleet-chip[data-state='ready'] { border-color: var(--ag-good); }
-.fleet-chip[data-state='pending'], .fleet-chip[data-state='disconnected'] { border-color: var(--ag-warn); }
-.fleet-chip[data-state='failed'] { border-color: var(--ag-crit); }
+.fleet-chip { display: inline-flex; align-items: center; min-height: var(--ag-g-24); gap: var(--ag-g-7); font-size: var(--ag-type-caption); font-weight: 600; }
+.fleet-chip::before { content: ''; flex: none; width: var(--ag-g-7); height: var(--ag-g-7); background: currentColor; }
+.fleet-chip:is([data-state='connected'], [data-state='running'], [data-state='ready'])::before { background: var(--ag-live); }
+.fleet-chip:is([data-state='pending'], [data-state='disconnected'])::before { background: var(--ag-warn); }
+.fleet-chip[data-state='failed']::before { background: var(--ag-crit); }
 .fleet-usage-cost { font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* Models: the policy in one line (how many are on, the default, inherited or custom, and where the list stands), and
