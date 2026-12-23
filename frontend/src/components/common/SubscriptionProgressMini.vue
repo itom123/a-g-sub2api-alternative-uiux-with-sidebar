@@ -5,8 +5,8 @@
     class="subscription-mini"
     data-testid="subscription-mini"
     @focusout="handleFocusOut"
-    @mouseenter="panel.enter"
-    @mouseleave="panel.leave"
+    @pointerenter="panel.enter"
+    @pointerleave="panel.leave"
   >
     <button
       ref="triggerRef"
@@ -15,7 +15,7 @@
       :title="t('subscriptionProgress.viewDetails')"
       :aria-label="triggerLabel"
       :aria-expanded="panel.open.value"
-      aria-controls="header-subscription-details"
+      :aria-controls="panel.open.value ? 'header-subscription-details' : undefined"
       aria-haspopup="dialog"
       @click="panel.toggle"
     >
@@ -102,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import SignalIcon from '@/components/common/SignalIcon.vue'
@@ -187,13 +187,6 @@ function closeTooltip(restoreFocus = false) {
   panel.close()
   if (restoreFocus) triggerRef.value?.focus()
 }
-// The panel closes itself on Escape and on an outside press (useHeaderPanel); Escape also hands focus back here.
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && panel.open.value) {
-    event.preventDefault()
-    closeTooltip(true)
-  }
-}
 function handleFocusOut(event: FocusEvent) {
   if (event.relatedTarget instanceof Node && !containerRef.value?.contains(event.relatedTarget)) closeTooltip()
 }
@@ -202,11 +195,7 @@ watch(subscriptionFeatureEnabled, (enabled) => {
   else subscriptionStore.fetchActiveSubscriptions().catch(() => {})
 })
 onMounted(() => {
-  document.addEventListener('keydown', handleKeydown)
   if (subscriptionFeatureEnabled.value) subscriptionStore.fetchActiveSubscriptions().catch(() => {})
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', handleKeydown)
 })
 </script>
 

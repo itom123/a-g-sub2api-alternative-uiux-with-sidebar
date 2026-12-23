@@ -41,6 +41,20 @@ describe('CommandPalette', () => {
     expect(paletteOpen.value).toBe(false)
   })
 
+  it('leaves Enter, Escape and arrow keys to the input method while composing', async () => {
+    render()
+    openPalette()
+    await flushPromises()
+    const selected = input().getAttribute('aria-activedescendant')
+    for (const name of ['ArrowDown', 'Enter', 'Escape']) {
+      expect(key(input(), name, { isComposing: true })).toBe(true)
+      await nextTick()
+    }
+    expect(paletteOpen.value).toBe(true)
+    expect(push).not.toHaveBeenCalled()
+    expect(input().getAttribute('aria-activedescendant')).toBe(selected)
+  })
+
   it('filters by label and opens the highlighted page with the arrow keys and Enter', async () => {
     render()
     openPalette()

@@ -732,7 +732,8 @@ watch(mobileOpen, async (open) => {
   } else previousFocus?.focus()
 })
 function handleDrawerKey(event: KeyboardEvent) {
-  if (!mobileOpen.value) return
+  if (!mobileOpen.value || event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+  if (document.querySelector('[aria-modal="true"]')) return
   if (event.key === 'Escape') closeMobile()
   if (event.key !== 'Tab') return
   const elements = [...(sidebarRef.value?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') || [])]

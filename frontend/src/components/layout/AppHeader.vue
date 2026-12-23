@@ -79,14 +79,14 @@
           ref="cashRef"
           class="ag-header-cash"
           data-testid="header-cash-balance"
-          @mouseenter="cashPanel.enter"
-          @mouseleave="cashPanel.leave"
+          @pointerenter="cashPanel.enter"
+          @pointerleave="cashPanel.leave"
         >
           <button
             type="button"
             class="ag-header-readout"
             :aria-expanded="cashPanel.open.value"
-            aria-controls="header-cash-panel"
+            :aria-controls="cashPanel.open.value ? 'header-cash-panel' : undefined"
             :aria-label="`${t('subscriptionProgress.cashBalance')} ${formatHeaderMoney(availableBalance)}`"
             aria-haspopup="dialog"
             @click="cashPanel.toggle"
@@ -121,7 +121,8 @@
             class="ag-header-control ag-header-account"
             :aria-label="t('common.userMenu')"
             :aria-expanded="accountPanel.open.value"
-            aria-haspopup="menu"
+            aria-haspopup="dialog"
+            :aria-controls="accountPanel.open.value ? 'header-account-panel' : undefined"
           >
             <span class="ag-avatar-tile">
               <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName">
@@ -135,6 +136,9 @@
 
           <div
             v-if="accountPanel.open.value"
+            id="header-account-panel"
+            role="dialog"
+            :aria-label="t('common.userMenu')"
             class="ag-hang-panel ag-hang-menu"
             data-flush="true"
             :style="[accountPanel.style.value, { '--ag-hang-width': '16rem' }]"
@@ -153,7 +157,7 @@
 
             <div class="ag-hang-menu-tools xl:hidden">
               <LocaleSwitcher />
-              <CurrencyMenu />
+              <CurrencyMenu embedded />
               <AnnouncementBell />
             </div>
             <div class="ag-hang-menu-section">

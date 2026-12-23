@@ -1,11 +1,14 @@
-import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { computed, ref, watch, type Ref } from 'vue'
 
-/**
- * A panel that hangs from the header (owner, 6 December 2026: hover panels "不要把边框压住上边栏，而是完美契合着拓展到下方",
- * on every screen size). It opens on hover — with a short grace period so the pointer can travel into it — on keyboard
- * focus, or pinned by a click (touch). Its top is the header's bottom rule, so the header's own line is the panel's top
- * edge; on desktop it lines up with its control's right edge, on phones it spans the screen under the header.
- */
+interface HeaderPanel {
+  close: () => void
+  pinned: () => boolean
+}
+
+// A pointer can cross several neighboring controls on its way to a panel.
+// A pinned panel keeps its place until the user activates another control.
+let active: HeaderPanel | null = null
+
 export function useHeaderPanel(container: Ref<HTMLElement | null>) {
   const pinned = ref(false)
   const hovered = ref(false)
@@ -13,6 +16,7 @@ export function useHeaderPanel(container: Ref<HTMLElement | null>) {
   let leaveTimer: ReturnType<typeof setTimeout> | undefined
 
   const open = computed(() => pinned.value || hovered.value)
+  const panel: HeaderPanel = { close, pinned: () => pinned.value }
 
   function place() {
     const el = container.value
@@ -28,45 +32,79 @@ export function useHeaderPanel(container: Ref<HTMLElement | null>) {
       : { top: `${edge}px`, right: `${Math.max(8, Math.round(width - anchor.right))}px`, maxHeight }
   }
 
-  function enter() {
-    if (leaveTimer) clearTimeout(leaveTimer)
+  function cancelLeave() {
+    clearTimeout(leaveTimer)
+    leaveTimer = undefined
+  }
+
+  function enter(event?: PointerEvent) {
+    if (event?.pointerType === 'touch' || (active !== panel && active?.pinned())) return
+    cancelLeave()
     place()
     hovered.value = true
   }
+
   function leave() {
-    if (leaveTimer) clearTimeout(leaveTimer)
+    cancelLeave()
+    if (!hovered.value) return
     leaveTimer = setTimeout(() => { hovered.value = false }, 160)
   }
+
   function toggle() {
+    if (pinned.value) return close()
     place()
-    pinned.value = !pinned.value
-    if (!pinned.value) hovered.value = false
+    pinned.value = true
   }
+
   function close() {
+    cancelLeave()
     pinned.value = false
     hovered.value = false
   }
 
-  function onOutside(event: MouseEvent) {
-    if (pinned.value && container.value && !container.value.contains(event.target as Node)) close()
+  function onOutside(event: Event) {
+    const target = event.target
+    // A dialog opened from the account panel is teleported to the body.
+    if (!(target instanceof Node) || (target instanceof Element && target.closest('[aria-modal="true"]'))) return
+    if (!container.value?.contains(target)) close()
+    else if (event.type === 'focusin' && target instanceof Element && target.closest('.ag-hang-panel')) pinned.value = true
   }
+
   function onKey(event: KeyboardEvent) {
-    if (event.key === 'Escape' && open.value) close()
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229 || document.querySelector('[aria-modal="true"]')) return
+    const el = container.value
+    const restore = el?.contains(document.activeElement)
+    close()
+    if (restore) el?.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true })
+    event.preventDefault()
   }
+
   function onResize() {
-    if (open.value) place()
+    if (!container.value?.getClientRects().length) close()
+    else place()
   }
-  onMounted(() => {
+
+  watch(container, el => {
+    if (!el && open.value) close()
+  })
+
+  watch(open, (shown, _, onCleanup) => {
+    if (!shown) return
+    active?.close()
+    active = panel
     document.addEventListener('click', onOutside)
+    document.addEventListener('focusin', onOutside)
     document.addEventListener('keydown', onKey)
     window.addEventListener('resize', onResize)
-  })
-  onBeforeUnmount(() => {
-    if (leaveTimer) clearTimeout(leaveTimer)
-    document.removeEventListener('click', onOutside)
-    document.removeEventListener('keydown', onKey)
-    window.removeEventListener('resize', onResize)
-  })
+    onCleanup(() => {
+      if (active === panel) active = null
+      cancelLeave()
+      document.removeEventListener('click', onOutside)
+      document.removeEventListener('focusin', onOutside)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onResize)
+    })
+  }, { flush: 'sync' })
 
   return { open, pinned, style, enter, leave, toggle, close, place }
 }

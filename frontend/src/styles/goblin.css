@@ -78,7 +78,7 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .modal-content { max-height: min(90dvh, 900px); }
 :root body .modal-body { min-height: 0; overscroll-behavior: contain; }
 :root body .modal-header { gap: 16px; align-items: flex-start; }
-:root body .modal-title { min-width: 0; line-height: 1.4; }
+:root body .modal-title { min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
 :root body .modal-header > button { flex-shrink: 0; }
 :root body .modal-footer { display: flex; flex-wrap: wrap; gap: 12px; }
 .ag-announcement-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 20px; font-size: 13px; }

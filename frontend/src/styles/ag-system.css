@@ -429,12 +429,13 @@ html.dark {
   line-height: var(--ag-lead-caption);
 }
 :root body .ag-hang-prompt:not(#ag) { margin-inline-end: 0.5ch; color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
-:root body .ag-hang-rows:not(#ag) { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: var(--ag-g-7) var(--ag-g-15); margin: 0; }
-:root body .ag-hang-rows > div:not(#ag) { display: contents; }
-:root body .ag-hang-rows dt:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; white-space: nowrap; }
-:root body .ag-hang-rows dd:not(#ag) { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+/* Keep one reading with its unit. Move the full value below a long translated label. */
+:root body .ag-hang-rows:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ag-g-9); margin: 0; }
+:root body .ag-hang-rows > div:not(#ag) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--ag-g-4) var(--ag-g-12); }
+:root body .ag-hang-rows dt:not(#ag) { color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-hang-rows dd:not(#ag) { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 :root body .ag-hang-rows dd[data-strong='true']:not(#ag) { font-weight: 700; }
-:root body .ag-hang-rows > div[data-total='true'] > :is(dt, dd):not(#ag) { padding-top: var(--ag-g-7); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
+:root body .ag-hang-rows > div[data-total='true']:not(#ag) { padding-top: var(--ag-g-7); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
 :root body .ag-hang-note:not(#ag) { margin: var(--ag-g-12) 0 0; color: var(--ag-warn-ink) !important; }
 :root body .ag-hang-foot:not(#ag) {
   display: flex;
@@ -445,6 +446,7 @@ html.dark {
   border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important;
   font-weight: 600;
 }
+:root body .modal-body .ag-hang-foot:not(#ag) { margin: var(--ag-g-15) 0 0; padding-inline: 0; }
 :root body .ag-hang-foot:hover:not(#ag) { background: var(--ag-paper-2) !important; }
 :root body .ag-hang-foot > svg:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
 /* The account menu: flush rows, as the old dropdown had. */
