@@ -618,6 +618,7 @@
                       class="flex items-center gap-2"
                     >
                       <input
+                        :aria-label="t('admin.settings.rectifier.apikeyPatterns') + ' ' + (index + 1)"
                         v-model="rectifierForm.apikey_signature_patterns[index]"
                         type="text"
                         class="input input-sm flex-1"
@@ -719,6 +720,7 @@
                         {{ t("admin.settings.betaPolicy.action") }}
                       </label>
                       <Select
+                        :aria-label="rule.beta_token + ' · ' + t('admin.settings.betaPolicy.action')"
                         :modelValue="rule.action"
                         @update:modelValue="rule.action = $event as any"
                         :options="betaPolicyActionOptions"
@@ -733,6 +735,7 @@
                         {{ t("admin.settings.betaPolicy.scope") }}
                       </label>
                       <Select
+                        :aria-label="rule.beta_token + ' · ' + t('admin.settings.betaPolicy.scope')"
                         :modelValue="rule.scope"
                         @update:modelValue="rule.scope = $event as any"
                         :options="betaPolicyScopeOptions"
@@ -748,6 +751,7 @@
                       {{ t("admin.settings.betaPolicy.errorMessage") }}
                     </label>
                     <input
+                      :aria-label="rule.beta_token + ' · ' + t('admin.settings.betaPolicy.errorMessage')"
                       v-model="rule.error_message"
                       type="text"
                       class="input"
@@ -798,6 +802,7 @@
                       class="mb-1.5 flex items-center gap-2"
                     >
                       <input
+                        :aria-label="rule.beta_token + ' · ' + t('admin.settings.betaPolicy.modelWhitelist') + ' ' + (index + 1)"
                         v-model="rule.model_whitelist![index]"
                         type="text"
                         class="input input-sm flex-1"
@@ -858,6 +863,7 @@
                       {{ t("admin.settings.betaPolicy.fallbackAction") }}
                     </label>
                     <Select
+                      :aria-label="rule.beta_token + ' · ' + t('admin.settings.betaPolicy.fallbackAction')"
                       :modelValue="rule.fallback_action || 'pass'"
                       @update:modelValue="rule.fallback_action = $event as any"
                       :options="betaPolicyActionOptions"
@@ -868,6 +874,7 @@
                     <!-- Fallback Error Message (only when fallback_action=block) -->
                     <div v-if="rule.fallback_action === 'block'" class="mt-2">
                       <input
+                        :aria-label="rule.beta_token + ' · ' + t('admin.settings.betaPolicy.fallbackAction') + ' · ' + t('admin.settings.betaPolicy.errorMessage')"
                         v-model="rule.fallback_error_message"
                         type="text"
                         class="input"
@@ -1119,6 +1126,7 @@
                     class="mb-1.5 flex items-center gap-2"
                   >
                     <input
+                      :aria-label="t('admin.settings.openaiFastPolicy.modelWhitelist') + ' ' + (ruleIndex + 1) + ' · ' + (patternIdx + 1)"
                       v-model="rule.model_whitelist![patternIdx]"
                       type="text"
                       class="input input-sm flex-1"
@@ -1160,6 +1168,7 @@
                     {{ t("admin.settings.openaiFastPolicy.fallbackAction") }}
                   </label>
                   <Select
+                    :aria-label="t('admin.settings.openaiFastPolicy.fallbackAction') + ' ' + (ruleIndex + 1)"
                     :modelValue="rule.fallback_action || 'pass'"
                     @update:modelValue="
                       rule.fallback_action = $event as
@@ -1177,6 +1186,7 @@
                   </p>
                   <div v-if="rule.fallback_action === 'block'" class="mt-2">
                     <input
+                      :aria-label="t('admin.settings.openaiFastPolicy.errorMessage') + ' ' + (ruleIndex + 1)"
                       v-model="rule.fallback_error_message"
                       type="text"
                       class="input"
@@ -3965,6 +3975,7 @@
                           {{ t("admin.settings.defaults.defaultBalance") }}
                         </label>
                         <CurrencyInput
+                          :aria-label="authSource.title + ' · ' + t('admin.settings.defaults.defaultBalance')"
                           v-model.number="
                             authSourceDefaults[authSource.source].balance
                           "
@@ -3982,6 +3993,7 @@
                           {{ t("admin.settings.defaults.defaultConcurrency") }}
                         </label>
                         <input
+                          :aria-label="authSource.title + ' · ' + t('admin.settings.defaults.defaultConcurrency')"
                           v-model.number="
                             authSourceDefaults[authSource.source].concurrency
                           "
@@ -4397,6 +4409,7 @@
                     class="settings-rule-row mb-2 flex gap-2"
                   >
                     <input
+                      :aria-label="t('admin.settings.gatewayForwarding.codexBlacklist') + ' · ' + t('admin.settings.gatewayForwarding.codexOriginatorPlaceholder') + ' ' + (i + 1)"
                       v-model="row.originator"
                       type="text"
                       class="input w-1/3 font-mono text-sm"
@@ -4407,6 +4420,7 @@
                       "
                     />
                     <input
+                      :aria-label="t('admin.settings.gatewayForwarding.codexBlacklist') + ' · ' + t('admin.settings.gatewayForwarding.codexUaContainsPlaceholder') + ' ' + (i + 1)"
                       v-model="row.uaContains"
                       type="text"
                       class="input flex-1 font-mono text-sm"
@@ -4448,6 +4462,7 @@
                     class="settings-rule-row mb-2 flex gap-2"
                   >
                     <input
+                      :aria-label="t('admin.settings.gatewayForwarding.codexWhitelist') + ' · ' + t('admin.settings.gatewayForwarding.codexOriginatorPlaceholder') + ' ' + (i + 1)"
                       v-model="row.originator"
                       type="text"
                       class="input w-1/3 font-mono text-sm"
@@ -4458,6 +4473,7 @@
                       "
                     />
                     <input
+                      :aria-label="t('admin.settings.gatewayForwarding.codexWhitelist') + ' · ' + t('admin.settings.gatewayForwarding.codexUaContainsPlaceholder') + ' ' + (i + 1)"
                       v-model="row.uaContains"
                       type="text"
                       class="input flex-1 font-mono text-sm"
@@ -5790,6 +5806,7 @@
                     <div class="flex items-center gap-3">
                       <Icon name="chevronRight" size="sm" class="text-gray-400 transition-transform" :class="{ 'rotate-90': expandedProviders[pIdx] }" />
                       <Select
+                        :aria-label="t('admin.settings.webSearchEmulation.providerType') + ' ' + (pIdx + 1)"
                         v-model="provider.type"
                         :options="[
                           { value: 'brave', label: 'Brave Search' },
@@ -5929,6 +5946,7 @@
                           t("admin.settings.webSearchEmulation.subscribedAt")
                         }}</label>
                         <input
+                          :aria-label="t('admin.settings.webSearchEmulation.subscribedAt') + ' ' + (pIdx + 1)"
                           :value="formatSubscribedAt(provider.subscribed_at)"
                           type="date"
                           class="input text-sm"
@@ -6039,6 +6057,7 @@
               </h3>
               <div class="flex items-center gap-2">
                 <input
+                  :aria-label="t('admin.settings.webSearchEmulation.test') + ' · ' + t('common.search')"
                   v-model="wsTestQuery"
                   type="text"
                   class="input flex-1 text-sm"
@@ -7525,6 +7544,7 @@
                 <!-- Search input + result dropdown — hidden once a selection is made -->
                 <template v-else>
                   <input
+                    :aria-label="t('admin.settings.features.affiliate.modal.userLabel')"
                     v-model="affiliateModal.userQuery"
                     type="text"
                     class="input"
@@ -7631,6 +7651,7 @@
             </p>
             <div class="relative">
               <input
+                :aria-label="t('admin.settings.features.affiliate.modal.rateLabel')"
                 v-model="affiliateBatchModal.rate"
                 type="number"
                 step="0.01"
@@ -8418,20 +8439,14 @@
                     :key="index"
                     class="flex items-center gap-2"
                   >
-                    <label
-                      class="relative inline-flex items-center cursor-pointer shrink-0"
-                    >
-                      <input
-                        type="checkbox"
-                        :checked="!entry.disabled"
-                        @change="entry.disabled = !entry.disabled"
-                        class="sr-only peer"
-                      />
-                      <div
-                        class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:after:border-gray-500 peer-checked:bg-primary-600"
-                      ></div>
-                    </label>
+                    <Toggle
+                      compact
+                      :model-value="!entry.disabled"
+                      :aria-label="t('admin.settings.quotaNotify.emails') + ' · ' + (entry.email || index + 1)"
+                      @update:model-value="entry.disabled = !$event"
+                    />
                     <input
+                      :aria-label="t('common.email') + ' ' + (index + 1)"
                       v-model="entry.email"
                       type="email"
                       class="input flex-1"

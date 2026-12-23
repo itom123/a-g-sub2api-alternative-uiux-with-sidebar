@@ -1,5 +1,5 @@
 <template>
-  <div class="card">
+  <div class="card balance-alerts">
     <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
       <h2 class="text-lg font-medium text-gray-900 dark:text-white">
         {{ t('profile.balanceNotify.title') }}
@@ -10,12 +10,16 @@
     </div>
     <div class="px-6 py-6 space-y-6">
       <!-- Enable toggle -->
-      <div class="flex items-center justify-between">
-        <label class="input-label mb-0">{{ t('profile.balanceNotify.enabled') }}</label>
-        <label class="relative inline-flex items-center cursor-pointer">
-          <input type="checkbox" v-model="notifyEnabled" @change="handleToggle" class="sr-only peer" />
-          <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 dark:peer-focus:ring-primary-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:after:border-gray-600 peer-checked:bg-primary-600"></div>
-        </label>
+      <div class="flex items-center justify-between gap-3">
+        <label :for="`${fieldId}-enabled`" class="input-label mb-0">{{ t('profile.balanceNotify.enabled') }}</label>
+        <Toggle
+          :id="`${fieldId}-enabled`"
+          :model-value="notifyEnabled"
+          :disabled="savingPreference"
+          :aria-label="t('profile.balanceNotify.enabled')"
+          compact
+          @update:model-value="handleToggle"
+        />
       </div>
 
       <template v-if="notifyEnabled">
@@ -23,17 +27,22 @@
         <div>
           <label :for="`${fieldId}-custom-threshold`" class="input-label">
             {{ t('profile.balanceNotify.threshold') }}
-            <span class="text-xs text-gray-400 ml-2">{{ t('profile.balanceNotify.thresholdHint') }}</span>
           </label>
-          <div class="flex items-center gap-2">
+          <p :id="`${fieldId}-threshold-hint`" class="mb-2 text-sm text-gray-500 dark:text-gray-400">
+            {{ t('profile.balanceNotify.thresholdHint') }}
+            <span v-if="systemDefaultThreshold > 0 && currencyRate" class="tabular-nums">{{ formatCny(systemDefaultThreshold) }}</span>
+          </p>
+          <div class="alert-threshold grid items-center gap-2">
             <span class="text-gray-500">¥</span>
-            <CurrencyInput :id="`${fieldId}-custom-threshold`"
+            <CurrencyInput
+              :id="`${fieldId}-custom-threshold`"
+              :aria-describedby="`${fieldId}-threshold-hint`"
               v-model.number="customThreshold"
               type="number"
               min="0"
               step="0.01"
               class="input flex-1"
-              :placeholder="systemDefaultThreshold > 0 ? `${t('profile.balanceNotify.systemDefault')} ${formatCny(systemDefaultThreshold)}` : t('profile.balanceNotify.thresholdPlaceholder')"
+              :placeholder="t('profile.balanceNotify.thresholdPlaceholder')"
             />
             <button
               @click="handleThresholdUpdate"
@@ -52,24 +61,28 @@
 
           <!-- Saved email entries -->
           <div v-if="emailEntries.length > 0" class="space-y-2 mb-3">
-            <div v-for="(entry, idx) in emailEntries" :key="idx"
-              class="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-dark-700 rounded-lg">
-              <div class="flex items-center gap-2 min-w-0 flex-1">
-                <label class="relative inline-flex items-center cursor-pointer shrink-0">
-                  <input type="checkbox" :checked="!entry.disabled" @change="handleEmailToggle(entry)" class="sr-only peer" />
-                  <div class="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-600 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all dark:after:border-gray-500 peer-checked:bg-primary-600"></div>
-                </label>
-                <span class="text-sm text-gray-700 dark:text-gray-300 truncate">{{ entry.email }}</span>
+            <div v-for="entry in emailEntries" :key="entry.email"
+              class="alert-row flex flex-wrap items-center justify-between gap-2 py-2">
+              <div class="flex items-center gap-2 min-w-0 flex-[1_1_13rem]">
+                <Toggle
+                  compact
+                  :model-value="!entry.disabled"
+                  :disabled="savingPreference"
+                  :aria-label="t('profile.balanceNotify.extraEmails') + ' · ' + entry.email"
+                  @update:model-value="handleEmailToggle(entry)"
+                />
+                <span class="alert-address text-sm text-gray-700 dark:text-gray-300">{{ entry.email }}</span>
               </div>
-              <div class="flex items-center gap-2 shrink-0">
+              <div class="alert-actions flex flex-wrap items-center gap-2">
                 <template v-if="!entry.verified">
                   <!-- Inline verify flow for saved unverified emails -->
                   <template v-if="verifyingEmail === entry.email">
                     <input
+                      :aria-label="t('auth.verificationCode') + ' · ' + entry.email"
                       v-model="verifyCode"
                       type="text"
                       maxlength="6"
-                      class="w-20 rounded border border-gray-300 px-2 py-1 text-xs dark:border-dark-500 dark:bg-dark-700"
+                      inputmode="numeric" autocomplete="one-time-code" class="input alert-code"
                       :placeholder="t('profile.balanceNotify.codePlaceholder')"
                     />
                     <button @click="verifySavedEmail(entry.email)" :disabled="!verifyCode || verifyCode.length !== 6 || verifyingSaved" class="text-xs text-primary-600 hover:text-primary-700">
@@ -101,9 +114,9 @@
           <!-- Pending (unverified) emails in verification flow -->
           <div v-if="pendingEmails.length > 0" class="space-y-2 mb-3">
             <div v-for="(pe, idx) in pendingEmails" :key="pe.email"
-              class="flex items-center gap-2 px-3 py-2 bg-yellow-50 dark:bg-yellow-900/10 rounded-lg border border-yellow-200 dark:border-yellow-800">
-              <span class="flex-1 text-sm text-gray-700 dark:text-gray-300">{{ pe.email }}</span>
-              <div v-if="!pe.codeSent" class="flex items-center gap-1">
+              class="flex flex-wrap items-center gap-2 px-3 py-2 bg-yellow-50 dark:bg-yellow-900/10 rounded-lg border border-yellow-200 dark:border-yellow-800">
+              <span class="alert-address min-w-0 flex-[1_1_13rem] text-sm text-gray-700 dark:text-gray-300">{{ pe.email }}</span>
+              <div v-if="!pe.codeSent" class="alert-actions flex flex-wrap items-center gap-2">
                 <button @click="sendCodeFor(idx)" :disabled="pe.sending" class="text-xs text-primary-600 hover:text-primary-700">
                   {{ t('profile.balanceNotify.sendCode') }}
                 </button>
@@ -111,12 +124,13 @@
                   {{ t('profile.balanceNotify.removeEmail') }}
                 </button>
               </div>
-              <div v-else class="flex items-center gap-1">
+              <div v-else class="alert-actions flex flex-wrap items-center gap-2">
                 <input
+                  :aria-label="t('auth.verificationCode') + ' · ' + pe.email"
                   v-model="pe.code"
                   type="text"
                   maxlength="6"
-                  class="w-20 rounded border border-gray-300 px-2 py-1 text-xs dark:border-dark-500 dark:bg-dark-700"
+                  inputmode="numeric" autocomplete="one-time-code" class="input alert-code"
                   :placeholder="t('profile.balanceNotify.codePlaceholder')"
                 />
                 <button @click="verifyPending(idx)" :disabled="!pe.code || pe.code.length !== 6 || pe.verifying" class="text-xs text-primary-600 hover:text-primary-700">
@@ -131,11 +145,12 @@
           </div>
 
           <!-- Add new email input (hidden when at limit) -->
-          <div v-if="canAddMore" class="flex gap-2">
+          <div v-if="canAddMore" class="flex flex-wrap gap-2">
             <input
+              :aria-label="t('common.email')"
               v-model="newEmail"
               type="email"
-              class="input flex-1"
+              class="input min-w-0 flex-[1_1_13rem]"
               :placeholder="t('profile.balanceNotify.emailPlaceholder')"
               @keyup.enter="addPendingEmail"
             />
@@ -157,8 +172,9 @@
 </template>
 
 <script setup lang="ts">
+import Toggle from '@/components/common/Toggle.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
-import { formatCny } from '@/utils/currency'
+import { currencyRate, formatCny } from '@/utils/currency'
 import { useId, ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -232,13 +248,20 @@ onUnmounted(() => {
   if (verifyTimer) clearInterval(verifyTimer)
 })
 
-const handleToggle = async () => {
+const savingPreference = ref(false)
+const handleToggle = async (enabled: boolean) => {
+  if (savingPreference.value) return
+  savingPreference.value = true
+  const previous = notifyEnabled.value
+  notifyEnabled.value = enabled
   try {
     const updated = await userAPI.updateProfile({ balance_notify_enabled: notifyEnabled.value })
     authStore.user = updated
   } catch (err: unknown) {
     appStore.showError(extractApiErrorMessage(err, t('common.error')))
-    notifyEnabled.value = !notifyEnabled.value
+    notifyEnabled.value = previous
+  } finally {
+    savingPreference.value = false
   }
 }
 
@@ -257,6 +280,8 @@ const handleThresholdUpdate = async () => {
 }
 
 async function handleEmailToggle(entry: NotifyEmailEntry) {
+  if (savingPreference.value) return
+  savingPreference.value = true
   const newDisabled = !entry.disabled
   try {
     const updated = await userAPI.toggleNotifyEmail(entry.email, newDisabled)
@@ -264,6 +289,8 @@ async function handleEmailToggle(entry: NotifyEmailEntry) {
     emailEntries.value = [...updated.balance_notify_extra_emails]
   } catch (err: unknown) {
     appStore.showError(extractApiErrorMessage(err, t('common.error')))
+  } finally {
+    savingPreference.value = false
   }
 }
 
@@ -380,3 +407,18 @@ async function verifySavedEmail(email: string) {
   }
 }
 </script>
+
+<style scoped>
+.balance-alerts { container: balance-alerts / inline-size; }
+.alert-row + .alert-row { border-top: 1px solid var(--ag-rule); }
+.alert-address { overflow-wrap: anywhere; }
+.alert-threshold { grid-template-columns: auto minmax(0, 1fr) auto; }
+.alert-actions button { min-height: 34px; }
+:root body .alert-code:not(#ag) { width: min(100%, 154px); }
+@container balance-alerts (max-width: 440px) {
+  .alert-threshold { grid-template-columns: auto minmax(0, 1fr); }
+  .alert-threshold button { grid-column: 1 / -1; }
+  .alert-actions { width: 100%; }
+  .alert-actions button { min-height: 39px; }
+}
+</style>

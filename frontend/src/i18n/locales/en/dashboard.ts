@@ -1002,7 +1002,7 @@ export default {
       description: 'Send email alert when account balance falls below threshold',
       enabled: 'Enable Balance Low Notification',
       threshold: 'Custom Threshold',
-      thresholdHint: 'Leave empty to use system default',
+      thresholdHint: 'Leave blank to use the system default',
       thresholdPlaceholder: 'Enter amount',
       systemDefault: 'System Default',
       extraEmails: 'Notification Emails',
@@ -1099,6 +1099,7 @@ export default {
 
   // Pagination
   pagination: {
+    navigation: 'Pagination',
     showing: 'Showing',
     to: 'to',
     of: 'of',

@@ -5,9 +5,9 @@
     width="wide"
     @close="emit('close')"
   >
-    <form id="provider-form" @submit.prevent="handleSave" class="space-y-4">
+    <form id="provider-form" @submit.prevent="handleSave" class="provider-form space-y-4">
       <!-- Name + Key -->
-      <div class="grid grid-cols-2 gap-4">
+      <div class="provider-fields grid items-end gap-4">
         <div>
           <label :for="`${fieldId}-name`" class="input-label">
             {{ t('admin.settings.payment.providerName') }}
@@ -29,17 +29,18 @@
         </div>
       </div>
 
-      <!-- Toggles + Payment mode + Supported types (single row) -->
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+      <!-- Payment controls -->
+      <div class="provider-options flex flex-wrap items-center gap-x-5 gap-y-3">
         <ToggleSwitch :label="t('common.enabled')" :checked="form.enabled" @toggle="form.enabled = !form.enabled" />
         <ToggleSwitch :label="t('admin.settings.payment.refundEnabled')" :checked="form.refund_enabled" @toggle="form.refund_enabled = !form.refund_enabled; if (!form.refund_enabled) form.allow_user_refund = false" />
         <ToggleSwitch v-if="form.refund_enabled" :label="t('admin.settings.payment.allowUserRefund')" :checked="form.allow_user_refund" @toggle="form.allow_user_refund = !form.allow_user_refund" />
-        <div v-if="supportsPaymentMode" class="flex items-center gap-2">
+        <div v-if="supportsPaymentMode" class="provider-choice" role="group" :aria-label="t('admin.settings.payment.paymentMode')">
           <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.paymentMode') }}</span>
           <div class="flex gap-1.5">
             <button
               v-for="mode in paymentModeOptions"
               :key="mode.value"
+              :aria-pressed="form.payment_mode === mode.value"
               type="button"
               @click="form.payment_mode = mode.value"
               :class="[
@@ -51,12 +52,13 @@
             >{{ mode.label }}</button>
           </div>
         </div>
-        <div v-if="availableTypes.length > 1" class="flex items-center gap-2">
+        <div v-if="availableTypes.length > 1" class="provider-choice" role="group" :aria-label="t('admin.settings.payment.supportedTypes')">
           <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.supportedTypes') }}</span>
           <div class="flex flex-wrap gap-1.5">
             <button
               v-for="pt in availableTypes"
               :key="pt.value"
+              :aria-pressed="isTypeSelected(pt.value)"
               type="button"
               @click="toggleType(pt.value)"
               :class="[
@@ -70,8 +72,8 @@
         </div>
       </div>
 
-      <div v-if="form.provider_key === 'easypay'" class="space-y-3 rounded-lg border border-gray-100 p-3 dark:border-dark-700">
-        <div class="flex items-center justify-between gap-3">
+      <div v-if="form.provider_key === 'easypay'" class="space-y-3 border-t border-gray-200 pt-4 dark:border-dark-700">
+        <div class="provider-methods-title flex flex-wrap items-center justify-between gap-3">
           <div>
             <h5 class="text-sm font-medium text-gray-900 dark:text-white">
               {{ t('admin.settings.payment.easypayCustomMethods') }}
@@ -88,7 +90,7 @@
           <div
             v-for="(method, index) in easyPayCustomMethods"
             :key="index"
-            class="grid grid-cols-[1fr_1fr_1fr_auto] items-end gap-2"
+            class="provider-method grid items-end gap-3"
           >
             <div>
               <label :for="`${fieldId}-method-type-${index}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.customMethodType') }}</label>
@@ -105,6 +107,7 @@
             <button
               type="button"
               class="rounded-lg border border-red-200 px-2.5 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-red-800/60 dark:text-red-300 dark:hover:bg-red-900/20"
+              :aria-label="t('common.delete') + ' · ' + (method.displayName || method.type || index + 1)"
               @click="removeEasyPayCustomMethod(index)"
             >
               {{ t('common.delete') }}
@@ -150,12 +153,13 @@
         </p>
         <div class="space-y-3">
           <div v-for="field in resolvedFields" :key="field.key">
-            <label class="input-label">
+            <label :for="`${fieldId}-config-${field.key}`" class="input-label">
               {{ field.label }}
               <span v-if="field.optional" class="text-xs text-gray-400">({{ t('common.optional') }})</span>
               <span v-else class="text-red-500"> *</span>
             </label>
             <textarea
+              :id="`${fieldId}-config-${field.key}`"
               v-if="field.sensitive && field.key.toLowerCase().includes('key') && field.key !== 'pkey'"
               v-model="config[field.key]"
               rows="3"
@@ -169,6 +173,7 @@
             />
             <div v-else-if="field.sensitive" class="relative">
               <input
+                :id="`${fieldId}-config-${field.key}`"
                 :type="visibleFields[field.key] ? 'text' : 'password'"
                 v-model="config[field.key]"
                 class="input pr-10"
@@ -182,12 +187,14 @@
               <RevealButton v-model="visibleFields[field.key]" :field="field.label" />
             </div>
             <Select
+              :id="`${fieldId}-config-${field.key}`"
               v-else-if="field.options?.length"
               v-model="config[field.key]"
               :options="field.options"
               :searchable="field.options.length > 5"
             />
             <input
+              :id="`${fieldId}-config-${field.key}`"
               v-else
               type="text"
               v-model="config[field.key]"
@@ -204,17 +211,33 @@
         <div v-if="callbackPaths" class="mt-4 space-y-3">
           <div v-if="callbackPaths.notifyUrl">
             <label :for="`${fieldId}-notify-base-url`" class="input-label">{{ t('admin.settings.payment.field_notifyUrl') }} <span class="text-red-500">*</span></label>
-            <div class="flex">
-              <input :id="`${fieldId}-notify-base-url`" v-model="notifyBaseUrl" type="text" class="input min-w-0 flex-1 !rounded-r-none !border-r-0" :placeholder="defaultBaseUrl" />
-              <span class="inline-flex items-center whitespace-nowrap rounded-r-lg border border-gray-300 bg-gray-50 px-3 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400">{{ callbackPaths.notifyUrl }}</span>
-            </div>
+            <input
+              :id="`${fieldId}-notify-base-url`"
+              v-model="notifyBaseUrl"
+              type="text"
+              inputmode="url"
+              class="input"
+              :aria-describedby="`${fieldId}-notify-preview`"
+              :placeholder="defaultBaseUrl"
+            />
+            <code :id="`${fieldId}-notify-preview`" class="provider-url mt-1 block text-xs text-gray-500 dark:text-gray-400">
+              {{ callbackBase(notifyBaseUrl) + callbackPaths.notifyUrl }}
+            </code>
           </div>
           <div v-if="callbackPaths.returnUrl">
             <label :for="`${fieldId}-return-base-url`" class="input-label">{{ t('admin.settings.payment.field_returnUrl') }} <span class="text-red-500">*</span></label>
-            <div class="flex">
-              <input :id="`${fieldId}-return-base-url`" v-model="returnBaseUrl" type="text" class="input min-w-0 flex-1 !rounded-r-none !border-r-0" :placeholder="defaultBaseUrl" />
-              <span class="inline-flex items-center whitespace-nowrap rounded-r-lg border border-gray-300 bg-gray-50 px-3 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-700 dark:text-gray-400">{{ callbackPaths.returnUrl }}</span>
-            </div>
+            <input
+              :id="`${fieldId}-return-base-url`"
+              v-model="returnBaseUrl"
+              type="text"
+              inputmode="url"
+              class="input"
+              :aria-describedby="`${fieldId}-return-preview`"
+              :placeholder="defaultBaseUrl"
+            />
+            <code :id="`${fieldId}-return-preview`" class="provider-url mt-1 block text-xs text-gray-500 dark:text-gray-400">
+              {{ callbackBase(returnBaseUrl) + callbackPaths.returnUrl }}
+            </code>
           </div>
         </div>
 
@@ -234,28 +257,34 @@
 
       <!-- Per-type limits (collapsible) -->
       <div v-if="limitableTypes.length" class="border-t border-gray-200 pt-4 dark:border-dark-700">
-        <button type="button" @click="limitsExpanded = !limitsExpanded" class="flex w-full items-center justify-between">
+        <button
+          type="button"
+          class="flex min-h-10 w-full items-center justify-between"
+          :aria-expanded="limitsExpanded"
+          :aria-controls="`${fieldId}-limits`"
+          @click="limitsExpanded = !limitsExpanded"
+        >
           <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('admin.settings.payment.limitsTitle') }}
           </h4>
           <Icon name="chevronDown" size="sm" :class="['text-gray-400 transition-transform', limitsExpanded && 'rotate-180']" />
         </button>
-        <div v-show="limitsExpanded" class="mt-3 space-y-3">
+        <div v-show="limitsExpanded" :id="`${fieldId}-limits`" class="mt-3 space-y-3">
           <div
             v-for="lt in limitableTypes"
             :key="lt.value"
-            class="rounded-lg border border-gray-100 p-3 dark:border-dark-700"
+            class="provider-limits"
           >
             <p class="mb-2 text-xs font-medium text-gray-700 dark:text-gray-300">{{ lt.label }}</p>
-            <div class="grid grid-cols-3 gap-3">
+            <div class="provider-fields grid items-end gap-3">
               <div>
-                <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMin') }}</label>
-                <CurrencyInput v-if="config.currency?.toUpperCase() === 'USD'"
+                <label :for="`${fieldId}-minimum-${lt.value}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMin') }}</label>
+                <CurrencyInput :id="`${fieldId}-minimum-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMin')" v-if="config.currency?.toUpperCase() === 'USD'"
                   :model-value="getLimitVal(lt.value, 'singleMin')"
                   @update:model-value="setLimitVal(lt.value, 'singleMin', String($event))"
                   class="input mt-0.5" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
-                <input v-else
+                <input :id="`${fieldId}-minimum-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMin')" v-else
                   type="number"
                   :value="getLimitVal(lt.value, 'singleMin')"
                   @input="setLimitVal(lt.value, 'singleMin', ($event.target as HTMLInputElement).value)"
@@ -263,13 +292,13 @@
                 />
               </div>
               <div>
-                <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMax') }}</label>
-                <CurrencyInput v-if="config.currency?.toUpperCase() === 'USD'"
+                <label :for="`${fieldId}-maximum-${lt.value}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitSingleMax') }}</label>
+                <CurrencyInput :id="`${fieldId}-maximum-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMax')" v-if="config.currency?.toUpperCase() === 'USD'"
                   :model-value="getLimitVal(lt.value, 'singleMax')"
                   @update:model-value="setLimitVal(lt.value, 'singleMax', String($event))"
                   class="input mt-0.5" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
-                <input v-else
+                <input :id="`${fieldId}-maximum-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitSingleMax')" v-else
                   type="number"
                   :value="getLimitVal(lt.value, 'singleMax')"
                   @input="setLimitVal(lt.value, 'singleMax', ($event.target as HTMLInputElement).value)"
@@ -277,13 +306,13 @@
                 />
               </div>
               <div>
-                <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitDaily') }}</label>
-                <CurrencyInput v-if="config.currency?.toUpperCase() === 'USD'"
+                <label :for="`${fieldId}-daily-${lt.value}`" class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.settings.payment.limitDaily') }}</label>
+                <CurrencyInput :id="`${fieldId}-daily-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitDaily')" v-if="config.currency?.toUpperCase() === 'USD'"
                   :model-value="getLimitVal(lt.value, 'dailyLimit')"
                   @update:model-value="setLimitVal(lt.value, 'dailyLimit', String($event))"
                   class="input mt-0.5" min="0.01" step="0.01" :placeholder="limitPlaceholder(lt.value)"
                 />
-                <input v-else
+                <input :id="`${fieldId}-daily-${lt.value}`" :aria-label="lt.label + ' · ' + t('admin.settings.payment.limitDaily')" v-else
                   type="number"
                   :value="getLimitVal(lt.value, 'dailyLimit')"
                   @input="setLimitVal(lt.value, 'dailyLimit', ($event.target as HTMLInputElement).value)"
@@ -423,6 +452,10 @@ const easyPayCustomMethods = reactive<EasyPayCustomMethod[]>([])
 
 // --- Computed ---
 const defaultBaseUrl = typeof window !== 'undefined' ? window.location.origin : ''
+function callbackBase(value: string) {
+  return (value.trim() || defaultBaseUrl).replace(/\/+$/, '')
+}
+
 
 const providerWebhookHintMap: Record<string, string> = {
   stripe: 'admin.settings.payment.stripeWebhookHint',
@@ -714,8 +747,8 @@ function handleSave() {
   // If base URL is empty, auto-fill with current domain
   const paths = PROVIDER_CALLBACK_PATHS[form.provider_key]
   if (paths) {
-    const notifyBase = (notifyBaseUrl.value.trim() || defaultBaseUrl).replace(/\/+$/, '')
-    const returnBase = (returnBaseUrl.value.trim() || defaultBaseUrl).replace(/\/+$/, '')
+    const notifyBase = callbackBase(notifyBaseUrl.value)
+    const returnBase = callbackBase(returnBaseUrl.value)
     notifyBaseUrl.value = notifyBase
     returnBaseUrl.value = returnBase
     if (paths.notifyUrl) filteredConfig['notifyUrl'] = notifyBase + paths.notifyUrl
@@ -856,3 +889,33 @@ function loadProvider(provider: ProviderInstance) {
 
 defineExpose({ reset, loadProvider })
 </script>
+
+<style scoped>
+.provider-form { container: provider-form / inline-size; }
+.provider-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); }
+.provider-fields > div, .provider-method > div { min-width: 0; }
+.provider-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.provider-choice button { min-height: 34px; }
+.provider-methods-title > div { flex: 1 1 300px; }
+.provider-method, .provider-limits { min-width: 0; }
+.provider-method + .provider-method, .provider-limits + .provider-limits {
+  border-top: 1px solid var(--ag-rule);
+  padding-top: 12px;
+}
+.provider-url { overflow-wrap: anywhere; white-space: normal; }
+.provider-method { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; }
+@container provider-form (max-width: 639px) {
+  .provider-method { grid-template-columns: minmax(0, 1fr); }
+  .provider-method > button { justify-self: end; min-height: 39px; }
+}
+@container provider-form (max-width: 551px) {
+  .provider-limits .provider-fields { grid-template-columns: minmax(0, 1fr); }
+}
+@container provider-form (max-width: 440px) {
+  .provider-options { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .provider-options > label { flex-direction: row; justify-content: space-between; gap: 8px; }
+  .provider-choice { display: grid; }
+  .provider-choice > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .provider-choice button, .provider-methods-title button { min-height: 39px; }
+}
+</style>

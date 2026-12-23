@@ -45,6 +45,7 @@
           >
           <div class="page-size-select w-20">
             <Select
+              :aria-label="t('pagination.perPage')"
               :model-value="pageSize"
               :options="pageSizeSelectOptions"
               @update:model-value="handlePageSizeChange"
@@ -55,6 +56,7 @@
         <div v-if="showJump" class="flex items-center space-x-2">
           <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('pagination.jumpTo') }}</span>
           <input
+            :aria-label="t('pagination.jumpTo')"
             v-model="jumpPage"
             type="number"
             min="1"
@@ -72,7 +74,7 @@
       <!-- Desktop pagination buttons -->
       <nav
         class="relative z-0 inline-flex -space-x-px rounded-md shadow-sm"
-        aria-label="Pagination"
+        :aria-label="t('pagination.navigation')"
       >
         <!-- Previous button -->
         <button
