@@ -7,8 +7,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"hash/crc32"
 	"image"
 	"image/png"
 	"sync"
@@ -913,4 +915,40 @@ func TestGetProfile_HydratesAvatarFromRepository(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "https://cdn.example.com/profile.png", user.AvatarURL)
 	require.Equal(t, "remote_url", user.AvatarSource)
+}
+
+// pngDeclaring returns a small PNG whose header declares the given size and
+// whose padding pushes it past targetAvatarBytes, so the avatar path decodes it.
+func pngDeclaring(width, height uint32) []byte {
+	chunk := func(kind string, data []byte) []byte {
+		body := append([]byte(kind), data...)
+		out := binary.BigEndian.AppendUint32(nil, uint32(len(data)))
+		out = append(out, body...)
+		return binary.BigEndian.AppendUint32(out, crc32.ChecksumIEEE(body))
+	}
+	ihdr := binary.BigEndian.AppendUint32(nil, width)
+	ihdr = binary.BigEndian.AppendUint32(ihdr, height)
+	ihdr = append(ihdr, 8, 6, 0, 0, 0) // 8-bit RGBA
+	out := append([]byte("\x89PNG\r\n\x1a\n"), chunk("IHDR", ihdr)...)
+	return append(out, chunk("tEXt", bytes.Repeat([]byte{'a'}, targetAvatarBytes))...)
+}
+
+func TestNormalizeUserAvatarInput_RejectsOversizedDimensionsBeforeDecoding(t *testing.T) {
+	for name, tc := range map[string]struct {
+		width, height uint32
+		want          error
+	}{
+		"decompression bomb":     {30000, 30000, ErrAvatarDimensionsTooLarge},
+		"one pixel over limit":   {maxAvatarPixels + 1, 1, ErrAvatarDimensionsTooLarge},
+		"very large":             {1 << 20, 1 << 20, ErrAvatarDimensionsTooLarge},
+		"size overflows int":     {1 << 30, 1 << 30, ErrAvatarInvalid},
+		"within limit, no image": {64, 64, ErrAvatarInvalid},
+	} {
+		t.Run(name, func(t *testing.T) {
+			payload := pngDeclaring(tc.width, tc.height)
+			require.Less(t, len(payload), maxInlineAvatarBytes)
+			_, err := normalizeUserAvatarInput("data:image/png;base64," + base64.StdEncoding.EncodeToString(payload))
+			require.ErrorIs(t, err, tc.want)
+		})
+	}
 }
