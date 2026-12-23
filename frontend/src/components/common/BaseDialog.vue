@@ -6,6 +6,7 @@
         class="modal-overlay"
         :style="zIndexStyle"
         :aria-labelledby="dialogId"
+        :aria-describedby="descriptionId"
         role="dialog"
         aria-modal="true"
         @click.self="handleClose"
@@ -69,6 +70,7 @@ type DialogWidth = 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full'
 interface Props {
   show: boolean
   title: string
+  descriptionId?: string
   width?: DialogWidth
   closeOnEscape?: boolean
   closeOnClickOutside?: boolean

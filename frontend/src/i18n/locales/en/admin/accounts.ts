@@ -600,6 +600,8 @@ export default {
         editResults: 'Edit all results',
         delete: 'Bulk Delete',
         confirmDelete: 'Delete the selected {count} account(s)? This action cannot be undone.',
+        confirmResetStatus: 'Clear the error status for the selected accounts ({count})?',
+        confirmRefreshToken: 'Refresh tokens for the selected accounts ({count})?',
         deleteSuccess: 'Deleted {count} account(s)',
         enableScheduling: 'Enable Scheduling',
         disableScheduling: 'Disable Scheduling',
@@ -983,12 +985,18 @@ export default {
       explicitCacheUpstreamMaxTTLHint: 'Maximum TTL allowed by the upstream gateway; requests above it are not sent to this account. Leave blank to use this site\'s limit.',
       customErrorCodes: 'Custom Error Codes',
       customErrorCodesHint: 'Only stop scheduling for selected error codes',
+      httpStatus: {
+        401: 'Unauthorized', 403: 'Forbidden', 429: 'Rate limit', 500: 'Server error',
+        502: 'Bad gateway', 503: 'Unavailable', 529: 'Overloaded'
+      },
+      codeRange: 'Code 100–599',
+      addStatusCode: 'Add HTTP {code}?',
       customErrorCodesWarning:
-        'Custom error codes only filter normal account-error handling (such as stopping scheduling or marking rate limits). They do not decide whether a request is retried or switched to another account. Unselected errors may still trigger a retry or an account switch, and the status returned to the client depends on the gateway path and error-passthrough rules; it is not always 500. An empty list applies no filtering.',
+        'AG uses these codes to stop scheduling or mark a rate limit. Other codes can still trigger retries or account changes. Gateway rules set the response code. Leave empty for defaults.',
       customErrorCodes429Warning:
-        '429 already has built-in rate limit handling. Adding it to custom error codes will disable the account instead of temporary rate limiting. Are you sure?',
+        'When the provider returns 429, AG will stop scheduling this account. The usual rate limit is temporary.',
       customErrorCodes529Warning:
-        '529 already has built-in overload handling. Adding it to custom error codes will disable the account instead of temporary overload marking. Are you sure?',
+        'When the provider returns 529, AG will stop scheduling this account. The usual overload warning is temporary.',
       selectedErrorCodes: 'Selected',
       noneSelectedUsesDefault: 'None selected (uses default policy)',
       addErrorCode: 'Add error code',

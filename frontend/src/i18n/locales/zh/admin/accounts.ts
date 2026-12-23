@@ -762,6 +762,8 @@ export default {
         editResults: '编辑全部结果',
         delete: '批量删除',
         confirmDelete: '确认删除选中的 {count} 个账号吗？此操作不可恢复。',
+        confirmResetStatus: '确定清除所选 {count} 个账号的错误状态吗？',
+        confirmRefreshToken: '确定刷新所选 {count} 个账号的令牌吗？',
         deleteSuccess: '已成功删除 {count} 个账号',
         enableScheduling: '批量启用调度',
         disableScheduling: '批量停止调度',
@@ -1129,12 +1131,18 @@ export default {
       explicitCacheUpstreamMaxTTLHint: '填写上游网关允许的最长有效期，超出的请求不会发往该账号；留空沿用本站上限。',
       customErrorCodes: '自定义错误码',
       customErrorCodesHint: '仅对选中的错误码停止调度',
+      httpStatus: {
+        401: '未授权', 403: '禁止访问', 429: '请求限流', 500: '服务器错误',
+        502: '网关错误', 503: '服务不可用', 529: '服务过载'
+      },
+      codeRange: '错误码 100–599',
+      addStatusCode: '添加 HTTP {code}？',
       customErrorCodesWarning:
-        '自定义错误码仅用于筛选常规的账号错误处理（如停止调度、限流标记），不决定请求是否重试或切换账号。未选中的错误仍可能触发重试或切换账号，最终返回给客户端的状态码取决于网关路径和错误透传规则，并非统一返回 500。列表为空时不做筛选。',
+        '所选错误码会影响账号停止调度或限流标记。未选中的错误仍可能触发重试或切换账号。网关路径和错误透传规则决定返回给客户端的状态码。留空时使用默认策略。',
       customErrorCodes429Warning:
-        '429 已有内置的限流处理机制。添加到自定义错误码后，将直接停止调度而非临时限流。确定要添加吗？',
+        '添加后，上游返回 429 时，AG 会停止调度此账号。默认策略仅临时限流。',
       customErrorCodes529Warning:
-        '529 已有内置的过载处理机制。添加到自定义错误码后，将直接停止调度而非临时标记过载。确定要添加吗？',
+        '添加后，上游返回 529 时，AG 会停止调度此账号。默认策略仅临时标记过载。',
       selectedErrorCodes: '已选择',
       noneSelectedUsesDefault: '未选择（使用默认策略）',
       addErrorCode: '添加错误码',
