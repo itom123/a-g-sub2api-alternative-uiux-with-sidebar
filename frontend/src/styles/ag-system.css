@@ -907,9 +907,9 @@ html.dark {
 :root body .date-picker-trigger:not(#ag) { min-height: var(--ag-control); height: var(--ag-control); padding-block: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 :root body .select-trigger:not(#ag) { padding-inline: var(--ag-g-12); gap: var(--ag-g-7); }
 :root body .usage-fields .select-trigger:not(#ag) { padding-inline: var(--ag-g-9); gap: var(--ag-g-5); }
-/* Show the full selected value when granting access or changing a setting. */
-:root body :is(.ag-consent, .ag-settings) .select-trigger:not(#ag) { height: auto; padding-block: var(--ag-g-7); }
-:root body :is(.ag-consent, .ag-settings) .select-value:not(#ag) { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+/* Keep choices visible when the user grants access, changes settings or submits a job. */
+:root body :is(.ag-consent, .ag-settings, .ag-select-full) .select-trigger:not(#ag) { height: auto; padding-block: var(--ag-g-7); }
+:root body :is(.ag-consent, .ag-settings, .ag-select-full) .select-value:not(#ag) { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
 :root body .ag-consent p:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
 @media (max-width: 639px) {
   .ag-consent { padding: var(--ag-g-24) var(--ag-g-15); }
@@ -2581,7 +2581,8 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 :root body .data-card-roles > [data-mobile-role='title']:not(#ag) { order: -9; flex: 1 1 0; align-items: center; }
 :root body .data-card-roles > [data-mobile-role='corner']:not(#ag) { order: -8; flex: none; align-items: center; }
 :root body .data-card-roles > [data-mobile-role='lead']:not(#ag) { order: -7; }
-:root body .data-card-roles > [data-mobile-role='pair']:not(#ag) { order: -6; flex: 1 1 var(--ag-g-64); min-width: min-content; flex-direction: column; justify-content: flex-start; gap: var(--ag-g-4); }
+/* Allow space for a currency amount or a complete status word on a small card. */
+:root body .data-card-roles > [data-mobile-role='pair']:not(#ag) { order: -6; flex: 1 1 min(100%, 7.25rem); min-width: min-content; flex-direction: column; justify-content: flex-start; gap: var(--ag-g-4); }
 :root body .data-card-roles > [data-mobile-role='block']:not(#ag) { order: -5; flex-direction: column; justify-content: flex-start; gap: var(--ag-g-7); padding-top: var(--ag-g-12); border-top: 1px solid color-mix(in srgb, currentColor var(--ag-rule-soft-share), transparent) !important; }
 :root body .data-card-roles > .data-card-actions:not(#ag) { order: 10; }
 :root body .data-card-roles > [data-mobile-role] .data-card-value:not(#ag) { width: 100%; max-width: 100%; text-align: left; }
@@ -2674,6 +2675,7 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 :root body .data-card [data-field='current_concurrency'] .data-card-value > span:not(#ag) { min-width: 0; padding: 0; border: 0 !important; box-shadow: none !important; background: transparent !important; font-size: var(--ag-type-body); }
 /* Account card: capacity and scheduling share the first line of figures; status (which can carry model limits) follows. */
 :root body .ag-account-table .data-card-roles > [data-field='status']:not(#ag) { order: -5; flex-basis: 100%; }
+:root body .batch-page .data-card-roles > [data-field='cost']:not(#ag) { flex-basis: max-content; }
 /* Models, users and speed (components/admin/usage/UsageStudy.vue). One heading and a scope line; activity across the
    width; then composition and speed side by side from 1024px, stacked on phones. Thin share tracks, one shared speed
    axis per comparison, sample counts under every row, first-token time apart from the output rate. */
