@@ -1254,7 +1254,7 @@ function handleToolbarRefresh() {
           <Select
             :model-value="timeRange"
             :options="timeRangeOptions"
-            class="relative w-full sm:w-[150px]"
+            class="relative w-full sm:w-44"
             @update:model-value="handleTimeRangeChange"
           />
         </template>

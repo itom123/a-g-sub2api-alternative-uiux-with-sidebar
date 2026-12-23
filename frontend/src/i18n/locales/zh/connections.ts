@@ -1,5 +1,8 @@
 export default {
   connections: {
+    section: '链接',
+    tenantHealth: '工作区运行状况',
+    pairingQr: 'OpenClaw 设备配对二维码',
     gatewayDevices: {
       claimedPlatform: '应用报告的平台',
       claimedName: '应用报告的名称',

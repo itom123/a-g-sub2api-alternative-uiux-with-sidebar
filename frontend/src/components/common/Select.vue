@@ -1,5 +1,5 @@
 <template>
-  <div class="relative" ref="containerRef">
+  <div class="relative ag-select" ref="containerRef">
     <button
       ref="triggerRef"
       type="button"
@@ -21,7 +21,7 @@
       @keydown.down.prevent="onTriggerKeyDown"
       @keydown.up.prevent="onTriggerKeyDown"
     >
-      <span :id="valueId" class="select-value">
+      <span :id="valueId" class="select-value" :title="selectedLabel">
         <slot name="selected" :option="selectedOption">
           {{ selectedLabel }}
         </slot>
@@ -490,7 +490,7 @@ onUnmounted(() => {
   @apply bg-white dark:bg-dark-800;
   @apply border border-gray-200 dark:border-dark-600;
   @apply text-gray-900 dark:text-gray-100;
-  @apply transition-all duration-200;
+  @apply transition-colors duration-150;
   @apply focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/30;
   @apply hover:border-gray-300 dark:hover:border-dark-500;
   @apply cursor-pointer;
@@ -509,7 +509,7 @@ onUnmounted(() => {
 }
 
 .select-value {
-  @apply flex-1 truncate text-left;
+  @apply flex-auto truncate text-left;
 }
 
 .select-icon {
@@ -600,7 +600,8 @@ onUnmounted(() => {
 }
 
 .select-dropdown-portal .select-option-label {
-  @apply flex-1 min-w-0 truncate text-left;
+  @apply flex-1 min-w-0 whitespace-normal text-left;
+  overflow-wrap: anywhere;
 }
 
 .select-dropdown-portal .select-empty {

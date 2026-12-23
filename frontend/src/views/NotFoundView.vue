@@ -1,79 +1,53 @@
 <template>
-  <div
-    class="relative flex min-h-screen items-center justify-center overflow-hidden bg-gray-50 px-4 dark:bg-dark-950"
-  >
-    <!-- Background Decoration -->
-    <div class="pointer-events-none absolute inset-0 overflow-hidden">
-      <div
-        class="absolute -right-40 -top-40 h-80 w-80 rounded-full bg-primary-400/10 blur-3xl"
-      ></div>
-      <div
-        class="absolute -bottom-40 -left-40 h-80 w-80 rounded-full bg-primary-500/10 blur-3xl"
-      ></div>
-    </div>
-
-    <div class="relative z-10 w-full max-w-md text-center">
-      <!-- 404 Display -->
-      <div class="mb-8">
-        <div class="relative inline-block">
-          <span class="text-[12rem] font-bold leading-none text-gray-100 dark:text-dark-800"
-            >404</span
-          >
-          <div class="absolute inset-0 flex items-center justify-center">
-            <div
-              class="flex h-24 w-24 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-600 shadow-lg shadow-primary-500/30"
-            >
-              <Icon name="exclamationTriangle" size="3xl" class="text-white" />
-            </div>
-          </div>
-        </div>
+  <main class="ag-missing-page">
+    <section aria-labelledby="missing-title">
+      <div class="ag-missing-code">
+        <Icon name="exclamationTriangle" size="2xl" aria-hidden="true" />
+        <span>404</span>
       </div>
-
-      <!-- Text Content -->
-      <div class="mb-8">
-        <h1 class="mb-3 text-2xl font-bold text-gray-900 dark:text-white">
-          {{ t('errors.pageNotFound') }}
-        </h1>
-        <p class="text-gray-500 dark:text-dark-400">
-          The page you are looking for doesn't exist or has been moved.
-        </p>
-      </div>
-
-      <!-- Action Buttons -->
-      <div class="flex flex-col justify-center gap-3 sm:flex-row">
-        <button @click="goBack" class="btn btn-secondary">
-          <Icon name="arrowLeft" size="md" class="mr-2" />
-          Go Back
+      <h1 id="missing-title">{{ t('errors.pageNotFound') }}</h1>
+      <p>{{ t('common.pageUnavailable') }}</p>
+      <div class="ag-missing-actions">
+        <button type="button" @click="goBack" class="btn btn-secondary">
+          <Icon name="arrowLeft" size="md" aria-hidden="true" />
+          {{ t('common.back') }}
         </button>
-        <router-link to="/dashboard" class="btn btn-primary">
-          <Icon name="home" size="md" class="mr-2" />
-          Go to Dashboard
-        </router-link>
+        <RouterLink to="/dashboard" class="btn btn-primary">
+          <Icon name="home" size="md" aria-hidden="true" />
+          {{ t('common.goToDashboard') }}
+        </RouterLink>
       </div>
-
-      <!-- Help Link -->
-      <p class="mt-8 text-sm text-gray-400 dark:text-dark-500">
-        Need help?
-        <a
-          href="#"
-          class="text-primary-600 transition-colors hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300"
-        >
-          Contact support
-        </a>
+      <p v-if="app.contactInfo" class="ag-missing-contact">
+        <strong>{{ t('common.contactSupport') }}</strong>
+        {{ app.contactInfo }}
       </p>
-    </div>
-  </div>
+    </section>
+  </main>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/icons/Icon.vue'
+import { useAppStore } from '@/stores/app'
 
 const { t } = useI18n()
 const router = useRouter()
+const app = useAppStore()
 
-function goBack(): void {
-  router.back()
+function goBack() {
+  if (router.options.history.state.back) router.back()
+  else void router.replace('/')
 }
 </script>
+
+<style scoped>
+.ag-missing-page { min-height: 100dvh; display: grid; place-items: center; padding: var(--ag-g-19); }
+.ag-missing-page section { display: grid; gap: var(--ag-g-12); width: min(100%, 30rem); min-width: 0; }
+.ag-missing-code { display: flex; align-items: center; gap: var(--ag-g-15); font-size: var(--ag-g-50); font-weight: 700; }
+.ag-missing-page h1 { font-size: var(--ag-g-24); font-weight: 700; }
+.ag-missing-actions { display: flex; flex-wrap: wrap; gap: var(--ag-g-12); margin-block: var(--ag-g-12); }
+.ag-missing-actions > * { flex: 1 0 auto; justify-content: center; }
+.ag-missing-contact { padding-top: var(--ag-g-15); border-top: 1px solid var(--ag-rule); overflow-wrap: anywhere; }
+.ag-missing-contact strong { display: block; }
+</style>

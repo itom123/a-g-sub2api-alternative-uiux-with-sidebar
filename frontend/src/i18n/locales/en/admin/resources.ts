@@ -76,7 +76,7 @@ export default {
       selectorAccountCount: '{count} account | {count} accounts',
       selectorAccountCountTitle: 'Accounts currently using this proxy',
       allProtocols: 'All Protocols',
-      allStatus: 'All Status',
+      allStatus: 'All statuses',
       protocols: {
         http: 'HTTP',
         https: 'HTTPS',
@@ -114,7 +114,7 @@ export default {
         protocol: 'Protocol',
         allProtocols: 'All Protocols',
         status: 'Status',
-        allStatuses: 'All Status'
+        allStatuses: 'All statuses'
       },
       testConnection: 'Test Connection',
       qualityCheck: 'Quality Check',
@@ -245,7 +245,7 @@ export default {
       generateCodes: 'Generate Codes',
       searchCodes: 'Search codes or email...',
       allTypes: 'All Types',
-      allStatus: 'All Status',
+      allStatus: 'All statuses',
       balance: 'Balance',
       concurrency: 'Concurrency',
       subscription: 'Subscription',
@@ -357,7 +357,7 @@ export default {
         type: 'Type',
         allTypes: 'All Types',
         status: 'Status',
-        allStatuses: 'All Status',
+        allStatuses: 'All statuses',
         search: 'Search codes'
       },
       copyCode: 'Copy',
@@ -383,7 +383,7 @@ export default {
       deleteAnnouncement: 'Delete Announcement',
       searchAnnouncements: 'Search announcements...',
       status: 'Status',
-      allStatus: 'All Status',
+      allStatus: 'All statuses',
       columns: {
         title: 'Title',
         status: 'Status',
@@ -457,7 +457,7 @@ export default {
       editCode: 'Edit Promo Code',
       deleteCode: 'Delete Promo Code',
       searchCodes: 'Search codes...',
-      allStatus: 'All Status',
+      allStatus: 'All statuses',
       columns: {
         code: 'Code',
         bonusAmount: 'Bonus Amount',
@@ -543,6 +543,9 @@ export default {
       },
       title: 'Usage Records',
       description: 'View and manage all user usage records',
+      clearUserFilter: 'Clear user filter',
+      clearApiKeyFilter: 'Clear API key filter',
+      clearAccountFilter: 'Clear account filter',
       userFilter: 'User',
       searchUserPlaceholder: 'Search user by email...',
       searchApiKeyPlaceholder: 'Search API key by name...',

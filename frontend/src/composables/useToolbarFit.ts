@@ -58,7 +58,13 @@ export function sitsOnOneLine(root: HTMLElement): boolean {
     if (sorted[i].left < previous.right - 1 && sorted[i].right > previous.right + 1 && sorted[i].top < previous.bottom) return false
   }
   const fields = Array.from(root.querySelectorAll<HTMLElement>(FIELDS)).filter((el) => el.offsetParent !== null)
-  return fields.every((field) => field.getBoundingClientRect().width >= MIN_FIELD || field.closest('.ag-table-actions, [data-ag-icon-only]'))
+  return fields.every((field) => {
+    if (field.closest('.ag-table-actions, [data-ag-icon-only]')) return true
+    if (field.getBoundingClientRect().width < MIN_FIELD) return false
+    // Count the label after padding, the chevron and an optional clear button.
+    const label = field.querySelector<HTMLElement>('.select-value')
+    return !label || label.scrollWidth <= label.clientWidth + 1
+  })
 }
 
 function hasIconAndLabel(button: Element): boolean {
@@ -169,6 +175,7 @@ export function fitToolbar(root: HTMLElement): string | null {
 
 /** Runs fitToolbar on each element now and whenever its size or contents change. */
 export function useToolbarFit(targets: Array<Ref<HTMLElement | null>>): void {
+  let disposed = false
   let frame = 0
   let resize: ResizeObserver | null = null
   let mutations: MutationObserver | null = null
@@ -178,7 +185,7 @@ export function useToolbarFit(targets: Array<Ref<HTMLElement | null>>): void {
     for (const target of targets) if (target.value) fitToolbar(target.value)
   }
   const schedule = () => {
-    if (!frame) frame = requestAnimationFrame(run)
+    if (!disposed && !frame) frame = requestAnimationFrame(run)
   }
   onMounted(() => {
     run()
@@ -205,6 +212,7 @@ export function useToolbarFit(targets: Array<Ref<HTMLElement | null>>): void {
     document.fonts?.ready.then(schedule).catch(() => {})
   })
   onBeforeUnmount(() => {
+    disposed = true
     if (frame) cancelAnimationFrame(frame)
     resize?.disconnect()
     mutations?.disconnect()

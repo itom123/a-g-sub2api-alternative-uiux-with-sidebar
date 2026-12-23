@@ -594,7 +594,7 @@
                     <button
                       type="button"
                       class="btn btn-secondary p-2"
-                      title="Copy URL"
+                      :title="t('common.copyUrl')"
                       @click="handleCopyUrl"
                     >
                       <Icon name="clipboard" size="sm" v-if="!copied" />

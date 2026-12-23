@@ -535,7 +535,7 @@ html.dark {
   }
   :root body .ag-header-actions:not(#ag) { max-width: none; min-width: 0; gap: var(--ag-g-5); }
   :root body .ag-header-location:not(#ag) { grid-row: 2; grid-column: 1 / -1; }
-  :root body .ag-breadcrumb-page:not(#ag) { font-size: 15px; }
+  :root body .ag-breadcrumb-page:not(#ag) { font-size: 15px; white-space: normal; text-wrap: balance; overflow-wrap: anywhere; }
 }
 
 /* ===================================================================== 5. Hub tabs (page-level navigation) */
@@ -903,6 +903,24 @@ html.dark {
 :root body select.input:not(#ag),
 :root body .select-trigger:not(#ag),
 :root body .date-picker-trigger:not(#ag) { min-height: var(--ag-control); height: var(--ag-control); padding-block: 0; font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+:root body .select-trigger:not(#ag) { padding-inline: var(--ag-g-12); gap: var(--ag-g-7); }
+/* Account for the chevron without losing space to two large insets. Use each label's
+   intrinsic size in a flexible row. The grid takes over when the row no longer fits. */
+:root body [data-ag-toolbar] .select-trigger:not(#ag) { padding-inline: var(--ag-g-9); }
+:root body [data-ag-toolbar][data-ag-fit='fill'] .select-trigger:not(#ag) { padding-inline: var(--ag-g-7); gap: var(--ag-g-5); }
+:root body [data-ag-toolbar][data-ag-fit~='tight'] .select-trigger:not(#ag) {
+  font-size: var(--ag-type-caption);
+  padding-inline: var(--ag-g-7);
+  gap: var(--ag-g-5);
+}
+@media (min-width: 640px) {
+  :root body [data-ag-toolbar]:not([data-ag-fit='fill']) :is(.flex-wrap, .sm\:flex-wrap, .md\:flex-wrap, .lg\:flex-wrap) > :is(.ag-select, :has(> .ag-select:only-child)):not(#ag) {
+    width: max-content;
+    min-width: 7rem;
+    max-width: min(100%, 20rem);
+    flex-shrink: 0;
+  }
+}
 /* Compact select triggers (h-8 in upstream markup) are small controls. */
 :root body .select-trigger[class~='h-8']:not(#ag) { min-height: var(--ag-control-sm); height: var(--ag-control-sm); font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 :root body textarea.input:not(#ag) { padding-block: var(--ag-g-7); font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
@@ -1241,6 +1259,7 @@ html.dark {
   :root body .ag-quick-grid .ag-quick-tile:not(#ag) { min-height: var(--ag-g-39); padding-block: var(--ag-g-5); }
   :root body .ag-quick-name:not(#ag) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   :root body .ag-quick-arrow:not(#ag) { display: block; margin-left: auto; }
+  @media (max-width: 359px) { :root body .ag-quick-arrow:not(#ag) { display: none; } }
 }
 .ag-quick-actions { container: quick-links / inline-size; }
 @container quick-links (min-width: 1000px) {
@@ -2591,7 +2610,9 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
   :root body .ag-phone-filters > .ag-phone-filters-toggle:not(#ag):not(#ag-pf) { display: inline-flex; justify-content: flex-start; gap: var(--ag-g-7); width: 100%; }
   :root body .ag-phone-filters-count:not(#ag) { margin-left: auto; font-size: var(--ag-type-caption); }
   :root body .ag-phone-filters:not([data-open]) > .ag-phone-filters-body:not(#ag) { display: none; }
-  :root body .ag-phone-filters[data-open] > .ag-phone-filters-body:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ag-g-12); }
+  :root body .ag-phone-filters[data-open] > .ag-phone-filters-body:not(#ag) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr)); gap: var(--ag-g-12); }
+  :root body .ag-phone-filters-body .select-trigger:not(#ag) { font-size: var(--ag-type-caption); gap: var(--ag-g-5); padding-inline: var(--ag-g-7); }
+  :root body .ag-phone-filters[data-open] > .ag-phone-filters-body > :last-child:nth-child(odd):not(#ag) { grid-column: 1 / -1; }
   :root body .ag-phone-filters[data-open] > .ag-phone-filters-body > *:not(#ag) { min-width: 0; width: 100%; grid-column: auto; }
 }
 /* Key phone card actions (components/keys/KeyCardActions.vue): Use Key, then the two labelled menus, one row. */

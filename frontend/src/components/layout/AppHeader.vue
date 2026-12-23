@@ -127,7 +127,7 @@
               <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName">
               <span v-else>{{ userInitials }}</span>
             </span>
-            <span class="hidden max-w-28 text-left 2xl:block">
+            <span class="hidden max-w-48 text-left 2xl:block">
               <span class="block truncate text-sm font-semibold" :title="displayName">{{ displayName }}</span>
               <span class="ag-header-account-role block text-xs">{{ t('admin.users.roles.' + user.role) }}</span>
             </span>
@@ -140,8 +140,8 @@
             :style="[accountPanel.style.value, { '--ag-hang-width': '16rem' }]"
           >
             <div class="ag-hang-menu-user">
-              <div class="truncate text-sm font-semibold">{{ displayName }}</div>
-              <div class="ag-header-account-role truncate text-xs">{{ user.email }}</div>
+              <div class="break-words text-sm font-semibold">{{ displayName }}</div>
+              <div class="ag-header-account-role break-words text-xs">{{ user.email }}</div>
             </div>
 
             <!-- Cash (phones only: the readout is narrow there) -->

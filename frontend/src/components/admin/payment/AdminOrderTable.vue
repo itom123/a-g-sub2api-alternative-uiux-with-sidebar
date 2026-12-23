@@ -1,46 +1,6 @@
 <template>
   <div class="space-y-4">
-    <div class="card p-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="min-w-[12rem] flex-1 sm:max-w-64">
-          <input
-            v-model="searchQuery"
-            type="text"
-            :placeholder="t('payment.admin.searchOrders')"
-            class="input"
-            @input="handleSearch"
-          />
-        </div>
-        <Select
-          v-model="filters.status"
-          :options="statusFilterOptions"
-          class="w-36"
-          @change="emitFiltersChanged"
-        />
-        <Select
-          v-model="filters.payment_type"
-          :options="paymentTypeFilterOptions"
-          class="w-40"
-          @change="emitFiltersChanged"
-        />
-        <Select
-          v-model="filters.order_type"
-          :options="orderTypeFilterOptions"
-          class="w-36"
-          @change="emitFiltersChanged"
-        />
-        <div class="flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
-          <button
-            @click="emit('refresh')"
-            :disabled="loading"
-            class="btn btn-secondary"
-            :title="t('common.refresh')"
-          >
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-          </button>
-        </div>
-      </div>
-    </div>
+    <OrderFilters :loading="loading" @filter="emit('filter', $event)" @refresh="emit('refresh')" />
 
     <DataTable :columns="columns" :data="orders" :loading="loading">
       <template #cell-id="{ value }">
@@ -114,15 +74,14 @@
 
 <script setup lang="ts">
 import { formatCny } from '@/utils/currency'
-import { ref, reactive, computed } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PaymentOrder } from '@/types/payment'
 import type { Column } from '@/components/common/types'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
-import Select from '@/components/common/Select.vue'
-import Icon from '@/components/icons/Icon.vue'
+import OrderFilters, { type OrderFiltersValue } from './OrderFilters.vue'
 import { statusBadgeClass, canRefund, formatOrderDateTime } from '@/components/payment/orderUtils'
 import { formatPaymentAmount } from '@/components/payment/currency'
 
@@ -144,27 +103,8 @@ const emit = defineEmits<{
   (e: 'refresh'): void
   (e: 'update:page', page: number): void
   (e: 'update:pageSize', size: number): void
-  (e: 'filter', filters: { keyword?: string; status?: string; payment_type?: string; order_type?: string }): void
+  (e: 'filter', filters: OrderFiltersValue): void
 }>()
-
-const searchQuery = ref('')
-const filters = reactive({ status: '', payment_type: '', order_type: '' })
-
-
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
-function handleSearch() {
-  if (debounceTimer) clearTimeout(debounceTimer)
-  debounceTimer = setTimeout(() => emitFiltersChanged(), 300)
-}
-
-function emitFiltersChanged() {
-  emit('filter', {
-    keyword: searchQuery.value || undefined,
-    status: filters.status || undefined,
-    payment_type: filters.payment_type || undefined,
-    order_type: filters.order_type || undefined,
-  })
-}
 
 const columns = computed<Column[]>(() => [
   { key: 'id', label: t('payment.orders.orderId') },
@@ -175,34 +115,6 @@ const columns = computed<Column[]>(() => [
   { key: 'order_type', label: t('payment.orders.orderType') },
   { key: 'created_at', label: t('payment.orders.createdAt') },
   { key: 'actions', label: t('payment.orders.actions') },
-])
-
-const statusFilterOptions = computed(() => [
-  { value: '', label: t('payment.admin.allStatuses') },
-  { value: 'PENDING', label: t('payment.status.pending') },
-  { value: 'PAID', label: t('payment.status.paid') },
-  { value: 'COMPLETED', label: t('payment.status.completed') },
-  { value: 'EXPIRED', label: t('payment.status.expired') },
-  { value: 'CANCELLED', label: t('payment.status.cancelled') },
-  { value: 'FAILED', label: t('payment.status.failed') },
-  { value: 'REFUNDED', label: t('payment.status.refunded') },
-  { value: 'REFUND_REQUESTED', label: t('payment.status.refund_requested') },
-  { value: 'REFUND_PENDING', label: t('payment.status.refund_pending') },
-  { value: 'REFUND_FAILED', label: t('payment.status.refund_failed') },
-])
-
-const paymentTypeFilterOptions = computed(() => [
-  { value: '', label: t('payment.admin.allPaymentTypes') },
-  { value: 'alipay', label: t('payment.methods.alipay') },
-  { value: 'wxpay', label: t('payment.methods.wxpay') },
-  { value: 'stripe', label: t('payment.methods.stripe') },
-  { value: 'airwallex', label: t('payment.methods.airwallex') },
-])
-
-const orderTypeFilterOptions = computed(() => [
-  { value: '', label: t('payment.admin.allOrderTypes') },
-  { value: 'balance', label: t('payment.admin.balanceOrder') },
-  { value: 'subscription', label: t('payment.admin.subscriptionOrder') },
 ])
 
 function canRefundRow(order: PaymentOrder): boolean {

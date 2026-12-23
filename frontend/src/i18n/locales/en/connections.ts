@@ -1,5 +1,8 @@
 export default {
   connections: {
+    section: 'Connections',
+    tenantHealth: 'Workspace health',
+    pairingQr: 'OpenClaw device pairing QR code',
     gatewayDevices: {
       title: 'Connect a device',
       description: 'Open OpenClaw UI for a secure browser connection. Your hosted workspace keeps your conversations, channels, and agent state. Review native device requests here. An approved device may be offline.',

@@ -1,7 +1,7 @@
 <template>
   <div class="connect-landing">
     <main class="connect-card">
-      <p class="connect-kicker">AG_&gt; · 链接</p>
+      <p class="connect-kicker">AG_&gt; · {{ t('connections.section') }}</p>
       <h1>{{ t('connections.landingTitle') }}</h1>
       <p class="connect-lede">{{ t('connections.landingDescription') }}</p>
       <div class="connect-actions">

@@ -10,7 +10,7 @@
       <p><strong>{{ t(`connections.gatewayEnrollment.${enrollment.client === 'ios' ? 'scanTitle' : 'macSetupTitle'}`, { client: 'iPhone' }) }}</strong></p>
       <p class="enrollment-endpoint"><strong>{{ t('connections.gatewayEnrollment.endpoint') }}</strong> <code>{{ enrollment.gateway_url }}</code></p>
       <p class="enrollment-warning">{{ t('connections.gatewayEnrollment.nativeOnlyHint') }}</p>
-      <canvas v-show="enrollment.state === 'created' && remainingSeconds > 0" ref="canvas" aria-label="OpenClaw device pairing QR code"></canvas>
+      <canvas v-show="enrollment.state === 'created' && remainingSeconds > 0" ref="canvas" :aria-label="t('connections.pairingQr')"></canvas>
       <p class="enrollment-expiry">{{ t('connections.gatewayEnrollment.expires', { time: new Date(enrollment.expires_at).toLocaleTimeString() }) }}</p>
       <p role="status">{{ t(`connections.gatewayEnrollment.state.${enrollment.state}`) }}</p>
       <p v-if="enrollment.delivery_uncertain" role="alert">{{ t('connections.gatewayEnrollment.deliveryUncertain') }}</p>

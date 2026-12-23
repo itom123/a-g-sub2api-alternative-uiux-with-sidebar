@@ -3,7 +3,7 @@
     <div class="ag-page connections-page">
       <div class="ag-page-heading">
         <div>
-          <p class="eyebrow">AG_&gt; · 链接</p>
+          <p class="eyebrow">AG_&gt; · {{ t('connections.section') }}</p>
           <h1>{{ t('connections.dashboardTitle') }}</h1>
           <p>{{ t('connections.dashboardDescription') }}</p>
         </div>
@@ -95,7 +95,7 @@
           <p class="provision-eta">{{ provisioning ? t('connections.provisioningEta') : t('connections.retryProvisioning') }}</p>
         </section>
 
-        <section class="metric-grid" aria-label="Tenant health">
+        <section class="metric-grid" :aria-label="t('connections.tenantHealth')">
           <article class="metric-card"><span>{{ t('connections.metrics.latency') }}</span><strong>{{ dashboard?.latency_ms != null ? `${dashboard.latency_ms} ms` : '—' }}</strong><small>{{ t('connections.metrics.latencyHint') }}</small></article>
           <article class="metric-card" data-testid="services-metric"><span>{{ t('connections.metrics.connections') }}</span><strong>{{ serviceSummary.connected }}/{{ serviceSummary.available }}</strong><small>{{ serviceSummary.unfinished ? t('connections.metrics.connectionsUnfinished', { count: serviceSummary.unfinished }) : t('connections.metrics.connectionsHint') }}</small></article>
           <article class="metric-card"><span>{{ t('connections.metrics.activity') }}</span><strong><time v-if="lastActivity" :datetime="lastActivity" :aria-label="new Date(lastActivity).toLocaleString()" :title="new Date(lastActivity).toLocaleString()">{{ formatActivityTime(lastActivity) }}</time><template v-else>{{ t('connections.metrics.noActivity') }}</template></strong><small>{{ t('connections.metrics.activityHint') }}</small></article>

@@ -96,7 +96,7 @@ export default {
       fewer: 'Default only',
     },
     allGroups: 'All Groups',
-    allStatus: 'All Status',
+    allStatus: 'All statuses',
     columnSettings: 'Column Settings',
     columnAlwaysVisible: 'This column is always visible',
     createKey: 'Create API Key',
