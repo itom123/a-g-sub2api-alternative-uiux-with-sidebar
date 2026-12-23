@@ -71,6 +71,14 @@ for (const locale of ['zh', 'en'] as const) {
     await expect(toggle.locator('.ag-phone-filters-count')).toContainText('3')
     for (const width of [640, 1200, 1440]) {
       await page.setViewportSize({ ...wide, width })
+      // Some WebKit desktops reserve a scrollbar inside a 640 px viewport.
+      const collapsed = await page.evaluate(() => !matchMedia('(min-width: 640px)').matches)
+      if (collapsed) {
+        await expect(toggle).toBeVisible()
+        await toggle.click()
+      } else {
+        await expect(toggle).toBeHidden()
+      }
       await expect(user).toBeVisible()
       await expect(key).toHaveValue('Project 7')
       await expect(user).toHaveValue(email)
@@ -82,6 +90,7 @@ for (const locale of ['zh', 'en'] as const) {
       if (width > 640) await expect.poll(() => form.locator('.usage-fields').evaluate(el =>
         new Set([...el.children].map(field => Math.round(field.getBoundingClientRect().bottom))).size
       )).toBe(width === 1440 ? 2 : 3)
+      if (collapsed) await toggle.click()
     }
     if (phone) await page.setViewportSize(small)
     await form.locator('.usage-filter-actions .btn-danger').click()

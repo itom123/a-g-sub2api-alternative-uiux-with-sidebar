@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
+import { isPhoneWidth } from '@/composables/usePhoneWidth'
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowReactive, useId, watch } from 'vue'
 import type { CSSProperties, ComputedRef } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -22,7 +23,7 @@ let resizeObserver: ResizeObserver | undefined
 
 async function toggle() {
   if (open.value) return close()
-  inline.value = typeof window !== 'undefined' && window.innerWidth < 640
+  inline.value = isPhoneWidth()
   position.value = { visibility: 'hidden' }
   open.value = true
   await nextTick()
@@ -35,7 +36,22 @@ function close(restoreFocus = false) {
   if (restoreFocus) trigger.value?.focus({ preventScroll: true })
 }
 
+function resize() {
+  const nextInline = isPhoneWidth()
+  if (inline.value === nextInline) return updatePosition()
+  const focused = document.activeElement
+  const restore = focused instanceof HTMLElement && content.value?.contains(focused)
+  position.value = { visibility: 'hidden' }
+  inline.value = nextInline
+  void nextTick(() => {
+    if (!open.value) return
+    updatePosition()
+    if (restore) focused.focus({ preventScroll: true })
+  })
+}
+
 function updatePosition() {
+  if (!open.value || inline.value) return
   const anchor = root.value?.getBoundingClientRect()
   const panel = content.value?.getBoundingClientRect()
   if (!anchor || !panel) return
@@ -70,7 +86,7 @@ function outsideClick(event: MouseEvent) {
 }
 
 function keydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && !document.querySelector('.modal-overlay')) close(true)
+  if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing && !document.querySelector('.modal-overlay')) close(true)
 }
 
 function scroll(event: Event) {
@@ -85,7 +101,7 @@ function removeListeners() {
   resizeObserver = undefined
   document.removeEventListener('click', outsideClick, true)
   document.removeEventListener('keydown', keydown)
-  window.removeEventListener('resize', updatePosition)
+  window.removeEventListener('resize', resize)
   window.removeEventListener('scroll', scroll, true)
 }
 
@@ -97,7 +113,7 @@ watch(open, (value) => {
   }
   document.addEventListener('click', outsideClick, true)
   document.addEventListener('keydown', keydown)
-  window.addEventListener('resize', updatePosition)
+  window.addEventListener('resize', resize)
   window.addEventListener('scroll', scroll, true)
 })
 onBeforeUnmount(removeListeners)
