@@ -523,6 +523,7 @@ fieldset:has(> .ag-radio-options) { min-inline-size: 0; }
 }
 
 /* Accounts reserve space for information, not long utility headings. */
+.table-page-layout.mobile-mode .ag-account-layout-hint { display: none; }
 .ag-account-layout-hint { margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--ag-ink); }
 .ag-account-table { --select-col-width: 32px !important; }
 :root body .ag-account-table td { vertical-align: top; }

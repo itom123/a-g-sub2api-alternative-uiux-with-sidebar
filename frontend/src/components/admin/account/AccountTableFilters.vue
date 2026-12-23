@@ -3,6 +3,7 @@
   <div class="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
     <SearchInput
       :model-value="searchQuery"
+      :short-prompt="t('common.search')"
       :placeholder="t('admin.accounts.searchAccounts')"
       class="ag-filter-search col-span-2 sm:w-52"
       @update:model-value="$emit('update:searchQuery', $event)"
@@ -38,9 +39,9 @@ const sOpts = computed(() => [{ value: '', label: t('admin.accounts.allStatus') 
 const privacyOpts = computed(() => [
   { value: '', label: t('admin.accounts.allPrivacyModes') },
   { value: '__unset__', label: t('admin.accounts.privacyUnset') },
-  { value: 'training_off', label: 'Privacy' },
-  { value: 'training_set_cf_blocked', label: 'CF' },
-  { value: 'training_set_failed', label: 'Fail' }
+  { value: 'training_off', label: t('admin.accounts.privacyFilter.off') },
+  { value: 'training_set_cf_blocked', label: t('admin.accounts.privacyFilter.blocked') },
+  { value: 'training_set_failed', label: t('admin.accounts.privacyFilter.failed') }
 ])
 const gOpts = computed(() => [
   { value: '', label: t('admin.accounts.allGroups') },

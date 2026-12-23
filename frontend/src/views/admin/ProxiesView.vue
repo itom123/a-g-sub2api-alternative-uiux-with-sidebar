@@ -14,6 +14,9 @@
               v-model="searchQuery"
               type="text"
               :placeholder="t('admin.proxies.searchProxies')"
+              :aria-label="t('admin.proxies.searchProxies')"
+              :title="t('admin.proxies.searchProxies')"
+              :data-ag-short-prompt="t('common.search')"
               class="input pl-10"
               @input="handleSearch"
             />

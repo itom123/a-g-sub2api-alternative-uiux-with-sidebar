@@ -20,6 +20,8 @@
                     type="text"
                     class="input pl-10"
                     :placeholder="t('admin.audit.filters.qPlaceholder')"
+                    :title="t('admin.audit.filters.qPlaceholder')"
+                    :data-ag-short-prompt="t('common.search')"
                     @keyup.enter="search"
                   />
                 </div>

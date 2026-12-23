@@ -101,6 +101,7 @@ test.describe('floating menus stay on screen', () => {
           const panel = page.getByTestId(control.panel)
           await expect(trigger).toBeVisible()
 
+          const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
           for (const width of widths) {
             const [tall, ...short] = heightsFor(width)
             await page.setViewportSize({ width, height: tall! })
@@ -109,6 +110,8 @@ test.describe('floating menus stay on screen', () => {
             await expect(panel).toBeVisible()
             await settle(page)
             const label = `${control.name} ${width}x${tall}`
+            // A transparent panel can fit perfectly while the page shows through the choices.
+            await expect(panel, label).toHaveCSS('background-color', paper)
             const box = await expectOverlayInView(panel, label)
             await expectItemsReachable(panel, label)
             await record(page, `${label} ${theme} ${locale}`, box, { items: await panel.locator('button').count() })

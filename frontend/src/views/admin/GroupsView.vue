@@ -17,6 +17,9 @@
                 v-model="searchQuery"
                 type="text"
                 :placeholder="t('admin.groups.searchGroups')"
+                :aria-label="t('admin.groups.searchGroups')"
+                :title="t('admin.groups.searchGroups')"
+                :data-ag-short-prompt="t('common.search')"
                 class="input pl-10"
                 @input="handleSearch"
               />

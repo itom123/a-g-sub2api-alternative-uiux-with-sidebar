@@ -5,6 +5,7 @@
         <SearchInput
           v-model="keyword"
           class="ag-filter-search min-w-0 flex-1 sm:max-w-64"
+          :short-prompt="t('common.search')"
           :placeholder="t('payment.admin.searchOrders')"
           @search="apply"
         />

@@ -68,7 +68,7 @@ export default {
         platform: '平台',
         model: '模型',
         keyword: '关键词',
-        keywordPlaceholder: 'message/request_id',
+        keywordPlaceholder: '消息或请求 ID',
         search: '搜索',
         cleanCurrentFilters: '清理当前筛选结果',
         refreshHealth: '刷新健康状态',

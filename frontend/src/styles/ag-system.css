@@ -2255,7 +2255,18 @@ html.dark {
    inside the visible screen with 12px to spare (or the safe area, where larger), on the side of their trigger that
    has room, and never taller than that room. A panel is a column: a search row, header or footer keeps its place and
    only the list scrolls, so the first and the last option can always be reached. No ancestor's overflow can cut it. */
-:root body .ag-floating-menu:not(#ag) { z-index: 100000020; display: flex; flex-direction: column; box-sizing: border-box; margin: 0; overflow: hidden; }
+/* The panel supplies its own opaque surface, including when a caller only adds padding. */
+:root body .ag-floating-menu:not(#ag) {
+  z-index: 100000020;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ag-paper) !important;
+  color: var(--ag-ink) !important;
+  border: 1px solid var(--ag-rule) !important;
+}
 :root body .ag-floating-menu-body:not(#ag) { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
 /* Long labels (custom attributes, mixed-language names) wrap inside the menu rather than running past its edge. */
 :root body .ag-floating-menu-body :is(button, a, label) > span:not(#ag) { min-width: 0; overflow-wrap: anywhere; }

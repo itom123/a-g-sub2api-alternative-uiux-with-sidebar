@@ -259,7 +259,7 @@ export default {
         tempUnschedulableUntil: 'Resumes {time}'
       },
       columnsAndTools: 'Columns & tools',
-      columnLayoutHint: 'Headings shorten when space is limited; hover for the full name. Use Columns & tools to show or hide fields. Scroll horizontally for more.',
+      columnLayoutHint: 'Hover over a short heading for its full name. Choose fields in Columns & tools.',
       compactColumns: {
         name: 'Name',
         id: 'ACC',
@@ -424,6 +424,7 @@ export default {
       },
       allPrivacyModes: 'All Privacy States',
       privacyState: 'Privacy status',
+      privacyFilter: { off: 'Sharing off', blocked: 'Cloudflare block', failed: 'Update failed' },
       privacyUnset: 'Unset',
       privacyTrainingOff: 'Training data sharing disabled',
       privacyCfBlocked: 'Blocked by Cloudflare, training may still be on',

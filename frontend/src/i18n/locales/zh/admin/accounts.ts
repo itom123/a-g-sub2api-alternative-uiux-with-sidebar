@@ -102,7 +102,7 @@ export default {
       },
       groupCountTotal: '共 {count} 个分组',
       columnsAndTools: '列设置与工具',
-      columnLayoutHint: '空间不足时表头自动缩写，悬停可看完整名称；在「列设置与工具」选择显示字段，横向滚动查看其余信息。',
+      columnLayoutHint: '悬停可查看表头全名。在「列设置与工具」中选择要显示的字段。',
       compactColumns: {
         name: '名称',
         id: '编号',
@@ -267,6 +267,7 @@ export default {
       },
       allPrivacyModes: '全部隐私状态',
       privacyState: '隐私状态',
+      privacyFilter: { off: '已关闭共享', blocked: 'Cloudflare 拦截', failed: '设置失败' },
       privacyUnset: '未设置',
       privacyTrainingOff: '已关闭训练数据共享',
       privacyCfBlocked: '被 Cloudflare 拦截，训练可能仍开启',

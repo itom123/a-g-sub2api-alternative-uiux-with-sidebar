@@ -68,7 +68,7 @@ export default {
         platform: 'Platform',
         model: 'Model',
         keyword: 'Keyword',
-        keywordPlaceholder: 'message/request_id',
+        keywordPlaceholder: 'Message or request ID',
         search: 'Search',
         cleanCurrentFilters: 'Clean current filters',
         refreshHealth: 'Refresh health',

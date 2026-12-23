@@ -36,15 +36,13 @@ function render() {
   mounted.push(wrapper)
   return wrapper
 }
-// The scope/permission pickers are common Select instances; their panels teleport to body.
-// Closed panels linger in the DOM until their leave transition ends (two rAF frames in jsdom),
-// so close any open panel first, wait it out, and expect exactly one portal afterwards.
+// Close the previous list before opening the next one. Both use the same portal root.
 async function openDropdown(wrapper: VueWrapper, id: string) {
   for (const trigger of wrapper.findAll('button[aria-haspopup="listbox"]')) {
     if (trigger.attributes('aria-expanded') === 'true') await trigger.trigger('click')
   }
   await nextTick()
-  await new Promise(resolve => setTimeout(resolve, 50))
+  expect(document.body.querySelectorAll('.select-dropdown-portal')).toHaveLength(0)
   await wrapper.get(`#${id}`).trigger('click')
   await nextTick()
   const portals = document.body.querySelectorAll<HTMLElement>('.select-dropdown-portal')
@@ -58,6 +56,8 @@ async function pickOption(wrapper: VueWrapper, id: string, label: string) {
   expect(option, `option containing "${label}" not found`).toBeDefined()
   ;(option as HTMLElement).click()
   await nextTick()
+  expect(dropdown.isConnected).toBe(false)
+  expect(wrapper.get(`#${id}`).attributes('aria-expanded')).toBe('false')
 }
 beforeEach(() => {
   vi.clearAllMocks()

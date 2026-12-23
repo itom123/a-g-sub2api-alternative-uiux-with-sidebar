@@ -9,6 +9,8 @@
       class="input pl-10"
       :placeholder="placeholder"
       :aria-label="placeholder"
+      :title="shortPrompt ? placeholder : undefined"
+      :data-ag-short-prompt="shortPrompt"
     />
   </div>
 </template>
@@ -21,6 +23,7 @@ import Icon from '@/components/icons/Icon.vue'
 const props = withDefaults(defineProps<{
   modelValue: string
   placeholder?: string
+  shortPrompt?: string
   debounceMs?: number
 }>(), {
   placeholder: 'Search...',

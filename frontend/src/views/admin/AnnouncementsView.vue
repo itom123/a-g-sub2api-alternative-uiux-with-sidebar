@@ -9,6 +9,9 @@
               v-model="searchQuery"
               type="text"
               :placeholder="t('admin.announcements.searchAnnouncements')"
+              :aria-label="t('admin.announcements.searchAnnouncements')"
+              :title="t('admin.announcements.searchAnnouncements')"
+              :data-ag-short-prompt="t('common.search')"
               class="input"
               @input="handleSearch"
             />

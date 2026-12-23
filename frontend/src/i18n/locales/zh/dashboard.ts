@@ -81,7 +81,7 @@ export default {
   keys: {
     title: 'API 密钥',
     description: '管理您的 API 密钥和访问令牌',
-    searchPlaceholder: '搜索名称或Key...',
+    searchPlaceholder: '按名称或密钥搜索',
     actions: { setUp: '接入', manage: '管理' },
     groupPicker: { title: '{name} 的分组', saving: '正在更换分组…' },
     setupRoute: { label: '线路', thisSite: '本站' },

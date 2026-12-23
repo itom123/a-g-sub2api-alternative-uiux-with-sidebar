@@ -162,7 +162,7 @@
             </template>
           </AccountTableActions>
         </div>
-        <p class="ag-account-layout-hint">{{ t('admin.accounts.columnLayoutHint') }}</p>
+        <p v-if="compactAccountHeaders" class="ag-account-layout-hint">{{ t('admin.accounts.columnLayoutHint') }}</p>
         <div
           v-if="hasPendingListSync"
           class="mt-2 flex items-center justify-between rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-700/40 dark:bg-amber-900/20 dark:text-amber-200"

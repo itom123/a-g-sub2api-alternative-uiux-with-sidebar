@@ -7,6 +7,7 @@
             <div class="ag-keys-filters flex min-w-0 flex-1 flex-wrap items-center gap-3">
               <SearchInput
                 v-model="filterSearch"
+                :short-prompt="t('common.search')"
                 :placeholder="t('keys.searchPlaceholder')"
                 class="w-full sm:w-64"
                 @search="onFilterChange"

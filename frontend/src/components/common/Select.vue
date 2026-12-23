@@ -47,86 +47,84 @@
 
     <!-- Teleport dropdown to body to escape stacking context -->
     <Teleport to="body">
-      <Transition name="select-dropdown">
+      <div
+        v-if="isOpen"
+        ref="dropdownRef"
+        class="select-dropdown-portal"
+        @click.stop
+        @mousedown.stop
+        @keydown="onDropdownKeyDown"
+      >
+        <!-- Search input -->
+        <div v-if="isSearchable" class="select-search">
+          <Icon name="search" size="sm" class="text-gray-400" />
+          <input
+            ref="searchInputRef"
+            v-model="searchQuery"
+            role="combobox"
+            aria-expanded="true"
+            aria-autocomplete="list"
+            :aria-controls="listId"
+            :aria-activedescendant="focusedOptionId"
+            type="text"
+            :placeholder="searchPlaceholderText"
+            :aria-label="searchPlaceholderText"
+            class="select-search-input"
+            @click.stop
+          />
+        </div>
+
+        <!-- Options list -->
         <div
-          v-if="isOpen"
-          ref="dropdownRef"
-          class="select-dropdown-portal"
-          @click.stop
-          @mousedown.stop
-          @keydown="onDropdownKeyDown"
+          :id="listId"
+          ref="optionsListRef"
+          class="select-options"
+          role="listbox"
+          tabindex="-1"
+          :aria-labelledby="!ariaLabel && id ? id : undefined"
+          :aria-label="ariaLabel || (id ? undefined : selectedLabel || placeholderText)"
+          :aria-activedescendant="isSearchable ? undefined : focusedOptionId"
         >
-          <!-- Search input -->
-          <div v-if="isSearchable" class="select-search">
-            <Icon name="search" size="sm" class="text-gray-400" />
-            <input
-              ref="searchInputRef"
-              v-model="searchQuery"
-              role="combobox"
-              aria-expanded="true"
-              aria-autocomplete="list"
-              :aria-controls="listId"
-              :aria-activedescendant="focusedOptionId"
-              type="text"
-              :placeholder="searchPlaceholderText"
-              :aria-label="searchPlaceholderText"
-              class="select-search-input"
-              @click.stop
-            />
+          <div
+            v-for="(option, index) in filteredOptions"
+            :key="`${typeof getOptionValue(option)}:${String(getOptionValue(option) ?? '')}`"
+            :id="`${listId}-${index}`"
+            role="option"
+            :aria-selected="isSelected(option)"
+            :aria-disabled="isOptionDisabled(option)"
+            @click.stop="!isOptionDisabled(option) && selectOption(option)"
+            @mouseenter="handleOptionMouseEnter(option, index)"
+            :class="[
+              'select-option',
+              isGroupHeaderOption(option) && 'select-option-group',
+              isSelected(option) && 'select-option-selected',
+              isOptionDisabled(option) && !isGroupHeaderOption(option) && 'select-option-disabled',
+              focusedIndex === index && !isGroupHeaderOption(option) && 'select-option-focused'
+            ]"
+          >
+            <slot name="option" :option="option" :selected="isSelected(option)">
+              <Icon
+                v-if="option._creatable"
+                name="search"
+                size="sm"
+                class="flex-shrink-0 text-gray-400"
+              />
+              <span class="select-option-label" :class="option._creatable && 'italic text-gray-500 dark:text-dark-300'">{{ getOptionLabel(option) }}</span>
+              <Icon
+                v-if="isSelected(option)"
+                name="check"
+                size="sm"
+                class="text-primary-500"
+              />
+            </slot>
           </div>
 
-          <!-- Options list -->
-          <div
-            :id="listId"
-            ref="optionsListRef"
-            class="select-options"
-            role="listbox"
-            tabindex="-1"
-            :aria-labelledby="!ariaLabel && id ? id : undefined"
-            :aria-label="ariaLabel || (id ? undefined : selectedLabel || placeholderText)"
-            :aria-activedescendant="isSearchable ? undefined : focusedOptionId"
-          >
-            <div
-              v-for="(option, index) in filteredOptions"
-              :key="`${typeof getOptionValue(option)}:${String(getOptionValue(option) ?? '')}`"
-              :id="`${listId}-${index}`"
-              role="option"
-              :aria-selected="isSelected(option)"
-              :aria-disabled="isOptionDisabled(option)"
-              @click.stop="!isOptionDisabled(option) && selectOption(option)"
-              @mouseenter="handleOptionMouseEnter(option, index)"
-              :class="[
-                'select-option',
-                isGroupHeaderOption(option) && 'select-option-group',
-                isSelected(option) && 'select-option-selected',
-                isOptionDisabled(option) && !isGroupHeaderOption(option) && 'select-option-disabled',
-                focusedIndex === index && !isGroupHeaderOption(option) && 'select-option-focused'
-              ]"
-            >
-              <slot name="option" :option="option" :selected="isSelected(option)">
-                <Icon
-                  v-if="option._creatable"
-                  name="search"
-                  size="sm"
-                  class="flex-shrink-0 text-gray-400"
-                />
-                <span class="select-option-label" :class="option._creatable && 'italic text-gray-500 dark:text-dark-300'">{{ getOptionLabel(option) }}</span>
-                <Icon
-                  v-if="isSelected(option)"
-                  name="check"
-                  size="sm"
-                  class="text-primary-500"
-                />
-              </slot>
-            </div>
-
-            <!-- Empty state -->
-            <div v-if="filteredOptions.length === 0" class="select-empty">
-              {{ props.loading ? t('common.loading') : emptyTextDisplay }}
-            </div>
+          <!-- Empty state -->
+          <div v-if="filteredOptions.length === 0" class="select-empty">
+            {{ props.loading ? t('common.loading') : emptyTextDisplay }}
           </div>
         </div>
-      </Transition>
+      </div>
     </Teleport>
   </div>
 </template>
@@ -610,14 +608,11 @@ onUnmounted(() => {
   @apply text-gray-500 dark:text-dark-400;
 }
 
-.select-dropdown-enter-active,
-.select-dropdown-leave-active {
-  transition: all 0.2s ease;
+/* Remove a closed list immediately. It must not receive another option click. */
+@media (prefers-reduced-motion: no-preference) {
+  .select-dropdown-portal { animation: ag-select-open 120ms ease-out; }
 }
-
-.select-dropdown-enter-from,
-.select-dropdown-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
+@keyframes ag-select-open {
+  from { opacity: 0; }
 }
 </style>
