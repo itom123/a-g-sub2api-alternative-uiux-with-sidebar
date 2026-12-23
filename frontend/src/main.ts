@@ -74,7 +74,8 @@ async function bootstrap() {
   }
   updateFavicon(appStore.siteLogo)
 
-  await initI18n()
+  const entry = router.resolve(router.options.history.location)
+  await initI18n(entry.meta.requiresAdmin === true)
   await loadCurrencyRate()
   scheduleCurrencyRateCheck()
 
