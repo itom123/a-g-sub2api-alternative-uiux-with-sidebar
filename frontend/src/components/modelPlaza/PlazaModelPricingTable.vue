@@ -354,10 +354,13 @@
         </tr>
       </tbody>
     </table>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useClipboard } from '@/composables/useClipboard'
@@ -408,6 +411,7 @@ const props = defineProps<{
 }>()
 
 const { t } = useI18n()
+const { pendingAction, requestText } = useActionDialog()
 const hiddenModels = computed(() => props.models.filter(model => model.pricing_hidden))
 const { copyToClipboard } = useClipboard()
 const copied = ref('')
@@ -417,7 +421,11 @@ async function copyModel(name: string) {
     copied.value = name
   } else {
     copied.value = ''
-    window.prompt(t('catalog.copyModel'), name)
+    await requestText({
+      title: t('catalog.copyModel'),
+      message: t('catalog.copyManually'),
+      confirmText: t('common.close')
+    }, { type: 'text', label: t('catalog.modelId'), initial: name, readOnly: true })
   }
 }
 

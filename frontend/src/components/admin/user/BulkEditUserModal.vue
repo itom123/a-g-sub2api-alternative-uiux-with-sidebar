@@ -86,10 +86,13 @@
         </button>
       </div>
     </template>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
@@ -110,6 +113,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const appStore = useAppStore()
 const enableConcurrency = ref(false)
 const enableRPMLimit = ref(false)
@@ -186,13 +190,14 @@ const handleSubmit = async () => {
     )
   }
 
-  const confirmed = window.confirm(
-    t('admin.users.bulkLimits.confirm', {
-      count: props.selectedIds.length,
+  if (!await confirmAction({
+    title: t('admin.users.bulkLimits.title'),
+    message: t('admin.users.bulkLimits.confirm', {
+      count: request.user_ids.length,
       fields: fields.join(', ')
-    })
-  )
-  if (!confirmed) return
+    }),
+    confirmText: t('admin.users.bulkLimits.apply')
+  }) || !props.show) return
 
   submitting.value = true
   try {

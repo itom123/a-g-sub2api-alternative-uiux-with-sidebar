@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -12,6 +14,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 
 const appStore = useAppStore()
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 
 // 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
 const isDesktopViewport = useMediaQuery('(min-width: 768px)')
@@ -283,8 +286,12 @@ const saveRuntimeConfig = async () => {
 }
 
 const resetRuntimeConfig = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.resetRuntimeConfigConfirm'))
-  if (!ok) return
+  if (!await confirmAction({
+    title: t('admin.ops.systemLogs.resetDefaults'),
+    message: t('admin.ops.systemLogs.resetRuntimeConfigConfirm'),
+    confirmText: t('admin.ops.systemLogs.resetDefaults'),
+    danger: true
+  })) return
 
   runtimeSaving.value = true
   try {
@@ -309,8 +316,6 @@ const resetRuntimeConfig = async () => {
 }
 
 const cleanupCurrentFilter = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.cleanupConfirm'))
-  if (!ok) return
   try {
     const payload = {
       start_time: toRFC3339(filters.start_time),
@@ -327,6 +332,13 @@ const cleanupCurrentFilter = async () => {
       model: filters.model.trim() || undefined,
       q: filters.q.trim() || undefined
     }
+    if (!await confirmAction({
+      title: t('admin.ops.systemLogs.cleanCurrentFilters'),
+      message: t('admin.ops.systemLogs.cleanupConfirm'),
+      subject: [payload.host, payload.level, payload.component].filter(Boolean).join(' · '),
+      confirmText: t('common.delete'),
+      danger: true
+    })) return
     const res = await opsAPI.cleanupSystemLogs(payload)
     appStore.showSuccess(t('admin.ops.systemLogs.cleanupSuccess', { count: res.deleted || 0 }))
     page.value = 1
@@ -598,5 +610,6 @@ onMounted(async () => {
         @update:page-size="onPageSizeChange"
       />
     </div>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
 </template>

@@ -224,10 +224,13 @@
         </div>
       </template>
     </div>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from "@/components/common/ActionDialog.vue";
+import { useActionDialog } from "@/composables/useActionDialog";
 import Icon from "@/components/icons/Icon.vue";
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -240,6 +243,7 @@ import { useAppStore } from "@/stores";
 import { extractApiErrorMessage } from "@/utils/apiError";
 
 const { t, locale } = useI18n();
+const { pendingAction, confirmAction } = useActionDialog();
 const appStore = useAppStore();
 
 const fallbackPlaceholders = [
@@ -683,13 +687,21 @@ async function refreshPreview() {
 
 async function restoreOfficial() {
   if (!selectedEvent.value || !selectedLocale.value) return;
-  if (!window.confirm(t("admin.settings.emailTemplates.restoreConfirm"))) return;
+  const event = selectedEvent.value;
+  const language = selectedLocale.value;
+  if (!await confirmAction({
+    title: t("admin.settings.emailTemplates.restoreOfficial"),
+    message: t("admin.settings.emailTemplates.restoreConfirm"),
+    subject: [event, language].join(" · "),
+    confirmText: t("admin.settings.emailTemplates.restoreOfficial"),
+    danger: true
+  }) || selectedEvent.value !== event || selectedLocale.value !== language) return;
 
   restoring.value = true;
   try {
     const template = await adminAPI.settings.restoreOfficialEmailTemplate(
-      selectedEvent.value,
-      selectedLocale.value,
+      event,
+      language,
     );
     applyTemplate(template);
     await refreshPreview();

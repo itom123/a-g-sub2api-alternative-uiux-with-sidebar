@@ -30,6 +30,9 @@ The owner approved the icon policy, the use of plain readings with thin rules, a
 | 20 | Verification / 身份验证 | Check the labels on the sign-in and account creation forms. Type or paste a six-digit code. Confirm that arrow keys move within the row and Escape returns to the previous control. |
 | 21 | Payment methods / 支付方式 | In Settings, add an EasyPay provider at 320 px. Add a custom method, open Limits and check each amount. Confirm that Delete and the callback addresses stay in view. Cancel without saving. |
 | 22 | Account limits and alerts / 账号限制与余额提醒 | Check the four limit fields in Add, Edit and Bulk Edit. Tab skips inactive edits. Check the default threshold while entering a custom amount. A failed save restores the previous alert switch. |
+| 23 | Profile security / 账号安全 | Check the authenticator setup, Back and Escape. The active field must stay in view. Check long passkey names, the rename action and the masked password step. Cancel before making a change. |
+| 24 | HTTP codes / 自定义错误码 | Compare Create, Edit and Bulk Edit. Use Enter to add a custom code. The editor stays open. Select 429 and 529 and check each warning. Cancel to keep the previous list. |
+| 25 | Confirmations / 操作确认 | Use the local fixtures. Check the affected account count before a bulk action. In Backup, check the file name and the overwrite warning. The password step masks the input. Escape returns to the original button. A device approval closes if the request changes or expires. |
 
 ## Layout rules
 

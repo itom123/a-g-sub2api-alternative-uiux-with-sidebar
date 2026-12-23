@@ -115,5 +115,7 @@ export default {
   writes: '写入与阶梯明细',
   noPrice: '暂未提供',
   write12h: '写入 12h',
+  modelId: '模型 ID',
+  copyManually: '请选择并复制下方的模型 ID。',
   copyModel: '请复制模型 ID',
 }

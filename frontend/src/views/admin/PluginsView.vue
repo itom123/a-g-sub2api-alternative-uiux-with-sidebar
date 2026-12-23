@@ -326,10 +326,13 @@
 
       <TotpStepUpDialog :controller="pluginStepUp" />
     </div>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from "@/components/common/ActionDialog.vue";
+import { useActionDialog } from "@/composables/useActionDialog";
 import PageLoading from '@/components/common/PageLoading.vue'
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -362,6 +365,7 @@ interface PluginBridgeMessage {
 }
 
 const { t } = useI18n();
+const { pendingAction, confirmAction } = useActionDialog();
 const appStore = useAppStore();
 const pluginStepUp = useStepUp();
 const plugins = ref<PluginInstallation[]>([]);
@@ -456,7 +460,13 @@ function setRollout(id: number, event: Event): void {
 async function enablePlugin(plugin: PluginInstallation): Promise<void> {
   let acceptUntested = false;
   if (!plugin.compatibility.tested) {
-    acceptUntested = window.confirm(t("admin.plugins.confirmUntested"));
+    acceptUntested = await confirmAction({
+      title: t("admin.plugins.enable"),
+      message: t("admin.plugins.confirmUntested"),
+      subject: plugin.name,
+      confirmText: t("admin.plugins.enable"),
+      danger: true
+    });
     if (!acceptUntested) return;
   }
   busyID.value = plugin.id;
@@ -478,7 +488,13 @@ async function enablePlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function disablePlugin(plugin: PluginInstallation): Promise<void> {
-  if (!window.confirm(t("admin.plugins.confirmDisable"))) return;
+  if (!await confirmAction({
+    title: t("admin.plugins.disable"),
+    message: t("admin.plugins.confirmDisable"),
+    subject: plugin.name,
+    confirmText: t("admin.plugins.disable"),
+    danger: true
+  })) return;
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() => adminAPI.plugins.disable(plugin.id));
@@ -492,7 +508,13 @@ async function disablePlugin(plugin: PluginInstallation): Promise<void> {
 }
 
 async function uninstallPlugin(plugin: PluginInstallation): Promise<void> {
-  if (!window.confirm(t("admin.plugins.confirmUninstall"))) return;
+  if (!await confirmAction({
+    title: t("admin.plugins.uninstall"),
+    message: t("admin.plugins.confirmUninstall"),
+    subject: plugin.name,
+    confirmText: t("admin.plugins.uninstall"),
+    danger: true
+  })) return;
   busyID.value = plugin.id;
   try {
     await pluginStepUp.run(() => adminAPI.plugins.remove(plugin.id));

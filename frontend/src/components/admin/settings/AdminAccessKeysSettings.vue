@@ -83,10 +83,13 @@
       </template>
     </BaseDialog>
     <TotpStepUpDialog :controller="stepUp" />
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import * as api from '@/api/admin/adminAccessKeys'
@@ -99,6 +102,7 @@ import { useAdminAccessKeyPermissions } from '@/composables/useAdminAccessKeyPer
 import { isStepUpCancelled, useStepUp } from '@/composables/useStepUp'
 
 const { t, locale } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const { permissionLabel, permissionCategory } = useAdminAccessKeyPermissions()
 const stepUp = useStepUp()
 const items = ref<AdminKey[]>([])
@@ -222,16 +226,31 @@ async function save() {
 }
 async function toggle(item: AdminKey) { await mutate(async () => { replace(await api.update(item.id, { name: item.name, description: item.description, enabled: !item.enabled, expires_at: item.expires_at, allowed_ips: item.allowed_ips, policy: item.policy })); notice.value = t('adminAccessKeys.statusUpdated') }) }
 async function rotateKey(item: AdminKey) {
-  if (!confirm(t('adminAccessKeys.rotateConfirm', { name: item.name }))) return
+  if (!await confirmAction({
+    title: t('adminAccessKeys.rotate'),
+    message: t('adminAccessKeys.rotateConfirm', { name: item.name }),
+    confirmText: t('adminAccessKeys.rotate'),
+    danger: true
+  })) return
   await mutate(async () => { const result = await api.rotate(item.id); replace(result.item); secret.value = result.key; notice.value = t('adminAccessKeys.rotated') })
 }
 async function revokeKey(item: AdminKey) {
-  if (!confirm(t('adminAccessKeys.revokeConfirm', { name: item.name }))) return
+  if (!await confirmAction({
+    title: t('adminAccessKeys.revoke'),
+    message: t('adminAccessKeys.revokeConfirm', { name: item.name }),
+    confirmText: t('adminAccessKeys.revoke'),
+    danger: true
+  })) return
   await mutate(async () => { await api.revoke(item.id); replace({ ...item, enabled: false, revoked_at: new Date().toISOString() }); if (editingID.value === item.id) draft.value = null; notice.value = t('adminAccessKeys.revoked') })
 }
 async function deleteRecord(item: AdminKey) {
   if (busy.value || !item.revoked_at) return
-  if (!confirm(t('adminAccessKeys.deleteConfirm', { name: item.name }))) return
+  if (!await confirmAction({
+    title: t('adminAccessKeys.deleteRecord'),
+    message: t('adminAccessKeys.deleteConfirm', { name: item.name }),
+    confirmText: t('adminAccessKeys.deleteRecord'),
+    danger: true
+  })) return
   await mutate(async () => {
     await api.deleteRecord(item.id)
     items.value = items.value.filter(key => key.id !== item.id)

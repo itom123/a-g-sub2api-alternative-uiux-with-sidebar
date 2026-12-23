@@ -1140,10 +1140,13 @@
         </template>
       </BaseDialog>
     </div>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import PageLoading from '@/components/common/PageLoading.vue'
 import { useId, computed, onMounted, onUnmounted, reactive, ref, toRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -1226,6 +1229,7 @@ const riskThresholdDefaults: Record<string, number> = {
 const riskThresholdCategories = Object.keys(riskThresholdDefaults)
 
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const logLabels = computed(() => ({
   time: t('admin.riskControl.table.time'),
   group: t('admin.riskControl.table.group'),
@@ -2048,8 +2052,12 @@ async function deleteFlaggedHash() {
 
 async function clearFlaggedHashes() {
   if (hashActionLoading.value) return
-  const confirmed = window.confirm(t('admin.riskControl.clearFlaggedHashesConfirm'))
-  if (!confirmed) return
+  if (!await confirmAction({
+    title: t('admin.riskControl.clearFlaggedHashes'),
+    message: t('admin.riskControl.clearFlaggedHashesConfirm'),
+    confirmText: t('admin.riskControl.clearFlaggedHashes'),
+    danger: true
+  })) return
   hashActionLoading.value = true
   try {
     const result = await adminAPI.riskControl.clearFlaggedHashes()

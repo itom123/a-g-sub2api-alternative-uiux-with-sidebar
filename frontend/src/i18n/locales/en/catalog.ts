@@ -115,5 +115,7 @@ export default {
   writes: 'Writes and tiers',
   noPrice: 'Unavailable',
   write12h: 'Write 12h',
+  modelId: 'Model ID',
+  copyManually: 'Select and copy the model ID below.',
   copyModel: 'Copy model ID',
 }

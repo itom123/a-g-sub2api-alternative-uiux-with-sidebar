@@ -520,10 +520,13 @@
     <ErrorPassthroughRulesModal :show="showErrorPassthrough" @close="showErrorPassthrough = false" />
     <TLSFingerprintProfilesModal :show="showTLSFingerprintProfiles" @close="showTLSFingerprintProfiles = false" />
     <TotpStepUpDialog :controller="accountExportStepUp" />
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import RecordName from '@/components/common/RecordName.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted, toRaw, watch } from 'vue'
@@ -580,6 +583,7 @@ import { formatMultiplier } from '@/utils/formatters'
 import type { Account, AccountListItem, AccountPlatform, AccountSchedulerGroupScore, AccountType, AccountUsageInfo, Proxy as AccountProxy, AdminGroup, WindowStats, ClaudeModel, UpstreamBillingProbeSnapshot } from '@/types'
 
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 
@@ -1988,7 +1992,13 @@ const toggleSelectAllVisible = (event: Event) => {
 }
 const handleBulkDelete = async () => {
   const accountIds = [...selIds.value]
-  if (!confirm(t('admin.accounts.bulkActions.confirmDelete', { count: accountIds.length }))) return
+  if (!accountIds.length) return
+  if (!await confirmAction({
+    title: t('admin.accounts.bulkActions.delete'),
+    message: t('admin.accounts.bulkActions.confirmDelete', { count: accountIds.length }),
+    confirmText: t('common.delete'),
+    danger: true
+  })) return
   try {
     const result = await adminAPI.accounts.batchDelete(accountIds)
     if (result.failed > 0) {
@@ -2008,9 +2018,15 @@ const handleBulkDelete = async () => {
   }
 }
 const handleBulkResetStatus = async () => {
-  if (!confirm(t('common.confirm'))) return
+  const accountIds = [...selIds.value]
+  if (!accountIds.length) return
+  if (!await confirmAction({
+    title: t('admin.accounts.bulkActions.resetStatus'),
+    message: t('admin.accounts.bulkActions.confirmResetStatus', { count: accountIds.length }),
+    confirmText: t('admin.accounts.bulkActions.resetStatus')
+  })) return
   try {
-    const result = await adminAPI.accounts.batchClearError(selIds.value)
+    const result = await adminAPI.accounts.batchClearError(accountIds)
     if (result.failed > 0) {
       appStore.showError(t('admin.accounts.bulkActions.partialSuccess', { success: result.success, failed: result.failed }))
     } else {
@@ -2024,8 +2040,13 @@ const handleBulkResetStatus = async () => {
   }
 }
 const handleBulkRefreshToken = async () => {
-  if (!confirm(t('common.confirm'))) return
   const accountIds = [...selIds.value]
+  if (!accountIds.length) return
+  if (!await confirmAction({
+    title: t('admin.accounts.bulkActions.refreshToken'),
+    message: t('admin.accounts.bulkActions.confirmRefreshToken', { count: accountIds.length }),
+    confirmText: t('admin.accounts.bulkActions.refreshToken')
+  })) return
   try {
     const result = await adminAPI.accounts.batchRefresh(accountIds)
     if (result.failed > 0) {

@@ -120,10 +120,13 @@
         </button>
       </div>
     </template>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </BaseDialog>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { ref, reactive, watch, computed } from 'vue'
@@ -139,6 +142,7 @@ const props = defineProps<{ show: boolean; user: AdminUser | null }>()
 const emit = defineEmits(['close', 'success'])
 
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const appStore = useAppStore()
 
 interface QuotaRow {
@@ -246,11 +250,17 @@ watch(
   (s) => { if (s && props.user) load() },
 )
 
-function onClearAll() {
+async function onClearAll() {
   // 二次确认：一键清空全部平台的 daily/weekly/monthly 限额属于高风险批量操作，
   // 误点后所有平台变为"无限额"，且本地无 undo 机制（需要逐个手动重填或取消保存）。
-  const confirmed = window.confirm(t('admin.users.platformQuota.clearAllConfirm'))
-  if (!confirmed) return
+  const user = props.user
+  if (!user || !await confirmAction({
+    title: t('admin.users.platformQuota.title'),
+    message: t('admin.users.platformQuota.clearAllConfirm'),
+    subject: user.email,
+    confirmText: t('admin.users.platformQuota.clearAll'),
+    danger: true
+  }) || !props.show || props.user?.id !== user.id) return
   for (const row of quotas.value) {
     row.daily_limit_usd = null
     row.weekly_limit_usd = null
@@ -305,14 +315,18 @@ function normalizeLimit(v: number | null | undefined): number | null {
 async function onReset(platform: PlatformQuotaPlatform, quotaWindow: PlatformQuotaWindow) {
   if (!props.user) return
   const windowLabel = t(`admin.users.platformQuota.window${quotaWindow.charAt(0).toUpperCase() + quotaWindow.slice(1)}`)
-  const confirmed = window.confirm(
-    t('admin.users.platformQuota.reset.confirm', { platform, window: windowLabel })
-  )
-  if (!confirmed) return
+  const user = props.user
+  if (!await confirmAction({
+    title: t('admin.users.platformQuota.title'),
+    message: t('admin.users.platformQuota.reset.confirm', { platform, window: windowLabel }),
+    subject: user.email,
+    confirmText: t('admin.users.platformQuota.reset.button'),
+    danger: true
+  }) || !props.show || props.user?.id !== user.id) return
   const key = `${platform}.${quotaWindow}`
   resetting[key] = true
   try {
-    const data = await adminAPI.users.resetPlatformQuotaWindow(props.user.id, platform, quotaWindow)
+    const data = await adminAPI.users.resetPlatformQuotaWindow(user.id, platform, quotaWindow)
     quotas.value = normalize(data.platform_quotas || [])
     savedConfigured.value = configuredPlatforms(data.platform_quotas || [])
     appStore.showSuccess(t('admin.users.platformQuota.reset.success', { platform, window: windowLabel }))

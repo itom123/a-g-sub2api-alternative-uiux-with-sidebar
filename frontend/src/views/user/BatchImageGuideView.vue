@@ -726,10 +726,13 @@
         </div>
       </template>
     </BaseDialog>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import { formatCny } from '@/utils/currency'
 
 import { useId, computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -820,6 +823,7 @@ const batchPageSizeOptions: SelectOption[] = [20, 50, 100].map(size => ({ value:
 const appStore = useAppStore()
 const { copyToClipboard } = useClipboard()
 const { t, locale } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 
 const columns = computed<Column[]>(() => [
   // Phone card (owner, 7 December 2026): selection, the job name and its status on one line, the model under them,
@@ -1756,10 +1760,18 @@ async function cancelSelected() {
   if (!currentJob.value) return
   const key = keyForSelectedBatch() || requireApiKey()
   if (!key) return
-  if (!window.confirm(batchImageText('cancelConfirm'))) return
+  const jobId = currentJob.value.id
+  if (!await confirmAction({
+    title: t('batchImage.actions.cancelJob'),
+    message: batchImageText('cancelConfirm'),
+    subject: jobId,
+    confirmText: t('batchImage.actions.cancelJob'),
+    danger: true
+  })) return
+  if (currentJob.value?.id !== jobId || !canCancel(currentJob.value)) return
   cancelling.value = true
   try {
-    const job = await cancelBatchImageJob(key.key, currentJob.value.id)
+    const job = await cancelBatchImageJob(key.key, jobId)
     currentJob.value = job
     upsertJob(job)
     appStore.showSuccess(batchImageText('cancelled'))
@@ -1892,7 +1904,13 @@ async function deleteJob(job: BatchImageJobRow) {
   closeMoreMenu()
   const key = apiKeyForJob(job)
   if (!key) return
-  if (!window.confirm(batchImageText('deleteConfirm'))) return
+  if (!await confirmAction({
+    title: t('batchImage.actions.deleteRecords'),
+    message: batchImageText('deleteConfirm'),
+    subject: job.id,
+    confirmText: t('batchImage.actions.deleteRecords'),
+    danger: true
+  })) return
   deletingBatchId.value = job.id
   try {
     await deleteBatchImageJobRecord(key.key, job.id)
@@ -1908,7 +1926,13 @@ async function deleteJob(job: BatchImageJobRow) {
 async function deleteSelectedJobs() {
   const rows = selectedRows.value.filter(job => canDeleteRecord(job))
   if (bulkDeleting.value || rows.length === 0) return
-  if (!window.confirm(batchImageText('deleteSelectedConfirm'))) return
+  if (!await confirmAction({
+    title: t('batchImage.actions.deleteRecords'),
+    message: batchImageText('deleteSelectedConfirm'),
+    subject: t('common.selectedCount', { count: rows.length }),
+    confirmText: t('batchImage.actions.deleteRecords'),
+    danger: true
+  })) return
   bulkDeleting.value = true
   try {
     for (const row of rows) {

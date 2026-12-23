@@ -127,10 +127,13 @@
         </div>
       </template>
     </BaseDialog>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import Toggle from '@/components/common/Toggle.vue'
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -148,6 +151,7 @@ const emit = defineEmits<{
   (event: 'probe', endpoint: PromptAuditEndpointDraft): void
 }>()
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const editing = ref<PromptAuditEndpointDraft | null>(null)
 const editingIndex = ref(-1)
 
@@ -176,8 +180,13 @@ function saveEditor() {
 function toggleEndpoint(id: string) {
   emit('update:endpoints', props.endpoints.map((item) => item.id === id ? { ...item, enabled: !item.enabled } : cloneData(item)))
 }
-function removeEndpoint(endpoint: PromptAuditEndpointDraft) {
-  if (!window.confirm(t('admin.promptAudit.pool.deleteConfirm', { name: endpoint.name }))) return
+async function removeEndpoint(endpoint: PromptAuditEndpointDraft) {
+  if (!await confirmAction({
+    title: t('common.delete'),
+    message: t('admin.promptAudit.pool.deleteConfirm', { name: endpoint.name }),
+    confirmText: t('common.delete'),
+    danger: true
+  })) return
   emit('update:endpoints', props.endpoints.filter((item) => item.id !== endpoint.id).map((item) => cloneData(item)))
 }
 function hasCredential(endpoint: PromptAuditEndpointDraft): boolean {

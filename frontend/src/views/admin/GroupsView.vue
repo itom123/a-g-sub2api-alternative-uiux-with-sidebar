@@ -3947,10 +3947,13 @@
       @close="showRPMOverridesModal = false"
       @success="loadGroups"
     />
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from "@/components/common/ActionDialog.vue";
+import { useActionDialog } from "@/composables/useActionDialog";
 import RecordName from '@/components/common/RecordName.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
@@ -4154,6 +4157,7 @@ const groupPricingToAPI = (
     }));
 
 const { t } = useI18n();
+const { pendingAction, confirmAction } = useActionDialog();
 const appStore = useAppStore();
 const authStore = useAuthStore();
 
@@ -6350,11 +6354,18 @@ const saveCompositeRoute = async () => {
 };
 
 const deleteCompositeRoute = async (route: CompositeModelRoute) => {
-  if (!compositeRoutesGroup.value) return;
-  if (!window.confirm(t("admin.groups.compositeRoutes.deleteConfirm"))) return;
+  const target = compositeRoutesGroup.value;
+  if (!target) return;
+  if (!await confirmAction({
+    title: t("common.delete"),
+    message: t("admin.groups.compositeRoutes.deleteConfirm"),
+    subject: [target.name, route.public_model, route.upstream_model].filter(Boolean).join(" · "),
+    confirmText: t("common.delete"),
+    danger: true
+  }) || compositeRoutesGroup.value?.id !== target.id) return;
   try {
     await adminAPI.groups.deleteCompositeRoute(
-      compositeRoutesGroup.value.id,
+      target.id,
       route.id,
     );
     if (compositeRouteEditingId.value === route.id) {

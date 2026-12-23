@@ -8537,10 +8537,13 @@
       <!-- 关闭 step-up 开关等敏感保存操作触发的 TOTP 二次验证 -->
       <TotpStepUpDialog :controller="settingsStepUp" />
     </div>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </AppLayout>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from "@/components/common/ActionDialog.vue";
+import { useActionDialog } from "@/composables/useActionDialog";
 import PageLoading from '@/components/common/PageLoading.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
@@ -8645,6 +8648,7 @@ import {
 const fieldId = useId();
 
 const { t, locale } = useI18n();
+const { pendingAction, confirmAction } = useActionDialog();
 const appStore = useAppStore();
 // 关闭 step-up 开关是敏感操作：后端返回 STEP_UP_REQUIRED 时弹 TOTP 码重试
 const settingsStepUp = useStepUp();
@@ -9979,8 +9983,13 @@ function quotaPercentage(provider: WebSearchProviderConfig): number {
 async function resetWebSearchUsage(idx: number) {
   const provider = webSearchConfig.providers[idx];
   if (!provider) return;
-  if (!confirm(t("admin.settings.webSearchEmulation.resetUsageConfirm")))
-    return;
+  if (!await confirmAction({
+    title: t("admin.settings.webSearchEmulation.resetUsage"),
+    message: t("admin.settings.webSearchEmulation.resetUsageConfirm"),
+    subject: provider.type,
+    confirmText: t("admin.settings.webSearchEmulation.resetUsage"),
+    danger: true
+  })) return;
   try {
     await adminAPI.settings.resetWebSearchUsage({
       provider_type: provider.type,
@@ -11674,12 +11683,22 @@ async function createAdminApiKey() {
 }
 
 async function regenerateAdminApiKey() {
-  if (!confirm(t("admin.settings.adminApiKey.regenerateConfirm"))) return;
+  if (!await confirmAction({
+    title: t("admin.settings.adminApiKey.regenerate"),
+    message: t("admin.settings.adminApiKey.regenerateConfirm"),
+    confirmText: t("admin.settings.adminApiKey.regenerate"),
+    danger: true
+  })) return;
   await createAdminApiKey();
 }
 
 async function deleteAdminApiKey() {
-  if (!confirm(t("admin.settings.adminApiKey.deleteConfirm"))) return;
+  if (!await confirmAction({
+    title: t("admin.settings.adminApiKey.delete"),
+    message: t("admin.settings.adminApiKey.deleteConfirm"),
+    confirmText: t("admin.settings.adminApiKey.delete"),
+    danger: true
+  })) return;
   adminApiKeyOperating.value = true;
   try {
     await settingsStepUp.run(() => adminAPI.settings.deleteAdminApiKey());
