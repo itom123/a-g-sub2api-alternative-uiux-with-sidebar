@@ -28,6 +28,32 @@ describe('HelpTooltip', () => {
     wrapper.unmount()
   })
 
+  it('mounts the help only on demand and removes viewport listeners on Escape and unmount', async () => {
+    const listen = vi.spyOn(window, 'addEventListener')
+    const remove = vi.spyOn(window, 'removeEventListener')
+    const render = vi.fn(() => 'On demand')
+    const wrapper = mount(HelpTooltip, { attachTo: document.body, props: { trigger: 'click' }, slots: { default: render } })
+    const trigger = wrapper.get('.group')
+    expect(render).not.toHaveBeenCalled()
+    expect(listen.mock.calls.some(([type]) => type === 'scroll')).toBe(false)
+    await trigger.trigger('click')
+    const scroll = listen.mock.calls.find(([type]) => type === 'scroll')
+    expect(scroll).toBeDefined()
+    expect(getTooltipElement().textContent).toContain('On demand')
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    trigger.element.dispatchEvent(escape)
+    await nextTick()
+    expect(escape.defaultPrevented).toBe(true)
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    expect(remove).toHaveBeenCalledWith(...scroll!)
+    await trigger.trigger('click')
+    remove.mockClear()
+    wrapper.unmount()
+    expect(remove).toHaveBeenCalledWith(...scroll!)
+  })
+
   it('uses Enter to open a click-mode help trigger', async () => {
     const wrapper = mount(HelpTooltip, { attachTo: document.body, props: { content: 'details', trigger: 'click' } })
     const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
@@ -56,17 +82,46 @@ describe('HelpTooltip', () => {
     })
 
     const trigger = wrapper.get('.group')
-    const tooltip = getTooltipElement()
-
-    expect(tooltip.style.display).toBe('none')
-
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
     await trigger.trigger('mouseenter')
     await nextTick()
-    expect(tooltip.style.display).not.toBe('none')
+    expect(getTooltipElement().style.display).not.toBe('none')
 
     await trigger.trigger('mouseleave')
     await nextTick()
-    expect(tooltip.style.display).toBe('none')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+  })
+
+  it('shows help on a touch click and clears the preview when a menu opens', async () => {
+    const wrapper = mount(HelpTooltip, { attachTo: document.body, props: { content: 'Details' } })
+    await wrapper.trigger('click')
+    expect(getTooltipElement().textContent).toContain('Details')
+    await wrapper.setProps({ disabled: true })
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    await wrapper.trigger('mouseenter')
+    await wrapper.setProps({ disabled: false })
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    await wrapper.trigger('focusin')
+    expect(getTooltipElement().textContent).toContain('Details')
+  })
+
+  it('puts a link in the tab order and restores focus on Escape', async () => {
+    const wrapper = mount(HelpTooltip, {
+      attachTo: document.body,
+      props: { trigger: 'click', dialogLabel: 'Quota rules' },
+      slots: { default: '<a href="#rules">View documentation</a>' },
+    })
+    const button = wrapper.get('button[type="button"]')
+    expect(button.attributes('aria-label')).toBe('Quota rules')
+    await button.trigger('click')
+    await nextTick()
+    const link = document.querySelector('[role="dialog"] a')
+    expect(link).toBeInstanceOf(HTMLAnchorElement)
+    expect(document.activeElement).toBe(link)
+    link!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(document.activeElement).toBe(button.element)
+    expect(link?.isConnected).toBe(false)
   })
 
   it('keeps a hover tooltip open while the pointer moves between the trigger and the tooltip', async () => {
@@ -78,9 +133,8 @@ describe('HelpTooltip', () => {
     })
 
     const trigger = wrapper.get('.group')
-    const tooltip = getTooltipElement()
-
     await trigger.trigger('mouseenter')
+    const tooltip = getTooltipElement()
     await nextTick()
     expect(tooltip.style.display).not.toBe('none')
 
@@ -94,7 +148,7 @@ describe('HelpTooltip', () => {
 
     tooltip.dispatchEvent(new MouseEvent('mouseleave', { relatedTarget: null }))
     await nextTick()
-    expect(tooltip.style.display).toBe('none')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
   })
 
   it('supports click-to-toggle details and closes on outside click', async () => {
@@ -107,12 +161,10 @@ describe('HelpTooltip', () => {
     })
 
     const trigger = wrapper.get('.group')
-    const tooltip = getTooltipElement()
-
-    expect(tooltip.style.display).toBe('none')
-
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
     await trigger.trigger('click')
     await nextTick()
+    const tooltip = getTooltipElement()
     expect(tooltip.style.display).not.toBe('none')
     expect(tooltip.textContent).toContain('click details')
 
@@ -122,15 +174,15 @@ describe('HelpTooltip', () => {
     }
     closeButton.click()
     await nextTick()
-    expect(tooltip.style.display).toBe('none')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
 
     await trigger.trigger('click')
     await nextTick()
-    expect(tooltip.style.display).not.toBe('none')
+    expect(getTooltipElement().style.display).not.toBe('none')
 
     document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await nextTick()
-    expect(tooltip.style.display).toBe('none')
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
   })
 
   it.each([
@@ -165,12 +217,12 @@ describe('HelpTooltip', () => {
       props: { content: 'edge details' },
     })
     const trigger = wrapper.get('.group')
-    const tooltip = getTooltipElement()
     const triggerRect = vi.spyOn(trigger.element, 'getBoundingClientRect')
       .mockReturnValue(new DOMRect(20, 40, 16, 16))
-    vi.spyOn(tooltip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 256, 80))
-
     await trigger.trigger('mouseenter')
+    const tooltip = getTooltipElement()
+    vi.spyOn(tooltip, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 256, 80))
+    window.dispatchEvent(new Event('resize'))
     await nextTick()
 
     // 9px below its trigger, 16px inside the window's edge.

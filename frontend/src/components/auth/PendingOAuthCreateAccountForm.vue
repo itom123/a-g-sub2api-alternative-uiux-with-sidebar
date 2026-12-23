@@ -1,19 +1,15 @@
 <template>
   <form class="space-y-3" @submit.prevent="handleSubmit">
-    <input
+    <OAuthField
       v-model="email"
+      kind="email"
       :data-testid="`${testIdPrefix}-create-account-email`"
-      type="email"
-      class="input w-full"
-      :placeholder="t('auth.emailPlaceholder')"
       :disabled="isSubmitting || isSendingCode"
     />
-    <input
+    <OAuthField
       v-model="password"
+      kind="new-password"
       :data-testid="`${testIdPrefix}-create-account-password`"
-      type="password"
-      class="input w-full"
-      :placeholder="t('auth.passwordPlaceholder')"
       :disabled="isSubmitting"
     />
     <div v-if="captchaEnabled" class="space-y-2">
@@ -39,17 +35,12 @@
       全局 email_verify_enabled 开关，防止把他人邮箱绑进新账号），发码端点同样不看该开关。
       因此这里不能按全局开关隐藏发码入口，否则关闭邮箱验证后用户无法完成建号。
     -->
-    <div class="flex gap-3">
-      <input
-        v-model="verifyCode"
-        :data-testid="`${testIdPrefix}-create-account-verify-code`"
-        type="text"
-        inputmode="numeric"
-        maxlength="6"
-        class="input min-w-0 flex-1"
-        placeholder="123456"
-        :disabled="isSubmitting"
-      />
+    <OAuthField
+      v-model="verifyCode"
+      kind="code"
+      :data-testid="`${testIdPrefix}-create-account-verify-code`"
+      :disabled="isSubmitting"
+    >
       <button
         :data-testid="`${testIdPrefix}-create-account-send-code`"
         type="button"
@@ -65,20 +56,18 @@
               : t('auth.sendCode')
         }}
       </button>
-    </div>
+    </OAuthField>
     <p v-if="sendCodeSuccess" class="text-sm text-green-600 dark:text-green-400">
       {{ t('auth.codeSentSuccess') }}
     </p>
     <p v-else class="text-xs text-gray-500 dark:text-dark-400">
       {{ t('auth.verificationCodeHint') }}
     </p>
-    <input
+    <OAuthField
       v-if="invitationCodeEnabled"
       v-model="invitationCode"
+      kind="invitation"
       :data-testid="`${testIdPrefix}-create-account-invitation-code`"
-      type="text"
-      class="input w-full"
-      :placeholder="t('auth.invitationCodePlaceholder')"
       :disabled="isSubmitting"
     />
     <button
@@ -104,6 +93,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import OAuthField from './OAuthField.vue'
 import TurnstileWidget from '@/components/CaptchaChallenge.vue'
 import { getPublicSettings, sendPendingOAuthVerifyCode } from '@/api/auth'
 import { useAppStore } from '@/stores'

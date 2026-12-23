@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { currencyRate } from '@/utils/currency'
 import UserDashboardStats from '../UserDashboardStats.vue'
@@ -11,13 +11,14 @@ const profile = (over: Partial<User> = {}): User => ({ id: 42, username: 'Accoun
 const stats = (over: Partial<UserDashboardStats> = {}): UserDashboardStats => ({ total_api_keys: 2, active_api_keys: 1, total_requests: 120, total_input_tokens: 20, total_output_tokens: 40, total_cache_creation_tokens: 5, total_cache_read_tokens: 10, total_tokens: 75, total_cost: 9, total_actual_cost: 10, today_requests: 8, today_input_tokens: 2, today_output_tokens: 3, today_cache_creation_tokens: 1, today_cache_read_tokens: 4, today_tokens: 10, today_cost: 1, today_actual_cost: 1.5, average_duration_ms: 123, rpm: 4, tpm: 90, by_platform: [], ...over })
 const range = (over: Partial<UsageStatsResponse> = {}): UsageStatsResponse => ({ total_requests: 12, total_input_tokens: 20, total_output_tokens: 40, total_cache_tokens: 15, total_cache_read_tokens: 10, total_cache_creation_tokens: 5, total_tokens: 75, total_cost: 8, total_actual_cost: 9, average_duration_ms: 100, ...over })
 const quota = (platform: string, over: Partial<PlatformQuotaItem> = {}): PlatformQuotaItem => ({ platform: platform as PlatformQuotaItem['platform'], daily_limit_usd: null, weekly_limit_usd: null, monthly_limit_usd: null, daily_usage_usd: 0, weekly_usage_usd: 0, monthly_usage_usd: 0, ...over })
-function render(over: Record<string, unknown> = {}) { return mount(UserDashboardStats, { props: { profile: profile(), dashboardStats: stats(), rangeStats: range(), rolling30: null, quotas: [], health: 'all_good', lowBalance: { visible: false, thresholdCny: 210, dismissed: false }, ...over }, global: { stubs: { Icon: true, UserDashboardBalanceWarning: true, UserDashboardRolling30d: true }, mocks: { $router: { push: vi.fn() } } } }) }
+function render(over: Record<string, unknown> = {}) { return mount(UserDashboardStats, { props: { profile: profile(), dashboardStats: stats(), rangeStats: range(), rolling30: null, quotas: [], health: 'all_good', lowBalance: { visible: false, thresholdCny: 210, dismissed: false }, ...over }, global: { stubs: { RouterLink: RouterLinkStub, Icon: true, UserDashboardBalanceWarning: true, UserDashboardRolling30d: true }, mocks: { $router: { push: vi.fn() } } } }) }
 
+enableAutoUnmount(afterEach)
 afterEach(() => { currencyRate.value = null })
 beforeEach(() => { currencyRate.value = { cnyPerUsd: 7, source: 'test', rateDate: '', updatedAt: '', nextRefreshAt: '' } })
 
 describe('UserDashboardStats', () => {
-  it('renders an awaiting state instead of crashing without profile', () => { const w = mount(UserDashboardStats, { props: {}, global: { stubs: { UserDashboardHealthChip: true, UserDashboardBalanceWarning: true, UserDashboardRolling30d: true } } }); expect(w.get('[role=status]').text()).toContain('accountInsights.awaitingData') })
+  it('renders an awaiting state instead of crashing without profile', () => { const w = mount(UserDashboardStats, { props: {}, global: { stubs: { RouterLink: RouterLinkStub, UserDashboardHealthChip: true, UserDashboardBalanceWarning: true, UserDashboardRolling30d: true } } }); expect(w.get('[role=status]').text()).toContain('accountInsights.awaitingData') })
   it('renders cash and today spend without frozen details or a fabricated balance percentage', () => { const w = render(); expect(w.get('[data-testid="account-balance"]').text()).toContain('¥140.00'); expect(w.text()).toContain('¥63.00'); expect(w.text()).toContain('¥10.50') })
   it('renders an em dash for missing spend values', () => { const w = render({ rangeStats: range({ total_actual_cost: null }), dashboardStats: stats({ today_actual_cost: null }) }); expect(w.get('[data-testid="account-stat-grid"]').text()).toContain('—'); expect(w.get('[data-testid="account-stat-grid"]').text()).not.toContain('¥0.0000') })
   it('renders four token buckets and response metrics', () => { const w = render(); expect(w.get('[data-testid="token-composition"]').text()).toContain('20'); expect(w.get('[data-testid="token-composition"]').text()).toContain('5'); expect(w.get('[data-testid="token-composition"]').text()).toContain('10'); expect(w.get('[data-testid="token-composition"]').text()).toContain('40'); expect(w.get('[data-testid="account-stat-grid"]').text()).toContain('100'); expect(w.get('[data-testid="account-stat-grid"]').text()).toContain('4'); expect(w.get('[data-testid="account-stat-grid"]').text()).toContain('90') })
@@ -97,7 +98,7 @@ describe('UserDashboardStats', () => {
     expect(w.get('[data-metric="averageResponse"] .account-metric-value').text()).toBe('—')
   })
   it('puts both controls in one bar above the golden overview, including before profile arrives', () => {
-    const w = mount(UserDashboardStats, { props: { profile: null }, slots: { 'date-control': '<select id="test-range" />', 'refresh-control': '<button id="test-refresh">Refresh</button>' }, global: { stubs: { UserDashboardBalanceWarning: true, UserDashboardRolling30d: true } } })
+    const w = mount(UserDashboardStats, { props: { profile: null }, slots: { 'date-control': '<select id="test-range" />', 'refresh-control': '<button id="test-refresh">Refresh</button>' }, global: { stubs: { RouterLink: RouterLinkStub, UserDashboardBalanceWarning: true, UserDashboardRolling30d: true } } })
     expect(w.get('[data-testid="account-controls"] [data-testid="date-range-card"] #test-range').exists()).toBe(true)
     expect(w.get('[data-testid="account-controls"] [data-testid="refresh-settings-card"] #test-refresh').exists()).toBe(true)
     const overview = w.get('[data-testid="account-overview"]')

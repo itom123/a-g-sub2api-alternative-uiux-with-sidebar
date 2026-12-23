@@ -79,6 +79,7 @@ const CONTROLS: Control[] = [
   { name: 'Groups columns', role: 'admin', path: '/admin/groups', trigger: 'groups-column-toggle', panel: 'groups-column-menu' },
   { name: 'Subscriptions columns', role: 'admin', path: '/admin/subscriptions', trigger: 'subscriptions-column-toggle', panel: 'subscriptions-column-menu' },
   { name: 'Usage columns (admin)', role: 'admin', path: '/admin/usage', trigger: 'usage-column-settings', panel: 'usage-column-menu' },
+  { name: 'Accounts columns', role: 'admin', path: '/admin/accounts', trigger: 'accounts-column-toggle', panel: 'accounts-column-menu' },
   { name: 'Accounts auto refresh', role: 'admin', path: '/admin/accounts', trigger: 'account-auto-refresh-toggle', panel: 'account-auto-refresh-menu' },
   { name: 'Keys columns', role: 'user', path: '/keys', trigger: 'keys-column-toggle', panel: 'keys-column-menu' },
   { name: 'Usage columns', role: 'user', path: '/usage', trigger: 'usage-column-settings', panel: 'usage-column-menu' },
@@ -100,6 +101,7 @@ test.describe('floating menus stay on screen', () => {
           const panel = page.getByTestId(control.panel)
           await expect(trigger).toBeVisible()
 
+          const paper = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
           for (const width of widths) {
             const [tall, ...short] = heightsFor(width)
             await page.setViewportSize({ width, height: tall! })
@@ -108,6 +110,8 @@ test.describe('floating menus stay on screen', () => {
             await expect(panel).toBeVisible()
             await settle(page)
             const label = `${control.name} ${width}x${tall}`
+            // A transparent panel can fit perfectly while the page shows through the choices.
+            await expect(panel, label).toHaveCSS('background-color', paper)
             const box = await expectOverlayInView(panel, label)
             await expectItemsReachable(panel, label)
             await record(page, `${label} ${theme} ${locale}`, box, { items: await panel.locator('button').count() })
@@ -162,6 +166,7 @@ test.describe('floating menus stay on screen', () => {
       await prepare(page, theme, true, 'admin', 'en')
       await seed(page)
       await page.goto('/admin/groups')
+      await page.getByTestId('phone-filters-toggle').click()
       const listbox = page.locator('.select-dropdown-portal')
       const select = page.locator('.select-trigger').first()
       await select.scrollIntoViewIfNeeded()
@@ -253,6 +258,18 @@ test.describe('floating menus stay on screen', () => {
       await record(page, `group replace menu ${width}x${height}`, await expectOverlayInView(groupMenu, `group replace menu ${width}x${height}`))
       await pressOutside(page)
       await expect(groupMenu).toBeHidden()
+      await exclusive.focus()
+      await exclusive.press('Enter')
+      await expect(groupMenu.getByRole('button', { name: exclusiveGroup.name })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(groupMenu).toBeHidden()
+      await expect(exclusive).toBeFocused()
+      const shared = page.getByTestId('user-public-groups').last()
+      await shared.focus()
+      const preview = page.getByRole('tooltip').filter({ hasText: publicGroup.name })
+      await expect(preview).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(preview).toBeHidden()
     }
   })
 })

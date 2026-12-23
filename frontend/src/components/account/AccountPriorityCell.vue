@@ -18,7 +18,7 @@
       data-testid="account-priority-decrement"
       @click="step(-1)"
     >
-      <Icon name="minus" size="xs" :stroke-width="2" aria-hidden="true" />
+      <Icon name="minus" size="xs" aria-hidden="true" />
     </button>
 
     <input
@@ -64,7 +64,7 @@
       data-testid="account-priority-increment"
       @click="step(1)"
     >
-      <Icon name="plus" size="xs" :stroke-width="2" aria-hidden="true" />
+      <Icon name="plus" size="xs" aria-hidden="true" />
     </button>
   </div>
 </template>

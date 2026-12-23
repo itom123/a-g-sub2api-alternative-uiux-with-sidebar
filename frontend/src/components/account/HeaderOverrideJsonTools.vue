@@ -17,6 +17,7 @@
 
   <div v-if="showImportPanel" ref="importPanelRef" class="w-full space-y-2">
     <textarea
+      :aria-label="t('admin.accounts.headerOverride.importJson')"
       ref="importTextareaRef"
       v-model="importText"
       rows="5"

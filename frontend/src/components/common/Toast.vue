@@ -17,7 +17,7 @@
             <p v-if="toast.title" class="ag-toast-title">{{ toast.title }}</p>
             <p class="ag-toast-message">{{ toast.message }}</p>
           </div>
-          <button type="button" class="ag-toast-close" aria-label="Close notification" @click="removeToast(toast.id)">
+          <button type="button" class="ag-toast-close" :aria-label="translate?.('common.closeNotification') ?? 'Close notification'" @click="removeToast(toast.id)">
             <Icon name="x" size="sm" aria-hidden="true" />
           </button>
           <span v-if="toast.duration" class="ag-toast-timer" :style="{ animationDuration: `${toast.duration}ms` }" aria-hidden="true" />
@@ -28,10 +28,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, getCurrentInstance } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
 import { useAppStore } from '@/stores/app'
 
+const translate = getCurrentInstance()?.appContext.config.globalProperties.$t
 const appStore = useAppStore()
 const toasts = computed(() => appStore.toasts)
 const TAGS: Record<string, string> = { success: '[ok]', error: '[x]', warning: '[!]', info: '[i]' }

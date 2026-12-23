@@ -132,9 +132,12 @@ describe('PaymentProviderDialog callback URLs', () => {
     const wrapper = mountDialog({ editing: provider })
     ;(wrapper.vm as unknown as { loadProvider: (provider: ProviderInstance) => void }).loadProvider(provider)
     await nextTick()
-    const bases = wrapper.findAll('input').filter(input => input.classes().includes('!rounded-r-none'))
+    const bases = wrapper.findAll('input[id$="-base-url"]')
+    expect(bases).toHaveLength(2)
     await bases[0].setValue(notify)
     await bases[1].setValue(returnUrl)
+    expect(wrapper.get('[id$="-notify-preview"]').text()).toBe(expectedNotify + '/api/v1/payment/webhook/easypay')
+    expect(wrapper.get('[id$="-return-preview"]').text()).toBe(expectedReturn + '/payment/result')
     await wrapper.find('form').trigger('submit')
     const payload = wrapper.emitted('save')?.[0]?.[0] as { config: Record<string, string> }
     expect(payload.config.notifyUrl).toBe(expectedNotify + '/api/v1/payment/webhook/easypay')

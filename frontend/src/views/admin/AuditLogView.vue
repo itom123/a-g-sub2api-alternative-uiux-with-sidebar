@@ -8,56 +8,58 @@
             <!-- Left: filter fields -->
             <div class="flex min-w-[min(100%,40rem)] flex-1 flex-wrap items-end gap-4">
               <div class="w-full sm:w-auto sm:min-w-[240px]">
-                <label class="input-label">{{ t('admin.audit.filters.q') }}</label>
+                <label for="audit-q" class="input-label">{{ t('admin.audit.filters.q') }}</label>
                 <div class="relative">
                   <Icon
                     name="search"
                     size="md"
                     class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
                   />
-                  <input
+                  <input id="audit-q"
                     v-model.trim="filters.q"
                     type="text"
                     class="input pl-10"
                     :placeholder="t('admin.audit.filters.qPlaceholder')"
+                    :title="t('admin.audit.filters.qPlaceholder')"
+                    :data-ag-short-prompt="t('common.search')"
                     @keyup.enter="search"
                   />
                 </div>
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[200px]">
-                <label class="input-label">{{ t('admin.audit.filters.actorEmail') }}</label>
-                <input v-model.trim="filters.actor_email" type="text" class="input" @keyup.enter="search" />
+                <label for="audit-actor" class="input-label">{{ t('admin.audit.filters.actorEmail') }}</label>
+                <input id="audit-actor" v-model.trim="filters.actor_email" type="text" class="input" @keyup.enter="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[180px]">
-                <label class="input-label">{{ t('admin.audit.filters.action') }}</label>
-                <input v-model.trim="filters.action" type="text" class="input" @keyup.enter="search" />
+                <label for="audit-action" class="input-label">{{ t('admin.audit.filters.action') }}</label>
+                <input id="audit-action" v-model.trim="filters.action" type="text" class="input" @keyup.enter="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[160px]">
-                <label class="input-label">{{ t('admin.audit.filters.clientIp') }}</label>
-                <input v-model.trim="filters.client_ip" type="text" class="input" @keyup.enter="search" />
+                <label for="audit-ip" class="input-label">{{ t('admin.audit.filters.clientIp') }}</label>
+                <input id="audit-ip" v-model.trim="filters.client_ip" type="text" class="input" @keyup.enter="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[140px]">
-                <label class="input-label">{{ t('admin.audit.filters.method') }}</label>
-                <Select v-model="filters.method" :options="methodOptions" @change="search" />
+                <label for="audit-method" class="input-label">{{ t('admin.audit.filters.method') }}</label>
+                <Select id="audit-method" :aria-label="t('admin.audit.filters.method')" v-model="filters.method" :options="methodOptions" @change="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[170px]">
-                <label class="input-label">{{ t('admin.audit.filters.authMethod') }}</label>
-                <Select v-model="filters.auth_method" :options="authMethodOptions" @change="search" />
+                <label for="audit-auth" class="input-label">{{ t('admin.audit.filters.authMethod') }}</label>
+                <Select id="audit-auth" :aria-label="t('admin.audit.filters.authMethod')" v-model="filters.auth_method" :options="authMethodOptions" @change="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[140px]">
-                <label class="input-label">{{ t('admin.audit.filters.result') }}</label>
-                <Select v-model="filters.success" :options="resultOptions" @change="search" />
+                <label for="audit-result" class="input-label">{{ t('admin.audit.filters.result') }}</label>
+                <Select id="audit-result" :aria-label="t('admin.audit.filters.result')" v-model="filters.success" :options="resultOptions" @change="search" />
               </div>
 
               <div class="w-full sm:w-auto sm:min-w-[170px]">
-                <label class="input-label">{{ t('admin.dashboard.timeRange') }}</label>
-                <Select
+                <label for="audit-range" class="input-label">{{ t('admin.dashboard.timeRange') }}</label>
+                <Select id="audit-range" :aria-label="t('admin.dashboard.timeRange')"
                   :model-value="timeRange"
                   :options="timeRangeOptions"
                   @update:model-value="handleTimeRangeChange"
@@ -165,7 +167,7 @@
     >
       <div v-if="detailLoading" class="flex items-center justify-center py-16">
         <div class="flex flex-col items-center gap-3">
-          <div class="h-8 w-8 animate-spin rounded-full border-b-2 border-primary-600"></div>
+          <Icon name="loading" size="xl" class="animate-spin text-primary-600" aria-hidden="true" />
           <div class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ t('common.loading') }}</div>
         </div>
       </div>
@@ -274,12 +276,12 @@
     >
       <div class="space-y-4 py-2">
         <div>
-          <label class="input-label">{{ t('admin.ops.customTimeRange.startTime') }}</label>
-          <input v-model="customStartTimeInput" type="datetime-local" class="input" />
+          <label for="audit-start" class="input-label">{{ t('admin.ops.customTimeRange.startTime') }}</label>
+          <input id="audit-start" v-model="customStartTimeInput" type="datetime-local" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.ops.customTimeRange.endTime') }}</label>
-          <input v-model="customEndTimeInput" type="datetime-local" class="input" />
+          <label for="audit-end" class="input-label">{{ t('admin.ops.customTimeRange.endTime') }}</label>
+          <input id="audit-end" v-model="customEndTimeInput" type="datetime-local" class="input" />
         </div>
       </div>
       <template #footer>
@@ -321,6 +323,7 @@
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ t('admin.audit.clearConfirm.totpHint') }}</p>
         <input
           v-model.trim="clearTotpCode"
+          :aria-label="t('admin.audit.clearConfirm.totpHint')"
           type="text"
           inputmode="numeric"
           maxlength="6"

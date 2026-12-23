@@ -5,8 +5,8 @@
     class="subscription-mini"
     data-testid="subscription-mini"
     @focusout="handleFocusOut"
-    @mouseenter="panel.enter"
-    @mouseleave="panel.leave"
+    @pointerenter="panel.enter"
+    @pointerleave="panel.leave"
   >
     <button
       ref="triggerRef"
@@ -15,17 +15,23 @@
       :title="t('subscriptionProgress.viewDetails')"
       :aria-label="triggerLabel"
       :aria-expanded="panel.open.value"
-      aria-controls="header-subscription-details"
+      :aria-controls="panel.open.value ? 'header-subscription-details' : undefined"
       aria-haspopup="dialog"
       @click="panel.toggle"
     >
       <!-- A header readout (ag-system.css §4): the plan, and how many more, over what is left, with the limiting window's
            meter as a 2px line under it in the same colour as the panel's bar. -->
-      <span class="subscription-mini-name">{{ selected ? planName(selected) : t('subscriptionProgress.title') }}<span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ t('subscriptionProgress.morePlans', { count: plans.length - 1 }) }}</span></span>
+      <span class="subscription-mini-name">
+        <span :class="{ 'subscription-wide': finiteWindow }">
+          {{ selected ? planName(selected) : t('subscriptionProgress.title') }}{{ ' ' }}
+          <span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ morePlans }}{{ ' ' }}</span>
+        </span>
+        <span v-if="finiteWindow" class="subscription-narrow"><span class="subscription-period">{{ periodLabel(finiteWindow) }}{{ ' ' }}</span>{{ t('subscriptionProgress.remaining') }}{{ ' ' }}</span>
+      </span>
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
         <template v-if="selected">
-          <span v-if="selected.state === 'finite' && selected.limitingWindow">
-            {{ periodLabel(selected.limitingWindow) }} {{ t('subscriptionProgress.remaining') }} {{ money(selected.limitingWindow.remaining!) }}
+          <span v-if="finiteWindow">
+            <span class="subscription-wide">{{ periodLabel(finiteWindow) }} {{ t('subscriptionProgress.remaining') }}{{ ' ' }}</span>{{ formatCompactBalance(finiteWindow.remaining!, locale) }}
           </span>
           <span v-else>{{ t(`subscriptionProgress.${selected.state === 'unlimited' ? 'unlimited' : 'unknown'}`) }}</span>
         </template>
@@ -96,7 +102,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import SignalIcon from '@/components/common/SignalIcon.vue'
@@ -104,7 +110,7 @@ import { useHeaderPanel } from '@/composables/useHeaderPanel'
 import { useSubscriptionStore } from '@/stores'
 import { weeklySubscriptionAllowances } from '@/utils/subscriptionDisplay'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
-import { formatSubscriptionMoney as money, getExpirationDateRelation } from '@/utils/subscriptionQuota'
+import { formatCompactBalance, formatSubscriptionMoney as money, getExpirationDateRelation } from '@/utils/subscriptionQuota'
 import type { SubscriptionAllowance, SubscriptionQuotaWindow } from '@/utils/subscriptionQuota'
 
 const { t, locale } = useI18n()
@@ -115,14 +121,25 @@ const panel = useHeaderPanel(containerRef)
 const subscriptionFeatureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
 const plans = computed(() => weeklySubscriptionAllowances(subscriptionStore.allowances))
 const selected = computed(() => plans.value[0])
+const finiteWindow = computed(() => selected.value?.state === 'finite' && selected.value.limitingWindow)
 const visible = computed(() => plans.value.length > 0 || !subscriptionStore.loaded || Boolean(subscriptionStore.error))
+const morePlans = computed(() => plans.value.length > 1
+  ? t('subscriptionProgress.morePlans', { count: plans.value.length - 1 }, plans.value.length - 1)
+  : '')
 const triggerLabel = computed(() => {
-  if (!selected.value) return t('subscriptionProgress.viewDetails')
   const plan = selected.value
-  const allowance = plan.state === 'finite' && plan.limitingWindow
-    ? `${periodLabel(plan.limitingWindow)} ${t('subscriptionProgress.remaining')} ${money(plan.limitingWindow.remaining!)}`
-    : t(`subscriptionProgress.${plan.state === 'unlimited' ? 'unlimited' : 'unknown'}`)
-  return `${planName(plan)}: ${allowance}. ${t('subscriptionProgress.viewDetails')}`
+  const description = [plan ? planName(plan) : t('subscriptionProgress.title'), morePlans.value]
+  if (finiteWindow.value) {
+    const remaining = finiteWindow.value.remaining!
+    const amount = formatCompactBalance(remaining, locale.value)
+    description.push(periodLabel(finiteWindow.value), t('subscriptionProgress.remaining'), amount)
+    if (amount !== money(remaining)) description.push('(' + money(remaining) + ')')
+  } else if (plan) {
+    description.push(t(plan.state === 'unlimited' ? 'subscriptionProgress.unlimited' : 'subscriptionProgress.unknown'))
+  } else {
+    description.push(t(subscriptionStore.error ? 'subscriptionProgress.unknown' : 'subscriptionProgress.loading'))
+  }
+  return description.filter(Boolean).join(' ') + '. ' + t('subscriptionProgress.viewDetails')
 })
 
 function planName(plan: SubscriptionAllowance) {
@@ -180,13 +197,6 @@ function closeTooltip(restoreFocus = false) {
   panel.close()
   if (restoreFocus) triggerRef.value?.focus()
 }
-// The panel closes itself on Escape and on an outside press (useHeaderPanel); Escape also hands focus back here.
-function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && panel.open.value) {
-    event.preventDefault()
-    closeTooltip(true)
-  }
-}
 function handleFocusOut(event: FocusEvent) {
   if (event.relatedTarget instanceof Node && !containerRef.value?.contains(event.relatedTarget)) closeTooltip()
 }
@@ -195,11 +205,7 @@ watch(subscriptionFeatureEnabled, (enabled) => {
   else subscriptionStore.fetchActiveSubscriptions().catch(() => {})
 })
 onMounted(() => {
-  document.addEventListener('keydown', handleKeydown)
   if (subscriptionFeatureEnabled.value) subscriptionStore.fetchActiveSubscriptions().catch(() => {})
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('keydown', handleKeydown)
 })
 </script>
 
@@ -210,11 +216,19 @@ onBeforeUnmount(() => {
 .subscription-mini-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subscription-mini-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .subscription-mini-more { margin-inline-start: 0.4rem; }
+.subscription-narrow { display: none; }
+.subscription-period { margin-inline-end: 0.1em; }
+@media (max-width: 359px) { .subscription-period { display: none; } }
+/* Retain the period and the balance first. All plans stay in the same disclosure. */
+@media (max-width: 1279px) {
+  .subscription-wide { display: none; }
+  .subscription-narrow { display: inline; }
+}
 /* The limiting window's meter in the readout: a 2px line along the control's foot, clear of the figure's descenders;
    while the panel is open the ink foot takes its place and the panel shows the full meters. */
 .subscription-mini-line { position: absolute; right: var(--ag-g-9, 9px); bottom: 0; left: var(--ag-g-9, 9px); height: 2px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .subscription-mini-line > span { display: block; height: 100%; background: var(--ag-series-1, currentColor); }
-.subscription-mini-line[data-tone='warn'] > span { background: var(--ag-warn, currentColor); }
+.subscription-mini-line[data-tone='warn'] > span { background: var(--ag-warn-ink, currentColor); }
 .subscription-mini-line[data-tone='crit'] > span { background: var(--ag-crit, currentColor); }
 .subscription-mini-trigger[aria-expanded='true'] .subscription-mini-line { display: none; }
 

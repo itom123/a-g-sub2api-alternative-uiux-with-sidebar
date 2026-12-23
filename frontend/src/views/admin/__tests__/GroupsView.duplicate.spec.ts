@@ -69,7 +69,10 @@ vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key, locale: ref('en') })
+    useI18n: () => ({
+      t: (key: string, args?: { id?: number }) => args?.id != null ? `${key} #${args.id}` : key,
+      locale: ref('en')
+    })
   }
 })
 
@@ -155,6 +158,7 @@ function mountView() {
   return mount(GroupsView, {
     global: {
       stubs: {
+        Teleport: true,
         AppLayout: AppLayoutStub,
         TablePageLayout: TablePageLayoutStub,
         DataTable: DataTableStub,
@@ -432,13 +436,15 @@ describe('GroupsView duplicate action', () => {
       await wrapper.get('[data-testid="codex-manifest-dropdown"] button').trigger('click')
       expect(wrapper.get('[data-testid="codex-manifest-selected-tags"]').text()).toContain('Manifest account')
 
-      await wrapper.get('[aria-label="remove account 5"]').trigger('click')
+      await wrapper.get('[aria-label="admin.groups.codexModelsManifest.removeAccount #5"]').trigger('click')
       expect(wrapper.find('[data-testid="codex-manifest-selected-tags"]').exists()).toBe(false)
       await wrapper.get('#edit-group-form').trigger('submit')
       expect(updateGroup).not.toHaveBeenCalled()
       expect(wrapper.find('[data-testid="codex-manifest-validation-error"]').exists()).toBe(true)
 
       await search.trigger('focus')
+      await vi.advanceTimersByTimeAsync(0)
+      await flushPromises()
       await wrapper.get('[data-testid="codex-manifest-dropdown"] button').trigger('click')
       expect(wrapper.get('[data-testid="codex-manifest-selected-tags"]').text()).toContain('Manifest account')
       const fallback = wrapper.get('[data-testid="codex-manifest-fallback-toggle"]')

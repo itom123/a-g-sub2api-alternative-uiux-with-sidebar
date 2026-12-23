@@ -1,5 +1,5 @@
 <template>
-  <div :class="flat ? '' : 'card overflow-hidden'">
+  <div class="usage-records" :class="flat ? '' : 'card overflow-hidden'">
     <div
       v-if="showIpGeoToolbar"
       class="flex items-center justify-end gap-2 border-b border-gray-200 px-4 py-2 dark:border-dark-700"
@@ -19,6 +19,7 @@
     <div class="overflow-auto">
       <DataTable
         :columns="columns"
+        :show-mobile-field="showMobileField"
         :data="data"
         :loading="loading"
         :server-side-sort="serverSideSort"
@@ -170,21 +171,21 @@
             <div class="space-y-1 text-sm">
               <div class="flex items-center gap-2">
                 <div class="inline-flex items-center gap-1">
-                  <Icon name="arrowDown" size="sm" class="h-3.5 w-3.5 text-emerald-500" />
+                  <Icon name="arrowDown" size="sm" role="img" :aria-label="t('admin.usage.inputTokens')" class="h-3.5 w-3.5 text-emerald-500" />
                   <span class="font-medium text-gray-900 dark:text-white">{{ row.input_tokens?.toLocaleString() || 0 }}</span>
                 </div>
                 <div class="inline-flex items-center gap-1">
-                  <Icon name="arrowUp" size="sm" class="h-3.5 w-3.5 text-violet-500" />
+                  <Icon name="arrowUp" size="sm" role="img" :aria-label="t('admin.usage.outputTokens')" class="h-3.5 w-3.5 text-violet-500" />
                   <span class="font-medium text-gray-900 dark:text-white">{{ row.output_tokens?.toLocaleString() || 0 }}</span>
                 </div>
               </div>
               <div v-if="row.cache_read_tokens > 0 || row.cache_creation_tokens > 0" class="flex items-center gap-2">
                 <div v-if="row.cache_read_tokens > 0" class="inline-flex items-center gap-1">
-                  <Icon name="inbox" size="compact" class="text-sky-500" />
+                  <Icon name="inbox" size="compact" role="img" :aria-label="t('admin.usage.cacheReadTokens')" class="text-sky-500" />
                   <span class="font-medium text-sky-600 dark:text-sky-400">{{ formatCacheTokens(row.cache_read_tokens) }}</span>
                 </div>
                 <div v-if="row.cache_creation_tokens > 0" class="inline-flex items-center gap-1">
-                  <Icon name="edit" size="compact" class="text-amber-500" />
+                  <Icon name="edit" size="compact" role="img" :aria-label="t('admin.usage.cacheCreationTokens')" class="text-amber-500" />
                   <span class="font-medium text-amber-600 dark:text-amber-400">{{ formatCacheTokens(row.cache_creation_tokens) }}</span>
                   <span v-if="row.cache_creation_1h_tokens > 0" class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-orange-100 text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">1h</span>
                   <span v-if="(row.cache_creation_12h_tokens ?? 0) > 0" class="inline-flex items-center rounded px-1 py-px text-[10px] font-medium leading-tight bg-orange-100 text-orange-600 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/20 dark:text-orange-400 dark:ring-orange-500/30">12h</span>
@@ -193,27 +194,32 @@
               </div>
               <div v-if="hasImageInputTokens(row)" class="flex items-center gap-2">
                 <div class="inline-flex items-center gap-1">
-                  <Icon name="photo" size="compact" class="text-fuchsia-500" />
+                  <Icon name="photo" size="compact" class="text-fuchsia-500" role="img" :aria-label="t('usage.imageInputTokens')" />
                   <span class="font-medium text-fuchsia-600 dark:text-fuchsia-400">{{ row.image_input_tokens.toLocaleString() }}</span>
                 </div>
               </div>
               <div v-if="hasImageOutputTokens(row)" class="flex items-center gap-2">
                 <div class="inline-flex items-center gap-1">
-                  <Icon name="photo" size="compact" class="text-pink-500" />
+                  <Icon name="photo" size="compact" class="text-pink-500" role="img" :aria-label="t('usage.imageOutputTokens')" />
                   <span class="font-medium text-pink-600 dark:text-pink-400">{{ row.image_output_tokens.toLocaleString() }}</span>
                 </div>
               </div>
             </div>
-            <!-- Token Detail Tooltip -->
-            <div
-              class="group relative"
-              @mouseenter="showTokenTooltip($event, row)"
-              @mouseleave="hideTokenTooltip"
+            <button
+              type="button"
+              class="group relative usage-info"
+              data-breakdown="tokens"
+              :aria-label="t('usage.tokenDetails')"
+              :aria-expanded="active('tokens', row)"
+              :aria-controls="active('tokens', row) ? detailId : undefined"
+              :aria-describedby="active('tokens', row) ? detailId : undefined"
+              @mouseenter="preview($event, 'tokens', row)"
+              @mouseleave="leave"
+              @focus="preview($event, 'tokens', row)"
+              @click.stop="activate($event, 'tokens', row)"
             >
-              <div class="flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-100 transition-colors group-hover:bg-blue-100 dark:bg-gray-700 dark:group-hover:bg-blue-900/50">
-                <Icon name="infoCircle" size="xs" class="text-gray-400 group-hover:text-blue-500 dark:text-gray-500 dark:group-hover:text-blue-400" />
-              </div>
-            </div>
+              <Icon name="infoCircle" size="sm" />
+            </button>
           </div>
         </template>
 
@@ -227,16 +233,21 @@
                 :title="t('admin.usage.longContextPricingTooltip')"
                 class="inline-flex items-center rounded px-1 py-px text-[10px] font-semibold leading-tight bg-amber-100 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:ring-amber-500/30"
               >{{ t('admin.usage.longContext') }}</span>
-              <!-- Cost Detail Tooltip -->
-              <div
-                class="group relative"
-                @mouseenter="showTooltip($event, row)"
-                @mouseleave="hideTooltip"
+              <button
+                type="button"
+                class="group relative usage-info"
+                data-breakdown="cost"
+                :aria-label="t('usage.costDetails')"
+                :aria-expanded="active('cost', row)"
+                :aria-controls="active('cost', row) ? detailId : undefined"
+                :aria-describedby="active('cost', row) ? detailId : undefined"
+                @mouseenter="preview($event, 'cost', row)"
+                @mouseleave="leave"
+                @focus="preview($event, 'cost', row)"
+                @click.stop="activate($event, 'cost', row)"
               >
-                <div class="flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-100 transition-colors group-hover:bg-blue-100 dark:bg-gray-700 dark:group-hover:bg-blue-900/50">
-                  <Icon name="infoCircle" size="xs" class="text-gray-400 group-hover:text-blue-500 dark:text-gray-500 dark:group-hover:text-blue-400" />
-                </div>
-              </div>
+                <Icon name="infoCircle" size="sm" />
+              </button>
             </div>
             <div v-if="showAccountBilling && row.account_rate_multiplier != null" class="mt-0.5 text-[11px] text-orange-500 dark:text-orange-400">
               A ¥{{ cnyNumber(accountBilled(row), 6) }}
@@ -254,7 +265,7 @@
                 : LATENCY_BAR_CLASSES[durationSeverity(row.duration_ms ?? 0)]"
               aria-hidden="true"
             ></span>
-            <div class="grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs">
+            <div class="ag-latency-grid grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs">
               <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstToken') }}</span>
               <span v-if="row.first_token_ms != null" class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_token_ms)]">{{ formatDuration(row.first_token_ms) }}</span>
               <span v-else class="text-gray-400 dark:text-gray-500">-</span>
@@ -324,18 +335,17 @@
     </div>
   </div>
 
-  <!-- Token Tooltip Portal -->
   <Teleport to="body">
     <div
-      v-if="tokenTooltipVisible"
-      ref="tokenTooltipEl"
-      class="fixed z-[9999] pointer-events-none"
-      :style="{
-        left: tokenTooltipPosition.x + 'px',
-        top: tokenTooltipPosition.y + 'px'
-      }"
+      v-if="detail"
+      :id="detailId"
+      ref="panel"
+      role="tooltip"
+      class="fixed ag-help-tooltip usage-breakdown"
+      @mouseenter="stay"
+      @mouseleave="leave"
     >
-      <div class="whitespace-nowrap rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl dark:border-gray-600 dark:bg-gray-800">
+      <template v-if="tokenTooltipData">
         <div class="space-y-1.5">
           <div>
             <div class="text-xs font-semibold text-gray-300 mb-1">{{ t('usage.tokenDetails') }}</div>
@@ -413,23 +423,8 @@
             <span class="font-semibold text-blue-400">{{ ((tokenTooltipData?.input_tokens || 0) + (tokenTooltipData?.output_tokens || 0) + (tokenTooltipData?.cache_creation_tokens || 0) + (tokenTooltipData?.cache_read_tokens || 0)).toLocaleString() }}</span>
           </div>
         </div>
-        <div class="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800"></div>
-      </div>
-    </div>
-  </Teleport>
-
-  <!-- Cost Tooltip Portal -->
-  <Teleport to="body">
-    <div
-      v-if="tooltipVisible"
-      ref="tooltipEl"
-      class="fixed z-[9999] pointer-events-none"
-      :style="{
-        left: tooltipPosition.x + 'px',
-        top: tooltipPosition.y + 'px'
-      }"
-    >
-      <div class="whitespace-nowrap rounded-lg border border-gray-700 bg-gray-900 px-3 py-2.5 text-xs text-white shadow-xl dark:border-gray-600 dark:bg-gray-800">
+      </template>
+      <template v-else-if="tooltipData">
         <div class="space-y-1.5">
           <!-- Cost Breakdown -->
           <div class="mb-2 border-b border-gray-700 pb-1.5">
@@ -551,8 +546,7 @@
             </div>
           </template>
         </div>
-        <div class="absolute right-full top-1/2 h-0 w-0 -translate-y-1/2 border-b-[6px] border-r-[6px] border-t-[6px] border-b-transparent border-r-gray-900 border-t-transparent dark:border-r-gray-800"></div>
-      </div>
+      </template>
     </div>
   </Teleport>
 </template>
@@ -560,11 +554,11 @@
 <script setup lang="ts">
 import { cnyNumber } from '@/utils/currency'
 
-import { computed, nextTick, ref, type Ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { formatDateTime, formatReasoningEffort, reasoningEffortValuesEqual } from '@/utils/format'
-import { getTooltipPosition } from '@/utils/floatingPanel'
+import { useUsageBreakdown } from './useUsageBreakdown'
 import { formatCacheTokens, formatMultiplier } from '@/utils/formatters'
 import { formatTokenPricePerMillion } from '@/utils/usagePricing'
 import { getUsageServiceTierLabel } from '@/utils/usageServiceTier'
@@ -734,17 +728,26 @@ const copyRequestId = (requestId: string) => copyIdentifier(requestId, t('admin.
 const copyUpstreamRequestId = (upstreamRequestId: string) =>
   copyIdentifier(upstreamRequestId, t('admin.usage.upstreamRequestIdCopied'))
 
-// Tooltip state - cost
-const tooltipVisible = ref(false)
-const tooltipPosition = ref({ x: 0, y: 0 })
-const tooltipEl = ref<HTMLElement | null>(null)
-const tooltipData = ref<AdminUsageLog | null>(null)
+const { detail, panel, id: detailId, preview, activate, stay, leave, close, active } = useUsageBreakdown()
+const tokenTooltipData = computed(() => detail.value?.kind === 'tokens' ? detail.value.row : null)
+const tooltipData = computed(() => detail.value?.kind === 'cost' ? detail.value.row : null)
+watch([() => props.data, () => props.columns, () => props.loading], close)
 
-// Tooltip state - token
-const tokenTooltipVisible = ref(false)
-const tokenTooltipPosition = ref({ x: 0, y: 0 })
-const tokenTooltipEl = ref<HTMLElement | null>(null)
-const tokenTooltipData = ref<AdminUsageLog | null>(null)
+function showMobileField(key: string, row: AdminUsageLog): boolean {
+  switch (key) {
+    case 'username': return !!row.user?.username?.trim()
+    case 'api_key': return !!row.api_key?.name
+    case 'account': return !!row.account?.name
+    case 'reasoning_effort': return !!row.reasoning_effort || hasReasoningEffortMapping(row)
+    case 'endpoint': return !!row.inbound_endpoint?.trim() || (showUpstreamEndpoint && !!row.upstream_endpoint?.trim())
+    case 'group': return !!row.group
+    case 'ip_address': return !!row.ip_address
+    case 'user_agent': return !!row.user_agent
+    case 'request_id': return !!row.request_id
+    case 'upstream_request_id': return !!row.upstream_request_id
+    default: return true
+  }
+}
 
 const getRequestTypeLabel = (row: AdminUsageLog): string => {
   const requestType = resolveUsageRequestType(row)
@@ -781,53 +784,67 @@ const formatDuration = (ms: number | null | undefined): string => {
   if (totalSec < 3600) return `${Math.floor(totalSec / 60)}m ${totalSec % 60}s`
   return `${Math.floor(totalSec / 3600)}h ${Math.floor((totalSec % 3600) / 60)}m`
 }
-
-// 浮层默认放在图标右侧，放不下时翻到左侧或贴视口边缘（见 getTooltipPosition）
-const placeTooltip = async (
-  rect: DOMRect,
-  tipEl: Ref<HTMLElement | null>,
-  position: Ref<{ x: number; y: number }>
-) => {
-  // 先放在左上角渲染，测量时宽度不受右侧剩余空间挤压
-  position.value = { x: 0, y: 0 }
-  await nextTick()
-  if (!tipEl.value) return
-  const { width, height } = tipEl.value.getBoundingClientRect()
-  const { left, top } = getTooltipPosition(
-    rect,
-    { width, height },
-    document.documentElement.clientWidth || window.innerWidth,
-    window.innerHeight,
-    'right'
-  )
-  position.value = { x: left, y: top }
-}
-
-// Cost tooltip functions
-const showTooltip = (event: MouseEvent, row: AdminUsageLog) => {
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-  tooltipData.value = row
-  tooltipVisible.value = true
-  placeTooltip(rect, tooltipEl, tooltipPosition)
-}
-
-const hideTooltip = () => {
-  tooltipVisible.value = false
-  tooltipData.value = null
-}
-
-// Token tooltip functions
-const showTokenTooltip = (event: MouseEvent, row: AdminUsageLog) => {
-  const target = event.currentTarget as HTMLElement
-  const rect = target.getBoundingClientRect()
-  tokenTooltipData.value = row
-  tokenTooltipVisible.value = true
-  placeTooltip(rect, tokenTooltipEl, tokenTooltipPosition)
-}
-
-const hideTokenTooltip = () => {
-  tokenTooltipVisible.value = false
-  tokenTooltipData.value = null
-}
 </script>
+
+<style scoped>
+.usage-info {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 31px;
+  height: 31px;
+  color: var(--ag-ink);
+}
+.usage-info:hover, .usage-info[aria-expanded="true"] {
+  outline: 1px solid currentColor;
+  outline-offset: -3px;
+}
+.usage-breakdown {
+  z-index: 100000;
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.usage-breakdown .justify-between {
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 2px;
+}
+.usage-breakdown .justify-between > :last-child {
+  margin-inline-start: auto;
+  text-align: end;
+}
+.usage-breakdown .border-t, .usage-breakdown .border-b {
+  border-color: color-mix(in srgb, currentColor 36%, transparent) !important;
+}
+/* Move the whole reading to the next line before splitting paths or numbers. */
+.usage-records :deep(.data-card-field:not(.data-card-field-stacked)) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.usage-records :deep(.data-card-label) { max-width: 100%; }
+.usage-records :deep(.data-card-field:not(.data-card-field-stacked) > .data-card-value) { flex-basis: auto; }
+.usage-records :deep(.data-card .break-all) { word-break: normal; overflow-wrap: anywhere; }
+.usage-records :deep(.data-card [data-field="cost"] .flex),
+.usage-records :deep(.data-card [data-field="tokens"] .flex) {
+  flex-wrap: wrap;
+  justify-content: end;
+  row-gap: 4px;
+}
+.usage-records :deep(.data-card [data-field="tokens"] .inline-flex) {
+  min-width: 0;
+  max-width: 100%;
+}
+.usage-records :deep(.data-card [data-field="tokens"] .inline-flex svg) { flex: none; }
+
+/* On a card, align all three measurements with the other amounts. */
+:deep(.data-card-value) .ag-latency-grid {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+:deep(.data-card-value) .ag-latency-grid > :nth-child(even) {
+  text-align: right;
+  white-space: nowrap;
+}
+</style>

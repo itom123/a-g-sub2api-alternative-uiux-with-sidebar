@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 
 import type { DashboardStats } from '@/types'
@@ -90,6 +90,8 @@ const createDashboardStats = (): DashboardStats => ({
   tpm: 0
 })
 
+enableAutoUnmount(afterEach)
+
 describe('admin DashboardView', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
@@ -119,12 +121,30 @@ describe('admin DashboardView', () => {
     })
   })
 
+  it.each([[null, '—'], [0, '0'], [17, '+17']] as const)('shows the new user count for %s', async (value, expected) => {
+    getSnapshotV2.mockResolvedValueOnce({
+      stats: { ...createDashboardStats(), today_new_users: value }, trend: [], models: []
+    })
+    const wrapper = mount(DashboardView, {
+      global: { stubs: {
+        RouterLink: RouterLinkStub,
+        AppLayout: { template: '<div><slot /></div>' }, LoadingSpinner: true,
+        Icon: true, DateRangePicker: true, Select: true, ModelDistributionChart: true,
+        TokenUsageTrend: true, Line: true
+      } }
+    })
+    await flushPromises()
+    const label = wrapper.findAll('p').find(el => el.text() === 'admin.dashboard.users')
+    expect(label?.element.nextElementSibling?.textContent?.trim()).toBe(expected)
+  })
+
   it('switches metrics and ignores a stale tokens response', async () => {
     let resolveTokens!: (value: any) => void
     getUserUsageTrend.mockImplementationOnce(() => new Promise(resolve => { resolveTokens = resolve }))
     getUserUsageTrend.mockResolvedValueOnce({ trend: [{ date: '2026-01-01', user_id: 2, username: 'spender', email: '', requests: 1, tokens: 10, cost: 5, actual_cost: 5 }] })
     const wrapper = mount(DashboardView, {
       global: { stubs: {
+        RouterLink: RouterLinkStub,
         AppLayout: { template: '<div><slot /></div>' }, LoadingSpinner: true,
         Icon: true, DateRangePicker: true, Select: true, ModelDistributionChart: true,
         TokenUsageTrend: true
@@ -147,6 +167,7 @@ describe('admin DashboardView', () => {
     mount(DashboardView, {
       global: {
         stubs: {
+          RouterLink: RouterLinkStub,
           AppLayout: { template: '<div><slot /></div>' },
           LoadingSpinner: true,
           Icon: true,

@@ -32,16 +32,44 @@
         <div class="analytics-health-copy"><p>{{ localT('healthHint') }}</p><p v-if="!visibleSnapshot.coverage.coverage_complete" class="analytics-caption">{{ localT('partial') }}</p><p class="analytics-caption">{{ localT('lag', { seconds: number(visibleSnapshot.coverage.aggregation_lag_seconds) }) }}</p></div>
       </section>
       <section class="analytics-kpis" :aria-label="localT('overview')">
-        <article class="analytics-kpi"><h3 class="analytics-label">{{ localT('requests') }}</h3><p class="analytics-value">{{ number(visibleSnapshot.metrics.request_count) }}</p><p class="analytics-caption">{{ localT('requestHint', { success: number(visibleSnapshot.metrics.success_requests), errors: number(visibleSnapshot.metrics.error_requests) }) }}</p></article>
-        <article class="analytics-kpi"><h3 class="analytics-label">{{ localT('success') }}</h3><p class="analytics-value" data-testid="monitor-success">{{ observed ? formatMonitorPercent(1 - visibleSnapshot.metrics.error_rate) : '—' }}</p><p class="analytics-caption">{{ localT('rpm') }} {{ number(visibleSnapshot.metrics.rpm) }}</p></article>
-        <article class="analytics-kpi"><h3 class="analytics-label">{{ localT('ttft') }}</h3><p class="analytics-value">{{ formatMonitorMs(visibleSnapshot.metrics.ttft.p50_ms) }}</p><p class="analytics-caption">{{ localT('ttftHint', { p95: formatMonitorMs(visibleSnapshot.metrics.ttft.p95_ms), samples: visibleSnapshot.metrics.ttft.sample_count }) }}</p></article>
-        <article class="analytics-kpi"><h3 class="analytics-label">{{ localT('cache') }}</h3><p class="analytics-value">{{ visibleSnapshot.metrics.cache_rate_denominator > 0 ? formatMonitorPercent(visibleSnapshot.metrics.cache_rate) : '—' }}</p><p class="analytics-caption">{{ localT('cacheHint') }}</p></article>
+        <article class="analytics-kpi"><h3 class="analytics-label">{{ localT('requests') }}</h3><StatFigure class="analytics-value" :value="number(visibleSnapshot.metrics.request_count)" /><p class="analytics-caption">{{ localT('requestHint', { success: number(visibleSnapshot.metrics.success_requests), errors: number(visibleSnapshot.metrics.error_requests) }) }}</p></article>
+        <article class="analytics-kpi"><h3 class="analytics-label">{{ localT('success') }}</h3><StatFigure class="analytics-value" data-testid="monitor-success" :value="observed ? formatMonitorPercent(1 - visibleSnapshot.metrics.error_rate) : '—'" /><p class="analytics-caption">{{ localT('rpm') }} {{ number(visibleSnapshot.metrics.rpm) }}</p></article>
+        <article class="analytics-kpi"><h3 class="analytics-label">{{ localT('ttft') }}</h3><StatFigure class="analytics-value" :value="formatMonitorMs(visibleSnapshot.metrics.ttft.p50_ms)" /><p class="analytics-caption">{{ localT('ttftHint', { p95: formatMonitorMs(visibleSnapshot.metrics.ttft.p95_ms), samples: visibleSnapshot.metrics.ttft.sample_count }) }}</p></article>
+        <article class="analytics-kpi"><h3 class="analytics-label">{{ localT('cache') }}</h3><StatFigure class="analytics-value" :value="visibleSnapshot.metrics.cache_rate_denominator > 0 ? formatMonitorPercent(visibleSnapshot.metrics.cache_rate) : '—'" /><p class="analytics-caption">{{ localT('cacheHint') }}</p></article>
       </section>
       <MonitorTrendChart :trend="visibleSnapshot.trend" :coverage="visibleSnapshot.coverage" />
       <div class="analytics-columns">
         <section class="analytics-panel">
           <div class="analytics-panel-head"><div><h2>{{ localT('channels') }}</h2><p class="analytics-caption">{{ localT('channelsHint') }}</p></div></div>
-          <div v-if="rows.length" class="analytics-table-scroll"><table class="analytics-table"><thead><tr><th>{{ localT('channel') }}</th><th>{{ localT('state') }}</th><th>{{ localT('count') }}</th><th>{{ localT('errorRate') }}</th><th>{{ localT('ttft') }}</th></tr></thead><tbody><tr v-for="row in rows" :key="`${row.platform}:${row.group_id}`"><td><strong>{{ row.group_name || row.platform }}</strong><br /><span class="analytics-caption">{{ row.platform }}<template v-if="row.group_id"> · #{{ row.group_id }}</template></span></td><td><span class="analytics-state" :data-state="row.health.overall"><Icon :name="stateIcon(row.health.overall)" size="sm" />{{ localT(row.health.overall) }}</span></td><td>{{ number(row.metrics.request_count) }}</td><td>{{ row.metrics.request_count ? formatMonitorPercent(row.metrics.error_rate) : '—' }}</td><td>{{ formatMonitorMs(row.metrics.ttft.p50_ms) }}</td></tr></tbody></table></div>
+          <div v-if="rows.length" class="analytics-records">
+            <table class="analytics-table" :aria-label="localT('channels')">
+              <thead>
+                <tr>
+                  <th scope="col">{{ localT('channel') }}</th>
+                  <th scope="col">{{ localT('state') }}</th>
+                  <th scope="col">{{ localT('count') }}</th>
+                  <th scope="col">{{ localT('errorRate') }}</th>
+                  <th scope="col">{{ localT('ttft') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in rows" :key="`${row.platform}:${row.group_id}`">
+                  <td>
+                    <strong>{{ row.group_name || row.platform }}</strong><br />
+                    <span class="analytics-caption">{{ row.platform }}<template v-if="row.group_id"> · #{{ row.group_id }}</template></span>
+                  </td>
+                  <td :data-label="localT('state')">
+                    <span class="analytics-state" :data-state="row.health.overall">
+                      <Icon :name="stateIcon(row.health.overall)" size="sm" />{{ localT(row.health.overall) }}
+                    </span>
+                  </td>
+                  <td :data-label="localT('count')">{{ number(row.metrics.request_count) }}</td>
+                  <td :data-label="localT('errorRate')">{{ row.metrics.request_count ? formatMonitorPercent(row.metrics.error_rate) : '—' }}</td>
+                  <td :data-label="localT('ttft')">{{ formatMonitorMs(row.metrics.ttft.p50_ms) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p v-else class="analytics-caption analytics-empty">{{ localT('empty') }}</p>
         </section>
         <section class="analytics-panel">
@@ -56,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import StatFigure from '@/components/common/StatFigure.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getSnapshot, getDimensions, getMatrix, getErrors, type MonitorFilter, type MonitorRange, type MonitorSnapshot, type MonitorDimensions, type MonitorMatrixRow, type MonitorErrorRow, type HealthState } from '@/api/channelMonitorV2'

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ICON_ONLY_ATTRIBUTE, isIconOnlyButton, markIconOnlyButtons, observeIconOnlyButtons } from '../iconOnlyButtons'
+import { ICON_ONLY_ATTRIBUTE, isIconOnlyButton, markIconOnlyButtons } from '../iconButtonSizing'
+import { observeIconOnlyButtons } from '../iconOnlyButtons'
 import * as segmentedFit from '../segmentedFit'
 
 const SVG = '<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'

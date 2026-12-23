@@ -9,7 +9,7 @@
           {{ t('admin.usage.tokenRanking.userCount', { count: items.length }) }}
         </span>
         <div class="w-28">
-          <Select v-model="limit" :options="limitOptions" @change="load" />
+          <Select :aria-label="t('admin.usage.study.users')" v-model="limit" :options="limitOptions" @change="load" />
         </div>
       </div>
     </div>

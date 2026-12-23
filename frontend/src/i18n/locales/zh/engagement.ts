@@ -10,6 +10,7 @@ export default {
   loadFailed: '预测暂时无法读取，请稍后刷新。',
   empty: '还没有可预测的客户：有使用、充值或余额的正常账号才会出现在这里。',
   noMatch: '没有符合条件的客户。',
+  searchFields: '邮箱或用户名',
   searchPlaceholder: '按邮箱或用户名查找',
   computedAt: '计算于 {time}',
   people: '{count} 人',

@@ -53,7 +53,7 @@
                 t('admin.accounts.stats.totalCost')
               }}</span>
               <div class="rounded-lg bg-emerald-100 p-1.5 dark:bg-emerald-900/30">
-                <Icon name="dollar" size="sm" class="text-emerald-600 dark:text-emerald-400" />
+                <Icon name="banknote" size="sm" class="text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -418,7 +418,7 @@
           <!-- The key (ChartKey, §26): each line's total for the range or the hovered time, outside the canvas. -->
           <ChartKey v-if="trendChartData" ref="keyRoot" class="ag-stats-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" />
           <div class="h-64">
-            <Line v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" :plugins="[key.plugin]" />
+            <Line :aria-label="t('admin.accounts.stats.usageTrend')" v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" :plugins="[key.plugin]" />
             <EmptyState v-else shape="plot" :title="t('admin.dashboard.noDataAvailable')" />
           </div>
         </div>

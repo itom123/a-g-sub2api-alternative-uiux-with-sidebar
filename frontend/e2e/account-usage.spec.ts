@@ -166,7 +166,8 @@ async function assertActualCostVisible(page: Page, projectName: string) {
 
 async function assertGroupDonutPainted(page: Page) {
   const painted = await page.getByTestId('account-insights-charts').locator('.account-group-distribution canvas').evaluate((canvas) => {
-    const context = (canvas as HTMLCanvasElement).getContext('2d')
+    if (!(canvas instanceof HTMLCanvasElement)) return false
+    const context = canvas.getContext('2d')
     if (!context) return false
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
     let painted = 0
@@ -231,13 +232,32 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
   const overview = page.getByTestId('account-overview')
   await expect(overview.getByTestId('balance-card')).toHaveCount(1)
   await expect(overview.locator('.account-figures .account-metric')).toHaveCount(4)
-  await expect(page.getByTestId('account-controls').locator('[data-testid="date-range-card"], [data-testid="refresh-settings-card"]')).toHaveCount(2)
+  const controls = page.getByTestId('account-controls')
+  await expect(controls.locator('[data-testid="date-range-card"], [data-testid="refresh-settings-card"]')).toHaveCount(2)
+  await expect(controls.locator('#account-range-preset button')).toHaveCount(7)
+  await expect(controls.locator('#account-refresh-interval button')).toHaveCount(5)
+  const layoutIssues = await controls.locator('.account-control').evaluateAll(panels => {
+    const issues: string[] = []
+    for (const panel of panels) {
+      const label = panel.querySelector('.account-control-label')!.getBoundingClientRect()
+      const buttons = panel.querySelector('.ag-segmented')!.getBoundingClientRect()
+      const caption = panel.querySelector('.account-control-caption')?.getBoundingClientRect()
+      if (innerWidth < 1280 && caption && (label.right > caption.left + 1 || caption.bottom > buttons.top + 1)) {
+        issues.push('Time zone or countdown overlaps the controls')
+      }
+      for (const el of panel.querySelectorAll('button, .account-control-caption')) {
+        if (el.scrollWidth > el.clientWidth + 1) issues.push(el.textContent || 'Clipped control')
+      }
+    }
+    return issues
+  })
+  expect(layoutIssues).toEqual([])
   await expect(page.getByTestId('account-usage-page').locator('h1')).toHaveCount(0)
   await expect(page.getByTestId('balance-card').locator('meter')).toHaveCount(0)
   await expect(page.getByTestId('balance-card')).not.toContainText('Frozen')
   await expect(page.getByTestId('health-card')).toHaveCount(0)
   await expect(page.getByTestId('health-chip')).toHaveCount(0)
-  await expect(page.getByTestId('account-consistency').locator('.account-consistency-metrics > div')).toHaveCount(8)
+  await expect(page.getByTestId('account-consistency').locator('.account-consistency-metrics > dl.account-metric')).toHaveCount(8)
   const trends = page.getByTestId('account-trends')
   await expect(trends.getByTestId('account-spending-trend')).toBeVisible()
   await expect(trends.getByTestId('account-token-trend')).toBeVisible()
@@ -278,8 +298,8 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
     expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1)
     expect(b.y).toBeGreaterThan(a.y + a.height - 2)
     // Both segmented controls sit on one line of the control bar.
-    const controls = await page.locator('#account-range-preset, #account-refresh-interval').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
-    expect(Math.abs(controls[0] - controls[1])).toBeLessThanOrEqual(1)
+    const controlTops = await page.locator('#account-range-preset, #account-refresh-interval').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
+    expect(Math.abs(controlTops[0] - controlTops[1])).toBeLessThanOrEqual(1)
   }
   // Every figure fits its own column (owner, 6 December: "1,181,869,809 30" read as one number).
   const clipped = await page.locator('.account-metric-value').evaluateAll(values => values.filter(value => value.scrollWidth > value.clientWidth + 1).map(value => value.textContent))
@@ -443,7 +463,7 @@ test('key ranking sort and drill-down expose daily and model data', async ({ pag
   await expect(page.getByTestId('key-model-split')).toContainText('fixture-model')
   await assertActualCostVisible(page, info.project.name)
   if (info.project.name === 'phone') {
-    expect(await page.evaluate(() => document.scrollingElement?.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(await page.evaluate(() => (document.scrollingElement ?? document.documentElement).scrollWidth <= window.innerWidth)).toBe(true)
   }
   await assertRenderedBoundary(page)
   assertBoundary(page, fixture.requests)
@@ -535,9 +555,9 @@ test('low balance uses purchase and redeem fallback, with an independent screens
   // scoped to the exact endpoint so the boundary assertion proves no admin
   // payment config request is needed for the fallback path.
   await fallbackPage.route('**/api/v1/payment/config**', route => route.fulfill({ json: { code: 0, data: { enabled: false, payment_enabled: false } } }))
-  await fallbackPage.evaluate(() => { if (window.__APP_CONFIG__) window.__APP_CONFIG__.payment_enabled = false })
-  await reloadPortal(fallbackPage)
+  // prepare() leaves a storage seed document. Reload the actual dashboard.
   await gotoPortal(fallbackPage, '/dashboard')
+  await reloadPortal(fallbackPage)
   await fallbackPage.getByTestId('service-top-up').click()
   await expect(fallbackPage).toHaveURL(/\/redeem$/)
   await assertRenderedBoundary(fallbackPage)

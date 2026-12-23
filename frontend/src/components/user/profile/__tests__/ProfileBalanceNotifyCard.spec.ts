@@ -1,15 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ProfileBalanceNotifyCard from '../ProfileBalanceNotifyCard.vue'
+import { currencyRate } from '@/utils/currency'
 
-const { sendNotifyEmailCode, verifyNotifyEmail, getProfile } = vi.hoisted(() => ({
+const { sendNotifyEmailCode, verifyNotifyEmail, getProfile, updateProfile, toggleNotifyEmail } = vi.hoisted(() => ({
   sendNotifyEmailCode: vi.fn(),
   verifyNotifyEmail: vi.fn(),
+  updateProfile: vi.fn(),
+  toggleNotifyEmail: vi.fn(),
   getProfile: vi.fn()
 }))
 
 vi.mock('@/api', () => ({
-  userAPI: { sendNotifyEmailCode, verifyNotifyEmail, getProfile }
+  userAPI: { sendNotifyEmailCode, verifyNotifyEmail, getProfile, updateProfile, toggleNotifyEmail }
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ user: null }) }))
 vi.mock('@/stores/app', () => ({
@@ -40,8 +43,49 @@ describe('ProfileBalanceNotifyCard', () => {
   })
 
   afterEach(() => {
+    currencyRate.value = null
     vi.clearAllTimers()
     vi.useRealTimers()
+  })
+
+  it('keeps the converted default visible when a custom threshold fills the field', async () => {
+    currencyRate.value = { cnyPerUsd: 7, rateDate: '', source: 'test', updatedAt: '', nextRefreshAt: '' }
+    const wrapper = mount(ProfileBalanceNotifyCard, {
+      props: { enabled: true, threshold: 5, extraEmails: [], systemDefaultThreshold: 50, userEmail: '' }
+    })
+    const input = wrapper.get('input[type="number"]')
+    const hint = wrapper.get(`#${input.attributes('aria-describedby')}`)
+    expect((input.element as HTMLInputElement).value).toBe('35')
+    expect(hint.text()).toContain('¥350.00')
+    await wrapper.setProps({ systemDefaultThreshold: 0 })
+    expect(hint.text()).not.toContain('¥')
+  })
+
+  it('names each address, blocks a second change during save and rolls back a failed switch', async () => {
+    const entry = { email: 'delivery-team@example.com', verified: true, disabled: false }
+    const wrapper = mount(ProfileBalanceNotifyCard, {
+      props: { enabled: true, threshold: null, extraEmails: [entry], systemDefaultThreshold: 5, userEmail: '' }
+    })
+    const [preference, address] = wrapper.findAll('[role="switch"]')
+    expect(address.attributes('aria-label')).toContain(entry.email)
+    const pending = deferred()
+    toggleNotifyEmail.mockReturnValueOnce(pending.promise.then(() => ({
+      balance_notify_extra_emails: [{ ...entry, disabled: true }]
+    })))
+    await address.trigger('click')
+    expect(preference.attributes('disabled')).toBeDefined()
+    await preference.trigger('click')
+    expect(updateProfile).not.toHaveBeenCalled()
+    pending.resolve()
+    await flushPromises()
+    expect(toggleNotifyEmail).toHaveBeenCalledWith(entry.email, true)
+    expect(address.attributes('aria-checked')).toBe('false')
+    updateProfile.mockRejectedValueOnce(new Error('Try again'))
+    await preference.trigger('click')
+    await flushPromises()
+    expect(updateProfile).toHaveBeenCalledWith({ balance_notify_enabled: false })
+    expect(preference.attributes('aria-checked')).toBe('true')
+    expect(preference.attributes('disabled')).toBeUndefined()
   })
 
   it.each(['remove', 'unmount'])('does not start a pending email timer after %s', async (action) => {

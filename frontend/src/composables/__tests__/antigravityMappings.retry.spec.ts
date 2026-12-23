@@ -47,4 +47,23 @@ describe('Antigravity default mapping cache', () => {
     expect(await fetch()).toEqual([{ from: 'alias', to: 'upstream-model' }])
     expect(getMapping).toHaveBeenCalledTimes(2)
   })
+
+  it.each([null, [], [{ from: 'a', to: 'b' }], { items: [], total: 0 }, { invalid: null }, 'html'].map(bad => ({ bad })))(
+    'keeps malformed defaults out of the editor and retries $bad',
+    async ({ bad }) => {
+      getMapping.mockResolvedValueOnce(bad).mockResolvedValueOnce({ alias: 'model' })
+      const { fetchAntigravityDefaultMappings: fetch } = await import('../useModelWhitelist')
+      expect(await fetch()).toEqual([])
+      expect(await fetch()).toEqual([{ from: 'alias', to: 'model' }])
+    }
+  )
+
+  it('keeps edits local to the form that owns the rows', async () => {
+    getMapping.mockResolvedValue({ alias: 'model' })
+    const { fetchAntigravityDefaultMappings: fetch } = await import('../useModelWhitelist')
+    const rows = await fetch()
+    rows[0].to = 'user edit'
+    expect(await fetch()).toEqual([{ from: 'alias', to: 'model' }])
+    expect(getMapping).toHaveBeenCalledTimes(1)
+  })
 })

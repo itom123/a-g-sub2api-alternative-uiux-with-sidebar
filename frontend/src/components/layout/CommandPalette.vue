@@ -153,6 +153,7 @@ function scrollActiveIntoView() {
 }
 
 function onPanelKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
   const count = results.value.length
   if (event.key === 'Escape') {
     event.preventDefault()
@@ -185,6 +186,7 @@ function onPanelKeydown(event: KeyboardEvent) {
 
 // Ctrl/⌘ K opens the palette from anywhere, unless another dialog already owns the keyboard.
 function onGlobalKeydown(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
   if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return
   if (!paletteOpen.value && document.querySelector('[aria-modal="true"]')) return
   event.preventDefault()

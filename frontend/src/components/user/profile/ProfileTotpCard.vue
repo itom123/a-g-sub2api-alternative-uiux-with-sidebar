@@ -11,15 +11,18 @@
     <div class="px-6 py-6">
       <!-- Loading state -->
       <div v-if="loading" class="flex items-center justify-center py-8">
-        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-500"></div>
+        <LoadingSpinner size="xl" />
       </div>
 
-      <!-- Feature disabled globally -->
-      <div v-else-if="status && !status.feature_enabled" class="flex items-center gap-4 py-4">
-        <div class="flex-shrink-0 rounded-full bg-gray-100 p-3 dark:bg-dark-700">
-          <Icon name="exclamationTriangle" size="lg" class="text-gray-400" />
-        </div>
-        <div>
+      <div v-else-if="!status" role="alert" class="flex flex-wrap items-center justify-between gap-3">
+        <p>{{ t('profile.totp.loadFailed') }}</p>
+        <button type="button" class="btn btn-secondary" @click="loadStatus">
+          {{ t('common.refresh') }}
+        </button>
+      </div>
+      <div v-else-if="!status.feature_enabled" class="flex items-start gap-3">
+        <Icon name="exclamationTriangle" size="lg" class="shrink-0 text-gray-400" />
+        <div class="min-w-0">
           <p class="font-medium text-gray-700 dark:text-gray-300">
             {{ t('profile.totp.featureDisabled') }}
           </p>
@@ -28,51 +31,31 @@
           </p>
         </div>
       </div>
-
-      <!-- 2FA Enabled -->
-      <div v-else-if="status?.enabled" class="flex items-center justify-between">
-        <div class="flex items-center gap-4">
-          <div class="flex-shrink-0 rounded-full bg-green-100 p-3 dark:bg-green-900/30">
-            <Icon name="shield" size="lg" class="text-green-600 dark:text-green-400" />
-          </div>
-          <div>
+      <div v-else class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex min-w-0 flex-[1_1_16rem] items-start gap-3">
+          <Icon name="shield" size="lg" class="shrink-0" :class="status.enabled ? 'text-green-600 dark:text-green-400' : 'text-gray-400'" />
+          <div class="min-w-0">
             <p class="font-medium text-gray-900 dark:text-white">
-              {{ t('profile.totp.enabled') }}
+              {{ status.enabled ? t('profile.totp.enabled') : t('profile.totp.notEnabled') }}
             </p>
-            <p v-if="status.enabled_at" class="text-sm text-gray-500 dark:text-gray-400">
-              {{ t('profile.totp.enabledAt') }}: {{ formatDate(status.enabled_at) }}
+            <p v-if="status.enabled && status.enabled_at" class="text-sm text-gray-500 dark:text-gray-400">
+              {{ t('profile.totp.enabledAt') }}
+              {{ formatDateTimeToMinute(new Date(status.enabled_at * 1000), locale) }}
+            </p>
+            <p v-else-if="!status.enabled" class="text-sm text-gray-500 dark:text-gray-400">
+              {{ t('profile.totp.notEnabledHint') }}
             </p>
           </div>
         </div>
         <button
+          v-if="status.enabled"
           type="button"
           class="btn btn-outline-danger"
           @click="showDisableDialog = true"
         >
           {{ t('profile.totp.disable') }}
         </button>
-      </div>
-
-      <!-- 2FA Not Enabled -->
-      <div v-else class="flex items-center justify-between">
-        <div class="flex items-center gap-4">
-          <div class="flex-shrink-0 rounded-full bg-gray-100 p-3 dark:bg-dark-700">
-            <Icon name="shield" size="lg" class="text-gray-400" />
-          </div>
-          <div>
-            <p class="font-medium text-gray-700 dark:text-gray-300">
-              {{ t('profile.totp.notEnabled') }}
-            </p>
-            <p class="text-sm text-gray-500 dark:text-gray-400">
-              {{ t('profile.totp.notEnabledHint') }}
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          class="btn btn-primary"
-          @click="showSetupModal = true"
-        >
+        <button v-else type="button" class="btn btn-primary" @click="showSetupModal = true">
           {{ t('profile.totp.enable') }}
         </button>
       </div>
@@ -95,15 +78,17 @@
 </template>
 
 <script setup lang="ts">
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { totpAPI } from '@/api'
+import { formatDateTimeToMinute } from '@/utils/format'
 import type { TotpStatus } from '@/types'
 import TotpSetupModal from './TotpSetupModal.vue'
 import TotpDisableDialog from './TotpDisableDialog.vue'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const loading = ref(true)
 const status = ref<TotpStatus | null>(null)
@@ -114,8 +99,8 @@ const loadStatus = async () => {
   loading.value = true
   try {
     status.value = await totpAPI.getStatus()
-  } catch (error) {
-    console.error('Failed to load TOTP status:', error)
+  } catch {
+    status.value = null
   } finally {
     loading.value = false
   }
@@ -129,18 +114,6 @@ const handleSetupSuccess = () => {
 const handleDisableSuccess = () => {
   showDisableDialog.value = false
   loadStatus()
-}
-
-const formatDate = (timestamp: number) => {
-  // Backend returns Unix timestamp in seconds, convert to milliseconds
-  const date = new Date(timestamp * 1000)
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
 }
 
 onMounted(() => {

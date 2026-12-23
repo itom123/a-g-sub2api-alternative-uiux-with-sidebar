@@ -24,7 +24,7 @@ export default {
     unknown: 'Unknown',
     oneTime: 'One-time',
     planFallback: 'Plan #{id}',
-    morePlans: '+{count} plans',
+    morePlans: '+{count} plan | +{count} plans',
     loading: 'Loading subscriptions…',
     loadError: 'Subscription quotas could not be loaded.',
     refreshError: 'Refresh failed. Showing the last successful snapshot.',
@@ -138,6 +138,7 @@ export default {
     notConfiguredTitle: 'Page URL not configured',
     notConfiguredDesc: 'The URL for this custom page has not been properly configured.',
     tableOfContents: 'Contents',
+    loadFailed: 'Could not load this page. Try again.',
     copyCode: 'Copy',
     copiedCode: 'Copied',
     copyCodeFailed: 'Failed'
@@ -252,6 +253,7 @@ export default {
     qr: {
       scanToPay: 'Scan to Pay',
       scanAlipay: 'Alipay QR Payment',
+      wechatCode: 'WeChat Pay QR code',
       scanWxpay: 'WeChat QR Payment',
       scanAlipayHint: 'Open Alipay on your phone and scan the QR code to pay',
       scanWxpayHint: 'Open WeChat on your phone and scan the QR code to pay',
@@ -436,6 +438,7 @@ export default {
         description: 'Enable subscription checkout for selected campus accounts, then save. Administrators always have access.',
         placeholder: 'Example: 123; email; ',
         search: 'Find an account by name or email',
+        searchPrompt: 'Name or email',
         searchHint: 'Showing up to 20 matches. Search for another account; selections are kept until you save.',
       },
       todayRevenue: 'Today Revenue',

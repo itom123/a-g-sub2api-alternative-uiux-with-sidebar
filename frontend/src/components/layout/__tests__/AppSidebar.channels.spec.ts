@@ -3,6 +3,9 @@ import { enableAutoUnmount, mount, RouterLinkStub } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 import AppSidebar from '../AppSidebar.vue'
 
+const prefetch = vi.hoisted(() => ({ triggerPrefetch: vi.fn(), cancelPendingPrefetch: vi.fn() }))
+vi.mock('@/composables/useRoutePrefetch', () => ({ useRoutePrefetch: () => prefetch }))
+
 const auth = reactive({ isAdmin: true, isSimpleMode: true })
 const app = reactive({
   siteName: 'AG',
@@ -49,7 +52,34 @@ describe('channel navigation', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('waits for pointer or keyboard intent and cancels crossings and clicks', async () => {
+    vi.useFakeTimers()
+    prefetch.triggerPrefetch.mockClear()
+    const { wrapper } = renderLinks()
+    const link = wrapper.get('[data-prefetch-path="/monitor"]')
+    await link.trigger('pointerenter')
+    await vi.advanceTimersByTimeAsync(90)
+    await link.trigger('pointerleave')
+    await vi.advanceTimersByTimeAsync(150)
+    expect(prefetch.triggerPrefetch).not.toHaveBeenCalled()
+    await link.trigger('pointerenter')
+    await vi.advanceTimersByTimeAsync(100)
+    await link.get('.sidebar-label').trigger('pointerenter')
+    await vi.advanceTimersByTimeAsync(50)
+    expect(prefetch.triggerPrefetch).toHaveBeenCalledWith(expect.anything(), '/monitor')
+    await link.trigger('pointerleave')
+    await link.trigger('focus')
+    await vi.advanceTimersByTimeAsync(150)
+    expect(prefetch.triggerPrefetch).toHaveBeenCalledTimes(2)
+    await link.trigger('blur')
+    await link.trigger('focus')
+    await link.trigger('click')
+    await vi.advanceTimersByTimeAsync(150)
+    expect(prefetch.triggerPrefetch).toHaveBeenCalledTimes(2)
   })
 
   it.each([true, false])('honors both public switches independently in simple mode (admin=%s)', async (isAdmin) => {

@@ -1,3 +1,6 @@
+import { createI18n } from 'vue-i18n'
+import en from '@/i18n/locales/en/fleet'
+import zh from '@/i18n/locales/zh/fleet'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
@@ -24,11 +27,6 @@ vi.mock('@/api/openclaw', () => ({
   reviewAdminOpenClawAccessRequest: vi.fn(),
   setAdminOpenClawAccessPolicy: vi.fn(),
 }))
-
-vi.mock('vue-i18n', async () => {
-  const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
-  return { ...actual, useI18n: () => ({ t: (key: string) => key }) }
-})
 
 const SelectStub = defineComponent({
   props: ['modelValue', 'options'],
@@ -90,9 +88,10 @@ const busy = workspace({
   last_request_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
 })
 
-async function mountFleet() {
+async function mountFleet(locale = 'en') {
+  const i18n = createI18n({ legacy: false, locale, messages: { en: { fleet: en }, zh: { fleet: zh } } })
   const wrapper = mount(OpenClawFleetView, {
-    global: { stubs: { AppLayout: { template: '<div><slot /></div>' }, Select: SelectStub, DataTable: true, RefreshButton: true, PageLoading: true } },
+    global: { plugins: [i18n], stubs: { AppLayout: { template: '<div><slot /></div>' }, Select: SelectStub, DataTable: true, RefreshButton: true, PageLoading: true } },
   })
   await flushPromises()
   return wrapper
@@ -124,6 +123,17 @@ describe('OpenClaw fleet usage', () => {
   afterEach(() => {
     currencyRate.value = null
     vi.clearAllMocks()
+  })
+
+  it('translates the model editor and usage, and preserves workspace and model names', async () => {
+    const wrapper = await mountFleet('zh')
+    expect(wrapper.get('.fleet-search').attributes('placeholder')).toBe('搜索用户或工作区')
+    expect(wrapper.get('.fleet-ws-name').text()).toBe('Idle workspace')
+    expect(wrapper.get('[data-testid="fleet-services"]').text()).toContain('尚未完成设置')
+    expect(usageCells(wrapper)[1]).toContain('近 7 天：1 次请求 · ¥14.00')
+    await openEditor(wrapper)
+    expect(wrapper.get('[data-testid="fleet-model-default"]').attributes('aria-label')).toBe('Idle workspace 的默认模型')
+    expect(wrapper.get('[data-testid="fleet-model-toggle"]').attributes('aria-label')).toBe('启用 gpt-5.6-sol')
   })
 
   it('shows ledger requests beside spend instead of a zero call count', async () => {

@@ -2,32 +2,38 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="min-w-[12rem] flex-1 sm:max-w-64">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.redeem.searchCodes')"
-              class="input"
-              @input="handleSearch"
-            />
-          </div>
-          <Select
-            v-model="filters.type"
-            :options="filterTypeOptions"
-            class="w-36"
-            @change="loadCodes"
-          />
-          <Select
-            v-model="filters.status"
-            :options="filterStatusOptions"
-            class="w-36"
-            @change="loadCodes"
-          />
-
-          <!-- Right: Action buttons -->
-          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+        <RecordToolbar>
+          <template #fields>
+            <div class="min-w-[12rem] flex-1 sm:max-w-64">
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.redeem.searchCodes')"
+                :aria-label="t('admin.redeem.searchCodes')"
+                :title="t('admin.redeem.searchCodes')"
+                :data-ag-short-prompt="t('common.search')"
+                class="input"
+                @input="handleSearch"
+              />
+            </div>
+            <PhoneFilterDisclosure :active-count="activeFilterCount">
+              <Select
+                v-model="filters.type"
+                :aria-label="t('admin.redeem.columns.type')"
+                :options="filterTypeOptions"
+                class="w-36"
+                @change="loadCodes"
+              />
+              <Select
+                v-model="filters.status"
+                :aria-label="t('admin.redeem.columns.status')"
+                :options="filterStatusOptions"
+                class="w-36"
+                @change="loadCodes"
+              />
+            </PhoneFilterDisclosure>
+          </template>
+          <template #tools>
             <button
               @click="loadCodes"
               :disabled="loading"
@@ -36,23 +42,26 @@
             >
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
             </button>
-            <button @click="handleExportCodes" class="btn btn-secondary">
-              {{ t('admin.redeem.exportCsv') }}
+            <button @click="handleExportCodes" class="btn btn-secondary" :title="t('admin.redeem.exportCsv')" :aria-label="t('admin.redeem.exportCsv')">
+              <Icon name="download" size="md" class="mr-2" />
+              <span class="ag-tool-label">{{ t('admin.redeem.exportCsv') }}</span>
             </button>
             <button
               data-test="batch-update-open"
+              :title="t('admin.redeem.batchUpdate')"
+              :aria-label="t('admin.redeem.batchUpdate')"
               @click="openBatchUpdateDialog"
               :disabled="selectedCount === 0 || batchUpdating"
               class="btn btn-secondary"
             >
               <Icon name="edit" size="md" class="mr-2" />
-              {{ t('admin.redeem.batchUpdate') }}
+              <span class="ag-tool-label">{{ t('admin.redeem.batchUpdate') }}</span>
             </button>
             <button @click="showGenerateDialog = true" class="btn btn-primary">
               {{ t('admin.redeem.generateCodes') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -70,7 +79,9 @@
               data-test="select-all-codes"
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              :aria-label="t('common.selectVisible')"
               :checked="allVisibleSelected"
+              :indeterminate="someVisibleSelected"
               @click.stop
               @change="toggleSelectAllVisible($event)"
             />
@@ -81,6 +92,7 @@
               data-test="select-code"
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              :aria-label="t('common.selectRow', { name: '#' + row.id })"
               :checked="selectedCodeIds.has(row.id)"
               @click.stop
               @change="toggleSelectRow(row.id, $event)"
@@ -100,8 +112,8 @@
                 ]"
                 :title="copiedCode === value ? t('admin.redeem.copied') : t('keys.copyToClipboard')"
               >
-                <Icon v-if="copiedCode !== value" name="copy" size="sm" :stroke-width="2" />
-                <Icon name="check" size="sm" v-else :stroke-width="2" />
+                <Icon v-if="copiedCode !== value" name="copy" size="sm" />
+                <Icon name="check" size="sm" v-else />
               </button>
             </div>
           </template>
@@ -267,20 +279,21 @@
           </h2>
           <form @submit.prevent="handleGenerateCodes" class="space-y-4">
             <div>
-              <label class="input-label">{{ t('admin.redeem.codeType') }}</label>
-              <Select v-model="generateForm.type" :options="typeOptions" />
+              <label :for="`${fieldId}-generate-form-type`" class="input-label">{{ t('admin.redeem.codeType') }}</label>
+              <Select :id="`${fieldId}-generate-form-type`" v-model="generateForm.type" :options="typeOptions" />
             </div>
             <!-- 余额/并发类型：显示数值输入 -->
             <div v-if="generateForm.type !== 'subscription' && generateForm.type !== 'invitation'">
-              <label class="input-label">
+              <label :for="`${fieldId}-generate-form-value`" class="input-label">
                 {{
                   generateForm.type === 'balance'
                     ? t('admin.redeem.amount')
                     : t('admin.redeem.columns.value')
                 }}
               </label>
-              <CurrencyInput v-if="generateForm.type === 'balance'" v-model.number="generateForm.value" min="0.01" step="0.01" required class="input" />
+              <CurrencyInput :id="`${fieldId}-generate-form-value`" v-if="generateForm.type === 'balance'" v-model.number="generateForm.value" min="0.01" step="0.01" required class="input" />
               <input v-else
+                :id="`${fieldId}-generate-form-value`"
                 v-model.number="generateForm.value"
                 type="number"
                 step="1"
@@ -298,8 +311,8 @@
             <!-- 订阅类型：显示分组选择和有效天数 -->
             <template v-if="generateForm.type === 'subscription'">
               <div>
-                <label class="input-label">{{ t('admin.redeem.selectGroup') }}</label>
-                <Select
+                <label :for="`${fieldId}-generate-form-group-id`" class="input-label">{{ t('admin.redeem.selectGroup') }}</label>
+                <Select :id="`${fieldId}-generate-form-group-id`"
                   v-model="generateForm.group_id"
                   :options="subscriptionGroupOptions"
                   :placeholder="t('admin.redeem.selectGroupPlaceholder')"
@@ -329,8 +342,8 @@
                 </Select>
               </div>
               <div>
-                <label class="input-label">{{ t('admin.redeem.validityDays') }}</label>
-                <input
+                <label :for="`${fieldId}-generate-form-validity-days`" class="input-label">{{ t('admin.redeem.validityDays') }}</label>
+                <input :id="`${fieldId}-generate-form-validity-days`"
                   v-model.number="generateForm.validity_days"
                   type="number"
                   min="1"
@@ -359,6 +372,7 @@
                 </button>
               </div>
               <input
+                :aria-label="t('admin.redeem.customExpiryDays')"
                 v-if="generateForm.expiry_option === 'custom'"
                 v-model.number="generateForm.custom_expiry_days"
                 type="number"
@@ -370,8 +384,8 @@
               />
             </div>
             <div>
-              <label class="input-label">{{ t('admin.redeem.count') }}</label>
-              <input
+              <label :for="`${fieldId}-generate-form-count`" class="input-label">{{ t('admin.redeem.count') }}</label>
+              <input :id="`${fieldId}-generate-form-count`"
                 v-model.number="generateForm.count"
                 type="number"
                 min="1"
@@ -422,6 +436,7 @@
                 {{ t('admin.redeem.batchFields.status') }}
               </label>
               <Select
+                :aria-label="t('admin.redeem.batchFields.status')"
                 v-if="batchUpdateForm.update_status"
                 v-model="batchUpdateForm.status"
                 data-test="batch-status-select"
@@ -439,8 +454,9 @@
                 {{ t('admin.redeem.batchFields.expiresAt') }}
               </label>
               <template v-if="batchUpdateForm.update_expires_at">
-                <Select v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" />
+                <Select :aria-label="t('admin.redeem.batchFields.expiresAt')" v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" />
                 <input
+                  :aria-label="t('admin.redeem.batchFields.expiresAt')"
                   v-if="batchUpdateForm.expires_mode === 'custom'"
                   v-model="batchUpdateForm.expires_at_local"
                   type="datetime-local"
@@ -463,6 +479,7 @@
                 {{ t('admin.redeem.batchFields.notes') }}
               </label>
               <textarea
+                :aria-label="t('admin.redeem.batchFields.notes')"
                 v-if="batchUpdateForm.update_notes"
                 data-test="batch-notes-input"
                 v-model="batchUpdateForm.notes"
@@ -482,6 +499,7 @@
                 {{ t('admin.redeem.batchFields.group') }}
               </label>
               <Select
+                :aria-label="t('admin.redeem.batchFields.group')"
                 v-if="batchUpdateForm.update_group_id"
                 v-model="batchUpdateForm.group_id"
                 :options="batchGroupOptions"
@@ -520,7 +538,7 @@
               <div
                 class="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30"
               >
-                <Icon name="check" size="md" class="text-green-600 dark:text-green-400" :stroke-width="2" />
+                <Icon name="check" size="md" class="text-green-600 dark:text-green-400" />
               </div>
               <div>
                 <h2 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -532,16 +550,18 @@
               </div>
             </div>
             <button
+              :aria-label="t('common.close')"
               @click="closeResultDialog"
               class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
             >
-              <Icon name="x" size="md" :stroke-width="2" />
+              <Icon name="x" size="md" />
             </button>
           </div>
           <!-- Content -->
           <div class="p-5">
             <div class="relative">
               <textarea
+                :aria-label="t('admin.redeem.generateCodesTitle')"
                 readonly
                 :value="generatedCodesText"
                 :style="{ height: textareaHeight }"
@@ -560,12 +580,12 @@
                 copiedAll ? 'btn-success' : 'btn-secondary'
               ]"
             >
-              <Icon v-if="!copiedAll" name="copy" size="sm" :stroke-width="2" />
-              <Icon name="check" size="sm" v-else :stroke-width="2" />
+              <Icon v-if="!copiedAll" name="copy" size="sm" />
+              <Icon name="check" size="sm" v-else />
               {{ copiedAll ? t('admin.redeem.copied') : t('admin.redeem.copyAll') }}
             </button>
             <button @click="downloadGeneratedCodes" class="btn btn-primary flex items-center gap-2">
-              <Icon name="download" size="sm" :stroke-width="2" />
+              <Icon name="download" size="sm" />
               {{ t('admin.redeem.download') }}
             </button>
           </div>
@@ -579,7 +599,7 @@
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 import { cnyNumber } from '@/utils/currency'
 
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import { useId, ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
@@ -602,14 +622,18 @@ import type {
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
+import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import GroupBadge from '@/components/common/GroupBadge.vue'
 import GroupOptionItem from '@/components/common/GroupOptionItem.vue'
 import Icon from '@/components/icons/Icon.vue'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -750,6 +774,7 @@ const filters = reactive({
   type: '',
   status: ''
 })
+const activeFilterCount = computed(() => Object.values(filters).filter(Boolean).length)
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
@@ -773,6 +798,7 @@ const {
   selectedSet: selectedCodeIds,
   selectedCount,
   allVisibleSelected,
+  someVisibleSelected,
   select,
   deselect,
   clear: clearSelectedCodes,

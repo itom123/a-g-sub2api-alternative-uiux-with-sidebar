@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import UpstreamRequestIdHeaderField from '../UpstreamRequestIdHeaderField.vue'
 
 vi.mock('vue-i18n', async () => {
@@ -22,10 +22,18 @@ function mountField(props: { platform?: string; type?: string; modelValue?: stri
   })
 }
 
+enableAutoUnmount(afterEach)
+
+async function readHelp(wrapper: ReturnType<typeof mountField>) {
+  expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+  await wrapper.get('[tabindex="0"]').trigger('focusin')
+  return wrapper.get('[role="tooltip"]').text()
+}
+
 describe('UpstreamRequestIdHeaderField', () => {
-  it('lists relay and official header examples for API key accounts', () => {
+  it('lists relay and official header examples for API key accounts', async () => {
     const wrapper = mountField({ platform: 'openai', type: 'apikey' })
-    const text = wrapper.text()
+    const text = await readHelp(wrapper)
 
     expect(text).toContain('admin.accounts.upstreamRequestIdHeaderHelp.intro')
     expect(text).toContain('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle')
@@ -37,9 +45,9 @@ describe('UpstreamRequestIdHeaderField', () => {
     expect(text).toContain('x-request-id')
   })
 
-  it('lists only the official header for accounts that connect to the platform directly', () => {
+  it('lists only the official header for accounts that connect to the platform directly', async () => {
     const wrapper = mountField({ platform: 'anthropic', type: 'oauth' })
-    const text = wrapper.text()
+    const text = await readHelp(wrapper)
 
     expect(text).toContain('admin.accounts.upstreamRequestIdHeaderHelp.official:Anthropic')
     expect(text).toContain('request-id')
@@ -47,9 +55,9 @@ describe('UpstreamRequestIdHeaderField', () => {
     expect(text).not.toContain('X-Oneapi-Request-Id')
   })
 
-  it('omits the examples section when no header is known for the platform', () => {
+  it('omits the examples section when no header is known for the platform', async () => {
     const wrapper = mountField({ platform: 'kimi', type: 'oauth' })
-    const text = wrapper.text()
+    const text = await readHelp(wrapper)
 
     expect(text).toContain('admin.accounts.upstreamRequestIdHeaderHelp.intro')
     expect(text).not.toContain('admin.accounts.upstreamRequestIdHeaderHelp.examplesTitle')

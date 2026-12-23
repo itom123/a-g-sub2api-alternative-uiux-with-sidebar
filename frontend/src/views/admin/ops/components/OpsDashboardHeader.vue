@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import EmptyState from '@/components/common/EmptyState.vue'
 import GlitchValue from '@/components/common/GlitchValue.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { useId, computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Select from '@/components/common/Select.vue'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
@@ -16,6 +16,8 @@ import type { OpsRequestDetailsPreset } from './OpsRequestDetailsModal.vue'
 import { useAdminSettingsStore } from '@/stores'
 import { formatDateTimeLocalInput, formatNumber } from '@/utils/format'
 import { formatMemorySizeMB } from '../utils/opsFormatters'
+
+const fieldId = useId()
 
 type RealtimeWindow = '1min' | '5min' | '30min' | '1h'
 
@@ -598,7 +600,7 @@ const outputTpsLadder = computed(() => {
     { key: 'p5', label: 'P5', value: tps?.p5 },
     { key: 'p10', label: 'P10', value: tps?.p10 },
     { key: 'p50', label: 'P50', value: tps?.p50 },
-    { key: 'avg', label: 'Avg', value: tps?.avg }
+    { key: 'avg', label: t('admin.ops.avg'), value: tps?.avg }
   ], (value) => (isFiniteNumber(value) ? value.toFixed(1) : '—'))
 })
 
@@ -1236,6 +1238,7 @@ function handleToolbarRefresh() {
       <div class="flex flex-wrap items-center gap-3">
         <template v-if="!props.fullscreen">
           <Select
+            :aria-label="t('admin.ops.errorLog.platform')"
             :model-value="platform"
             :options="platformOptions"
             class="w-full sm:w-[140px]"
@@ -1243,6 +1246,7 @@ function handleToolbarRefresh() {
           />
 
           <Select
+            :aria-label="t('admin.ops.errorLog.group')"
             :model-value="groupId"
             :options="groupOptions"
             class="w-full sm:w-[160px]"
@@ -1252,14 +1256,16 @@ function handleToolbarRefresh() {
           <div class="mx-1 hidden h-4 w-[1px] bg-gray-200 dark:bg-dark-700 sm:block"></div>
 
           <Select
+            :aria-label="t('admin.ops.systemLogs.timeRange')"
             :model-value="timeRange"
             :options="timeRangeOptions"
-            class="relative w-full sm:w-[150px]"
+            class="relative w-full sm:w-44"
             @update:model-value="handleTimeRangeChange"
           />
         </template>
 
         <Select
+          :aria-label="t('admin.settings.opsMonitoring.queryMode')"
           v-if="false"
           :model-value="queryMode"
           :options="queryModeOptions"
@@ -1286,7 +1292,7 @@ function handleToolbarRefresh() {
           :title="t('admin.ops.alertRules.title')"
           @click="emit('openAlertRules')"
         >
-          <Icon name="bell" size="sm" :stroke-width="2" />
+          <Icon name="bell" size="sm" />
           <span class="hidden sm:inline">{{ t('admin.ops.alertRules.manage') }}</span>
         </button>
 
@@ -1310,7 +1316,7 @@ function handleToolbarRefresh() {
           :title="t('admin.ops.fullscreen.enter')"
           @click="emit('enterFullscreen')"
         >
-          <Icon name="expand" size="sm" :stroke-width="2" />
+          <Icon name="expand" size="sm" />
         </button>
       </div>
     </div>
@@ -1541,7 +1547,7 @@ function handleToolbarRefresh() {
             </li>
           </ol>
           <p class="ag-ops-note">
-            Avg <strong>{{ formatMs(durationAvgMs) }}</strong> ms · Max <strong>{{ formatMs(durationMaxMs) }}</strong> ms
+            {{ t('admin.ops.avg') }} <strong>{{ formatMs(durationAvgMs) }}</strong> ms · {{ t('admin.ops.max') }} <strong>{{ formatMs(durationMaxMs) }}</strong> ms
           </p>
         </div>
 
@@ -1628,7 +1634,7 @@ function handleToolbarRefresh() {
             </li>
           </ol>
           <p class="ag-ops-note">
-            Avg <strong>{{ formatMs(ttftAvgMs) }}</strong> ms · Max <strong>{{ formatMs(ttftMaxMs) }}</strong> ms
+            {{ t('admin.ops.avg') }} <strong>{{ formatMs(ttftAvgMs) }}</strong> ms · {{ t('admin.ops.max') }} <strong>{{ formatMs(ttftMaxMs) }}</strong> ms
             <template v-if="ttftLimitMs != null"> · {{ t('admin.ops.metricGauge.limit', { value: `${formatMs(ttftLimitMs)} ms` }) }}</template>
           </p>
         </div>
@@ -1752,20 +1758,20 @@ function handleToolbarRefresh() {
     <BaseDialog :show="showCustomTimeRangeDialog" :title="t('admin.ops.timeRange.custom')" width="narrow" @close="handleCustomTimeRangeCancel">
       <div class="space-y-4">
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label :for="`${fieldId}-custom-start-time-input`" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             {{ t('admin.ops.customTimeRange.startTime') }}
           </label>
-          <input
+          <input :id="`${fieldId}-custom-start-time-input`"
             v-model="customStartTimeInput"
             type="datetime-local"
             class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-dark-600 dark:bg-dark-800 dark:text-white"
           />
         </div>
         <div>
-          <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+          <label :for="`${fieldId}-custom-end-time-input`" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
             {{ t('admin.ops.customTimeRange.endTime') }}
           </label>
-          <input
+          <input :id="`${fieldId}-custom-end-time-input`"
             v-model="customEndTimeInput"
             type="datetime-local"
             class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-dark-600 dark:bg-dark-800 dark:text-white"

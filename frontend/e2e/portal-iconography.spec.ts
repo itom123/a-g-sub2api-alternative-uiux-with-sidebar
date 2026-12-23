@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { hasStoredHarnessOwner, mockHarnessOwner, prepare } from './fixtures'
 import { rowActionRoutes } from './row-action-fixtures'
 import { iconPaths } from '../src/components/icons/iconPaths'
+import { labelIssues } from './field-labels'
 import { trackPageReads } from './page-readiness'
 
 // Include sibling tabs as well as visible sidebar destinations. Payment handoffs,
@@ -147,6 +148,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(tab).toHaveAttribute('aria-selected', 'true')
       await settled()
       await page.evaluate(() => document.fonts.ready)
+      expect(await labelIssues(page.locator('main.ag-workspace')), await tab.innerText()).toEqual([])
       const glyph = await tab.locator('.ag-icon').boundingBox()
       expect(glyph!.width).toBeGreaterThanOrEqual(19)
       expect(glyph!.height).toBeGreaterThanOrEqual(19)
@@ -167,6 +169,7 @@ test('the complete canonical family fits its optical frame at real interface siz
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.setContent(`<style>body{background:white;color:black;font:12px monospace;display:grid;grid-template-columns:repeat(8,1fr);gap:16px}article{border:1px solid #999;min-height:80px;padding:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}label{width:100%}svg{flex:none}</style>${cells}`)
   const outside = await page.locator('svg').evaluateAll(nodes => nodes.flatMap(svg => {
+    if (!(svg instanceof SVGSVGElement)) throw new Error('Expected an SVG icon')
     const b = svg.getBBox()
     // One SVG unit for the 0.75-unit square caps/joins, with retained inset.
     return b.x < 3 || b.y < 3 || b.x + b.width > 21 || b.y + b.height > 21 ? [svg.dataset.name] : []
@@ -174,3 +177,24 @@ test('the complete canonical family fits its optical frame at real interface siz
   expect(outside, 'Every path retains cap/join clearance').toEqual([])
   await page.screenshot({ path: info.outputPath('canonical-family.png'), fullPage: true })
 })
+
+for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
+  test(`public notices stay readable on narrow screens · ${locale}`, async ({ page }, info) => {
+    await prepare(page, theme, false, 'user', locale)
+    await page.setViewportSize({ width: info.project.name === 'phone' ? 320 : 639, height: 844 })
+    for (const [path, selector] of [
+      ['/register', '.ag-private-notice p, .ag-private-ack'],
+      ['/home', '.ag-ipcheck-promise'],
+      ['/connect', '.connect-note'],
+    ]) {
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      const notes = page.locator(selector)
+      await expect(notes.first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      expect(await notes.evaluateAll(elements => elements.filter(el => {
+        const style = getComputedStyle(el)
+        return parseFloat(style.fontSize) < 14.9 || el.scrollWidth > el.clientWidth + 1
+      }).map(el => el.className)), path).toEqual([])
+    }
+  })
+}

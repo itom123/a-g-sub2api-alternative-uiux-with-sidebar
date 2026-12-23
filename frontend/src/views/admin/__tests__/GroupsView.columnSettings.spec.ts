@@ -463,11 +463,18 @@ describe('admin GroupsView column settings', () => {
     ])
 
     const wrapper = await mountView()
-    const text = wrapper.get('[data-test="billing-type-cell"]').text()
+    const cell = wrapper.get('[data-test="billing-type-cell"]')
+    const details = '[data-testid="group-subscription-details"]'
+    expect(cell.find(details).exists()).toBe(false)
+    await cell.get('[tabindex="0"]').trigger('focusin')
+    const text = cell.get(details).text()
 
     expect(text).not.toContain('/d')
     expect(text).toContain('¥12 / ¥50/w')
     expect(text).not.toContain('/mo')
     expect(text).toContain('Active packs: 2')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(cell.find(details).exists()).toBe(false)
   })
 })

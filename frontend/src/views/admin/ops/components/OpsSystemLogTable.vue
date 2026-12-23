@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useMediaQuery } from '@vueuse/core'
@@ -12,6 +14,7 @@ import { extractApiErrorMessage } from '@/utils/apiError'
 
 const appStore = useAppStore()
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 
 // 与 DataTable 一致：< 768px 切换为卡片视图，避免宽表在移动端被截断。
 const isDesktopViewport = useMediaQuery('(min-width: 768px)')
@@ -283,8 +286,12 @@ const saveRuntimeConfig = async () => {
 }
 
 const resetRuntimeConfig = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.resetRuntimeConfigConfirm'))
-  if (!ok) return
+  if (!await confirmAction({
+    title: t('admin.ops.systemLogs.resetDefaults'),
+    message: t('admin.ops.systemLogs.resetRuntimeConfigConfirm'),
+    confirmText: t('admin.ops.systemLogs.resetDefaults'),
+    danger: true
+  })) return
 
   runtimeSaving.value = true
   try {
@@ -309,8 +316,6 @@ const resetRuntimeConfig = async () => {
 }
 
 const cleanupCurrentFilter = async () => {
-  const ok = window.confirm(t('admin.ops.systemLogs.cleanupConfirm'))
-  if (!ok) return
   try {
     const payload = {
       start_time: toRFC3339(filters.start_time),
@@ -327,6 +332,13 @@ const cleanupCurrentFilter = async () => {
       model: filters.model.trim() || undefined,
       q: filters.q.trim() || undefined
     }
+    if (!await confirmAction({
+      title: t('admin.ops.systemLogs.cleanCurrentFilters'),
+      message: t('admin.ops.systemLogs.cleanupConfirm'),
+      subject: [payload.host, payload.level, payload.component].filter(Boolean).join(' · '),
+      confirmText: t('common.delete'),
+      danger: true
+    })) return
     const res = await opsAPI.cleanupSystemLogs(payload)
     appStore.showSuccess(t('admin.ops.systemLogs.cleanupSuccess', { count: res.deleted || 0 }))
     page.value = 1
@@ -419,7 +431,7 @@ onMounted(async () => {
         <div class="text-xs font-semibold text-gray-700 dark:text-gray-200">{{ t('admin.ops.systemLogs.runtimeConfig') }}</div>
         <span v-if="runtimeLoading" class="text-xs text-gray-500">{{ t('common.loading') }}</span>
       </div>
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-6">
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 min-[1664px]:grid-cols-6">
         <label class="text-xs text-gray-600 dark:text-gray-300">
           {{ t('admin.ops.systemLogs.level') }}
           <Select v-model="runtimeConfig.level" class="mt-1" :options="runtimeLevelOptions" />
@@ -446,7 +458,7 @@ onMounted(async () => {
           <LogRetentionSelect v-model="runtimeConfig.request_retention_days" :label="t('admin.ops.systemLogs.requestRetentionDays')" allow-forever class="mt-1" />
           <span class="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">{{ t('admin.ops.systemLogs.requestRetentionDaysHint') }}</span>
         </label>
-        <div class="md:col-span-2 xl:col-span-6">
+        <div class="col-span-full">
           <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
               <label class="inline-flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
@@ -477,10 +489,10 @@ onMounted(async () => {
       <p v-if="health.last_error" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ t('admin.ops.systemLogs.latestWriteError') }} {{ health.last_error }}</p>
     </div>
 
-    <div class="mb-4 grid grid-cols-1 gap-3 md:grid-cols-5">
+    <div class="mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-3">
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.timeRange') }}
-        <Select v-model="filters.time_range" class="mt-1" :options="timeRangeOptions" />
+        <Select v-model="filters.time_range" :aria-label="t('admin.ops.systemLogs.timeRange')" class="mt-1" :options="timeRangeOptions" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.startTime') }}
@@ -492,7 +504,7 @@ onMounted(async () => {
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.level') }}
-        <Select v-model="filters.level" class="mt-1" :options="filterLevelOptions" />
+        <Select v-model="filters.level" :aria-label="t('admin.ops.systemLogs.level')" class="mt-1" :options="filterLevelOptions" />
       </label>
       <label class="text-xs text-gray-600 dark:text-gray-300">
         {{ t('admin.ops.systemLogs.component') }}
@@ -598,5 +610,6 @@ onMounted(async () => {
         @update:page-size="onPageSizeChange"
       />
     </div>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
 </template>

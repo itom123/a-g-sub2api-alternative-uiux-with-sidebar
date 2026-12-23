@@ -17,10 +17,11 @@ vi.mock('@/api/admin', () => ({
 
 vi.mock('vue-i18n', async () => {
   const actual = await vi.importActual<typeof import('vue-i18n')>('vue-i18n')
+  const { default: en } = await import('@/i18n/locales/en/admin/accounts')
   return {
     ...actual,
     useI18n: () => ({
-      t: (key: string) => key,
+      t: (key: string) => key === 'admin.accounts.requestUnit' ? en.accounts.requestUnit : key,
       locale: { value: 'en' }
     })
   }
@@ -159,7 +160,8 @@ describe('AccountUsageCell', () => {
     expect(getUsage).toHaveBeenCalledWith(6403)
     expect(wrapper.text()).toContain('56 req')
     expect(wrapper.find('[title="usage.accountBilled"]').text()).toBe('A ¥2.63')
-    expect(wrapper.find('[title="usage.userBilled"]').text()).toBe('· U ¥0.00')
+    expect(wrapper.get('.ag-readings [title="usage.userBilled"]').text()).toBe('U ¥0.00')
+    expect(wrapper.get('.ag-readings [title="admin.accounts.stats.requests"]').text()).toBe('56 req')
     wrapper.unmount()
   })
 
@@ -2504,9 +2506,19 @@ describe('AccountUsageCell', () => {
 
     const text = wrapper.text()
     expect(text).toContain('ai studio paid')
-    expect(text).toContain('admin.accounts.gemini.quotaPolicy.title')
     expect(text).toContain('admin.accounts.gemini.quotaPolicy.simulatedNote')
+    const help = wrapper.get('[data-testid="gemini-quota-policy"]')
+    expect(help.attributes('aria-expanded')).toBe('false')
+    await help.trigger('click')
+    await flushPromises()
+    const policy = document.getElementById(help.attributes('aria-controls')!)
+    expect(policy?.textContent).toContain('admin.accounts.gemini.quotaPolicy.title')
+    expect(policy?.querySelector('a')?.href).toBe('https://ai.google.dev/pricing')
+    expect(document.activeElement).toBe(policy?.querySelector('a'))
+    await help.trigger('click')
+    expect(policy?.isConnected).toBe(false)
     expect(getUsage).toHaveBeenCalledWith(4003)
+    wrapper.unmount()
   })
 
   it('Anthropic OAuth 会渲染 7d F (Fable) 进度条，且 7d S 逻辑保留', async () => {

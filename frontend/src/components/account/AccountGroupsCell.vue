@@ -46,10 +46,11 @@
               {{ t('admin.accounts.groupCountTotal', { count: groups.length }) }}
             </span>
             <button
+              :aria-label="t('common.close')"
               @click="showPopover = false"
               class="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
             >
-              <Icon name="x" size="compact" :stroke-width="2" />
+              <Icon name="x" size="compact" />
             </button>
           </div>
           <div class="flex flex-wrap gap-1.5 max-h-64 overflow-y-auto">

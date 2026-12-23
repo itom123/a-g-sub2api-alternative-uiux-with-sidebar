@@ -37,7 +37,7 @@
     <!-- Error Info Indicator -->
     <HelpTooltip v-if="hasError && account.error_message" :spaced="false" width-class="w-max max-w-[300px]">
       <template #trigger>
-        <Icon name="questionCircle" size="sm" class="cursor-help text-red-500 transition-colors hover:text-red-600 dark:text-red-400 dark:hover:text-red-300" :stroke-width="2" />
+        <Icon name="questionCircle" size="sm" class="cursor-help text-red-500 transition-colors hover:text-red-600 dark:text-red-400 dark:hover:text-red-300" />
       </template>
       <div class="whitespace-pre-wrap break-words leading-relaxed">{{ account.error_message }}</div>
     </HelpTooltip>
@@ -48,7 +48,7 @@
         <span
           class="ag-status-chip cursor-help bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
         >
-          <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
+          <Icon name="exclamationTriangle" size="xs" />
           <span class="ag-status-chip-name">429</span>
         </span>
       </template>
@@ -80,7 +80,7 @@
             v-if="item.kind === 'credits_exhausted'"
             class="ag-status-chip cursor-help bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
           >
-            <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
+            <Icon name="exclamationTriangle" size="xs" />
             <span class="ag-status-chip-name">{{ t('admin.accounts.status.creditsExhausted') }}</span>
             <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
           </span>
@@ -89,7 +89,7 @@
             v-else-if="item.kind === 'credits_active'"
             class="ag-status-chip cursor-help bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
           >
-            <span aria-hidden="true">⚡</span>
+            <Icon name="bolt" size="xs" />
             <span class="ag-status-chip-name">{{ formatScopeName(item.model) }}</span>
             <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
           </span>
@@ -98,7 +98,7 @@
             v-else
             class="ag-status-chip cursor-help bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
           >
-            <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
+            <Icon name="exclamationTriangle" size="xs" />
             <span class="ag-status-chip-name">{{ formatScopeName(item.model) }}</span>
             <span class="ag-status-chip-time">{{ formatCountdown(item.reset_at) }}</span>
           </span>
@@ -119,7 +119,7 @@
         <span
           class="ag-status-chip cursor-help bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
         >
-          <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
+          <Icon name="exclamationTriangle" size="xs" />
           <span class="ag-status-chip-name">529</span>
         </span>
       </template>

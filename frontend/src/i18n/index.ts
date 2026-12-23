@@ -7,9 +7,11 @@ type LocaleMessages = Record<string, any>
 const LOCALE_KEY = 'sub2api_locale'
 const DEFAULT_LOCALE: LocaleCode = 'zh'
 
-const localeLoaders: Record<LocaleCode, () => Promise<{ default: LocaleMessages }>> = {
-  en: () => import('./locales/en'),
-  zh: () => import('./locales/zh')
+type Scope = 'shared' | 'admin'
+type Loader = () => Promise<{ default: LocaleMessages }>
+const localeLoaders: Record<LocaleCode, Record<Scope, Loader>> = {
+  en: { shared: () => import('./locales/en/shared'), admin: () => import('./locales/en') },
+  zh: { shared: () => import('./locales/zh/shared'), admin: () => import('./locales/zh') }
 }
 
 function isLocaleCode(value: string): value is LocaleCode {
@@ -39,20 +41,29 @@ export const i18n = createI18n({
   warnHtmlMessage: false
 })
 
-const loadedLocales = new Set<LocaleCode>()
+const loadedLocales = new Map<LocaleCode, Scope>()
+let scope: Scope = 'shared'
 
 export async function loadLocaleMessages(locale: LocaleCode): Promise<void> {
-  if (loadedLocales.has(locale)) {
-    return
+  if (loadedLocales.get(locale) === scope) return
+  const requested = scope
+  const messages = await localeLoaders[locale][requested]()
+  // Admin navigation can start while a language switch is in flight.
+  if (requested !== scope) return loadLocaleMessages(locale)
+  if (loadedLocales.get(locale) !== scope) {
+    i18n.global.setLocaleMessage(locale, messages.default)
+    loadedLocales.set(locale, scope)
   }
-
-  const loader = localeLoaders[locale]
-  const module = await loader()
-  i18n.global.setLocaleMessage(locale, module.default)
-  loadedLocales.add(locale)
 }
 
-export async function initI18n(): Promise<void> {
+// Keep both admin forms available after first use, also on language changes.
+export function loadAdminLocaleMessages() {
+  scope = 'admin'
+  return loadLocaleMessages(getLocale())
+}
+
+export async function initI18n(adminRoute = false): Promise<void> {
+  if (adminRoute) scope = 'admin'
   const current = getLocale()
   await loadLocaleMessages(current)
   document.documentElement.setAttribute('lang', current)

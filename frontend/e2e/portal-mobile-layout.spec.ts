@@ -46,7 +46,7 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
         return route.fulfill({ json: { code: 0, data: { ...keyList.items[0], group_id: applied } } })
       })
       await page.goto('/keys', { waitUntil: 'domcontentloaded' })
-      const trigger = page.locator('[class~="group/dropdown"] > button').first()
+      const trigger = page.getByTestId('key-group-button').first()
       await trigger.click()
       const panel = page.getByTestId('key-group-picker')
       await expect(panel).toBeVisible()
@@ -56,7 +56,7 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
       const choices = await panel.locator('.ag-group-option').evaluateAll(nodes => nodes.map(el => ({
         width: el.getBoundingClientRect().width, scroll: el.scrollWidth,
         descriptionSize: parseFloat(getComputedStyle(el.querySelector('.ag-group-option-description') || el).fontSize),
-        nameSize: parseFloat(getComputedStyle(el.querySelector('.groupOptionItemBadge > span.min-w-0') || el).fontSize),
+        nameSize: parseFloat(getComputedStyle(el.querySelector('.ag-group-name')!).fontSize),
       })))
       for (const choice of choices) {
         expect(choice.scroll - choice.width).toBeLessThanOrEqual(1)
@@ -73,8 +73,8 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
       await panelBounds(page, panel)
       await page.keyboard.press('Escape')
       await expect(panel).not.toBeVisible()
-      await expect(page.locator('[class~="group/dropdown"] > button').first()).toBeFocused()
-      await page.locator('[class~="group/dropdown"] > button').first().click()
+      await expect(page.getByTestId('key-group-button').first()).toBeFocused()
+      await page.getByTestId('key-group-button').first().click()
       await panel.locator('input[type="search"]').fill('group 12')
       await panel.locator('.ag-group-picker-options > button').click()
       if (width === 390) {
@@ -84,7 +84,7 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
       }
       await expect.poll(() => applied).toBe(12)
       await expect(panel).not.toBeVisible()
-      await expect(page.locator('[class~="group/dropdown"] > button').first()).toContainText('Research API group 12')
+      await expect(page.getByTestId('key-group-button').first()).toContainText('Research API group 12')
     })
   }
 }
@@ -153,7 +153,7 @@ for (const [theme, locale] of [['light', 'zh'], ['dark', 'en']] as const) {
       expect(saved?.platforms).toEqual(config.platforms)
       expect(saved?.ignored_error_categories).toEqual(config.ignored_error_categories)
       await expect(dialog.locator('.monitor-settings-toolbar button')).toBeDisabled()
-      await dialog.getByRole('button', { name: 'Close modal' }).click()
+      await dialog.getByRole('button', { name: locale === 'zh' ? '关闭对话框' : 'Close modal' }).click()
       await expect(dialog).not.toBeVisible()
     })
   }

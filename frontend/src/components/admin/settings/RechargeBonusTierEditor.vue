@@ -85,6 +85,7 @@
             data-testid="recharge-bonus-tier-row"
           >
             <input
+              :aria-label="t('admin.settings.payment.rechargeBonus.minAmountLabel') + ' ' + (index + 1)"
               :value="tier.min_amount ?? ''"
               type="number"
               step="0.01"
@@ -96,6 +97,7 @@
             />
             <div class="relative">
               <input
+                :aria-label="(currentMode === 'discount' ? t('admin.settings.payment.rechargeBonus.percentLabelDiscount') : t('admin.settings.payment.rechargeBonus.percentLabel')) + ' ' + (index + 1)"
                 :value="tier.bonus_percent ?? ''"
                 type="number"
                 step="0.01"
@@ -156,10 +158,10 @@
 
       <!-- 活动文案 -->
       <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
-        <label class="input-label">
+        <label :for="`${fieldId}-notice`" class="input-label">
           {{ t('admin.settings.payment.rechargeBonus.noticeLabel') }}
         </label>
-        <textarea
+        <textarea :id="`${fieldId}-notice`"
           :value="notice ?? ''"
           rows="3"
           class="input"
@@ -176,7 +178,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { useId, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import Icon from '@/components/icons/Icon.vue'
@@ -194,6 +196,8 @@ import {
   type RechargeBonusMode,
   type RechargeBonusTierDraft,
 } from '@/utils/rechargeBonus'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 

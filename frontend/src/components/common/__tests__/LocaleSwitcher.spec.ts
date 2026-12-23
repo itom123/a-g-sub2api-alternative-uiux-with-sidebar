@@ -41,7 +41,7 @@ describe('LocaleSwitcher', () => {
     current.value = 'en'
     const english = mountSwitcher()
     expect(english.get('button').text()).toBe('EN')
-    expect(english.get('button').attributes('aria-label')).toBe('English → 中文')
+    expect(english.get('button').attributes('aria-label')).toBe('EN · English → 中文')
   })
 
   // 分组名称等内容由后端按请求语言返回，已加载的数据要靠整页刷新换成新语言

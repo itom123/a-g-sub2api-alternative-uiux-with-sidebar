@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { DOMWrapper, flushPromises, mount } from '@vue/test-utils'
 
 import BackupView from '../BackupView.vue'
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 
 const {
   getS3Config,
@@ -9,6 +10,7 @@ const {
   getSchedule,
   updateSchedule,
   deleteBackup,
+  restoreBackup,
   listBackups,
   getDownloadURL,
 } = vi.hoisted(() => ({
@@ -17,6 +19,7 @@ const {
   getSchedule: vi.fn(),
   updateSchedule: vi.fn(),
   deleteBackup: vi.fn(),
+  restoreBackup: vi.fn(),
   listBackups: vi.fn(),
   getDownloadURL: vi.fn(),
 }))
@@ -37,7 +40,7 @@ vi.mock('@/api', () => ({
       getBackup: vi.fn(),
       deleteBackup,
       getDownloadURL,
-      restoreBackup: vi.fn(),
+      restoreBackup,
     },
   },
 }))
@@ -90,6 +93,8 @@ function mountBackupView() {
   return wrapper
 }
 
+const activeDialog = () => new DOMWrapper(document.querySelector<HTMLElement>('[role="dialog"]')!)
+
 describe('admin BackupView', () => {
   beforeEach(() => {
     getS3Config.mockResolvedValue({})
@@ -97,6 +102,7 @@ describe('admin BackupView', () => {
     getSchedule.mockResolvedValue({ enabled: false, cron_expr: '', retain_days: 14, retain_count: 10 })
     updateSchedule.mockReset().mockResolvedValue({})
     deleteBackup.mockReset().mockResolvedValue(undefined)
+    restoreBackup.mockReset().mockResolvedValue(baseRecord('manual'))
     listBackups.mockResolvedValue({ items: [] })
     getDownloadURL.mockReset()
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
@@ -285,18 +291,46 @@ describe('admin BackupView', () => {
 
   it('归档删除需要单独确认，有限归档不会显示永不过期', async () => {
     listBackups.mockResolvedValue({ items: [{ ...baseRecord('archived'), monthly_archive: { dates: ['2026-09-01', '2026-09-15'], retain_count: 12 } }] })
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const wrapper = mountBackupView()
     await flushPromises()
     expect(wrapper.text()).toContain('admin.backup.archive.badge')
     expect(wrapper.get('tbody tr td:nth-child(6)').text()).toBe('admin.backup.archive.retainLatest')
     const button = wrapper.findAll('button').find(button => button.text() === 'common.delete')!
     await button.trigger('click')
-    expect(confirm).toHaveBeenCalledWith('admin.backup.archive.deleteConfirm')
+    const dialog = activeDialog()
+    expect(wrapper.getComponent(ConfirmDialog).props('message')).toBe('admin.backup.archive.deleteConfirm')
+    expect(dialog.text()).toContain('archived.sql.gz')
+    await dialog.get('.btn-secondary').trigger('click')
+    await flushPromises()
     expect(deleteBackup).not.toHaveBeenCalled()
-    confirm.mockReturnValue(true)
     await button.trigger('click')
+    await activeDialog().get('.btn-danger').trigger('click')
     await flushPromises()
     expect(deleteBackup).toHaveBeenCalledWith('archived', true)
+  })
+
+  it('keeps the overwrite warning, then requires a masked password for this backup', async () => {
+    listBackups.mockResolvedValue({ items: [baseRecord('manual')] })
+    const wrapper = mountBackupView()
+    await flushPromises()
+    const restore = wrapper.findAll('button').find(button => button.text() === 'admin.backup.actions.restore')!
+    await restore.trigger('click')
+    const warning = activeDialog()
+    expect(wrapper.getComponent(ConfirmDialog).props('message')).toBe('admin.backup.actions.restoreConfirm')
+    expect(warning.text()).toContain('manual.sql.gz')
+    expect(warning.find('input').exists()).toBe(false)
+    await warning.get('.btn-danger').trigger('click')
+    await flushPromises()
+    const dialog = activeDialog()
+    const password = dialog.get('input[type="password"][required]')
+    expect(dialog.text()).toContain('manual.sql.gz')
+    expect(dialog.get('.btn-danger').attributes('disabled')).toBeDefined()
+    await password.trigger('keydown', { key: 'Enter' })
+    expect(restoreBackup).not.toHaveBeenCalled()
+    await password.setValue(' test value ')
+    await dialog.get('.btn-danger').trigger('click')
+    await flushPromises()
+    expect(restoreBackup).toHaveBeenCalledWith('manual', ' test value ')
+    expect(document.querySelector('[role="dialog"] input[type="password"]')).toBeNull()
   })
 })

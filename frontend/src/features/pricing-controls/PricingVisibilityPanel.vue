@@ -7,9 +7,14 @@
       <div class="price-visibility-providers">
         <div v-for="provider in providers" :key="provider.id" class="price-visibility-provider">
           <span>{{ platformLabel(provider.id) }}</span>
-          <button type="button" role="switch" :aria-checked="!policy.hidden_providers.includes(provider.id)" :aria-label="`${platformLabel(provider.id)} ${zh ? '展示报价' : 'show prices'}`" :disabled="saving || loading" @click="toggle(provider.id)">
+          <Toggle
+            :model-value="!policy.hidden_providers.includes(provider.id)"
+            :aria-label="`${platformLabel(provider.id)} ${zh ? '展示报价' : 'show prices'}`"
+            :disabled="saving || loading"
+            @update:model-value="toggle(provider.id)"
+          >
             {{ !policy.hidden_providers.includes(provider.id) ? (zh ? '报价已展示' : 'Prices visible') : (zh ? '报价已隐藏' : 'Prices hidden') }}
-          </button>
+          </Toggle>
         </div>
       </div>
       <p v-if="policy.updated_at" class="price-visibility-saved" role="status">{{ zh ? '上次保存' : 'Last saved' }} {{ new Date(policy.updated_at).toLocaleString(locale) }}</p>
@@ -17,6 +22,7 @@
   </details>
 </template>
 <script setup lang="ts">
+import Toggle from '@/components/common/Toggle.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { platformLabel } from '@/utils/platformColors'
@@ -54,8 +60,7 @@ onMounted(load)
 .price-visibility-body > p { max-width: 85ch; font-size: 12px; line-height: 19px; margin-bottom: 15px; }
 .price-visibility-providers { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 0 24px; }
 .price-visibility-provider { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent); font-size: 13px; min-width: 0; }
-.price-visibility-provider button { font-size: 12px; padding: 7px 9px; border: 1px solid var(--ag-rule); white-space: nowrap; }
-.price-visibility-provider button[aria-checked=true] { background: var(--ag-ink); color: var(--ag-paper); }
-.price-visibility-provider button:disabled { opacity: .5; }
+.price-visibility-provider { --ag-switch-target: var(--ag-control, 39px); }
+.price-visibility-provider > span { overflow-wrap: anywhere; min-width: 0; }
 .price-visibility-saved { margin-top: 15px; margin-bottom: 0 !important; opacity: .72; }
 </style>

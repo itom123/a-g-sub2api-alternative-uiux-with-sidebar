@@ -14,10 +14,7 @@
 
       <!-- 加载状态 -->
       <div v-if="loading" class="flex justify-center py-12">
-        <svg class="h-10 w-10 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
+        <Icon name="loading" size="2xl" class="animate-spin" aria-hidden="true" />
       </div>
 
       <div v-else class="space-y-6">
@@ -43,12 +40,13 @@
                   <label class="relative flex h-6 w-6 cursor-pointer items-center justify-center">
                     <input
                       type="checkbox"
+                      :aria-label="config.groupName"
                       :checked="config.isSelected"
                       @change="toggleExclusiveGroup(config.groupId)"
                       class="peer sr-only"
                     />
                     <div class="h-5 w-5 rounded-md border-2 border-gray-300 transition-all peer-checked:border-primary-500 peer-checked:bg-primary-500 dark:border-dark-500 peer-checked:dark:border-primary-500">
-                      <Icon v-if="config.isSelected" name="check" size="sm" class="h-full w-full text-white" :stroke-width="3" />
+                      <Icon v-if="config.isSelected" name="check" size="sm" class="h-full w-full text-white" />
                     </div>
                   </label>
                 </div>
@@ -75,8 +73,8 @@
 
                 <!-- 专属倍率输入 -->
                 <div class="flex flex-shrink-0 items-center gap-3">
-                  <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
-                  <input
+                  <label :for="`${fieldId}-config-custom-rate-${config.groupId}`" class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
+                  <input :id="`${fieldId}-config-custom-rate-${config.groupId}`"
                     type="number"
                     step="0.001"
                     min="0.001"
@@ -120,6 +118,7 @@
                 <!-- 未开启限制时公开分组恒可用，此处仅作展示；开启后才是真实开关 -->
                 <div class="flex-shrink-0">
                   <input
+                    :aria-label="config.groupName"
                     v-if="restrictPublicGroups"
                     type="checkbox"
                     :checked="config.isSelected"
@@ -130,7 +129,7 @@
                     v-else
                     class="flex h-5 w-5 items-center justify-center rounded-md border-2 border-green-400 bg-green-500 dark:border-green-600 dark:bg-green-600"
                   >
-                    <Icon name="check" size="sm" class="h-full w-full text-white" :stroke-width="3" />
+                    <Icon name="check" size="sm" class="h-full w-full text-white" />
                   </div>
                 </div>
 
@@ -153,8 +152,8 @@
 
                 <!-- 专属倍率输入 -->
                 <div class="flex flex-shrink-0 items-center gap-3">
-                  <label class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
-                  <input
+                  <label :for="`${fieldId}-config-custom-rate-2-${config.groupId}`" class="text-sm font-medium text-gray-600 dark:text-gray-400">{{ t('admin.users.customRate') }}</label>
+                  <input :id="`${fieldId}-config-custom-rate-2-${config.groupId}`"
                     type="number"
                     step="0.001"
                     min="0.001"
@@ -183,10 +182,7 @@
       <div class="flex justify-end gap-3">
         <button @click="$emit('close')" class="btn btn-secondary px-5">{{ t('common.cancel') }}</button>
         <button @click="handleSave" :disabled="submitting || !loaded" class="btn btn-primary px-6">
-          <svg v-if="submitting" class="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
+          <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
           {{ submitting ? t('common.saving') : t('common.save') }}
         </button>
       </div>
@@ -197,13 +193,15 @@
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
-import { ref, watch, computed } from 'vue'
+import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
 import type { AdminUser, Group, GroupPlatform } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
+
+const fieldId = useId()
 
 interface GroupRateConfig {
   groupId: number

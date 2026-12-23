@@ -117,14 +117,48 @@ describe('admin subscription users', () => {
     }
   })
 
+  it.each(['filter', 'assign'])('keeps the latest %s result when responses arrive in reverse order', async scope => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const wrapper = mountView()
+    try {
+      await flushPromises()
+      const assign = scope === 'assign'
+      if (assign) await wrapper.get('button[aria-label="admin.subscriptions.assignSubscription"]').trigger('click')
+      const picker = wrapper.get(`[data-${scope}-user-search]`)
+      const input = picker.get('input')
+      const api = assign ? listUsers : searchUsageUsers
+      const result = (id: number) => {
+        const items = [{ id, email: `user${id}@example.com` }]
+        return assign ? { items } : items
+      }
+      let resolveFirst!: (data: unknown) => void
+      api.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+      api.mockResolvedValueOnce(result(82))
+      await input.setValue('user81')
+      await vi.advanceTimersByTimeAsync(300)
+      const signal = assign ? api.mock.calls[0][3].signal : api.mock.calls[0][1]
+      await input.setValue('user82')
+      expect(signal.aborted).toBe(true)
+      await vi.advanceTimersByTimeAsync(300)
+      resolveFirst(result(81))
+      await flushPromises()
+      expect(picker.get('[role="option"]').text()).toContain('user82@example.com')
+      expect(picker.text()).not.toContain('user81@example.com')
+      await input.trigger('keydown', { key: 'Escape' })
+      expect(input.attributes('aria-expanded')).toBe('false')
+      expect(picker.find('[role="option"]').exists()).toBe(false)
+    } finally {
+      wrapper.unmount()
+      vi.useRealTimers()
+    }
+  })
+
   it('searches current users when assigning a subscription', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     const wrapper = mountView()
     try {
       await flushPromises()
-      await wrapper.findAll('button')
-        .find((button) => button.text() === 'admin.subscriptions.assignSubscription')!
-        .trigger('click')
+      await wrapper.get('button[aria-label="admin.subscriptions.assignSubscription"]').trigger('click')
       const search = wrapper.get('[data-assign-user-search] input')
       await search.trigger('focus')
       await search.setValue('  example.com  ')
@@ -133,12 +167,12 @@ describe('admin subscription users', () => {
 
       expect(listUsers).toHaveBeenCalledWith(1, 30, {
         search: 'example.com', sort_by: 'email', sort_order: 'asc'
-      })
+      }, { signal: expect.any(AbortSignal) })
       expect(searchUsageUsers).not.toHaveBeenCalled()
       const picker = wrapper.get('[data-assign-user-search]')
       expect(picker.text()).toContain('reader@example.com')
       expect(picker.text()).not.toContain('deleted@example.com')
-      await picker.get('button').trigger('click')
+      await picker.get('button[role="option"]').trigger('click')
       expect((search.element as HTMLInputElement).value).toBe('reader@example.com')
     } finally {
       wrapper.unmount()
@@ -151,9 +185,7 @@ describe('admin subscription users', () => {
     const wrapper = mountView()
     try {
       await flushPromises()
-      await wrapper.findAll('button')
-        .find((button) => button.text() === 'admin.subscriptions.assignSubscription')!
-        .trigger('click')
+      await wrapper.get('button[aria-label="admin.subscriptions.assignSubscription"]').trigger('click')
       const form = wrapper.get('#assign-subscription-form')
       form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 3)
       const search = wrapper.get('[data-assign-user-search] input')
@@ -161,7 +193,7 @@ describe('admin subscription users', () => {
       await search.setValue('reader')
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
-      await wrapper.get('[data-assign-user-search] button').trigger('click')
+      await wrapper.get('[data-assign-user-search] button[role="option"]').trigger('click')
 
       await search.setValue(keyword)
       await form.trigger('submit')
@@ -176,7 +208,7 @@ describe('admin subscription users', () => {
       await search.setValue('another')
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
-      await wrapper.get('[data-assign-user-search] button').trigger('click')
+      await wrapper.get('[data-assign-user-search] button[role="option"]').trigger('click')
       await form.trigger('submit')
       await flushPromises()
 
@@ -201,11 +233,11 @@ describe('admin subscription users', () => {
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
 
-      expect(searchUsageUsers).toHaveBeenCalledWith('deleted')
+      expect(searchUsageUsers).toHaveBeenCalledWith('deleted', expect.any(AbortSignal))
       expect(listUsers).not.toHaveBeenCalled()
       const picker = wrapper.get('[data-filter-user-search]')
       expect(picker.text()).toContain('deleted@example.com')
-      await picker.get('button').trigger('click')
+      await picker.get('button[role="option"]').trigger('click')
       expect(listSubscriptions).toHaveBeenLastCalledWith(
         1, expect.any(Number), expect.objectContaining({ user_id: 14 }), expect.any(Object)
       )

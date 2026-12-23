@@ -120,7 +120,6 @@ describe('admin AccountsView — 外审 F2:spark 影子创建接线', () => {
   })
 
   afterEach(() => {
-    vi.unstubAllGlobals()
   })
 
   it('AccountActionMenu 的 duplicate 事件一键复制账号并刷新列表', async () => {
@@ -266,13 +265,11 @@ describe('admin AccountsView — 账号行展示', () => {
     getBatchTodayStats.mockResolvedValue({ stats: {} })
     getAllProxies.mockResolvedValue([])
     getAllGroups.mockResolvedValue([])
-    vi.stubGlobal('confirm', vi.fn(() => true))
   })
 
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
-    vi.unstubAllGlobals()
   })
 
   it('影子行 email 单元格显示 parent_email，PlatformTypeBadge 接收 parent_plan_type/parent_privacy_mode', async () => {

@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
+import { withChartLibrary } from './chart-library'
 import { prepare } from './fixtures'
 
 const thresholds = { minimum_sample: 50, warning_error_rate: .05, critical_error_rate: .2, target_ttft_ms: 1000, warning_ttft_ms: 3000, critical_ttft_ms: 10000, warning_cache_rate: .8, critical_cache_rate: .5, error_weight: .6, ttft_weight: .2, cache_weight: .2 }
@@ -128,11 +129,9 @@ for (const theme of ['light', 'dark'] as const) {
           expect(label.height, 'Measured legend columns keep names to at most two lines').toBeLessThanOrEqual(label.line * 2 + 1)
           expect(label.overflow).toBeLessThanOrEqual(1)
         }
-        const ticks = await monitor.locator('canvas').first().evaluate(canvas => {
-          // vue-chartjs exposes the real native instance; no production-only
-          // test hook or substitute renderer is added for this measurement.
-          const native = (canvas as HTMLCanvasElement & { __vueParentComponent?: any }).__vueParentComponent?.exposed?.chart
-          const chart = native?.value ?? native
+        const ticks = await withChartLibrary(page, Chart => {
+          const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="channel-overview"] canvas')
+          const chart = canvas && Chart.getChart(canvas)
           if (!chart) throw new Error('Native monitor chart is not ready')
           return chart.scales.x.getLabelItems().map((item: any) => {
             chart.ctx.font = item.font.string
@@ -154,7 +153,7 @@ for (const theme of ['light', 'dark'] as const) {
         // Settings remain reachable without replacing the overview, and closing reloads config/data.
         await monitor.getByRole('button', { name: locale === 'zh' ? '监控设置' : 'Monitor settings' }).click()
         await expect(page.getByRole('dialog')).toBeVisible()
-        await page.getByRole('button', { name: 'Close modal' }).click()
+        await page.getByRole('button', { name: locale === 'zh' ? '关闭对话框' : 'Close modal' }).click()
         empty = true
         await monitor.getByTestId('refresh-button').click()
         await expect(monitor.getByTestId('monitor-success')).toHaveText('—')

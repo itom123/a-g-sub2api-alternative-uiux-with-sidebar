@@ -1,3 +1,4 @@
+import { catalogI18n } from '@/__tests__/catalogI18n'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import ModelPlazaContent from '../ModelPlazaContent.vue'
@@ -7,7 +8,6 @@ const mock = vi.hoisted(() => ({ admin: false, refresh: vi.fn() }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAuthenticated: true, get isAdmin() { return mock.admin } }) }))
 vi.mock('@/stores/pricingCatalog', () => ({ usePricingCatalogStore: () => ({ loading: false, refresh: mock.refresh }) }))
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
-vi.mock('vue-i18n', async () => ({ ...await vi.importActual<typeof import('vue-i18n')>('vue-i18n'), useI18n: () => ({ t: (key: string) => key }) }))
 
 function group(): ModelPlazaGroup {
   return { id: 1, name: '组合分组', platform: 'multi', subscription_type: 'standard', description: '', rate_multiplier: .2, user_rate_multiplier: 0,
@@ -16,7 +16,7 @@ function group(): ModelPlazaGroup {
     models: [ { name: 'deepseek-flash', platform: 'deepseek', pricing: null, official_pricing: null }, { name: 'gpt-model', platform: 'openai', pricing: null, official_pricing: null } ] as PlazaModel[] }
 }
 function render() {
-  return mount(ModelPlazaContent, { props: { response: { groups: [group()], description: '' }, loading: false }, global: { stubs: {
+  return mount(ModelPlazaContent, { props: { response: { groups: [group()], description: '' }, loading: false }, global: { plugins: [catalogI18n()], stubs: {
     RouterLink: { template: '<a><slot /></a>' }, PricingCurrencyNote: true,
     PriceComparisonExplorer: { props: ['groups'], template: '<div data-testid="comparison-stub">{{ groups.flatMap(g => g.models.map(m => m.name)).join(" ") }}</div>' },
     PlazaGroupSection: { props: ['group'], template: '<section data-testid="table-stub">{{ group.models.map(m => m.name).join(" ") }}</section>' },

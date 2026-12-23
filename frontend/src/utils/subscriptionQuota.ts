@@ -1,5 +1,5 @@
 import type { UserSubscription } from '@/types'
-import { formatCny } from '@/utils/currency'
+import { formatCny, toCny } from '@/utils/currency'
 
 export type SubscriptionQuotaPeriod = 'daily' | 'weekly' | 'monthly'
 export type SubscriptionQuotaState = 'finite' | 'unlimited' | 'unknown'
@@ -70,6 +70,19 @@ export function getSubscriptionAllowances(subscriptions: UserSubscription[]): Su
 export function formatSubscriptionMoney(value: number): string {
   const converted = formatCny(value, 2)
   return converted === '-' ? `$${value.toFixed(2)}` : converted
+}
+
+/** Only the narrow header can show an approximation. The details panel keeps the exact amount. */
+export function formatCompactBalance(value: number, locale: string): string {
+  const full = formatSubscriptionMoney(value)
+  if (full.length <= 10) return full
+  const converted = toCny(value)
+  const amount = Number.isFinite(converted) ? converted : value
+  const compact = new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+    notation: 'compact',
+    maximumSignificantDigits: 3
+  }).format(amount)
+  return `≈${full[0]}${compact}`
 }
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000

@@ -23,6 +23,7 @@
         <div class="flex items-end gap-2">
           <div class="relative flex-1">
             <input
+              :aria-label="t('admin.groups.searchUserPlaceholder')"
               v-model="searchQuery"
               type="text"
               autocomplete="off"
@@ -50,6 +51,7 @@
           </div>
           <div class="w-24">
             <input
+              :aria-label="t('admin.groups.columns.rpmOverride')"
               v-model.number="newRpm"
               type="number"
               step="1"
@@ -84,10 +86,7 @@
 
       <!-- 加载状态 -->
       <div v-if="loading" class="flex justify-center py-6">
-        <svg class="h-6 w-6 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
+        <LoadingSpinner size="lg" />
       </div>
 
       <!-- 列表 -->
@@ -139,6 +138,7 @@
                     </td>
                     <td class="whitespace-nowrap px-3 py-2">
                       <input
+                        :aria-label="t('admin.groups.columns.rpmOverride') + ' · ' + (entry.user_email || String(entry.user_id))"
                         type="number"
                         step="1"
                         min="0"
@@ -150,6 +150,7 @@
                     </td>
                     <td class="px-2 py-2">
                       <button
+                        :aria-label="t('common.remove')"
                         type="button"
                         class="rounded p-1 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
                         @click="removeLocal(entry.user_id)"
@@ -206,6 +207,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { ref, computed, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

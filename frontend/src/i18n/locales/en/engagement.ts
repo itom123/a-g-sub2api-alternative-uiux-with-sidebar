@@ -10,7 +10,8 @@ export default {
   loadFailed: 'The forecasts could not be read; refresh in a moment.',
   empty: 'No customer to forecast yet: active accounts appear once they have use, a top-up or a balance.',
   noMatch: 'No customer matches.',
-  searchPlaceholder: 'Find by email or user name',
+  searchFields: 'Email or username',
+  searchPlaceholder: 'Find by email or username',
   computedAt: 'Computed {time}',
   people: '{count}',
   overview: {

@@ -3,7 +3,10 @@ import { mount } from '@vue/test-utils'
 import type { EngagementOverview } from '@/api/admin/engagement'
 import EngagementOverviewCharts from '../EngagementOverviewCharts.vue'
 
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({
+  ...await importOriginal<typeof import('vue-i18n')>(),
+  useI18n: () => ({ t: (key: string) => key }),
+}))
 vi.mock('vue-chartjs', async () => {
   const { defineComponent } = await import('vue')
   return { Line: defineComponent({ name: 'ChartPlotStub', props: ['data', 'options'], template: '<div data-test="plot" />' }) }

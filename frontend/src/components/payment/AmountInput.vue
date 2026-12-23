@@ -57,8 +57,8 @@
         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
           ¥
         </span>
-        <CurrencyInput v-if="currency === 'USD'" :model-value="modelValue" @update:model-value="emit('update:modelValue', $event === '' ? null : $event)" min="0" step="0.01" class="input w-full py-3 pl-8 pr-4" />
-        <input v-else
+        <CurrencyInput :aria-label="t('payment.customAmount')" v-if="currency === 'USD'" :model-value="modelValue" @update:model-value="emit('update:modelValue', $event === '' ? null : $event)" min="0" step="0.01" class="input w-full py-3 pl-8 pr-4" />
+        <input :aria-label="t('payment.customAmount')" v-else
           type="text"
           inputmode="decimal"
           :value="customText"

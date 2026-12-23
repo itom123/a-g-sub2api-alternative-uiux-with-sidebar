@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import type { Chart, Plugin } from 'chart.js'
+import { followChartInspection } from '@/utils/chartInspection'
 import { onTimeGroupLabel } from '@/utils/chartTheme'
 
 /**
@@ -57,7 +58,10 @@ export function useChartKey(options: { followHover?: boolean } = {}): ChartKeyLi
     beforeUpdate(target) {
       target.data.datasets.forEach((dataset, index) => { (dataset as { hidden?: boolean }).hidden = hidden.value.has(index) })
     },
-    afterInit(target) { chart = target },
+    afterInit(target) {
+      chart = target
+      if (options.followHover) followChartInspection(target, index => { focus.value = index })
+    },
     afterUpdate(target) {
       chart = target
       read(target)
@@ -69,13 +73,16 @@ export function useChartKey(options: { followHover?: boolean } = {}): ChartKeyLi
         if (focus.value !== null) focus.value = null
         return
       }
-      if (event.type !== 'mousemove' || event.x == null || !target.scales.x) return
+      if ((event.type !== 'mousemove' && event.type !== 'click') || event.x == null || !target.scales.x) return
       const count = target.data.labels?.length ?? 0
       const index = Math.round(Number(target.scales.x.getValueForPixel(event.x)))
       const next = Number.isFinite(index) && count > 0 ? Math.min(count - 1, Math.max(0, index)) : null
       if (next !== focus.value) focus.value = next
     },
-    afterDestroy(target) { if (chart === target) chart = null },
+    afterDestroy(target) {
+      followChartInspection(target)
+      if (chart === target) chart = null
+    },
   }
   return {
     plugin,

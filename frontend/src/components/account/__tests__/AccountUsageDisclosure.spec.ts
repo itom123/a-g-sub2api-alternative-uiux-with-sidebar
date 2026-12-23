@@ -139,8 +139,33 @@ describe('AccountUsageDisclosure', () => {
     wrapper.unmount()
   })
 
+  it('moves the open details with the CSS breakpoint and retains the same focused input', async () => {
+    let desktop = false
+    vi.stubGlobal('innerWidth', 640)
+    vi.stubGlobal('matchMedia', (query: string) => ({ media: query, matches: desktop }))
+    const wrapper = mountDisclosure()
+    await wrapper.get('.ag-usage-details-trigger').trigger('click')
+    await flushPromises()
+    const field = wrapper.get('input').element
+    field.focus()
+    expect(wrapper.find('.ag-usage-inline').exists()).toBe(true)
+    desktop = true
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(document.querySelector('.ag-usage-popover input')).toBe(field)
+    expect(document.querySelector('.ag-usage-inline')).toBeNull()
+    expect(document.activeElement).toBe(field)
+    desktop = false
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(wrapper.get('.ag-usage-inline input').element).toBe(field)
+    expect(document.activeElement).toBe(field)
+    wrapper.unmount()
+  })
+
   it.each([1440, 375])('places details beside the summaries on wide screens and in place on phones, at %spx', async (width) => {
     vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('matchMedia', (query: string) => ({ media: query, matches: width >= 640 }))
     vi.stubGlobal('innerHeight', 1000)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const anchor = this.classList.contains('ag-usage-preview')

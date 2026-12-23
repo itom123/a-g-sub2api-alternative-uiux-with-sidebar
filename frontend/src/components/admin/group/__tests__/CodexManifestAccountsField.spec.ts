@@ -10,7 +10,9 @@ vi.mock("vue-i18n", async () => {
   const actual = await vi.importActual<typeof import("vue-i18n")>("vue-i18n");
   return {
     ...actual,
-    useI18n: () => ({ t: (key: string) => key }),
+    useI18n: () => ({
+      t: (key: string, args?: { id?: number }) => args?.id != null ? `${key} #${args.id}` : key,
+    }),
   };
 });
 
@@ -53,6 +55,7 @@ const mountInteractive = (initial: CodexModelsManifestConfig, accountNames?: Rec
   return mount(host, {
     global: {
       stubs: {
+        Teleport: true,
         Icon: { props: ["name"], template: '<i :data-icon="name" />' },
       },
     },
@@ -68,6 +71,7 @@ const mountField = (modelValue: CodexModelsManifestConfig, accountNames?: Record
     },
     global: {
       stubs: {
+        Teleport: true,
         Icon: { props: ["name"], template: '<i :data-icon="name" />' },
       },
     },
@@ -159,13 +163,26 @@ describe("CodexManifestAccountsField", () => {
     const removeButton = wrapper
       .find('[data-testid="codex-manifest-selected-tags"]')
       .findAll("button")
-      .find((b) => b.attributes("aria-label") === "remove account 5");
+      .find((b) => b.attributes("aria-label") === "admin.groups.codexModelsManifest.removeAccount #5");
     await removeButton!.trigger("click");
     await flushPromises();
 
     const tags = wrapper.find('[data-testid="codex-manifest-selected-tags"]');
     expect(tags.text()).toContain("apikey-six");
     expect(tags.text()).not.toContain("oauth-five");
+  });
+
+  it("stops at ten pinned accounts and reopens the search after removal", async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => i + 1);
+    const wrapper = mountInteractive({ ...enabledConfig(), account_ids: ids });
+    const search = wrapper.get('[data-testid="codex-manifest-search"]');
+    expect(search.attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain("10 / 10");
+    await wrapper.get('[data-testid="codex-manifest-selected-tags"] button').trigger("click");
+    await flushPromises();
+    expect(search.attributes("disabled")).toBeUndefined();
+    expect(wrapper.text()).toContain("9 / 10");
+    wrapper.unmount();
   });
 
   it("fails validation when enabled without accounts", async () => {

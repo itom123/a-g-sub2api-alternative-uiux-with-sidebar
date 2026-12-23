@@ -5,14 +5,15 @@
     :viewBox="`${-PAD} ${-PAD} ${AG_MARK_WIDTH + PAD * 2} ${AG_MARK_HEIGHT + PAD * 2}`"
     :width="width"
     :height="height"
-    role="img"
-    :aria-label="label"
+    :role="decorative ? undefined : 'img'"
+    :aria-hidden="decorative || undefined"
+    :aria-label="decorative ? undefined : label"
   >
     <!-- The AG STUDIO mark (the owner's master, components/brand/agMark.ts) on the shared glitch clock (owner, 6 December
          2026). No tile: the glyphs take the ink of whatever they sit on. A burst slips bands of the glyphs sideways with
          coral and teal ghosts, blinks them to outlines for a frame, and turns A and g into ASCII signs (~!@#$%^) under a
          scanline before they snap back. -->
-    <title>{{ label }}</title>
+    <title v-if="!decorative">{{ label }}</title>
     <defs>
       <clipPath v-for="(band, index) in BANDS" :id="`${uid}-band-${index}`" :key="index">
         <rect :x="-PAD" :y="band.y" :width="AG_MARK_WIDTH + PAD * 2" :height="band.h" />
@@ -39,7 +40,7 @@ import { AG_MARK_A, AG_MARK_G, AG_MARK_HEIGHT, AG_MARK_SEATS, AG_MARK_WIDTH } fr
 import { glitchSign, useGlitchClock } from './glitchClock'
 
 /** `size` is the mark's width; its height follows the mark's own proportions. */
-const props = withDefaults(defineProps<{ size?: number | string; label?: string }>(), { size: 40, label: 'AG' })
+const props = withDefaults(defineProps<{ size?: number | string; label?: string; decorative?: boolean }>(), { size: 40, label: 'AG' })
 
 // Room for the slip and its ghosts, so nothing is clipped by the svg's own box.
 const PAD = 12

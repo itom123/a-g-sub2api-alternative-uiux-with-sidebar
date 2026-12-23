@@ -11,10 +11,14 @@
     <LoadingSpinner v-if="loading" class="mx-auto" />
     <template v-else-if="summary">
       <div class="account-consistency-metrics account-metric-strip">
-        <div v-for="metric in metrics" :key="metric.key" class="account-metric account-metric-plain" :data-testid="`consistency-${metric.key}`">
-          <p class="account-metric-label">{{ metric.label }}</p>
-          <p class="account-metric-value" :title="metric.exact" :aria-label="metric.exact"><GlitchValue :value="metric.value" /></p>
-        </div>
+        <AccountMetric
+          v-for="metric in metrics"
+          :key="metric.key"
+          :data-testid="`consistency-${metric.key}`"
+          :label="metric.label"
+          :value="metric.value"
+          :exact="metric.exact"
+        />
       </div>
       <!-- The last 7 days against the 7 before, as bars on one scale: the card ends in information, not blank space. -->
       <div class="account-share" data-testid="consistency-rhythm">
@@ -38,12 +42,13 @@ import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import type { DashboardConsistency } from './types'
 import { formatUsageCount, formatUsageInteger } from '@/utils/usageDisplay'
+import AccountMetric from '../AccountMetric.vue'
 import GlitchValue from '@/components/common/GlitchValue.vue'
 const props = defineProps<{ summary: DashboardConsistency | null; loading: boolean }>()
 const { t } = useI18n()
 const display = (value: number | null | undefined) => formatUsageCount(value)
 // The exact figure, only where the shown one is shortened.
-const exactOf = (label: string, value: unknown) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) >= 1e4 ? `${label}: ${formatUsageInteger(value)}` : undefined
+const exactOf = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && Math.abs(value) >= 1e4 ? formatUsageInteger(value) : undefined
 const metrics = computed(() => {
   const summary = props.summary
   if (!summary) return []
@@ -60,7 +65,7 @@ const metrics = computed(() => {
   }
   return Object.entries(values).map(([key, value]) => {
     const label = t(`accountInsights.consistency.${key}`)
-    return { key, label, value, exact: exactOf(label, (summary as unknown as Record<string, unknown>)[key === 'activeDays' ? 'activeDays30' : key]) }
+    return { key, label, value, exact: exactOf((summary as unknown as Record<string, unknown>)[key === 'activeDays' ? 'activeDays30' : key]) }
   })
 })
 const calls = (value: number | null | undefined) => value == null || !Number.isFinite(value) ? 0 : Math.max(0, value)
@@ -72,14 +77,12 @@ const rhythm = computed(() => {
     key,
     label: t(`accountInsights.consistency.${key}`),
     value: display(summary[key]),
-    exact: exactOf(t(`accountInsights.consistency.${key}`), summary[key]),
+    exact: exactOf(summary[key]),
     share: peak > 0 ? calls(summary[key]) / peak : 0,
   }))
 })
 </script>
 <style scoped>
 .account-consistency-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.account-consistency-metrics > div > p:first-child { min-height: 20px; }
-.account-consistency-metrics > div > p:last-child { font-variant-numeric: proportional-nums; }
 @media (min-width: 768px) { .account-consistency-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 </style>

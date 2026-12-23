@@ -1,8 +1,8 @@
 <template>
   <div>
     <ChartKey v-if="data.length" :sections="sections" layout="cells" :caption="caption" toggle @toggle="index => key.toggle(Number(index))" />
-    <div class="analytics-trend" role="img" :aria-label="label">
-      <Line v-if="data.length" :data="chartData" :options="options" :plugins="[key.plugin]" />
+    <div class="analytics-trend">
+      <Line :aria-label="label" v-if="data.length" :data="chartData" :options="options" :plugins="[key.plugin]" />
       <p v-else>{{ empty }}</p>
     </div>
   </div>

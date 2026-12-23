@@ -33,16 +33,20 @@
         <div class="gateway-device-actions"><button type="button" class="btn btn-danger btn-sm" :disabled="busy" @click="change('remove', device)">{{ t('connections.gatewayDevices.revoke') }}</button></div>
       </article>
     </template>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </section>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getOpenClawGatewayDevices, updateOpenClawGatewayDevice, type OpenClawGatewayDevice, type OpenClawGatewayInventory } from '@/api/openclaw'
 
 const props = defineProps<{ instanceId: number }>()
 const { t } = useI18n()
+const { pendingAction, confirmAction } = useActionDialog()
 const inventory = ref<OpenClawGatewayInventory | null>(null)
 const busy = ref(false)
 const error = ref('')
@@ -65,11 +69,21 @@ async function refresh() {
 
 async function change(action: 'approve' | 'reject' | 'remove', device: OpenClawGatewayDevice) {
   if (busy.value) return
-  if (action !== 'reject' && !window.confirm(t(`connections.gatewayDevices.${action === 'approve' ? 'approveConfirm' : 'revokeConfirm'}`, { device: name(device), id: device.deviceId, access: access(device) }))) return
+  const instance = props.instanceId
+  const source = inventory.value
+  if (action !== 'reject') {
+    const approving = action === 'approve'
+    const title = t(approving ? 'connections.gatewayDevices.approve' : 'connections.gatewayDevices.revoke')
+    const message = t(approving ? 'connections.gatewayDevices.approveConfirm' : 'connections.gatewayDevices.revokeConfirm', {
+      device: name(device), id: device.deviceId, access: access(device)
+    })
+    if (!await confirmAction({ title, message, confirmText: title, danger: !approving })) return
+    if (instance !== props.instanceId || source !== inventory.value || busy.value) return
+  }
   busy.value = true
   error.value = ''
   try {
-    await updateOpenClawGatewayDevice(props.instanceId, action, device)
+    await updateOpenClawGatewayDevice(instance, action, device)
     inventory.value = await getOpenClawGatewayDevices(props.instanceId)
   } catch {
     inventory.value = null

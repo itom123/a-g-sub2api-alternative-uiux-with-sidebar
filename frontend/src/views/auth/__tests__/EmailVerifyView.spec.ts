@@ -135,6 +135,28 @@ describe('EmailVerifyView', () => {
     setTokenMock.mockResolvedValue({})
   })
 
+  it('starts no resend timer if the response arrives after navigation', async () => {
+    let finish!: (reply: { countdown: number }) => void
+    sendVerifyCodeMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    sessionStorage.setItem('register_data', JSON.stringify({
+      email: 'viewer@example.invalid', password: 'fixture-only',
+    }))
+    const view = mount(EmailVerifyView, {
+      global: { stubs: { AuthLayout: { template: '<main><slot /></main>' }, Icon: true } },
+    })
+    await flushPromises()
+    expect(sendVerifyCodeMock).toHaveBeenCalledOnce()
+    view.unmount()
+    const interval = vi.spyOn(globalThis, 'setInterval')
+    try {
+      finish({ countdown: 60 })
+      await flushPromises()
+      expect(interval).not.toHaveBeenCalled()
+    } finally {
+      interval.mockRestore()
+    }
+  })
+
   it('acquires a fresh Tencent proof for each resend action', async () => {
     getPublicSettingsMock.mockResolvedValue({
       turnstile_enabled: false,

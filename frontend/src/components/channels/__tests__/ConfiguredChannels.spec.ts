@@ -1,3 +1,4 @@
+import { catalogI18n } from '@/__tests__/catalogI18n'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import ConfiguredChannels from '../ConfiguredChannels.vue'
@@ -9,7 +10,7 @@ vi.mock('@/api/admin/groups', () => ({ getAllIncludingInactive: vi.fn().mockReso
 afterEach(() => vi.clearAllMocks())
 describe('configured channel management summary', () => {
   it('shows actual mappings and explains they do not confer personal access', async () => {
-    const wrapper = mount(ConfiguredChannels, { props: { search: '' }, global: { stubs: { RouterLink: true } } })
+    const wrapper = mount(ConfiguredChannels, { props: { search: '' }, global: { plugins: [catalogI18n()], stubs: { RouterLink: true } } })
     await flushPromises()
     expect(wrapper.text()).toContain('不代表管理员个人密钥')
     expect(wrapper.text()).toContain('gpt-6-luna')
@@ -23,7 +24,7 @@ describe('configured channel management summary', () => {
   })
   it('reports failed refresh instead of implying there are no channels', async () => {
     vi.mocked(list).mockRejectedValueOnce(new Error('temporary failure'))
-    const wrapper = mount(ConfiguredChannels, { props: { search: '' }, global: { stubs: { RouterLink: true } } })
+    const wrapper = mount(ConfiguredChannels, { props: { search: '' }, global: { plugins: [catalogI18n()], stubs: { RouterLink: true } } })
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('配置读取失败')
     wrapper.unmount()

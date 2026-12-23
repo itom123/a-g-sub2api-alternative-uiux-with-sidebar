@@ -10,7 +10,7 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="ag-radio-options" role="radiogroup" :aria-label="t('admin.announcements.form.targetingMode')">
         <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
           <input
             type="radio"
@@ -93,8 +93,8 @@
           >
             <div class="flex flex-col gap-3 md:flex-row md:items-end">
               <div class="w-full md:w-52">
-                <label class="input-label">{{ t('admin.announcements.form.conditionType') }}</label>
-                <Select
+                <label :for="`${fieldId}-cond-type-${groupIndex}-${condIndex}`" class="input-label">{{ t('admin.announcements.form.conditionType') }}</label>
+                <Select :id="`${fieldId}-cond-type-${groupIndex}-${condIndex}`"
                   :model-value="cond.type"
                   :options="conditionTypeOptions"
                   @update:model-value="(v) => setConditionType(groupIndex, condIndex, v as any)"
@@ -111,8 +111,8 @@
 
               <div v-else class="flex flex-1 flex-col gap-3 sm:flex-row">
                 <div class="w-full sm:w-44">
-                  <label class="input-label">{{ t('admin.announcements.form.operator') }}</label>
-                  <Select
+                  <label :for="`${fieldId}-cond-operator-${groupIndex}-${condIndex}`" class="input-label">{{ t('admin.announcements.form.operator') }}</label>
+                  <Select :id="`${fieldId}-cond-operator-${groupIndex}-${condIndex}`"
                     :model-value="cond.operator"
                     :options="balanceOperatorOptions"
                     @update:model-value="(v) => setOperator(groupIndex, condIndex, v as any)"
@@ -121,6 +121,7 @@
                 <div class="w-full sm:flex-1">
                   <label class="input-label">{{ t('admin.announcements.form.balanceValue') }}</label>
                   <CurrencyInput
+                    :aria-label="t('admin.announcements.form.balanceValue')"
                     :model-value="String(cond.value ?? '')"
                     type="number"
                     step="any"
@@ -165,7 +166,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, watch } from 'vue'
+import { useId, computed, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type {
   AdminGroup,
@@ -180,6 +181,8 @@ import Select from '@/components/common/Select.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
 import Icon from '@/components/icons/Icon.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 

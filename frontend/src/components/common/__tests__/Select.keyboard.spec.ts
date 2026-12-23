@@ -53,3 +53,40 @@ describe('Select keyboard focus', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([['beta']])
   })
 })
+
+it('announces active options and selects the last enabled item with Space', async () => {
+  await open(false)
+  const list = document.querySelector('[role="listbox"]')!
+  const active = () => document.getElementById(list.getAttribute('aria-activedescendant')!)?.textContent
+  expect(wrapper.get('button').attributes('aria-controls')).toBe(list.id)
+  await press('End')
+  expect(active()).toContain('Beta')
+  await press('Home')
+  expect(active()).toContain('Alpha')
+  await press('End')
+  await press(' ')
+  expect(wrapper.emitted('update:modelValue')).toEqual([['beta']])
+})
+
+it('closes on Tab, releases its outside listener, and keeps clear separate from opening', async () => {
+  const add = vi.spyOn(document, 'addEventListener')
+  const remove = vi.spyOn(document, 'removeEventListener')
+  try {
+    await open(true)
+    const listener = add.mock.calls.find(([event]) => event === 'pointerdown')?.[1]
+    expect(listener).toBeTypeOf('function')
+    expect(document.activeElement?.getAttribute('role')).toBe('combobox')
+    expect(document.activeElement?.getAttribute('aria-activedescendant')).toBe(document.querySelector('[role="option"]')?.id)
+    await press('Tab')
+    expect(remove).toHaveBeenCalledWith('pointerdown', listener, true)
+    expect(document.activeElement).toBe(wrapper.get('button').element)
+    await wrapper.setProps({ clearable: true })
+    expect(wrapper.find('button button').exists()).toBe(false)
+    await wrapper.get('button.select-clear').trigger('click')
+    expect(wrapper.emitted('update:modelValue')).toEqual([[null]])
+    expect(wrapper.get('button').attributes('aria-expanded')).toBe('false')
+  } finally {
+    add.mockRestore()
+    remove.mockRestore()
+  }
+})

@@ -161,7 +161,7 @@ describe('AccountStatusIndicator', () => {
       }
     })
 
-    expect(wrapper.text()).toContain('⚡')
+    expect(wrapper.find('icon-stub[name="bolt"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('CSon45')
   })
 
@@ -189,7 +189,7 @@ describe('AccountStatusIndicator', () => {
     })
 
     expect(wrapper.text()).toContain('CSon45')
-    expect(wrapper.text()).not.toContain('⚡')
+    expect(wrapper.find('icon-stub[name="bolt"]').exists()).toBe(false)
   })
 
   it('AICredits key 生效 → 显示积分已用尽 (credits_exhausted)', () => {
@@ -249,7 +249,7 @@ describe('AccountStatusIndicator', () => {
 
     // 模型限流 + 积分耗尽 → 不应显示 ⚡
     expect(wrapper.text()).toContain('CSon45')
-    expect(wrapper.text()).not.toContain('⚡')
+    expect(wrapper.find('icon-stub[name="bolt"]').exists()).toBe(false)
     // AICredits 积分耗尽状态应显示
     expect(wrapper.text()).toContain('admin.accounts.status.creditsExhausted')
   })

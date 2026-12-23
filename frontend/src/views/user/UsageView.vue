@@ -14,7 +14,7 @@
         </div>
         <div class="ag-usage-range-field ag-usage-range-interval">
           <span class="ag-usage-range-label">{{ t('admin.dashboard.granularity') }}</span>
-          <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+          <Select :aria-label="t('dashboard.granularity')" v-model="granularity" :options="granularityOptions" @change="loadChartData" />
         </div>
       </div>
       <UsageStatsCards v-if="usageStats" :stats="usageStats" :show-account-cost="false" :strike-standard-cost="true" />
@@ -70,16 +70,22 @@
       </div>
 
       <div class="card p-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-          <div v-if="activeTab === 'errors'" class="flex flex-1 flex-wrap items-end gap-4">
-            <PhoneFilterDisclosure :active-count="errorFilterCount">
-            <div class="w-full sm:w-auto sm:min-w-[220px]">
-              <label class="input-label">{{ t('usage.errors.keyName') }}</label>
-              <Select v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
+        <UsageDetailTabs
+          v-if="errorViewEnabled"
+          :active="activeTab"
+          :label="t('usage.title')"
+          class="mb-4"
+          @change="switchTab"
+        />
+        <UsageFilterLayout :active-count="activeTab === 'errors' ? errorFilterCount : usageFilterCount">
+          <template v-if="activeTab === 'errors'">
+            <div>
+              <label :for="`${fieldId}-error-filter-api-key-id`" class="input-label">{{ t('usage.errors.keyName') }}</label>
+              <Select :id="`${fieldId}-error-filter-api-key-id`" v-model="errorFilter.api_key_id" :options="errorKeyOptions" @change="applyErrorFilters" />
             </div>
-            <div class="w-full sm:w-auto sm:min-w-[220px]">
-              <label class="input-label">{{ t('usage.errors.model') }}</label>
-              <Select
+            <div>
+              <label :for="`${fieldId}-error-filter-model`" class="input-label">{{ t('usage.errors.model') }}</label>
+              <Select :id="`${fieldId}-error-filter-model`"
                 v-model="errorFilter.model"
                 :options="errorModelOptions"
                 searchable
@@ -89,50 +95,46 @@
                 @change="applyErrorFilters"
               />
             </div>
-            <div class="w-full sm:w-auto sm:min-w-[200px]">
-              <label class="input-label">{{ t('usage.errors.category') }}</label>
-              <Select v-model="errorFilter.category" :options="errorCategoryOptions" @change="applyErrorFilters" />
+            <div>
+              <label :for="`${fieldId}-error-filter-category`" class="input-label">{{ t('usage.errors.category') }}</label>
+              <Select :id="`${fieldId}-error-filter-category`" v-model="errorFilter.category" :options="errorCategoryOptions" @change="applyErrorFilters" />
             </div>
-            <div class="w-full sm:w-auto sm:min-w-[180px]">
-              <label class="input-label">{{ t('usage.errors.status') }}</label>
-              <Select v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
+            <div>
+              <label :for="`${fieldId}-error-filter-status-code`" class="input-label">{{ t('usage.errors.status') }}</label>
+              <Select :id="`${fieldId}-error-filter-status-code`" v-model="errorFilter.status_code" :options="errorStatusOptions" @change="applyErrorFilters" />
             </div>
-            </PhoneFilterDisclosure>
-          </div>
-          <div v-else class="flex flex-1 flex-wrap items-end gap-4">
-            <PhoneFilterDisclosure :active-count="usageFilterCount">
-            <div class="w-full sm:w-auto sm:min-w-[220px]">
-              <label class="input-label">{{ t('usage.apiKeyFilter') }}</label>
-              <Select v-model="filters.api_key_id" :options="apiKeyOptions" @change="applyFilters" />
+          </template>
+          <template v-else>
+            <div>
+              <label :for="`${fieldId}-filters-api-key-id`" class="input-label">{{ t('usage.apiKeyFilter') }}</label>
+              <Select :id="`${fieldId}-filters-api-key-id`" v-model="apiKeyFilter" :options="apiKeyOptions" @change="applyFilters" />
             </div>
-            <div class="w-full sm:w-auto sm:min-w-[220px]">
-              <label class="input-label">{{ t('usage.model') }}</label>
-              <Select v-model="filters.model" :options="modelOptions" searchable @change="applyFilters" />
+            <div>
+              <label :for="`${fieldId}-filters-model`" class="input-label">{{ t('usage.model') }}</label>
+              <Select :id="`${fieldId}-filters-model`" v-model="modelFilter" :options="modelOptions" searchable @change="applyFilters" />
             </div>
-            <div class="w-full sm:w-auto sm:min-w-[200px]">
-              <label class="input-label">{{ t('admin.usage.group') }}</label>
-              <Select v-model="filters.group_id" :options="groupOptions" searchable @change="applyFilters" />
+            <div>
+              <label :for="`${fieldId}-filters-group-id`" class="input-label">{{ t('admin.usage.group') }}</label>
+              <Select :id="`${fieldId}-filters-group-id`" v-model="groupFilter" :options="groupOptions" searchable @change="applyFilters" />
             </div>
-            <div class="w-full sm:w-auto sm:min-w-[180px]">
-              <label class="input-label">{{ t('usage.type') }}</label>
-              <Select v-model="filters.request_type" :options="requestTypeOptions" @change="applyFilters" />
+            <div>
+              <label :for="`${fieldId}-filters-request-type`" class="input-label">{{ t('usage.type') }}</label>
+              <Select :id="`${fieldId}-filters-request-type`" v-model="requestTypeFilter" :options="requestTypeOptions" @change="applyFilters" />
             </div>
-            <div class="w-full sm:w-auto sm:min-w-[180px]">
-              <label class="input-label">{{ t('usage.compactionFilter') }}</label>
-              <Select v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
+            <div>
+              <label :for="`${fieldId}-filters-native-compaction-v2`" class="input-label">{{ t('usage.compactionFilter') }}</label>
+              <Select :id="`${fieldId}-filters-native-compaction-v2`" v-model="filters.native_compaction_v2" :options="compactionOptions" @change="applyFilters" />
             </div>
-            <div v-if="subscriptionFeatureEnabled" class="w-full sm:w-auto sm:min-w-[200px]">
-              <label class="input-label">{{ t('admin.usage.billingType') }}</label>
-              <Select v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
+            <div v-if="subscriptionFeatureEnabled">
+              <label :for="`${fieldId}-filters-billing-type`" class="input-label">{{ t('admin.usage.billingType') }}</label>
+              <Select :id="`${fieldId}-filters-billing-type`" v-model="filters.billing_type" :options="billingTypeOptions" @change="applyFilters" />
             </div>
-            <div class="w-full sm:w-auto sm:min-w-[200px]">
-              <label class="input-label">{{ t('admin.usage.billingMode') }}</label>
-              <Select v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
+            <div>
+              <label :for="`${fieldId}-filters-billing-mode`" class="input-label">{{ t('admin.usage.billingMode') }}</label>
+              <Select :id="`${fieldId}-filters-billing-mode`" v-model="filters.billing_mode" :options="billingModeOptions" @change="applyFilters" />
             </div>
-            </PhoneFilterDisclosure>
-          </div>
-
-          <div class="flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          </template>
+          <template #actions>
             <button type="button" @click="refreshData" :disabled="activeTab === 'errors' ? errorLoading : loading" class="btn btn-secondary">
               {{ t('common.refresh') }}
             </button>
@@ -149,7 +151,7 @@
                 aria-haspopup="menu"
                 :aria-expanded="showColumnDropdown"
               >
-                <Icon name="grid" size="sm" />
+                <Icon name="columns" size="sm" />
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
               <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
@@ -179,17 +181,8 @@
             <button v-if="activeTab !== 'errors'" type="button" @click="exportToCSV" :disabled="exporting" class="btn btn-primary">
               {{ exporting ? t('usage.exporting') : t('usage.exportCsv') }}
             </button>
-          </div>
-        </div>
-      </div>
-
-      <div v-if="errorViewEnabled" class="flex gap-2 border-b border-gray-200 dark:border-dark-700">
-        <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
-          {{ t('usage.tabs.usage') }}
-        </button>
-        <button class="tab" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
-          {{ t('usage.tabs.errors') }}
-        </button>
+          </template>
+        </UsageFilterLayout>
       </div>
 
       <template v-if="activeTab === 'usage'">
@@ -236,7 +229,7 @@
 
 <script setup lang="ts">
 import { cnyNumber } from '@/utils/currency'
-import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { useId, computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
@@ -247,13 +240,14 @@ import Select, { type SelectOption } from '@/components/common/Select.vue'
 import DateRangePicker from '@/components/common/DateRangePicker.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import UsageStatsCards from '@/components/admin/usage/UsageStatsCards.vue'
-import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
+import UsageFilterLayout from '@/components/common/UsageFilterLayout.vue'
 import UsageTable from '@/components/admin/usage/UsageTable.vue'
 import ModelDistributionChart from '@/components/charts/ModelDistributionChart.vue'
 import GroupDistributionChart from '@/components/charts/GroupDistributionChart.vue'
 import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
+import UsageDetailTabs from '@/components/common/UsageDetailTabs.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
@@ -273,6 +267,8 @@ import type {
 } from '@/types'
 import type { Column } from '@/components/common/types'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -386,6 +382,18 @@ const filters = ref<UsageQueryParams>({
   billing_type: null,
   billing_mode: null,
 })
+
+// Select uses null for the All option. The query omits an unset field.
+function optionalFilter<K extends keyof UsageQueryParams>(key: K) {
+  return computed({
+    get: () => filters.value[key] ?? null,
+    set: (value: UsageQueryParams[K] | null) => { filters.value[key] = value ?? undefined },
+  })
+}
+const apiKeyFilter = optionalFilter('api_key_id')
+const groupFilter = optionalFilter('group_id')
+const modelFilter = optionalFilter('model')
+const requestTypeFilter = optionalFilter('request_type')
 
 const pagination = reactive({
   page: 1,
@@ -771,7 +779,7 @@ const allColumns = computed<Column[]>(() => [
   { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false },
   { key: 'tokens', label: t('usage.tokens'), sortable: false },
   { key: 'cost', label: t('usage.cost'), sortable: false },
-  { key: 'latency', label: t('usage.latency'), sortable: false },
+  { key: 'latency', label: t('usage.latency'), sortable: false, mobileLayout: 'stacked' },
   { key: 'created_at', label: t('usage.time'), sortable: true },
   { key: 'user_agent', label: t('usage.userAgent'), sortable: false },
 ])
@@ -946,9 +954,10 @@ const onErrorPageSize = (pageSize: number) => {
   void loadErrors()
 }
 
-const switchToErrors = () => {
-  activeTab.value = 'errors'
-  if (errorRows.value.length === 0) void loadErrors()
+const switchTab = (tab: 'usage' | 'errors' | 'ranking') => {
+  if (tab === 'ranking' || activeTab.value === tab) return
+  activeTab.value = tab
+  if (tab === 'errors' && !errorLoading.value && errorRows.value.length === 0) void loadErrors()
 }
 
 onMounted(() => {

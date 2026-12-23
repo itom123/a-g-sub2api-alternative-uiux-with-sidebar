@@ -2,21 +2,21 @@
   <div
     class="rounded-lg border border-blue-200 bg-blue-50 p-4 dark:border-blue-700 dark:bg-blue-900/30"
   >
-      <div class="flex items-start gap-4">
+    <div class="ag-oauth-body flex min-w-0 items-start gap-4">
       <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg bg-blue-500">
         <Icon name="link" size="md" class="text-white" />
       </div>
-      <div class="flex-1">
+      <div class="min-w-0 flex-1">
         <h4 class="mb-3 font-semibold text-blue-900 dark:text-blue-200">{{ oauthTitle }}</h4>
 
         <!-- Auth Method Selection -->
-        <div v-if="showMethodSelection" class="mb-4">
-          <label class="mb-2 block text-sm font-medium text-blue-800 dark:text-blue-300">
+        <fieldset v-if="showMethodSelection" class="mb-4">
+          <legend class="mb-2 block text-sm font-medium text-blue-800 dark:text-blue-300">
             {{ methodLabel }}
-          </label>
-          <div class="flex flex-wrap gap-4">
+          </legend>
+          <div class="ag-radio-options">
             <label v-if="showManualOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="manual"
@@ -27,7 +27,7 @@
               }}</span>
             </label>
             <label v-if="showCookieOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="cookie"
@@ -38,7 +38,7 @@
               }}</span>
             </label>
             <label v-if="showRefreshTokenOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="refresh_token"
@@ -49,7 +49,7 @@
               }}</span>
             </label>
             <label v-if="showSsoOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="sso_cookie"
@@ -60,7 +60,7 @@
               }}</span>
             </label>
             <label v-if="emailPasswordOptionEnabled" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="email_password"
@@ -71,7 +71,7 @@
               }}</span>
             </label>
             <label v-if="showMobileRefreshTokenOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="mobile_refresh_token"
@@ -82,7 +82,7 @@
               }}</span>
             </label>
             <label v-if="showSessionTokenOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="session_token"
@@ -93,7 +93,7 @@
               }}</span>
             </label>
             <label v-if="showAccessTokenOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="access_token"
@@ -104,7 +104,7 @@
               }}</span>
             </label>
             <label v-if="showCodexSessionImportOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="codex_session"
@@ -115,7 +115,7 @@
               }}</span>
             </label>
             <label v-if="showAgentIdentityOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="agent_identity"
@@ -126,7 +126,7 @@
               }}</span>
             </label>
             <label v-if="showCodexPatOption" class="flex cursor-pointer items-center gap-2">
-              <input
+              <input :name="`${fieldId}-input-method`"
                 v-model="inputMethod"
                 type="radio"
                 value="codex_pat"
@@ -137,7 +137,7 @@
               }}</span>
             </label>
           </div>
-        </div>
+        </fieldset>
 
         <!-- Refresh Token Input (OpenAI / Antigravity / Mobile RT) -->
         <div v-if="inputMethod === 'refresh_token' || inputMethod === 'mobile_refresh_token'" class="space-y-4">
@@ -150,11 +150,11 @@
 
             <!-- Refresh Token Input -->
             <div class="mb-4">
-              <label
+              <label :for="`${fieldId}-refresh-token-input`"
                 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
               >
                 <Icon name="key" size="sm" class="text-blue-500" />
-                Refresh Token
+                {{ t('admin.accounts.refreshToken') }}
                 <span
                   v-if="parsedRefreshTokenCount > 1"
                   class="rounded-full bg-blue-500 px-2 py-0.5 text-xs text-white"
@@ -162,7 +162,7 @@
                   {{ t('admin.accounts.oauth.keysCount', { count: parsedRefreshTokenCount }) }}
                 </span>
               </label>
-              <textarea
+              <textarea :id="`${fieldId}-refresh-token-input`"
                 v-model="refreshTokenInput"
                 rows="3"
                 class="input w-full resize-y font-mono text-sm"
@@ -193,26 +193,7 @@
               :disabled="loading || !refreshTokenInput.trim()"
               @click="handleValidateRefreshToken"
             >
-              <svg
-                v-if="loading"
-                class="-ml-1 mr-2 h-4 w-4 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
+              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
               <Icon v-else name="sparkles" size="sm" class="mr-2" />
               {{
                 loading
@@ -233,7 +214,7 @@
             </p>
 
             <div class="mb-4">
-              <label
+              <label :for="`${fieldId}-sso-cookie-input`"
                 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
               >
                 <Icon name="key" size="sm" class="text-blue-500" />
@@ -245,7 +226,7 @@
                   {{ t('admin.accounts.oauth.keysCount', { count: parsedSSOCount }) }}
                 </span>
               </label>
-              <textarea
+              <textarea :id="`${fieldId}-sso-cookie-input`"
                 v-model="ssoCookieInput"
                 rows="5"
                 class="input w-full resize-y font-mono text-sm"
@@ -272,26 +253,7 @@
               :disabled="loading || !ssoCookieInput.trim()"
               @click="handleImportSSO"
             >
-              <svg
-                v-if="loading"
-                class="-ml-1 mr-2 h-4 w-4 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
+              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
               <Icon v-else name="sparkles" size="sm" class="mr-2" />
               {{ loading ? t(getOAuthKey('convertingSSO')) : t(getOAuthKey('convertSSOAndCreate')) }}
             </button>
@@ -307,7 +269,7 @@
               {{ t(getOAuthKey('emailPasswordDesc')) }}
             </p>
             <div class="mb-4">
-              <label
+              <label :for="`${fieldId}-email-password-input`"
                 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
               >
                 <Icon name="user" size="sm" class="text-blue-500" />
@@ -319,7 +281,7 @@
                   {{ t('admin.accounts.oauth.keysCount', { count: parsedEmailPasswordCount }) }}
                 </span>
               </label>
-              <textarea
+              <textarea :id="`${fieldId}-email-password-input`"
                 v-model="emailPasswordInput"
                 rows="4"
                 class="input w-full resize-y font-mono text-sm"
@@ -345,26 +307,7 @@
               :disabled="loading || !emailPasswordInput.trim()"
               @click="handleAuthorizePassword"
             >
-              <svg
-                v-if="loading"
-                class="-ml-1 mr-2 h-4 w-4 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
+              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
               <Icon v-else name="sparkles" size="sm" class="mr-2" />
               {{ loading ? t(getOAuthKey('validating')) : t(getOAuthKey('validateAndCreate')) }}
             </button>
@@ -381,7 +324,7 @@
             </p>
 
             <div class="mb-4">
-              <label
+              <label :for="`${fieldId}-codex-session-input`"
                 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
               >
                 <Icon name="key" size="sm" class="text-blue-500" />
@@ -393,7 +336,7 @@
                   {{ t('admin.accounts.oauth.keysCount', { count: parsedCodexSessionCount }) }}
                 </span>
               </label>
-              <textarea
+              <textarea :id="`${fieldId}-codex-session-input`"
                 v-model="codexSessionInput"
                 rows="8"
                 class="input w-full resize-y font-mono text-sm"
@@ -420,26 +363,7 @@
               :disabled="loading || !codexSessionInput.trim()"
               @click="handleImportCodexSession"
             >
-              <svg
-                v-if="loading"
-                class="-ml-1 mr-2 h-4 w-4 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
+              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
               <Icon v-else name="sparkles" size="sm" class="mr-2" />
               {{
                 loading
@@ -460,13 +384,13 @@
             </p>
 
             <div class="mb-4">
-              <label
+              <label :for="`${fieldId}-codex-patinput`"
                 class="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-300"
               >
                 <Icon name="key" size="sm" class="text-blue-500" />
                 {{ t('admin.accounts.oauth.openai.codexPatInputLabel') }}
               </label>
-              <textarea
+              <textarea :id="`${fieldId}-codex-patinput`"
                 v-model="codexPATInput"
                 rows="3"
                 class="input w-full resize-y font-mono text-sm"
@@ -493,26 +417,7 @@
               :disabled="loading || !codexPATInput.trim()"
               @click="handleImportCodexPAT"
             >
-              <svg
-                v-if="loading"
-                class="-ml-1 mr-2 h-4 w-4 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
+              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
               <Icon v-else name="sparkles" size="sm" class="mr-2" />
               {{
                 loading
@@ -546,6 +451,7 @@
                   {{ t('admin.accounts.oauth.keysCount', { count: parsedKeyCount }) }}
                 </span>
                 <button
+                  :aria-label="t('common.moreInfo')"
                   v-if="showHelp"
                   type="button"
                   class="text-blue-500 hover:text-blue-600"
@@ -555,6 +461,7 @@
                 </button>
               </label>
               <textarea
+                :aria-label="t('admin.accounts.oauth.sessionKey')"
                 v-model="sessionKeyInput"
                 rows="3"
                 class="input w-full resize-y font-mono text-sm"
@@ -613,26 +520,7 @@
               :disabled="loading || !sessionKeyInput.trim()"
               @click="handleCookieAuth"
             >
-              <svg
-                v-if="loading"
-                class="-ml-1 mr-2 h-4 w-4 animate-spin"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
+              <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
               <Icon v-else name="sparkles" size="sm" class="mr-2" />
               {{
                 loading
@@ -664,7 +552,7 @@
                   {{ oauthStep1GenerateUrl }}
                 </p>
                 <div v-if="showProjectId && platform === 'gemini'" class="mb-3">
-                  <label class="input-label flex items-center gap-2">
+                  <label :for="`${fieldId}-project-id`" class="input-label flex items-center gap-2">
                     {{ t('admin.accounts.oauth.gemini.projectIdLabel') }}
                     <a
                       href="https://console.cloud.google.com/"
@@ -676,7 +564,7 @@
                       {{ t('admin.accounts.oauth.gemini.howToGetProjectId') }}
                     </a>
                   </label>
-                  <input
+                  <input :id="`${fieldId}-project-id`"
                     v-model="projectId"
                     type="text"
                     class="input w-full font-mono text-sm"
@@ -693,26 +581,7 @@
                   class="btn btn-primary text-sm"
                   @click="handleGenerateUrl"
                 >
-                  <svg
-                    v-if="loading"
-                    class="-ml-1 mr-2 h-4 w-4 animate-spin"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      class="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      stroke-width="4"
-                    ></circle>
-                    <path
-                      class="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
+                  <Icon v-if="loading" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
                   <Icon v-else name="link" size="sm" class="mr-2" />
                   {{ loading ? t('admin.accounts.oauth.generating') : oauthGenerateAuthUrl }}
                 </button>
@@ -720,6 +589,7 @@
                   <div class="flex items-center gap-2">
                     <input
                       :value="authUrl"
+                      :aria-label="t('admin.accounts.authorizationUrl')"
                       readonly
                       type="text"
                       class="input flex-1 bg-gray-50 font-mono text-xs dark:bg-gray-700"
@@ -727,7 +597,7 @@
                     <button
                       type="button"
                       class="btn btn-secondary p-2"
-                      title="Copy URL"
+                      :title="t('common.copyUrl')"
                       @click="handleCopyUrl"
                     >
                       <Icon name="clipboard" size="sm" v-if="!copied" />
@@ -736,7 +606,6 @@
                         name="check"
                         size="sm"
                         class="text-green-500"
-                        :stroke-width="2"
                       />
                     </button>
                   </div>
@@ -813,11 +682,11 @@
                   v-text="oauthAuthCodeDesc"
                 ></p>
                 <div>
-                  <label class="input-label">
+                  <label :for="`${fieldId}-auth-code-input`" class="input-label">
                     <Icon name="key" size="sm" class="mr-1 inline text-blue-500" />
                     {{ oauthAuthCode }}
                   </label>
-                  <textarea
+                  <textarea :id="`${fieldId}-auth-code-input`"
                     v-model="authCodeInput"
                     rows="3"
                     class="input w-full resize-none font-mono text-sm"
@@ -838,7 +707,6 @@
                         name="exclamationTriangle"
                         size="md"
                         class="flex-shrink-0 text-amber-600 dark:text-amber-400"
-                        :stroke-width="2"
                       />
                       <div class="text-sm text-amber-800 dark:text-amber-300">
                         <p class="font-semibold">{{ $t('admin.accounts.oauth.gemini.stateWarningTitle') }}</p>
@@ -867,13 +735,15 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { useId, ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useClipboard } from '@/composables/useClipboard'
 import Icon from '@/components/icons/Icon.vue'
 import type { AddMethod, AuthInputMethod } from '@/composables/useAccountOAuth'
 import type { AccountPlatform } from '@/types'
 import { adminAPI } from '@/api/admin'
+
+const fieldId = useId()
 
 interface Props {
   addMethod: AddMethod
@@ -1143,7 +1013,7 @@ const handleGenerateUrl = () => {
 
 const handleCopyUrl = () => {
   if (props.authUrl) {
-    copyToClipboard(props.authUrl, 'URL copied to clipboard')
+    copyToClipboard(props.authUrl, t('common.copied'))
   }
 }
 

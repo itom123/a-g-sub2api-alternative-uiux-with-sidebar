@@ -167,6 +167,11 @@ describe('PendingOAuthCreateAccountForm', () => {
 
     expect(wrapper.text()).toContain('auth.createAccount')
     expect(wrapper.text()).toContain('auth.alreadyHaveAccount')
+    const inputs = wrapper.findAll<HTMLInputElement>('input')
+    expect(inputs.map(input => input.attributes('autocomplete'))).toEqual(['username', 'new-password', 'one-time-code'])
+    expect(inputs.map(input => input.element.labels?.[0]?.textContent)).toEqual([
+      'auth.emailLabel', 'auth.passwordLabel', 'auth.verificationCode'
+    ])
   })
 
   // 后端 createPendingOAuthAccount → RegisterOAuthEmailAccount 无条件校验本地邮箱验证码，

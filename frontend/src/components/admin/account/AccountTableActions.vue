@@ -1,14 +1,15 @@
 <template>
-  <div class="flex flex-wrap items-center gap-3">
-    <slot name="before"></slot>
-    <button @click="$emit('refresh')" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')" :aria-label="t('common.refresh')" data-testid="account-refresh-now">
-      <Icon name="refresh" size="md" :class="[loading ? 'animate-spin' : '']" />
-    </button>
-    <slot name="after"></slot>
-    <slot name="beforeCreate"></slot>
-    <button @click="$emit('create')" class="btn btn-primary">{{ t('admin.accounts.createAccount') }}</button>
-    <slot name="afterCreate"></slot>
-  </div>
+  <slot name="before"></slot>
+  <button @click="$emit('refresh')" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')" :aria-label="t('common.refresh')" data-testid="account-refresh-now">
+    <Icon name="refresh" size="md" :class="[loading ? 'animate-spin' : '']" />
+  </button>
+  <slot name="after"></slot>
+  <slot name="beforeCreate"></slot>
+  <button type="button" @click="$emit('create')" class="btn btn-primary">
+    <Icon name="plus" size="md" aria-hidden="true" />
+    <span>{{ t('admin.accounts.createAccount') }}</span>
+  </button>
+  <slot name="afterCreate"></slot>
 </template>
 
 <script setup lang="ts">

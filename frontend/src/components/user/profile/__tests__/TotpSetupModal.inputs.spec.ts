@@ -55,6 +55,19 @@ describe('TOTP setup input synchronization', () => {
     expect(api.enable).toHaveBeenCalledWith({ totp_code: '123456', setup_token: 'setup-token' })
   })
 
+  it('keeps focus on the QR instructions after Back and lets Escape close setup', async () => {
+    const wrapper = await openCodeStep()
+    const back = wrapper.findAll('button').find(button => button.text() === 'common.back')!
+    back.element.focus()
+    await back.trigger('click')
+    const instructions = wrapper.get('p[tabindex="-1"]')
+    expect(document.activeElement).toBe(instructions.element)
+    await instructions.trigger('keydown', { key: 'Escape', isComposing: true })
+    expect(wrapper.emitted('close')).toBeUndefined()
+    await instructions.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+
   it('submits normally entered digits', async () => {
     const wrapper = await openCodeStep()
     await wrapper.get('form').trigger('submit')

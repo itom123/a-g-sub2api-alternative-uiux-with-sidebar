@@ -49,7 +49,7 @@ describe.each([
     [{}, fallback]
   ])('preserves the action error or localized fallback: %j', async (error, expected) => {
     action.mockRejectedValue(error)
-    const wrapper = mount(component)
+    const wrapper = mount(component, { attachTo: document.body })
     await flushPromises()
     await wrapper.get('input[type="password"]').setValue('incorrect-password')
     if (name === 'setup') await wrapper.get('.btn-primary').trigger('click')
@@ -63,7 +63,7 @@ describe.each([
 it('shows the reason a TOTP code was rejected', async () => {
   mocks.totpAPI.initiateSetup.mockResolvedValue({ secret: 'EXAMPLE', qr_code_url: '', setup_token: 'setup-token' })
   mocks.totpAPI.enable.mockRejectedValue({ status: 400, message: 'Invalid TOTP code' })
-  const wrapper = mount(TotpSetupModal)
+  const wrapper = mount(TotpSetupModal, { attachTo: document.body })
   await flushPromises()
   await wrapper.get('input[type="password"]').setValue('password')
   await wrapper.get('.btn-primary').trigger('click')

@@ -42,10 +42,7 @@
 
       <!-- Loading / Redirecting -->
       <div v-else class="flex items-center justify-center py-8">
-        <div
-          class="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
-          :style="{ borderColor: methodColor, borderTopColor: 'transparent' }"
-        />
+        <Icon :style="{ color: methodColor }" name="loading" size="xl" class="animate-spin" aria-hidden="true" />
         <span class="ml-3 text-sm text-gray-500 dark:text-slate-400">{{ hint }}</span>
       </div>
     </div>
@@ -53,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -85,9 +83,18 @@ const hint = ref(t('payment.stripePopup.redirecting'))
 
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let initTimeoutTimer: ReturnType<typeof setTimeout> | null = null
+let closeTimer: ReturnType<typeof setTimeout> | null = null
+const lifetime = new AbortController()
 let messageHandler: ((event: MessageEvent) => void) | null = null
 
 function closeWindow() { window.close() }
+
+function finishPayment() {
+  if (lifetime.signal.aborted || success.value) return
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
+  success.value = true
+  closeTimer = setTimeout(closeWindow, 2000)
+}
 
 function clearInitTimeout() {
   if (initTimeoutTimer) {
@@ -123,6 +130,8 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  lifetime.abort()
+  if (closeTimer) clearTimeout(closeTimer)
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
   clearInitTimeout()
   if (messageHandler) {
@@ -138,7 +147,9 @@ async function initStripe(clientSecret: string, publishableKey: string) {
   }
   try {
     const { loadStripe } = await import('@stripe/stripe-js/pure')
+    if (lifetime.signal.aborted) return
     const stripe = await loadStripe(publishableKey)
+    if (lifetime.signal.aborted) return
     if (!stripe) { error.value = t('payment.stripeLoadFailed'); return }
 
     const returnUrl = window.location.origin + '/payment/result?order_id=' + orderId + '&status=success'
@@ -146,6 +157,7 @@ async function initStripe(clientSecret: string, publishableKey: string) {
     if (method === 'alipay') {
       // Alipay: redirect this popup to Alipay payment page
       const { error: err } = await stripe.confirmAlipayPayment(clientSecret, { return_url: returnUrl })
+      if (lifetime.signal.aborted) return
       if (err) error.value = err.message || t('payment.result.failed')
     } else if (method === 'wechat_pay') {
       // WeChat: Stripe shows its built-in QR dialog, user scans, promise resolves
@@ -153,22 +165,24 @@ async function initStripe(clientSecret: string, publishableKey: string) {
       const result = await (stripe as unknown as StripeWithWechatPay).confirmWechatPayPayment(clientSecret, {
         payment_method_options: { wechat_pay: { client: isMobileDevice() ? 'mobile_web' : 'web' } },
       })
+      if (lifetime.signal.aborted) return
       if (result.error) {
         error.value = result.error.message || t('payment.result.failed')
       } else if (result.paymentIntent?.status === 'succeeded') {
-        success.value = true
-        setTimeout(closeWindow, 2000)
+        finishPayment()
       } else {
         // Payment not completed (user closed QR dialog)
         startPolling()
       }
     }
   } catch (err: unknown) {
+    if (lifetime.signal.aborted) return
     error.value = extractI18nErrorMessage(err, t, 'payment.errors', t('payment.stripeLoadFailed'))
   }
 }
 
 function startPolling() {
+  if (pollTimer || lifetime.signal.aborted) return
   let inFlight = false
   pollTimer = setInterval(async () => {
     // 防重入：接口响应慢于轮询间隔时避免并发重叠请求。
@@ -179,17 +193,14 @@ function startPolling() {
       // 之前误读 'token' 导致轮询请求不带认证、永远 401，支付成功无法被检测到。
       const token = localStorage.getItem('auth_token') || ''
       const res = await fetch(buildApiUrl(`/payment/orders/${orderId}`), {
+        signal: lifetime.signal,
         headers: token ? { Authorization: 'Bearer ' + token } : {},
         credentials: 'include',
       })
-      if (!res.ok) return
+      if (!res.ok || lifetime.signal.aborted) return
       const data = await res.json()
       const status = data?.data?.status
-      if (status === 'COMPLETED' || status === 'PAID') {
-        if (pollTimer) { clearInterval(pollTimer); pollTimer = null }
-        success.value = true
-        setTimeout(closeWindow, 2000)
-      }
+      if (status === 'COMPLETED' || status === 'PAID') finishPayment()
     } catch { /* ignore */ } finally {
       inFlight = false
     }

@@ -14,7 +14,7 @@
         </div>
         <div class="ag-usage-range-field ag-usage-range-interval">
           <span class="ag-usage-range-label">{{ t('admin.dashboard.granularity') }}</span>
-          <Select v-model="granularity" :options="granularityOptions" @change="loadChartData" />
+          <Select :aria-label="t('dashboard.granularity')" v-model="granularity" :options="granularityOptions" @change="loadChartData" />
         </div>
       </div>
       <UsageStatsCards :stats="usageStats" />
@@ -73,24 +73,7 @@
       </div>
       <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
       <div class="card">
-        <div class="ag-underline-tabs flex items-center border-b border-gray-200 px-2 dark:border-dark-700 sm:px-4" role="tablist" :aria-label="t('admin.usage.title')">
-          <button
-            v-for="tab in detailTabs"
-            :key="tab.key"
-            type="button"
-            role="tab"
-            :aria-selected="activeTab === tab.key"
-            data-testid="usage-detail-tab"
-            class="-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:px-4"
-            :class="activeTab === tab.key
-              ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-              : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-700 dark:text-gray-400 dark:hover:border-dark-500 dark:hover:text-gray-200'"
-            @click="switchTab(tab.key)"
-          >
-            <Icon :name="tab.icon" size="sm" />
-            {{ tab.label }}
-          </button>
-        </div>
+        <UsageDetailTabs :active="activeTab" :label="t('admin.usage.title')" ranking @change="switchTab" />
 
         <UsageFilters v-model="filters" ref="usageFiltersRef" flat :mode="activeTab" class="border-b border-gray-100 dark:border-dark-700/50" :start-date="startDate" :end-date="endDate" :exporting="exporting" :model-options="modelNameOptions" @change="applyFilters" @refresh="refreshData" @reset="resetFilters" @cleanup="openCleanupDialog" @export="exportToExcel">
           <template #after-reset>
@@ -103,7 +86,7 @@
                 aria-haspopup="menu"
                 :aria-expanded="showColumnDropdown"
               >
-                <Icon name="grid" size="sm" class="md:mr-1.5" />
+                <Icon name="columns" size="sm" class="md:mr-1.5" />
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
               <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
@@ -130,7 +113,6 @@
                     name="check"
                     size="sm"
                     class="text-primary-500"
-                    :stroke-width="2"
                   />
                 </button>
               </FloatingMenu>
@@ -209,6 +191,7 @@
 </template>
 
 <script setup lang="ts">
+import UsageDetailTabs from '@/components/common/UsageDetailTabs.vue'
 import { cnyNumber } from '@/utils/currency'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -701,7 +684,7 @@ const allColumns = computed(() => [
   { key: 'billing_mode', label: t('admin.usage.billingMode'), sortable: false },
   { key: 'tokens', label: t('usage.tokens'), sortable: false },
   { key: 'cost', label: t('usage.cost'), sortable: false },
-  { key: 'latency', label: t('usage.latency'), sortable: false },
+  { key: 'latency', label: t('usage.latency'), sortable: false, mobileLayout: 'stacked' as const },
   { key: 'created_at', label: t('usage.time'), sortable: true },
   { key: 'request_id', label: t('admin.usage.requestId'), sortable: false },
   { key: 'upstream_request_id', label: t('admin.usage.upstreamRequestId'), sortable: false },
@@ -837,11 +820,6 @@ const loadSavedColumns = () => {
 // Detail tabs
 type DetailTab = 'usage' | 'errors' | 'ranking'
 const activeTab = ref<DetailTab>('usage')
-const detailTabs = computed(() => [
-  { key: 'usage' as const, label: t('usage.tabs.usage'), icon: 'document' as const },
-  { key: 'errors' as const, label: t('usage.tabs.errors'), icon: 'exclamationTriangle' as const },
-  { key: 'ranking' as const, label: t('usage.tabs.ranking'), icon: 'chartBar' as const },
-])
 const usageFiltersRef = ref<InstanceType<typeof UsageFilters> | null>(null)
 const rankingMounted = ref(false)
 const rankingRef = ref<InstanceType<typeof UserTokenRanking> | null>(null)

@@ -1,5 +1,5 @@
 <template>
-  <section aria-labelledby="prompt-events-title" class="py-6">
+  <section ref="workspace" aria-labelledby="prompt-events-title" class="audit-events py-6">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 id="prompt-events-title" class="text-base font-semibold text-gray-950 dark:text-white">{{ t('admin.promptAudit.events.title') }}</h2>
@@ -15,7 +15,7 @@
       </div>
     </div>
 
-    <form class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5" @submit.prevent="applyFilters">
+    <form class="event-filters mt-5" @submit.prevent="applyFilters">
       <label class="text-xs text-gray-600 dark:text-dark-200">
         <span>{{ t('admin.promptAudit.events.decision') }}</span>
         <select v-model="localFilters.decision" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.decision')" @change="filtersChanged">
@@ -50,62 +50,90 @@
         <span>{{ t('admin.promptAudit.events.endAt') }}</span>
         <input v-model="localFilters.end_at" type="datetime-local" class="input mt-1 w-full" :aria-label="t('admin.promptAudit.events.endAt')" @change="filtersChanged" />
       </label>
-      <div class="flex items-end gap-2 sm:col-span-2">
+      <div class="flex flex-wrap items-end gap-2">
         <button type="submit" class="btn btn-primary btn-sm">{{ t('common.search') }}</button>
         <button type="button" class="btn btn-ghost btn-sm" @click="resetFilters">{{ t('common.reset') }}</button>
       </div>
     </form>
     <div v-if="error" role="alert" class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-300">{{ error }}</div>
-    <div class="mt-5 overflow-x-auto rounded-xl border border-gray-200 dark:border-dark-700/60">
-      <table class="min-w-[1120px] w-full text-left text-sm">
-        <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500 dark:bg-dark-900/70 dark:text-dark-400">
-          <tr>
-            <th class="w-10 px-3 py-3"><input type="checkbox" :checked="allSelected" :aria-label="t('admin.promptAudit.events.selectAll')" @change="toggleAll" /></th>
-            <th class="px-3 py-3 font-medium">{{ t('admin.promptAudit.events.time') }}</th>
-            <th class="px-3 py-3 font-medium">{{ t('admin.promptAudit.events.identity') }}</th>
-            <th class="px-3 py-3 font-medium">{{ t('admin.promptAudit.events.group') }}</th>
-            <th class="px-3 py-3 font-medium">{{ t('admin.promptAudit.events.route') }}</th>
-            <th class="px-3 py-3 font-medium">{{ t('admin.promptAudit.events.result') }}</th>
-            <th class="px-3 py-3 font-medium">{{ t('admin.promptAudit.events.preview') }}</th>
-            <th class="px-3 py-3 text-right font-medium">{{ t('admin.promptAudit.common.actions') }}</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-gray-100 bg-white dark:divide-dark-700 dark:bg-transparent">
-          <tr v-if="loading"><td colspan="8" class="px-4 py-12 text-center text-gray-500" aria-busy="true">{{ t('common.loading') }}</td></tr>
-          <tr v-else-if="events.length === 0"><td colspan="8" class="px-4 py-12 text-center text-gray-500">{{ t('admin.promptAudit.events.empty') }}</td></tr>
-          <tr v-for="event in events" v-else :key="event.id" :data-test="`event-${event.id}`" class="align-top hover:bg-gray-50/70 dark:hover:bg-dark-800/70">
-            <td class="px-3 py-3"><input type="checkbox" :checked="selectedIds.includes(event.id)" :aria-label="t('admin.promptAudit.events.selectEvent', { id: event.id })" @change="toggleOne(event.id)" /></td>
-            <td class="whitespace-nowrap px-3 py-3 text-xs text-gray-600 dark:text-dark-300">{{ formatDate(event.created_at) }}</td>
-            <td class="px-3 py-3">
-              <CopyLine :label="t('admin.promptAudit.events.user')" :value="event.snapshot.username" />
-              <CopyLine :label="t('admin.promptAudit.events.email')" :value="event.snapshot.user_email" />
-              <CopyLine :label="t('admin.promptAudit.events.apiKey')" :value="event.snapshot.api_key_name" />
-            </td>
-            <td class="px-3 py-3 text-gray-700 dark:text-dark-200">{{ event.snapshot.group_name || '—' }}</td>
-            <td class="px-3 py-3">
-              <p class="font-medium text-gray-900 dark:text-white">{{ event.snapshot.endpoint }}</p>
-              <p class="mt-1 text-xs text-gray-500">{{ event.snapshot.model }} · {{ event.snapshot.protocol }} · {{ event.snapshot.stage || 'http' }}</p>
-            </td>
-            <td class="px-3 py-3">
-              <span class="rounded-full px-2 py-0.5 text-xs font-medium" :class="decisionClass(event.decision)">{{ formatDecisionRisk(event.decision, event.risk_level) }}</span>
-              <p class="mt-2 max-w-48 truncate text-xs text-gray-500" :title="formatCategories(event.categories)">{{ formatCategories(event.categories) }}</p>
-            </td>
-            <td class="max-w-xs px-3 py-3"><p class="line-clamp-2 break-words text-gray-600 dark:text-dark-300">{{ event.snapshot.redacted_preview || '—' }}</p></td>
-            <td class="whitespace-nowrap px-3 py-3 text-right">
-              <button type="button" class="btn btn-ghost btn-sm" @click="$emit('view', event.id)">{{ t('common.view') }}</button>
-              <button type="button" class="btn btn-ghost btn-sm text-red-600" @click="$emit('delete', event.id)">{{ t('common.delete') }}</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <div class="event-list mt-5">
+      <DataTable
+        :columns="columns"
+        :data="events"
+        :loading="loading"
+        :cards="compactCards"
+        :expandable-actions="false"
+        row-key="id"
+        selectable
+        :selected-keys="selectedIds"
+        :selection-label="(row: PromptAuditEvent) => t('admin.promptAudit.events.selectEvent', { id: row.id })"
+        @update:selected-keys="keys => emit('selection', keys.map(Number))"
+      >
+        <template #empty>
+          <p class="px-4 py-8 text-center text-sm">{{ t('admin.promptAudit.events.empty') }}</p>
+        </template>
+        <template #cell-time="{ row }">
+          <time :datetime="row.created_at" class="text-xs tabular-nums">{{ formatDate(row.created_at) }}</time>
+        </template>
+        <template #cell-identity="{ row, mobile }">
+          <dl :data-test="`event-${row.id}`" class="event-identity-list grid gap-1 text-left">
+            <div v-for="item in identity(row)" :key="item.label" class="event-identity">
+              <dt :class="{ 'sr-only': !mobile }" class="text-xs text-gray-500 dark:text-dark-400">{{ item.label }}</dt>
+              <dd class="flex min-w-0 items-center gap-2 text-xs">
+                <span class="min-w-0 flex-1"><BreakableText :value="item.value" /></span>
+                <button
+                  v-if="item.value"
+                  type="button"
+                  class="ag-row-action"
+                  :aria-label="`${t('common.copy')} ${item.label}`"
+                  :title="`${t('common.copy')} ${item.label}`"
+                  @click="copyToClipboard(item.value)"
+                >
+                  <Icon name="copy" size="sm" />
+                </button>
+              </dd>
+            </div>
+          </dl>
+        </template>
+        <template #cell-group="{ row }">
+          <span>{{ row.snapshot.group_name || '—' }}</span>
+        </template>
+        <template #cell-route="{ row }">
+          <p class="font-medium"><BreakableText :value="row.snapshot.endpoint" /></p>
+          <p class="mt-1 text-xs text-gray-500"><BreakableText :value="row.snapshot.model" /> · <BreakableText :value="row.snapshot.protocol" /> · {{ row.snapshot.stage || 'http' }}</p>
+        </template>
+        <template #cell-result="{ row }">
+          <span class="text-sm font-semibold" :class="decisionClass(row.decision)">{{ formatDecisionRisk(row.decision, row.risk_level) }}</span>
+          <p class="mt-1 text-xs text-gray-500">{{ formatCategories(row.categories) }}</p>
+        </template>
+        <template #cell-preview="{ row }">
+          <p class="line-clamp-3 text-gray-600 dark:text-dark-300">{{ row.snapshot.redacted_preview || '—' }}</p>
+        </template>
+        <template #cell-actions="{ row, mobile }">
+          <RowActions
+            :mobile="mobile"
+            :label="t('common.actions')"
+            :actions="[
+              { key: 'view', icon: 'eye', label: t('common.view'), onSelect: () => emit('view', row.id) },
+              { key: 'delete', icon: 'trash', label: t('common.delete'), tone: 'danger', onSelect: () => emit('delete', row.id) },
+            ]"
+          />
+        </template>
+      </DataTable>
       <Pagination :total="total" :page="page" :page-size="pageSize" @update:page="$emit('page', $event)" @update:page-size="$emit('page-size', $event)" />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, reactive, watch } from 'vue'
+import { computed, defineComponent, h, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useElementSize } from '@vueuse/core'
+import DataTable from '@/components/common/DataTable.vue'
+import RowActions from '@/components/common/RowActions.vue'
+import Icon from '@/components/icons/Icon.vue'
+import type { Column } from '@/components/common/types'
+import { useClipboard } from '@/composables/useClipboard'
 import Pagination from '@/components/common/Pagination.vue'
 import type { PromptAuditEvent, PromptEventFilters } from '../types'
 import { cloneData, emptyEventFilters, SCANNER_CATALOG } from '../viewModel'
@@ -128,7 +156,33 @@ const emit = defineEmits<{
 const { t, locale } = useI18n()
 const localFilters = reactive<PromptEventFilters>(cloneData(props.filters))
 watch(() => props.filters, (value) => Object.assign(localFilters, cloneData(value)), { deep: true })
-const allSelected = computed(() => props.events.length > 0 && props.events.every((event) => props.selectedIds.includes(event.id)))
+const { copyToClipboard } = useClipboard()
+const workspace = ref<HTMLElement>()
+const { width } = useElementSize(workspace)
+const columns = computed<Column[]>(() => [
+  { key: 'time', label: t('admin.promptAudit.events.time'), width: 116, mobileRole: 'title' },
+  { key: 'identity', label: t('admin.promptAudit.events.identity'), width: 222, mobileRole: 'block' },
+  { key: 'group', label: t('admin.promptAudit.events.group'), width: 96, mobileRole: 'block' },
+  { key: 'route', label: t('admin.promptAudit.events.route'), width: 151, mobileRole: 'block' },
+  { key: 'result', label: t('admin.promptAudit.events.result'), width: 136, mobileRole: 'lead' },
+  { key: 'preview', label: t('admin.promptAudit.events.preview'), width: 158, mobileRole: 'block' },
+  { key: 'actions', label: t('admin.promptAudit.common.actions'), width: 98 },
+])
+// Also allow the table's 44 px selection column.
+const compactCards = computed(() => width.value > 0 && width.value < columns.value.reduce((sum, column) => sum + (column.width || 0), 44))
+
+function identity(event: PromptAuditEvent) {
+  return [
+    { label: t('admin.promptAudit.events.user'), value: event.snapshot.username },
+    { label: t('admin.promptAudit.events.email'), value: event.snapshot.user_email },
+    { label: t('admin.promptAudit.events.apiKey'), value: event.snapshot.api_key_name },
+  ]
+}
+
+// Add line break opportunities without inserting characters into copied text.
+function BreakableText({ value }: { value?: string }) {
+  return (value || '—').split(/([@./_-])/).map((part, index) => index % 2 ? [part, h('wbr')] : part)
+}
 
 const FilterInput = defineComponent({
   props: { modelValue: { type: String, required: true }, label: { type: String, required: true }, type: { type: String, default: 'text' } },
@@ -145,20 +199,6 @@ const FilterInput = defineComponent({
   },
 })
 
-const CopyLine = defineComponent({
-  props: { label: { type: String, required: true }, value: { type: String, default: '' } },
-  setup(componentProps) {
-    return () => h('div', { class: 'flex max-w-56 items-center gap-1 text-xs' }, [
-      h('span', { class: 'w-16 flex-none text-gray-500 dark:text-dark-400' }, componentProps.label),
-      h('span', { class: 'min-w-0 flex-1 truncate text-gray-800 dark:text-dark-100' }, componentProps.value || '—'),
-      componentProps.value ? h('button', {
-        type: 'button', class: 'text-primary-600 hover:underline', 'aria-label': `${t('common.copy')} ${componentProps.label}`,
-        onClick: () => navigator.clipboard?.writeText(componentProps.value),
-      }, t('common.copy')) : null,
-    ])
-  },
-})
-
 function filtersChanged() {
   emit('filters-change', cloneData(localFilters))
 }
@@ -171,22 +211,13 @@ function resetFilters() {
   Object.assign(localFilters, emptyEventFilters())
   applyFilters()
 }
-function toggleOne(id: number) {
-  const selected = new Set(props.selectedIds)
-  if (selected.has(id)) selected.delete(id)
-  else selected.add(id)
-  emit('selection', [...selected])
-}
-function toggleAll() {
-  emit('selection', allSelected.value ? [] : props.events.map((event) => event.id))
-}
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat(locale.value, { dateStyle: 'short', timeStyle: 'medium' }).format(new Date(value))
 }
 function decisionClass(decision: string): string {
-  if (decision === 'critical') return 'bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-300'
-  if (decision === 'flag') return 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
-  return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
+  if (decision === 'critical') return 'text-red-700 dark:text-red-300'
+  if (decision === 'flag') return 'text-amber-700 dark:text-amber-300'
+  return 'text-emerald-700 dark:text-emerald-300'
 }
 const DECISIONS = new Set(['pass', 'flag', 'critical'])
 const RISK_LEVELS = new Set(['low', 'medium', 'high', 'critical'])
@@ -210,3 +241,46 @@ function formatCategories(categories: string[]): string {
   return categories.map(translateCategory).join(', ')
 }
 </script>
+
+<style scoped>
+.audit-events { container-type: inline-size; }
+.event-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: var(--ag-g-12);
+}
+.event-filters > * { min-width: 0; }
+.event-list { overflow-wrap: anywhere; }
+.event-list :deep(.data-card-list) { padding-inline: 0 !important; }
+.event-list :deep([data-field="identity"] > .data-card-label) { display: none; }
+.event-identity-list { container-type: inline-size; }
+.event-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+}
+@container (min-width: 20rem) {
+  .event-identity:has(dt:not(.sr-only)) {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    gap: var(--ag-g-7);
+  }
+}
+.event-list :deep(td) { white-space: normal; overflow-wrap: anywhere; }
+@container (min-width: 22rem) {
+  .event-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-filters label:has([type="datetime-local"]), .event-filters > div { grid-column: span 2; }
+}
+@container (min-width: 32rem) {
+  .event-filters label:has([type="datetime-local"]), .event-filters > div { grid-column: auto; }
+}
+@container (min-width: 48rem) {
+  .event-filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 64rem) {
+  .event-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (min-width: 96rem) {
+  .event-filters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+</style>

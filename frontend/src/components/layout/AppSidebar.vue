@@ -22,7 +22,7 @@
         @click="toggleSidebar"
       >
         <!-- The glitching AG mark replaces the logo image everywhere (owner, 6 December 2026). -->
-        <AgGlitchMark :size="36" :label="siteName || 'AG'" />
+        <AgGlitchMark :size="36" decorative />
       </button>
       <div class="sidebar-brand">
         <router-link
@@ -53,7 +53,15 @@
     </div>
 
     <!-- Navigation: one group per zone; the square and the active row carry the zone ink. -->
-    <nav ref="sidebarNavRef" class="sidebar-nav scrollbar-hide" :aria-label="t('nav.mainNavigation')">
+    <nav
+      ref="sidebarNavRef"
+      class="sidebar-nav scrollbar-hide"
+      :aria-label="t('nav.mainNavigation')"
+      @pointerenter.capture="onLinkIntent"
+      @pointerleave.capture="onLinkIntent"
+      @focus.capture="onLinkIntent"
+      @blur.capture="onLinkIntent"
+    >
       <div
         v-for="group in visibleGroups"
         :key="group.key"
@@ -93,10 +101,7 @@
                 class="sidebar-link"
                 :class="{ 'sidebar-link-active': route.path === child.path }"
                 :aria-current="route.path === child.path ? 'page' : undefined"
-                @pointerenter="prepareLink(child.path)"
-                @pointerleave="cancelLink"
-                @focus="prepareLink(child.path)"
-                @blur="cancelLink"
+                :data-prefetch-path="child.path"
                 @click="handleMenuItemClick"
               >
                 <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
@@ -111,10 +116,7 @@
             class="sidebar-link"
             :class="{ 'sidebar-link-active': isActive(item) }"
             :aria-current="isActive(item) ? 'page' : undefined"
-            @pointerenter="prepareLink(item.path)"
-            @pointerleave="cancelLink"
-            @focus="prepareLink(item.path)"
-            @blur="cancelLink"
+            :data-prefetch-path="item.path"
             @click="handleMenuItemClick"
           >
             <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
@@ -239,15 +241,26 @@ const route = useRoute()
 const router = useRouter()
 const prefetch = useRoutePrefetch(router)
 let linkTimer: ReturnType<typeof setTimeout> | undefined
+let pendingPath: string | undefined
 
 function cancelLink() {
   clearTimeout(linkTimer)
+  pendingPath = undefined
   prefetch.cancelPendingPrefetch()
 }
 
-// Ignore links that the pointer only crosses on the way to another control.
-function prepareLink(path: string) {
+// Capture these events once on the navigation panel. A move between the
+// label and the icon must not restart the delay or cancel a keyboard focus.
+function onLinkIntent(event: PointerEvent | FocusEvent) {
+  if (!(event.target instanceof HTMLAnchorElement)) return
+  const path = event.target.dataset.prefetchPath
+  if (!path || ('pointerType' in event && event.pointerType === 'touch')) return
+  if (event.type === 'pointerleave' || event.type === 'blur') {
+    if (path === pendingPath) cancelLink()
+    return
+  }
   cancelLink()
+  pendingPath = path
   linkTimer = setTimeout(() => prefetch.triggerPrefetch(route, path), 150)
 }
 
@@ -294,7 +307,7 @@ const AuditLogIcon = { render: () => h(Icon, { name: 'auditLog' }) }
 const TenantsIcon = { render: () => h(Icon, { name: 'navTenants' }) }
 const RouteIcon = { render: () => h(Icon, { name: 'railway' }) }
 const PlazaIcon = { render: () => h(Icon, { name: 'sparkles' }) }
-const TopUpIcon = { render: () => h(Icon, { name: 'dollar' }) }
+const TopUpIcon = { render: () => h(Icon, { name: 'banknote' }) }
 const PlanIcon = { render: () => h(Icon, { name: 'badge' }) }
 const OrdersIcon = { render: () => h(Icon, { name: 'clipboard' }) }
 const TicketIcon = { render: () => h(Icon, { name: 'ticket' }) }
@@ -595,6 +608,7 @@ function closeMobile() {
 }
 
 function handleMenuItemClick() {
+  cancelLink()
   if (mobileOpen.value) {
     setTimeout(() => {
       appStore.setMobileOpen(false)
@@ -718,7 +732,8 @@ watch(mobileOpen, async (open) => {
   } else previousFocus?.focus()
 })
 function handleDrawerKey(event: KeyboardEvent) {
-  if (!mobileOpen.value) return
+  if (!mobileOpen.value || event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+  if (document.querySelector('[aria-modal="true"]')) return
   if (event.key === 'Escape') closeMobile()
   if (event.key !== 'Tab') return
   const elements = [...(sidebarRef.value?.querySelectorAll<HTMLElement>('a[href], button:not(:disabled)') || [])]

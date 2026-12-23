@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="mb-1.5 flex items-center justify-between gap-3">
-      <label class="input-label mb-0">{{ label }}</label>
+      <label :for="`${fieldId}-control-ref`" class="input-label mb-0">{{ label }}</label>
       <div ref="menuRef" class="relative">
         <button
           type="button"
@@ -43,7 +43,7 @@
         </div>
       </div>
     </div>
-    <textarea
+    <textarea :id="`${fieldId}-control-ref`"
       v-if="multiline"
       v-bind="$attrs"
       ref="controlRef"
@@ -68,11 +68,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useId, computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { availableLocales } from '@/i18n'
 import type { GroupI18n } from '@/types'
+
+const fieldId = useId()
 
 // 透传的属性（rows、data-testid 等）落在输入控件上，而不是外层容器
 defineOptions({ inheritAttrs: false })

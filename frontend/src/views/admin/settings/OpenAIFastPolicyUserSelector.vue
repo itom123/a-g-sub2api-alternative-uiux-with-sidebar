@@ -23,7 +23,7 @@
           :title="t('admin.settings.openaiFastPolicy.removeUser')"
           @click="removeUser(userId)"
         >
-          <Icon name="x" size="xs" :stroke-width="2" />
+          <Icon name="x" size="xs" />
         </button>
       </span>
     </div>
@@ -39,7 +39,8 @@
         type="text"
         autocomplete="off"
         class="input input-sm w-full pl-9"
-        :placeholder="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
+        :aria-label="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
+        :placeholder="t('common.email')"
         @input="debounceSearch"
         @focus="showDropdown = true"
       />

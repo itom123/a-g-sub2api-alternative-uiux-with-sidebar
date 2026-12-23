@@ -23,7 +23,7 @@
         <DashboardStatGrid>
           <div v-for="card in cards" :key="card.key" class="card ag-engagement-stat" :data-testid="`engagement-stat-${card.key}`">
             <p class="ag-pay-stat-label"><span>{{ card.label }}</span></p>
-            <p class="ag-engagement-stat-figure">{{ card.figure }}</p>
+            <StatFigure class="ag-engagement-stat-figure" :value="card.figure" />
             <p class="ag-engagement-stat-caption">{{ card.caption }}</p>
           </div>
         </DashboardStatGrid>
@@ -47,7 +47,8 @@
           </div>
           <label class="ag-engagement-search">
             <span class="sr-only">{{ t('engagement.searchPlaceholder') }}</span>
-            <input v-model="search" type="search" class="input" maxlength="200" :placeholder="t('engagement.searchPlaceholder')" />
+            <input v-model="search" type="search" class="input" maxlength="200"
+              :title="t('engagement.searchPlaceholder')" :placeholder="t('engagement.searchFields')" />
           </label>
         </div>
         <DataTable :columns="columns" :data="rows" row-key="user_id" default-sort-key="p7"
@@ -102,6 +103,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import StatFigure from '@/components/common/StatFigure.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
@@ -188,7 +190,7 @@ const cards = computed<Array<{ key: string; icon: IconName; label: string; figur
   if (!s) return []
   return [
     { key: 'topups-7d', icon: 'trendingUp', label: t('engagement.stats.topups7'), figure: t('engagement.people', { count: s.expected_topups_7d.toFixed(1) }), caption: t('engagement.stats.topups7Caption', { count: s.likely_topup_7d }) },
-    { key: 'amount-30d', icon: 'dollar', label: t('engagement.stats.amount30'), figure: formatCny(s.expected_topup_amount_30d), caption: t('engagement.stats.amount30Caption') },
+    { key: 'amount-30d', icon: 'banknote', label: t('engagement.stats.amount30'), figure: formatCny(s.expected_topup_amount_30d), caption: t('engagement.stats.amount30Caption') },
     { key: 'spend-30d', icon: 'chartBar', label: t('engagement.stats.spend30'), figure: formatCny(s.expected_spend_30d), caption: t('engagement.stats.spend30Caption', { amount: formatCny(s.expected_balance_spend_30d) }) },
     { key: 'deplete-7d', icon: 'exclamationTriangle', label: t('engagement.stats.deplete7'), figure: t('engagement.people', { count: s.deplete_7d }), caption: t('engagement.stats.deplete7Caption', { amount: formatCny(s.balances) }) },
   ]

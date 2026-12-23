@@ -460,7 +460,7 @@ watch(
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]">
             <!-- 账号统计 -->
             <div class="flex items-center gap-1">
-              <Icon name="users" size="xs" class="text-gray-400" :stroke-width="2" />
+              <Icon name="users" size="xs" class="text-gray-400" />
               <span class="text-gray-600 dark:text-gray-300">
                 <span class="font-bold text-green-600 dark:text-green-400">{{ row.available_accounts }}</span
                 >/{{ row.total_accounts }}
@@ -516,7 +516,7 @@ watch(
                 v-if="row.is_available"
                 class="inline-flex items-center gap-1 rounded bg-green-100 px-1.5 py-0.5 text-[10px] font-medium text-green-700 dark:bg-green-900/30 dark:text-green-400"
               >
-                <Icon name="check" size="xs" :stroke-width="2" />
+                <Icon name="check" size="xs" />
                 {{ t('admin.ops.accountAvailability.available') }}
               </span>
               <span
@@ -530,14 +530,14 @@ watch(
                 v-else-if="row.is_overloaded"
                 class="inline-flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
               >
-                <Icon name="exclamationTriangle" size="xs" :stroke-width="2" />
+                <Icon name="exclamationTriangle" size="xs" />
                 {{ formatDuration(row.overload_remaining_sec || 0) }}
               </span>
               <span
                 v-else-if="row.has_error"
                 class="inline-flex items-center gap-1 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
               >
-                <Icon name="x" size="xs" :stroke-width="2" />
+                <Icon name="x" size="xs" />
                 {{ t('admin.ops.accountAvailability.accountError') }}
               </span>
               <span

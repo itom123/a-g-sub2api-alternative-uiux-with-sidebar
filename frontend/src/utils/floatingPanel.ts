@@ -73,6 +73,8 @@ export interface FloatingPlacementInput {
   bounds: FloatingBox
   /** 'end' lines the panel's right edge up with the trigger's (the toolbar menus); 'start' its left edge. */
   align?: 'start' | 'end'
+  /** Place details beside the reading when enough space is available. */
+  preferSide?: boolean
   gap?: number
   /** A ceiling for tall lists even when the screen has more room. */
   maxHeight?: number
@@ -86,7 +88,7 @@ export interface FloatingPlacement {
   width: number
   maxHeight: number
   /** Which side of the trigger the panel opened on; 'over' when neither side had room and it covers the trigger. */
-  side: 'top' | 'bottom' | 'over'
+  side: 'top' | 'bottom' | 'over' | 'left' | 'right'
 }
 
 /**
@@ -104,6 +106,19 @@ export const placeFloatingPanel = (input: FloatingPlacementInput): FloatingPlace
   const left = Math.max(bounds.left, Math.min(preferredLeft, bounds.right - width))
 
   const wanted = Math.min(input.naturalHeight, cap)
+  if (input.preferSide) {
+    const right = anchor.right + gap
+    const left = anchor.left - gap - width
+    const fits = (x: number) => x >= bounds.left && x + width <= bounds.right
+    if (fits(right) || fits(left)) {
+      const side = fits(right) ? 'right' : 'left'
+      const maxHeight = Math.max(0, Math.min(cap, bounds.bottom - bounds.top))
+      const height = Math.min(wanted, maxHeight)
+      const centered = (anchor.top + anchor.bottom - height) / 2
+      const top = Math.max(bounds.top, Math.min(centered, bounds.bottom - height))
+      return { left: side === 'right' ? right : left, top, width, maxHeight, side }
+    }
+  }
   const below = bounds.bottom - (anchor.bottom + gap)
   const above = anchor.top - gap - bounds.top
   let side: 'top' | 'bottom'

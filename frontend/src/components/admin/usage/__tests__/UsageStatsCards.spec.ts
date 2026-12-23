@@ -54,7 +54,7 @@ describe('UsageStatsCards', () => {
     expect(wrapper.text()).toContain('0ms')
     expect(wrapper.text()).toContain('Total Tokens0')
   })
-  it('shows cache token breakdown values', () => {
+  it.each(['mouseenter', 'focusin'])('shows cache token breakdown values on %s', async (event) => {
     const wrapper = mount(UsageStatsCards, {
       props: {
         stats,
@@ -67,7 +67,11 @@ describe('UsageStatsCards', () => {
       },
     })
 
+    const trigger = wrapper.get('[data-testid="usage-token-breakdown"] [tabindex="0"]')
+    expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+    await trigger.trigger(event)
     const text = wrapper.text()
+    expect(trigger.attributes('aria-describedby')).toBe(wrapper.get('[role="tooltip"]').attributes('id'))
     expect(wrapper.get('[data-testid="usage-token-breakdown"]').text()).toContain('34')
     expect(text).toContain('Cache')
     expect(text).toContain('Cache Token Breakdown')
@@ -75,6 +79,9 @@ describe('UsageStatsCards', () => {
     expect(text).toContain('12')
     expect(text).toContain('Cache Read')
     expect(text).toContain('22')
+    await trigger.trigger(event === 'mouseenter' ? 'mouseleave' : 'focusout')
+    expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+    wrapper.unmount()
   })
 
   it('reads the headline cost short and keeps the exact cost bases in the cost list', () => {
@@ -99,8 +106,8 @@ describe('UsageStatsCards', () => {
       },
     })
 
-    // 浮层挂到 body 且默认 display: none，固定宽度不会撑宽窄屏页面
-    const tooltip = wrapper.get('[role="tooltip"]')
-    expect(tooltip.isVisible()).toBe(false)
+    expect(wrapper.find('[role="tooltip"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Cache Token Breakdown')
+    wrapper.unmount()
   })
 })

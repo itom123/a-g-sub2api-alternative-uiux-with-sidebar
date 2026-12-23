@@ -1,5 +1,5 @@
-import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RegisterView from '@/views/auth/RegisterView.vue'
 
 const {
@@ -106,6 +106,9 @@ function mountRegisterView() {
     }
   })
 }
+
+// A typed correction can leave a real 500 ms check pending between cases.
+enableAutoUnmount(afterEach)
 
 describe('RegisterView', () => {
   beforeEach(() => {
@@ -488,6 +491,21 @@ describe('RegisterView', () => {
       expect(showErrorMock).toHaveBeenCalledWith('auth.invitationCodeInvalid')
       expect(wrapper.get('[data-testid="register-error"]').text()).toContain('auth.invitationCodeInvalid')
       expect(pushMock).not.toHaveBeenCalled()
+    })
+
+    it('drops a pending check when the user leaves the form', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        getPublicSettingsMock.mockResolvedValueOnce(invitationOnly)
+        const wrapper = mountRegister()
+        await flushPromises()
+        await fillForm(wrapper, 'NEW-CODE')
+        wrapper.unmount()
+        vi.advanceTimersByTime(500)
+        expect(validateInvitationCodeMock).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('waits for the check started by typing instead of ignoring the click', async () => {
