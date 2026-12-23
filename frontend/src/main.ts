@@ -11,7 +11,6 @@ import './style.css'
 import '@fontsource-variable/noto-sans-sc'
 import './styles/goblin.css'
 import './styles/ag-system.css'
-import { installChartTheme } from '@/utils/chartTheme'
 import { observeIconOnlyButtons } from '@/utils/iconOnlyButtons'
 import { loadCurrencyRate, scheduleCurrencyRateCheck } from '@/utils/currency'
 
@@ -56,7 +55,6 @@ function initVitePreloadErrorRecovery() {
 async function bootstrap() {
   // Apply theme class globally before app mount to keep all routes consistent.
   initThemeClass()
-  installChartTheme()
   initIOSViewportZoomFix()
   initVitePreloadErrorRecovery()
 

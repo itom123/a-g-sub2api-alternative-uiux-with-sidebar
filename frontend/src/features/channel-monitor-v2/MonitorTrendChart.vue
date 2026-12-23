@@ -64,7 +64,7 @@ import {
   type Scale,
   type CartesianScaleOptions,
 } from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { Line } from '@/components/charts/runtime'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ChartKey from '@/components/charts/ChartKey.vue'
 import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'

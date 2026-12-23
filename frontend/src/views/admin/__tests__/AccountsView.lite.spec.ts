@@ -130,7 +130,11 @@ function mountView(stubActionMenu = true, realUsageCell = false) {
         TempUnschedStatusModal: true,
         ErrorPassthroughRulesModal: true,
         TLSFingerprintProfilesModal: true,
-        CreateAccountModal: true,
+        CreateAccountModal: {
+          name: 'CreateAccountModal',
+          props: ['show', 'proxies', 'groups'],
+          template: '<div />'
+        },
         EditAccountModal: EditAccountModalStub,
         BulkEditAccountModal: true,
         PlatformTypeBadge: true,
@@ -235,7 +239,17 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
 
     expect(getAllProxies).toHaveBeenCalledTimes(1)
-    expect(wrapper.findComponent({ name: 'CreateAccountModal' }).props('proxies')).toEqual(proxies)
+    expect(wrapper.findComponent({ name: 'CreateAccountModal' }).exists()).toBe(false)
+    expect(wrapper.findComponent(EditAccountModalStub).exists()).toBe(false)
+    await wrapper.get('[data-test="open-create"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent({ name: 'CreateAccountModal' })
+    expect(dialog.props('proxies')).toEqual(proxies)
+    dialog.vm.$emit('close')
+    await flushPromises()
+    expect(wrapper.findComponent({ name: 'CreateAccountModal' }).exists()).toBe(false)
+    await wrapper.get('button[aria-label="common.edit"]').trigger('click')
+    await flushPromises()
     expect(wrapper.findComponent(EditAccountModalStub).props('proxies')).toEqual(proxies)
     wrapper.unmount()
   })
@@ -248,7 +262,7 @@ describe('admin AccountsView lite account list', () => {
     const wrapper = mountView()
     await flushPromises()
     const createModal = () => wrapper.findComponent({ name: 'CreateAccountModal' })
-    expect(createModal().props('proxies')).toEqual(initial)
+    expect(createModal().exists()).toBe(false)
 
     await wrapper.get('[data-test="open-create"]').trigger('click')
     await flushPromises()
@@ -525,7 +539,7 @@ describe('admin AccountsView lite account list', () => {
     await flushPromises()
 
     expect(showError).toHaveBeenCalledWith('detail failed')
-    expect(wrapper.get('[data-test="edit-account"]').text()).toBe('')
+    expect(wrapper.find('[data-test="edit-account"]').exists()).toBe(false)
     consoleError.mockRestore()
     wrapper.unmount()
   })

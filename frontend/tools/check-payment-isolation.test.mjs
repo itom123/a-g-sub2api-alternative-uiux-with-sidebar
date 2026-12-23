@@ -3,10 +3,16 @@ import { test } from 'node:test'
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkAndRemoveBuildManifest, checkPaymentIsolation } from './check-payment-isolation.mjs'
+import { checkAndRemoveBuildManifest, checkPaymentIsolation, checkOnDemandChunks } from './check-payment-isolation.mjs'
 
 function fixture() {
   const manifest = {
+    '_chart.js': { file: 'assets/vendor-chart-def.js' },
+    '_xlsx.js': { file: 'assets/vendor-xlsx-def.js' },
+    'src/views/user/DashboardView.vue': { file: 'assets/dashboard.js', imports: ['_chart.js'] },
+    'src/views/admin/UsageView.vue': { file: 'assets/usage.js', dynamicImports: ['_xlsx.js'] },
+    'src/views/user/KeysView.vue': { file: 'assets/keys.js', imports: ['_shared.js'] },
+    'src/views/admin/AccountsView.vue': { file: 'assets/accounts.js', imports: ['_shared.js'] },
     '_shared.js': { file: 'assets/shared.js' },
     '_airwallex.js': { file: 'assets/vendor-airwallex-abc.js' },
     '_stripe.js': { file: 'assets/vendor-stripe-def.js' },
@@ -62,4 +68,28 @@ test('removes the private manifest only after validating the build graph', () =>
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }
+})
+
+test('charts and spreadsheet export stay off the login, keys and account list paths', () => {
+  const manifest = fixture()
+  assert.doesNotThrow(() => checkOnDemandChunks(manifest))
+  manifest['_shared.js'].imports = ['_chart.js']
+  assert.throws(() => checkOnDemandChunks(manifest), /eagerly loads chart/)
+  manifest['_shared.js'].imports = ['_xlsx.js']
+  assert.throws(() => checkOnDemandChunks(manifest), /eagerly loads xlsx/)
+  manifest['_shared.js'].imports = []
+  manifest['src/views/admin/UsageView.vue'].imports = ['_xlsx.js']
+  assert.throws(() => checkOnDemandChunks(manifest), /Only export/)
+})
+
+test('the account route guard also checks generated entry keys', () => {
+  const manifest = fixture()
+  delete manifest['src/views/admin/AccountsView.vue']
+  assert.throws(() => checkOnDemandChunks(manifest), /one account list route/)
+  const entry = { name: 'AccountsView', isDynamicEntry: true, file: 'assets/AccountsView-hash.js' }
+  manifest['_AccountsView-hash.js'] = entry
+  manifest['_AccountsView-style.js'] = { file: 'assets/AccountsView-hash.css' }
+  assert.doesNotThrow(() => checkOnDemandChunks(manifest))
+  entry.imports = ['_chart.js']
+  assert.throws(() => checkOnDemandChunks(manifest), /AccountsView-hash.js eagerly loads chart/)
 })

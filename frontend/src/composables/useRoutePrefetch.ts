@@ -127,18 +127,22 @@ export function useRoutePrefetch(router?: Router) {
   /**
    * 触发路由预加载
    */
-  const triggerPrefetch = (route: RouteLocationNormalized): void => {
+  const triggerPrefetch = (route: RouteLocationNormalized, target?: string): void => {
     cancelPendingPrefetch()
 
-    const prefetchPaths = getPrefetchPaths(route)
-    if (prefetchPaths.length === 0) return
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+    if (document.hidden || connection?.saveData || (memory && memory <= 2)) return
+
+    const prefetchPaths = getPrefetchPaths(route).filter(path => !target || target === path)
+    const routePath = target ?? route.path
+    if (!prefetchPaths.length || prefetchedRoutes.value.has(routePath)) return
 
     pendingPrefetchHandle.value = scheduleIdleCallback(
       () => {
         pendingPrefetchHandle.value = null
 
-        const routePath = route.path
-        if (prefetchedRoutes.value.has(routePath)) return
+        if (document.hidden || prefetchedRoutes.value.has(routePath)) return
 
         // 获取需要预加载的组件 import 函数
         const importFns: ComponentImportFn[] = []

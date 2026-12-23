@@ -151,6 +151,9 @@ export function applyChartTheme(chart: Chart) {
   if (plugins.title) plugins.title = { ...plugins.title, color: ink, font: { family, size: 14 } }
   const datasets = chart.data.datasets
   const single = datasets.length === 1
+  const series = agSeriesColors(palette, Math.max(datasets.length, 4))
+  // Slice textures repeat every four items. Retain them only for this update.
+  const textures: (CanvasPattern | string)[] = []
   chart.data.datasets.forEach((dataset, index) => {
     const kind = dataset.type || type
     // Mixed chart dataset styling; leave callbacks, labels and data untouched.
@@ -160,7 +163,6 @@ export function applyChartTheme(chart: Chart) {
     const perItem = kind === 'doughnut' || kind === 'pie' || kind === 'polarArea'
     // A dataset may opt into a signal (agTone: 'crit' | 'warn') when its values mean a problem.
     const tone = style.agTone
-    const series = agSeriesColors(palette, Math.max(datasets.length, perItem ? dataset.data.length : 0, 4))
     const colour = tone === 'crit' ? palette.crit : tone === 'warn' ? palette.warn : single && !perItem ? zoneInk(chart, ink) : series[index]!
     style.borderColor = perItem ? paper : colour
     style.borderWidth = kind === 'line' ? 2 : perItem ? 2 : 1
@@ -179,7 +181,7 @@ export function applyChartTheme(chart: Chart) {
       style.backgroundColor = perItem
         // Past the four series colours a slice is ink with the share bars' pattern (solid, hatched, dotted, gridded),
         // never a light grey: owner, 6 December, the fifth group onward "混在了背景中" on white and on black.
-        ? dataset.data.map((_, i) => (i < 4 ? series[i]! : pattern(ink, paper, i)))
+        ? dataset.data.map((_, i) => (i < 4 ? series[i]! : (textures[i % 4] ??= pattern(ink, paper, i))))
         // A patterned series draws 1px lines, so it takes the line step of its colour (orange is darker on white).
         : pattern(!single && index > 0 && index < 4 && !tone ? palette.seriesLine[index] ?? colour : colour, paper, single ? 0 : index)
       style.hoverBackgroundColor = style.backgroundColor
@@ -337,6 +339,9 @@ export function timeGroupState(): Record<string, { charts: number; label: string
 
 export function installChartTheme() {
   Chart.register(Tooltip, monochrome, timeLink)
+  // Four physical pixels per CSS pixel keep fine strokes crisp on large phone displays.
+  // Preserve explicit chart overrides and re-evaluate when a window moves to another display.
+  Chart.defaults.set({ devicePixelRatio: ({ chart }: { chart: Chart }) => Math.min(2, chart.platform.getDevicePixelRatio()) })
   Chart.defaults.plugins.tooltip.enabled = false
   Chart.defaults.plugins.tooltip.external = externalTooltip
   window.addEventListener('scroll', () => {

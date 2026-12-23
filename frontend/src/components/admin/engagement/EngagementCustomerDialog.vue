@@ -108,7 +108,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, CategoryScale, Filler, LinearScale, LineElement, PointElement, Tooltip, type Plugin } from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { Line } from '@/components/charts/runtime'
 import SignalIcon from '@/components/common/SignalIcon.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { engagementAPI, type EngagementDetail, type EngagementInterval } from '@/api/admin/engagement'

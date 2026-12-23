@@ -40,10 +40,34 @@ export function checkPaymentIsolation(manifest) {
   }
 }
 
+// A shared vendor chunk can pull the whole spreadsheet or chart library
+// into unrelated pages even when the source uses a dynamic import.
+export function checkOnDemandChunks(manifest) {
+  // Rollup can give a split view a generated key instead of its source path.
+  const accounts = 'src/views/admin/AccountsView.vue'
+  const accountEntries = manifest[accounts] ? [accounts] : Object.keys(manifest)
+    .filter(id => manifest[id].name === 'AccountsView' && manifest[id].isDynamicEntry)
+  assert.equal(accountEntries.length, 1, 'Expected one account list route')
+  for (const [library, consumer] of [
+    ['chart', 'src/views/user/DashboardView.vue'],
+    ['xlsx', 'src/views/admin/UsageView.vue'],
+  ]) {
+    const key = Object.keys(manifest).find(key => manifest[key].file.includes(`/vendor-${library}-`))
+    assert(key, `Missing isolated ${library} chunk`)
+    for (const root of [...protectedEntries, 'src/views/user/KeysView.vue', ...accountEntries]) {
+      assert(!closure(manifest, root).has(key), `${root} eagerly loads ${library}`)
+    }
+    if (library === 'xlsx') assert(!closure(manifest, consumer).has(key), 'Only export should load xlsx')
+    assert(closure(manifest, consumer, true).has(key), `${consumer} lost ${library}`)
+  }
+}
+
 // Vite's source-to-chunk manifest is a build input, not a public asset. Only
 // remove it after the graph check passes, leaving failed builds inspectable.
 export function checkAndRemoveBuildManifest(path) {
-  checkPaymentIsolation(JSON.parse(readFileSync(path, 'utf8')))
+  const manifest = JSON.parse(readFileSync(path, 'utf8'))
+  checkPaymentIsolation(manifest)
+  checkOnDemandChunks(manifest)
   unlinkSync(path)
 }
 

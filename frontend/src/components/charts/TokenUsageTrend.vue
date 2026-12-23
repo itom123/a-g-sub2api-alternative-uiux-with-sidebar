@@ -65,7 +65,7 @@ import {
   type Scale,
   type Plugin
 } from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { Line } from '@/components/charts/runtime'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import type { TrendDataPoint } from '@/types'
 import { comparisonDashes, comparisonScales, type TrendComparisonLayout } from './trendComparison'

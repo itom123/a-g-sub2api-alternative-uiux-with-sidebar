@@ -242,3 +242,41 @@ describe('useRoutePrefetch', () => {
     })
   })
 })
+
+describe('prefetch after a user chooses a destination', () => {
+  it('loads only the matching adjacent route and skips a repeated request', async () => {
+    const router = createMockRouter()
+    const importer = router.getRoutes()[0]!.components!.default
+    const { triggerPrefetch } = useRoutePrefetch(router)
+    const route = createMockRoute('/keys')
+    vi.useFakeTimers()
+    try {
+      triggerPrefetch(route, '/admin/users')
+      await vi.runAllTimersAsync()
+      expect(importer).not.toHaveBeenCalled()
+      triggerPrefetch(route, '/usage')
+      await vi.runAllTimersAsync()
+      triggerPrefetch(route, '/usage')
+      await vi.runAllTimersAsync()
+      expect(importer).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('respects memory and data saving preferences', () => {
+    try {
+      const { triggerPrefetch, cancelPendingPrefetch } = useRoutePrefetch(createMockRouter())
+      const idle = vi.fn()
+      vi.stubGlobal('requestIdleCallback', idle)
+      for (const machine of [{ deviceMemory: 2 }, { connection: { saveData: true } }]) {
+        vi.stubGlobal('navigator', machine)
+        triggerPrefetch(createMockRoute('/keys'), '/dashboard')
+        expect(idle).not.toHaveBeenCalled()
+        cancelPendingPrefetch()
+      }
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

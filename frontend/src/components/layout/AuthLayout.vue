@@ -96,7 +96,12 @@ onBeforeUnmount(() => { if (typer) clearInterval(typer) })
 const frame = useGlitchClock()
 const noiseCanvas = ref<HTMLCanvasElement | null>(null)
 const NOISE = `${GLITCH_SIGNS}.:+=·`
-const LINE = 19.4
+const LINE = 19
+// This texture is decorative. Keep a single backing store under 4 MiB (RGBA).
+const MAX_NOISE_PIXELS = 1024 * 1024
+let changedRows: number[] = []
+let lastWidth = 0
+let lastHeight = 0
 function row(seed: number, length: number): string {
   let out = ''
   for (let i = 0; i < length; i++) {
@@ -106,35 +111,55 @@ function row(seed: number, length: number): string {
   }
   return out
 }
-function drawNoise() {
+function drawNoise(reset = false) {
   const canvas = noiseCanvas.value
-  const context = canvas?.getContext('2d')
-  if (!canvas || !context) return
-  const ratio = window.devicePixelRatio || 1
+  if (!canvas) return
+  const context = canvas.getContext('2d')
   const width = canvas.clientWidth
   const height = canvas.clientHeight
-  canvas.width = Math.round(width * ratio)
-  canvas.height = Math.round(height * ratio)
-  context.setTransform(ratio, 0, 0, ratio, 0, 0)
-  context.clearRect(0, 0, width, height)
-  context.font = `12px ${getComputedStyle(canvas).getPropertyValue('--ag-font-mono') || 'monospace'}`
-  context.fillStyle = 'rgba(242, 242, 242, 0.075)'
-  context.textBaseline = 'top'
+  if (!context || !width || !height) return
+  const ratio = Math.min(1, Math.sqrt(MAX_NOISE_PIXELS / (width * height)))
+  const pixelWidth = Math.max(1, Math.floor(width * ratio))
+  const pixelHeight = Math.max(1, Math.floor(height * ratio))
+  const resized = canvas.width !== pixelWidth || canvas.height !== pixelHeight
+  if (resized) {
+    canvas.width = pixelWidth
+    canvas.height = pixelHeight
+  }
+
   const columns = Math.ceil(width / 7) + 2
   const rows = Math.ceil(height / LINE) + 1
   const tick = frame.value.phase === 'rest' ? 0 : frame.value.tick
-  for (let index = 0; index < rows; index++) {
-    const scrambled = tick && (index === tick % rows || index === (tick * 7) % rows)
-    context.fillText(row(scrambled ? index + tick * 1000 : index, columns), -4, index * LINE - 4)
+  const next = tick ? [tick % rows, (tick * 7) % rows] : []
+  const paint = (index: number) => {
+    const top = index * LINE - 4
+    context.clearRect(0, top, width, LINE)
+    const seed = next.includes(index) ? index + tick * 1000 : index
+    context.fillText(row(seed, columns), -4, top)
   }
+  if (resized || reset || width !== lastWidth || height !== lastHeight) {
+    lastWidth = width
+    lastHeight = height
+    context.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0)
+    context.font = `12px ${getComputedStyle(canvas).getPropertyValue('--ag-font-mono') || 'monospace'}`
+    context.fillStyle = 'rgba(242, 242, 242, 0.075)'
+    context.textBaseline = 'top'
+    for (let i = 0; i < rows; i++) paint(i)
+  } else {
+    // Restore the previous two rows and draw the next two.
+    for (const index of new Set([...changedRows, ...next])) paint(index)
+  }
+  changedRows = next
 }
+
 let resize: ResizeObserver | undefined
 onMounted(() => {
-  drawNoise()
+  drawNoise(true)
   if (typeof ResizeObserver !== 'undefined' && noiseCanvas.value) {
     resize = new ResizeObserver(() => drawNoise())
     resize.observe(noiseCanvas.value)
   }
+  if (document.fonts?.status === 'loading') void document.fonts.ready.then(() => drawNoise(true))
 })
 onBeforeUnmount(() => resize?.disconnect())
 watch(() => frame.value.tick, () => drawNoise())

@@ -88,7 +88,7 @@
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Line } from 'vue-chartjs'
+import { Line } from '@/components/charts/runtime'
 import { CategoryScale, Chart as ChartJS, LineElement, LinearScale, PointElement, Tooltip, type TooltipItem } from 'chart.js'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import { useAgChartPalette, agOtherColor } from '@/composables/useAgChartPalette'
