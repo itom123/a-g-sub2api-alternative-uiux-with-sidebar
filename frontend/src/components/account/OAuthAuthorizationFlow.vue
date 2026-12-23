@@ -461,6 +461,7 @@
                 </button>
               </label>
               <textarea
+                :aria-label="t('admin.accounts.oauth.sessionKey')"
                 v-model="sessionKeyInput"
                 rows="3"
                 class="input w-full resize-y font-mono text-sm"

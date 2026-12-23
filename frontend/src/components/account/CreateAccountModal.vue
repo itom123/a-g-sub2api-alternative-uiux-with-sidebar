@@ -2147,7 +2147,7 @@
         :type="form.type"
       />
 
-      <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div class="ag-account-limits grid gap-4">
         <div>
           <label :for="`${fieldId}-concurrency`" class="input-label">{{ t('admin.accounts.concurrency') }}</label>
           <input :id="`${fieldId}-concurrency`" v-model.number="form.concurrency" type="number" min="1" class="input"

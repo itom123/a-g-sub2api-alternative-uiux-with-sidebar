@@ -3,6 +3,7 @@
     <div v-for="(row, index) in rows" :key="getHeaderOverrideRowKey(row)">
       <div class="flex items-center gap-2">
         <input
+          :aria-label="t('admin.accounts.headerOverride.namePlaceholder') + ' ' + (index + 1)"
           v-model="row.name"
           type="text"
           class="input flex-1"
@@ -13,6 +14,7 @@
           autocomplete="off"
         />
         <input
+          :aria-label="t('admin.accounts.headerOverride.valuePlaceholder') + ' ' + (index + 1)"
           v-model="row.value"
           type="text"
           class="input flex-1"

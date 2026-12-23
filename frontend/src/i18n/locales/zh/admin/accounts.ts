@@ -774,8 +774,8 @@ export default {
       },
       bulkEdit: {
         title: '批量编辑账号',
-        selectionInfo: '已选择 {count} 个账号。只更新您勾选或填写的字段，未勾选的字段保持不变。',
-        baseUrlPlaceholder: 'https://api.anthropic.com 或 https://api.openai.com',
+        selectionInfo: '已选择 {count} 个账号。只更新您勾选或填写的字段。',
+        baseUrlPlaceholder: 'https://api.example.com',
         baseUrlNotice: '适用于 API Key 账号及 Grok OAuth 账号的转发端点，留空则不修改',
         submit: '批量更新',
         updating: '更新中...',

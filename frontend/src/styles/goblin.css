@@ -321,6 +321,13 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
   }
 }
 :root body .ag-choice:enabled:active:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -2px; }
+/* Keep the four limit fields in pairs. Allow a full label and an edit checkbox. */
+.ag-account-limits {
+  --limit-width: 16rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(40%, var(--limit-width))), 1fr));
+}
+.ag-account-limits:lang(zh) { --limit-width: 12rem; }
+.ag-account-limits > div { min-width: 0; }
 .ag-platform-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));

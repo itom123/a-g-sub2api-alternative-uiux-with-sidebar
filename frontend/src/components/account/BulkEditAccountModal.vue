@@ -50,7 +50,7 @@
         </div>
         <div
           id="bulk-edit-openai-passthrough-body"
-          :class="!enableOpenAIPassthrough && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIPassthrough" :class="!enableOpenAIPassthrough && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-passthrough-label"
         >
@@ -90,7 +90,7 @@
         </div>
         <div
           id="bulk-edit-openai-passthrough-model-filter-body"
-          :class="!enableOpenAIPassthroughModelFilter && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIPassthroughModelFilter" :class="!enableOpenAIPassthroughModelFilter && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-passthrough-model-filter-label"
         >
@@ -135,7 +135,7 @@
         </div>
         <div
           id="bulk-edit-openai-flatten-namespaces-body"
-          :class="!enableOpenAIFlattenNamespaces && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIFlattenNamespaces" :class="!enableOpenAIFlattenNamespaces && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-flatten-namespaces-label"
         >
@@ -175,7 +175,7 @@
         </div>
         <div
           id="bulk-edit-openai-long-context-billing-body"
-          :class="!enableOpenAILongContextBilling && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAILongContextBilling" :class="!enableOpenAILongContextBilling && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-long-context-billing-label"
         >
@@ -223,7 +223,7 @@
         </div>
         <div
           id="bulk-edit-openai-ignore-default-service-tier-downgrade-body"
-          :class="!enableOpenAIIgnoreDefaultServiceTierDowngrade && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIIgnoreDefaultServiceTierDowngrade" :class="!enableOpenAIIgnoreDefaultServiceTierDowngrade && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
         >
@@ -260,7 +260,7 @@
         </div>
         <div
           id="bulk-edit-openai-image-size-tiers-body"
-          :class="!enableOpenAIImageSizeTiers && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIImageSizeTiers" :class="!enableOpenAIImageSizeTiers && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-image-size-tiers-label"
         >
@@ -332,7 +332,7 @@
 
         <div
           id="bulk-edit-model-restriction-body"
-          :class="!enableModelRestriction && 'pointer-events-none opacity-50'"
+          :inert="!enableModelRestriction" :class="!enableModelRestriction && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-model-restriction-label"
         >
@@ -634,7 +634,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div id="bulk-edit-proxy-body" :class="!enableProxy && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-proxy-body" :inert="!enableProxy" :class="!enableProxy && 'opacity-50'">
           <ProxySelector
             v-model="proxyId"
             :proxies="proxies"
@@ -644,7 +644,7 @@
       </div>
 
       <!-- Concurrency & Priority -->
-      <div class="grid grid-cols-2 gap-4 border-t border-gray-200 pt-4 dark:border-dark-600 lg:grid-cols-4">
+      <div class="ag-account-limits grid gap-4 border-t border-gray-200 pt-4 dark:border-dark-600">
         <div>
           <div class="mb-3 flex items-center justify-between">
             <label
@@ -790,7 +790,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div id="bulk-edit-status" :class="!enableStatus && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-status" :inert="!enableStatus" :class="!enableStatus && 'opacity-50'">
           <Select
             v-model="status"
             :options="statusOptions"
@@ -819,7 +819,7 @@
         </div>
         <div
           id="bulk-edit-openai-ws-mode"
-          :class="!enableOpenAIWSMode && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIWSMode" :class="!enableOpenAIWSMode && 'opacity-50'"
         >
           <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.wsModeDesc') }}
@@ -856,7 +856,7 @@
         </div>
         <div
           id="bulk-edit-openai-codex-cli-only"
-          :class="!enableCodexCLIOnly && 'pointer-events-none opacity-50'"
+          :inert="!enableCodexCLIOnly" :class="!enableCodexCLIOnly && 'opacity-50'"
         >
           <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.codexCLIOnlyDesc') }}
@@ -889,7 +889,7 @@
         </div>
         <div
           id="bulk-edit-openai-codex-app-server"
-          :class="!enableCodexCLIOnlyAppServer && 'pointer-events-none opacity-50'"
+          :inert="!enableCodexCLIOnlyAppServer" :class="!enableCodexCLIOnlyAppServer && 'opacity-50'"
         >
           <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.codexCLIOnlyAppServerDesc') }}
@@ -919,7 +919,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div :class="!enableCodexVideoReadBridge && 'pointer-events-none opacity-50'">
+        <div :inert="!enableCodexVideoReadBridge" :class="!enableCodexVideoReadBridge && 'opacity-50'">
           <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
             {{
               allOpenAIAPIKey
@@ -939,7 +939,7 @@
       <!-- Codex 指纹收敛模式（仅 OpenAI OAuth） -->
       <div v-if="allOpenAIOAuth" class="border-t border-gray-200 pt-4 dark:border-dark-600">
         <div class="mb-3 flex items-center justify-between">
-          <label class="input-label mb-0">{{ t('admin.accounts.openai.codexFingerprintMode') }}</label>
+          <label for="bulk-edit-openai-codex-fingerprint-mode-enabled" class="input-label mb-0">{{ t('admin.accounts.openai.codexFingerprintMode') }}</label>
           <input
             id="bulk-edit-openai-codex-fingerprint-mode-enabled"
             v-model="enableCodexFingerprintMode"
@@ -947,11 +947,11 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div :class="!enableCodexFingerprintMode && 'pointer-events-none opacity-50'">
+        <div :inert="!enableCodexFingerprintMode" :class="!enableCodexFingerprintMode && 'opacity-50'">
           <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.codexFingerprintModeDesc') }}
           </p>
-          <Select v-model="codexFingerprintMode" data-testid="bulk-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" />
+          <Select :aria-label="t('admin.accounts.openai.codexFingerprintMode')" v-model="codexFingerprintMode" data-testid="bulk-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" />
         </div>
       </div>
 
@@ -980,7 +980,7 @@
         </div>
         <div
           id="bulk-edit-upstream-billing-auto-probe"
-          :class="!enableUpstreamBillingAutoProbe && 'pointer-events-none opacity-50'"
+          :inert="!enableUpstreamBillingAutoProbe" :class="!enableUpstreamBillingAutoProbe && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-upstream-billing-auto-probe-label"
         >
@@ -1019,7 +1019,7 @@
         </div>
         <div
           id="bulk-edit-openai-endpoint-capabilities-body"
-          :class="!enableOpenAIEndpointCapabilities && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIEndpointCapabilities" :class="!enableOpenAIEndpointCapabilities && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-endpoint-capabilities-label"
         >
@@ -1068,7 +1068,7 @@
         </div>
         <div
           id="bulk-edit-openai-responses-mode-body"
-          :class="!enableOpenAIResponsesMode && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIResponsesMode" :class="!enableOpenAIResponsesMode && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-responses-mode-label"
         >
@@ -1109,7 +1109,7 @@
         </div>
         <div
           id="bulk-edit-openai-apikey-ws-mode"
-          :class="!enableOpenAIAPIKeyWSMode && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIAPIKeyWSMode" :class="!enableOpenAIAPIKeyWSMode && 'opacity-50'"
         >
           <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.wsModeDesc') }}
@@ -1151,7 +1151,7 @@
         </div>
         <div
           id="bulk-edit-openai-compact-mode"
-          :class="!enableOpenAICompactMode && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAICompactMode" :class="!enableOpenAICompactMode && 'opacity-50'"
         >
           <Select
             v-model="openAICompactMode"
@@ -1187,7 +1187,7 @@
         </div>
         <div
           id="bulk-edit-openai-compact-model-mapping"
-          :class="!enableOpenAICompactModelMapping && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAICompactModelMapping" :class="!enableOpenAICompactModelMapping && 'opacity-50'"
         >
           <div v-if="openAICompactModelMappings.length > 0" class="mb-3 space-y-2">
             <ModelMappingRow
@@ -1232,7 +1232,7 @@
 
         <div
           id="bulk-edit-rpm-limit-body"
-          :class="!enableRpmLimit && 'pointer-events-none opacity-50'"
+          :inert="!enableRpmLimit" :class="!enableRpmLimit && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-rpm-limit-label"
         >
@@ -1341,7 +1341,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div id="bulk-edit-groups" :class="!enableGroups && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-groups" :inert="!enableGroups" :class="!enableGroups && 'opacity-50'">
           <GroupSelector
             v-model="groupIds"
             :groups="groups"
@@ -2453,3 +2453,10 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+/* Leave space for the extended checkbox target at the end of each row. */
+#bulk-edit-account-form .justify-between > input[type="checkbox"]:last-child {
+  margin-inline: 8px 5px;
+}
+</style>

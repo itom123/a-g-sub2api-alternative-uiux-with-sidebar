@@ -38,6 +38,7 @@
       >
         <div class="sticky top-0 border-b border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-700">
           <input
+            :aria-label="t('admin.accounts.searchModels')"
             v-model="searchQuery"
             type="text"
             class="input w-full text-sm"
