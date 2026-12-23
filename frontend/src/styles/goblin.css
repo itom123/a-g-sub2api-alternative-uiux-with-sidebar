@@ -593,11 +593,10 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
   .ag-user-distribution-table :is(th, td) { padding-inline: 0; }
 }
 
-/* Keep both directions legible. Give the current one a heavier stroke. */
+/* Use the same sort and direction symbols as the phone lists and rankings. */
 :root body th[aria-sort]:focus-visible { outline: 2px solid var(--ag-ink); outline-offset: -3px; }
-:root body th .ag-sort-current:not(#ag) { stroke-width: 2.5; }
-:root body th .ag-sort-inactive:not(#ag) { opacity: .52; }
-:root body th[aria-sort]:not([aria-sort='none']) .ag-sort-inactive:not(#ag) { opacity: .25; }
+:root body th .ag-table-sort:not(#ag) { flex: none; color: var(--ag-ink) !important; }
+:root body th[aria-sort]:not([aria-sort='none']) .ag-table-sort:not(#ag) { stroke-width: 2; }
 /* Table headings and their phone card labels use sentence case, like every other label. */
 :root body :is(thead th, .data-card-label) { text-transform: none; letter-spacing: 0; }
 /* A table's frame ends at its last row; pagination follows it instead of an empty framed area. */

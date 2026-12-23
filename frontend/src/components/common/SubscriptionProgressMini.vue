@@ -31,7 +31,7 @@
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
         <template v-if="selected">
           <span v-if="finiteWindow">
-            <span class="subscription-wide">{{ periodLabel(finiteWindow) }} {{ t('subscriptionProgress.remaining') }}</span>{{ formatCompactBalance(finiteWindow.remaining!, locale) }}
+            <span class="subscription-wide">{{ periodLabel(finiteWindow) }} {{ t('subscriptionProgress.remaining') }}{{ ' ' }}</span>{{ formatCompactBalance(finiteWindow.remaining!, locale) }}
           </span>
           <span v-else>{{ t(`subscriptionProgress.${selected.state === 'unlimited' ? 'unlimited' : 'unknown'}`) }}</span>
         </template>
@@ -218,7 +218,7 @@ onBeforeUnmount(() => {
 .subscription-mini-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .subscription-mini-more { margin-inline-start: 0.4rem; }
 .subscription-narrow { display: none; }
-.subscription-mini-value .subscription-wide, .subscription-period { margin-inline-end: 0.6em; }
+.subscription-period { margin-inline-end: 0.6em; }
 @media (max-width: 359px) { .subscription-period { display: none; } }
 /* Retain the period and the balance first. All plans stay in the same disclosure. */
 @media (max-width: 1279px) {
@@ -229,7 +229,7 @@ onBeforeUnmount(() => {
    while the panel is open the ink foot takes its place and the panel shows the full meters. */
 .subscription-mini-line { position: absolute; right: var(--ag-g-9, 9px); bottom: 0; left: var(--ag-g-9, 9px); height: 2px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .subscription-mini-line > span { display: block; height: 100%; background: var(--ag-series-1, currentColor); }
-.subscription-mini-line[data-tone='warn'] > span { background: var(--ag-warn, currentColor); }
+.subscription-mini-line[data-tone='warn'] > span { background: var(--ag-warn-ink, currentColor); }
 .subscription-mini-line[data-tone='crit'] > span { background: var(--ag-crit, currentColor); }
 .subscription-mini-trigger[aria-expanded='true'] .subscription-mini-line { display: none; }
 

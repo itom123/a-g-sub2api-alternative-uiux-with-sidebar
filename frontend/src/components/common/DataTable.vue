@@ -160,14 +160,13 @@
               >
                 <span>{{ column.label }}</span>
               </slot>
-              <span
+              <Icon
                 v-if="column.sortable"
-                class="ag-sort-pair inline-flex h-5 w-4 flex-col items-center justify-center"
+                :name="sortKey !== column.key ? 'sort' : sortOrder === 'asc' ? 'arrowUp' : 'arrowDown'"
+                size="sm"
+                class="ag-table-sort"
                 aria-hidden="true"
-              >
-                <Icon name="chevronUp" size="2xs" :class="getSortIndicatorClass(column.key, 'asc')" />
-                <Icon name="chevronDown" size="2xs" class="-mt-1" :class="getSortIndicatorClass(column.key, 'desc')" />
-              </span>
+              />
             </div>
           </th>
         </tr>
@@ -590,12 +589,6 @@ const applySortState = (state: PersistedSortState | null) => {
   if (!state) return
   sortKey.value = state.key
   sortOrder.value = state.order
-}
-
-const getSortIndicatorClass = (key: string, order: 'asc' | 'desc') => {
-  return sortKey.value === key && sortOrder.value === order
-    ? 'ag-sort-current text-primary-600 dark:text-primary-400'
-    : 'ag-sort-inactive text-gray-300 transition-colors dark:text-dark-500'
 }
 
 const getColumnAriaSort = (key: string) => {
