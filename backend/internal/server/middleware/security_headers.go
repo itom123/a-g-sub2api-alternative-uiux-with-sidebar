@@ -128,6 +128,9 @@ func SecurityHeaders(cfg config.CSPConfig, getFrameSrcOrigins func() []string) g
 		}
 
 		c.Header("X-Content-Type-Options", "nosniff")
+		if requestIsHTTPS(c) {
+			c.Header("Strict-Transport-Security", hstsPolicy)
+		}
 		c.Header("X-Frame-Options", "DENY")
 		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
 		if isAPIRoutePath(c) {
@@ -149,6 +152,13 @@ func SecurityHeaders(cfg config.CSPConfig, getFrameSrcOrigins func() []string) g
 		}
 		c.Next()
 	}
+}
+
+// hstsPolicy covers this host only. One day keeps a mistake short-lived.
+const hstsPolicy = "max-age=86400"
+
+func requestIsHTTPS(c *gin.Context) bool {
+	return c.Request != nil && (c.Request.TLS != nil || strings.EqualFold(strings.TrimSpace(c.GetHeader("X-Forwarded-Proto")), "https"))
 }
 
 func isAPIRoutePath(c *gin.Context) bool {
