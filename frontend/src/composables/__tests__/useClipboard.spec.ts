@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
+import { effectScope } from 'vue'
 
 // Mock i18n
 vi.mock('@/i18n', () => ({
@@ -56,6 +57,44 @@ describe('useClipboard', () => {
     await copyToClipboard('hello')
 
     expect(copied.value).toBe(true)
+  })
+
+  it('keeps feedback for two seconds after the last copy and frees the timer on exit', async () => {
+    const scope = effectScope()
+    const { copied, copyToClipboard } = scope.run(useClipboard)!
+    await copyToClipboard('first')
+    vi.advanceTimersByTime(1200)
+    await copyToClipboard('second')
+    expect(vi.getTimerCount()).toBe(1)
+    vi.advanceTimersByTime(900)
+    expect(copied.value).toBe(true)
+    scope.stop()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('prevents late writes from adding feedback to the next view', async () => {
+    const scope = effectScope()
+    const { copyToClipboard } = scope.run(useClipboard)!
+    const result = copyToClipboard('first')
+    scope.stop()
+    expect(await result).toBe(true)
+    expect(mockShowSuccess).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('returns focus after the temporary copy field is removed', async () => {
+    Object.defineProperty(window, 'isSecureContext', { value: false, writable: true })
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: () => true })
+    const trigger = document.createElement('button')
+    document.body.appendChild(trigger)
+    try {
+      trigger.focus()
+      await useClipboard().copyToClipboard('sample')
+      expect(document.activeElement).toBe(trigger)
+      expect(document.querySelector('textarea')).toBeNull()
+    } finally {
+      trigger.remove()
+    }
   })
 
   it('copied 在 2 秒后自动恢复为 false', async () => {
