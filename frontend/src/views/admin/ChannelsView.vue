@@ -547,16 +547,17 @@
 
             <!-- Account Stats Pricing Rules (per-platform, always visible) -->
             <div class="mt-4 border-t border-gray-200 pt-4 dark:border-dark-700 space-y-3">
-              <div class="flex items-center justify-between">
-                <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="min-w-0 text-balance text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('admin.channels.form.accountStatsPricingRules') }}
                 </h4>
                 <button
                   type="button"
                   @click="addAccountStatsRule(sIdx)"
-                  class="rounded-lg border border-primary-300 px-3 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:border-primary-600 dark:text-primary-400 dark:hover:bg-primary-900/20"
+                  class="btn btn-secondary w-full shrink-0 whitespace-nowrap sm:w-auto"
                 >
-                  + {{ t('admin.channels.form.addRule') }}
+                  <Icon name="plus" size="sm" />
+                  {{ t('admin.channels.form.addRule') }}
                 </button>
               </div>
 
@@ -570,18 +571,29 @@
 
               <div
                 v-for="(rule, ruleIndex) in section.account_stats_pricing_rules"
-                :key="ruleIndex"
+                :key="getRuleKey(rule)"
                 class="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-dark-600"
               >
-                <div class="flex items-center justify-between">
-                  <input
-                    v-model="rule.name"
-                    :placeholder="t('admin.channels.form.ruleName')"
-                    class="bg-transparent text-sm font-medium text-gray-700 placeholder-gray-400 outline-none dark:text-gray-300"
-                  />
-                  <button type="button" @click="removeAccountStatsRule(sIdx, ruleIndex)" class="text-xs text-red-500 hover:text-red-700">
-                    {{ t('common.delete') }}
-                  </button>
+                <div>
+                  <label :for="getRuleKey(rule) + '-name'" class="input-label">
+                    {{ t('admin.channels.form.ruleName') }}
+                  </label>
+                  <div class="flex items-center justify-between gap-2">
+                    <input
+                      :id="getRuleKey(rule) + '-name'"
+                      v-model="rule.name"
+                      class="input min-w-0 flex-1 text-sm font-medium"
+                    />
+                    <button
+                      type="button"
+                      @click="removeAccountStatsRule(sIdx, ruleIndex)"
+                      :title="t('common.delete')"
+                      :aria-label="t('common.delete')"
+                      class="btn btn-secondary shrink-0"
+                    >
+                      <Icon name="trash" size="sm" />
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -605,49 +617,14 @@
                 </div>
 
                 <div>
-                  <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.channels.form.ruleAccounts') }}</label>
-                  <!-- Selected account chips -->
-                  <div class="mt-1 flex flex-wrap gap-1">
-                    <span
-                      v-for="accountId in rule.account_ids"
-                      :key="accountId"
-                      class="inline-flex items-center gap-1 rounded-md border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs dark:border-primary-700 dark:bg-primary-900/20"
-                    >
-                      <span :class="['font-medium', platformTextClass(section.platform)]">{{ getRuleAccountLabel(accountId) }}</span>
-                      <button :aria-label="t('common.remove')" type="button" @click="removeRuleAccount(rule, accountId)" class="text-gray-400 hover:text-red-500">
-                        <Icon name="x" size="xs" />
-                      </button>
-                    </span>
-                  </div>
-                  <!-- Account search input -->
-                  <div class="relative mt-1 rule-account-search-container">
-                    <input
-                      v-model="ruleAccountSearchKeyword[`${section.platform}-${ruleIndex}`]"
-                      type="text"
-                      class="input text-sm"
-                      :placeholder="t('admin.channels.form.searchAccountPlaceholder')"
-                      @input="onRuleAccountSearchInput(section.platform, ruleIndex)"
-                      @focus="onRuleAccountSearchFocus(section.platform, ruleIndex)"
-                    />
-                    <!-- Search results dropdown -->
-                    <div
-                      v-if="showRuleAccountDropdown[`${section.platform}-${ruleIndex}`] && (ruleAccountSearchResults[`${section.platform}-${ruleIndex}`]?.length ?? 0) > 0"
-                      class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                    >
-                      <button
-                        v-for="account in ruleAccountSearchResults[`${section.platform}-${ruleIndex}`]"
-                        :key="account.id"
-                        type="button"
-                        @click="selectRuleAccount(rule, account, section.platform, ruleIndex)"
-                        class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-dark-700"
-                        :class="{ 'opacity-50': rule.account_ids.includes(account.id) }"
-                        :disabled="rule.account_ids.includes(account.id)"
-                      >
-                        <span :class="platformTextClass(account.platform)">{{ account.name }}</span>
-                        <span class="ml-2 text-xs text-gray-400">#{{ account.id }}</span>
-                      </button>
-                    </div>
-                  </div>
+                  <RuleAccountSearch
+                    :platform="section.platform"
+                    :accounts="rule.account_ids.map(id => ({ id, name: ruleAccountNameCache[id] }))"
+                    :label="t('admin.channels.form.ruleAccounts')"
+                    :placeholder="t('admin.channels.form.searchAccountPlaceholder')"
+                    @select="selectRuleAccount(rule, $event)"
+                    @remove="removeRuleAccount(rule, $event)"
+                  />
                   <p class="mt-1 text-xs text-gray-400">
                     {{ t('admin.channels.form.ruleAccountsHint') }}
                   </p>
@@ -748,7 +725,8 @@ import StandardPricingCatalog from '@/components/admin/channel/StandardPricingCa
 import { useRoute } from 'vue-router'
 import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
-import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
+import RuleAccountSearch from '@/components/admin/RuleAccountSearch.vue'
+import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
 
 const fieldId = useId()
 
@@ -1153,8 +1131,6 @@ function addRulePricingEntry(sectionIdx: number, ruleIndex: number) {
 function removeAccountStatsRule(sectionIdx: number, ruleIndex: number) {
   form.platforms[sectionIdx].account_stats_pricing_rules.splice(ruleIndex, 1)
   // Clear all search state since indices shift after removal
-  ruleAccountSearchRunner.clearAll()
-  clearAllRuleAccountSearchState()
 }
 
 function removeRulePricingEntry(sectionIdx: number, ruleIndex: number, pricingIndex: number) {
@@ -1167,77 +1143,18 @@ function getGroupNameById(groupId: number): string {
 }
 
 // ── Account search for pricing rules ──
-interface SimpleAccount { id: number; name: string; platform: string }
-
-const ruleAccountSearchKeyword = ref<Record<string, string>>({})
-const ruleAccountSearchResults = ref<Record<string, SimpleAccount[]>>({})
-const showRuleAccountDropdown = ref<Record<string, boolean>>({})
-// Cache: account ID → name, populated when search results are selected
+const getRuleKey = createStableObjectKeyResolver<FormPricingRule>('pricing-rule')
 const ruleAccountNameCache = ref<Record<number, string>>({})
 
-const ruleAccountSearchRunner = useKeyedDebouncedSearch<SimpleAccount[]>({
-  delay: 300,
-  search: async (keyword, { key, signal }) => {
-    const platform = key.split('-')[0]
-    const res = await adminAPI.accounts.list(1, 20, { platform, search: keyword }, { signal })
-    return res.items.map(a => ({ id: a.id, name: a.name, platform: a.platform }))
-  },
-  onSuccess: (key, result) => { ruleAccountSearchResults.value[key] = result },
-  onError: (key) => { ruleAccountSearchResults.value[key] = [] },
-})
-
-function onRuleAccountSearchInput(platform: string, ruleIndex: number) {
-  const key = `${platform}-${ruleIndex}`
-  showRuleAccountDropdown.value[key] = true
-  ruleAccountSearchRunner.trigger(key, ruleAccountSearchKeyword.value[key] || '')
-}
-
-function onRuleAccountSearchFocus(platform: string, ruleIndex: number) {
-  const key = `${platform}-${ruleIndex}`
-  showRuleAccountDropdown.value[key] = true
-  if (!ruleAccountSearchResults.value[key]?.length) {
-    ruleAccountSearchRunner.trigger(key, ruleAccountSearchKeyword.value[key] || '')
-  }
-}
-
-function selectRuleAccount(
-  rule: { account_ids: number[] },
-  account: SimpleAccount,
-  platform: string,
-  ruleIndex: number,
-) {
-  if (!rule.account_ids.includes(account.id)) {
-    rule.account_ids.push(account.id)
-    ruleAccountNameCache.value[account.id] = account.name
-  }
-  const key = `${platform}-${ruleIndex}`
-  ruleAccountSearchKeyword.value[key] = ''
-  showRuleAccountDropdown.value[key] = false
+function selectRuleAccount(rule: FormPricingRule, account: { id: number; name: string }) {
+  if (rule.account_ids.includes(account.id)) return
+  rule.account_ids.push(account.id)
+  ruleAccountNameCache.value[account.id] = account.name
 }
 
 function removeRuleAccount(rule: { account_ids: number[] }, accountId: number) {
   const idx = rule.account_ids.indexOf(accountId)
   if (idx !== -1) rule.account_ids.splice(idx, 1)
-}
-
-function getRuleAccountLabel(accountId: number): string {
-  const name = ruleAccountNameCache.value[accountId]
-  return name ? `${name} #${accountId}` : `#${accountId}`
-}
-
-function handleRuleAccountClickOutside(event: MouseEvent) {
-  const target = event.target as HTMLElement
-  if (!target.closest('.rule-account-search-container')) {
-    Object.keys(showRuleAccountDropdown.value).forEach(key => {
-      showRuleAccountDropdown.value[key] = false
-    })
-  }
-}
-
-function clearAllRuleAccountSearchState() {
-  ruleAccountSearchKeyword.value = {}
-  ruleAccountSearchResults.value = {}
-  showRuleAccountDropdown.value = {}
 }
 
 function accountStatsRulesToAPI(): AccountStatsPricingRule[] {
@@ -1554,8 +1471,6 @@ function resetForm() {
   form.platforms = []
   form.apply_pricing_to_account_stats = false
   activeTab.value = 'basic'
-  ruleAccountSearchRunner.clearAll()
-  clearAllRuleAccountSearchState()
   ruleAccountNameCache.value = {}
 }
 
@@ -1891,15 +1806,11 @@ onMounted(() => {
   loadChannels()
   loadGroups()
   loadWebSearchGlobalState()
-  document.addEventListener('click', handleRuleAccountClickOutside)
 })
 
 onUnmounted(() => {
   clearTimeout(searchTimeout)
   abortController?.abort()
-  document.removeEventListener('click', handleRuleAccountClickOutside)
-  ruleAccountSearchRunner.clearAll()
-  clearAllRuleAccountSearchState()
 })
 </script>
 

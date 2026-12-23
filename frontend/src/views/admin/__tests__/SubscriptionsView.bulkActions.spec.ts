@@ -106,9 +106,28 @@ describe('subscription bulk operations', () => {
     expect(wrapper.getComponent({ name: 'DataTable' }).props('selectedKeys')).toEqual([])
   })
 
+  it('skips a user who is already in the batch during keyboard selection', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await wrapper.get('button[aria-label="admin.subscriptions.assignSubscription"]').trigger('click')
+    const form = wrapper.get('#assign-subscription-form')
+    await form.get('input[type="checkbox"]').setValue(true)
+    const search = form.get('[data-assign-user-search] input')
+    listUsers.mockResolvedValue({ items: [11, 22].map(id => ({ id, email: `user${id}@example.com` })) })
+    for (const id of [11, 22]) {
+      await search.setValue('user')
+      await vi.advanceTimersByTimeAsync(300)
+      if (id === 22) expect(form.get('[role="option"]').attributes('disabled')).toBeDefined()
+      await search.trigger('keydown', { key: 'ArrowDown' })
+      await search.trigger('keydown', { key: 'Enter' })
+      expect(form.get('[data-test="assign-users"]').text()).toContain(`user${id}@example.com`)
+      expect((search.element as HTMLInputElement).value).toBe('')
+    }
+    expect(form.findAll('[data-test="assign-users"] li')).toHaveLength(2)
+  })
+
   it('assigns multiple users once and retries only failed users', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    await wrapper.findAll('button').find(button => button.text() === 'admin.subscriptions.assignSubscription')!.trigger('click')
+    await wrapper.get('button[aria-label="admin.subscriptions.assignSubscription"]').trigger('click')
     const form = wrapper.get('#assign-subscription-form')
     await form.get('input[type="checkbox"]').setValue(true)
     form.getComponent({ name: 'Select' }).vm.$emit('update:modelValue', 7)
@@ -119,7 +138,7 @@ describe('subscription bulk operations', () => {
       await search.setValue(`user${id}`)
       await vi.advanceTimersByTimeAsync(300)
       await flushPromises()
-      await form.get('[data-assign-user-search] button').trigger('click')
+      await form.get('[data-assign-user-search] button[role="option"]').trigger('click')
     }
     expect(form.get('[data-test="assign-users"]').text()).toContain('user11@example.com')
     expect(form.get('[data-test="assign-users"]').text()).toContain('user22@example.com')

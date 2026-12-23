@@ -28,7 +28,7 @@ for (const locale of ['zh', 'en'] as const) {
     const user = form.locator('[id$="-user-keyword"]')
     const key = form.locator('[id$="-api-key-keyword"]')
     const account = form.locator('[id$="-account-keyword"]')
-    const options = page.locator('.usage-suggestions button[role="option"]')
+    const options = page.locator('.admin-search-options button[role="option"]')
     if (phone) await toggle.tap()
     for (const input of [user, key, account]) {
       await expect(input).toHaveAccessibleName(/\S/)
@@ -103,7 +103,7 @@ for (const locale of ['zh', 'en'] as const) {
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     if (phone) await toggle.click()
-    await form.locator('.usage-filter-dropdown .usage-clear').first().click()
+    await form.locator('.admin-search-field .admin-search-clear').first().click()
     await expect(user).toHaveValue('')
     await expect(key).toHaveValue('')
     await expect(account).toHaveValue('Smith')

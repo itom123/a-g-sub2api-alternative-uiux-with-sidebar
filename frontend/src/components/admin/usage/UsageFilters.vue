@@ -1,7 +1,7 @@
 <template>
   <div :class="flat ? 'p-4 sm:p-6' : 'card p-6'">
     <UsageFilterLayout :active-count="activeCount" :always-visible="mode === 'cleanup'">
-      <UsageSearchField
+      <AdminSearchField
         ref="userSearch"
         :id="`${fieldId}-user-keyword`"
         :model-value="filters.user_id"
@@ -11,7 +11,7 @@
         :search="searchUsers"
         @change="selectUser"
       />
-      <UsageSearchField
+      <AdminSearchField
         :key="filters.user_id ?? 'all'"
         :id="`${fieldId}-api-key-keyword`"
         :model-value="filters.api_key_id"
@@ -35,7 +35,7 @@
         />
       </div>
 
-      <UsageSearchField
+      <AdminSearchField
         :id="`${fieldId}-account-keyword`"
         :model-value="filters.account_id"
         :label="t('admin.usage.account')"
@@ -181,7 +181,7 @@ import { adminAPI } from '@/api/admin'
 import Select, { type SelectOption } from '@/components/common/Select.vue'
 import { COMMON_ERROR_STATUS_CODES } from '@/utils/errorBadges'
 import UsageFilterLayout from '@/components/common/UsageFilterLayout.vue'
-import UsageSearchField, { type UsageSuggestion } from './UsageSearchField.vue'
+import AdminSearchField, { type AdminSuggestion } from '../AdminSearchField.vue'
 
 const fieldId = useId()
 
@@ -232,7 +232,7 @@ const activeCount = computed(() => {
   return fields.filter(key => filters.value[key] != null && filters.value[key] !== '').length
 })
 
-const userSearch = ref<InstanceType<typeof UsageSearchField>>()
+const userSearch = ref<InstanceType<typeof AdminSearchField>>()
 const groups = ref<SelectOption[]>([])
 
 const modelOptions = computed<SelectOption[]>(() => [
@@ -304,18 +304,18 @@ const upstreamModelMismatchOptions = computed<SelectOption[]>(() => [
 
 const emitChange = () => emit('change')
 
-async function searchUsers(term: string, signal: AbortSignal): Promise<UsageSuggestion[]> {
+async function searchUsers(term: string, signal: AbortSignal): Promise<AdminSuggestion[]> {
   const users = await adminAPI.usage.searchUsers(term, signal)
   return users.map(user => ({ id: user.id, label: user.email, deleted: user.deleted }))
     .sort((a, b) => Number(a.deleted) - Number(b.deleted))
 }
 
-async function searchApiKeys(term: string, signal: AbortSignal): Promise<UsageSuggestion[]> {
+async function searchApiKeys(term: string, signal: AbortSignal): Promise<AdminSuggestion[]> {
   const keys = await adminAPI.usage.searchApiKeys(filters.value.user_id, term, signal)
   return keys.map(key => ({ id: key.id, label: key.name || '#' + key.id }))
 }
 
-async function searchAccounts(term: string, signal: AbortSignal): Promise<UsageSuggestion[]> {
+async function searchAccounts(term: string, signal: AbortSignal): Promise<AdminSuggestion[]> {
   const { items } = await adminAPI.accounts.list(1, 20, { search: term }, { signal })
   return items.map(account => ({ id: account.id, label: account.name }))
 }

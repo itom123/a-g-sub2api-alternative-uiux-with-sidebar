@@ -283,7 +283,7 @@ export default {
         ruleName: 'Rule name (optional)',
         ruleGroups: 'Groups',
         ruleAccounts: 'Accounts',
-        searchAccountPlaceholder: 'Search accounts...',
+        searchAccountPlaceholder: 'Account name',
         ruleAccountsHint: 'Leave empty to match all accounts',
         ruleModelPricing: 'Model Pricing',
          noGroupsInChannel: 'No groups selected in platform tabs above',

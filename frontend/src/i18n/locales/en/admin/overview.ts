@@ -1272,7 +1272,7 @@ export default {
         enabledHint: 'Accounts are limited to OpenAI accounts bound to this group, at most 10.',
         disabledHint: 'Disabled: ordinary lists use local mappings or defaults; Codex uses a local catalog when configured, otherwise scheduler discovery.',
         accounts: 'Pinned accounts',
-        searchPlaceholder: 'Search accounts (OpenAI accounts in this group)',
+        searchPlaceholder: 'OpenAI account',
         searchEmpty: 'No matching accounts',
         fallback: 'Fall back to the scheduler when all pinned accounts are unavailable',
         fallbackHint: 'Off: return 503 / the upstream error. On: fall back to the existing scheduler path.',
@@ -1411,7 +1411,7 @@ export default {
         removeRule: 'Remove Rule',
         noRules: 'No routing rules',
         noRulesHint: 'Add routing rules to route specific model requests to designated accounts',
-        searchAccountPlaceholder: 'Search accounts...',
+        searchAccountPlaceholder: 'Account name',
         accountsHint: 'Select accounts to prioritize for this model pattern'
       },
       claudeMaxSimulation: {

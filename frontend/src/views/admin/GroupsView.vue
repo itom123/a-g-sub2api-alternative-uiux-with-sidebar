@@ -1821,104 +1821,39 @@
               :key="getCreateRuleRenderKey(rule)"
               class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
             >
-              <div class="flex items-start gap-3">
-                <div class="flex-1 space-y-2">
-                  <div>
-                    <label class="input-label text-xs">{{
-                      t("admin.groups.modelRouting.modelPattern")
-                    }}</label>
-                    <input
-                      v-model="rule.pattern"
-                      type="text"
-                      class="input text-sm"
-                      :placeholder="
-                        t('admin.groups.modelRouting.modelPatternPlaceholder')
-                      "
-                    />
-                  </div>
-                  <div>
-                    <label class="input-label text-xs">{{
-                      t("admin.groups.modelRouting.accounts")
-                    }}</label>
-                    <!-- 已选账号标签 -->
-                    <div
-                      v-if="rule.accounts.length > 0"
-                      class="flex flex-wrap gap-1.5 mb-2"
-                    >
-                      <span
-                        v-for="account in rule.accounts"
-                        :key="account.id"
-                        class="inline-flex items-center gap-1 rounded-full bg-primary-100 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                      >
-                        {{ account.name }}
-                        <button
-                          :aria-label="t('common.remove')"
-                          type="button"
-                          @click="removeSelectedAccount(rule, account.id)"
-                          class="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200"
-                        >
-                          <Icon name="x" size="xs" />
-                        </button>
-                      </span>
-                    </div>
-                    <!-- 账号搜索输入框 -->
-                    <div class="relative account-search-container">
-                      <input
-                        v-model="
-                          accountSearchKeyword[getCreateRuleSearchKey(rule)]
-                        "
-                        type="text"
-                        class="input text-sm"
-                        :placeholder="
-                          t(
-                            'admin.groups.modelRouting.searchAccountPlaceholder',
-                          )
-                        "
-                        @input="searchAccountsByRule(rule)"
-                        @focus="onAccountSearchFocus(rule)"
-                      />
-                      <!-- 搜索结果下拉框 -->
-                      <div
-                        v-if="
-                          showAccountDropdown[getCreateRuleSearchKey(rule)] &&
-                          accountSearchResults[getCreateRuleSearchKey(rule)]
-                            ?.length > 0
-                        "
-                        class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                      >
-                        <button
-                          v-for="account in accountSearchResults[
-                            getCreateRuleSearchKey(rule)
-                          ]"
-                          :key="account.id"
-                          type="button"
-                          @click="selectAccount(rule, account)"
-                          class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-dark-700"
-                          :class="{
-                            'opacity-50': rule.accounts.some(
-                              (a) => a.id === account.id,
-                            ),
-                          }"
-                          :disabled="
-                            rule.accounts.some((a) => a.id === account.id)
-                          "
-                        >
-                          <span>{{ account.name }}</span>
-                          <span class="ml-2 text-xs text-gray-400"
-                            >#{{ account.id }}</span
-                          >
-                        </button>
-                      </div>
-                    </div>
-                    <p class="text-xs text-gray-400 mt-1">
-                      {{ t("admin.groups.modelRouting.accountsHint") }}
-                    </p>
-                  </div>
+              <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3">
+                <div>
+                  <label :for="getCreateRuleRenderKey(rule) + '-pattern'" class="input-label text-xs">{{
+                    t("admin.groups.modelRouting.modelPattern")
+                  }}</label>
+                  <input
+                    :id="getCreateRuleRenderKey(rule) + '-pattern'"
+                    v-model="rule.pattern"
+                    type="text"
+                    class="input text-sm"
+                    :placeholder="
+                      t('admin.groups.modelRouting.modelPatternPlaceholder')
+                    "
+                  />
+                </div>
+                <div class="col-span-full min-w-0">
+                  <RuleAccountSearch
+                    platform="anthropic"
+                    :accounts="rule.accounts"
+                    :label="t('admin.groups.modelRouting.accounts')"
+                    :placeholder="t('admin.groups.modelRouting.searchAccountPlaceholder')"
+                    @select="rule.accounts.push($event)"
+                    @remove="removeSelectedAccount(rule, $event)"
+                  />
+                  <p class="text-xs text-gray-400 mt-1">
+                    {{ t("admin.groups.modelRouting.accountsHint") }}
+                  </p>
                 </div>
                 <button
                   type="button"
                   @click="removeCreateRoutingRule(rule)"
-                  class="mt-5 p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                  class="btn btn-secondary col-start-2 row-start-1 self-end"
+                  :aria-label="t('admin.groups.modelRouting.removeRule')"
                   :title="t('admin.groups.modelRouting.removeRule')"
                 >
                   <Icon name="trash" size="sm" />
@@ -3429,104 +3364,39 @@
               :key="getEditRuleRenderKey(rule)"
               class="rounded-lg border border-gray-200 p-3 dark:border-dark-600"
             >
-              <div class="flex items-start gap-3">
-                <div class="flex-1 space-y-2">
-                  <div>
-                    <label class="input-label text-xs">{{
-                      t("admin.groups.modelRouting.modelPattern")
-                    }}</label>
-                    <input
-                      v-model="rule.pattern"
-                      type="text"
-                      class="input text-sm"
-                      :placeholder="
-                        t('admin.groups.modelRouting.modelPatternPlaceholder')
-                      "
-                    />
-                  </div>
-                  <div>
-                    <label class="input-label text-xs">{{
-                      t("admin.groups.modelRouting.accounts")
-                    }}</label>
-                    <!-- 已选账号标签 -->
-                    <div
-                      v-if="rule.accounts.length > 0"
-                      class="flex flex-wrap gap-1.5 mb-2"
-                    >
-                      <span
-                        v-for="account in rule.accounts"
-                        :key="account.id"
-                        class="inline-flex items-center gap-1 rounded-full bg-primary-100 px-2.5 py-1 text-xs font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300"
-                      >
-                        {{ account.name }}
-                        <button
-                          :aria-label="t('common.remove')"
-                          type="button"
-                          @click="removeSelectedAccount(rule, account.id, true)"
-                          class="ml-0.5 text-primary-500 hover:text-primary-700 dark:hover:text-primary-200"
-                        >
-                          <Icon name="x" size="xs" />
-                        </button>
-                      </span>
-                    </div>
-                    <!-- 账号搜索输入框 -->
-                    <div class="relative account-search-container">
-                      <input
-                        v-model="
-                          accountSearchKeyword[getEditRuleSearchKey(rule)]
-                        "
-                        type="text"
-                        class="input text-sm"
-                        :placeholder="
-                          t(
-                            'admin.groups.modelRouting.searchAccountPlaceholder',
-                          )
-                        "
-                        @input="searchAccountsByRule(rule, true)"
-                        @focus="onAccountSearchFocus(rule, true)"
-                      />
-                      <!-- 搜索结果下拉框 -->
-                      <div
-                        v-if="
-                          showAccountDropdown[getEditRuleSearchKey(rule)] &&
-                          accountSearchResults[getEditRuleSearchKey(rule)]
-                            ?.length > 0
-                        "
-                        class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                      >
-                        <button
-                          v-for="account in accountSearchResults[
-                            getEditRuleSearchKey(rule)
-                          ]"
-                          :key="account.id"
-                          type="button"
-                          @click="selectAccount(rule, account, true)"
-                          class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-dark-700"
-                          :class="{
-                            'opacity-50': rule.accounts.some(
-                              (a) => a.id === account.id,
-                            ),
-                          }"
-                          :disabled="
-                            rule.accounts.some((a) => a.id === account.id)
-                          "
-                        >
-                          <span>{{ account.name }}</span>
-                          <span class="ml-2 text-xs text-gray-400"
-                            >#{{ account.id }}</span
-                          >
-                        </button>
-                      </div>
-                    </div>
-                    <p class="text-xs text-gray-400 mt-1">
-                      {{ t("admin.groups.modelRouting.accountsHint") }}
-                    </p>
-                  </div>
+              <div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3">
+                <div>
+                  <label :for="getEditRuleRenderKey(rule) + '-pattern'" class="input-label text-xs">{{
+                    t("admin.groups.modelRouting.modelPattern")
+                  }}</label>
+                  <input
+                    :id="getEditRuleRenderKey(rule) + '-pattern'"
+                    v-model="rule.pattern"
+                    type="text"
+                    class="input text-sm"
+                    :placeholder="
+                      t('admin.groups.modelRouting.modelPatternPlaceholder')
+                    "
+                  />
+                </div>
+                <div class="col-span-full min-w-0">
+                  <RuleAccountSearch
+                    platform="anthropic"
+                    :accounts="rule.accounts"
+                    :label="t('admin.groups.modelRouting.accounts')"
+                    :placeholder="t('admin.groups.modelRouting.searchAccountPlaceholder')"
+                    @select="rule.accounts.push($event)"
+                    @remove="removeSelectedAccount(rule, $event)"
+                  />
+                  <p class="text-xs text-gray-400 mt-1">
+                    {{ t("admin.groups.modelRouting.accountsHint") }}
+                  </p>
                 </div>
                 <button
                   type="button"
                   @click="removeEditRoutingRule(rule)"
-                  class="mt-5 p-1.5 text-gray-400 hover:text-red-500 transition-colors"
+                  class="btn btn-secondary col-start-2 row-start-1 self-end"
+                  :aria-label="t('admin.groups.modelRouting.removeRule')"
                   :title="t('admin.groups.modelRouting.removeRule')"
                 >
                   <Icon name="trash" size="sm" />
@@ -4075,7 +3945,7 @@ import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { cnyNumber, roundCnyQuota, toCny } from '@/utils/currency'
 
-import { useId, ref, reactive, computed, onMounted, onUnmounted, watch } from "vue";
+import { useId, ref, reactive, computed, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useAppStore } from "@/stores/app";
 import { useAuthStore } from "@/stores/auth";
@@ -4136,7 +4006,7 @@ import type { ChannelModelPricing } from "@/api/admin/channels";
 import { VueDraggable } from "vue-draggable-plus";
 import { createStableObjectKeyResolver } from "@/utils/stableObjectKey";
 import { extractApiErrorMessage } from "@/utils/apiError";
-import { useKeyedDebouncedSearch } from "@/composables/useKeyedDebouncedSearch";
+import RuleAccountSearch from "@/components/admin/RuleAccountSearch.vue";
 import { getPersistedPageSize } from "@/composables/usePersistedPageSize";
 import {
   createDefaultMessagesDispatchFormState,
@@ -4944,90 +4814,10 @@ const getCreateMessagesDispatchRowKey = (row: MessagesDispatchMappingRow) =>
 const getEditMessagesDispatchRowKey = (row: MessagesDispatchMappingRow) =>
   resolveEditMessagesDispatchRowKey(row);
 
-const getCreateRuleSearchKey = (rule: ModelRoutingRule) =>
-  `create-${resolveCreateRuleKey(rule)}`;
-const getEditRuleSearchKey = (rule: ModelRoutingRule) =>
-  `edit-${resolveEditRuleKey(rule)}`;
-
-const getRuleSearchKey = (rule: ModelRoutingRule, isEdit: boolean = false) => {
-  return isEdit ? getEditRuleSearchKey(rule) : getCreateRuleSearchKey(rule);
-};
-
-// 账号搜索相关状态
-const accountSearchKeyword = ref<Record<string, string>>({});
-const accountSearchResults = ref<Record<string, SimpleAccount[]>>({});
-const showAccountDropdown = ref<Record<string, boolean>>({});
-
-const clearAccountSearchStateByKey = (key: string) => {
-  delete accountSearchKeyword.value[key];
-  delete accountSearchResults.value[key];
-  delete showAccountDropdown.value[key];
-};
-
-const clearAllAccountSearchState = () => {
-  accountSearchKeyword.value = {};
-  accountSearchResults.value = {};
-  showAccountDropdown.value = {};
-};
-
-const accountSearchRunner = useKeyedDebouncedSearch<SimpleAccount[]>({
-  delay: 300,
-  search: async (keyword, { signal }) => {
-    const res = await adminAPI.accounts.list(
-      1,
-      20,
-      {
-        search: keyword,
-        platform: "anthropic",
-      },
-      { signal },
-    );
-    return res.items.map((account) => ({ id: account.id, name: account.name }));
-  },
-  onSuccess: (key, result) => {
-    accountSearchResults.value[key] = result;
-  },
-  onError: (key) => {
-    accountSearchResults.value[key] = [];
-  },
-});
-
-// 搜索账号（仅限 anthropic 平台）
-const searchAccounts = (key: string) => {
-  accountSearchRunner.trigger(key, accountSearchKeyword.value[key] || "");
-};
-
-const searchAccountsByRule = (
-  rule: ModelRoutingRule,
-  isEdit: boolean = false,
-) => {
-  searchAccounts(getRuleSearchKey(rule, isEdit));
-};
-
-// 选择账号
-const selectAccount = (
-  rule: ModelRoutingRule,
-  account: SimpleAccount,
-  isEdit: boolean = false,
-) => {
-  if (!rule) return;
-
-  // 检查是否已选择
-  if (!rule.accounts.some((a) => a.id === account.id)) {
-    rule.accounts.push(account);
-  }
-
-  // 清空搜索
-  const key = getRuleSearchKey(rule, isEdit);
-  accountSearchKeyword.value[key] = "";
-  showAccountDropdown.value[key] = false;
-};
-
 // 移除已选账号
 const removeSelectedAccount = (
   rule: ModelRoutingRule,
   accountId: number,
-  _isEdit: boolean = false,
 ) => {
   if (!rule) return;
 
@@ -5054,19 +4844,6 @@ const toggleEditScope = (scope: string) => {
   }
 };
 
-// 处理账号搜索输入框聚焦
-const onAccountSearchFocus = (
-  rule: ModelRoutingRule,
-  isEdit: boolean = false,
-) => {
-  const key = getRuleSearchKey(rule, isEdit);
-  showAccountDropdown.value[key] = true;
-  // 如果没有搜索结果，触发一次搜索
-  if (!accountSearchResults.value[key]?.length) {
-    searchAccounts(key);
-  }
-};
-
 // 添加创建表单的路由规则
 const addCreateRoutingRule = () => {
   createModelRoutingRules.value.push({ pattern: "", accounts: [] });
@@ -5077,9 +4854,6 @@ const removeCreateRoutingRule = (rule: ModelRoutingRule) => {
   const index = createModelRoutingRules.value.indexOf(rule);
   if (index === -1) return;
 
-  const key = getCreateRuleSearchKey(rule);
-  accountSearchRunner.clearKey(key);
-  clearAccountSearchStateByKey(key);
   createModelRoutingRules.value.splice(index, 1);
 };
 
@@ -5093,9 +4867,6 @@ const removeEditRoutingRule = (rule: ModelRoutingRule) => {
   const index = editModelRoutingRules.value.indexOf(rule);
   if (index === -1) return;
 
-  const key = getEditRuleSearchKey(rule);
-  accountSearchRunner.clearKey(key);
-  clearAccountSearchStateByKey(key);
   editModelRoutingRules.value.splice(index, 1);
 };
 
@@ -5711,10 +5482,6 @@ const openCreateModal = () => {
 
 const closeCreateModal = () => {
   showCreateModal.value = false;
-  createModelRoutingRules.value.forEach((rule) => {
-    accountSearchRunner.clearKey(getCreateRuleSearchKey(rule));
-  });
-  clearAllAccountSearchState();
   createForm.name = "";
   createForm.description = "";
   createForm.i18n = {};
@@ -6144,10 +5911,6 @@ const handleEdit = async (group: AdminGroup) => {
 };
 
 const closeEditModal = () => {
-  editModelRoutingRules.value.forEach((rule) => {
-    accountSearchRunner.clearKey(getEditRuleSearchKey(rule));
-  });
-  clearAllAccountSearchState();
   showEditModal.value = false;
   editingGroup.value = null;
   editForm.max_reasoning_effort = "";
@@ -6806,20 +6569,6 @@ watch(
   }
 )
 
-// 点击外部关闭账号搜索下拉框
-const handleClickOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement;
-  // 检查是否点击在下拉框或输入框内
-  if (!target.closest(".account-search-container")) {
-    Object.keys(showAccountDropdown.value).forEach((key) => {
-      showAccountDropdown.value[key] = false;
-    });
-  }
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
-    showColumnDropdown.value = false;
-  }
-};
-
 // 打开排序弹窗
 const openSortModal = async () => {
   try {
@@ -6870,12 +6619,5 @@ onMounted(() => {
     void loadLiveCapability();
     loadModelAllowlistCandidates("create", 0, createForm.platform);
   }
-  document.addEventListener("click", handleClickOutside);
-});
-
-onUnmounted(() => {
-  document.removeEventListener("click", handleClickOutside);
-  accountSearchRunner.clearAll();
-  clearAllAccountSearchState();
 });
 </script>

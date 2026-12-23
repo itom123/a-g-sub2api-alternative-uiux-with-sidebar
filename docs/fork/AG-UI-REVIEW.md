@@ -26,6 +26,7 @@ The owner approved the icon policy, the use of plain readings with thin rules, a
 | 16 | Account test / 账号测试 | Start the connection test. Open a sample result. Close the preview with Escape. The test dialog must remain available. Check the focus after closing each view. |
 | 17 | Custom guide / 自定义页面 | Open Contents, follow a heading and copy a long code sample. The active heading must remain legible in both themes. A document with no headings has no empty panel. |
 | 18 | List tools / 列表工具 | Check Keys, Accounts, Groups, Subscriptions, Announcements, Channels, Proxies, Promo Codes and Redeem Codes. Change the proxy view from 640 to 767 px and back. No button should cover a field. Open Filters on a phone and check the active count. |
+| 19 | Recipients and account rules / 订阅用户与账号规则 | Filter historical subscriptions by a deleted user. Only current users can receive a subscription. Edit a recipient before submitting and verify that the old ID clears. Select two accounts for a rule and remove one. Check the list with Escape, arrow keys and touch. |
 
 ## Layout rules
 

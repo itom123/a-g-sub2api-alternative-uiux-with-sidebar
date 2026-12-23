@@ -158,6 +158,7 @@ function mountView() {
   return mount(GroupsView, {
     global: {
       stubs: {
+        Teleport: true,
         AppLayout: AppLayoutStub,
         TablePageLayout: TablePageLayoutStub,
         DataTable: DataTableStub,
@@ -442,6 +443,8 @@ describe('GroupsView duplicate action', () => {
       expect(wrapper.find('[data-testid="codex-manifest-validation-error"]').exists()).toBe(true)
 
       await search.trigger('focus')
+      await vi.advanceTimersByTimeAsync(0)
+      await flushPromises()
       await wrapper.get('[data-testid="codex-manifest-dropdown"] button').trigger('click')
       expect(wrapper.get('[data-testid="codex-manifest-selected-tags"]').text()).toContain('Manifest account')
       const fallback = wrapper.get('[data-testid="codex-manifest-fallback-toggle"]')

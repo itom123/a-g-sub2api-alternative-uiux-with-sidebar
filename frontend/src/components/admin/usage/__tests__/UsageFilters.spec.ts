@@ -151,7 +151,7 @@ describe('UsageFilters — user search dropdown', () => {
 
     // --- (b) Sort: active user should appear BEFORE deleted user ---
     // Check the underlying component state via rendered DOM order
-    const buttons = wrapper.findAll('.usage-filter-dropdown button[type="button"]')
+    const buttons = wrapper.findAll('.admin-search-field button[role="option"]')
     const emailTexts = buttons.map((b) => b.text())
 
     // active@test.com should be listed first

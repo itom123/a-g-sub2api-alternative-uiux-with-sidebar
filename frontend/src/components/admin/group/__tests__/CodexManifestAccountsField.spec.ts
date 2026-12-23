@@ -55,6 +55,7 @@ const mountInteractive = (initial: CodexModelsManifestConfig, accountNames?: Rec
   return mount(host, {
     global: {
       stubs: {
+        Teleport: true,
         Icon: { props: ["name"], template: '<i :data-icon="name" />' },
       },
     },
@@ -70,6 +71,7 @@ const mountField = (modelValue: CodexModelsManifestConfig, accountNames?: Record
     },
     global: {
       stubs: {
+        Teleport: true,
         Icon: { props: ["name"], template: '<i :data-icon="name" />' },
       },
     },
@@ -168,6 +170,19 @@ describe("CodexManifestAccountsField", () => {
     const tags = wrapper.find('[data-testid="codex-manifest-selected-tags"]');
     expect(tags.text()).toContain("apikey-six");
     expect(tags.text()).not.toContain("oauth-five");
+  });
+
+  it("stops at ten pinned accounts and reopens the search after removal", async () => {
+    const ids = Array.from({ length: 10 }, (_, i) => i + 1);
+    const wrapper = mountInteractive({ ...enabledConfig(), account_ids: ids });
+    const search = wrapper.get('[data-testid="codex-manifest-search"]');
+    expect(search.attributes("disabled")).toBeDefined();
+    expect(wrapper.text()).toContain("10 / 10");
+    await wrapper.get('[data-testid="codex-manifest-selected-tags"] button').trigger("click");
+    await flushPromises();
+    expect(search.attributes("disabled")).toBeUndefined();
+    expect(wrapper.text()).toContain("9 / 10");
+    wrapper.unmount();
   });
 
   it("fails validation when enabled without accounts", async () => {
