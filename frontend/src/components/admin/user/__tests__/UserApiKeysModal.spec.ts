@@ -91,7 +91,7 @@ describe('user API key loading', () => {
 describe('user API key group controls', () => {
   it('masks the key and reads groups only on demand, once per user', async () => {
     getKeys.mockResolvedValue(keys(1, 'team key'))
-    getGroups.mockResolvedValue([{ id: 7, name: 'Standard' }, { id: 8, name: 'Claw' }])
+    getGroups.mockResolvedValue([{ id: 7, name: 'Standard', platform: 'anthropic' }, { id: 8, name: 'Claw', platform: 'openai' }])
     const wrapper = await open()
     await flushPromises()
     expect(wrapper.get('code').text()).toBe('sk-exa...ests')
@@ -119,7 +119,7 @@ describe('user API key group controls', () => {
   it('discards a late group update after a user change, even for a reused row ID', async () => {
     const pending = deferred()
     getKeys.mockResolvedValueOnce(keys(1, 'old key')).mockResolvedValueOnce(keys(1, 'new key'))
-    getGroups.mockResolvedValue([{ id: 7, name: 'Standard' }])
+    getGroups.mockResolvedValue([{ id: 7, name: 'Standard', platform: 'anthropic' }])
     updateGroup.mockReturnValue(pending.promise)
     const wrapper = await open()
     await flushPromises()

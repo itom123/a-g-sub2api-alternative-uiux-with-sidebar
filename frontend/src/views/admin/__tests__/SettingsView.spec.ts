@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
-import { flushPromises, mount } from "@vue/test-utils";
+import { enableAutoUnmount, flushPromises, mount, RouterLinkStub } from "@vue/test-utils";
 
 import enCommon from "@/i18n/locales/en/common";
 import enSettings from "@/i18n/locales/en/admin/settings";
@@ -84,6 +84,11 @@ const {
 
 const localeRef = vi.hoisted(() => ({ value: "zh-CN" }));
 
+vi.mock("@/api/admin/affiliates", () => {
+  const affiliatesAPI = { listUsers: vi.fn().mockResolvedValue({ items: [], total: 0 }) };
+  return { affiliatesAPI, default: affiliatesAPI };
+});
+
 vi.mock("@/api", () => ({
   adminAPI: {
     settings: {
@@ -107,6 +112,7 @@ vi.mock("@/api", () => ({
       updateUpstreamBillingProbeSettings,
       getOllamaCloudUsageSettings,
       updateOllamaCloudUsageSettings,
+      getOpenCodeGoUsageSettings: vi.fn().mockResolvedValue({ enabled: false }),
     },
     groups: {
       getAll: getGroups,
@@ -553,6 +559,7 @@ function mountView() {
   return mount(SettingsView, {
     global: {
       stubs: {
+        RouterLink: RouterLinkStub,
         AppLayout: AppLayoutStub,
         AdminAccessKeysSettings: true,
         Select: SelectStub,
@@ -610,6 +617,8 @@ async function openUsersTab(wrapper: ReturnType<typeof mountView>) {
   await usersTabButton?.trigger("click");
   await flushPromises();
 }
+
+enableAutoUnmount(afterEach);
 
 describe("admin SettingsView email domain quota copy", () => {
   it("documents the email domain quota and empty-whitelist behavior in both locales", () => {
@@ -1500,6 +1509,7 @@ describe("admin SettingsView payment visible method controls", () => {
     const wrapper = mount(SettingsView, {
       global: {
         stubs: {
+          RouterLink: RouterLinkStub,
           AppLayout: AppLayoutStub,
           Select: SelectStub,
           Toggle: ToggleStub,
@@ -1850,6 +1860,7 @@ describe("admin SettingsView payment visible method controls", () => {
     const wrapper = mount(SettingsView, {
       global: {
         stubs: {
+          RouterLink: RouterLinkStub,
           AppLayout: AppLayoutStub,
           Select: SelectStub,
           Toggle: ToggleStub,
