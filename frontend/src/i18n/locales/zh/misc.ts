@@ -433,6 +433,7 @@ export default {
         description: '勾选可使用订阅入口的校区账号后保存；管理员始终可见。',
         placeholder: '例如：123；邮箱；',
         search: '按姓名或邮箱查找账号',
+        searchPrompt: '姓名或邮箱',
         searchHint: '最多显示 20 个匹配账号。可继续搜索其他账号，已勾选的内容会保留，保存后生效。',
       },
       todayRevenue: '今日收入',

@@ -61,6 +61,10 @@ export function sitsOnOneLine(root: HTMLElement): boolean {
   return fields.every((field) => {
     if (field.closest('.ag-table-actions, [data-ag-icon-only]')) return true
     if (field.getBoundingClientRect().width < MIN_FIELD) return false
+    // The search and clear icons can leave too little room even at the minimum width.
+    if (field instanceof HTMLInputElement && field.dataset.agShortPrompt) {
+      return promptFits(field, field.dataset.agShortPrompt)
+    }
     // Count the label after padding, the chevron and an optional clear button.
     const label = field.querySelector<HTMLElement>('.select-value')
     return !label || label.scrollWidth <= label.clientWidth + 1
@@ -177,21 +181,25 @@ export function fitToolbar(root: HTMLElement): string | null {
 // changes. The full label remains available to screen readers and on hover.
 let textMeasure: CanvasRenderingContext2D | null = null
 
+function promptFits(field: HTMLInputElement, text: string): boolean {
+  if (!textMeasure) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 1
+    textMeasure = canvas.getContext('2d')
+    if (!textMeasure) return true
+  }
+  const style = getComputedStyle(field)
+  const room = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  textMeasure.font = style.font || [style.fontWeight, style.fontSize, style.fontFamily].join(' ')
+  return textMeasure.measureText(text).width <= room - 1
+}
+
 function fitSearchPrompts(root: HTMLElement) {
   for (const field of root.querySelectorAll<HTMLInputElement>('input[data-ag-short-prompt]')) {
     const full = field.getAttribute('aria-label') || field.title
     const short = field.dataset.agShortPrompt
     if (!full || !short || !field.clientWidth) continue
-    if (!textMeasure) {
-      const canvas = document.createElement('canvas')
-      canvas.width = canvas.height = 1
-      textMeasure = canvas.getContext('2d')
-      if (!textMeasure) return
-    }
-    const style = getComputedStyle(field)
-    const room = field.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-    textMeasure.font = style.font || [style.fontWeight, style.fontSize, style.fontFamily].join(' ')
-    const prompt = textMeasure.measureText(full).width <= room - 1 ? full : short
+    const prompt = promptFits(field, full) ? full : short
     if (field.placeholder !== prompt) field.placeholder = prompt
   }
 }

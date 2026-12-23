@@ -11,14 +11,16 @@
             {{ accessSaving ? t('common.saving', '保存中…') : t('common.save', '保存') }}
           </button>
         </div>
-        <div class="mt-3 flex gap-2">
-          <input v-model="accessSearch" class="input min-w-0 flex-1" :placeholder="t('payment.admin.subscriptionAccess.search')" @keyup.enter="loadAccessUsers" />
+        <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input v-model="accessSearch" class="input min-w-0 sm:flex-1"
+            :aria-label="t('payment.admin.subscriptionAccess.search')"
+            :placeholder="t('payment.admin.subscriptionAccess.searchPrompt')" @keyup.enter="!$event.isComposing && loadAccessUsers()" />
           <button class="btn btn-secondary" :disabled="accessUsersLoading" @click="loadAccessUsers">{{ t('common.search') }}</button>
         </div>
         <div class="mt-3 max-h-56 divide-y divide-gray-200 overflow-y-auto dark:divide-dark-600">
           <label v-for="account in accessUsers" :key="account.id" class="flex cursor-pointer items-center gap-3 py-3">
             <input type="checkbox" :checked="accountAllowed(account)" :disabled="!accessLoaded" @change="toggleAccountAccess(account, ($event.target as HTMLInputElement).checked)" />
-            <span class="min-w-0 text-sm"><span class="block font-medium">{{ account.username || account.email }}</span><span class="block truncate text-xs text-gray-500">{{ account.email }}</span></span>
+            <span class="min-w-0 text-sm"><span class="block break-words font-medium">{{ account.username || account.email }}</span><span class="block truncate text-xs text-gray-500">{{ account.email }}</span></span>
           </label>
         </div>
         <p class="mt-2 text-xs text-gray-500">{{ t('payment.admin.subscriptionAccess.searchHint') }}</p>

@@ -437,6 +437,7 @@ export default {
         description: 'Enable subscription checkout for selected campus accounts, then save. Administrators always have access.',
         placeholder: 'Example: 123; email; ',
         search: 'Find an account by name or email',
+        searchPrompt: 'Name or email',
         searchHint: 'Showing up to 20 matches. Search for another account; selections are kept until you save.',
       },
       todayRevenue: 'Today Revenue',

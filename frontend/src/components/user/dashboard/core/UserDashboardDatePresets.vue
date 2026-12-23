@@ -29,7 +29,7 @@
     </div>
     <p class="account-control-caption">{{ t('accountInsights.range.localTimezone', { timezone: range.timezone }) }}</p>
     <p v-if="invalid" :id="errorId" class="account-control-caption" role="alert">
-      {{ t('accountInsights.range.invalid') }}
+      {{ t(range.preset === 'thisMonth' ? 'accountInsights.range.monthLimit' : 'accountInsights.range.invalid') }}
       <span v-if="appliedRange">{{ t('accountInsights.staleNotice', { start: appliedRange.startDate, end: appliedRange.endDate }) }}</span>
     </p>
   </div>

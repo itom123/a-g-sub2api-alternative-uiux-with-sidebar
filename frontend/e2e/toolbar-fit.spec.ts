@@ -95,27 +95,29 @@ for (const path of PAGES) {
 }
 
 for (const locale of ['en', 'zh'] as const) {
-  test(`group search adapts to available space without losing its name · ${locale}`, async ({ page }, info) => {
-    test.skip(info.project.name !== 'desktop', 'the widths are set here')
-    await prepare(page, 'dark', true, 'admin', locale)
-    await page.goto('/admin/groups', { waitUntil: 'networkidle' })
-    const search = page.locator('[data-ag-toolbar] input[data-ag-short-prompt]').first()
-    await expect(search).toBeVisible()
-    const label = await search.getAttribute('aria-label')
-    expect(label).toBeTruthy()
-    for (const width of [390, 320, 768, 1024, 1440, 1920]) {
-      await page.setViewportSize({ width, height: 900 })
-      await expect(search).toHaveAccessibleName(label!)
-      await expect(search).toHaveAttribute('title', label!)
-      await expect.poll(() => search.evaluate((input: HTMLInputElement) => {
-        const style = getComputedStyle(input)
-        const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-        const measure = document.createElement('canvas').getContext('2d')!
-        measure.font = getComputedStyle(input, '::placeholder').font || style.font
-        const full = input.title
-        const fits = measure.measureText(input.placeholder).width <= room + 1
-        return fits && !!input.placeholder && (measure.measureText(full).width > room - 1 || input.placeholder === full)
-      }), { message: `Search prompt at ${width}px` }).toBe(true)
-    }
-  })
+  for (const path of ['/admin/groups', '/admin/subscriptions']) {
+    test(`${path} search adapts to available space without losing its name · ${locale}`, async ({ page }, info) => {
+      test.skip(info.project.name !== 'desktop', 'the widths are set here')
+      await prepare(page, 'dark', true, 'admin', locale)
+      await page.goto(path, { waitUntil: 'networkidle' })
+      const search = page.locator('[data-ag-toolbar] input[data-ag-short-prompt]').first()
+      await expect(search).toBeVisible()
+      const label = await search.getAttribute('aria-label')
+      expect(label).toBeTruthy()
+      for (const width of [390, 320, 639, 640, 767, 768, 1024, 1440, 1920]) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect(search).toHaveAccessibleName(label!)
+        await expect(search).toHaveAttribute('title', label!)
+        await expect.poll(() => search.evaluate((input: HTMLInputElement) => {
+          const style = getComputedStyle(input)
+          const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+          const measure = document.createElement('canvas').getContext('2d')!
+          measure.font = getComputedStyle(input, '::placeholder').font || style.font
+          const full = input.title
+          const fits = measure.measureText(input.placeholder).width <= room + 1
+          return fits && !!input.placeholder && (measure.measureText(full).width > room - 1 || input.placeholder === full)
+        }), { message: `Search prompt at ${width}px` }).toBe(true)
+      }
+    })
+  }
 }

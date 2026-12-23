@@ -67,6 +67,31 @@ describe('DashboardView orchestration', () => {
       expect(field.attributes('aria-describedby')).toBeUndefined()
     }
   })
+  it('explains a 31-day month and moves the preset to the new month at the next refresh', async () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 50))
+    const wrapper = render()
+    await flushPromises()
+    const count = api.snapshot.mock.calls.length
+    await wrapper.get('[data-preset="thisMonth"]').trigger('click')
+    expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.monthLimit')
+    expect(api.snapshot).toHaveBeenCalledTimes(count)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(api.snapshot.mock.calls.at(-1)?.[0]).toMatchObject({ start_date: '2027-01-01', end_date: '2027-01-01' })
+  })
+  it('keeps a custom period fixed at local midnight', async () => {
+    vi.setSystemTime(new Date(2026, 10, 1, 23, 59, 50))
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-preset="custom"]').trigger('click')
+    await flushPromises()
+    const count = api.snapshot.mock.calls.length
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(api.snapshot).toHaveBeenCalledTimes(count + 1)
+    expect(api.snapshot.mock.calls.at(-1)?.[0]).toMatchObject({ start_date: '2026-10-26', end_date: '2026-11-01' })
+  })
   it('keeps the last chart until the requested range is ready', async () => {
     const wrapper = render()
     await flushPromises()

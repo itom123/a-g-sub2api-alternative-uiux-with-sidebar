@@ -332,6 +332,13 @@ async function refreshAll(forceSubscription = false) {
     return
   }
   const accountId = authStore.user?.id
+  // A tab can stay open past local midnight. Keep explicit dates fixed.
+  if (range.value.preset !== 'custom') {
+    const current = makePreset(range.value.preset)
+    if (current.startDate !== range.value.startDate || current.endDate !== range.value.endDate) {
+      range.value = current
+    }
+  }
   const requestedRange = range.value
   if (accountId == null || !isDashboardRangeValid(requestedRange)) return
   if (resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription)) {
