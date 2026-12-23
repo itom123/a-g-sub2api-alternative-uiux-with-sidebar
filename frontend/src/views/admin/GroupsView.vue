@@ -226,6 +226,7 @@
           <template #cell-account_count="{ row }">
             <span
               class="ag-group-accounts"
+              role="group"
               data-testid="group-accounts"
               :data-tone="accountTone(row)"
               :title="accountSummary(row)"
@@ -253,7 +254,7 @@
                line tall (owner, 6 December: the groups table took "way too much space vertically"). -->
           <template #cell-usage="{ row }">
             <span v-if="usageLoading" class="text-xs text-gray-400">—</span>
-            <span v-else class="ag-group-usage" data-testid="group-usage" :title="usageSummary(row)" :aria-label="usageSummary(row)">
+            <span v-else class="ag-group-usage" role="group" data-testid="group-usage" :title="usageSummary(row)" :aria-label="usageSummary(row)">
               <span :data-label="t('admin.groups.usageToday')" aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.today_cost ?? 0) }}</span>
               <span class="ag-group-usage-sep" aria-hidden="true">/</span>
               <span :data-label="t('admin.groups.usageYesterday')" aria-hidden="true">¥{{ formatCost(usageMap.get(row.id)?.yesterday_cost ?? 0) }}</span>

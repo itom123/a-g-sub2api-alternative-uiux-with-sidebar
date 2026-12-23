@@ -80,10 +80,18 @@
           <label class="input-label">{{ t('admin.accounts.cnProviders.apiProtocol.endpoints') }}</label>
           <div class="mt-2 space-y-3">
             <div v-for="item in editAdaptiveProtocolOptions" :key="item.value">
-              <label class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+              <label
+                :for="fieldId + '-adaptive-endpoint-' + item.value"
+                class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400"
+              >
                 {{ t(`admin.accounts.cnProviders.apiProtocol.${item.labelKey}`) }}
               </label>
-              <input v-model="editAdaptiveBaseUrls[item.value]" type="text" class="input" />
+              <input
+                :id="fieldId + '-adaptive-endpoint-' + item.value"
+                v-model="editAdaptiveBaseUrls[item.value]"
+                type="text"
+                class="input"
+              />
             </div>
           </div>
           <p v-if="!cnSupportsNativeResponses(account.platform, currentOpenCodeOrCNMode())" class="input-hint">

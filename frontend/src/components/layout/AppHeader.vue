@@ -11,7 +11,7 @@
         :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
         aria-controls="app-sidebar"
       >
-        <AgGlitchMark :size="36" :label="appStore.siteName || 'AG'" />
+        <AgGlitchMark :size="36" decorative />
       </button>
 
       <!-- Location: zone / page. Below 1024px it wraps onto its own row under the actions. -->
@@ -37,14 +37,14 @@
           <button
             type="button"
             class="ag-header-action hidden sm:inline-flex"
-            :aria-label="t('nav.palette.open')"
+            :aria-keyshortcuts="shortcutLabel === '⌘K' ? 'Meta+k' : 'Control+k'"
             :title="`${t('nav.palette.open')} (${shortcutLabel})`"
             aria-haspopup="dialog"
             data-testid="palette-trigger"
             @click="openPalette"
           >
             <Icon name="search" size="sm" />
-            <span class="hidden 2xl:inline">{{ t('nav.palette.open') }}</span>
+            <span class="sr-only 2xl:not-sr-only">{{ t('nav.palette.open') }}</span>
             <kbd class="ag-kbd hidden xl:inline">{{ shortcutLabel }}</kbd>
           </button>
 
@@ -87,14 +87,15 @@
             class="ag-header-readout"
             :aria-expanded="cashPanel.open.value"
             :aria-controls="cashPanel.open.value ? 'header-cash-panel' : undefined"
-            :aria-label="`${t('subscriptionProgress.cashBalance')} ${formatHeaderMoney(availableBalance)}`"
             aria-haspopup="dialog"
             @click="cashPanel.toggle"
           >
             <span class="ag-header-readout-caption">
               {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden xl:inline"> · {{ balanceFrozenLabel }}</span>
             </span>
-            <span class="ag-header-readout-value ag-header-cash-value">{{ formatCompactBalance(availableBalance, locale) }}</span>
+            <span class="ag-header-readout-value ag-header-cash-value">{{ compactCash }}</span>
+            <span v-if="compactCash !== formatHeaderMoney(availableBalance)" class="sr-only">{{ formatHeaderMoney(availableBalance) }}</span>
+            <span v-if="frozenBalance > 0" class="sr-only xl:hidden">{{ balanceFrozenLabel }}</span>
           </button>
           <div
             v-if="cashPanel.open.value"
@@ -119,7 +120,7 @@
           <button
             @click="accountPanel.toggle"
             class="ag-header-control ag-header-account"
-            :aria-label="t('common.userMenu')"
+            :aria-label="[t('common.userMenu'), avatarUrl ? '' : userInitials, displayName, t('admin.users.roles.' + user.role)].filter(Boolean).join(' ')"
             :aria-expanded="accountPanel.open.value"
             aria-haspopup="dialog"
             :aria-controls="accountPanel.open.value ? 'header-account-panel' : undefined"
@@ -243,6 +244,8 @@ const balanceAvailableText = computed(() => t('common.availableBalance') === 'co
 const balanceFrozenText = computed(() => t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'))
 const balanceTotalText = computed(() => t('common.totalBalance') === 'common.totalBalance' ? '总余额' : t('common.totalBalance'))
 const balanceFrozenLabel = computed(() => `${balanceFrozenText.value} ${formatHeaderMoney(frozenBalance.value)}`)
+
+const compactCash = computed(() => formatCompactBalance(availableBalance.value, locale.value))
 
 const userInitials = computed(() => {
   if (!user.value) return ''

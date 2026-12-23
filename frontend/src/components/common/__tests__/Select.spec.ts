@@ -82,16 +82,19 @@ afterEach(() => {
 
 // The list is teleported to body and kept 12px inside the visible screen (narrow-view audit, 6 December).
 describe('Select dropdown viewport constraints', () => {
-  it('describes the current choice before the help text', async () => {
+  it('names the trigger with the field and choice and keeps the help text separate', async () => {
     const wrapper = mount(Select, {
       props: { id: 'scope', modelValue: 'group', options: [{ value: 'group', label: 'Research' }], ariaDescribedby: 'terms' },
     })
     try {
       const value = wrapper.get('.select-value')
       expect(value.text()).toBe('Research')
-      expect(wrapper.get('.select-trigger').attributes('aria-describedby')).toBe(value.attributes('id') + ' terms')
+      const trigger = wrapper.get('.select-trigger')
+      expect(trigger.attributes('aria-labelledby')).toBe('scope ' + value.attributes('id'))
+      expect(trigger.attributes('aria-describedby')).toBe('terms')
       await wrapper.setProps({ ariaDescribedby: undefined })
-      expect(wrapper.get('.select-trigger').attributes('aria-describedby')).toBe(value.attributes('id'))
+      expect(trigger.attributes('aria-describedby')).toBeUndefined()
+      expect(trigger.attributes('aria-labelledby')).toBe('scope ' + value.attributes('id'))
     } finally {
       wrapper.unmount()
     }

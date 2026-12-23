@@ -24,9 +24,9 @@
       <span class="subscription-mini-name">
         <span :class="{ 'subscription-wide': finiteWindow }">
           {{ selected ? planName(selected) : t('subscriptionProgress.title') }}
-          <span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ t('subscriptionProgress.morePlans', { count: plans.length - 1 }, plans.length - 1) }}</span>
+          <span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ morePlans }}</span>
         </span>
-        <span v-if="finiteWindow" class="subscription-narrow"><span class="subscription-period">{{ periodLabel(finiteWindow) }}</span>{{ t('subscriptionProgress.remaining') }}</span>
+        <span v-if="finiteWindow" class="subscription-narrow"><span class="subscription-period">{{ periodLabel(finiteWindow) }}{{ ' ' }}</span>{{ t('subscriptionProgress.remaining') }}</span>
       </span>
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
         <template v-if="selected">
@@ -123,13 +123,23 @@ const plans = computed(() => weeklySubscriptionAllowances(subscriptionStore.allo
 const selected = computed(() => plans.value[0])
 const finiteWindow = computed(() => selected.value?.state === 'finite' && selected.value.limitingWindow)
 const visible = computed(() => plans.value.length > 0 || !subscriptionStore.loaded || Boolean(subscriptionStore.error))
+const morePlans = computed(() => plans.value.length > 1
+  ? t('subscriptionProgress.morePlans', { count: plans.value.length - 1 }, plans.value.length - 1)
+  : '')
 const triggerLabel = computed(() => {
-  if (!selected.value) return t('subscriptionProgress.viewDetails')
   const plan = selected.value
-  const allowance = plan.state === 'finite' && plan.limitingWindow
-    ? `${periodLabel(plan.limitingWindow)} ${t('subscriptionProgress.remaining')} ${money(plan.limitingWindow.remaining!)}`
-    : t(`subscriptionProgress.${plan.state === 'unlimited' ? 'unlimited' : 'unknown'}`)
-  return `${planName(plan)}: ${allowance}. ${t('subscriptionProgress.viewDetails')}`
+  const description = [plan ? planName(plan) : t('subscriptionProgress.title'), morePlans.value]
+  if (finiteWindow.value) {
+    const remaining = finiteWindow.value.remaining!
+    const amount = formatCompactBalance(remaining, locale.value)
+    description.push(periodLabel(finiteWindow.value), t('subscriptionProgress.remaining'), amount)
+    if (amount !== money(remaining)) description.push('(' + money(remaining) + ')')
+  } else if (plan) {
+    description.push(t(plan.state === 'unlimited' ? 'subscriptionProgress.unlimited' : 'subscriptionProgress.unknown'))
+  } else {
+    description.push(t(subscriptionStore.error ? 'subscriptionProgress.unknown' : 'subscriptionProgress.loading'))
+  }
+  return description.filter(Boolean).join(' ') + '. ' + t('subscriptionProgress.viewDetails')
 })
 
 function planName(plan: SubscriptionAllowance) {
@@ -207,7 +217,7 @@ onMounted(() => {
 .subscription-mini-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .subscription-mini-more { margin-inline-start: 0.4rem; }
 .subscription-narrow { display: none; }
-.subscription-period { margin-inline-end: 0.6em; }
+.subscription-period { margin-inline-end: 0.1em; }
 @media (max-width: 359px) { .subscription-period { display: none; } }
 /* Retain the period and the balance first. All plans stay in the same disclosure. */
 @media (max-width: 1279px) {

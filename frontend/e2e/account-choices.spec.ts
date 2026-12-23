@@ -97,6 +97,16 @@ for (const locale of ['en', 'zh'] as const) {
         expect(await labelIssues(form), await option.innerText()).toEqual([])
       }
       await choices.filter({ hasText: 'Ollama' }).click()
+      const endpoints = form.locator('[data-testid^="cn-adaptive-base-url-"]')
+      await expect(endpoints).toHaveCount(3)
+      const labels = await endpoints.evaluateAll(inputs => inputs.map(input =>
+        (input as HTMLInputElement).labels?.[0]?.innerText.trim() || ''
+      ))
+      expect(labels).not.toContain('')
+      expect(new Set(labels).size).toBe(3)
+      for (const [index, label] of labels.entries()) {
+        await expect(endpoints.nth(index)).toHaveAccessibleName(label)
+      }
       const modes = form.locator('.ag-choice-grid').first().locator('button')
       await modes.nth(1).click()
       await expect(modes.nth(0)).toHaveAttribute('aria-pressed', 'false')

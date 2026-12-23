@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   logout: vi.fn(), push: vi.fn()
 }))
 vi.mock('@vueuse/core', () => ({ useMediaQuery: () => ref(false) }))
-vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key }) }))
+vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof import('vue-i18n')>(), useI18n: () => ({ t: (key: string) => key, locale: ref('en') }) }))
 vi.mock('vue-router', () => ({
   useRouter: () => ({ push: state.push }),
   useRoute: () => ({ name: 'Dashboard', params: {}, meta: {} })
@@ -64,7 +64,10 @@ describe('subscription-aware AppHeader', () => {
 
   it('keeps compact-screen controls accessible through the user menu', async () => {
     const wrapper = render()
-    await wrapper.get('button[aria-label="common.userMenu"]').trigger('click')
+    const account = wrapper.get('.ag-header-account')
+    expect(account.attributes('aria-label')).toContain('common.userMenu')
+    expect(account.attributes('aria-label')).toContain(account.get('.ag-avatar-tile').text())
+    await account.trigger('click')
     expect(wrapper.find('currency-menu-stub').exists()).toBe(true)
     expect(wrapper.find('locale-switcher-stub').exists()).toBe(true)
     expect(wrapper.text()).toContain('subscriptionProgress.cashBalance')

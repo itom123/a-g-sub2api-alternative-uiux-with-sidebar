@@ -8,9 +8,10 @@
       :aria-expanded="isOpen"
       aria-haspopup="listbox"
       :aria-controls="isOpen ? listId : undefined"
-      :id="id"
-      :aria-label="ariaLabel || (id ? undefined : selectedLabel || placeholderText)"
-      :aria-describedby="descriptionIds"
+      :id="triggerId"
+      :aria-label="ariaLabel"
+      :aria-labelledby="ariaLabel || id ? triggerId + ' ' + valueId : undefined"
+      :aria-describedby="ariaDescribedby"
       :class="[
         'select-trigger',
         canClear && 'select-has-clear',
@@ -189,12 +190,9 @@ const props = withDefaults(defineProps<Props>(), {
   remote: false,
   loading: false
 })
-// Announce both the selected value and the caller's instructions.
-const descriptionIds = computed(() => {
-  const value = props.ariaLabel || props.id ? valueId : undefined
-  return [value, props.ariaDescribedby].filter(Boolean).join(' ') || undefined
-})
-
+// A self-reference reads the native label or aria-label first. The next ID
+// includes the actual selection, including formatted values from a slot.
+const triggerId = computed(() => props.id || listId + '-trigger')
 
 const emit = defineEmits<Emits>()
 

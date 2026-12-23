@@ -22,7 +22,7 @@
         @click="toggleSidebar"
       >
         <!-- The glitching AG mark replaces the logo image everywhere (owner, 6 December 2026). -->
-        <AgGlitchMark :size="36" :label="siteName || 'AG'" />
+        <AgGlitchMark :size="36" decorative />
       </button>
       <div class="sidebar-brand">
         <router-link

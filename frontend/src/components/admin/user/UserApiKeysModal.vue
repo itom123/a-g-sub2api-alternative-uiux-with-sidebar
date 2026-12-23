@@ -37,12 +37,12 @@
                 aria-haspopup="menu"
                 :aria-controls="picker?.key.id === key.id ? menuId : undefined"
                 :aria-expanded="picker?.key.id === key.id"
-                :aria-label="[t('admin.users.group'), key.name, key.group?.name || t('admin.users.none')].join(' · ')"
                 @click="openGroupSelector(key, $event)"
                 @keydown.down.prevent="openGroupSelector(key, $event)"
                 class="ag-key-group-button min-w-0"
                 :disabled="updatingKeyIds.has(key.id) || isManagedOpenClawGroup(key.group?.name)"
               >
+                <span class="sr-only">{{ t('admin.users.group') }} · {{ key.name }}</span>
                 <GroupBadge
                   v-if="key.group_id && key.group"
                   :name="key.group.name"

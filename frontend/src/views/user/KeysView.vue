@@ -161,12 +161,12 @@
                 :disabled="isManagedOpenClawKey(row)"
                 class="ag-key-group-button disabled:cursor-not-allowed disabled:opacity-80"
                 :title="isManagedOpenClawKey(row) ? t('keys.managedGroup') : t('keys.clickToChangeGroup')"
-                :aria-label="isManagedOpenClawKey(row) ? undefined : `${t('keys.clickToChangeGroup')}: ${row.group?.name ?? t('keys.noGroup')}`"
                 aria-haspopup="dialog"
                 :aria-expanded="groupSelectorKeyId === row.id"
                 :aria-controls="groupSelectorKeyId === row.id ? 'ag-key-group-picker' : undefined"
                 data-testid="key-group-button"
               >
+                <span v-if="!isManagedOpenClawKey(row)" class="sr-only">{{ t('keys.clickToChangeGroup') }}</span>
                 <GroupBadge
                   v-if="row.group"
                   :name="row.group.name"

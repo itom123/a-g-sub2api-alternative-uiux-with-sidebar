@@ -23,7 +23,7 @@ for (const theme of ['light', 'dark'] as const) {
       await audit(page, info, 'selected-option')
       await page.getByRole('option', { name: 'Second option' }).click()
       // Rate pills nested in a selected group option must not keep a paper fill under inherited paper text.
-      const groupTrigger = page.getByRole('button', { name: 'Group', exact: true })
+      const groupTrigger = page.getByRole('button', { name: 'Group Primary group 0.25x', exact: true })
       await groupTrigger.click()
       const ratePill = page.locator('.select-option-selected').getByText('0.25x')
       await expect(ratePill).toBeVisible()
@@ -71,6 +71,7 @@ for (const theme of ['light', 'dark'] as const) {
       expect(focusFrame.outline).toBe('solid')
       expect(Math.min(focusFrame.leftGap, focusFrame.rightGap), 'Focused row keeps at least 4px of paper inside the menu frame').toBeGreaterThanOrEqual(4)
       await page.getByRole('option', { name: /Secondary group/ }).click()
+      await expect(page.getByRole('button', { name: 'Group Secondary group 0.2x', exact: true })).toBeFocused()
       await page.locator('.date-picker-trigger').click()
       await audit(page, info, 'date-picker')
       await page.keyboard.press('Escape')
