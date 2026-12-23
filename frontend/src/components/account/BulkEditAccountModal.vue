@@ -5,7 +5,7 @@
     width="wide"
     @close="handleClose"
   >
-    <form id="bulk-edit-account-form" class="space-y-5" @submit.prevent="() => handleSubmit()">
+    <form id="bulk-edit-account-form" class="ag-account-options ag-select-full space-y-5" @submit.prevent="() => handleSubmit()">
       <!-- Info -->
       <div class="rounded-lg bg-blue-50 p-4 dark:bg-blue-900/20">
         <p class="text-sm text-blue-700 dark:text-blue-400">
@@ -17,7 +17,7 @@
       <!-- Mixed platform warning -->
       <div v-if="isMixedPlatform" class="rounded-lg bg-amber-50 p-4 dark:bg-amber-900/20">
         <p class="text-sm text-amber-700 dark:text-amber-400">
-          <Icon name="exclamationTriangle" size="md" class="mr-1.5 inline" :stroke-width="2" />
+          <Icon name="exclamationTriangle" size="md" class="mr-1.5 inline" />
           {{ t('admin.accounts.bulkEdit.mixedPlatformWarning', { platforms: targetSelectedPlatforms.join(', ') }) }}
         </p>
       </div>
@@ -50,26 +50,15 @@
         </div>
         <div
           id="bulk-edit-openai-passthrough-body"
-          :class="!enableOpenAIPassthrough && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIPassthrough" :class="!enableOpenAIPassthrough && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-passthrough-label"
         >
-          <button
+          <Toggle
             id="bulk-edit-openai-passthrough-toggle"
-            type="button"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openaiPassthroughEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-            ]"
-            @click="openaiPassthroughEnabled = !openaiPassthroughEnabled"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                openaiPassthroughEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            v-model="openaiPassthroughEnabled"
+            :aria-label="t('admin.accounts.openai.oauthPassthrough')"
+          />
         </div>
       </div>
 
@@ -101,7 +90,7 @@
         </div>
         <div
           id="bulk-edit-openai-passthrough-model-filter-body"
-          :class="!enableOpenAIPassthroughModelFilter && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIPassthroughModelFilter" :class="!enableOpenAIPassthroughModelFilter && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-passthrough-model-filter-label"
         >
@@ -146,26 +135,15 @@
         </div>
         <div
           id="bulk-edit-openai-flatten-namespaces-body"
-          :class="!enableOpenAIFlattenNamespaces && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIFlattenNamespaces" :class="!enableOpenAIFlattenNamespaces && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-flatten-namespaces-label"
         >
-          <button
+          <Toggle
             id="bulk-edit-openai-flatten-namespaces-toggle"
-            type="button"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openaiFlattenNamespacesEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-            ]"
-            @click="openaiFlattenNamespacesEnabled = !openaiFlattenNamespacesEnabled"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                openaiFlattenNamespacesEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            v-model="openaiFlattenNamespacesEnabled"
+            :aria-label="t('admin.accounts.openai.flattenNamespaces')"
+          />
         </div>
       </div>
 
@@ -197,29 +175,16 @@
         </div>
         <div
           id="bulk-edit-openai-long-context-billing-body"
-          :class="!enableOpenAILongContextBilling && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAILongContextBilling" :class="!enableOpenAILongContextBilling && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-long-context-billing-label"
         >
-          <button
-            type="button"
+          <Toggle
             data-testid="bulk-edit-openai-long-context-billing-toggle"
-            role="switch"
             :disabled="!enableOpenAILongContextBilling"
-            :aria-checked="openAILongContextBillingEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openAILongContextBillingEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-            ]"
-            @click="openAILongContextBillingEnabled = !openAILongContextBillingEnabled"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                openAILongContextBillingEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            v-model="openAILongContextBillingEnabled"
+            :aria-label="t('admin.accounts.openai.longContextBilling')"
+          />
         </div>
         <p
           class="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:bg-amber-900/20 dark:text-amber-300"
@@ -258,30 +223,16 @@
         </div>
         <div
           id="bulk-edit-openai-ignore-default-service-tier-downgrade-body"
-          :class="!enableOpenAIIgnoreDefaultServiceTierDowngrade && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIIgnoreDefaultServiceTierDowngrade" :class="!enableOpenAIIgnoreDefaultServiceTierDowngrade && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
         >
-          <button
-            type="button"
+          <Toggle
             data-testid="bulk-edit-openai-ignore-default-service-tier-downgrade-toggle"
-            role="switch"
             aria-labelledby="bulk-edit-openai-ignore-default-service-tier-downgrade-label"
             :disabled="!enableOpenAIIgnoreDefaultServiceTierDowngrade"
-            :aria-checked="openAIIgnoreDefaultServiceTierDowngradeEnabled"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              openAIIgnoreDefaultServiceTierDowngradeEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-            ]"
-            @click="openAIIgnoreDefaultServiceTierDowngradeEnabled = !openAIIgnoreDefaultServiceTierDowngradeEnabled"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                openAIIgnoreDefaultServiceTierDowngradeEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            v-model="openAIIgnoreDefaultServiceTierDowngradeEnabled"
+          />
         </div>
       </div>
 
@@ -309,7 +260,7 @@
         </div>
         <div
           id="bulk-edit-openai-image-size-tiers-body"
-          :class="!enableOpenAIImageSizeTiers && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIImageSizeTiers" :class="!enableOpenAIImageSizeTiers && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-image-size-tiers-label"
         >
@@ -381,7 +332,7 @@
 
         <div
           id="bulk-edit-model-restriction-body"
-          :class="!enableModelRestriction && 'pointer-events-none opacity-50'"
+          :inert="!enableModelRestriction" :class="!enableModelRestriction && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-model-restriction-label"
         >
@@ -420,7 +371,7 @@
                 ]"
                 @click="modelRestrictionMode = 'mapping'"
               >
-                <Icon name="swap" size="sm" class="mr-1.5 inline" :stroke-width="2" />
+                <Icon name="swap" size="sm" class="mr-1.5 inline" />
                 {{ t('admin.accounts.modelMapping') }}
               </button>
             </div>
@@ -459,32 +410,14 @@
 
               <!-- Model Mapping List -->
               <div v-if="modelMappings.length > 0" class="mb-3 space-y-2">
-                <div
+                <ModelMappingRow
                   v-for="(mapping, index) in modelMappings"
                   :key="index"
-                  class="flex items-center gap-2"
-                >
-                  <input
-                    v-model="mapping.from"
-                    type="text"
-                    class="input flex-1"
-                    :placeholder="t('admin.accounts.requestModel')"
-                  />
-                  <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" :stroke-width="2" />
-                  <input
-                    v-model="mapping.to"
-                    type="text"
-                    class="input flex-1"
-                    :placeholder="t('admin.accounts.actualModel')"
-                  />
-                  <button
-                    type="button"
-                    class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                    @click="removeModelMapping(index)"
-                  >
-                    <Icon name="trash" size="sm" />
-                  </button>
-                </div>
+                  :index="index"
+                  v-model:from="mapping.from"
+                  v-model:to="mapping.to"
+                  @remove="removeModelMapping(index)"
+                />
               </div>
 
               <button
@@ -492,7 +425,7 @@
                 class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
                 @click="addModelMapping"
               >
-                <Icon name="plus" size="sm" class="mr-1 inline" :stroke-width="2" />
+                <Icon name="plus" size="sm" class="mr-1 inline" />
                 {{ t('admin.accounts.addMapping') }}
               </button>
 
@@ -537,71 +470,12 @@
           />
         </div>
 
-        <div v-if="enableCustomErrorCodes" id="bulk-edit-custom-error-codes-body" class="space-y-3">
-          <div class="rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20">
-            <p class="text-xs text-amber-700 dark:text-amber-400">
-              <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" :stroke-width="2" />
-              {{ t('admin.accounts.customErrorCodesWarning') }}
-            </p>
-          </div>
-
-          <!-- Error Code Buttons -->
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="code in commonErrorCodes"
-              :key="code.value"
-              type="button"
-              :class="[
-                'rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                selectedErrorCodes.includes(code.value)
-                  ? 'bg-red-100 text-red-700 ring-1 ring-red-500 dark:bg-red-900/30 dark:text-red-400'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
-              ]"
-              @click="toggleErrorCode(code.value)"
-            >
-              {{ code.value }} {{ code.label }}
-            </button>
-          </div>
-
-          <!-- Manual input -->
-          <div class="flex items-center gap-2">
-            <input
-              v-model="customErrorCodeInput"
-              id="bulk-edit-custom-error-code-input"
-              type="number"
-              min="100"
-              max="599"
-              class="input flex-1"
-              :placeholder="t('admin.accounts.enterErrorCode')"
-              aria-labelledby="bulk-edit-custom-error-codes-label"
-              @keyup.enter="addCustomErrorCode"
-            />
-            <button type="button" class="btn btn-secondary px-3" @click="addCustomErrorCode">
-              <Icon name="plus" size="sm" :stroke-width="2" />
-            </button>
-          </div>
-
-          <!-- Selected codes summary -->
-          <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="code in selectedErrorCodes.sort((a, b) => a - b)"
-              :key="code"
-              class="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 text-sm font-medium text-red-700 dark:bg-red-900/30 dark:text-red-400"
-            >
-              {{ code }}
-              <button
-                type="button"
-                class="hover:text-red-900 dark:hover:text-red-300"
-                @click="removeErrorCode(code)"
-              >
-                <Icon name="x" size="xs" class="h-3.5 w-3.5" :stroke-width="2" />
-              </button>
-            </span>
-            <span v-if="selectedErrorCodes.length === 0" class="text-xs text-gray-400">
-              {{ t('admin.accounts.noneSelectedUsesDefault') }}
-            </span>
-          </div>
-        </div>
+        <StatusCodePicker
+          v-if="enableCustomErrorCodes"
+          id="bulk-edit-custom-error-codes-body"
+          v-model="selectedErrorCodes"
+          input-id="bulk-edit-custom-error-code-input"
+        />
       </div>
 
       <!-- Intercept warmup requests (Anthropic only) -->
@@ -628,21 +502,7 @@
           />
         </div>
         <div v-if="enableInterceptWarmup" id="bulk-edit-intercept-warmup-body" class="mt-3">
-          <button
-            type="button"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              interceptWarmupRequests ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-            ]"
-            @click="interceptWarmupRequests = !interceptWarmupRequests"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                interceptWarmupRequests ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <Toggle v-model="interceptWarmupRequests" :aria-label="t('admin.accounts.interceptWarmupRequests')" />
         </div>
       </div>
 
@@ -670,26 +530,12 @@
           />
         </div>
         <div v-if="enableHeaderOverride" id="bulk-edit-header-override-body" class="mt-3 space-y-3">
-          <button
-            type="button"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              headerOverrideEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-            ]"
-            @click="headerOverrideEnabled = !headerOverrideEnabled"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                headerOverrideEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+          <Toggle v-model="headerOverrideEnabled" :aria-label="t('admin.accounts.headerOverride.title')" />
 
           <div v-if="headerOverrideEnabled" class="space-y-3">
             <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
               <p class="text-xs text-blue-700 dark:text-blue-400">
-                <Icon name="exclamationCircle" size="sm" class="mr-1 inline" :stroke-width="2" />
+                <Icon name="exclamationCircle" size="sm" class="mr-1 inline" />
                 {{ t('admin.accounts.headerOverride.info') }}
               </p>
             </div>
@@ -728,7 +574,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div id="bulk-edit-proxy-body" :class="!enableProxy && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-proxy-body" :inert="!enableProxy" :class="!enableProxy && 'opacity-50'">
           <ProxySelector
             v-model="proxyId"
             :proxies="proxies"
@@ -738,7 +584,7 @@
       </div>
 
       <!-- Concurrency & Priority -->
-      <div class="grid grid-cols-2 gap-4 border-t border-gray-200 pt-4 dark:border-dark-600 lg:grid-cols-4">
+      <div class="ag-account-limits grid gap-4 border-t border-gray-200 pt-4 dark:border-dark-600">
         <div>
           <div class="mb-3 flex items-center justify-between">
             <label
@@ -884,7 +730,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div id="bulk-edit-status" :class="!enableStatus && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-status" :inert="!enableStatus" :class="!enableStatus && 'opacity-50'">
           <Select
             v-model="status"
             :options="statusOptions"
@@ -913,7 +759,7 @@
         </div>
         <div
           id="bulk-edit-openai-ws-mode"
-          :class="!enableOpenAIWSMode && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIWSMode" :class="!enableOpenAIWSMode && 'opacity-50'"
         >
           <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.wsModeDesc') }}
@@ -950,27 +796,16 @@
         </div>
         <div
           id="bulk-edit-openai-codex-cli-only"
-          :class="!enableCodexCLIOnly && 'pointer-events-none opacity-50'"
+          :inert="!enableCodexCLIOnly" :class="!enableCodexCLIOnly && 'opacity-50'"
         >
           <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.codexCLIOnlyDesc') }}
           </p>
-          <button
+          <Toggle
             id="bulk-edit-openai-codex-cli-only-toggle"
-            type="button"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              codexCLIOnlyEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-            ]"
-            @click="codexCLIOnlyEnabled = !codexCLIOnlyEnabled"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                codexCLIOnlyEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            v-model="codexCLIOnlyEnabled"
+            :aria-label="t('admin.accounts.openai.codexCLIOnly')"
+          />
         </div>
       </div>
 
@@ -994,27 +829,16 @@
         </div>
         <div
           id="bulk-edit-openai-codex-app-server"
-          :class="!enableCodexCLIOnlyAppServer && 'pointer-events-none opacity-50'"
+          :inert="!enableCodexCLIOnlyAppServer" :class="!enableCodexCLIOnlyAppServer && 'opacity-50'"
         >
           <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.codexCLIOnlyAppServerDesc') }}
           </p>
-          <button
+          <Toggle
             id="bulk-edit-openai-codex-app-server-toggle"
-            type="button"
-            :class="[
-              'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              codexCLIOnlyAppServerEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-            ]"
-            @click="codexCLIOnlyAppServerEnabled = !codexCLIOnlyAppServerEnabled"
-          >
-            <span
-              :class="[
-                'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                codexCLIOnlyAppServerEnabled ? 'translate-x-5' : 'translate-x-0'
-              ]"
-            />
-          </button>
+            v-model="codexCLIOnlyAppServerEnabled"
+            :aria-label="t('admin.accounts.openai.codexCLIOnlyAppServer')"
+          />
         </div>
       </div>
 
@@ -1035,7 +859,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div :class="!enableCodexVideoReadBridge && 'pointer-events-none opacity-50'">
+        <div :inert="!enableCodexVideoReadBridge" :class="!enableCodexVideoReadBridge && 'opacity-50'">
           <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
             {{
               allOpenAIAPIKey
@@ -1055,7 +879,7 @@
       <!-- Codex 指纹收敛模式（仅 OpenAI OAuth） -->
       <div v-if="allOpenAIOAuth" class="border-t border-gray-200 pt-4 dark:border-dark-600">
         <div class="mb-3 flex items-center justify-between">
-          <label class="input-label mb-0">{{ t('admin.accounts.openai.codexFingerprintMode') }}</label>
+          <label for="bulk-edit-openai-codex-fingerprint-mode-enabled" class="input-label mb-0">{{ t('admin.accounts.openai.codexFingerprintMode') }}</label>
           <input
             id="bulk-edit-openai-codex-fingerprint-mode-enabled"
             v-model="enableCodexFingerprintMode"
@@ -1063,11 +887,11 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div :class="!enableCodexFingerprintMode && 'pointer-events-none opacity-50'">
+        <div :inert="!enableCodexFingerprintMode" :class="!enableCodexFingerprintMode && 'opacity-50'">
           <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.codexFingerprintModeDesc') }}
           </p>
-          <Select v-model="codexFingerprintMode" data-testid="bulk-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" />
+          <Select :aria-label="t('admin.accounts.openai.codexFingerprintMode')" v-model="codexFingerprintMode" data-testid="bulk-codex-fingerprint-mode-select" :options="codexFingerprintModeOptions" />
         </div>
       </div>
 
@@ -1096,7 +920,7 @@
         </div>
         <div
           id="bulk-edit-upstream-billing-auto-probe"
-          :class="!enableUpstreamBillingAutoProbe && 'pointer-events-none opacity-50'"
+          :inert="!enableUpstreamBillingAutoProbe" :class="!enableUpstreamBillingAutoProbe && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-upstream-billing-auto-probe-label"
         >
@@ -1135,7 +959,7 @@
         </div>
         <div
           id="bulk-edit-openai-endpoint-capabilities-body"
-          :class="!enableOpenAIEndpointCapabilities && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIEndpointCapabilities" :class="!enableOpenAIEndpointCapabilities && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-endpoint-capabilities-label"
         >
@@ -1184,7 +1008,7 @@
         </div>
         <div
           id="bulk-edit-openai-responses-mode-body"
-          :class="!enableOpenAIResponsesMode && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIResponsesMode" :class="!enableOpenAIResponsesMode && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-openai-responses-mode-label"
         >
@@ -1225,7 +1049,7 @@
         </div>
         <div
           id="bulk-edit-openai-apikey-ws-mode"
-          :class="!enableOpenAIAPIKeyWSMode && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAIAPIKeyWSMode" :class="!enableOpenAIAPIKeyWSMode && 'opacity-50'"
         >
           <p class="mb-3 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.openai.wsModeDesc') }}
@@ -1267,7 +1091,7 @@
         </div>
         <div
           id="bulk-edit-openai-compact-mode"
-          :class="!enableOpenAICompactMode && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAICompactMode" :class="!enableOpenAICompactMode && 'opacity-50'"
         >
           <Select
             v-model="openAICompactMode"
@@ -1303,37 +1127,18 @@
         </div>
         <div
           id="bulk-edit-openai-compact-model-mapping"
-          :class="!enableOpenAICompactModelMapping && 'pointer-events-none opacity-50'"
+          :inert="!enableOpenAICompactModelMapping" :class="!enableOpenAICompactModelMapping && 'opacity-50'"
         >
           <div v-if="openAICompactModelMappings.length > 0" class="mb-3 space-y-2">
-            <div
+            <ModelMappingRow
               v-for="(mapping, index) in openAICompactModelMappings"
               :key="index"
-              class="flex items-center gap-2"
-            >
-              <input
-                v-model="mapping.from"
-                type="text"
-                class="input flex-1"
-                :placeholder="t('admin.accounts.fromModel')"
-                data-testid="bulk-edit-openai-compact-model-mapping-input"
-              />
-              <span class="text-gray-400">→</span>
-              <input
-                v-model="mapping.to"
-                type="text"
-                class="input flex-1"
-                :placeholder="t('admin.accounts.toModel')"
-                data-testid="bulk-edit-openai-compact-model-mapping-input"
-              />
-              <button
-                type="button"
-                class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-                @click="removeOpenAICompactModelMapping(index)"
-              >
-                <Icon name="trash" size="sm" />
-              </button>
-            </div>
+              short-labels
+              :index="index"
+              v-model:from="mapping.from"
+              v-model:to="mapping.to"
+              @remove="removeOpenAICompactModelMapping(index)"
+            />
           </div>
           <button
             type="button"
@@ -1367,33 +1172,19 @@
 
         <div
           id="bulk-edit-rpm-limit-body"
-          :class="!enableRpmLimit && 'pointer-events-none opacity-50'"
+          :inert="!enableRpmLimit" :class="!enableRpmLimit && 'opacity-50'"
           role="group"
           aria-labelledby="bulk-edit-rpm-limit-label"
         >
           <div class="mb-3 flex items-center justify-between">
             <span class="text-sm text-gray-700 dark:text-gray-300">{{ t('admin.accounts.quotaControl.rpmLimit.hint') }}</span>
-            <button
-              type="button"
-              @click="rpmLimitEnabled = !rpmLimitEnabled"
-              :class="[
-                'relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-                rpmLimitEnabled ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  rpmLimitEnabled ? 'translate-x-5' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle v-model="rpmLimitEnabled" :aria-label="t('admin.accounts.quotaControl.rpmLimit.label')" />
           </div>
 
           <div v-if="rpmLimitEnabled" class="space-y-3">
             <div>
-              <label class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
-              <input
+              <label :for="`${fieldId}-bulk-base-rpm`" class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.baseRpm') }}</label>
+              <input :id="`${fieldId}-bulk-base-rpm`"
                 v-model.number="bulkBaseRpm"
                 type="number"
                 min="1"
@@ -1436,8 +1227,8 @@
             </div>
 
             <div v-if="bulkRpmStrategy === 'tiered'">
-              <label class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
-              <input
+              <label :for="`${fieldId}-bulk-rpm-sticky-buffer`" class="input-label text-xs">{{ t('admin.accounts.quotaControl.rpmLimit.stickyBuffer') }}</label>
+              <input :id="`${fieldId}-bulk-rpm-sticky-buffer`"
                 v-model.number="bulkRpmStickyBuffer"
                 type="number"
                 min="1"
@@ -1490,7 +1281,7 @@
             class="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
           />
         </div>
-        <div id="bulk-edit-groups" :class="!enableGroups && 'pointer-events-none opacity-50'">
+        <div id="bulk-edit-groups" :inert="!enableGroups" :class="!enableGroups && 'opacity-50'">
           <GroupSelector
             v-model="groupIds"
             :groups="groups"
@@ -1511,26 +1302,7 @@
           :disabled="submitting"
           class="btn btn-primary"
         >
-          <svg
-            v-if="submitting"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            />
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            />
-          </svg>
+          <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
           {{
             submitting ? t('admin.accounts.bulkEdit.updating') : t('admin.accounts.bulkEdit.submit')
           }}
@@ -1552,7 +1324,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed } from 'vue'
+import ModelMappingRow from './ModelMappingRow.vue'
+import Toggle from '@/components/common/Toggle.vue'
+import { useId, ref, watch, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -1567,6 +1341,7 @@ import type {
 } from '@/types'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
+import StatusCodePicker from './StatusCodePicker.vue'
 import Select from '@/components/common/Select.vue'
 import ProxySelector from '@/components/common/ProxySelector.vue'
 import GroupSelector from '@/components/common/GroupSelector.vue'
@@ -1603,6 +1378,8 @@ import {
   resolveOpenAIWSModeHintKey
 } from '@/utils/openaiWsMode'
 import type { OpenAIWSMode } from '@/utils/openaiWsMode'
+
+const fieldId = useId()
 interface Props {
   show: boolean
   accountIds: number[]
@@ -1786,7 +1563,6 @@ const modelRestrictionMode = ref<'whitelist' | 'mapping'>('whitelist')
 const allowedModels = ref<string[]>([])
 const modelMappings = ref<ModelMapping[]>([])
 const selectedErrorCodes = ref<number[]>([])
-const customErrorCodeInput = ref<number | null>(null)
 const interceptWarmupRequests = ref(false)
 const headerOverrideEnabled = ref(false)
 const headerOverrideRows = ref<HeaderOverrideRow[]>([])
@@ -1860,17 +1636,6 @@ const umqModeOptions = computed(() => [
   { value: 'throttle', label: t('admin.accounts.quotaControl.rpmLimit.umqModeThrottle') },
   { value: 'serialize', label: t('admin.accounts.quotaControl.rpmLimit.umqModeSerialize') },
 ])
-
-// Common HTTP error codes
-const commonErrorCodes = [
-  { value: 401, label: 'Unauthorized' },
-  { value: 403, label: 'Forbidden' },
-  { value: 429, label: 'Rate Limit' },
-  { value: 500, label: 'Server Error' },
-  { value: 502, label: 'Bad Gateway' },
-  { value: 503, label: 'Unavailable' },
-  { value: 529, label: 'Overloaded' }
-]
 
 const statusOptions = computed(() => [
   { value: 'active', label: t('common.active') },
@@ -1991,57 +1756,6 @@ const addPresetMapping = (from: string, to: string) => {
     return
   }
   modelMappings.value.push({ from, to })
-}
-
-// Error code helpers
-const toggleErrorCode = (code: number) => {
-  const index = selectedErrorCodes.value.indexOf(code)
-  if (index === -1) {
-    // Adding code - check for 429/529 warning
-    if (code === 429) {
-      if (!confirm(t('admin.accounts.customErrorCodes429Warning'))) {
-        return
-      }
-    } else if (code === 529) {
-      if (!confirm(t('admin.accounts.customErrorCodes529Warning'))) {
-        return
-      }
-    }
-    selectedErrorCodes.value.push(code)
-  } else {
-    selectedErrorCodes.value.splice(index, 1)
-  }
-}
-
-const addCustomErrorCode = () => {
-  const code = customErrorCodeInput.value
-  if (code === null || code < 100 || code > 599) {
-    appStore.showError(t('admin.accounts.invalidErrorCode'))
-    return
-  }
-  if (selectedErrorCodes.value.includes(code)) {
-    appStore.showInfo(t('admin.accounts.errorCodeExists'))
-    return
-  }
-  // Check for 429/529 warning
-  if (code === 429) {
-    if (!confirm(t('admin.accounts.customErrorCodes429Warning'))) {
-      return
-    }
-  } else if (code === 529) {
-    if (!confirm(t('admin.accounts.customErrorCodes529Warning'))) {
-      return
-    }
-  }
-  selectedErrorCodes.value.push(code)
-  customErrorCodeInput.value = null
-}
-
-const removeErrorCode = (code: number) => {
-  const index = selectedErrorCodes.value.indexOf(code)
-  if (index !== -1) {
-    selectedErrorCodes.value.splice(index, 1)
-  }
 }
 
 const buildModelMappingObject = (): Record<string, string> | null => {
@@ -2584,7 +2298,6 @@ watch(
       allowedModels.value = []
       modelMappings.value = []
       selectedErrorCodes.value = []
-      customErrorCodeInput.value = null
       interceptWarmupRequests.value = false
       headerOverrideEnabled.value = false
       headerOverrideRows.value = []
@@ -2617,3 +2330,10 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+/* Leave space for the extended checkbox target at the end of each row. */
+#bulk-edit-account-form .justify-between > input[type="checkbox"]:last-child {
+  margin-inline: 8px 5px;
+}
+</style>

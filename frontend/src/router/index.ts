@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { useAdminSettingsStore } from '@/stores/adminSettings'
 import { useAdminComplianceStore } from '@/stores/adminCompliance'
+import { loadAdminLocaleMessages } from '@/i18n'
 import { useNavigationLoadingState } from '@/composables/useNavigationLoading'
 import { paymentAPI } from '@/api/payment'
 import { getSetupStatus } from '@/api/setup'
@@ -928,6 +929,9 @@ router.beforeEach(async (to, _from, next) => {
       return
     }
   }
+
+  // Admin navigation and search can show account and settings titles.
+  if (to.meta.requiresAdmin || authStore.isAdmin) await loadAdminLocaleMessages()
 
   // Set page title
   const appStore = useAppStore()

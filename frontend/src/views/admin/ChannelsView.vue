@@ -15,9 +15,8 @@
     <p v-if="pricingView === 'custom'" class="channel-pricing-custom-hint">{{ t('admin.channels.catalog.customHint') }}</p>
     <TablePageLayout v-show="pricingView === 'custom'" class="channel-pricing-custom">
       <template #filters>
-        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:flex-wrap lg:items-start">
-          <!-- Left: Search + Filters -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
+        <RecordToolbar>
+          <template #fields>
             <div class="relative w-full sm:w-64">
               <Icon
                 name="search"
@@ -27,7 +26,10 @@
               <input
                 v-model="searchQuery"
                 type="text"
-                :placeholder="t('admin.channels.searchChannels', 'Search channels...')"
+                :placeholder="t('admin.channels.searchChannels')"
+                :aria-label="t('admin.channels.searchChannels')"
+                :title="t('admin.channels.searchChannels')"
+                :data-ag-short-prompt="t('common.search')"
                 class="input pl-10"
                 @input="handleSearch"
               />
@@ -35,15 +37,14 @@
 
             <Select
               v-model="filters.status"
+              :aria-label="t('admin.channels.columns.status')"
               :options="statusFilterOptions"
               :placeholder="t('admin.channels.allStatus', 'All Status')"
               class="w-40"
               @change="loadChannels"
             />
-          </div>
-
-          <!-- Right: Actions -->
-          <div class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:ml-auto lg:w-auto">
+          </template>
+          <template #tools>
             <button
               @click="loadChannels"
               :disabled="loading"
@@ -56,8 +57,8 @@
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.channels.createChannel', 'Create Channel') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -80,6 +81,7 @@
 
           <template #cell-status="{ row }">
             <Toggle
+              :aria-label="t('common.status') + ' · ' + row.name"
               :modelValue="row.status === 'active'"
               @update:modelValue="toggleChannelStatus(row)"
             />
@@ -153,12 +155,12 @@
     >
       <div class="channel-dialog-body">
         <!-- Tab Bar -->
-        <div class="ag-underline-tabs flex items-center border-b border-gray-200 dark:border-dark-700 flex-shrink-0 -mx-4 sm:-mx-6 px-4 sm:px-6 -mt-3 sm:-mt-4" role="tablist" :aria-label="t('admin.channels.editChannel')">
+        <div class="ag-underline-tabs flex items-center border-b border-gray-200 dark:border-dark-700 flex-shrink-0 -mx-4 sm:-mx-6 px-4 sm:px-6 -mt-3 sm:-mt-4" role="tablist" @keydown="navigateOptions" :aria-label="t('admin.channels.editChannel')">
           <!-- Basic Settings Tab -->
           <button
             type="button"
             role="tab"
-            :aria-selected="activeTab === 'basic'"
+            :aria-selected="activeTab === 'basic'" :tabindex="activeTab === 'basic' ? 0 : -1"
             @click="activeTab = 'basic'"
             class="channel-tab"
             :class="activeTab === 'basic' ? 'channel-tab-active' : 'channel-tab-inactive'"
@@ -171,7 +173,7 @@
             :key="section.platform"
             type="button"
             role="tab"
-            :aria-selected="activeTab === section.platform"
+            :aria-selected="activeTab === section.platform" :tabindex="activeTab === section.platform ? 0 : -1"
             @click="activeTab = section.platform"
             class="channel-tab group"
             :class="activeTab === section.platform ? 'channel-tab-active' : 'channel-tab-inactive'"
@@ -187,8 +189,8 @@
           <div v-show="activeTab === 'basic'" class="space-y-5">
             <!-- Name -->
             <div>
-              <label class="input-label">{{ t('admin.channels.form.name', 'Name') }} <span class="text-red-500">*</span></label>
-              <input
+              <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.channels.form.name', 'Name') }} <span class="text-red-500">*</span></label>
+              <input :id="`${fieldId}-name`"
                 v-model="form.name"
                 type="text"
                 required
@@ -199,8 +201,8 @@
 
             <!-- Description -->
             <div>
-              <label class="input-label">{{ t('admin.channels.form.description', 'Description') }}</label>
-              <textarea
+              <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.channels.form.description', 'Description') }}</label>
+              <textarea :id="`${fieldId}-description`"
                 v-model="form.description"
                 rows="2"
                 class="input"
@@ -210,8 +212,8 @@
 
             <!-- Status (edit only) -->
             <div v-if="editingChannel">
-              <label class="input-label">{{ t('admin.channels.form.status', 'Status') }}</label>
-              <Select v-model="form.status" :options="statusEditOptions" />
+              <label :for="`${fieldId}-status`" class="input-label">{{ t('admin.channels.form.status', 'Status') }}</label>
+              <Select :id="`${fieldId}-status`" v-model="form.status" :options="statusEditOptions" />
             </div>
 
             <!-- Model Restriction -->
@@ -247,8 +249,8 @@
 
             <!-- Billing Basis -->
             <div>
-              <label class="input-label">{{ t('admin.channels.form.billingModelSource', 'Billing Basis') }}</label>
-              <Select v-model="form.billing_model_source" :options="billingModelSourceOptions" />
+              <label :for="`${fieldId}-billing-model-source`" class="input-label">{{ t('admin.channels.form.billingModelSource', 'Billing Basis') }}</label>
+              <Select :id="`${fieldId}-billing-model-source`" v-model="form.billing_model_source" :options="billingModelSourceOptions" />
               <p class="mt-1 text-xs text-gray-400">
                 {{ t('admin.channels.form.billingModelSourceHint', 'Controls which model name is used for pricing lookup') }}
               </p>
@@ -282,14 +284,15 @@
             <div class="border-t border-gray-200 pt-4 dark:border-dark-700">
               <div class="flex items-center justify-between">
                 <div>
-                  <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-switch-apply-pricing-to-account-stats`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.applyPricingToAccountStats') }}
                   </label>
                   <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                     {{ t('admin.channels.form.applyPricingToAccountStatsDesc') }}
                   </p>
                 </div>
-                <Toggle
+                <Toggle :id="`${fieldId}-switch-apply-pricing-to-account-stats`"
+                  :aria-label="t('admin.channels.form.applyPricingToAccountStats')"
                   :modelValue="form.apply_pricing_to_account_stats"
                   @update:modelValue="form.apply_pricing_to_account_stats = $event"
                 />
@@ -354,14 +357,17 @@
             <div v-if="WEB_SEARCH_EMULATION_PLATFORMS.has(section.platform) && webSearchGlobalEnabled" class="border-t border-gray-200 pt-3 dark:border-dark-600">
               <div class="flex items-center justify-between">
                 <div>
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-switch-section-web-search-emulation-${sIdx}`" class="text-xs font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.webSearchEmulation') }}
                   </label>
                   <p class="mt-0.5 text-[11px] text-red-500 dark:text-red-400">
                     {{ t('admin.channels.form.webSearchEmulationHint') }}
                   </p>
                 </div>
-                <Toggle v-model="section.web_search_emulation" />
+                <Toggle :id="`${fieldId}-switch-section-web-search-emulation-${sIdx}`"
+                  :aria-label="t('admin.channels.form.webSearchEmulation')"
+                  v-model="section.web_search_emulation"
+                />
               </div>
             </div>
 
@@ -369,14 +375,17 @@
             <div v-if="section.platform === 'openai'" class="border-t border-gray-200 pt-3 dark:border-dark-600">
               <div class="flex items-center justify-between gap-4">
                 <div>
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-switch-section-codex-image-generation-bridge-${sIdx}`" class="text-xs font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.codexImageGenerationBridge') }}
                   </label>
                   <p class="mt-0.5 text-[11px] text-amber-600 dark:text-amber-400">
                     {{ t('admin.channels.form.codexImageGenerationBridgeHint') }}
                   </p>
                 </div>
-                <Toggle v-model="section.codex_image_generation_bridge" />
+                <Toggle :id="`${fieldId}-switch-section-codex-image-generation-bridge-${sIdx}`"
+                  :aria-label="t('admin.channels.form.codexImageGenerationBridge')"
+                  v-model="section.codex_image_generation_bridge"
+                />
               </div>
             </div>
 
@@ -384,7 +393,7 @@
             <div v-if="section.platform === 'openai'" class="border-t border-gray-200 pt-3 dark:border-dark-600">
               <div class="flex items-center justify-between gap-4">
                 <div class="min-w-0">
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-section-codex-video-read-bridge-${sIdx}`" class="text-xs font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.codexVideoReadBridge') }}
                   </label>
                   <p class="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
@@ -392,7 +401,7 @@
                   </p>
                 </div>
                 <div class="w-36 flex-shrink-0">
-                  <Select
+                  <Select :id="`${fieldId}-section-codex-video-read-bridge-${sIdx}`"
                     v-model="section.codex_video_read_bridge"
                     data-testid="channel-codex-video-read-bridge-select"
                     :options="codexVideoReadBridgeOptions"
@@ -405,14 +414,17 @@
             <div v-if="section.platform === 'anthropic'" class="border-t border-gray-200 pt-3 dark:border-dark-600">
               <div class="flex items-center justify-between gap-4">
                 <div>
-                  <label class="text-xs font-medium text-gray-700 dark:text-gray-300">
+                  <label :for="`${fieldId}-switch-section-bedrock-cc-compat-${sIdx}`" class="text-xs font-medium text-gray-700 dark:text-gray-300">
                     {{ t('admin.channels.form.bedrockCCCompat') }}
                   </label>
                   <p class="mt-0.5 text-[11px] text-amber-600 dark:text-amber-400">
                     {{ t('admin.channels.form.bedrockCCCompatHint') }}
                   </p>
                 </div>
-                <Toggle v-model="section.bedrock_cc_compat" />
+                <Toggle :id="`${fieldId}-switch-section-bedrock-cc-compat-${sIdx}`"
+                  :aria-label="t('admin.channels.form.bedrockCCCompat')"
+                  v-model="section.bedrock_cc_compat"
+                />
               </div>
             </div>
 
@@ -442,6 +454,7 @@
                   class="flex items-center gap-2"
                 >
                   <input
+                    :aria-label="t('admin.channels.form.mappingSource')"
                     :value="srcModel"
                     type="text"
                     class="input flex-1 text-xs"
@@ -451,6 +464,7 @@
                   />
                   <span class="text-gray-400 text-xs">→</span>
                   <input
+                    :aria-label="t('admin.channels.form.mappingTarget')"
                     :value="section.model_mapping[srcModel]"
                     type="text"
                     class="input flex-1 text-xs"
@@ -535,16 +549,17 @@
 
             <!-- Account Stats Pricing Rules (per-platform, always visible) -->
             <div class="mt-4 border-t border-gray-200 pt-4 dark:border-dark-700 space-y-3">
-              <div class="flex items-center justify-between">
-                <h4 class="text-sm font-medium text-gray-700 dark:text-gray-300">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="min-w-0 text-balance text-sm font-medium text-gray-700 dark:text-gray-300">
                   {{ t('admin.channels.form.accountStatsPricingRules') }}
                 </h4>
                 <button
                   type="button"
                   @click="addAccountStatsRule(sIdx)"
-                  class="rounded-lg border border-primary-300 px-3 py-1 text-xs font-medium text-primary-600 hover:bg-primary-50 dark:border-primary-600 dark:text-primary-400 dark:hover:bg-primary-900/20"
+                  class="btn btn-secondary w-full shrink-0 whitespace-nowrap sm:w-auto"
                 >
-                  + {{ t('admin.channels.form.addRule') }}
+                  <Icon name="plus" size="sm" />
+                  {{ t('admin.channels.form.addRule') }}
                 </button>
               </div>
 
@@ -558,18 +573,29 @@
 
               <div
                 v-for="(rule, ruleIndex) in section.account_stats_pricing_rules"
-                :key="ruleIndex"
+                :key="getRuleKey(rule)"
                 class="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-dark-600"
               >
-                <div class="flex items-center justify-between">
-                  <input
-                    v-model="rule.name"
-                    :placeholder="t('admin.channels.form.ruleName')"
-                    class="bg-transparent text-sm font-medium text-gray-700 placeholder-gray-400 outline-none dark:text-gray-300"
-                  />
-                  <button type="button" @click="removeAccountStatsRule(sIdx, ruleIndex)" class="text-xs text-red-500 hover:text-red-700">
-                    {{ t('common.delete') }}
-                  </button>
+                <div>
+                  <label :for="getRuleKey(rule) + '-name'" class="input-label">
+                    {{ t('admin.channels.form.ruleName') }}
+                  </label>
+                  <div class="flex items-center justify-between gap-2">
+                    <input
+                      :id="getRuleKey(rule) + '-name'"
+                      v-model="rule.name"
+                      class="input min-w-0 flex-1 text-sm font-medium"
+                    />
+                    <button
+                      type="button"
+                      @click="removeAccountStatsRule(sIdx, ruleIndex)"
+                      :title="t('common.delete')"
+                      :aria-label="t('common.delete')"
+                      class="btn btn-secondary shrink-0"
+                    >
+                      <Icon name="trash" size="sm" />
+                    </button>
+                  </div>
                 </div>
 
                 <div>
@@ -593,49 +619,14 @@
                 </div>
 
                 <div>
-                  <label class="text-xs text-gray-500 dark:text-gray-400">{{ t('admin.channels.form.ruleAccounts') }}</label>
-                  <!-- Selected account chips -->
-                  <div class="mt-1 flex flex-wrap gap-1">
-                    <span
-                      v-for="accountId in rule.account_ids"
-                      :key="accountId"
-                      class="inline-flex items-center gap-1 rounded-md border border-primary-300 bg-primary-50 px-2 py-0.5 text-xs dark:border-primary-700 dark:bg-primary-900/20"
-                    >
-                      <span :class="['font-medium', platformTextClass(section.platform)]">{{ getRuleAccountLabel(accountId) }}</span>
-                      <button type="button" @click="removeRuleAccount(rule, accountId)" class="text-gray-400 hover:text-red-500">
-                        <Icon name="x" size="xs" />
-                      </button>
-                    </span>
-                  </div>
-                  <!-- Account search input -->
-                  <div class="relative mt-1 rule-account-search-container">
-                    <input
-                      v-model="ruleAccountSearchKeyword[`${section.platform}-${ruleIndex}`]"
-                      type="text"
-                      class="input text-sm"
-                      :placeholder="t('admin.channels.form.searchAccountPlaceholder')"
-                      @input="onRuleAccountSearchInput(section.platform, ruleIndex)"
-                      @focus="onRuleAccountSearchFocus(section.platform, ruleIndex)"
-                    />
-                    <!-- Search results dropdown -->
-                    <div
-                      v-if="showRuleAccountDropdown[`${section.platform}-${ruleIndex}`] && (ruleAccountSearchResults[`${section.platform}-${ruleIndex}`]?.length ?? 0) > 0"
-                      class="absolute z-50 mt-1 max-h-48 w-full overflow-auto rounded-lg border bg-white shadow-lg dark:border-dark-600 dark:bg-dark-800"
-                    >
-                      <button
-                        v-for="account in ruleAccountSearchResults[`${section.platform}-${ruleIndex}`]"
-                        :key="account.id"
-                        type="button"
-                        @click="selectRuleAccount(rule, account, section.platform, ruleIndex)"
-                        class="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-dark-700"
-                        :class="{ 'opacity-50': rule.account_ids.includes(account.id) }"
-                        :disabled="rule.account_ids.includes(account.id)"
-                      >
-                        <span :class="platformTextClass(account.platform)">{{ account.name }}</span>
-                        <span class="ml-2 text-xs text-gray-400">#{{ account.id }}</span>
-                      </button>
-                    </div>
-                  </div>
+                  <RuleAccountSearch
+                    :platform="section.platform"
+                    :accounts="rule.account_ids.map(id => ({ id, name: ruleAccountNameCache[id] }))"
+                    :label="t('admin.channels.form.ruleAccounts')"
+                    :placeholder="t('admin.channels.form.searchAccountPlaceholder')"
+                    @select="selectRuleAccount(rule, $event)"
+                    @remove="removeRuleAccount(rule, $event)"
+                  />
                   <p class="mt-1 text-xs text-gray-400">
                     {{ t('admin.channels.form.ruleAccountsHint') }}
                   </p>
@@ -705,7 +696,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { navigateOptions } from '@/utils/optionNavigation'
+import { useId, ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -719,6 +711,7 @@ import { platformTextClass, platformBadgeLightClass, platformLabel as catalogPla
 import { listPlatformIds, supportsPricingModelSync } from '@/constants/platformCatalog'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -734,7 +727,10 @@ import StandardPricingCatalog from '@/components/admin/channel/StandardPricingCa
 import { useRoute } from 'vue-router'
 import PricingVisibilityPanel from '@/features/pricing-controls/PricingVisibilityPanel.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
-import { useKeyedDebouncedSearch } from '@/composables/useKeyedDebouncedSearch'
+import RuleAccountSearch from '@/components/admin/RuleAccountSearch.vue'
+import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -1137,8 +1133,6 @@ function addRulePricingEntry(sectionIdx: number, ruleIndex: number) {
 function removeAccountStatsRule(sectionIdx: number, ruleIndex: number) {
   form.platforms[sectionIdx].account_stats_pricing_rules.splice(ruleIndex, 1)
   // Clear all search state since indices shift after removal
-  ruleAccountSearchRunner.clearAll()
-  clearAllRuleAccountSearchState()
 }
 
 function removeRulePricingEntry(sectionIdx: number, ruleIndex: number, pricingIndex: number) {
@@ -1151,77 +1145,18 @@ function getGroupNameById(groupId: number): string {
 }
 
 // ── Account search for pricing rules ──
-interface SimpleAccount { id: number; name: string; platform: string }
-
-const ruleAccountSearchKeyword = ref<Record<string, string>>({})
-const ruleAccountSearchResults = ref<Record<string, SimpleAccount[]>>({})
-const showRuleAccountDropdown = ref<Record<string, boolean>>({})
-// Cache: account ID → name, populated when search results are selected
+const getRuleKey = createStableObjectKeyResolver<FormPricingRule>('pricing-rule')
 const ruleAccountNameCache = ref<Record<number, string>>({})
 
-const ruleAccountSearchRunner = useKeyedDebouncedSearch<SimpleAccount[]>({
-  delay: 300,
-  search: async (keyword, { key, signal }) => {
-    const platform = key.split('-')[0]
-    const res = await adminAPI.accounts.list(1, 20, { platform, search: keyword }, { signal })
-    return res.items.map(a => ({ id: a.id, name: a.name, platform: a.platform }))
-  },
-  onSuccess: (key, result) => { ruleAccountSearchResults.value[key] = result },
-  onError: (key) => { ruleAccountSearchResults.value[key] = [] },
-})
-
-function onRuleAccountSearchInput(platform: string, ruleIndex: number) {
-  const key = `${platform}-${ruleIndex}`
-  showRuleAccountDropdown.value[key] = true
-  ruleAccountSearchRunner.trigger(key, ruleAccountSearchKeyword.value[key] || '')
-}
-
-function onRuleAccountSearchFocus(platform: string, ruleIndex: number) {
-  const key = `${platform}-${ruleIndex}`
-  showRuleAccountDropdown.value[key] = true
-  if (!ruleAccountSearchResults.value[key]?.length) {
-    ruleAccountSearchRunner.trigger(key, ruleAccountSearchKeyword.value[key] || '')
-  }
-}
-
-function selectRuleAccount(
-  rule: { account_ids: number[] },
-  account: SimpleAccount,
-  platform: string,
-  ruleIndex: number,
-) {
-  if (!rule.account_ids.includes(account.id)) {
-    rule.account_ids.push(account.id)
-    ruleAccountNameCache.value[account.id] = account.name
-  }
-  const key = `${platform}-${ruleIndex}`
-  ruleAccountSearchKeyword.value[key] = ''
-  showRuleAccountDropdown.value[key] = false
+function selectRuleAccount(rule: FormPricingRule, account: { id: number; name: string }) {
+  if (rule.account_ids.includes(account.id)) return
+  rule.account_ids.push(account.id)
+  ruleAccountNameCache.value[account.id] = account.name
 }
 
 function removeRuleAccount(rule: { account_ids: number[] }, accountId: number) {
   const idx = rule.account_ids.indexOf(accountId)
   if (idx !== -1) rule.account_ids.splice(idx, 1)
-}
-
-function getRuleAccountLabel(accountId: number): string {
-  const name = ruleAccountNameCache.value[accountId]
-  return name ? `${name} #${accountId}` : `#${accountId}`
-}
-
-function handleRuleAccountClickOutside(event: MouseEvent) {
-  const target = event.target as HTMLElement
-  if (!target.closest('.rule-account-search-container')) {
-    Object.keys(showRuleAccountDropdown.value).forEach(key => {
-      showRuleAccountDropdown.value[key] = false
-    })
-  }
-}
-
-function clearAllRuleAccountSearchState() {
-  ruleAccountSearchKeyword.value = {}
-  ruleAccountSearchResults.value = {}
-  showRuleAccountDropdown.value = {}
 }
 
 function accountStatsRulesToAPI(): AccountStatsPricingRule[] {
@@ -1538,8 +1473,6 @@ function resetForm() {
   form.platforms = []
   form.apply_pricing_to_account_stats = false
   activeTab.value = 'basic'
-  ruleAccountSearchRunner.clearAll()
-  clearAllRuleAccountSearchState()
   ruleAccountNameCache.value = {}
 }
 
@@ -1875,15 +1808,11 @@ onMounted(() => {
   loadChannels()
   loadGroups()
   loadWebSearchGlobalState()
-  document.addEventListener('click', handleRuleAccountClickOutside)
 })
 
 onUnmounted(() => {
   clearTimeout(searchTimeout)
   abortController?.abort()
-  document.removeEventListener('click', handleRuleAccountClickOutside)
-  ruleAccountSearchRunner.clearAll()
-  clearAllRuleAccountSearchState()
 })
 </script>
 

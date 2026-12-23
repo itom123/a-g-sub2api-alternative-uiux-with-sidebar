@@ -2,43 +2,43 @@
   <AppLayout>
     <div class="models-groups-workspace" data-testid="models-groups-page">
       <header class="models-groups-heading">
-        <div><h1>{{ t('availableChannels.title') }}</h1><p>{{ auth.isAdmin ? '查看已配置的渠道、分组与模型，管理团队的接入方式。' : '找到自己的分组，复制模型 ID，再按对应密钥配置接入。' }}</p></div>
-        <div class="models-groups-actions"><RouterLink to="/model-plaza" class="btn btn-primary">查看实付价格</RouterLink><RouterLink v-if="auth.isAdmin" to="/admin/channels/pricing" class="btn btn-secondary">维护渠道报价</RouterLink><button class="btn btn-secondary" :disabled="isRefreshing" @click="refresh">{{ isRefreshing ? '更新中…' : '刷新目录' }}</button></div>
+        <div><h1>{{ t('availableChannels.title') }}</h1><p>{{ auth.isAdmin ? t('catalog.adminSummary') : t('catalog.userSummary') }}</p></div>
+        <div class="models-groups-actions"><RouterLink to="/model-plaza" class="btn btn-primary">{{ t('catalog.prices') }}</RouterLink><RouterLink v-if="auth.isAdmin" to="/admin/channels/pricing" class="btn btn-secondary">{{ t('catalog.manage') }}</RouterLink><button class="btn btn-secondary" :disabled="isRefreshing" @click="refresh">{{ isRefreshing ? t('catalog.refreshing') : t('catalog.refresh') }}</button></div>
       </header>
       <PricingVisibilityPanel v-if="auth.isAdmin" class="models-groups-admin-disclosure" @changed="live.refresh(true)" />
       <div class="models-groups-summary">
-        <div><strong>分组决定适用价格</strong><p>使用对应分组的 API Key。个人倍率如有设置，将覆盖该组默认倍率。</p></div>
+        <div><strong>{{ t('catalog.groupRule') }}</strong><p>{{ t('catalog.groupHint') }}</p></div>
         <PricingCurrencyNote />
       </div>
-      <label class="models-groups-search"><span>搜索分组或模型</span><input v-model="searchQuery" type="search" class="input" placeholder="输入分组名称或模型 ID" /></label>
+      <label class="models-groups-search"><span>{{ t('catalog.search') }}</span><input v-model="searchQuery" type="search" class="input" :placeholder="t('catalog.searchHint')" /></label>
       <ConfiguredChannels v-if="auth.isAdmin" ref="configured" :search="searchQuery" />
       <template v-else>
-        <p v-if="live.channelsError" class="models-groups-message" role="alert">分组目录更新失败。{{ live.channelsUpdatedAt ? '正在显示上次成功的数据，请刷新重试。' : '请刷新重试或重新登录。' }}</p>
-        <div v-if="live.loading && !live.channelsUpdatedAt" class="models-groups-empty" role="status">正在读取账户可用分组…</div>
-        <EmptyState v-else-if="!live.channels.length && !live.channelsError" title="当前账户尚无可用分组" description="请联系管理员确认授权。"><template #action><RouterLink to="/profile" class="btn btn-secondary">查看账户信息</RouterLink></template></EmptyState>
-        <EmptyState v-else-if="!filtered.length && live.channels.length" title="没有符合搜索条件的分组"><template #action><button class="btn btn-secondary" @click="searchQuery = ''">清除搜索</button></template></EmptyState>
+        <p v-if="live.channelsError" class="models-groups-message" role="alert">{{ t('catalog.failed') }} {{ live.channelsUpdatedAt ? t('catalog.oldData') : t('catalog.retryLogin') }}</p>
+        <div v-if="live.loading && !live.channelsUpdatedAt" class="models-groups-empty" role="status">{{ t('catalog.loadingGroups') }}</div>
+        <EmptyState v-else-if="!live.channels.length && !live.channelsError" :title="t('catalog.noGroups')" :description="t('catalog.confirmAccess')"><template #action><RouterLink to="/profile" class="btn btn-secondary">{{ t('catalog.account') }}</RouterLink></template></EmptyState>
+        <EmptyState v-else-if="!filtered.length && live.channels.length" :title="t('catalog.noMatches')"><template #action><button class="btn btn-secondary" @click="searchQuery = ''">{{ t('catalog.clear') }}</button></template></EmptyState>
         <section v-for="(channel, index) in filtered" :key="`${channel.name}:${index}`" class="models-groups-channel">
           <header class="models-groups-channel-heading"><h2>{{ channel.name }}</h2><p v-if="channel.description">{{ channel.description }}</p></header>
           <div v-for="section in channel.platforms" :key="section.platform" class="models-groups-platform">
-            <div class="models-groups-platform-heading"><strong>{{ platformLabel(section.platform) }}</strong><span>{{ visibleModels(section.supported_models).length }} 个目录模型</span></div>
+            <div class="models-groups-platform-heading"><strong>{{ platformLabel(section.platform) }}</strong><span>{{ t('catalog.catalogModels', visibleModels(section.supported_models).length) }}</span></div>
             <div class="models-groups-cards">
               <article v-for="group in section.groups" :key="group.id" class="models-groups-card">
-                <div class="models-groups-card-title"><h3>{{ groupDisplayName(group.name, group.platform) }}</h3><span>{{ group.subscription_type === 'subscription' ? '订阅' : group.is_exclusive ? '专属' : '按量使用' }}</span></div>
-                <div class="models-groups-rate"><span>{{ live.rates[group.id] != null ? '个人适用倍率' : '分组适用倍率' }}</span><strong>{{ live.rates[group.id] ?? group.rate_multiplier }}<small>×</small></strong></div>
-                <p v-if="group.peak_rate_enabled" class="models-groups-card-note">高峰时段 {{ formatPeakRateWindow(group, serverTimezoneLabel(app.cachedPublicSettings?.server_utc_offset)) }}，另乘 {{ group.peak_rate_multiplier }}×</p>
-                <RouterLink :to="{ path: '/model-plaza', query: { group: group.id } }" class="btn btn-secondary">查看本组价格</RouterLink>
+                <div class="models-groups-card-title"><h3>{{ groupDisplayName(group.name, group.platform) }}</h3><span>{{ group.subscription_type === 'subscription' ? t('catalog.subscription') : group.is_exclusive ? t('catalog.exclusive') : t('catalog.metered') }}</span></div>
+                <div class="models-groups-rate"><span>{{ live.rates[group.id] != null ? t('catalog.personal') : t('catalog.group') }}</span><strong>{{ live.rates[group.id] ?? group.rate_multiplier }}<small>×</small></strong></div>
+                <p v-if="group.peak_rate_enabled" class="models-groups-card-note">{{ t('catalog.peak', { window: formatPeakRateWindow(group, serverTimezoneLabel(app.cachedPublicSettings?.server_utc_offset)), rate: group.peak_rate_multiplier }) }}</p>
+                <RouterLink :to="{ path: '/model-plaza', query: { group: group.id } }" class="btn btn-secondary">{{ t('catalog.groupPrices') }}</RouterLink>
               </article>
             </div>
             <details v-if="visibleModels(section.supported_models).length" class="models-groups-models" open>
-              <summary>模型目录</summary>
-              <p>聚焦模型名称可查看参考单价；本人实付价格、缓存与长上下文规则请查看对应分组价格。</p>
-              <div class="models-groups-model-list"><SupportedModelChip v-for="model in visibleModels(section.supported_models)" :key="`${model.platform}:${model.name}`" :model="model" pricing-key-prefix="availableChannels.pricing" no-pricing-label="参考价暂不可用" :show-platform="false" :platform-hint="section.platform" /></div>
+              <summary>{{ t('catalog.models') }}</summary>
+              <p>{{ t('catalog.focusHint') }}</p>
+              <div class="models-groups-model-list"><SupportedModelChip v-for="model in visibleModels(section.supported_models)" :key="`${model.platform}:${model.name}`" :model="model" pricing-key-prefix="availableChannels.pricing" :no-pricing-label="t('catalog.unavailable')" :show-platform="false" :platform-hint="section.platform" /></div>
             </details>
-            <p v-else class="models-groups-card-note">当前渠道目录尚未提供模型条目，请查看模型广场或联系管理员确认。</p>
+            <p v-else class="models-groups-card-note">{{ t('catalog.noModels') }}</p>
           </div>
         </section>
       </template>
-      <footer class="models-groups-footer"><span>模型与权限随账户配置更新；实际调用范围以当前密钥为准。</span><RouterLink to="/keys">管理 API 密钥</RouterLink></footer>
+      <footer class="models-groups-footer"><span>{{ t('catalog.accessHint') }}</span><RouterLink to="/keys">{{ t('catalog.keys') }}</RouterLink></footer>
     </div>
   </AppLayout>
 </template>

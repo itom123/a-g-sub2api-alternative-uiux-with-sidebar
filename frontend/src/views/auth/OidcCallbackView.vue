@@ -82,11 +82,9 @@
               {{ t('auth.oidc.invitationRequired', { providerName }) }}
             </p>
             <div>
-              <input
+              <OAuthField
                 v-model="invitationCode"
-                type="text"
-                class="input w-full"
-                :placeholder="t('auth.invitationCodePlaceholder')"
+                kind="invitation"
                 :disabled="isSubmitting"
                 @keyup.enter="handleSubmitInvitation"
               />
@@ -168,21 +166,17 @@
               {{ t('auth.oauthFlow.bindLoginHint', { providerName }) }}
             </p>
             <div class="space-y-3">
-              <input
+              <OAuthField
                 v-model="bindLoginEmail"
+                kind="email"
                 data-testid="oidc-bind-login-email"
-                type="email"
-                class="input w-full"
-                :placeholder="t('auth.emailPlaceholder')"
                 :disabled="isSubmitting"
                 @keyup.enter="handleBindLogin"
               />
-              <input
+              <OAuthField
                 v-model="bindLoginPassword"
+                kind="password"
                 data-testid="oidc-bind-login-password"
-                type="password"
-                class="input w-full"
-                :placeholder="t('auth.passwordPlaceholder')"
                 :disabled="isSubmitting"
                 @keyup.enter="handleBindLogin"
               />
@@ -215,14 +209,10 @@
               }}
             </p>
             <div class="space-y-3">
-              <input
+              <OAuthField
                 v-model="totpCode"
+                kind="code"
                 data-testid="oidc-bind-login-totp"
-                type="text"
-                inputmode="numeric"
-                maxlength="6"
-                class="input w-full"
-                placeholder="123456"
                 :disabled="isSubmitting"
                 @keyup.enter="handleSubmitTotpChallenge"
               />
@@ -247,6 +237,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
+import OAuthField from '@/components/auth/OAuthField.vue'
 import PendingOAuthCreateAccountForm, {
   type PendingOAuthCreateAccountPayload
 } from '@/components/auth/PendingOAuthCreateAccountForm.vue'

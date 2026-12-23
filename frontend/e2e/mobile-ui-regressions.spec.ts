@@ -12,11 +12,65 @@ const accounts = [1, 2].map(id => ({
 
 async function accountRoutes(page: Page) {
   await page.route(url => url.pathname === '/api/v1/admin/accounts', route => route.fulfill(ok({ items: accounts, total: 2, page: 1, page_size: 20, pages: 1 })))
-  await page.route(/\/api\/v1\/admin\/accounts\/\d+$/, route => route.fulfill(ok(accounts[0])))
+  await page.route(url => /^\/api\/v1\/admin\/accounts\/\d+$/.test(url.pathname), route =>
+    route.fulfill(ok(accounts.find(account => account.id === Number(new URL(route.request().url()).pathname.split('/').pop())))))
 }
 
 async function noOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+}
+
+for (const locale of ['en', 'zh'] as const) {
+  test(`account actions and test previews return focus · ${locale}`, async ({ page }, info) => {
+    test.setTimeout(90_000)
+    const mobile = info.project.name === 'phone'
+    await page.setViewportSize({ width: mobile ? 320 : 1440, height: mobile ? 740 : 900 })
+    await prepare(page, locale === 'en' ? 'light' : 'dark', true, 'admin', locale)
+    await accountRoutes(page)
+    await page.route(url => url.pathname === '/api/v1/admin/accounts/1/models', route => route.fulfill(ok([{ id: 'test-model', display_name: 'Test model' }])))
+    const image = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="360" height="180"><rect width="360" height="180" fill="#999"/></svg>')
+    const events = [
+      { type: 'test_start', model: 'test-model' },
+      { type: 'image', image_url: image, mime_type: 'image/svg+xml' },
+      { type: 'test_complete', success: true },
+    ]
+    await page.route(url => url.pathname === '/api/v1/admin/accounts/1/test', route => route.fulfill({
+      contentType: 'text/event-stream',
+      body: events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''),
+    }))
+    await page.goto('/admin/accounts', { waitUntil: 'networkidle' })
+    const trigger = page.getByTestId('row-actions').first().locator('[aria-haspopup="menu"]')
+    await trigger.scrollIntoViewIfNeeded()
+    await page.evaluate(() => new Promise<void>(ok => requestAnimationFrame(() => requestAnimationFrame(() => ok()))))
+    await trigger.press('Enter')
+    const menu = page.locator('.ag-account-action-menu')
+    const commands = menu.getByRole('menuitem')
+    await expect(commands.first()).toBeFocused()
+    await page.keyboard.press('End')
+    await expect(commands.last()).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(commands.first()).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+    await trigger.press('Enter')
+    await commands.first().press('Enter')
+    const testDialog = page.getByRole('dialog', { name: /Test Account Connection|测试账号连接/ })
+    await expect(testDialog).toBeVisible()
+    const start = testDialog.getByRole('button', { name: /Start Test|开始测试/ })
+    await expect(start).toBeEnabled()
+    await start.click()
+    await expect(testDialog.getByRole('button', { name: /Copy output|复制输出/ })).toBeVisible()
+    const preview = testDialog.getByRole('button', { name: /Test image 1|测试图片 1/ })
+    await preview.press('Enter')
+    await expect(page.getByRole('dialog')).toHaveCount(2)
+    await noOverflow(page)
+    await page.keyboard.press('Escape')
+    await expect(preview).toBeFocused()
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+  })
 }
 
 for (const theme of ['light', 'dark'] as const) {

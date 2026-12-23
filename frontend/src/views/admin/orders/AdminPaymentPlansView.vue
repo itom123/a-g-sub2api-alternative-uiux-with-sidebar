@@ -11,14 +11,16 @@
             {{ accessSaving ? t('common.saving', '保存中…') : t('common.save', '保存') }}
           </button>
         </div>
-        <div class="mt-3 flex gap-2">
-          <input v-model="accessSearch" class="input min-w-0 flex-1" :placeholder="t('payment.admin.subscriptionAccess.search')" @keyup.enter="loadAccessUsers" />
+        <div class="mt-3 flex flex-col gap-2 sm:flex-row">
+          <input v-model="accessSearch" class="input min-w-0 sm:flex-1"
+            :aria-label="t('payment.admin.subscriptionAccess.search')"
+            :placeholder="t('payment.admin.subscriptionAccess.searchPrompt')" @keyup.enter="!$event.isComposing && loadAccessUsers()" />
           <button class="btn btn-secondary" :disabled="accessUsersLoading" @click="loadAccessUsers">{{ t('common.search') }}</button>
         </div>
         <div class="mt-3 max-h-56 divide-y divide-gray-200 overflow-y-auto dark:divide-dark-600">
           <label v-for="account in accessUsers" :key="account.id" class="flex cursor-pointer items-center gap-3 py-3">
             <input type="checkbox" :checked="accountAllowed(account)" :disabled="!accessLoaded" @change="toggleAccountAccess(account, ($event.target as HTMLInputElement).checked)" />
-            <span class="min-w-0 text-sm"><span class="block font-medium">{{ account.username || account.email }}</span><span class="block truncate text-xs text-gray-500">{{ account.email }}</span></span>
+            <span class="min-w-0 text-sm"><span class="block break-words font-medium">{{ account.username || account.email }}</span><span class="block truncate text-xs text-gray-500">{{ account.email }}</span></span>
           </label>
         </div>
         <p class="mt-2 text-xs text-gray-500">{{ t('payment.admin.subscriptionAccess.searchHint') }}</p>
@@ -62,19 +64,12 @@
           <span class="text-sm">{{ value }} {{ t('payment.admin.' + (row.validity_unit || 'days')) }}</span>
         </template>
         <template #cell-for_sale="{ value, row }">
-          <button
-            type="button"
-            :class="[
-              'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2',
-              value ? 'bg-primary-500' : 'bg-gray-300 dark:bg-dark-600'
-            ]"
-            @click="toggleForSale(row)"
-          >
-            <span :class="[
-              'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-              value ? 'translate-x-4' : 'translate-x-0'
-            ]" />
-          </button>
+          <Toggle
+            :model-value="value"
+            @update:model-value="toggleForSale(row)"
+            :aria-label="t('payment.admin.forSale') + ' · ' + row.name"
+            compact
+          />
         </template>
         <template #cell-actions="{ row, mobile }">
           <RowActions
@@ -97,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import Toggle from '@/components/common/Toggle.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

@@ -6,6 +6,16 @@ const screen = (width: number, height: number): FloatingBox => ({ left: 12, top:
 const trigger = (left: number, top: number, width = 40, height = 40) => ({ left, top, right: left + width, bottom: top + height })
 
 describe('placeFloatingPanel across', () => {
+  it('places details next to a reading and switches to vertical space on a phone', () => {
+    const input = { width: 280, naturalHeight: 200, bounds: screen(912, 500), preferSide: true, gap: 8 }
+    expect(placeFloatingPanel({ ...input, anchor: trigger(310, 200) }))
+      .toMatchObject({ left: 358, top: 120, side: 'right' })
+    expect(placeFloatingPanel({ ...input, anchor: trigger(820, 460) }))
+      .toMatchObject({ left: 532, top: 288, side: 'left' })
+    expect(placeFloatingPanel({ ...input, bounds: screen(320, 640), anchor: trigger(244, 50) }))
+      .toMatchObject({ left: 12, top: 98, side: 'bottom' })
+  })
+
   it('lines its right edge up with the trigger when that fits', () => {
     const placement = placeFloatingPanel({ anchor: trigger(300, 100), width: 192, naturalHeight: 200, bounds: screen(390, 844) })
     expect(placement.left).toBe(340 - 192)

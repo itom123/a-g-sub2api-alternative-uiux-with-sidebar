@@ -11,7 +11,7 @@
         :aria-expanded="isDesktop ? !appStore.sidebarCollapsed : appStore.mobileOpen"
         aria-controls="app-sidebar"
       >
-        <AgGlitchMark :size="36" :label="appStore.siteName || 'AG'" />
+        <AgGlitchMark :size="36" decorative />
       </button>
 
       <!-- Location: zone / page. Below 1024px it wraps onto its own row under the actions. -->
@@ -37,14 +37,14 @@
           <button
             type="button"
             class="ag-header-action hidden sm:inline-flex"
-            :aria-label="t('nav.palette.open')"
+            :aria-keyshortcuts="shortcutLabel === '⌘K' ? 'Meta+k' : 'Control+k'"
             :title="`${t('nav.palette.open')} (${shortcutLabel})`"
             aria-haspopup="dialog"
             data-testid="palette-trigger"
             @click="openPalette"
           >
             <Icon name="search" size="sm" />
-            <span class="hidden 2xl:inline">{{ t('nav.palette.open') }}</span>
+            <span class="sr-only 2xl:not-sr-only">{{ t('nav.palette.open') }}</span>
             <kbd class="ag-kbd hidden xl:inline">{{ shortcutLabel }}</kbd>
           </button>
 
@@ -79,20 +79,23 @@
           ref="cashRef"
           class="ag-header-cash"
           data-testid="header-cash-balance"
-          @mouseenter="cashPanel.enter"
-          @mouseleave="cashPanel.leave"
+          @pointerenter="cashPanel.enter"
+          @pointerleave="cashPanel.leave"
         >
           <button
             type="button"
             class="ag-header-readout"
             :aria-expanded="cashPanel.open.value"
-            aria-controls="header-cash-panel"
+            :aria-controls="cashPanel.open.value ? 'header-cash-panel' : undefined"
+            aria-haspopup="dialog"
             @click="cashPanel.toggle"
           >
             <span class="ag-header-readout-caption">
-              {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden sm:inline"> · {{ balanceFrozenLabel }}</span>
+              {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden xl:inline"> · {{ balanceFrozenLabel }}</span>
             </span>
-            <span class="ag-header-readout-value ag-header-cash-value">{{ formatHeaderMoney(availableBalance) }}</span>
+            <span class="ag-header-readout-value ag-header-cash-value">{{ compactCash }}</span>
+            <span v-if="compactCash !== formatHeaderMoney(availableBalance)" class="sr-only">{{ formatHeaderMoney(availableBalance) }}</span>
+            <span v-if="frozenBalance > 0" class="sr-only xl:hidden">{{ balanceFrozenLabel }}</span>
           </button>
           <div
             v-if="cashPanel.open.value"
@@ -117,15 +120,16 @@
           <button
             @click="accountPanel.toggle"
             class="ag-header-control ag-header-account"
-            :aria-label="t('common.userMenu')"
+            :aria-label="[t('common.userMenu'), avatarUrl ? '' : userInitials, displayName, t('admin.users.roles.' + user.role)].filter(Boolean).join(' ')"
             :aria-expanded="accountPanel.open.value"
-            aria-haspopup="menu"
+            aria-haspopup="dialog"
+            :aria-controls="accountPanel.open.value ? 'header-account-panel' : undefined"
           >
             <span class="ag-avatar-tile">
               <img v-if="avatarUrl" :src="avatarUrl" :alt="displayName">
               <span v-else>{{ userInitials }}</span>
             </span>
-            <span class="hidden max-w-28 text-left 2xl:block">
+            <span class="hidden max-w-48 text-left 2xl:block">
               <span class="block truncate text-sm font-semibold" :title="displayName">{{ displayName }}</span>
               <span class="ag-header-account-role block text-xs">{{ t('admin.users.roles.' + user.role) }}</span>
             </span>
@@ -133,13 +137,16 @@
 
           <div
             v-if="accountPanel.open.value"
+            id="header-account-panel"
+            role="dialog"
+            :aria-label="t('common.userMenu')"
             class="ag-hang-panel ag-hang-menu"
             data-flush="true"
             :style="[accountPanel.style.value, { '--ag-hang-width': '16rem' }]"
           >
             <div class="ag-hang-menu-user">
-              <div class="truncate text-sm font-semibold">{{ displayName }}</div>
-              <div class="ag-header-account-role truncate text-xs">{{ user.email }}</div>
+              <div class="break-words text-sm font-semibold">{{ displayName }}</div>
+              <div class="ag-header-account-role break-words text-xs">{{ user.email }}</div>
             </div>
 
             <!-- Cash (phones only: the readout is narrow there) -->
@@ -151,7 +158,7 @@
 
             <div class="ag-hang-menu-tools xl:hidden">
               <LocaleSwitcher />
-              <CurrencyMenu />
+              <CurrencyMenu embedded />
               <AnnouncementBell />
             </div>
             <div class="ag-hang-menu-section">
@@ -179,7 +186,7 @@
 
             <div class="ag-hang-menu-section">
               <button @click="handleLogout" class="dropdown-item" data-tone="crit">
-                <Icon name="login" size="sm" />
+                <Icon name="logout" size="sm" />
                 {{ t('nav.logout') }}
               </button>
             </div>
@@ -193,7 +200,7 @@
 <script setup lang="ts">
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import { useMediaQuery } from '@vueuse/core'
-import { formatCny } from '@/utils/currency'
+import { formatCompactBalance, formatSubscriptionMoney as formatHeaderMoney } from '@/utils/subscriptionQuota'
 
 import { ref, computed, onBeforeUnmount, watch } from 'vue'
 import { glitchNow } from '@/components/brand/glitchClock'
@@ -216,7 +223,7 @@ import { useHeaderPanel } from '@/composables/useHeaderPanel'
 
 const router = useRouter()
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()
@@ -237,6 +244,8 @@ const balanceAvailableText = computed(() => t('common.availableBalance') === 'co
 const balanceFrozenText = computed(() => t('common.frozenBalance') === 'common.frozenBalance' ? '冻结金额' : t('common.frozenBalance'))
 const balanceTotalText = computed(() => t('common.totalBalance') === 'common.totalBalance' ? '总余额' : t('common.totalBalance'))
 const balanceFrozenLabel = computed(() => `${balanceFrozenText.value} ${formatHeaderMoney(frozenBalance.value)}`)
+
+const compactCash = computed(() => formatCompactBalance(availableBalance.value, locale.value))
 
 const userInitials = computed(() => {
   if (!user.value) return ''
@@ -327,11 +336,6 @@ async function handleLogout() {
     console.error('Logout error:', error)
   }
   await router.push('/login')
-}
-
-function formatHeaderMoney(value: number) {
-  const converted = formatCny(value, 2)
-  return converted === '-' ? `$${value.toFixed(2)}` : converted
 }
 
 onBeforeUnmount(() => {

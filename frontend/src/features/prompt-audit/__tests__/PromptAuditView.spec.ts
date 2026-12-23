@@ -173,15 +173,20 @@ describe('PromptAuditView', () => {
     expect(wrapper.get('[data-test="dialog-preview-state"]').text()).toBe('none')
   })
 
-  it('uses native labeled switches and a responsive fixed save surface', async () => {
+  it('keeps the four draft switches with the configuration and separates the save controls', async () => {
     const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="tab-config"]').trigger('click')
     const switches = wrapper.findAll('[role="switch"]')
     expect(switches).toHaveLength(4)
     expect(switches.every((item) => Boolean(item.attributes('aria-label')))).toBe(true)
-    expect(wrapper.html()).toContain('fixed inset-x-0 bottom-0')
-    expect(wrapper.html()).toContain('flex-wrap')
+    expect(wrapper.get('[data-test="tab-panel-config"]').findAll('[role="switch"]')).toHaveLength(4)
+    const actions = wrapper.get('.audit-save-bar')
+    expect(actions.findAll('button')).toHaveLength(2)
+    expect(actions.find('[role="switch"]').exists()).toBe(false)
+    expect(actions.get('[data-test="save-config"]').attributes()).toHaveProperty('disabled')
+    await switches[0].trigger('click')
+    expect(actions.get('[data-test="save-config"]').attributes()).not.toHaveProperty('disabled')
   })
 
   it('executes single, selected-batch, and preview-confirmed filter deletion flows', async () => {
@@ -203,7 +208,7 @@ describe('PromptAuditView', () => {
     await flushPromises()
     await wrapper.get('[data-test="dialog-preview"]').trigger('click')
     await flushPromises()
-    expect(mocks.previewDelete).toHaveBeenCalledWith(expect.objectContaining({ start_at: '2026-07-15T00:00', end_at: '2026-07-16T00:00' }))
+    expect(mocks.previewDelete).toHaveBeenCalledWith(expect.objectContaining({ start_at: '2026-07-15T00:00', end_at: '2026-07-16T00:00' }), expect.any(AbortSignal))
     await wrapper.get('[data-test="dialog-confirm"]').trigger('click')
     await flushPromises()
     expect(mocks.deleteEventsByFilter).toHaveBeenCalledWith(expect.objectContaining({
@@ -214,6 +219,74 @@ describe('PromptAuditView', () => {
       confirmation_token: 'opaque-confirmation',
     }))
     expect(wrapper.find('[data-test="filter-delete-dialog"]').exists()).toBe(false)
+  })
+
+  it('ignores a stale page and drops the old selection at the start of a search', async () => {
+    let finish!: (value: unknown) => void
+    mocks.listEvents.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mountView()
+    await flushPromises()
+    const list = wrapper.getComponent(EventsStub)
+    list.vm.$emit('selection', [5])
+    mocks.listEvents.mockResolvedValueOnce({ items: [{ id: 6 }], page: 2, total: 31, page_size: 20, pages: 2 })
+    list.vm.$emit('page', 2)
+    await flushPromises()
+    expect(mocks.listEvents.mock.calls[0][3].aborted).toBe(true)
+    expect(list.props('selectedIds')).toEqual([])
+    finish({ items: [{ id: 5 }], page: 1 })
+    await flushPromises()
+    expect(list.props('events')).toEqual([{ id: 6 }])
+    expect(list.props('page')).toBe(2)
+    expect(list.props('loading')).toBe(false)
+  })
+
+  it('does not keep a late full prompt when the user closes the detail view', async () => {
+    let finish!: (value: unknown) => void
+    mocks.getEvent.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mountView()
+    await flushPromises()
+    wrapper.getComponent(EventsStub).vm.$emit('view', 1)
+    await flushPromises()
+    const detail = wrapper.getComponent(DetailStub)
+    detail.vm.$emit('close')
+    expect(mocks.getEvent.mock.calls[0][1].aborted).toBe(true)
+    finish({ id: 1, snapshot: { prompt: 'private sample' } })
+    await flushPromises()
+    expect(detail.props('event')).toBeNull()
+    expect(detail.props('show')).toBe(false)
+    expect(detail.props('loading')).toBe(false)
+  })
+
+  it.each(['criteria-change', 'close', 'unmount'] as const)('cancels a pending confirmation after %s', async action => {
+    let finish!: (value: unknown) => void
+    mocks.previewDelete.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-test="preview"]').trigger('click')
+    await wrapper.get('[data-test="dialog-confirm"]').trigger('click')
+    const signal = mocks.previewDelete.mock.calls[0][1]
+    expect(signal.aborted).toBe(false)
+    if (action === 'unmount') wrapper.unmount()
+    else wrapper.getComponent(FilterDeleteStub).vm.$emit(action)
+    expect(signal.aborted).toBe(true)
+    finish({ matched_count: 2, snapshot_max_id: 10, confirmation_token: 'stale' })
+    await flushPromises()
+    expect(mocks.deleteEventsByFilter).not.toHaveBeenCalled()
+    if (action === 'criteria-change') {
+      expect(wrapper.get('[data-test="dialog-preview-state"]').text()).toBe('none')
+      expect(wrapper.getComponent(FilterDeleteStub).props('deleting')).toBe(false)
+    }
+  })
+
+  it('checks the count again when a direct preview finds no events', async () => {
+    mocks.previewDelete.mockResolvedValueOnce({ matched_count: 0 })
+    const wrapper = mountView()
+    await flushPromises()
+    await wrapper.get('[data-test="preview"]').trigger('click')
+    await wrapper.get('[data-test="dialog-confirm"]').trigger('click')
+    await flushPromises()
+    expect(mocks.deleteEventsByFilter).not.toHaveBeenCalled()
+    expect(wrapper.get('[data-test="dialog-preview-state"]').text()).toBe('0')
   })
 
   it('mints the confirmation token on the fly for one-click filter deletion without a manual preview', async () => {
@@ -228,7 +301,7 @@ describe('PromptAuditView', () => {
     await wrapper.get('[data-test="dialog-confirm"]').trigger('click')
     await flushPromises()
     expect(mocks.previewDelete).toHaveBeenCalledOnce()
-    expect(mocks.previewDelete).toHaveBeenCalledWith(expect.objectContaining({ start_at: '2026-07-15T00:00', end_at: '2026-07-16T00:00' }))
+    expect(mocks.previewDelete).toHaveBeenCalledWith(expect.objectContaining({ start_at: '2026-07-15T00:00', end_at: '2026-07-16T00:00' }), expect.any(AbortSignal))
     expect(mocks.deleteEventsByFilter).toHaveBeenCalledWith(expect.objectContaining({
       start_at: '2026-07-15T00:00',
       end_at: '2026-07-16T00:00',

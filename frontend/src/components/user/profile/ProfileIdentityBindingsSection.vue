@@ -93,6 +93,7 @@
                 class="grid gap-2 sm:grid-cols-[minmax(0,1.4fr)_auto]"
               >
                 <input
+                  :aria-label="t('auth.emailLabel')"
                   v-model.trim="emailBindingForm.email"
                   data-testid="profile-binding-email-input"
                   type="email"
@@ -115,6 +116,7 @@
                   }}
                 </button>
                 <input
+                  :aria-label="t('auth.verificationCode')"
                   v-model.trim="emailBindingForm.verifyCode"
                   data-testid="profile-binding-email-code-input"
                   type="text"
@@ -126,6 +128,7 @@
                   @input="isEmailBindingFormDirty = true"
                 />
                 <input
+                  :aria-label="t('auth.passwordLabel')"
                   v-model="emailBindingForm.password"
                   data-testid="profile-binding-email-password-input"
                   type="password"

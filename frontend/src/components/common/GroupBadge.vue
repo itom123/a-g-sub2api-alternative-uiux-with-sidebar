@@ -1,17 +1,11 @@
 <template>
-  <span
-    :title="name"
-    :class="[
-      'inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
-      badgeClass
-    ]"
-  >
-    <!-- Platform logo -->
-    <PlatformIcon v-if="platform" :platform="platform" size="sm" />
-    <!-- Group name -->
-    <span class="min-w-0 break-words">{{ groupDisplayName(name, platform || '') }}</span>
+  <span :title="name" class="ag-group-badge text-xs font-medium">
+    <span class="ag-group-identity">
+      <PlatformIcon v-if="platform" :platform="platform" size="sm" />
+      <span class="ag-group-name" :class="{ 'line-clamp-3': truncate }">{{ groupDisplayName(name, platform || '') }}</span>
+    </span>
     <!-- Right side label -->
-    <span v-if="showLabel" :class="labelClass">
+    <span v-if="showLabel" class="ag-badge-label">
       <template v-if="hasCustomRate">
         <!-- 原倍率删除线 + 专属倍率高亮 -->
         <span class="line-through opacity-50 mr-0.5">{{ rateMultiplier }}x</span>
@@ -21,7 +15,7 @@
         {{ labelText }}
       </template>
     </span>
-    <span v-if="hasPeakRate" :class="peakRateClass" :title="peakRateTitle">
+    <span v-if="hasPeakRate" class="ag-badge-label" :title="peakRateTitle">
       {{ peakRateText }}
     </span>
   </span>
@@ -129,9 +123,4 @@ const labelText = computed(() => {
   }
   return rateLabel
 })
-
-// Color never carries entitlement or expiry information; the labels above do.
-const labelClass = 'ag-badge-label'
-const peakRateClass = 'ag-badge-label'
-const badgeClass = 'ag-group-badge'
 </script>

@@ -5,7 +5,8 @@
       type="button"
       @click="toggle"
       :aria-expanded="isOpen"
-      aria-haspopup="true"
+      aria-haspopup="dialog"
+      :aria-controls="isOpen ? panelId : undefined"
       :class="['date-picker-trigger', isOpen && 'date-picker-trigger-open']"
     >
       <span class="date-picker-icon">
@@ -27,12 +28,13 @@
          scrolled within itself on a short screen. On phones (640px and under) it is goblin.css's bottom sheet. -->
     <Teleport to="body">
     <Transition name="date-picker-dropdown">
-      <div v-if="isOpen" ref="dropdownRef" class="date-picker-dropdown" data-testid="date-range-panel" @keydown="onPanelKeydown">
+      <div v-if="isOpen" ref="dropdownRef" :id="panelId" role="dialog" :aria-label="t('dates.selectDateRange')" class="date-picker-dropdown" data-testid="date-range-panel" @keydown="onPanelKeydown">
         <!-- Quick presets -->
         <div class="date-picker-presets">
           <button
             v-for="preset in presets"
             :key="preset.value"
+            type="button"
             @click="selectPreset(preset)"
             :class="['date-picker-preset', isPresetActive(preset) && 'date-picker-preset-active']"
             :aria-pressed="isPresetActive(preset)"
@@ -46,9 +48,10 @@
         <!-- Custom date range inputs -->
         <div class="date-picker-custom">
           <div class="date-picker-field">
-            <label class="date-picker-label">{{ t('dates.startDate') }}</label>
+            <label :for="panelId + '-start'" class="date-picker-label">{{ t('dates.startDate') }}</label>
             <input
               type="date"
+              :id="panelId + '-start'"
               v-model="localStartDate"
               :max="localEndDate || tomorrow()"
               class="date-picker-input"
@@ -59,9 +62,10 @@
             <Icon name="arrowRight" size="sm" class="text-gray-400" />
           </div>
           <div class="date-picker-field">
-            <label class="date-picker-label">{{ t('dates.endDate') }}</label>
+            <label :for="panelId + '-end'" class="date-picker-label">{{ t('dates.endDate') }}</label>
             <input
               type="date"
+              :id="panelId + '-end'"
               v-model="localEndDate"
               :min="localStartDate"
               :max="tomorrow()"
@@ -84,7 +88,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, useId, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { useFloatingPanel } from '@/composables/useFloatingPanel'
@@ -111,6 +115,7 @@ const emit = defineEmits<Emits>()
 
 const { t, locale } = useI18n()
 
+const panelId = `dates-${useId()}`
 const isOpen = ref(false)
 const containerRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
@@ -326,6 +331,7 @@ const apply = () => {
     preset: activePreset.value
   })
   isOpen.value = false
+  triggerRef.value?.focus({ preventScroll: true })
 }
 
 const handleClickOutside = (event: MouseEvent) => {
@@ -335,7 +341,9 @@ const handleClickOutside = (event: MouseEvent) => {
 }
 
 const handleEscape = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && isOpen.value) {
+  if (event.key === 'Escape' && isOpen.value && !event.defaultPrevented && !event.isComposing) {
+    event.preventDefault()
+    event.stopPropagation()
     isOpen.value = false
     triggerRef.value?.focus()
   }
@@ -366,9 +374,17 @@ watch(
   }
 )
 
+watch(isOpen, (open, _, onCleanup) => {
+  if (!open) return
+  document.addEventListener('click', handleClickOutside, true)
+  document.addEventListener('keydown', handleEscape, true)
+  onCleanup(() => {
+    document.removeEventListener('click', handleClickOutside, true)
+    document.removeEventListener('keydown', handleEscape, true)
+  })
+})
+
 onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-  document.addEventListener('keydown', handleEscape)
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
     sheetQuery = window.matchMedia(SHEET_QUERY)
     phoneSheet.value = sheetQuery.matches
@@ -379,8 +395,6 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  document.removeEventListener('keydown', handleEscape)
   sheetQuery?.removeEventListener?.('change', onSheetChange)
 })
 </script>

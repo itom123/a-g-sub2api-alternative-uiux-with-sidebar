@@ -43,8 +43,8 @@ export async function probeEndpoint(endpoint: PromptAuditEndpointDraft): Promise
   return data
 }
 
-export async function getRuntime(): Promise<PromptAuditRuntime> {
-  const { data } = await apiClient.get<PromptAuditRuntime>(`${basePath}/runtime`)
+export async function getRuntime(signal?: AbortSignal): Promise<PromptAuditRuntime> {
+  const { data } = await apiClient.get<PromptAuditRuntime>(`${basePath}/runtime`, { signal })
   return data
 }
 
@@ -52,15 +52,17 @@ export async function listEvents(
   filters: PromptEventFilters,
   page: number,
   pageSize: number,
+  signal?: AbortSignal,
 ): Promise<PromptEventPage> {
   const { data } = await apiClient.get<PromptEventPage>(`${basePath}/events`, {
+    signal,
     params: { page, page_size: pageSize, ...eventQueryParams(filters) },
   })
   return data
 }
 
-export async function getEvent(id: number): Promise<PromptAuditEvent> {
-  const { data } = await apiClient.get<PromptAuditEvent>(`${basePath}/events/${id}`)
+export async function getEvent(id: number, signal?: AbortSignal): Promise<PromptAuditEvent> {
+  const { data } = await apiClient.get<PromptAuditEvent>(`${basePath}/events/${id}`, { signal })
   return data
 }
 
@@ -74,10 +76,11 @@ export async function batchDeleteEvents(ids: number[]): Promise<PromptDeleteResu
   return data
 }
 
-export async function previewDelete(filters: PromptEventFilters): Promise<PromptDeletePreview> {
+export async function previewDelete(filters: PromptEventFilters, signal?: AbortSignal): Promise<PromptDeletePreview> {
   const { data } = await apiClient.post<PromptDeletePreview>(
     `${basePath}/events/delete-preview`,
     eventFilterPayload(filters),
+    { signal },
   )
   return data
 }

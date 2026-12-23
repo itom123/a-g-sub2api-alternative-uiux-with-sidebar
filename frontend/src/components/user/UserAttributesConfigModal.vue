@@ -7,22 +7,19 @@
           {{ t('admin.users.attributes.description') }}
         </p>
         <button @click="openCreateModal" class="btn btn-primary btn-sm">
-          <Icon name="plus" size="sm" class="mr-1.5" :stroke-width="2" />
+          <Icon name="plus" size="sm" class="mr-1.5" />
           {{ t('admin.users.attributes.addAttribute') }}
         </button>
       </div>
 
       <!-- Loading State -->
       <div v-if="loading" class="flex justify-center py-12">
-        <svg class="h-8 w-8 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-        </svg>
+        <LoadingSpinner size="xl" />
       </div>
 
       <!-- Empty State -->
       <div v-else-if="attributes.length === 0" class="py-12 text-center">
-        <Icon name="priceTag" size="3xl" class="mx-auto text-gray-400" :stroke-width="1" />
+        <Icon name="priceTag" size="3xl" class="mx-auto text-gray-400" />
         <p class="mt-2 text-sm text-gray-500 dark:text-dark-400">
           {{ t('admin.users.attributes.noAttributes') }}
         </p>
@@ -103,8 +100,8 @@
     <form id="attribute-form" @submit.prevent="handleSave" class="space-y-4">
       <!-- Key -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.key') }}</label>
-        <input
+        <label :for="`${fieldId}-key`" class="input-label">{{ t('admin.users.attributes.key') }}</label>
+        <input :id="`${fieldId}-key`"
           v-model="form.key"
           type="text"
           required
@@ -118,8 +115,8 @@
 
       <!-- Name -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.name') }}</label>
-        <input
+        <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.users.attributes.name') }}</label>
+        <input :id="`${fieldId}-name`"
           v-model="form.name"
           type="text"
           required
@@ -130,8 +127,8 @@
 
       <!-- Type -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.type') }}</label>
-        <Select
+        <label :for="`${fieldId}-type`" class="input-label">{{ t('admin.users.attributes.type') }}</label>
+        <Select :id="`${fieldId}-type`"
           v-model="form.type"
           :options="attributeTypes.map(type => ({ value: type, label: t(`admin.users.attributes.types.${type}`) }))"
         />
@@ -142,6 +139,7 @@
         <label class="input-label">{{ t('admin.users.attributes.options') }}</label>
         <div v-for="(option, index) in form.options" :key="getOptionKey(option)" class="flex items-center gap-2">
           <input
+            :aria-label="t('admin.users.attributes.optionValue') + ' ' + (index + 1)"
             v-model="option.value"
             type="text"
             class="input flex-1 font-mono text-sm"
@@ -149,6 +147,7 @@
             required
           />
           <input
+            :aria-label="t('admin.users.attributes.optionLabel') + ' ' + (index + 1)"
             v-model="option.label"
             type="text"
             class="input flex-1 text-sm"
@@ -156,23 +155,24 @@
             required
           />
           <button
+            :aria-label="t('common.remove')"
             type="button"
             @click="removeOption(index)"
             class="rounded-lg p-1.5 text-gray-500 hover:bg-red-50 hover:text-red-600"
           >
-            <Icon name="x" size="sm" :stroke-width="2" />
+            <Icon name="x" size="sm" />
           </button>
         </div>
         <button type="button" @click="addOption" class="btn btn-secondary btn-sm">
-          <Icon name="plus" size="sm" class="mr-1" :stroke-width="2" />
+          <Icon name="plus" size="sm" class="mr-1" />
           {{ t('admin.users.attributes.addOption') }}
         </button>
       </div>
 
       <!-- Description -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.fieldDescription') }}</label>
-        <input
+        <label :for="`${fieldId}-description`" class="input-label">{{ t('admin.users.attributes.fieldDescription') }}</label>
+        <input :id="`${fieldId}-description`"
           v-model="form.description"
           type="text"
           class="input"
@@ -182,8 +182,8 @@
 
       <!-- Placeholder -->
       <div>
-        <label class="input-label">{{ t('admin.users.attributes.placeholder') }}</label>
-        <input
+        <label :for="`${fieldId}-placeholder`" class="input-label">{{ t('admin.users.attributes.placeholder') }}</label>
+        <input :id="`${fieldId}-placeholder`"
           v-model="form.placeholder"
           type="text"
           class="input"
@@ -210,10 +210,7 @@
           {{ t('common.cancel') }}
         </button>
         <button type="submit" form="attribute-form" :disabled="saving" class="btn btn-primary">
-          <svg v-if="saving" class="-ml-1 mr-2 h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-          </svg>
+          <Icon v-if="saving" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
           {{ saving ? t('common.saving') : (editingAttribute ? t('common.update') : t('common.create')) }}
         </button>
       </div>
@@ -234,7 +231,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from 'vue'
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
+import { useId, ref, reactive, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -244,6 +242,8 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Select from '@/components/common/Select.vue'
 import { createStableObjectKeyResolver } from '@/utils/stableObjectKey'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

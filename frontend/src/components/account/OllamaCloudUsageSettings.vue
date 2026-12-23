@@ -108,14 +108,15 @@
 
       <div v-if="state.configured" class="flex items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-dark-700">
         <div>
-          <label class="text-sm font-medium text-gray-900 dark:text-white">
+          <label :for="`${fieldId}-switch-state-auto-refresh-enabled`" class="text-sm font-medium text-gray-900 dark:text-white">
             {{ t('admin.accounts.ollamaCloud.autoRefresh') }}
           </label>
           <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">
             {{ t('admin.accounts.ollamaCloud.autoRefreshHint') }}
           </p>
         </div>
-        <Toggle
+        <Toggle :id="`${fieldId}-switch-state-auto-refresh-enabled`"
+          :aria-label="t('admin.accounts.ollamaCloud.autoRefresh')"
           :model-value="state.auto_refresh_enabled"
           :disabled="saving"
           data-testid="ollama-cloud-auto-refresh"
@@ -138,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { useId, computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import { useAppStore } from '@/stores/app'
@@ -148,6 +149,8 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import Icon from '@/components/icons/Icon.vue'
 import { formatCny } from '@/utils/currency'
+
+const fieldId = useId()
 
 const props = defineProps<{ account: Account }>()
 const emit = defineEmits<{ updated: [state: OllamaCloudUsageState] }>()

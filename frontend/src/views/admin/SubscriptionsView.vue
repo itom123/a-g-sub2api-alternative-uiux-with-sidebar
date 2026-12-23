@@ -2,72 +2,27 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <!-- Top Toolbar: Left (search + filters) / Right (actions) -->
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <!-- Left: Fuzzy user search + filters (wrap to multiple lines) -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
-            <!-- User Search -->
-            <div
-              class="relative w-full sm:w-64"
+        <RecordToolbar>
+          <template #fields>
+            <AdminSearchField
+              :id="`${fieldId}-filter-user`"
+              class="w-full sm:w-64"
               data-filter-user-search
-            >
-              <Icon
-                name="search"
-                size="md"
-                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                v-model="filterUserKeyword"
-                type="text"
-                :placeholder="t('admin.users.searchUsers')"
-                class="input pl-10 pr-8"
-                @input="debounceSearchFilterUsers"
-                @focus="showFilterUserDropdown = true"
-              />
-              <button
-                v-if="selectedFilterUser"
-                @click="clearFilterUser"
-                type="button"
-                class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                :title="t('common.clear')"
-              >
-                <Icon name="x" size="sm" :stroke-width="2" />
-              </button>
-
-              <!-- User Dropdown -->
-              <div
-                v-if="showFilterUserDropdown && (filterUserResults.length > 0 || filterUserKeyword)"
-                class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
-              >
-                <div
-                  v-if="filterUserLoading"
-                  class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-                >
-                  {{ t('common.loading') }}
-                </div>
-                <div
-                  v-else-if="filterUserResults.length === 0 && filterUserKeyword"
-                  class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-                >
-                  {{ t('common.noOptionsFound') }}
-                </div>
-                <button
-                  v-for="user in filterUserResults"
-                  :key="user.id"
-                  type="button"
-                  @click="selectFilterUser(user)"
-                  class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-dark-700"
-                >
-                  <span class="font-medium text-gray-900 dark:text-white">{{ user.email }}</span>
-                  <span class="ml-2 text-gray-500 dark:text-gray-400">#{{ user.id }}</span>
-                </button>
-              </div>
-            </div>
+              :model-value="filters.user_id"
+              :label="t('admin.users.searchUsers')"
+              :placeholder="t('admin.users.searchUsers')"
+              :short-prompt="t('common.search')"
+              :clear-label="t('admin.usage.clearUserFilter')"
+              :search="searchHistoryUsers"
+              clear-on-edit
+              @change="selectFilterUser"
+            />
 
             <!-- Filters -->
             <div class="w-full sm:w-40">
               <Select
                 v-model="filters.status"
+                :aria-label="t('admin.subscriptions.columns.status')"
                 :options="statusOptions"
                 :placeholder="t('admin.subscriptions.allStatus')"
                 @change="applyFilters"
@@ -76,6 +31,7 @@
             <div class="w-full sm:w-48">
               <Select
                 v-model="filters.group_id"
+                :aria-label="t('admin.subscriptions.allGroups')"
                 :options="groupOptions"
                 :placeholder="t('admin.subscriptions.allGroups')"
                 @change="applyFilters"
@@ -84,15 +40,14 @@
             <div class="w-full sm:w-40">
               <Select
                 v-model="filters.platform"
+                :aria-label="t('admin.subscriptions.allPlatforms')"
                 :options="platformFilterOptions"
                 :placeholder="t('admin.subscriptions.allPlatforms')"
                 @change="applyFilters"
               />
             </div>
-          </div>
-
-          <!-- Right: Actions -->
-          <div class="ml-auto flex flex-wrap items-center justify-end gap-3">
+          </template>
+          <template #tools>
             <button
               @click="loadSubscriptions"
               :disabled="loading"
@@ -111,7 +66,7 @@
                 aria-haspopup="menu"
                 :aria-expanded="showColumnDropdown"
               >
-                <Icon name="grid" size="sm" class="md:mr-1.5" />
+                <Icon name="columns" size="sm" class="md:mr-1.5" />
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
               <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
@@ -170,12 +125,13 @@
             >
               <Icon name="questionCircle" size="md" />
             </button>
-            <button @click="showAssignModal = true" class="btn btn-primary">
+            <button @click="showAssignModal = true" class="btn btn-primary" :aria-label="t('admin.subscriptions.assignSubscription')" :title="t('admin.subscriptions.assignSubscription')">
               <Icon name="plus" size="md" class="mr-2" />
-              {{ t('admin.subscriptions.assignSubscription') }}
+              <span class="hidden sm:inline">{{ t('admin.subscriptions.assignSubscription') }}</span>
+              <span class="sm:hidden">{{ t('admin.subscriptions.assign') }}</span>
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
         <div
           v-if="selectedCount > 0"
           class="mt-3 space-y-2 rounded-xl border border-primary-200 bg-primary-50 p-3 dark:border-primary-800 dark:bg-primary-900/20"
@@ -376,66 +332,32 @@
         </label>
         <p v-if="batchAssignEnabled" class="input-hint">{{ t('admin.subscriptions.batchAssign.hint') }}</p>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.user') }}</label>
-          <div class="relative" data-assign-user-search>
-            <input
-              v-model="userSearchKeyword"
-              type="text"
-              :disabled="submitting || (batchAssignEnabled && assignUsers.length >= 100)"
-              class="input pr-8"
-              :placeholder="t('admin.usage.searchUserPlaceholder')"
-              @input="debounceSearchUsers"
-              @focus="showUserDropdown = true"
-            />
-            <button
-              v-if="selectedUser"
-              @click="clearUserSelection"
-              type="button"
-              class="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-            >
-              <Icon name="x" size="sm" :stroke-width="2" />
-            </button>
-            <!-- User Dropdown -->
-            <div
-              v-if="showUserDropdown && (userSearchResults.length > 0 || userSearchKeyword)"
-              class="absolute z-50 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-dark-700 dark:bg-dark-800"
-            >
-              <div
-                v-if="userSearchLoading"
-                class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ t('common.loading') }}
-              </div>
-              <div
-                v-else-if="userSearchResults.length === 0 && userSearchKeyword"
-                class="px-4 py-3 text-sm text-gray-500 dark:text-gray-400"
-              >
-                {{ t('common.noOptionsFound') }}
-              </div>
-              <button
-                v-for="user in userSearchResults"
-                :key="user.id"
-                type="button"
-                :disabled="submitting || (batchAssignEnabled && assignUsers.some((selected) => selected.id === user.id))"
-                @click="selectUser(user)"
-                class="w-full px-4 py-2 text-left text-sm hover:bg-gray-100 disabled:opacity-50 dark:hover:bg-dark-700"
-              >
-                <span class="font-medium text-gray-900 dark:text-white">{{ user.email }}</span>
-                <span class="ml-2 text-gray-500 dark:text-gray-400">#{{ user.id }}</span>
-              </button>
-            </div>
-          </div>
+          <AdminSearchField
+            :key="String(batchAssignEnabled)"
+            :id="`${fieldId}-user-search-keyword`"
+            data-assign-user-search
+            :model-value="assignForm.user_id"
+            :picked-ids="batchAssignEnabled ? assignUsers.map(user => user.id) : undefined"
+            :disabled="submitting || (batchAssignEnabled && assignUsers.length >= 100)"
+            :label="t('admin.subscriptions.form.user')"
+            :placeholder="t('admin.usage.searchUserPlaceholder')"
+            :clear-label="t('common.clear')"
+            :search="searchCurrentUsers"
+            clear-on-edit
+            @change="selectUser"
+          />
           <div v-if="batchAssignEnabled && assignUsers.length > 0" class="mt-2 space-y-2" data-test="assign-users">
             <p class="text-sm text-gray-600 dark:text-gray-400">
               {{ t('admin.subscriptions.batchAssign.selected', { count: assignUsers.length }) }}
             </p>
             <ul class="max-h-40 space-y-1 overflow-y-auto">
-              <li v-for="user in assignUsers" :key="user.id" class="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1 text-sm dark:bg-dark-700">
-                <span class="truncate">{{ user.email }} <span class="text-gray-500">#{{ user.id }}</span></span>
+              <li v-for="user in assignUsers" :key="user.id" class="flex items-center justify-between gap-2 py-1 text-sm">
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ user.label }} <span class="whitespace-nowrap text-gray-500">#{{ user.id }}</span></span>
                 <button
                   type="button"
+                  class="grid h-8 w-8 shrink-0 place-items-center"
                   :disabled="submitting"
-                  :aria-label="t('admin.subscriptions.batchAssign.removeUser', { email: user.email })"
+                  :aria-label="t('admin.subscriptions.batchAssign.removeUser', { email: user.label })"
                   @click="assignUsers = assignUsers.filter((selected) => selected.id !== user.id)"
                 >
                   <Icon name="x" size="sm" />
@@ -445,8 +367,8 @@
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.group') }}</label>
-          <Select
+          <label :for="`${fieldId}-assign-form-group-id`" class="input-label">{{ t('admin.subscriptions.form.group') }}</label>
+          <Select :id="`${fieldId}-assign-form-group-id`"
             v-model="assignForm.group_id"
             :disabled="submitting"
             :options="subscriptionGroupOptions"
@@ -476,8 +398,8 @@
           <p class="input-hint">{{ t('admin.subscriptions.groupHint') }}</p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.validityDays') }}</label>
-          <input v-model.number="assignForm.validity_days" type="number" min="1" max="36500" step="1" :disabled="submitting" class="input" />
+          <label :for="`${fieldId}-assign-form-validity-days`" class="input-label">{{ t('admin.subscriptions.form.validityDays') }}</label>
+          <input :id="`${fieldId}-assign-form-validity-days`" v-model.number="assignForm.validity_days" type="number" min="1" max="36500" step="1" :disabled="submitting" class="input" />
           <p class="input-hint">{{ t('admin.subscriptions.validityHint') }}</p>
         </div>
         <div v-if="batchAssignResult" class="space-y-2 text-sm" role="status" data-test="batch-assign-result">
@@ -499,26 +421,7 @@
             :disabled="submitting || (batchAssignEnabled && assignUsers.length === 0)"
             class="btn btn-primary"
           >
-            <svg
-              v-if="submitting"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
             {{ submitting ? t('admin.subscriptions.assigning') : t('admin.subscriptions.assign') }}
           </button>
         </div>
@@ -563,9 +466,9 @@
           </p>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.subscriptions.form.adjustDays') }}</label>
+          <label :for="`${fieldId}-extend-form-days`" class="input-label">{{ t('admin.subscriptions.form.adjustDays') }}</label>
           <div class="flex items-center gap-2">
-            <input
+            <input :id="`${fieldId}-extend-form-days`"
               v-model.number="extendForm.days"
               type="number"
               required
@@ -632,8 +535,8 @@
         <div v-if="showGuideModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" @mousedown.self="showGuideModal = false">
           <div class="fixed inset-0 bg-black/50" @click="showGuideModal = false"></div>
           <div class="relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl dark:bg-dark-800">
-            <button type="button" class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" @click="showGuideModal = false">
-              <Icon name="x" size="md" :stroke-width="2" />
+            <button :aria-label="t('common.close')" type="button" class="absolute right-4 top-4 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200" @click="showGuideModal = false">
+              <Icon name="x" size="md" />
             </button>
 
             <h2 class="mb-4 text-lg font-bold text-gray-900 dark:text-white">{{ t('admin.subscriptions.guide.title') }}</h2>
@@ -709,12 +612,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { useId, ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
-import type { AdminUser, UserSubscription, Group, GroupPlatform, SubscriptionType } from '@/types'
-import type { SimpleUser } from '@/api/admin/usage'
+import type { UserSubscription, Group, GroupPlatform, SubscriptionType } from '@/types'
+import AdminSearchField, { type AdminSuggestion } from '@/components/admin/AdminSearchField.vue'
 import type { SubscriptionBulkAction, SubscriptionBulkActionResult, BulkAssignSubscriptionResult } from '@/api/admin/subscriptions'
 import { useTableSelection } from '@/composables/useTableSelection'
 import BulkSubscriptionActionDialog from '@/components/admin/subscription/BulkSubscriptionActionDialog.vue'
@@ -724,6 +627,7 @@ import { formatDateTimeToMinute } from '@/utils/format'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -745,6 +649,8 @@ import {
 } from '@/utils/subscriptionQuota'
 import { subscriptionWeeklyCopy, weeklySubscriptionQuotaReset } from '@/utils/subscriptionDisplay'
 import { GROUP_PLATFORM_OPTIONS } from '@/constants/platforms'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -940,24 +846,9 @@ const handleBulkCompleted = async (result: SubscriptionBulkActionResult) => {
   await loadSubscriptions()
 }
 
-// Toolbar user filter (fuzzy search -> select user_id)
-const filterUserKeyword = ref('')
-const filterUserResults = ref<SimpleUser[]>([])
-const filterUserLoading = ref(false)
-const showFilterUserDropdown = ref(false)
-const selectedFilterUser = ref<SimpleUser | null>(null)
-let filterUserSearchTimeout: ReturnType<typeof setTimeout> | null = null
-
-// User search state
-const userSearchKeyword = ref('')
-const userSearchResults = ref<AdminUser[]>([])
-const userSearchLoading = ref(false)
-const showUserDropdown = ref(false)
-const selectedUser = ref<AdminUser | null>(null)
 const batchAssignEnabled = ref(false)
-const assignUsers = ref<AdminUser[]>([])
+const assignUsers = ref<AdminSuggestion[]>([])
 const batchAssignResult = ref<BulkAssignSubscriptionResult | null>(null)
-let userSearchTimeout: ReturnType<typeof setTimeout> | null = null
 
 const filters = reactive({
   status: 'active',
@@ -1085,118 +976,37 @@ const loadGroups = async () => {
   }
 }
 
-// Toolbar user filter search with debounce
-const debounceSearchFilterUsers = () => {
-  if (filterUserSearchTimeout) {
-    clearTimeout(filterUserSearchTimeout)
-  }
-  filterUserSearchTimeout = setTimeout(searchFilterUsers, 300)
+// History can contain deleted users. Only current users can receive a subscription.
+async function searchHistoryUsers(term: string, signal: AbortSignal): Promise<AdminSuggestion[]> {
+  const users = await adminAPI.usage.searchUsers(term, signal)
+  return users.map(user => ({ id: user.id, label: user.email, deleted: user.deleted }))
 }
 
-const searchFilterUsers = async () => {
-  const keyword = filterUserKeyword.value.trim()
-
-  // Clear active user filter if user modified the search keyword
-  if (selectedFilterUser.value && keyword !== selectedFilterUser.value.email) {
-    selectedFilterUser.value = null
-    filters.user_id = null
-    applyFilters()
-  }
-
-  if (!keyword) {
-    filterUserResults.value = []
-    return
-  }
-
-  filterUserLoading.value = true
-  try {
-    filterUserResults.value = await adminAPI.usage.searchUsers(keyword)
-  } catch (error) {
-    console.error('Failed to search users:', error)
-    filterUserResults.value = []
-  } finally {
-    filterUserLoading.value = false
-  }
+async function searchCurrentUsers(term: string, signal: AbortSignal): Promise<AdminSuggestion[]> {
+  const result = await adminAPI.users.list(1, 30, {
+    search: term, sort_by: 'email', sort_order: 'asc'
+  }, { signal })
+  return result.items.map(user => ({ id: user.id, label: user.email }))
 }
 
-const selectFilterUser = (user: SimpleUser) => {
-  selectedFilterUser.value = user
-  filterUserKeyword.value = user.email
-  showFilterUserDropdown.value = false
-  filters.user_id = user.id
+function selectFilterUser(id?: number) {
+  if (filters.user_id === (id ?? null)) return
+  filters.user_id = id ?? null
   applyFilters()
 }
 
-const clearFilterUser = () => {
-  selectedFilterUser.value = null
-  filterUserKeyword.value = ''
-  filterUserResults.value = []
-  showFilterUserDropdown.value = false
-  filters.user_id = null
-  applyFilters()
-}
-
-// User search with debounce
-const debounceSearchUsers = () => {
-  // Invalidate the assignment target before the debounced search runs.
-  if (selectedUser.value && userSearchKeyword.value.trim() !== selectedUser.value.email) {
-    selectedUser.value = null
-    assignForm.user_id = null
-  }
-  if (userSearchTimeout) {
-    clearTimeout(userSearchTimeout)
-  }
-  userSearchTimeout = setTimeout(searchUsers, 300)
-}
-
-const searchUsers = async () => {
-  const keyword = userSearchKeyword.value.trim()
-
-  if (!keyword) {
-    userSearchResults.value = []
-    return
-  }
-
-  userSearchLoading.value = true
-  try {
-    const result = await adminAPI.users.list(1, 30, {
-      search: keyword, sort_by: 'email', sort_order: 'asc'
-    })
-    userSearchResults.value = result.items
-  } catch (error) {
-    console.error('Failed to search users:', error)
-    userSearchResults.value = []
-  } finally {
-    userSearchLoading.value = false
-  }
-}
-
-const selectUser = (user: AdminUser) => {
+function selectUser(id?: number, label?: string) {
   if (submitting.value) return
-  if (batchAssignEnabled.value) {
-    if (assignUsers.value.length < 100 && !assignUsers.value.some((selected) => selected.id === user.id)) {
-      assignUsers.value = [...assignUsers.value, user]
-    }
-    userSearchKeyword.value = ''
-    userSearchResults.value = []
-    showUserDropdown.value = false
+  if (!batchAssignEnabled.value) {
+    assignForm.user_id = id ?? null
     return
   }
-  selectedUser.value = user
-  userSearchKeyword.value = user.email
-  showUserDropdown.value = false
-  assignForm.user_id = user.id
-}
-
-const clearUserSelection = () => {
-  selectedUser.value = null
-  userSearchKeyword.value = ''
-  userSearchResults.value = []
-  assignForm.user_id = null
+  if (id == null || !label || assignUsers.value.length >= 100) return
+  if (!assignUsers.value.some(user => user.id === id)) assignUsers.value.push({ id, label })
 }
 
 const resetAssignUsers = () => {
-  clearUserSelection()
+  assignForm.user_id = null
   assignUsers.value = []
   batchAssignResult.value = null
 }
@@ -1226,16 +1036,9 @@ const closeAssignModal = () => {
   if (submitting.value) return
   showAssignModal.value = false
   batchAssignEnabled.value = false
-  assignUsers.value = []
-  batchAssignResult.value = null
-  assignForm.user_id = null
+  resetAssignUsers()
   assignForm.group_id = null
   assignForm.validity_days = 30
-  // Clear user search state
-  selectedUser.value = null
-  userSearchKeyword.value = ''
-  userSearchResults.value = []
-  showUserDropdown.value = false
 }
 
 const handleAssignSubscription = async () => {
@@ -1449,31 +1252,10 @@ const formatWeeklyResetTime = (windowStart: string | null): string => {
   return parts ? formatResetDuration(parts) : t('admin.subscriptions.windowNotActive')
 }
 
-// Handle click outside to close dropdowns
-const handleClickOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  if (!target.closest('[data-assign-user-search]')) showUserDropdown.value = false
-  if (!target.closest('[data-filter-user-search]')) showFilterUserDropdown.value = false
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
-    showColumnDropdown.value = false
-  }
-}
-
 onMounted(() => {
   loadUserColumnMode()
   loadSavedColumns()
   loadSubscriptions()
   loadGroups()
-  document.addEventListener('click', handleClickOutside)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  if (filterUserSearchTimeout) {
-    clearTimeout(filterUserSearchTimeout)
-  }
-  if (userSearchTimeout) {
-    clearTimeout(userSearchTimeout)
-  }
 })
 </script>

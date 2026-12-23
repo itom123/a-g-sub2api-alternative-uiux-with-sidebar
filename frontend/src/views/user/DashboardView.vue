@@ -22,7 +22,7 @@
           :low-balance="snapshot?.lowBalance"
           :range="snapshot?.range ?? null"
         >
-          <template #date-control><UserDashboardDatePresets :range="range" @update:range="setRange" /></template>
+          <template #date-control><UserDashboardDatePresets :range="range" :applied-range="snapshot?.range" @update:range="setRange" /></template>
           <template #refresh-control>
             <UserDashboardRefreshControl :seconds="refreshControlSeconds" :countdown="countdown" :hidden="documentHidden" @update:seconds="setRefreshInterval">
               <template #action>
@@ -58,6 +58,8 @@
         />
         <UserDashboardKeyRanking
           :rows="snapshot.keyRows"
+          :sort-key="keySort"
+          :sort-order="keyOrder"
           :loading="keyLoading"
           :selected-key-id="selectedKeyId"
           :unavailable="snapshot.keyActivityUnavailable"
@@ -159,7 +161,9 @@ import UserDashboardKeyDrilldown from '@/components/user/dashboard/insights/User
 import UserDashboardActiveNow from '@/components/user/dashboard/insights/UserDashboardActiveNow.vue'
 import UserDashboardConsistency from '@/components/user/dashboard/insights/UserDashboardConsistency.vue'
 import UserDashboardErrors from '@/components/user/dashboard/insights/UserDashboardErrors.vue'
+import { sortDashboardKeys, type KeySort } from '@/components/user/dashboard/insights/keyRanking'
 import { aggregateRollingAndConsistency, deriveDashboardHealth } from '@/components/user/dashboard/insights/aggregate'
+import { isDashboardRangeValid } from '@/components/user/dashboard/insights/dateRange'
 import { exportDashboardCsv } from '@/components/user/dashboard/insights/exportCsv'
 import type { DashboardRange, DashboardHealth, DashboardKeyUsageRow, DashboardRolling30d, ActiveNowWindow, DashboardConsistency, DashboardErrorRow, DashboardKeyDrilldownState, DashboardKeyInfo } from '@/components/user/dashboard/insights/types'
 import type { GroupStat, ModelStat, PlatformQuotaItem, TrendDataPoint, UsageStatsResponse, User } from '@/types'
@@ -190,13 +194,15 @@ const errorDetailLoading = ref(false)
 const errorDetailError = ref(false)
 const errorDetailBodyVisible = ref(false)
 let errorDetailRequestVersion = 0
+let drilldownVersion = 0
 let refreshQueued = false
 const error = ref(false)
 const updatedAt = ref('')
 const lastGoodAt = ref('')
 const selectedKeyId = ref<number | null>(null)
 const activeWindow = ref<'60m' | '12h' | '24h'>('60m')
-const keySort = ref<'cost' | 'calls' | 'tokens' | 'favouriteModel' | 'lastUsedAt'>('cost')
+const keySort = ref<KeySort>('cost')
+const keyOrder = ref<'asc' | 'desc'>('desc')
 const range = ref<DashboardRange>(makePreset('7d'))
 const requestSequence = ref(0)
 const documentHidden = ref(typeof document !== 'undefined' ? document.hidden : false)
@@ -204,7 +210,7 @@ const refreshSeconds = ref(30)
 const countdown = ref(30)
 let timer: ReturnType<typeof setInterval> | null = null
 let abortController: AbortController | null = null
-let dismissedListener: (() => void) | null = null
+let pulseTimer: ReturnType<typeof setInterval> | null = null
 
 interface DashboardSnapshot {
   profile: User
@@ -247,16 +253,11 @@ function makePreset(preset: DashboardRange['preset'], now = new Date()): Dashboa
   else if (preset === 'thisMonth') start = new Date(start.getFullYear(), start.getMonth(), 1)
   return { startDate: localDate(start), endDate: preset === 'lastWeek' ? localDate(end) : today, timezone, preset }
 }
-function validateRange(value: DashboardRange): boolean {
-  const start = Date.parse(`${value.startDate}T00:00:00`)
-  const end = Date.parse(`${value.endDate}T00:00:00`)
-  return Number.isFinite(start) && Number.isFinite(end) && end >= start && Math.floor((end - start) / 86400000) + 1 <= 30
-}
 function setRange(value: DashboardRange) {
   const next = { ...value, timezone }
   if (next.preset !== 'custom') Object.assign(next, makePreset(next.preset))
   range.value = next
-  if (validateRange(next)) void refreshAll()
+  if (isDashboardRangeValid(next)) void refreshAll()
 }
 function last30Range(): DashboardRange { return makePreset('30d') }
 function userStorage(name: string, id = authStore.user?.id): string { return `account-insights:${name}:${id ?? 'anonymous'}` }
@@ -272,22 +273,38 @@ function loadRefreshPreference() {
   countdown.value = refreshSeconds.value
 }
 function saveRefreshPreference() { localStorage.setItem(userStorage('refresh-interval'), String(refreshSeconds.value)) }
-function setRefreshInterval(seconds: number) { refreshSeconds.value = [0, 30, 60, 300, 900].includes(seconds) ? seconds : 0; saveRefreshPreference(); countdown.value = refreshSeconds.value; restartTimer() }
-function restartTimer() { if (timer) clearInterval(timer); timer = null; if (refreshSeconds.value > 0) timer = setInterval(onTimerTick, 1000) }
+function setRefreshInterval(seconds: number) {
+  refreshSeconds.value = [0, 30, 60, 300, 900].includes(seconds) ? seconds : 0
+  saveRefreshPreference()
+  countdown.value = refreshSeconds.value
+  syncTimers()
+}
+function stopTimers() {
+  if (timer !== null) clearInterval(timer)
+  if (pulseTimer !== null) clearInterval(pulseTimer)
+  timer = pulseTimer = null
+}
+function syncTimers() {
+  stopTimers()
+  if (documentHidden.value || authStore.user?.id == null) return
+  if (refreshSeconds.value > 0) timer = setInterval(onTimerTick, 1000)
+  // Expire the activity pulse even when automatic refresh is off.
+  pulseClock.value = Date.now()
+  pulseTimer = setInterval(() => { pulseClock.value = Date.now() }, 30_000)
+}
 function onTimerTick() { if (documentHidden.value || loading.value || refreshSeconds.value <= 0) return; countdown.value -= 1; if (countdown.value <= 0) { countdown.value = refreshSeconds.value; void refreshAll() } }
 function isCurrent(sequence: number, accountId: number): boolean { return sequence === requestSequence.value && authStore.user?.id === accountId }
 function numeric(value: unknown): number { const parsed = Number(value); return Number.isFinite(parsed) ? parsed : 0 }
 function sortRows(rows: DashboardKeyUsageRow[]): DashboardKeyUsageRow[] {
-  const compareText = (a: string | null, b: string | null) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b))
-  return [...rows].sort((a, b) => {
-    if (keySort.value === 'cost') return numeric(b.selectedRangeCostUsd) - numeric(a.selectedRangeCostUsd) || a.apiKeyId - b.apiKeyId
-    if (keySort.value === 'calls') return numeric(b.requests) - numeric(a.requests) || a.apiKeyId - b.apiKeyId
-    if (keySort.value === 'tokens') return numeric(b.totalTokens) - numeric(a.totalTokens) || a.apiKeyId - b.apiKeyId
-    if (keySort.value === 'favouriteModel') return compareText(a.favouriteModel, b.favouriteModel) || a.apiKeyId - b.apiKeyId
-    return compareText(b.lastUsedAt, a.lastUsedAt) || a.apiKeyId - b.apiKeyId
-  })
+  return sortDashboardKeys(rows, keySort.value, keyOrder.value)
 }
-function setKeySort(value: typeof keySort.value) { keySort.value = value; if (snapshot.value) snapshot.value.keyRows = sortRows(snapshot.value.keyRows) }
+function setKeySort(value: KeySort) {
+  keyOrder.value = keySort.value === value
+    ? (keyOrder.value === 'asc' ? 'desc' : 'asc')
+    : (value === 'favouriteModel' ? 'asc' : 'desc')
+  keySort.value = value
+  if (snapshot.value) snapshot.value.keyRows = sortRows(snapshot.value.keyRows)
+}
 function exportCsv() { if (!snapshot.value) return; exportDashboardCsv({ range: snapshot.value.range, rangeStats: snapshot.value.rangeStats, models: snapshot.value.models, keys: snapshot.value.keyRows }) }
 function profileLowBalance(profile: User) {
   const thresholdCny = balanceWarningThreshold(profile, appStore.cachedPublicSettings, localStorage.getItem(userStorage('warning-threshold')))
@@ -295,13 +312,35 @@ function profileLowBalance(profile: User) {
   const state = accountBalanceNotice(profile, thresholdCny)
   return { visible: Boolean(state), thresholdCny: thresholdCny ?? 210, dismissed: state === 'empty' ? false : dismissed }
 }
+function clearRefreshState() {
+  loading.value = false
+  keyLoading.value = false
+  activeNowLoading.value = false
+  rollingLoading.value = false
+  errorsLoading.value = false
+}
+function finishRefresh() {
+  clearRefreshState()
+  if (refreshQueued) {
+    refreshQueued = false
+    void refreshAll()
+  }
+}
 async function refreshAll(forceSubscription = false) {
   if (loading.value) {
     refreshQueued = true
     return
   }
   const accountId = authStore.user?.id
-  if (accountId == null || !validateRange(range.value)) return
+  // A tab can stay open past local midnight. Keep explicit dates fixed.
+  if (range.value.preset !== 'custom') {
+    const current = makePreset(range.value.preset)
+    if (current.startDate !== range.value.startDate || current.endDate !== range.value.endDate) {
+      range.value = current
+    }
+  }
+  const requestedRange = range.value
+  if (accountId == null || !isDashboardRangeValid(requestedRange)) return
   if (resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.subscription)) {
     void subscriptionStore.fetchActiveSubscriptions(forceSubscription).catch(() => { /* Subscription state reports its own partial failure. */ })
   }
@@ -312,13 +351,13 @@ async function refreshAll(forceSubscription = false) {
   // and replaces their figures in place (owner, 6 December: no whole-page refresh snapshot).
   const firstLoad = !snapshot.value || snapshot.value.profile.id !== accountId
   loading.value = true; keyLoading.value = firstLoad; activeNowLoading.value = firstLoad; rollingLoading.value = firstLoad; errorsLoading.value = firstLoad
-  const selected = { start_date: range.value.startDate, end_date: range.value.endDate, timezone: range.value.timezone }
+  const selected = { start_date: requestedRange.startDate, end_date: requestedRange.endDate, timezone: requestedRange.timezone }
   const rolling = last30Range()
   const results = await Promise.allSettled([
     getProfile({ signal }),
     usageAPI.getDashboardStats({ signal }),
     usageAPI.getStatsByRange(selected, { signal }),
-    usageAPI.getDashboardSnapshotV2({ ...selected, granularity: range.value.preset === 'today' ? 'hour' : 'day', include_trend: true, include_model_stats: true, include_group_stats: true, include_key_activity: true }, { signal }),
+    usageAPI.getDashboardSnapshotV2({ ...selected, granularity: requestedRange.preset === 'today' ? 'hour' : 'day', include_trend: true, include_model_stats: true, include_group_stats: true, include_key_activity: true }, { signal }),
     getMyPlatformQuotas({ signal }),
     usageAPI.getStatsByRange({ start_date: rolling.startDate, end_date: rolling.endDate, timezone: rolling.timezone }, { signal }),
     usageAPI.getDashboardTrend({ start_date: rolling.startDate, end_date: rolling.endDate, timezone: rolling.timezone, granularity: 'day' }, { signal }),
@@ -327,10 +366,15 @@ async function refreshAll(forceSubscription = false) {
     redeemAPI.getHistory(1, 50),
   ])
   if (!isCurrent(sequence, accountId) || signal.aborted) return
+  // Keep the last good chart while the queued request loads a newer selection.
+  if (range.value !== requestedRange && isDashboardRangeValid(range.value)) {
+    finishRefresh()
+    return
+  }
   const profileResult = results[0]; const statsResult = results[1]; const rangeResult = results[2]
   if (profileResult.status !== 'fulfilled' || statsResult.status !== 'fulfilled' || rangeResult.status !== 'fulfilled' || profileResult.value.id !== accountId) {
-    error.value = true; loading.value = false; keyLoading.value = false; activeNowLoading.value = false; rollingLoading.value = false; errorsLoading.value = false
-    if (refreshQueued) { refreshQueued = false; void refreshAll() }
+    error.value = true
+    finishRefresh()
     return
   }
   const profile = profileResult.value; const dashboardStats = statsResult.value; const rangeStats = rangeResult.value
@@ -340,7 +384,7 @@ async function refreshAll(forceSubscription = false) {
   const rollingTrend = results[6].status === 'fulfilled' ? results[6].value.trend ?? [] : []
   const activity = snapshotResult?.key_activity_status === 'available' ? snapshotResult.key_activity : null
   const keyActivityUnavailable = !activity || activity.coverage !== 'retained_logs'
-  const previous = snapshot.value?.range.startDate === range.value.startDate && snapshot.value?.range.endDate === range.value.endDate ? snapshot.value : null
+  const previous = snapshot.value?.range.startDate === requestedRange.startDate && snapshot.value?.range.endDate === requestedRange.endDate ? snapshot.value : null
   const keyRows = activity && !keyActivityUnavailable ? sortRows(activity.keys.map(key => ({
     apiKeyId: key.api_key_id, keyName: key.key_name, status: key.status, deleted: key.deleted,
     selectedRangeCostUsd: key.range_actual_cost, lifetimeCostUsd: key.lifetime_actual_cost, todayCostUsd: key.today_actual_cost,
@@ -378,10 +422,14 @@ async function refreshAll(forceSubscription = false) {
   const errorResult = results[7]
   errorsUnavailable.value = errorResult.status === 'rejected'
   const errors = errorResult.status === 'fulfilled' ? errorResult.value.items.map((item) => ({ id: item.id, created_at: item.created_at, model: item.model, inbound_endpoint: item.inbound_endpoint, status_code: item.status_code, category: item.category, platform: item.platform, message: item.message, key_name: item.key_name })) : []
-  snapshot.value = { profile, dashboardStats, range: { ...range.value }, rangeStats, rolling30, wallet, quotas, trend: snapshotResult?.trend ?? [], models: snapshotResult?.models ?? [], groups: snapshotResult?.groups ?? [], keyRows, keyActivityUnavailable, activeNow, consistency, errors, health, lowBalance, keys: keysResult }
+  if (!previous && snapshot.value) {
+    closeKeyDrilldown()
+    closeErrorDetail()
+  }
+  snapshot.value = { profile, dashboardStats, range: { ...requestedRange }, rangeStats, rolling30, wallet, quotas, trend: snapshotResult?.trend ?? [], models: snapshotResult?.models ?? [], groups: snapshotResult?.groups ?? [], keyRows, keyActivityUnavailable, activeNow, consistency, errors, health, lowBalance, keys: keysResult }
   authStore.user = profile; updatedAt.value = new Date().toISOString(); lastGoodAt.value = updatedAt.value; error.value = failedOptional
-  loading.value = false; keyLoading.value = false; activeNowLoading.value = false; rollingLoading.value = false; errorsLoading.value = false; countdown.value = refreshSeconds.value
-  if (refreshQueued) { refreshQueued = false; void refreshAll() }
+  countdown.value = refreshSeconds.value
+  finishRefresh()
 }
 // A key picked in the spend explorer opens the same details as the key list, which sit further down the page,
 // so the details are brought into view.
@@ -391,6 +439,8 @@ function openKeyFromExplorer(apiKeyId: number) {
 }
 async function openKeyDrilldown(apiKeyId: number) {
   if (snapshot.value?.keyRows.find(key => key.apiKeyId === apiKeyId)?.deleted) return
+  const version = ++drilldownVersion
+  const displayedRange = snapshot.value?.range ?? range.value
   selectedKeyId.value = apiKeyId
   keyDrilldown.value = {
     keyInfo: selectedKeyInfo.value,
@@ -406,13 +456,13 @@ async function openKeyDrilldown(apiKeyId: number) {
   const dailyRequest = usageAPI.getMyApiKeyDailyUsage(apiKeyId, 30, timezone)
   const modelsRequest = usageAPI.getDashboardModels({
     api_key_id: apiKeyId,
-    start_date: range.value.startDate,
-    end_date: range.value.endDate,
-    timezone: range.value.timezone,
+    start_date: displayedRange.startDate,
+    end_date: displayedRange.endDate,
+    timezone: displayedRange.timezone,
     model_source: 'requested',
   })
   const [dailyResult, modelsResult] = await Promise.allSettled([dailyRequest, modelsRequest])
-  if (selectedKeyId.value !== apiKeyId) return
+  if (version !== drilldownVersion || selectedKeyId.value !== apiKeyId) return
 
   keyDrilldown.value = {
     keyInfo: selectedKeyInfo.value,
@@ -425,7 +475,11 @@ async function openKeyDrilldown(apiKeyId: number) {
     modelsError: modelsResult.status === 'rejected',
   }
 }
-function closeKeyDrilldown() { selectedKeyId.value = null; keyDrilldown.value = { keyInfo: null, daily: null, models: [], loading: false, dailyLoading: false, modelsLoading: false, dailyError: false, modelsError: false } }
+function closeKeyDrilldown() {
+  ++drilldownVersion
+  selectedKeyId.value = null
+  keyDrilldown.value = { keyInfo: null, daily: null, models: [], loading: false, dailyLoading: false, modelsLoading: false, dailyError: false, modelsError: false }
+}
 async function openErrorDetail(id: number) {
   const version = ++errorDetailRequestVersion
   errorDetailBodyVisible.value = false
@@ -448,15 +502,52 @@ function closeErrorDetail() {
   errorDetailError.value = false
   errorDetailBodyVisible.value = false
 }
-function onVisibilityChange() { documentHidden.value = document.hidden; if (!document.hidden && refreshSeconds.value > 0 && !loading.value) { countdown.value = refreshSeconds.value; void refreshAll() } }
+function onVisibilityChange() {
+  documentHidden.value = document.hidden
+  syncTimers()
+  if (!documentHidden.value && refreshSeconds.value > 0 && !loading.value) {
+    countdown.value = refreshSeconds.value
+    void refreshAll()
+  }
+}
 function onDismissed() { if (snapshot.value) snapshot.value.lowBalance = profileLowBalance(snapshot.value.profile) }
-watch(() => authStore.user?.id, (id, previous) => { if (id === previous) return; ++requestSequence.value; abortController?.abort(); snapshot.value = null; selectedKeyId.value = null; if (id != null) { loadRefreshPreference(); restartTimer(); void refreshAll() } })
-// The pulse stops ten minutes after the last call even when the page is not refreshing.
-let pulseTimer: ReturnType<typeof setInterval> | null = null
-onMounted(() => { pulseTimer = setInterval(() => { pulseClock.value = Date.now() }, 30_000) })
-onBeforeUnmount(() => { if (pulseTimer) clearInterval(pulseTimer) })
-onMounted(() => { loadRefreshPreference(); dismissedListener = onDismissed; window.addEventListener('account-insights-warning-dismissed', dismissedListener); window.addEventListener('account-insights-warning-changed', dismissedListener); document.addEventListener('visibilitychange', onVisibilityChange); restartTimer(); void refreshAll() })
-onBeforeUnmount(() => { ++requestSequence.value; abortController?.abort(); errorDetailRequestVersion += 1; if (timer) clearInterval(timer); timer = null; document.removeEventListener('visibilitychange', onVisibilityChange); if (dismissedListener) { window.removeEventListener('account-insights-warning-dismissed', dismissedListener); window.removeEventListener('account-insights-warning-changed', dismissedListener) } })
+watch(() => authStore.user?.id, (id, previous) => {
+  if (id === previous) return
+  ++requestSequence.value
+  abortController?.abort()
+  refreshQueued = false
+  clearRefreshState()
+  closeKeyDrilldown()
+  closeErrorDetail()
+  snapshot.value = null
+  error.value = false
+  lastGoodAt.value = ''
+  updatedAt.value = ''
+  if (id != null) {
+    if (!isDashboardRangeValid(range.value)) range.value = makePreset('7d')
+    loadRefreshPreference()
+    void refreshAll()
+  }
+  syncTimers()
+})
+onMounted(() => {
+  loadRefreshPreference()
+  window.addEventListener('account-insights-warning-dismissed', onDismissed)
+  window.addEventListener('account-insights-warning-changed', onDismissed)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  syncTimers()
+  void refreshAll()
+})
+onBeforeUnmount(() => {
+  ++drilldownVersion
+  ++requestSequence.value
+  ++errorDetailRequestVersion
+  abortController?.abort()
+  stopTimers()
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  window.removeEventListener('account-insights-warning-dismissed', onDismissed)
+  window.removeEventListener('account-insights-warning-changed', onDismissed)
+})
 </script>
 
 <style scoped>

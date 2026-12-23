@@ -17,17 +17,18 @@
               <span class="truncate">{{ model }}</span>
             </span>
             <button
+              :aria-label="t('common.removeValue', { value: model })"
               type="button"
               @click.stop="removeModel(model)"
               class="shrink-0 rounded-full hover:bg-gray-200 dark:hover:bg-dark-500"
             >
-              <Icon name="x" size="xs" class="h-3.5 w-3.5" :stroke-width="2" />
+              <Icon name="x" size="xs" class="h-3.5 w-3.5" />
             </button>
           </span>
         </div>
         <div class="mt-2 flex items-center justify-between border-t border-gray-200 pt-2 dark:border-dark-600">
           <span class="text-xs text-gray-400">{{ t('admin.accounts.modelCount', { count: modelValue.length }) }}</span>
-          <Icon name="chevronDown" size="md" class="text-gray-400" :stroke-width="2" />
+          <Icon name="chevronDown" size="md" class="text-gray-400" />
         </div>
       </div>
       <!-- Dropdown List -->
@@ -37,6 +38,7 @@
       >
         <div class="sticky top-0 border-b border-gray-200 bg-white p-2 dark:border-dark-600 dark:bg-dark-700">
           <input
+            :aria-label="t('admin.accounts.searchModels')"
             v-model="searchQuery"
             type="text"
             class="input w-full text-sm"
@@ -66,7 +68,7 @@
                     : 'border-gray-300 dark:border-dark-500'
                 ]"
               >
-                <Icon name="check" size="xs" v-if="modelValue.includes(model.value)" :stroke-width="3" />
+                <Icon name="check" size="xs" v-if="modelValue.includes(model.value)" />
               </span>
               <ModelIcon :model="model.value" size="18px" />
               <span class="truncate text-gray-900 dark:text-white">{{ model.value }}</span>
@@ -119,9 +121,9 @@
 
     <!-- Custom Model Input -->
     <div class="mb-3">
-      <label class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.accounts.customModelName') }}</label>
+      <label :for="`${fieldId}-custom-model`" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.accounts.customModelName') }}</label>
       <div class="flex gap-2">
-        <input
+        <input :id="`${fieldId}-custom-model`"
           v-model="customModel"
           type="text"
           class="input flex-1"
@@ -143,7 +145,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onUnmounted } from 'vue'
+import { useId, ref, computed, watch, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { accountsAPI } from '@/api/admin/accounts'
@@ -154,6 +156,8 @@ import Icon from '@/components/icons/Icon.vue'
 import { allModels, getModelsByPlatform } from '@/composables/useModelWhitelist'
 import { supportsUpstreamModelSync } from '@/constants/platformCatalog'
 import { extractApiErrorMessage } from '@/utils/apiError'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 

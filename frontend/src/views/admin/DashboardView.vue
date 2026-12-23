@@ -15,10 +15,10 @@
                   {{ t('admin.dashboard.apiKeys') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="stats.total_api_keys" />
+                  <GlitchValue :value="formatNumber(stats.total_api_keys)" />
                 </p>
                 <p class="text-xs text-green-600 dark:text-green-400">
-                  <GlitchValue :value="stats.active_api_keys" /> {{ t('common.active') }}
+                  <GlitchValue :value="formatNumber(stats.active_api_keys)" /> {{ t('common.active') }}
                 </p>
               </div>
             </div>
@@ -32,14 +32,14 @@
                   {{ t('admin.dashboard.accounts') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="stats.total_accounts" />
+                  <GlitchValue :value="formatNumber(stats.total_accounts)" />
                 </p>
                 <p class="text-xs">
                   <span class="text-green-600 dark:text-green-400"
-                    ><GlitchValue :value="stats.normal_accounts" /> {{ t('common.active') }}</span
+                    ><GlitchValue :value="formatNumber(stats.normal_accounts)" /> {{ t('common.active') }}</span
                   >
                   <span v-if="stats.error_accounts > 0" class="ml-1 text-red-500"
-                    ><GlitchValue :value="stats.error_accounts" /> {{ t('common.error') }}</span
+                    ><GlitchValue :value="formatNumber(stats.error_accounts)" /> {{ t('common.error') }}</span
                   >
                 </p>
               </div>
@@ -54,7 +54,7 @@
                   {{ t('admin.dashboard.todayRequests') }}
                 </p>
                 <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="stats.today_requests" />
+                  <GlitchValue :value="formatNumber(stats.today_requests)" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
                   {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_requests)" />
@@ -71,7 +71,7 @@
                   {{ t('admin.dashboard.users') }}
                 </p>
                 <p class="text-xl font-bold text-emerald-600 dark:text-emerald-400">
-                  +<GlitchValue :value="stats.today_new_users" />
+                  <GlitchValue :value="formatNumber(stats.today_new_users, true)" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
                   {{ t('common.total') }}: <GlitchValue :value="formatNumber(stats.total_users)" />
@@ -83,70 +83,19 @@
 
         <!-- Row 2: Token Stats -->
         <DashboardStatGrid>
-          <!-- Today Tokens -->
-          <div class="card p-4">
-            <div class="flex items-center gap-3">
-              <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.todayTokens') }}
-                </p>
-                <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="formatTokens(stats.today_tokens)" />
-                </p>
-                <p class="text-xs">
-                  <span
-                    class="text-green-600 dark:text-green-400"
-                    :title="t('admin.dashboard.actual')"
-                    >¥<GlitchValue :value="formatCost(stats.today_actual_cost)" /></span
-                  >
-                  <span class="text-gray-400 dark:text-gray-500"> / </span>
-                  <span
-                    class="text-orange-500 dark:text-orange-400"
-                    :title="t('admin.dashboard.accountCost')"
-                    >¥<GlitchValue :value="formatCost(stats.today_account_cost)" /></span
-                  >
-                  <span class="text-gray-400 dark:text-gray-500"> / </span>
-                  <span
-                    class="text-gray-400 dark:text-gray-500"
-                    :title="t('admin.dashboard.standard')"
-                    >¥<GlitchValue :value="formatCost(stats.today_cost)" /></span
-                  >
-                </p>
+          <div v-for="item in tokenReadings" :key="item.key" class="card p-4">
+            <p class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ item.label }}</p>
+            <p class="text-xl font-bold text-gray-900 dark:text-white">
+              <GlitchValue :value="formatTokens(item.tokens)" />
+            </p>
+            <dl class="token-costs text-xs">
+              <div v-for="cost in item.costs" :key="cost.label">
+                <dt class="text-gray-500 dark:text-gray-400">{{ cost.label }}</dt>
+                <dd :class="cost.tone" :title="cost.full">
+                  <GlitchValue :value="cost.amount" />
+                </dd>
               </div>
-            </div>
-          </div>
-
-          <!-- Total Tokens -->
-          <div class="card p-4">
-            <div class="flex items-center gap-3">
-              <div>
-                <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                  {{ t('admin.dashboard.totalTokens') }}
-                </p>
-                <p class="text-xl font-bold text-gray-900 dark:text-white">
-                  <GlitchValue :value="formatTokens(stats.total_tokens)" />
-                </p>
-                <p class="text-xs">
-                  <span
-                    class="text-green-600 dark:text-green-400"
-                    :title="t('admin.dashboard.actual')"
-                    >¥<GlitchValue :value="formatCost(stats.total_actual_cost)" /></span
-                  >
-                  <span class="text-gray-400 dark:text-gray-500"> / </span>
-                  <span
-                    class="text-orange-500 dark:text-orange-400"
-                    :title="t('admin.dashboard.accountCost')"
-                    >¥<GlitchValue :value="formatCost(stats.total_account_cost)" /></span
-                  >
-                  <span class="text-gray-400 dark:text-gray-500"> / </span>
-                  <span
-                    class="text-gray-400 dark:text-gray-500"
-                    :title="t('admin.dashboard.standard')"
-                    >¥<GlitchValue :value="formatCost(stats.total_cost)" /></span
-                  >
-                </p>
-              </div>
-            </div>
+            </dl>
           </div>
 
           <!-- Performance (RPM/TPM) -->
@@ -156,13 +105,13 @@
                 <p class="text-xs font-medium text-gray-500 dark:text-gray-400">
                   {{ t('admin.dashboard.performance') }}
                 </p>
-                <div class="flex items-baseline gap-2">
+                <div class="flex flex-wrap items-baseline gap-x-2">
                   <p class="text-xl font-bold text-gray-900 dark:text-white">
                     <GlitchValue :value="formatTokens(stats.rpm)" />
                   </p>
                   <span class="text-xs text-gray-500 dark:text-gray-400">RPM</span>
                 </div>
-                <div class="flex items-baseline gap-2">
+                <div class="flex flex-wrap items-baseline gap-x-2">
                   <p class="text-sm font-semibold text-violet-600 dark:text-violet-400">
                     <GlitchValue :value="formatTokens(stats.tpm)" />
                   </p>
@@ -183,7 +132,7 @@
                   <GlitchValue :value="formatDuration(stats.average_duration_ms)" />
                 </p>
                 <p class="text-xs text-gray-500 dark:text-gray-400">
-                  <GlitchValue :value="stats.active_users" /> {{ t('admin.dashboard.activeUsers') }}
+                  <GlitchValue :value="formatNumber(stats.active_users)" /> {{ t('admin.dashboard.activeUsers') }}
                 </p>
               </div>
             </div>
@@ -282,7 +231,7 @@
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
-import { cnyCost } from '@/utils/currency'
+import { cnyCost, formatCny, groupReading } from '@/utils/currency'
 
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -404,20 +353,39 @@ const formatTokens = (value: number | undefined): string => {
   return value.toLocaleString()
 }
 
-const toFiniteNumber = (value: unknown): number => {
-  const numberValue = Number(value)
-  return Number.isFinite(numberValue) ? numberValue : 0
+const formatNumber = (value: number | null | undefined, signed = false): string => {
+  const count = Number(value)
+  if (value == null || !Number.isFinite(count)) return '—'
+  return signed ? count.toLocaleString(undefined, { signDisplay: 'exceptZero' }) : count.toLocaleString()
 }
 
-const formatNumber = (value: number | null | undefined): string => {
-  return toFiniteNumber(value).toLocaleString()
+function tokenCost(label: string, value: number | null | undefined, tone: string) {
+  const amount = value == null ? '-' : cnyCost(value)
+  return {
+    label,
+    tone,
+    amount: amount === '-' ? '—' : '¥' + amount,
+    full: /[KMBT]$/.test(amount) ? groupReading(formatCny(value)) : undefined
+  }
 }
 
-const formatCost = (value: number | null | undefined): string => {
-  return cnyCost(value)
-}
+const tokenReadings = computed(() => {
+  const data = stats.value
+  if (!data) return []
+  return (['today', 'total'] as const).map(key => ({
+    key,
+    label: t(key === 'today' ? 'admin.dashboard.todayTokens' : 'admin.dashboard.totalTokens'),
+    tokens: data[`${key}_tokens`],
+    costs: [
+      tokenCost(t('admin.dashboard.actual'), data[`${key}_actual_cost`], 'text-green-600 dark:text-green-400'),
+      tokenCost(t('admin.dashboard.accountCost'), data[`${key}_account_cost`], 'text-orange-500 dark:text-orange-400'),
+      tokenCost(t('admin.dashboard.standard'), data[`${key}_cost`], 'text-gray-500 dark:text-gray-400')
+    ]
+  }))
+})
 
 const formatDuration = (ms: number): string => {
+  if (!Number.isFinite(ms)) return '—'
   if (ms >= 1000) {
     return `${(ms / 1000).toFixed(2)}s`
   }
@@ -640,6 +608,16 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.token-costs { margin-top: var(--ag-g-7); }
+.token-costs > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--ag-g-7);
+}
+.token-costs dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
 /* Full-width charts are double golden rectangles (2.618 : 1); the split user chart is one golden rectangle. */
 .ag-dashboard-charts :deep(.ag-token-canvas) {
   height: auto;

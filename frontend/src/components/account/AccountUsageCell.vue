@@ -219,10 +219,11 @@
 
     <!-- Antigravity OAuth accounts: fetch usage from API -->
     <template v-else-if="account.platform === 'antigravity' && account.type === 'oauth'">
-      <div v-if="todayStats" class="mb-1 text-[10px] text-gray-500 dark:text-gray-400">
-        {{ formatKeyRequests }} req · {{ formatKeyTokens }} ·
+      <div v-if="todayStats" class="ag-readings mb-1 text-xs text-gray-500 dark:text-gray-400">
+        <span :title="t('admin.accounts.stats.requests')">{{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}</span>
+        <span>{{ formatKeyTokens }}</span>
         <span :title="t('usage.accountBilled')">A ¥{{ formatKeyCost }}</span>
-        <span v-if="todayStats.user_cost != null" :title="t('usage.userBilled')"> · U ¥{{ formatKeyUserCost }}</span>
+        <span v-if="todayStats.user_cost != null" :title="t('usage.userBilled')">U ¥{{ formatKeyUserCost }}</span>
       </div>
       <!-- 账户类型徽章 -->
       <div v-if="antigravityTierLabel" class="mb-1 flex items-center gap-1">
@@ -235,17 +236,13 @@
           {{ antigravityTierLabel }}
         </span>
         <!-- 不合格账户警告图标 -->
-        <span
+        <HelpTooltip
           v-if="hasIneligibleTiers"
-          class="group relative cursor-help"
-        >
-          <Icon name="exclamationCircle" size="compact" class="text-red-500" />
-          <span
-            class="pointer-events-none absolute left-0 top-full z-50 mt-1 w-80 whitespace-normal break-words rounded bg-gray-900 px-3 py-2 text-xs leading-relaxed text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-gray-700"
-          >
-            {{ t('admin.accounts.ineligibleWarning') }}
-          </span>
-        </span>
+          icon="exclamationCircle"
+          :spaced="false"
+          width-class="w-80"
+          :content="t('admin.accounts.ineligibleWarning')"
+        />
       </div>
 
       <!-- Forbidden state (403) -->
@@ -320,7 +317,7 @@
         />
 
         <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-          💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
+          <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
         </div>
       </div>
 
@@ -371,11 +368,11 @@
         />
 
         <div v-if="aiCreditsDisplay" class="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
-          💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
+          <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
         </div>
       </div>
       <div v-else-if="aiCreditsDisplay" class="text-[10px] text-gray-500 dark:text-gray-400">
-        💳 {{ t('admin.accounts.aiCreditsBalance') }}: {{ aiCreditsDisplay }}
+        <Icon name="banknote" size="sm" class="mr-1 inline-block align-middle" />{{ t('admin.accounts.aiCreditsBalance') }} {{ aiCreditsDisplay }}
       </div>
       <div v-else class="text-xs text-gray-400">-</div>
 
@@ -392,7 +389,7 @@
           :disabled="activeQueryLoading"
           @click="loadActiveUsage"
         >
-          <Icon name="refresh" size="2xs" :stroke-width="2" :class="{ 'animate-spin': activeQueryLoading }" aria-hidden="true" />
+          <Icon name="refresh" size="2xs" :class="{ 'animate-spin': activeQueryLoading }" aria-hidden="true" />
           {{ t('admin.accounts.usageWindow.activeQuery') }}
         </button>
       </div>
@@ -547,27 +544,23 @@
           {{ geminiAuthTypeLabel }}
         </span>
         <!-- Help icon -->
-        <span
+        <HelpTooltip
           v-if="showGeminiQuotaPolicy"
-          class="group relative cursor-help"
+          data-testid="gemini-quota-policy"
+          :dialog-label="t('admin.accounts.gemini.quotaPolicy.title')"
+          trigger="click"
+          :spaced="false"
+          width-class="w-80"
         >
-          <Icon name="questionCircle" size="compact" class="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300" />
-          <span
-            class="pointer-events-none absolute left-0 top-full z-50 mt-1 w-80 whitespace-normal break-words rounded bg-gray-900 px-3 py-2 text-xs leading-relaxed text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:bg-gray-700"
-          >
-            <div class="font-semibold mb-1">{{ t('admin.accounts.gemini.quotaPolicy.title') }}</div>
-            <div class="mb-2 text-gray-300">{{ t('admin.accounts.gemini.quotaPolicy.note') }}</div>
-            <div class="space-y-1">
-              <div><strong>{{ geminiQuotaPolicyChannel }}:</strong></div>
-              <div class="pl-2">• {{ geminiQuotaPolicyLimits }}</div>
-              <div class="mt-2">
-                <a :href="geminiQuotaPolicyDocsUrl" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:text-blue-300 underline">
-                  {{ t('admin.accounts.gemini.quotaPolicy.columns.docs') }} →
-                </a>
-              </div>
-            </div>
-          </span>
-        </span>
+          <div class="mb-1 font-semibold">{{ t('admin.accounts.gemini.quotaPolicy.title') }}</div>
+          <div class="mb-2">{{ t('admin.accounts.gemini.quotaPolicy.note') }}</div>
+          <strong>{{ geminiQuotaPolicyChannel }}</strong>
+          <p class="mt-1">{{ geminiQuotaPolicyLimits }}</p>
+          <a :href="geminiQuotaPolicyDocsUrl" target="_blank" rel="noopener noreferrer" class="mt-2 inline-flex items-center gap-1 underline">
+            {{ t('admin.accounts.gemini.quotaPolicy.columns.docs') }}
+            <Icon name="externalLink" size="compact" aria-hidden="true" />
+          </a>
+        </HelpTooltip>
       </div>
 
       <!-- Usage data or unlimited flow -->
@@ -576,19 +569,18 @@
           v-if="showGeminiTodayStats && todayStats"
           class="mb-0.5 flex items-center"
         >
-          <div class="flex items-center gap-1.5 text-[9px] text-gray-500 dark:text-gray-400">
-            <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
-              {{ formatKeyRequests }} req
+          <div class="ag-readings text-xs text-gray-500 dark:text-gray-400">
+            <span :title="t('admin.accounts.stats.requests')">
+              {{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}
             </span>
-            <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
+            <span>
               {{ formatKeyTokens }}
             </span>
-            <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800" :title="t('usage.accountBilled')">
+            <span :title="t('usage.accountBilled')">
               A ¥{{ formatKeyCost }}
             </span>
             <span
               v-if="todayStats.user_cost != null"
-              class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800"
               :title="t('usage.userBilled')"
             >
               U ¥{{ formatKeyUserCost }}
@@ -691,19 +683,18 @@
         v-if="todayStats"
         class="mb-0.5 flex items-center"
       >
-        <div class="flex items-center gap-1.5 text-[9px] text-gray-500 dark:text-gray-400">
-          <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
-            {{ formatKeyRequests }} req
+        <div class="ag-readings text-xs text-gray-500 dark:text-gray-400">
+          <span :title="t('admin.accounts.stats.requests')">
+            {{ formatKeyRequests }} {{ t('admin.accounts.requestUnit') }}
           </span>
-          <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800">
+          <span>
             {{ formatKeyTokens }}
           </span>
-          <span class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800" :title="t('usage.accountBilled')">
+          <span :title="t('usage.accountBilled')">
             A ¥{{ formatKeyCost }}
           </span>
           <span
             v-if="todayStats.user_cost != null"
-            class="rounded bg-gray-100 px-1.5 py-0.5 dark:bg-gray-800"
             :title="t('usage.userBilled')"
           >
             U ¥{{ formatKeyUserCost }}

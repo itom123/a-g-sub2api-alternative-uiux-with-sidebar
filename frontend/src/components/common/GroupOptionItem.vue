@@ -11,6 +11,7 @@
         :platform="platform"
         :subscription-type="subscriptionType"
         :show-rate="false"
+        :truncate="false"
         class="groupOptionItemBadge"
       />
       <!-- Row 2: description with top spacing -->
@@ -44,7 +45,7 @@
         </span>
       </div>
       <!-- Checkmark -->
-      <Icon name="check" size="sm" v-if="showCheckmark && selected" class="shrink-0 text-primary-600 dark:text-primary-400" :stroke-width="2" />
+      <Icon name="check" size="sm" v-if="showCheckmark && selected" class="shrink-0 text-primary-600 dark:text-primary-400" />
     </div>
   </div>
 </template>
@@ -133,7 +134,7 @@ const ratePillClass = computed(() => {
 <style scoped>
 /* Selection identities are body copy; compact badges elsewhere keep their size. */
 .groupOptionItemBadge { align-items: flex-start; border: 0 !important; padding: 0; }
-.groupOptionItemBadge :deep(span.min-w-0) {
+.groupOptionItemBadge :deep(.ag-group-name) {
   font-size: var(--ag-type-body);
   line-height: var(--ag-lead-body);
   font-weight: 600;

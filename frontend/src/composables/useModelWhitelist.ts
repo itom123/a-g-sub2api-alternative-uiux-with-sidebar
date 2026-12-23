@@ -496,35 +496,27 @@ const bedrockPresetMappings = [
 // 使用 fetchAntigravityDefaultMappings() 异步获取
 import { getAntigravityDefaultModelMapping } from '@/api/admin/accounts'
 
-let _antigravityDefaultMappingsCache: { from: string; to: string }[] | null = null
+let antigravityDefaults: ModelMappingEntry[] | null = null
 
-export async function fetchAntigravityDefaultMappings(): Promise<{ from: string; to: string }[]> {
-  if (_antigravityDefaultMappingsCache !== null) {
-    return _antigravityDefaultMappingsCache
+export async function fetchAntigravityDefaultMappings(): Promise<ModelMappingEntry[]> {
+  if (antigravityDefaults === null) {
+    try {
+      const mapping = await getAntigravityDefaultModelMapping()
+      // A list response can contain a numeric total or an array of items.
+      // The editor needs string targets for wildcard checks and text inputs.
+      if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping) ||
+          Object.values(mapping).some(target => typeof target !== 'string')) {
+        return []
+      }
+      antigravityDefaults = Object.entries(mapping).map(([from, to]) => ({ from, to }))
+    } catch (e) {
+      console.warn('[fetchAntigravityDefaultMappings] API failed, using empty fallback', e)
+      return []
+    }
   }
-  try {
-    const mapping = await getAntigravityDefaultModelMapping()
-    _antigravityDefaultMappingsCache = Object.entries(mapping).map(([from, to]) => ({ from, to }))
-  } catch (e) {
-    console.warn('[fetchAntigravityDefaultMappings] API failed, using empty fallback', e)
-    return []
-  }
-  return _antigravityDefaultMappingsCache
+  // Each dialog edits its own rows. A shallow array copy shares the objects.
+  return antigravityDefaults.map(row => ({ ...row }))
 }
-
-// =====================
-// 常用错误码
-// =====================
-
-export const commonErrorCodes = [
-  { value: 401, label: 'Unauthorized' },
-  { value: 403, label: 'Forbidden' },
-  { value: 429, label: 'Rate Limit' },
-  { value: 500, label: 'Server Error' },
-  { value: 502, label: 'Bad Gateway' },
-  { value: 503, label: 'Unavailable' },
-  { value: 529, label: 'Overloaded' }
-]
 
 // =====================
 // 辅助函数

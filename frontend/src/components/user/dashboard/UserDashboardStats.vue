@@ -10,9 +10,9 @@
 
     <div class="account-overview" data-testid="account-overview">
       <section class="card account-hero" data-testid="balance-card">
-        <div>
+        <div class="account-hero-amount">
           <p class="account-caption">{{ t('accountInsights.balance.title') }}</p>
-          <p class="account-hero-figure" data-testid="account-balance"><GlitchValue :value="profile ? formatUsageMoney(profile.balance) : '—'" /></p>
+          <p class="account-hero-figure" data-testid="account-balance" :style="{ '--ag-digits': balanceText.length }"><GlitchValue :value="balanceText" /></p>
         </div>
         <UserDashboardRunway
           v-if="profile"
@@ -38,10 +38,10 @@
         <p v-if="!hasRate" class="account-hint">{{ t('accountInsights.warning.currencyHint') }}</p>
       </section>
       <div class="account-figures ag-stat-grid">
-        <Stat variant="tile" data-testid="active-keys-card" :label="t('accountInsights.stats.activeKeys')" :value="number(dashboardStats?.active_api_keys)" :exact="number(dashboardStats?.active_api_keys)" support="" />
-        <Stat variant="tile" data-testid="total-keys-card" :label="t('accountInsights.stats.totalKeys')" :value="number(dashboardStats?.total_api_keys)" :exact="number(dashboardStats?.total_api_keys)" support="" />
+        <AccountMetric tile data-testid="active-keys-card" :label="t('accountInsights.stats.activeKeys')" :value="liveCount(dashboardStats?.active_api_keys)" :exact="number(dashboardStats?.active_api_keys)" />
+        <AccountMetric tile data-testid="total-keys-card" :label="t('accountInsights.stats.totalKeys')" :value="liveCount(dashboardStats?.total_api_keys)" :exact="number(dashboardStats?.total_api_keys)" />
         <div class="account-rates" data-testid="current-rates" :aria-label="t('accountInsights.stats.currentRates')" role="group">
-          <Stat v-for="metric in rateMetrics" :key="metric.key" variant="tile" v-bind="{ label: metric.label, value: metric.value, exact: metric.exact, support: metric.support }" :data-metric="metric.key" />
+          <AccountMetric v-for="metric in rateMetrics" :key="metric.key" tile v-bind="{ label: metric.label, value: metric.value, exact: metric.exact, support: metric.support }" :data-metric="metric.key" />
         </div>
       </div>
     </div>
@@ -56,7 +56,7 @@
           <p v-if="range" class="account-section-meta">{{ range.startDate }} – {{ range.endDate }}</p>
         </header>
         <div class="account-kpis" data-testid="primary-metrics">
-          <Stat v-for="metric in primaryMetrics" :key="metric.key" variant="plain" v-bind="{ label: metric.label, value: metric.value, exact: metric.exact, support: metric.support }" :data-metric="metric.key" />
+          <AccountMetric v-for="metric in primaryMetrics" :key="metric.key" context-only v-bind="{ label: metric.label, value: metric.value, exact: metric.exact, support: metric.support }" :data-metric="metric.key" />
         </div>
 
         <section class="account-composition" aria-labelledby="account-token-composition" data-testid="token-composition">
@@ -67,7 +67,7 @@
           <div class="account-composition-legend">
             <dl v-for="metric in tokenMetrics" :key="metric.key" class="account-metric" :data-metric="metric.key">
               <dt class="account-metric-label"><i class="account-composition-key" :data-series="metric.series" aria-hidden="true" />{{ metric.label }}</dt>
-              <dd class="account-metric-value" :title="`${metric.label}: ${metric.exact}`" :aria-label="`${metric.label}: ${metric.exact}`"><GlitchValue :value="metric.value" /></dd>
+              <dd class="account-metric-value" :style="{ '--ag-digits': metric.value.length }" :title="`${metric.label}: ${metric.exact}`" :aria-label="`${metric.label}: ${metric.exact}`"><GlitchValue :value="metric.value" /></dd>
               <dd class="account-metric-support">{{ metric.shareText }}</dd>
             </dl>
           </div>
@@ -142,6 +142,7 @@ import UserDashboardRunway from './core/UserDashboardRunway.vue'
 import type { DaySpend, TopUp } from './core/runwayModel'
 import type { ActiveNowWindow } from './insights/types'
 import GlitchValue from '@/components/common/GlitchValue.vue'
+import AccountMetric from './AccountMetric.vue'
 import ModelShareMeter from '@/components/charts/ModelShareMeter.vue'
 
 interface PlatformCard extends PlatformDashboardStats { isOther?: boolean; quota?: PlatformQuotaItem }
@@ -187,6 +188,9 @@ const canTopUp = computed(() => paletteEntries.value.some((entry) => entry.path 
 const quotaWindows = ['daily', 'weekly', 'monthly'] as const
 const platformOrder = ['openai', 'anthropic', 'gemini', 'antigravity', 'grok', 'typesafe']
 function number(value: number | null | undefined): string { return value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toLocaleString() }
+function liveCount(value: number | null | undefined) {
+  return value != null && Math.abs(value) >= 1e7 ? formatUsageCount(value) : formatUsageInteger(value)
+}
 function formatUsd(value: number | null | undefined): string { return value == null || !Number.isFinite(Number(value)) ? '—' : Number(value).toFixed(4) }
 function cost(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(Number(value))) return '—'
@@ -202,6 +206,7 @@ function exactWithUnit(value: number | null | undefined, unit: string): string {
   const formatted = exactNumber(value)
   return formatted === '—' ? formatted : `${formatted} ${unit}`
 }
+const balanceText = computed(() => props.profile ? formatUsageMoney(props.profile.balance) : '—')
 const primaryMetrics = computed(() => [
   { key: 'rangeSpend', label: t('accountInsights.stats.rangeSpend'), value: formatUsageMoney(props.rangeStats?.total_actual_cost), exact: exactWithUnit(props.rangeStats?.total_actual_cost, 'USD'), support: t('accountInsights.stats.selectedRange') },
   { key: 'requests', label: t('accountInsights.stats.requests'), value: formatUsageInteger(props.rangeStats?.total_requests), exact: exactNumber(props.rangeStats?.total_requests), support: t('accountInsights.stats.selectedRange') },
@@ -209,8 +214,8 @@ const primaryMetrics = computed(() => [
   { key: 'averageResponse', label: t('accountInsights.stats.averageResponse'), value: formatUsageDuration(props.rangeStats?.average_duration_ms), exact: exactWithUnit(props.rangeStats?.average_duration_ms, 'ms'), support: t('accountInsights.stats.selectedRange') },
 ])
 const rateMetrics = computed(() => [
-  { key: 'rpm', label: t('accountInsights.stats.rpm'), value: formatUsageInteger(props.dashboardStats?.rpm), exact: exactNumber(props.dashboardStats?.rpm), support: t('accountInsights.stats.recentAverage') },
-  { key: 'tpm', label: t('accountInsights.stats.tpm'), value: formatUsageInteger(props.dashboardStats?.tpm), exact: exactNumber(props.dashboardStats?.tpm), support: t('accountInsights.stats.recentAverage') },
+  { key: 'rpm', label: t('accountInsights.stats.rpm'), value: liveCount(props.dashboardStats?.rpm), exact: exactNumber(props.dashboardStats?.rpm), support: t('accountInsights.stats.recentAverage') },
+  { key: 'tpm', label: t('accountInsights.stats.tpm'), value: liveCount(props.dashboardStats?.tpm), exact: exactNumber(props.dashboardStats?.tpm), support: t('accountInsights.stats.recentAverage') },
 ])
 // Each bucket keeps the colour it has in the token chart (input, output, cache creation, cache read).
 const SERIES: Record<string, number> = { freshInput: 0, output: 1, cacheCreation: 2, cacheRead: 3 }
@@ -281,18 +286,6 @@ function platformName(item: PlatformCard): string { return item.isOther ? t('das
 /** A platform's share of the spend across every row, 0–100. */
 function platformShare(item: PlatformCard): number { return platformSpend.value > 0 ? Math.max(0, Number(item.total_actual_cost) || 0) / platformSpend.value * 100 : 0 }
 function shareText(item: PlatformCard): string { const share = platformShare(item); return share > 0 && share < 0.1 ? '<0.1%' : `${share.toFixed(1)}%` }
-
-// A metric: a bordered tile in the overview, or a ruled block inside a card.
-const Stat = defineComponent({
-  props: { label: String, value: String, exact: String, support: String, supportValue: String, variant: { type: String, default: 'plain' } },
-  setup(p) {
-    return () => h('dl', { class: ['account-metric', p.variant === 'tile' ? 'card account-metric-tile' : 'account-metric-plain'] }, [
-      h('dt', { class: 'account-metric-label' }, p.label),
-      h('dd', { class: 'account-metric-value', title: `${p.label}: ${p.exact}`, 'aria-label': `${p.label}: ${p.exact}` }, [h(GlitchValue, { value: p.value })]),
-      h('dd', { class: 'account-metric-support' }, [h('span', p.support), p.supportValue == null ? null : h('span', { class: 'whitespace-nowrap' }, p.supportValue)]),
-    ])
-  },
-})
 
 // One quota window: name and use on one line, then the meter (or a hatched bar when there is no limit), then the reset.
 const QuotaBar = defineComponent({

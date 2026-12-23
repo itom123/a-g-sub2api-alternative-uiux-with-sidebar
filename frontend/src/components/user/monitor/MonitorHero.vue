@@ -2,7 +2,7 @@
   <section class="py-3 md:py-4">
     <div class="flex items-center justify-end gap-3 flex-wrap">
       <div
-        role="tablist"
+        role="tablist" :aria-label="t('admin.dashboard.timeRange')" @keydown="navigateOptions"
         class="ag-segmented ag-segmented-sm"
       >
         <button
@@ -10,7 +10,7 @@
           :key="opt.value"
           type="button"
           role="tab"
-          :aria-selected="window === opt.value"
+          :aria-selected="window === opt.value" :tabindex="window === opt.value ? 0 : -1"
           class="px-3 py-1 rounded-lg transition-colors"
           :class="window === opt.value
             ? 'bg-white dark:bg-dark-700 shadow-sm text-gray-900 dark:text-white font-semibold'
@@ -56,6 +56,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'

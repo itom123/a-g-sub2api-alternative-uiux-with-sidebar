@@ -31,6 +31,7 @@
         </div>
         <template v-else>
           <input
+            :aria-label="t('admin.affiliates.withdraw.user')"
             v-model="userQuery"
             type="text"
             class="input"
@@ -63,10 +64,7 @@
       >
         <div class="flex items-center justify-between text-sm">
           <span class="text-gray-500 dark:text-dark-400">{{ t('admin.affiliates.withdraw.availableQuota') }}</span>
-          <span
-            v-if="overviewLoading"
-            class="h-4 w-4 animate-spin rounded-full border-2 border-primary-500 border-t-transparent"
-          ></span>
+          <LoadingSpinner v-if="overviewLoading" size="sm" />
           <span v-else class="font-semibold text-gray-900 dark:text-white" data-test="withdraw-available-quota">
             ¥{{ formatPreciseAmount(availableQuota) }}
           </span>
@@ -75,9 +73,9 @@
       </div>
 
       <div>
-        <label class="input-label">{{ t('admin.affiliates.withdraw.amount') }}</label>
+        <label :for="`${fieldId}-amount`" class="input-label">{{ t('admin.affiliates.withdraw.amount') }}</label>
         <div class="flex gap-2">
-          <CurrencyInput
+          <CurrencyInput :id="`${fieldId}-amount`"
             v-model="amount"
             type="number"
             min="0"
@@ -134,11 +132,12 @@
 </template>
 
 <script setup lang="ts">
+import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { cnyPreciseNumber } from '@/utils/currency'
 
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useId, computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import { useAppStore } from '@/stores/app'
@@ -149,6 +148,8 @@ import {
   prepareAffiliateWithdrawOperation,
   type AffiliateWithdrawOperation,
 } from './affiliateWithdrawOperation'
+
+const fieldId = useId()
 
 const props = defineProps<{
   show: boolean

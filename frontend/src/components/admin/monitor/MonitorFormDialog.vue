@@ -7,8 +7,8 @@
   >
     <form id="channel-monitor-form" @submit.prevent="handleSubmit" class="space-y-5">
       <div>
-        <label class="input-label">{{ t('admin.channelMonitor.form.name') }} <span class="text-red-500">*</span></label>
-        <input v-model="form.name" type="text" required class="input" :placeholder="t('admin.channelMonitor.form.namePlaceholder')" />
+        <label :for="`${fieldId}-name`" class="input-label">{{ t('admin.channelMonitor.form.name') }} <span class="text-red-500">*</span></label>
+        <input :id="`${fieldId}-name`" v-model="form.name" type="text" required class="input" :placeholder="t('admin.channelMonitor.form.namePlaceholder')" />
       </div>
 
       <!-- 检测模式：probe（探活）/ quota（仅配额）/ quota_probe（探活+配额） -->
@@ -53,11 +53,11 @@
 
       <!-- 配额模式数据源：关联账号（复用账号侧用量/余额服务） -->
       <div v-if="usesQuotaMode">
-        <label class="input-label">
+        <label :for="`${fieldId}-account-select-value`" class="input-label">
           {{ t('admin.channelMonitor.form.linkedAccount') }} <span class="text-red-500">*</span>
         </label>
         <div data-testid="monitor-linked-account">
-          <Select
+          <Select :id="`${fieldId}-account-select-value`"
             v-model="accountSelectValue"
             :options="accountOptions"
             :placeholder="t('admin.channelMonitor.form.linkedAccountPlaceholder')"
@@ -97,9 +97,9 @@
       </div>
 
       <div v-if="usesProbePart">
-        <label class="input-label">{{ t('admin.channelMonitor.form.endpoint') }} <span class="text-red-500">*</span></label>
+        <label :for="`${fieldId}-endpoint`" class="input-label">{{ t('admin.channelMonitor.form.endpoint') }} <span class="text-red-500">*</span></label>
         <div class="flex gap-2">
-          <input v-model="form.endpoint" data-testid="monitor-endpoint" type="text" required class="input flex-1" :placeholder="t('admin.channelMonitor.form.endpointPlaceholder')" />
+          <input :id="`${fieldId}-endpoint`" v-model="form.endpoint" data-testid="monitor-endpoint" type="text" required class="input flex-1" :placeholder="t('admin.channelMonitor.form.endpointPlaceholder')" />
           <button type="button" @click="useCurrentDomain" class="btn btn-secondary whitespace-nowrap">
             {{ t('admin.channelMonitor.form.useCurrentDomain') }}
           </button>
@@ -107,11 +107,11 @@
       </div>
 
       <div v-if="usesProbePart">
-        <label class="input-label">
+        <label :for="`${fieldId}-api-key`" class="input-label">
           {{ t('admin.channelMonitor.form.apiKey') }}<span v-if="!editing" class="text-red-500"> *</span>
         </label>
         <div class="flex gap-2">
-          <input
+          <input :id="`${fieldId}-api-key`"
             v-model="form.api_key"
             type="password"
             :required="!editing"
@@ -126,8 +126,8 @@
       </div>
 
       <div v-if="usesProbePart">
-        <label class="input-label">{{ t('admin.channelMonitor.form.primaryModel') }} <span class="text-red-500">*</span></label>
-        <input
+        <label :for="`${fieldId}-primary-model`" class="input-label">{{ t('admin.channelMonitor.form.primaryModel') }} <span class="text-red-500">*</span></label>
+        <input :id="`${fieldId}-primary-model`"
           v-model="form.primary_model"
           data-testid="monitor-primary-model"
           type="text"
@@ -149,25 +149,25 @@
       </div>
 
       <div>
-        <label class="input-label">{{ t('admin.channelMonitor.form.groupName') }}</label>
-        <input v-model="form.group_name" type="text" class="input" :placeholder="t('admin.channelMonitor.form.groupNamePlaceholder')" />
+        <label :for="`${fieldId}-group-name`" class="input-label">{{ t('admin.channelMonitor.form.groupName') }}</label>
+        <input :id="`${fieldId}-group-name`" v-model="form.group_name" type="text" class="input" :placeholder="t('admin.channelMonitor.form.groupNamePlaceholder')" />
       </div>
 
       <div>
-        <label class="input-label">{{ t('admin.channelMonitor.form.intervalSeconds') }} <span class="text-red-500">*</span></label>
-        <input v-model.number="form.interval_seconds" type="number" min="15" max="3600" required class="input" />
+        <label :for="`${fieldId}-interval-seconds`" class="input-label">{{ t('admin.channelMonitor.form.intervalSeconds') }} <span class="text-red-500">*</span></label>
+        <input :id="`${fieldId}-interval-seconds`" v-model.number="form.interval_seconds" type="number" min="15" max="3600" required class="input" />
         <p class="mt-1 text-xs text-gray-400">{{ t('admin.channelMonitor.form.intervalSecondsHint') }}</p>
       </div>
 
       <div>
-        <label class="input-label">{{ t('admin.channelMonitor.form.jitterSeconds') }}</label>
-        <input v-model.number="form.jitter_seconds" type="number" min="0" :max="maxJitterSeconds" class="input" />
+        <label :for="`${fieldId}-jitter-seconds`" class="input-label">{{ t('admin.channelMonitor.form.jitterSeconds') }}</label>
+        <input :id="`${fieldId}-jitter-seconds`" v-model.number="form.jitter_seconds" type="number" min="0" :max="maxJitterSeconds" class="input" />
         <p class="mt-1 text-xs text-gray-400">{{ t('admin.channelMonitor.form.jitterSecondsHint') }}</p>
       </div>
 
       <div class="flex items-center justify-between">
-        <label class="input-label mb-0">{{ t('admin.channelMonitor.form.enabled') }}</label>
-        <Toggle v-model="form.enabled" />
+        <label :for="`${fieldId}-switch-enabled`" class="input-label mb-0">{{ t('admin.channelMonitor.form.enabled') }}</label>
+        <Toggle :id="`${fieldId}-switch-enabled`" :aria-label="t('admin.channelMonitor.form.enabled')" v-model="form.enabled" />
       </div>
 
       <!-- 高级设置区：请求模板 + 自定义 headers/body（仅探活模式有意义） -->
@@ -179,8 +179,8 @@
 
         <div class="mt-4 space-y-4">
           <div>
-            <label class="input-label">{{ t('admin.channelMonitor.templateField.label') }}</label>
-            <Select
+            <label :for="`${fieldId}-template-select-value`" class="input-label">{{ t('admin.channelMonitor.templateField.label') }}</label>
+            <Select :id="`${fieldId}-template-select-value`"
               v-model="templateSelectValue"
               :options="templateOptions"
               :placeholder="t('admin.channelMonitor.templateField.placeholder')"
@@ -233,7 +233,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue'
+import { useId, ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -287,6 +287,8 @@ import {
   DEFAULT_OLLAMA_CLOUD_ENDPOINT,
   DEFAULT_INTERVAL_SECONDS,
 } from '@/constants/channelMonitor'
+
+const fieldId = useId()
 
 const props = defineProps<{
   show: boolean

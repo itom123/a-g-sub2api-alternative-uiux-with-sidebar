@@ -75,6 +75,17 @@ beforeEach(() => {
 })
 
 describe('MonitorSettingsPanel platform configuration', () => {
+  it('keeps refresh choices exclusive when the user presses an arrow key', async () => {
+    const wrapper = await panel()
+    const radios = wrapper.get('[role="radiogroup"]').findAll('[role="radio"]')
+    expect(radios.map(item => item.attributes('aria-checked'))).toEqual(['true', 'false'])
+    await radios[0].trigger('keydown', { key: 'ArrowRight' })
+    expect(radios.map(item => item.attributes('aria-checked'))).toEqual(['false', 'true'])
+    expect(radios.map(item => item.attributes('tabindex'))).toEqual(['-1', '0'])
+    expect(button(wrapper, 'save').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
   it('adds a missing provider and saves its models without changing existing settings', async () => {
     const original = config()
     const wrapper = await panel(original)

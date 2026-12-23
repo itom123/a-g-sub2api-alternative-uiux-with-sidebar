@@ -2,26 +2,29 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="min-w-[12rem] flex-1 sm:max-w-64">
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.announcements.searchAnnouncements')"
-              class="input"
-              @input="handleSearch"
+        <RecordToolbar>
+          <template #fields>
+            <div class="min-w-[12rem] flex-1 sm:max-w-64">
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.announcements.searchAnnouncements')"
+                :aria-label="t('admin.announcements.searchAnnouncements')"
+                :title="t('admin.announcements.searchAnnouncements')"
+                :data-ag-short-prompt="t('common.search')"
+                class="input"
+                @input="handleSearch"
+              />
+            </div>
+            <Select
+              v-model="filters.status"
+              :aria-label="t('admin.announcements.columns.status')"
+              :options="statusFilterOptions"
+              class="w-40"
+              @change="handleStatusChange"
             />
-          </div>
-          <Select
-            v-model="filters.status"
-            :options="statusFilterOptions"
-            class="w-40"
-            @change="handleStatusChange"
-          />
-
-          <!-- Right: Action buttons -->
-          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+          </template>
+          <template #tools>
             <button
               @click="loadAnnouncements"
               :disabled="loading"
@@ -34,8 +37,8 @@
               <Icon name="plus" size="md" class="mr-1" />
               {{ t('admin.announcements.createAnnouncement') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -157,36 +160,36 @@
     >
       <form id="announcement-form" @submit.prevent="handleSave" class="space-y-4">
         <div>
-          <label class="input-label">{{ t('admin.announcements.form.title') }}</label>
-          <input v-model="form.title" type="text" class="input" required />
+          <label :for="`${fieldId}-title`" class="input-label">{{ t('admin.announcements.form.title') }}</label>
+          <input :id="`${fieldId}-title`" v-model="form.title" type="text" class="input" required />
         </div>
 
         <div>
-          <label class="input-label">{{ t('admin.announcements.form.content') }}</label>
-          <textarea v-model="form.content" rows="6" class="input" required></textarea>
+          <label :for="`${fieldId}-content`" class="input-label">{{ t('admin.announcements.form.content') }}</label>
+          <textarea :id="`${fieldId}-content`" v-model="form.content" rows="6" class="input" required></textarea>
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.status') }}</label>
-            <Select v-model="form.status" :options="statusOptions" />
+            <label :for="`${fieldId}-status`" class="input-label">{{ t('admin.announcements.form.status') }}</label>
+            <Select :id="`${fieldId}-status`" v-model="form.status" :options="statusOptions" />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.notifyMode') }}</label>
-            <Select v-model="form.notify_mode" :options="notifyModeOptions" />
+            <label :for="`${fieldId}-notify-mode`" class="input-label">{{ t('admin.announcements.form.notifyMode') }}</label>
+            <Select :id="`${fieldId}-notify-mode`" v-model="form.notify_mode" :options="notifyModeOptions" />
             <p class="input-hint">{{ t('admin.announcements.form.notifyModeHint') }}</p>
           </div>
         </div>
 
         <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.startsAt') }}</label>
-            <input v-model="form.starts_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
+            <label :for="`${fieldId}-starts-at-str`" class="input-label">{{ t('admin.announcements.form.startsAt') }}</label>
+            <input :id="`${fieldId}-starts-at-str`" v-model="form.starts_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
             <p class="input-hint">{{ t('admin.announcements.form.startsAtHint') }}</p>
           </div>
           <div>
-            <label class="input-label">{{ t('admin.announcements.form.endsAt') }}</label>
-            <input v-model="form.ends_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
+            <label :for="`${fieldId}-ends-at-str`" class="input-label">{{ t('admin.announcements.form.endsAt') }}</label>
+            <input :id="`${fieldId}-ends-at-str`" v-model="form.ends_at_str" type="datetime-local" max="9999-12-31T23:59" class="input" />
             <p class="input-hint">{{ t('admin.announcements.form.endsAtHint') }}</p>
           </div>
         </div>
@@ -237,7 +240,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { useId, computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
@@ -248,6 +251,7 @@ import type { Column } from '@/components/common/types'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -260,6 +264,8 @@ import Icon from '@/components/icons/Icon.vue'
 import AnnouncementTargetingEditor from '@/components/admin/announcements/AnnouncementTargetingEditor.vue'
 import AnnouncementReadStatusDialog from '@/components/admin/announcements/AnnouncementReadStatusDialog.vue'
 import AnnouncementPopup from '@/components/common/AnnouncementPopup.vue'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()

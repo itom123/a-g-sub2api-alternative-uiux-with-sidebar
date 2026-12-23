@@ -1,5 +1,5 @@
 <template>
-  <div class="table-page-layout" :class="{ 'mobile-mode': isMobile }">
+  <div class="table-page-layout" :class="{ 'mobile-mode': isMobile || cards }">
     <!-- 固定区域：操作按钮 -->
     <!-- Both toolbars fit themselves onto one line where they can (useToolbarFit, owner 6 December). -->
     <div v-if="$slots.actions" ref="actionsSection" class="layout-section-fixed" data-ag-toolbar>
@@ -26,42 +26,39 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref } from 'vue'
+import { useMediaQuery } from '@vueuse/core'
 import { useToolbarFit } from '@/composables/useToolbarFit'
+
+defineProps<{ cards?: boolean }>()
 
 const actionsSection = ref<HTMLElement | null>(null)
 const filtersSection = ref<HTMLElement | null>(null)
 useToolbarFit([actionsSection, filtersSection])
 
-const isMobile = ref(false)
-
-const checkMobile = () => {
-  isMobile.value = window.innerWidth < 1024
-}
-
-onMounted(() => {
-  checkMobile()
-  window.addEventListener('resize', checkMobile)
-})
-
-onUnmounted(() => {
-  window.removeEventListener('resize', checkMobile)
-})
+const isMobile = useMediaQuery('(max-width: 1023px)')
 </script>
 
 <style scoped>
 /* 桌面端：Flexbox 布局 */
 .table-page-layout {
   @apply flex flex-col gap-6;
-  height: calc(100vh - 64px - 4rem); /* 减去 header + lg:p-8 的上下padding */
+  min-width: 0;
+  max-width: 100%;
+  height: calc(100dvh - var(--ag-header-height, 64px) - 2 * var(--ag-page-inset, 24px));
 }
 
 .layout-section-fixed {
-  @apply flex-shrink-0;
+  @apply flex-shrink-0 min-w-0;
+}
+
+.table-page-layout.mobile-mode {
+  height: auto;
+  gap: var(--ag-g-15);
 }
 
 .layout-section-scrollable {
-  @apply flex-1 min-h-0 flex flex-col;
+  @apply flex-1 min-h-0 min-w-0 flex flex-col;
 }
 
 /* 表格滚动容器 - 增强版表体滚动方案 */
@@ -90,11 +87,11 @@ onUnmounted(() => {
 }
 
 .table-scroll-container :deep(th) {
-  @apply px-5 py-4 text-left text-sm font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
+  @apply py-4 text-left text-sm font-medium text-gray-600 dark:text-dark-300 border-b border-gray-200 dark:border-dark-700;
 }
 
 .table-scroll-container :deep(td) {
-  @apply px-5 py-4 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
+  @apply py-4 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
 }
 
 /* 移动端：恢复正常滚动 */

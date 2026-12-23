@@ -1,13 +1,14 @@
 <template>
   <div v-if="attributes.length > 0" class="space-y-4">
     <div v-for="attr in attributes" :key="attr.id">
-      <label class="input-label">
+      <label :for="attr.type === 'multi_select' ? undefined : `${fieldId}-attribute-${attr.id}`" :id="`${fieldId}-label-${attr.id}`" class="input-label">
         {{ attr.name }}
         <span v-if="attr.required" class="text-red-500">*</span>
       </label>
 
       <!-- Text Input -->
       <input
+        :id="`${fieldId}-attribute-${attr.id}`"
         v-if="attr.type === 'text' || attr.type === 'email' || attr.type === 'url'"
         v-model="localValues[attr.id]"
         :type="attr.type === 'text' ? 'text' : attr.type"
@@ -19,6 +20,7 @@
 
       <!-- Number Input -->
       <input
+        :id="`${fieldId}-attribute-${attr.id}`"
         v-else-if="attr.type === 'number'"
         :value="localValues[attr.id]"
         type="number"
@@ -32,6 +34,7 @@
 
       <!-- Date Input -->
       <input
+        :id="`${fieldId}-attribute-${attr.id}`"
         v-else-if="attr.type === 'date'"
         v-model="localValues[attr.id]"
         type="date"
@@ -42,6 +45,7 @@
 
       <!-- Textarea -->
       <textarea
+        :id="`${fieldId}-attribute-${attr.id}`"
         v-else-if="attr.type === 'textarea'"
         v-model="localValues[attr.id]"
         :required="attr.required"
@@ -53,6 +57,7 @@
 
       <!-- Select -->
       <Select
+        :id="`${fieldId}-attribute-${attr.id}`"
         v-else-if="attr.type === 'select'"
         v-model="localValues[attr.id]"
         :options="attr.options || []"
@@ -60,7 +65,7 @@
       />
 
       <!-- Multi-Select (Checkboxes) -->
-      <div v-else-if="attr.type === 'multi_select'" class="space-y-2">
+      <div v-else-if="attr.type === 'multi_select'" role="group" :aria-labelledby="`${fieldId}-label-${attr.id}`" class="space-y-2">
         <label
           v-for="opt in attr.options"
           :key="opt.value"
@@ -84,15 +89,13 @@
 
   <!-- Loading State -->
   <div v-else-if="loading" class="flex justify-center py-4">
-    <svg class="h-5 w-5 animate-spin text-gray-400" fill="none" viewBox="0 0 24 24">
-      <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-      <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-    </svg>
+    <Icon name="loading" size="md" class="animate-spin" aria-hidden="true" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import Icon from '@/components/icons/Icon.vue'
+import { useId, ref, watch, onMounted } from 'vue'
 import { adminAPI } from '@/api/admin'
 import type { UserAttributeDefinition, UserAttributeValuesMap } from '@/types'
 import Select from '@/components/common/Select.vue'
@@ -106,6 +109,7 @@ interface Emits {
   (e: 'update:modelValue', value: UserAttributeValuesMap): void
 }
 
+const fieldId = useId()
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
 

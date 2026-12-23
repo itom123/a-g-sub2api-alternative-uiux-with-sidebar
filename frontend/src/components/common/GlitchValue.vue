@@ -6,7 +6,12 @@
        layer — clipped to the value's own box and drawn from data attributes, so it is never part of the text — slips the
        old value sideways, scrambles the changed characters into ~!@#$%^ signs and resolves. Nothing moves vertically.
        The first render, a hidden tab and reduced motion show the value at once. -->
-  <span class="ag-gv" :data-frame="frame?.kind"><span class="ag-gv-value">{{ text }}</span><span
+  <span
+    class="ag-gv"
+    :data-frame="frame?.kind"
+    :data-long-reading="text.length > 13 || undefined"
+    :style="{ '--ag-digits': text.length + 1 }"
+  ><span class="ag-gv-value">{{ text }}</span><span
       v-if="frame"
       class="ag-gv-noise"
       aria-hidden="true"

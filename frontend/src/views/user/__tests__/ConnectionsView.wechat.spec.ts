@@ -158,7 +158,7 @@ describe('WeChat connect dialog', () => {
     expect(status.attributes('role')).toBe('status')
     expect(status.attributes('aria-live')).toBe('polite')
     expect(status.text()).toBe('connections.wechatWaiting')
-    expect(status.find('.wechat-spinner').exists()).toBe(true)
+    expect(status.find('svg.animate-spin[data-ag-icon="loading"]').exists()).toBe(true)
     expect(wrapper.find('.wechat-login-box').element.contains(status.element)).toBe(true)
     expect(wrapper.findAll('.dialog-actions button:disabled')).toHaveLength(0)
     expect(labels(wrapper)).toEqual(['connections.close', 'connections.removeConnection'])

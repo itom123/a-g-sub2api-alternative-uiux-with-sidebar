@@ -123,7 +123,7 @@
           <ModelShareMeter :share="modelShare(model)" :index="index" :label="`${model.model}: ${formatShare(modelShare(model))}`" />
         </div>
       </div>
-      <div class="w-full min-w-0 flex-1 overflow-auto">
+      <div class="ag-distribution-body w-full min-w-0 flex-1 overflow-auto">
         <table class="ag-distribution-table w-full text-xs">
           <thead>
             <tr class="text-gray-500 dark:text-gray-400">
@@ -144,16 +144,21 @@
                 @click="enableBreakdown && toggleBreakdown('model', model.model)"
               >
                 <td
-                  class="py-1.5 font-medium"
-                  :class="[fullWidth ? 'whitespace-normal break-words' : 'max-w-[100px] truncate', enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white']"
+                  class="whitespace-normal break-words py-1.5 font-medium"
+                  :class="[enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white']"
                   :data-label="t('admin.dashboard.model')"
                   :title="model.model"
                 >
-                  <span class="inline-flex items-center gap-1">
-                    <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="shrink-0" :stroke-width="2" />
-                    <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" :stroke-width="2" />
-                    {{ model.model }}
-                  </span>
+                  <button
+                    v-if="enableBreakdown"
+                    type="button"
+                    class="ag-distribution-trigger"
+                    :aria-expanded="expandedKey === `model-${model.model}`"
+                  >
+                    <Icon :name="expandedKey === `model-${model.model}` ? 'chevronDown' : 'chevronRight'" size="xs" />
+                    <span>{{ model.model }}</span>
+                  </button>
+                  <span v-else>{{ model.model }}</span>
                 </td>
                 <td v-if="fullWidth" class="ag-share-cell" :data-label="`${t('admin.dashboard.modelShare')} · ${t(metric === 'tokens' ? 'admin.dashboard.tokens' : 'admin.dashboard.actual')}`">
                   <ModelShareMeter :share="modelShare(model)" :index="index" :label="`${model.model}: ${formatShare(modelShare(model))}`" />
@@ -200,9 +205,9 @@
     </div>
     <div v-else-if="rankingDisplayItems.length > 0 && rankingChartData" class="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
       <div v-if="!fullWidth" class="h-48 w-48 shrink-0">
-        <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" />
+        <Doughnut :data="rankingChartData" :options="rankingDoughnutOptions" :aria-label="t('admin.dashboard.spendingRankingTitle')" />
       </div>
-      <div class="w-full min-w-0 flex-1 overflow-auto" :class="{ 'max-h-48': !fullWidth }">
+      <div class="ag-distribution-body w-full min-w-0 flex-1 overflow-auto" :class="{ 'max-h-48': !fullWidth }">
         <table class="ag-distribution-table w-full text-xs">
           <thead>
             <tr class="text-gray-500 dark:text-gray-400">
@@ -229,13 +234,8 @@
                   <span class="shrink-0 text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                     {{ item.isOther ? 'Σ' : `#${index + 1}` }}
                   </span>
-                  <span
-                    class="block font-medium text-gray-900 dark:text-white"
-                    :class="fullWidth ? 'whitespace-normal break-words' : 'max-w-[140px] truncate'"
-                    :title="getRankingRowLabel(item)"
-                  >
-                    {{ getRankingRowLabel(item) }}
-                  </span>
+                  <span v-if="item.isOther">{{ getRankingRowLabel(item) }}</span>
+                  <button v-else type="button" class="ag-distribution-trigger">{{ getRankingRowLabel(item) }}</button>
                 </div>
               </td>
               <td v-if="fullWidth" class="ag-share-cell" :data-label="`${t('admin.dashboard.modelShare')} · ${t('admin.dashboard.spendingRankingSpend')}`">

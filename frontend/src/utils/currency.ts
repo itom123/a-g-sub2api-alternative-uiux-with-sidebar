@@ -36,11 +36,22 @@ export function formatCny(usd: number | string | null | undefined, digits = 2): 
   return value === '-' ? '-' : `¥${value}`
 }
 
+/** Group the whole part of a display reading. Keep the currency and trailing zeros. */
+export function groupReading(value: string | number): string {
+  return String(value).replace(/^([¥$€£]?[+-]?)(\d{4,})(?=\.|$)/, (_, prefix, digits) =>
+    prefix + digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  )
+}
+
 export function cnyCost(usd: number | null | undefined): string {
   const value = toCny(usd)
   if (!Number.isFinite(value)) return '-'
-  if (value >= 1000) return (value / 1000).toFixed(2) + 'K'
-  return value.toFixed(value >= 1 ? 2 : value >= 0.01 ? 3 : 4)
+  const magnitude = Math.abs(value)
+  if (magnitude >= 1e12) return (value / 1e12).toFixed(2) + 'T'
+  if (magnitude >= 1e9) return (value / 1e9).toFixed(2) + 'B'
+  if (magnitude >= 1e6) return (value / 1e6).toFixed(2) + 'M'
+  if (magnitude >= 1e3) return (value / 1e3).toFixed(2) + 'K'
+  return value.toFixed(magnitude >= 1 ? 2 : magnitude >= 0.01 ? 3 : 4)
 }
 
 export function cnyPreciseNumber(usd: number): string {

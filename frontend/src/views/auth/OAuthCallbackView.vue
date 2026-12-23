@@ -20,8 +20,8 @@
 
         <div class="mt-6 space-y-4">
           <div>
-            <label class="input-label">{{ t('auth.emailLabel') }}</label>
-            <input
+            <label :for="`${fieldId}-registration-email`" class="input-label">{{ t('auth.emailLabel') }}</label>
+            <input :id="`${fieldId}-registration-email`"
               class="input w-full"
               type="email"
               :value="registrationEmail"
@@ -30,8 +30,8 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('auth.passwordLabel') }}</label>
-            <input
+            <label :for="`${fieldId}-password`" class="input-label">{{ t('auth.passwordLabel') }}</label>
+            <input :id="`${fieldId}-password`"
               v-model="password"
               type="password"
               class="input w-full"
@@ -42,8 +42,8 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('auth.confirmPassword') }}</label>
-            <input
+            <label :for="`${fieldId}-confirm-password`" class="input-label">{{ t('auth.confirmPassword') }}</label>
+            <input :id="`${fieldId}-confirm-password`"
               v-model="confirmPassword"
               type="password"
               class="input w-full"
@@ -54,8 +54,8 @@
             />
           </div>
           <div v-if="invitationRequired">
-            <label class="input-label">{{ t('auth.invitationCodeLabel') }}</label>
-            <input
+            <label :for="`${fieldId}-invitation-code`" class="input-label">{{ t('auth.invitationCodeLabel') }}</label>
+            <input :id="`${fieldId}-invitation-code`"
               v-model="invitationCode"
               type="text"
               class="input w-full"
@@ -100,9 +100,9 @@
 
         <div class="mt-6 space-y-4">
           <div>
-            <label class="input-label">{{ t('auth.oauth.code') }}</label>
+            <label :for="`${fieldId}-code`" class="input-label">{{ t('auth.oauth.code') }}</label>
             <div class="flex gap-2">
-              <input class="input flex-1 font-mono text-sm" :value="code" readonly />
+              <input :id="`${fieldId}-code`" class="input flex-1 font-mono text-sm" :value="code" readonly />
               <button class="btn btn-secondary" type="button" :disabled="!code" @click="copy(code)">
                 {{ t('common.copy') }}
               </button>
@@ -110,9 +110,9 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('auth.oauth.state') }}</label>
+            <label :for="`${fieldId}-state`" class="input-label">{{ t('auth.oauth.state') }}</label>
             <div class="flex gap-2">
-              <input class="input flex-1 font-mono text-sm" :value="state" readonly />
+              <input :id="`${fieldId}-state`" class="input flex-1 font-mono text-sm" :value="state" readonly />
               <button
                 class="btn btn-secondary"
                 type="button"
@@ -125,9 +125,9 @@
           </div>
 
           <div>
-            <label class="input-label">{{ t('auth.oauth.fullUrl') }}</label>
+            <label :for="`${fieldId}-full-url`" class="input-label">{{ t('auth.oauth.fullUrl') }}</label>
             <div class="flex gap-2">
-              <input class="input flex-1 font-mono text-xs" :value="fullUrl" readonly />
+              <input :id="`${fieldId}-full-url`" class="input flex-1 font-mono text-xs" :value="fullUrl" readonly />
               <button
                 class="btn btn-secondary"
                 type="button"
@@ -146,7 +146,7 @@
 
 <script setup lang="ts">
 import PageLoading from '@/components/common/PageLoading.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { useId, computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useClipboard } from '@/composables/useClipboard'
@@ -164,6 +164,8 @@ import {
   loadReferralInvitationCode,
   oauthAffiliatePayload
 } from '@/utils/oauthAffiliate'
+
+const fieldId = useId()
 
 const route = useRoute()
 const router = useRouter()
@@ -378,7 +380,7 @@ onMounted(async () => {
     params.get('error_description') || params.get('error_message') || ''
 
   if (fragmentError) {
-    appStore.showError(fragmentErrorDescription || fragmentError)
+    appStore.showError(fragmentError === 'access_denied' ? t('auth.oauth.denied') : fragmentErrorDescription || fragmentError)
     return
   }
   if (!tokenResponse) {
@@ -407,7 +409,7 @@ watch(
   error,
   (message) => {
     if (message) {
-      appStore.showError(message)
+      appStore.showError(message === 'access_denied' ? t('auth.oauth.denied') : message)
     }
   },
   { immediate: true }

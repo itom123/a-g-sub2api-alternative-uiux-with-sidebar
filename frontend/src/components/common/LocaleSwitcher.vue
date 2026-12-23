@@ -5,7 +5,7 @@
     :data-switching="switching || undefined"
     :disabled="switching"
     :title="switchLabel"
-    :aria-label="switchLabel"
+    :aria-label="!inPlace && current?.code === 'en' ? glyph + ' · ' + switchLabel : switchLabel"
     data-testid="locale-toggle"
     @click="switchLocale"
   >

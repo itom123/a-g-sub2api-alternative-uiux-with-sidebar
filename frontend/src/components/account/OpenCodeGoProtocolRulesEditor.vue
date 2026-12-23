@@ -1,7 +1,7 @@
 <template>
-  <div>
-    <div class="mb-2 flex items-center justify-between gap-2">
-      <label class="input-label mb-0">{{ t('admin.accounts.opencodeGo.protocolRules.title') }}</label>
+  <div class="protocol-rules">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <span class="input-label mb-0">{{ t('admin.accounts.opencodeGo.protocolRules.title') }}</span>
       <button
         type="button"
         class="text-xs text-primary-600 hover:text-primary-700 dark:text-primary-400"
@@ -11,19 +11,21 @@
       </button>
     </div>
     <p class="input-hint mb-2">{{ t('admin.accounts.opencodeGo.protocolRules.hint') }}</p>
-    <div v-if="rows.length > 0" class="mb-2 space-y-2">
-      <div v-for="(row, index) in rows" :key="getRowKey(row)">
-        <div class="flex items-center gap-2">
+    <div v-if="rows.length > 0" class="mb-2 divide-y divide-gray-200 dark:divide-dark-600">
+      <div v-for="(row, index) in rows" :key="getRowKey(row)" class="py-3">
+        <div class="protocol-fields">
           <input
             v-model="row.pattern"
             type="text"
-            class="input flex-1 font-mono text-sm"
+            class="input min-w-0 font-mono text-sm"
+            :aria-label="t('admin.accounts.opencodeGo.protocolRules.pattern', { number: index + 1 })"
             :placeholder="t('admin.accounts.opencodeGo.protocolRules.patternPlaceholder')"
             :data-testid="`opencode-go-protocol-pattern-${index}`"
           />
           <select
             :value="row.protocol"
-            class="input w-44 shrink-0"
+            class="input min-w-0"
+            :aria-label="t('admin.accounts.opencodeGo.protocolRules.protocol', { number: index + 1 })"
             :data-testid="`opencode-go-protocol-select-${index}`"
             @change="setPrimaryProtocol(row, ($event.target as HTMLSelectElement).value as CnNativeApiProtocol)"
           >
@@ -34,7 +36,7 @@
           <button
             type="button"
             class="rounded-lg p-2 text-red-500 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
-            :aria-label="t('admin.accounts.opencodeGo.protocolRules.remove')"
+            :aria-label="t('admin.accounts.opencodeGo.protocolRules.remove', { number: index + 1 })"
             @click="removeRow(index)"
           >
             <Icon name="trash" size="sm" />
@@ -42,7 +44,7 @@
         </div>
         <div
           v-if="protocolOptions.length > 1"
-          class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
+          class="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
           :title="t('admin.accounts.opencodeGo.protocolRules.alsoSupportsHint')"
         >
           <span>{{ t('admin.accounts.opencodeGo.protocolRules.alsoSupports') }}</span>
@@ -50,7 +52,7 @@
             v-for="option in protocolOptions.filter(item => item.value !== row.protocol)"
             :key="option.value"
             type="button"
-            class="rounded-full border px-2 py-0.5 transition-colors"
+            class="min-h-8 rounded-full border px-2 py-0.5 transition-colors"
             :class="hasExtraProtocol(row, option.value)
               ? 'border-primary-300 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
               : 'border-gray-200 text-gray-500 hover:border-gray-300 dark:border-dark-600 dark:text-gray-400 dark:hover:border-dark-500'"
@@ -67,8 +69,8 @@
       class="mb-2 flex items-center gap-2 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:border-dark-600 dark:bg-dark-800/60 dark:text-gray-400"
       data-testid="opencode-go-protocol-fallback"
     >
-      <span class="flex-1 font-mono">*</span>
-      <span>{{ t(`admin.accounts.opencodeGo.protocolRules.${hasModelCatalog ? 'catalogFallback' : 'fallback'}`) }}</span>
+      <span aria-hidden="true" class="shrink-0 font-mono">*</span>
+      <span class="min-w-0 break-words">{{ t(`admin.accounts.opencodeGo.protocolRules.${hasModelCatalog ? 'catalogFallback' : 'fallback'}`) }}</span>
     </div>
     <button
       type="button"
@@ -175,3 +177,17 @@ const restoreDefaults = () => {
   emit('update:rows', cloneOpenCodeGoProtocolRules(defaultProviderProtocolRules(props.platform, props.plan)))
 }
 </script>
+
+<style scoped>
+.protocol-rules { container: protocol-rules / inline-size; }
+.protocol-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 34%) auto;
+  align-items: center;
+  gap: var(--ag-g-9);
+}
+@container protocol-rules (max-width: 33rem) {
+  .protocol-fields { grid-template-columns: minmax(0, 1fr) auto; }
+  .protocol-fields input { grid-column: 1 / -1; }
+}
+</style>

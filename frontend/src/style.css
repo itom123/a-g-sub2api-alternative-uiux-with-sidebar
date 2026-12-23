@@ -617,11 +617,6 @@
   }
 
   /* ============ 加载状态 ============ */
-  .spinner {
-    @apply h-5 w-5 rounded-full border-2 border-current border-t-transparent;
-    @apply animate-spin;
-  }
-
   .skeleton {
     @apply animate-pulse rounded bg-gray-200 dark:bg-dark-700;
   }

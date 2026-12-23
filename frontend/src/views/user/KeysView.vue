@@ -1,31 +1,88 @@
 <template>
   <AppLayout>
-    <TablePageLayout>
+    <TablePageLayout ref="keyPage" class="ag-keys-page" :cards="compactCards">
       <template #filters>
         <div class="flex flex-col gap-3">
-          <!-- Phones: search across the width, the two filters side by side under it (ag-keys-filters). -->
-          <div class="ag-keys-filters flex flex-wrap items-center gap-3">
-            <SearchInput
-              v-model="filterSearch"
-              :placeholder="t('keys.searchPlaceholder')"
-              class="w-full sm:w-64"
-              @search="onFilterChange"
-            />
-            <PhoneFilterDisclosure :active-count="keyFilterCount">
-            <Select
-              :model-value="filterGroupId"
-              class="w-40"
-              :options="groupFilterOptions"
-              @update:model-value="onGroupFilterChange"
-            />
-            <Select
-              :model-value="filterStatus"
-              class="w-40"
-              :options="statusFilterOptions"
-              @update:model-value="onStatusFilterChange"
-            />
-            </PhoneFilterDisclosure>
-          </div>
+          <RecordToolbar>
+            <template #fields>
+              <SearchInput
+                v-model="filterSearch"
+                :short-prompt="t('common.search')"
+                :placeholder="t('keys.searchPlaceholder')"
+                class="w-full sm:w-64"
+                @search="onFilterChange"
+              />
+              <PhoneFilterDisclosure :active-count="keyFilterCount">
+                <Select
+                  :aria-label="t('keys.groupLabel')"
+                  :model-value="filterGroupId"
+                  class="w-40"
+                  :options="groupFilterOptions"
+                  @update:model-value="onGroupFilterChange"
+                />
+                <Select
+                  :aria-label="t('keys.statusLabel')"
+                  :model-value="filterStatus"
+                  class="w-40"
+                  :options="statusFilterOptions"
+                  @update:model-value="onStatusFilterChange"
+                />
+              </PhoneFilterDisclosure>
+            </template>
+            <template #tools>
+              <button
+                @click="loadApiKeys"
+                :disabled="loading"
+                class="btn btn-secondary"
+                :title="t('common.refresh')"
+              >
+                <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+              </button>
+              <div class="relative" ref="columnDropdownRef">
+                <button
+                  @click="showColumnDropdown = !showColumnDropdown"
+                  class="btn btn-secondary px-2 md:px-3"
+                  :title="t('keys.columnSettings')"
+                  data-testid="keys-column-toggle"
+                  aria-haspopup="menu"
+                  :aria-expanded="showColumnDropdown"
+                >
+                  <Icon name="columns" size="sm" class="md:mr-1.5" />
+                  <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
+                </button>
+                <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
+                <FloatingMenu
+                  v-model:open="showColumnDropdown"
+                  :anchor="columnDropdownRef"
+                  role="menu"
+                  :label="t('keys.columnSettings')"
+                  data-testid="keys-column-menu"
+                  class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
+                >
+                  <button
+                    v-for="col in toggleableColumns"
+                    :key="col.key"
+                    role="menuitemcheckbox"
+                    :aria-checked="isColumnVisible(col.key)"
+                    @click="toggleColumn(col.key)"
+                    class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
+                  >
+                    <span>{{ col.label }}</span>
+                    <Icon
+                      v-if="isColumnVisible(col.key)"
+                      name="check"
+                      size="sm"
+                      class="text-primary-500"
+                    />
+                  </button>
+                </FloatingMenu>
+              </div>
+              <button @click="showCreateModal = true" class="btn btn-primary" data-testid="keys-create-btn">
+                <Icon name="plus" size="md" class="mr-2" />
+                {{ t('keys.createKey') }}
+              </button>
+            </template>
+          </RecordToolbar>
           <EndpointPopover
             v-if="publicSettings?.api_base_url || (publicSettings?.custom_endpoints?.length ?? 0) > 0"
             :api-base-url="publicSettings?.api_base_url || ''"
@@ -50,65 +107,9 @@
         </div>
       </template>
 
-      <template #actions>
-        <div class="flex justify-end gap-3">
-          <button
-            @click="loadApiKeys"
-            :disabled="loading"
-            class="btn btn-secondary"
-            :title="t('common.refresh')"
-          >
-            <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
-          </button>
-          <div class="relative" ref="columnDropdownRef">
-            <button
-              @click="showColumnDropdown = !showColumnDropdown"
-              class="btn btn-secondary px-2 md:px-3"
-              :title="t('keys.columnSettings')"
-              data-testid="keys-column-toggle"
-              aria-haspopup="menu"
-              :aria-expanded="showColumnDropdown"
-            >
-              <Icon name="grid" size="sm" class="md:mr-1.5" />
-              <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
-            </button>
-            <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
-            <FloatingMenu
-              v-model:open="showColumnDropdown"
-              :anchor="columnDropdownRef"
-              role="menu"
-              :label="t('keys.columnSettings')"
-              data-testid="keys-column-menu"
-              class="rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-600 dark:bg-dark-800"
-            >
-              <button
-                v-for="col in toggleableColumns"
-                :key="col.key"
-                role="menuitemcheckbox"
-                :aria-checked="isColumnVisible(col.key)"
-                @click="toggleColumn(col.key)"
-                class="flex w-full items-center justify-between px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
-              >
-                <span>{{ col.label }}</span>
-                <Icon
-                  v-if="isColumnVisible(col.key)"
-                  name="check"
-                  size="sm"
-                  class="text-primary-500"
-                  :stroke-width="2"
-                />
-              </button>
-            </FloatingMenu>
-          </div>
-          <button @click="showCreateModal = true" class="btn btn-primary" data-testid="keys-create-btn">
-            <Icon name="plus" size="md" class="mr-2" />
-            {{ t('keys.createKey') }}
-          </button>
-        </div>
-      </template>
-
       <template #table>
         <DataTable
+          :cards="compactCards"
           :columns="columns"
           :data="apiKeys"
           :loading="loading"
@@ -127,34 +128,12 @@
           </template>
 
           <template #cell-key="{ value, row }">
-            <div class="flex items-center gap-2">
-              <code class="code text-xs">
-                {{ maskApiKey(value) }}
-              </code>
-              <button
-                @click="copyToClipboard(value, row.id)"
-                class="rounded-lg p-1 transition-colors hover:bg-gray-100 dark:hover:bg-dark-700"
-                :class="
-                  copiedKeyId === row.id
-                    ? 'text-green-500'
-                    : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-300'
-                "
-                :title="copiedKeyId === row.id ? t('keys.copied') : t('keys.copyToClipboard')"
-              >
-                <Icon
-                  v-if="copiedKeyId === row.id"
-                  name="check"
-                  size="sm"
-                  :stroke-width="2"
-                />
-                <Icon v-else name="clipboard" size="sm" />
-              </button>
-            </div>
+            <MaskedKey :value="value" :name="row.name" :copied="copiedKeyId === row.id" @copy="copyToClipboard(value, row.id)" />
           </template>
 
           <template #cell-name="{ value, row }">
-            <div class="flex items-center gap-1.5">
-              <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+            <div class="ag-key-name flex items-center gap-1.5">
+              <RecordName :name="value" />
               <Icon
                 v-if="row.ip_whitelist?.length > 0 || row.ip_blacklist?.length > 0"
                 name="shield"
@@ -163,22 +142,31 @@
                 :title="t('keys.ipRestrictionEnabled')"
               />
             </div>
+            <MaskedKey
+              v-if="foldKey"
+              :value="row.key"
+              :name="row.name"
+              :copied="copiedKeyId === row.id"
+              @copy="copyToClipboard(row.key, row.id)"
+            />
           </template>
 
           <template #cell-group="{ row }">
-            <div class="group/dropdown relative">
+            <div class="ag-key-group relative">
               <!-- The group shown is the control that changes it (owner, 7 December 2026): no separate "Select a group"
                    beside an assigned group; a key without one says so and offers the choice. -->
               <button
                 :ref="(el) => setGroupButtonRef(row.id, el)"
-                @click="openGroupSelector(row)"
+                @click="openGroupSelector(row, $event)"
                 :disabled="isManagedOpenClawKey(row)"
-                class="ag-key-group-button -mx-2 -my-1 flex items-center gap-2 rounded-lg px-2 py-1 transition-all duration-200 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-80 dark:hover:bg-dark-700"
-                :title="isManagedOpenClawKey(row) ? 'OpenClaw workspace keys cannot change group' : t('keys.clickToChangeGroup')"
-                :aria-label="isManagedOpenClawKey(row) ? undefined : `${t('keys.clickToChangeGroup')}: ${row.group?.name ?? t('keys.noGroup')}`"
-                aria-haspopup="listbox"
+                class="ag-key-group-button disabled:cursor-not-allowed disabled:opacity-80"
+                :title="isManagedOpenClawKey(row) ? t('keys.managedGroup') : t('keys.clickToChangeGroup')"
+                aria-haspopup="dialog"
+                :aria-expanded="groupSelectorKeyId === row.id"
+                :aria-controls="groupSelectorKeyId === row.id ? 'ag-key-group-picker' : undefined"
                 data-testid="key-group-button"
               >
+                <span v-if="!isManagedOpenClawKey(row)" class="sr-only">{{ t('keys.clickToChangeGroup') }}</span>
                 <GroupBadge
                   v-if="row.group"
                   :name="row.group.name"
@@ -192,28 +180,19 @@
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
                 />
                 <span v-else class="text-sm text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
-                <Icon v-if="!isManagedOpenClawKey(row)" name="sort" size="compact" class="text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100" :stroke-width="2" />
+                <Icon v-if="!isManagedOpenClawKey(row)" name="sort" size="compact" class="shrink-0" />
               </button>
             </div>
           </template>
 
           <template #cell-current_concurrency="{ value }">
-            <span
-              :class="[
-                'inline-flex min-w-8 items-center justify-center rounded px-2 py-1 text-sm font-semibold tabular-nums',
-                (value ?? 0) > 0
-                  ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-900/25 dark:text-emerald-300 dark:ring-emerald-800'
-                  : 'bg-gray-100 text-gray-500 dark:bg-dark-700 dark:text-dark-400'
-              ]"
-            >
-              {{ value ?? 0 }}
-            </span>
+            <span class="ag-reading font-semibold">{{ value ?? 0 }}</span>
           </template>
 
           <template #cell-usage="{ row }">
-            <div class="text-sm">
+            <div class="ag-key-usage tabular-nums">
               <div class="flex items-center gap-1.5">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.today') }}:</span>
+                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.today') }}</span>
                 <span
                   v-if="usageLoading"
                   data-test="usage-pending"
@@ -225,7 +204,7 @@
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
               <div class="mt-0.5 flex items-center gap-1.5">
-                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}:</span>
+                <span class="text-gray-500 dark:text-gray-400">{{ t('keys.total') }}</span>
                 <span
                   v-if="usageLoading"
                   class="inline-block h-3 w-14 animate-pulse rounded bg-gray-200 dark:bg-dark-600"
@@ -235,120 +214,27 @@
                 </span>
                 <span v-else :title="t('usage.statsUnavailable')">—</span>
               </div>
-              <!-- Quota progress (if quota is set) -->
-              <div v-if="row.quota > 0" class="mt-1.5">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-gray-500 dark:text-gray-400">{{ t('keys.quota') }}:</span>
-                  <span :class="[
-                    'font-medium',
-                    row.quota_used >= row.quota ? 'text-red-500' :
-                    row.quota_used >= row.quota * 0.8 ? 'text-yellow-500' :
-                    'text-gray-900 dark:text-white'
-                  ]">
-                    ¥{{ cnyNumber(row.quota_used ?? 0, 2) }} / ¥{{ cnyNumber(row.quota, 2) }}
-                  </span>
-                </div>
-                <div class="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.quota_used >= row.quota ? 'bg-red-500' :
-                      row.quota_used >= row.quota * 0.8 ? 'bg-yellow-500' :
-                      'bg-primary-500'
-                    ]"
-                    :style="{ width: Math.min((row.quota_used / row.quota) * 100, 100) + '%' }"
-                  />
-                </div>
-              </div>
+              <QuotaReading
+                v-if="row.quota > 0"
+                :label="t('keys.quota')"
+                :used="row.quota_used ?? 0"
+                :limit="row.quota"
+                class="mt-1"
+              />
             </div>
           </template>
 
           <template #cell-rate_limit="{ row }">
-            <div v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0" class="space-y-1.5 min-w-[140px]">
-              <!-- 5h window -->
-              <div v-if="row.rate_limit_5h > 0">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-gray-500 dark:text-gray-400">5h</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_5h >= row.rate_limit_5h ? 'text-red-500' :
-                    row.usage_5h >= row.rate_limit_5h * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
-                    ¥{{ cnyNumber(row.usage_5h ?? 0, 2) }}/¥{{ cnyNumber(row.rate_limit_5h, 2) }}
-                  </span>
-                </div>
-                <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.usage_5h >= row.rate_limit_5h ? 'bg-red-500' :
-                      row.usage_5h >= row.rate_limit_5h * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
-                    ]"
-                    :style="{ width: Math.min((row.usage_5h / row.rate_limit_5h) * 100, 100) + '%' }"
-                  />
-                </div>
-                <div v-if="row.reset_5h_at && formatResetTime(row.reset_5h_at)" class="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
-                  ⟳ {{ formatResetTime(row.reset_5h_at) }}
-                </div>
-              </div>
-              <!-- 1d window -->
-              <div v-if="row.rate_limit_1d > 0">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-gray-500 dark:text-gray-400">1d</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_1d >= row.rate_limit_1d ? 'text-red-500' :
-                    row.usage_1d >= row.rate_limit_1d * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
-                    ¥{{ cnyNumber(row.usage_1d ?? 0, 2) }}/¥{{ cnyNumber(row.rate_limit_1d, 2) }}
-                  </span>
-                </div>
-                <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.usage_1d >= row.rate_limit_1d ? 'bg-red-500' :
-                      row.usage_1d >= row.rate_limit_1d * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
-                    ]"
-                    :style="{ width: Math.min((row.usage_1d / row.rate_limit_1d) * 100, 100) + '%' }"
-                  />
-                </div>
-                <div v-if="row.reset_1d_at && formatResetTime(row.reset_1d_at)" class="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
-                  ⟳ {{ formatResetTime(row.reset_1d_at) }}
-                </div>
-              </div>
-              <!-- 7d window -->
-              <div v-if="row.rate_limit_7d > 0">
-                <div class="flex items-center justify-between text-xs">
-                  <span class="text-gray-500 dark:text-gray-400">7d</span>
-                  <span :class="[
-                    'font-medium tabular-nums',
-                    row.usage_7d >= row.rate_limit_7d ? 'text-red-500' :
-                    row.usage_7d >= row.rate_limit_7d * 0.8 ? 'text-yellow-500' :
-                    'text-gray-700 dark:text-gray-300'
-                  ]">
-                    ¥{{ cnyNumber(row.usage_7d ?? 0, 2) }}/¥{{ cnyNumber(row.rate_limit_7d, 2) }}
-                  </span>
-                </div>
-                <div class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-dark-600">
-                  <div
-                    :class="[
-                      'h-full rounded-full transition-all',
-                      row.usage_7d >= row.rate_limit_7d ? 'bg-red-500' :
-                      row.usage_7d >= row.rate_limit_7d * 0.8 ? 'bg-yellow-500' :
-                      'bg-emerald-500'
-                    ]"
-                    :style="{ width: Math.min((row.usage_7d / row.rate_limit_7d) * 100, 100) + '%' }"
-                  />
-                </div>
-                <div v-if="row.reset_7d_at && formatResetTime(row.reset_7d_at)" class="text-[10px] text-gray-400 dark:text-gray-500 tabular-nums">
-                  ⟳ {{ formatResetTime(row.reset_7d_at) }}
-                </div>
-              </div>
+            <div v-if="row.rate_limit_5h > 0 || row.rate_limit_1d > 0 || row.rate_limit_7d > 0" class="ag-key-limits space-y-2">
+              <template v-for="period in rateWindows" :key="period">
+                <QuotaReading
+                  v-if="row[`rate_limit_${period}`] > 0"
+                  :label="period"
+                  :used="row[`usage_${period}`] ?? 0"
+                  :limit="row[`rate_limit_${period}`]"
+                  :reset="formatResetTime(row[`reset_${period}_at`])"
+                />
+              </template>
               <!-- Reset button -->
               <button
                 v-if="row.usage_5h > 0 || row.usage_1d > 0 || row.usage_7d > 0"
@@ -405,7 +291,7 @@
 
           <template #cell-actions="{ row, mobile }">
             <KeyCardActions
-              v-if="mobile"
+              v-if="mobile && !compactCards"
               :active="row.status === 'active'"
               :key-name="row.name"
               :hide-ccs="Boolean(publicSettings?.hide_ccs_import_button)"
@@ -465,8 +351,8 @@
     >
       <form id="key-form" @submit.prevent="handleSubmit" class="space-y-5">
         <div>
-          <label class="input-label">{{ t('keys.nameLabel') }}</label>
-          <input
+          <label :for="`${fieldId}-form-data-name`" class="input-label">{{ t('keys.nameLabel') }}</label>
+          <input :id="`${fieldId}-form-data-name`"
             v-model="formData.name"
             type="text"
             required
@@ -515,7 +401,7 @@
                 class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-500 text-white"
                 aria-hidden="true"
               >
-                <Icon name="check" size="xs" :stroke-width="3" />
+                <Icon name="check" size="xs" />
               </span>
             </label>
           </div>
@@ -575,25 +461,11 @@
         <!-- Custom Key Section (only for create) -->
         <div v-if="!showEditModal" class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
-            <button
-              type="button"
-              @click="formData.use_custom_key = !formData.use_custom_key"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.use_custom_key ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.use_custom_key ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <label :for="`${fieldId}-custom-key-enabled`" class="input-label mb-0">{{ t('keys.customKeyLabel') }}</label>
+            <Toggle :id="`${fieldId}-custom-key-enabled`" v-model="formData.use_custom_key" :aria-label="t('keys.customKeyLabel')" />
           </div>
           <div v-if="formData.use_custom_key">
-            <input
+            <input :aria-label="t('keys.customKeyLabel')"
               v-model="formData.custom_key"
               type="text"
               class="input font-mono"
@@ -606,8 +478,8 @@
         </div>
 
         <div v-if="showEditModal">
-          <label class="input-label">{{ t('keys.statusLabel') }}</label>
-          <Select
+          <label :for="`${fieldId}-form-data-status`" class="input-label">{{ t('keys.statusLabel') }}</label>
+          <Select :id="`${fieldId}-form-data-status`"
             v-model="formData.status"
             :options="statusOptions"
             :placeholder="t('keys.selectStatus')"
@@ -617,28 +489,14 @@
         <!-- IP Restriction Section -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
-            <button
-              type="button"
-              @click="formData.enable_ip_restriction = !formData.enable_ip_restriction"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.enable_ip_restriction ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.enable_ip_restriction ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <label :for="`${fieldId}-switch-form-data-enable-ip-restriction`" class="input-label mb-0">{{ t('keys.ipRestriction') }}</label>
+            <Toggle :id="`${fieldId}-switch-form-data-enable-ip-restriction`" v-model="formData.enable_ip_restriction" :aria-label="t('keys.ipRestriction')" />
           </div>
 
           <div v-if="formData.enable_ip_restriction" class="space-y-4 pt-2">
             <div>
-              <label class="input-label">{{ t('keys.ipWhitelist') }}</label>
-              <textarea
+              <label :for="`${fieldId}-form-data-ip-whitelist`" class="input-label">{{ t('keys.ipWhitelist') }}</label>
+              <textarea :id="`${fieldId}-form-data-ip-whitelist`"
                 v-model="formData.ip_whitelist"
                 rows="3"
                 class="input font-mono text-sm"
@@ -648,8 +506,8 @@
             </div>
 
             <div>
-              <label class="input-label">{{ t('keys.ipBlacklist') }}</label>
-              <textarea
+              <label :for="`${fieldId}-form-data-ip-blacklist`" class="input-label">{{ t('keys.ipBlacklist') }}</label>
+              <textarea :id="`${fieldId}-form-data-ip-blacklist`"
                 v-model="formData.ip_blacklist"
                 rows="3"
                 class="input font-mono text-sm"
@@ -662,25 +520,11 @@
 
         <!-- Quota Limit Section -->
         <div class="space-y-3">
-          <label class="input-label">{{ t('keys.quotaLimit') }}</label>
+          <label :for="`${fieldId}-form-data-quota`" class="input-label">{{ t('keys.quotaLimit') }}</label>
           <!-- Switch commented out - always show input, 0 = unlimited
           <div class="flex items-center justify-between">
             <label class="input-label mb-0">{{ t('keys.quotaLimit') }}</label>
-            <button
-              type="button"
-              @click="formData.enable_quota = !formData.enable_quota"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.enable_quota ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.enable_quota ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <Toggle v-model="formData.enable_quota" :aria-label="t('keys.quotaLimit')" />
           </div>
           -->
 
@@ -688,7 +532,7 @@
             <div>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-form-data-quota`"
                   v-model.number="formData.quota"
                   type="number"
                   step="any"
@@ -729,32 +573,18 @@
         <!-- Rate Limit Section -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
-            <button
-              type="button"
-              @click="formData.enable_rate_limit = !formData.enable_rate_limit"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.enable_rate_limit ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.enable_rate_limit ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <label :for="`${fieldId}-switch-form-data-enable-rate-limit`" class="input-label mb-0">{{ t('keys.rateLimitSection') }}</label>
+            <Toggle :id="`${fieldId}-switch-form-data-enable-rate-limit`" v-model="formData.enable_rate_limit" :aria-label="t('keys.rateLimitSection')" />
           </div>
 
           <div v-if="formData.enable_rate_limit" class="space-y-4 pt-2">
             <p class="input-hint -mt-2">{{ t('keys.rateLimitHint') }}</p>
             <!-- 5-Hour Limit -->
             <div>
-              <label class="input-label">{{ t('keys.rateLimit5h') }}</label>
+              <label :for="`${fieldId}-form-data-rate-limit-5h`" class="input-label">{{ t('keys.rateLimit5h') }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-5h`"
                   v-model.number="formData.rate_limit_5h"
                   type="number"
                   step="any"
@@ -797,10 +627,10 @@
 
             <!-- Daily Limit -->
             <div>
-              <label class="input-label">{{ t('keys.rateLimit1d') }}</label>
+              <label :for="`${fieldId}-form-data-rate-limit-1d`" class="input-label">{{ t('keys.rateLimit1d') }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-1d`"
                   v-model.number="formData.rate_limit_1d"
                   type="number"
                   step="any"
@@ -843,10 +673,10 @@
 
             <!-- 7-Day Limit -->
             <div>
-              <label class="input-label">{{ t('keys.rateLimit7d') }}</label>
+              <label :for="`${fieldId}-form-data-rate-limit-7d`" class="input-label">{{ t('keys.rateLimit7d') }}</label>
               <div class="relative">
                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">¥</span>
-                <CurrencyInput
+                <CurrencyInput :id="`${fieldId}-form-data-rate-limit-7d`"
                   v-model.number="formData.rate_limit_7d"
                   type="number"
                   step="any"
@@ -909,22 +739,8 @@
         <!-- Expiration Section -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
-            <label class="input-label mb-0">{{ t('keys.expiration') }}</label>
-            <button
-              type="button"
-              @click="formData.enable_expiration = !formData.enable_expiration"
-              :class="[
-                'relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none',
-                formData.enable_expiration ? 'bg-primary-600' : 'bg-gray-200 dark:bg-dark-600'
-              ]"
-            >
-              <span
-                :class="[
-                  'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out',
-                  formData.enable_expiration ? 'translate-x-4' : 'translate-x-0'
-                ]"
-              />
-            </button>
+            <label :for="`${fieldId}-switch-form-data-enable-expiration`" class="input-label mb-0">{{ t('keys.expiration') }}</label>
+            <Toggle :id="`${fieldId}-switch-form-data-enable-expiration`" v-model="formData.enable_expiration" :aria-label="t('keys.expiration')" />
           </div>
 
           <div v-if="formData.enable_expiration" class="space-y-4 pt-2">
@@ -960,8 +776,8 @@
 
             <!-- Date picker (always show for precise adjustment) -->
             <div>
-              <label class="input-label">{{ t('keys.expirationDate') }}</label>
-              <input
+              <label :for="`${fieldId}-form-data-expiration-date`" class="input-label">{{ t('keys.expirationDate') }}</label>
+              <input :id="`${fieldId}-form-data-expiration-date`"
                 v-model="formData.expiration_date"
                 type="datetime-local"
                 class="input"
@@ -990,26 +806,7 @@
             :disabled="submitting"
             class="btn btn-primary"
           >
-            <svg
-              v-if="submitting"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
             {{
               submitting
                 ? t('keys.saving')
@@ -1095,6 +892,7 @@
     <Teleport to="body">
       <div
         v-if="groupSelectorKeyId !== null"
+        id="ag-key-group-picker"
         ref="dropdownRef"
         class="ag-group-picker fixed z-[100000020] overflow-hidden bg-white dark:bg-dark-800"
         role="dialog"
@@ -1113,9 +911,10 @@
         <!-- Search box -->
         <div class="border-b border-gray-100 p-2 dark:border-dark-700">
           <div class="relative">
-            <Icon name="search" size="sm" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" :stroke-width="2" />
+            <Icon name="search" size="sm" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               v-model="groupSearchQuery"
+              :aria-label="t('keys.searchGroup')"
               type="search"
               class="input w-full min-w-0 pl-8"
               :placeholder="t('keys.searchGroup')"
@@ -1169,12 +968,15 @@
 </template>
 
 <script setup lang="ts">
+import RecordName from '@/components/common/RecordName.vue'
+import { keepTabInDialog } from '@/utils/dialogFocus'
+import Toggle from '@/components/common/Toggle.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { cnyNumber } from '@/utils/currency'
 
-	import { ref, reactive, computed, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
+	import { useId, ref, reactive, computed, watch, nextTick, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 	import { useI18n } from 'vue-i18n'
 	import { useAppStore } from '@/stores/app'
 	import { useClipboard } from '@/composables/useClipboard'
@@ -1184,6 +986,8 @@ const { t } = useI18n()
 import { keysAPI, authAPI, usageAPI, userGroupsAPI } from '@/api'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
+import QuotaReading from '@/components/common/QuotaReading.vue'
 import BulkEditKeysModal from '@/components/keys/BulkEditKeysModal.vue'
 	import DataTable from '@/components/common/DataTable.vue'
 	import Pagination from '@/components/common/Pagination.vue'
@@ -1205,13 +1009,16 @@ import KeyCardActions from '@/components/keys/KeyCardActions.vue'
 import type { Column } from '@/components/common/types'
 import type { BatchApiKeyUsageStats } from '@/api/usage'
 import { formatDateTime } from '@/utils/format'
-import { maskApiKey } from '@/utils/maskApiKey'
+import MaskedKey from '@/components/keys/MaskedKey.vue'
+import { useElementSize, useMediaQuery } from '@vueuse/core'
 import PlatformIcon from '@/components/common/PlatformIcon.vue'
 import { platformBadgeLightClass } from '@/utils/platformColors'
 import { KEY_GROUP_PROVIDERS, KEY_GROUP_PROVIDER_ICONS, getKeyGroupProvider, type KeyGroupProvider } from '@/utils/keyGroupProviders'
 import CcSwitchImportModal from '@/components/keys/CcSwitchImportModal.vue'
 import FloatingMenu from '@/components/common/FloatingMenu.vue'
 import { useFloatingPanel } from '@/composables/useFloatingPanel'
+
+const fieldId = useId()
 
 // Helper to format date for datetime-local input
 const formatDateTimeLocal = (isoDate: string): string => {
@@ -1246,7 +1053,7 @@ const allColumns = computed<Column[]>(() => [
   { key: 'group', label: t('keys.group'), sortable: true, mobileRole: 'lead' },
   { key: 'current_concurrency', label: t('keys.currentConcurrency'), sortable: true, mobileRole: 'pair' },
   { key: 'usage', label: t('keys.usage'), sortable: false, mobileRole: 'block' },
-  { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false },
+  { key: 'rate_limit', label: t('keys.rateLimitColumn'), sortable: false, mobileRole: 'block' },
   { key: 'expires_at', label: t('keys.expiresAt'), sortable: true, mobileRole: 'pair' },
   { key: 'status', label: t('common.status'), sortable: true, mobileRole: 'corner' },
   { key: 'last_used_at', label: t('keys.lastUsedAt'), sortable: true },
@@ -1329,8 +1136,15 @@ const toggleColumn = (key: string) => {
 
 const isColumnVisible = (key: string) => !hiddenColumns.has(key)
 
+// Measure the actual page after a drawer or window resize. Keep the saved column choices intact.
+const keyPage = ref<InstanceType<typeof TablePageLayout> | null>(null)
+const { width: pageWidth } = useElementSize(keyPage)
+const desktop = useMediaQuery('(min-width: 1024px)')
+const compactCards = computed(() => desktop.value && pageWidth.value > 0 && pageWidth.value < 1120)
+const foldKey = computed(() => desktop.value && pageWidth.value >= 1120 && pageWidth.value < 1300 && isColumnVisible('key'))
 const columns = computed<Column[]>(() =>
-  allColumns.value.filter((col) => ALWAYS_VISIBLE_COLUMNS.has(col.key) || !hiddenColumns.has(col.key))
+  allColumns.value.filter(col => ALWAYS_VISIBLE_COLUMNS.has(col.key) ||
+    (isColumnVisible(col.key) && !(col.key === 'key' && foldKey.value)))
 )
 
 const apiKeys = ref<ApiKey[]>([])
@@ -1566,11 +1380,13 @@ const filteredGroupOptions = computed(() => {
   })
 })
 
+let copyTimer: ReturnType<typeof setTimeout> | undefined
 const copyToClipboard = async (text: string, keyId: number) => {
   const success = await clipboardCopy(text, t('keys.copied'))
   if (success) {
     copiedKeyId.value = keyId
-    setTimeout(() => {
+    if (copyTimer) clearTimeout(copyTimer)
+    copyTimer = setTimeout(() => {
       copiedKeyId.value = null
     }, 800)
   }
@@ -1759,13 +1575,18 @@ const setupRoutes = computed(() => [
 // Group and status filters, counted on the phone Filters button.
 const keyFilterCount = computed(() => [filterGroupId.value, filterStatus.value].filter((value) => value !== undefined && value !== null && value !== '').length)
 
-const openGroupSelector = (key: ApiKey) => {
+const openGroupSelector = async (key: ApiKey, event: MouseEvent) => {
   if (isManagedOpenClawKey(key)) return
   if (groupSelectorKeyId.value === key.id) {
     groupSelectorKeyId.value = null
   } else {
     groupSelectorKeyId.value = key.id
     groupSearchQuery.value = ''
+    // Keyboard users enter the picker. A pointer must not raise the phone keyboard.
+    if (event.detail === 0) {
+      await nextTick()
+      dropdownRef.value?.querySelector('input')?.focus({ preventScroll: true })
+    }
   }
 }
 
@@ -1780,7 +1601,23 @@ const closeGroupPicker = (restoreFocus = false) => {
 }
 
 const onGroupPickerKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && groupSelectorKeyId.value !== null) closeGroupPicker(true)
+  if (groupSelectorKeyId.value === null || event.defaultPrevented || event.isComposing) return
+  if (event.key === 'Tab' && dropdownRef.value) {
+    keepTabInDialog(event, dropdownRef.value)
+    return
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeGroupPicker(true)
+    return
+  }
+  if (!dropdownRef.value?.contains(event.target as Node) || !['ArrowDown', 'ArrowUp'].includes(event.key)) return
+  const options = Array.from(groupListRef.value?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [])
+  if (!options.length) return
+  event.preventDefault()
+  const index = options.indexOf(event.target as HTMLButtonElement)
+  const next = event.key === 'ArrowDown' ? (index + 1) % options.length : index <= 0 ? options.length - 1 : index - 1
+  options[next]?.focus()
 }
 
 const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
@@ -1802,16 +1639,20 @@ const changeGroup = async (key: ApiKey, newGroupId: number | null) => {
   }
 }
 
-const closeGroupSelector = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  // Check if click is inside the dropdown or the trigger button
-  if (!target.closest('.group\\/dropdown') && !dropdownRef.value?.contains(target)) {
-    groupSelectorKeyId.value = null
+watch(groupSelectorKeyId, (keyId, _, onCleanup) => {
+  if (keyId === null) return
+  const dismissOutside = (event: PointerEvent) => {
+    const target = event.target as Node
+    if (dropdownRef.value?.contains(target) || groupButtonRefs.value.get(keyId)?.contains(target)) return
+    closeGroupPicker()
   }
-  if (columnDropdownRef.value && !columnDropdownRef.value.contains(target)) {
-    showColumnDropdown.value = false
-  }
-}
+  document.addEventListener('pointerdown', dismissOutside, true)
+  document.addEventListener('keydown', onGroupPickerKeydown)
+  onCleanup(() => {
+    document.removeEventListener('pointerdown', dismissOutside, true)
+    document.removeEventListener('keydown', onGroupPickerKeydown)
+  })
+})
 
 const confirmDelete = (key: ApiKey) => {
   selectedKey.value = key
@@ -2049,9 +1890,12 @@ const importToCcswitch = (row: ApiKey) => {
   pendingCcsRow.value = row
 }
 
-function formatResetTime(resetAt: string | null): string {
+const rateWindows = ['5h', '1d', '7d'] as const
+
+function formatResetTime(resetAt: string | null | undefined): string {
   if (!resetAt) return ''
   const diff = new Date(resetAt).getTime() - now.value.getTime()
+  if (!Number.isFinite(diff)) return ''
   if (diff <= 0) return t('keys.resetNow')
   const days = Math.floor(diff / 86400000)
   const hours = Math.floor((diff % 86400000) / 3600000)
@@ -2067,14 +1911,48 @@ onMounted(() => {
   loadGroups()
   loadUserGroupRates()
   loadPublicSettings()
-  document.addEventListener('click', closeGroupSelector)
-  document.addEventListener('keydown', onGroupPickerKeydown)
   resetTimer = setInterval(() => { now.value = new Date() }, 60000)
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', closeGroupSelector)
-  document.removeEventListener('keydown', onGroupPickerKeydown)
+  abortController?.abort()
+  if (copyTimer) clearTimeout(copyTimer)
   if (resetTimer) clearInterval(resetTimer)
 })
 </script>
+
+<style scoped>
+.ag-key-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; }
+.ag-key-usage { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
+.ag-key-usage > div:not(.ag-meter) { justify-content: space-between; flex-wrap: wrap; }
+.ag-key-usage > div > span { white-space: nowrap; }
+@media (min-width: 1024px) {
+  td .ag-key-name { max-width: clamp(12ch, 11cqi, 20ch); }
+  td .ag-key-group { max-width: clamp(146px, 13cqi, 245px); }
+  td .ag-key-usage, td .ag-key-limits { width: clamp(166px, 14cqi, 244px); }
+  .ag-keys-page :deep(th[data-column='current_concurrency'] > div > span:first-child) {
+    max-width: 11ch;
+    white-space: normal;
+    text-wrap: balance;
+  }
+  .ag-keys-page :deep(td:is([data-column='expires_at'], [data-column='created_at'], [data-column='last_used_at']) > span) {
+    display: inline-block;
+    white-space: normal;
+    max-width: 11ch;
+    font-size: var(--ag-type-caption) !important;
+    line-height: var(--ag-lead-caption) !important;
+    font-variant-numeric: tabular-nums;
+  }
+}
+.data-card .ag-key-usage { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
+.data-card .ag-key-group-button { width: 100%; min-height: var(--ag-control); }
+@container ag-table (min-width: 676px) {
+  .ag-keys-page :deep(.data-card-list) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--ag-g-15);
+  }
+  .ag-keys-page :deep(.data-card-list > *) { margin: 0; }
+  .ag-keys-page :deep(.data-card-list > :not(.data-card)) { grid-column: 1 / -1; }
+}
+</style>

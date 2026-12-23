@@ -12,7 +12,7 @@
     <div v-if="loading && !trendData.length" class="ag-user-trend-state"><LoadingSpinner /></div>
     <div v-else-if="!chartData" class="ag-user-trend-state"><EmptyState shape="plot" :title="t('admin.dashboard.noDataAvailable')" /></div>
     <div v-else class="ag-golden-split ag-user-trend-body">
-      <div ref="plotRoot" class="ag-user-trend-plot"><Line :data="chartData" :options="lineOptions" :plugins="[key.plugin]" :update-mode="updateMode" /></div>
+      <div ref="plotRoot" class="ag-user-trend-plot"><Line :aria-label="t('admin.dashboard.tokenUsageTrend')" :data="chartData" :options="lineOptions" :plugins="[key.plugin]" :update-mode="updateMode" /></div>
       <!-- The key is the admin's separate list (ChartKey, ag-system.css §26): each series' drawn line, its total for the
            range or the hovered time, and its share; a series can be switched off. -->
       <div class="ag-user-trend-list" data-testid="dashboard-token-trend-list">
@@ -34,7 +34,7 @@
       <!-- Outside a comparison, the key is the same array above the plot (the comparison's page draws its own). -->
       <ChartKey v-if="!comparison" class="ag-token-key" layout="cells" :sections="keySections" :caption="keyCaption" caption-testid="token-trend-focus" :footer="keyFooter" toggle @toggle="toggleKey" />
       <div class="ag-token-canvas">
-        <Line :data="chartData" :options="lineOptions" :plugins="comparison ? [...comparison.plugins, key.plugin] : [key.plugin]" :update-mode="updateMode" />
+        <Line :aria-label="t('admin.dashboard.tokenUsageTrend')" :data="chartData" :options="lineOptions" :plugins="comparison ? [...comparison.plugins, key.plugin] : [key.plugin]" :update-mode="updateMode" />
       </div>
     </template>
     <div v-else class="ag-token-canvas">

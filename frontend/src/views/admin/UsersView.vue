@@ -17,6 +17,9 @@
                 v-model="searchQuery"
                 type="text"
                 :placeholder="t('admin.users.searchUsers')"
+                :aria-label="t('admin.users.searchUsers')"
+                :title="t('admin.users.searchUsers')"
+                :data-ag-short-prompt="t('common.search')"
                 class="input pl-10"
                 @input="handleSearch"
               />
@@ -25,6 +28,7 @@
             <!-- Role Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('role')" class="w-full sm:w-32">
               <Select
+                :aria-label="t('admin.users.columns.role')"
                 v-model="filters.role"
                 :options="[
                   { value: '', label: t('admin.users.allRoles') },
@@ -38,6 +42,7 @@
             <!-- Status Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('status')" class="w-full sm:w-32">
               <Select
+                :aria-label="t('admin.users.columns.status')"
                 v-model="filters.status"
                 :options="[
                   { value: '', label: t('admin.users.allStatus') },
@@ -51,6 +56,7 @@
             <!-- Group Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('group')" class="w-full sm:w-44">
               <Select
+                :aria-label="t('admin.users.columns.groups')"
                 v-model="filters.group"
                 :options="groupFilterOptions"
                 searchable
@@ -64,6 +70,7 @@
             <!-- API Key Group Filter (visible when enabled) -->
             <div v-if="visibleFilters.has('apiKeyGroup')" class="w-full sm:w-44">
               <Select
+                :aria-label="t('admin.users.apiKeyGroupFilter')"
                 v-model="filters.apiKeyGroup"
                 :options="apiKeyGroupFilterOptions"
                 searchable
@@ -80,6 +87,7 @@
               >
                 <!-- Text/Email/URL/Textarea/Date type: styled input -->
                 <input
+                  :aria-label="getAttributeDefinitionName(Number(attrId))"
                   v-if="['text', 'textarea', 'email', 'url', 'date'].includes(getAttributeDefinition(Number(attrId))?.type || 'text')"
                   :value="value"
                   @input="(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)"
@@ -89,6 +97,7 @@
                 />
                 <!-- Number type: number input -->
                 <input
+                  :aria-label="getAttributeDefinitionName(Number(attrId))"
                   v-else-if="getAttributeDefinition(Number(attrId))?.type === 'number'"
                   :value="value"
                   type="number"
@@ -101,6 +110,7 @@
                 <template v-else-if="['select', 'multi_select'].includes(getAttributeDefinition(Number(attrId))?.type || '')">
                   <div class="w-full">
                     <Select
+                      :aria-label="getAttributeDefinitionName(Number(attrId))"
                       :model-value="value"
                       :options="[
                         { value: '', label: getAttributeDefinitionName(Number(attrId)) },
@@ -112,6 +122,7 @@
                 </template>
                 <!-- Fallback -->
                 <input
+                  :aria-label="getAttributeDefinitionName(Number(attrId))"
                   v-else
                   :value="value"
                   @input="(e) => updateAttributeFilter(Number(attrId), (e.target as HTMLInputElement).value)"
@@ -173,7 +184,6 @@
                       name="check"
                       size="sm"
                       class="text-primary-500"
-                      :stroke-width="2"
                     />
                   </button>
                   <!-- Divider if custom attributes exist -->
@@ -196,7 +206,6 @@
                       name="check"
                       size="sm"
                       class="text-primary-500"
-                      :stroke-width="2"
                     />
                   </button>
                 </FloatingMenu>
@@ -211,7 +220,7 @@
                   aria-haspopup="menu"
                   :aria-expanded="showColumnDropdown"
                 >
-                  <Icon name="grid" size="sm" class="md:mr-1.5" />
+                  <Icon name="columns" size="sm" class="md:mr-1.5" />
                   <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
                 </button>
                 <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
@@ -244,7 +253,6 @@
                       name="check"
                       size="sm"
                       :class="isForcedVisibleColumn(col.key) ? 'text-gray-400 dark:text-gray-500' : 'text-primary-500'"
-                      :stroke-width="2"
                     />
                   </button>
                 </FloatingMenu>
@@ -374,75 +382,11 @@
           </template>
 
           <template #cell-groups="{ row }">
-            <div v-if="allGroups.length > 0" class="flex flex-col gap-1">
-              <!-- 专属分组行 -->
-              <span
-                v-if="getUserGroups(row).exclusive.length > 0"
-                :ref="(el) => { groupMenuAnchors[row.id] = el as HTMLElement | null }"
-                data-testid="user-exclusive-groups"
-                class="group/ex relative inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-xs"
-                @click.stop="toggleExpandedGroup(row.id)"
-              >
-                <Icon name="shield" size="xs" class="h-3.5 w-3.5 text-purple-500 dark:text-purple-400" />
-                <span class="font-medium text-purple-600 dark:text-purple-400">{{ getUserGroups(row).exclusive.length }}</span>
-                <span class="text-gray-500 dark:text-dark-400">{{ t('admin.users.exclusiveLabel') }}</span>
-                <!-- Hover tooltip（操作菜单未打开时显示） -->
-                <div
-                  v-if="expandedGroupUserId !== row.id"
-                  class="pointer-events-none absolute left-0 top-full z-50 mt-1.5 rounded bg-gray-900 px-2.5 py-1.5 text-xs text-white opacity-0 shadow-lg transition-opacity duration-75 group-hover/ex:opacity-100 dark:bg-dark-600"
-                >
-                  <div class="absolute left-4 bottom-full border-4 border-transparent border-b-gray-900 dark:border-b-dark-600"></div>
-                  <div class="flex flex-col gap-0.5 whitespace-nowrap">
-                    <span v-for="g in getUserGroups(row).exclusive" :key="g.id">{{ g.name }}</span>
-                  </div>
-                </div>
-                <!-- 点击展开分组操作菜单 (FloatingMenu: never cut by the table's scroll box or the screen edge) -->
-                <FloatingMenu
-                  :open="expandedGroupUserId === row.id"
-                  :anchor="groupMenuAnchors[row.id]"
-                  width="content"
-                  :min-width="160"
-                  align="start"
-                  class="rounded-lg border border-gray-200 bg-white py-1 text-xs shadow-xl dark:border-dark-600 dark:bg-dark-700"
-                  @update:open="(open) => { if (!open) expandedGroupUserId = null }"
-                >
-                  <div class="border-b border-gray-100 px-3 py-1.5 text-[10px] font-medium uppercase tracking-wider text-gray-400 dark:border-dark-600 dark:text-dark-400">
-                    {{ t('admin.users.clickToReplace') }}
-                  </div>
-                  <div
-                    v-for="g in getUserGroups(row).exclusive"
-                    :key="g.id"
-                    class="flex cursor-pointer items-center gap-2 px-3 py-2 text-gray-700 transition-colors hover:bg-primary-50 hover:text-primary-600 dark:text-dark-200 dark:hover:bg-primary-900/30 dark:hover:text-primary-400"
-                    @click.stop="openGroupReplace(row, g)"
-                  >
-                    <Icon name="swap" size="xs" class="h-3.5 w-3.5 flex-shrink-0 opacity-50" />
-                    <span class="flex-1">{{ g.name }}</span>
-                  </div>
-                </FloatingMenu>
-              </span>
-              <!-- 公开分组行 -->
-              <span
-                v-if="getUserGroups(row).publicGroups.length > 0"
-                class="group/pub relative inline-flex cursor-default items-center gap-1 whitespace-nowrap text-xs"
-              >
-                <Icon name="globe" size="xs" class="h-3.5 w-3.5 text-gray-400 dark:text-dark-500" />
-                <span class="font-medium text-gray-600 dark:text-dark-300">{{ getUserGroups(row).publicGroups.length }}</span>
-                <span class="text-gray-400 dark:text-dark-500">{{ t('admin.users.publicLabel') }}</span>
-                <!-- Tooltip: 向下弹出 -->
-                <div class="pointer-events-none absolute left-0 top-full z-50 mt-1.5 rounded bg-gray-900 px-2.5 py-1.5 text-xs text-white opacity-0 shadow-lg transition-opacity duration-75 group-hover/pub:opacity-100 dark:bg-dark-600">
-                  <div class="absolute left-4 bottom-full border-4 border-transparent border-b-gray-900 dark:border-b-dark-600"></div>
-                  <div class="flex flex-col gap-0.5 whitespace-nowrap">
-                    <span v-for="g in getUserGroups(row).publicGroups" :key="g.id">{{ g.name }}</span>
-                  </div>
-                </div>
-              </span>
-              <!-- 都没有 -->
-              <span
-                v-if="getUserGroups(row).exclusive.length === 0 && getUserGroups(row).publicGroups.length === 0"
-                class="text-xs text-gray-400 dark:text-dark-500"
-              >-</span>
-            </div>
-            <span v-else class="text-xs text-gray-400 dark:text-dark-500">-</span>
+            <UserGroupCell
+              :groups="standardGroups"
+              :allowed="row.allowed_groups"
+              @replace="openGroupReplace(row, $event)"
+            />
           </template>
 
           <template #cell-subscriptions="{ row }">
@@ -471,25 +415,17 @@
           </template>
 
           <template #cell-balance="{ value, row }">
-            <div class="flex items-center gap-2">
-              <div class="group relative">
-                <button
-                  class="font-medium text-gray-900 underline decoration-dashed decoration-gray-300 underline-offset-4 transition-colors hover:text-primary-600 dark:text-white dark:decoration-dark-500 dark:hover:text-primary-400"
-                  @click="handleBalanceHistory(row)"
-                >
-                  ¥{{ cnyNumber(value, 2) }}
-                </button>
-                <!-- Instant tooltip -->
-                <div class="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded bg-gray-900 px-2 py-1 text-xs text-white opacity-0 shadow-lg transition-opacity duration-75 group-hover:opacity-100 dark:bg-dark-600">
-                  {{ t('admin.users.balanceHistoryTip') }}
-                  <div class="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-gray-900 dark:border-t-dark-600"></div>
-                </div>
-              </div>
+            <div class="flex flex-wrap items-center justify-end gap-2">
               <button
-                @click.stop="handleDeposit(row)"
-                class="rounded px-2 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20"
-                :title="t('admin.users.deposit')"
+                type="button"
+                class="min-h-[31px] whitespace-nowrap font-medium tabular-nums underline decoration-dashed underline-offset-4 hover:decoration-solid"
+                :title="t('admin.users.balanceHistoryTip')"
+                :aria-description="t('admin.users.balanceHistoryTip')"
+                @click="handleBalanceHistory(row)"
               >
+                ¥{{ cnyNumber(value, 2) }}
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" @click.stop="handleDeposit(row)">
                 {{ t('admin.users.deposit') }}
               </button>
             </div>
@@ -532,9 +468,7 @@
                     class="text-[10px] normal-case font-medium tracking-normal"
                   >{{ usageSort.metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
                   <Icon name="chevronUp" size="compact" v-if="usageSort && usageSort.key === usageKey" :class="{ 'rotate-180': usageSort.order === 'desc' }" />
-                  <svg v-else class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M10 3l-4 5h8l-4-5zM10 17l4-5H6l4 5z" />
-                  </svg>
+                  <Icon v-else name="sort" size="compact" aria-hidden="true" />
                 </button>
                 <!-- 弹出菜单：今日 / 近30天，点击进行三态循环切换。 -->
                 <FloatingMenu
@@ -691,7 +625,7 @@
                 @click="handleViewApiKeys(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="key" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="key" size="sm" class="text-gray-400" />
                 {{ t('admin.users.apiKeys') }}
               </button>
 
@@ -700,7 +634,7 @@
                 @click="desktopUser = user; closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="terminal" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="terminal" size="sm" class="text-gray-400" />
                 {{ t('admin.users.desktop.title') }}
               </button>
 
@@ -709,7 +643,7 @@
                 @click="handleAllowedGroups(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="users" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="users" size="sm" class="text-gray-400" />
                 {{ t('admin.users.groups') }}
               </button>
 
@@ -720,7 +654,7 @@
                 @click="handleDeposit(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="plus" size="sm" class="text-emerald-500" :stroke-width="2" />
+                <Icon name="plus" size="sm" class="text-emerald-500" />
                 {{ t('admin.users.deposit') }}
               </button>
 
@@ -729,7 +663,7 @@
                 @click="handleWithdraw(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="minus" size="sm" class="text-amber-500" :stroke-width="2" />
+                <Icon name="minus" size="sm" class="text-amber-500" />
                 {{ t('admin.users.withdraw') }}
               </button>
 
@@ -738,7 +672,7 @@
                 @click="handlePlatformQuota(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="chartBar" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="chartBar" size="sm" class="text-gray-400" />
                 {{ t('admin.users.platformQuota.menuItem') }}
               </button>
 
@@ -747,7 +681,7 @@
                 @click="handleBalanceHistory(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="dollar" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="banknote" size="sm" class="text-gray-400" />
                 {{ t('admin.users.balanceHistory') }}
               </button>
 
@@ -759,7 +693,7 @@
                 @click="handleDelete(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
               >
-                <Icon name="trash" size="sm" :stroke-width="2" />
+                <Icon name="trash" size="sm" />
                 {{ t('common.delete') }}
               </button>
             </template>
@@ -838,6 +772,7 @@ import UserConcurrencyCell from '@/components/user/UserConcurrencyCell.vue'
 import PlatformUsageBreakdown from '@/components/user/PlatformUsageBreakdown.vue'
 import PlatformCostCell from '@/components/user/PlatformCostCell.vue'
 import UserPlatformQuotaCell from '@/components/user/UserPlatformQuotaCell.vue'
+import UserGroupCell from '@/components/admin/user/UserGroupCell.vue'
 import UserCreateModal from '@/components/admin/user/UserCreateModal.vue'
 import UserEditModal from '@/components/admin/user/UserEditModal.vue'
 import BulkEditUserModal from '@/components/admin/user/BulkEditUserModal.vue'
@@ -1095,30 +1030,24 @@ const loadAllGroupsForApiKeyFilter = async () => {
     console.error('Failed to load groups for API key filter:', e)
   }
 }
-// Resolve user's accessible groups: exclusive groups first, then public groups
-const getUserGroups = (user: AdminUser) => {
+// All rows share the same active standard groups. Only the exclusive list depends on the user.
+const standardGroups = computed(() => {
   const exclusive: AdminGroup[] = []
-  const publicGroups: AdminGroup[] = []
-  for (const g of allGroups.value) {
-    if (g.status !== 'active' || g.subscription_type !== 'standard') continue
-    if (g.is_exclusive) {
-      if (user.allowed_groups?.includes(g.id)) {
-        exclusive.push(g)
-      }
-    } else {
-      publicGroups.push(g)
-    }
+  const shared: AdminGroup[] = []
+  for (const group of allGroups.value) {
+    if (group.status !== 'active' || group.subscription_type !== 'standard') continue
+    if (group.is_exclusive) exclusive.push(group)
+    else shared.push(group)
   }
-  return { exclusive, publicGroups }
-}
+  return { exclusive, public: shared }
+})
 
 // Group filter options: "All Groups" + active exclusive groups (value = group name for fuzzy match)
 const groupFilterOptions = computed(() => {
   const options: { value: string; label: string }[] = [
     { value: '', label: t('admin.users.allAuthorizedGroups') }
   ]
-  for (const g of allGroups.value) {
-    if (g.status !== 'active' || !g.is_exclusive || g.subscription_type !== 'standard') continue
+  for (const g of standardGroups.value.exclusive) {
     options.push({ value: g.name, label: g.name })
   }
   return options
@@ -1514,23 +1443,11 @@ const handleClickOutside = (event: MouseEvent) => {
   if (openUsageSortMenu.value !== null && !target.closest('.usage-sort-trigger')) {
     openUsageSortMenu.value = null
   }
-  // Close expanded group dropdown when clicking outside
-  if (expandedGroupUserId.value !== null) {
-    expandedGroupUserId.value = null
-  }
 }
 
 // Allowed groups modal state
 const showAllowedGroupsModal = ref(false)
 const allowedGroupsUser = ref<AdminUser | null>(null)
-
-// Expanded group dropdown state (click to show exclusive groups list)
-const expandedGroupUserId = ref<number | null>(null)
-// Each row's exclusive-groups label, the anchor its replace menu opens from.
-const groupMenuAnchors: Record<number, HTMLElement | null> = {}
-const toggleExpandedGroup = (userId: number) => {
-  expandedGroupUserId.value = expandedGroupUserId.value === userId ? null : userId
-}
 
 // Group replace modal state
 const showGroupReplaceModal = ref(false)
@@ -1774,7 +1691,6 @@ const closeAllowedGroupsModal = () => {
 }
 
 const openGroupReplace = (user: AdminUser, group: { id: number; name: string }) => {
-  expandedGroupUserId.value = null
   groupReplaceUser.value = user
   groupReplaceOldGroup.value = group
   showGroupReplaceModal.value = true

@@ -147,7 +147,7 @@ const options = computed(() => {
     </div>
 
     <div class="min-h-0 flex-1">
-      <Line v-if="state === 'ready' && chartData" :data="chartData" :options="options" :plugins="[key.plugin]" />
+      <Line :aria-label="t('admin.ops.switchRateTrend')" v-if="state === 'ready' && chartData" :data="chartData" :options="options" :plugins="[key.plugin]" />
       <div v-else class="flex h-full items-center justify-center">
         <div v-if="state === 'loading'" class="animate-pulse text-sm text-gray-400">{{ t('common.loading') }}</div>
         <EmptyState v-else shape="plot" :title="t('common.noData')" :description="t('admin.ops.charts.emptyRequest')" />

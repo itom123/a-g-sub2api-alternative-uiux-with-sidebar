@@ -10,7 +10,7 @@
       <template v-else-if="chartData">
         <!-- The key: each currency's revenue and the orders, for the range or the hovered day (ChartKey, §26). -->
         <ChartKey ref="keyRoot" class="ag-revenue-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" />
-        <div class="ag-revenue-plot"><Line :data="chartData" :options="chartOptions" :plugins="[key.plugin]" /></div>
+        <div class="ag-revenue-plot"><Line :aria-label="t('payment.admin.dailyRevenue')" :data="chartData" :options="chartOptions" :plugins="[key.plugin]" /></div>
       </template>
       <EmptyState v-else shape="plot" :title="t('payment.admin.noData')" />
     </div>

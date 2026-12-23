@@ -39,6 +39,38 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('custom Markdown page request ordering', () => {
+  it('cancels the read when the route changes and when the view closes', async () => {
+    fetchPage.mockReturnValueOnce(deferred<Response>().promise).mockReturnValueOnce(deferred<Response>().promise)
+    const wrapper = mountPage()
+    const previous = fetchPage.mock.calls[0][1].signal
+    expect(previous.aborted).toBe(false)
+    route.params.id = 'new'
+    await nextTick()
+    expect(previous.aborted).toBe(true)
+    const current = fetchPage.mock.calls[1][1].signal
+    expect(current.aborted).toBe(false)
+    wrapper.unmount()
+    expect(current.aborted).toBe(true)
+  })
+
+  it('has no empty contents panel when a page has no headings', async () => {
+    fetchPage.mockResolvedValueOnce(response('Just a paragraph.'))
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.get('.markdown-page-content').text()).toBe('Just a paragraph.')
+    expect(wrapper.find('.toc-sidebar, .toc-toggle-btn').exists()).toBe(false)
+  })
+
+  it.each([
+    [404, 'common.pageNotFound'], [503, 'customPage.loadFailed'],
+  ])('shows a localized response on HTTP %s', async (status, message) => {
+    fetchPage.mockResolvedValueOnce({ ok: false, status })
+    const wrapper = mountPage()
+    await flushPromises()
+    expect(wrapper.get('[role=alert]').text()).toBe(message)
+    expect(wrapper.find('.toc-sidebar, .toc-toggle-btn').exists()).toBe(false)
+  })
+
   it.each(['success', 'http error', 'network error'])('ignores an old %s after switching pages', async (outcome) => {
     const old = deferred<Response>()
     fetchPage.mockReturnValueOnce(old.promise).mockResolvedValueOnce(response('# New page'))

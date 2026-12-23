@@ -1,8 +1,7 @@
 <template>
-  <!-- Secondary filters fold behind one button on phones (owner, 7 December 2026: pages opened on a wall of full-width
-       selects before the first record). From 640px there is no wrapper at all: the filters are the page's own toolbar
-       children exactly as before, so the toolbar fit keeps measuring them directly. -->
-  <slot v-if="!phone" />
+  <!-- On wide toolbars, keep the fields as direct children for width measurement.
+       Persistent forms can keep the same inputs on both sides of the breakpoint. -->
+  <slot v-if="disabled || (!persistent && !phone)" />
   <div v-else class="ag-phone-filters" :data-open="open ? 'true' : undefined">
     <button
       type="button"
@@ -24,30 +23,21 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useId } from 'vue'
+import { ref, useId } from 'vue'
+import { usePhoneWidth } from '@/composables/usePhoneWidth'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 
-defineProps<{
+const props = defineProps<{
   /** Filters currently narrowing the list; shown on the button so a folded filter is never forgotten. */
   activeCount: number
+  /** Keep search inputs mounted across resizes. The desktop wrapper uses display: contents. */
+  persistent?: boolean
+  disabled?: boolean
 }>()
 
 const { t } = useI18n()
 const open = ref(false)
 const bodyId = useId()
-// The phone layout follows the same 640px breakpoint as the CSS.
-const PHONE = '(max-width: 639px)'
-const query = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(PHONE) : null
-const phone = ref(typeof window !== 'undefined' && window.innerWidth < 640)
-const update = () => { phone.value = window.innerWidth < 640 }
-onMounted(() => {
-  update()
-  query?.addEventListener?.('change', update)
-  window.addEventListener('resize', update)
-})
-onBeforeUnmount(() => {
-  query?.removeEventListener?.('change', update)
-  window.removeEventListener('resize', update)
-})
+const phone = props.persistent || props.disabled ? false : usePhoneWidth()
 </script>

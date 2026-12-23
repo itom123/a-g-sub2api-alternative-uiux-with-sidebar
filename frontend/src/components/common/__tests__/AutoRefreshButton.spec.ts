@@ -1,3 +1,4 @@
+import { iconPaths } from '@/components/icons/iconPaths'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import AutoRefreshButton from '../AutoRefreshButton.vue'
@@ -13,9 +14,8 @@ describe('AutoRefreshButton', () => {
     const wrapper = mount(AutoRefreshButton, {
       props: { enabled: true, intervalSeconds: 30, countdown: 12, intervals: [15, 30] }
     })
-    const html = wrapper.html()
-    expect(html).not.toContain('M19 9V5H15M19 5L15 9')
-    expect(wrapper.get('svg path').attributes('d')).toBe('M4 4H20V20H4ZM12 7V12H16')
+    expect(wrapper.find('[data-ag-icon="refresh"]').exists()).toBe(false)
+    expect(wrapper.get('[data-ag-icon="clock"] path').attributes('d')).toBe(iconPaths.clock)
     wrapper.unmount()
   })
 })

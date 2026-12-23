@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { prepare } from './fixtures'
+import { cutChoices } from './field-labels'
 
 const standardPrice = {
   found: true, billing_mode: 'token', input_price: 0.000002, output_price: 0.00001,
@@ -45,6 +46,20 @@ async function pricingFixtures(page: Page) {
     return route.fulfill({ json: { code: 0, data } })
   })
   return { monitoringRequests, mutations }
+}
+
+for (const locale of ['en', 'zh'] as const) {
+  test('model plaza filter choices stay readable in ' + locale, async ({ page }, info) => {
+    await prepare(page, info.project.name === 'phone' ? 'light' : 'dark', true, 'user', locale)
+    await pricingFixtures(page)
+    await page.goto('/model-plaza')
+    const menus = page.locator('.pricing-filters select:visible')
+    await expect(menus).toHaveCount(3)
+    for (const width of [320, 359, 360, 390, 639, 1024]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(() => cutChoices(menus), { message: 'Filter choices at ' + width + 'px' }).toEqual([])
+    }
+  })
 }
 
 async function noPageOverflow(page: Page) {

@@ -1,7 +1,7 @@
 import { expect, type Page, type Request } from '@playwright/test'
 
 /** Track this document's reads, rather than retaining cancelled preparation-page
- * requests forever. Fixtures prepare storage on /login before the target loads. */
+ * requests forever. Fixtures seed storage before the target loads. */
 export function trackPageReads(page: Page) {
   const active = new Set<Request>()
   let documentNavigation: Request | undefined
@@ -69,4 +69,12 @@ export function gotoPortal(page: Page, path: string, workspace = true) {
 
 export function reloadPortal(page: Page, workspace = true) {
   return navigateReady(page, () => page.reload({ waitUntil: 'domcontentloaded' }), workspace)
+}
+
+/** WebKit can drop a scrollbar as the filters fold, then change its media query.
+ * Let the resize and toolbar observers finish before reading the layout. */
+export function waitForToolbarLayout(page: Page) {
+  return page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  ))
 }

@@ -3,11 +3,12 @@
     class="ag-icon"
     :class="sizeClass"
     :data-ag-icon="name"
+    :aria-hidden="$attrs['aria-label'] || $attrs['aria-labelledby'] || $attrs.role || $attrs.title ? undefined : true"
     focusable="false"
     fill="none"
     viewBox="2 2 20 20"
     stroke="currentColor"
-    :stroke-width="strokeWidth"
+    stroke-width="1.5"
   >
     <path stroke-linecap="square" stroke-linejoin="miter" :d="iconPath" />
   </svg>
@@ -20,10 +21,8 @@ import { iconPaths, type IconName } from './iconPaths'
 const props = withDefaults(defineProps<{
   name: IconName
   size?: '2xs' | 'xs' | 'compact' | 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
-  strokeWidth?: number
 }>(), {
-  size: 'md',
-  strokeWidth: 1.5
+  size: 'md'
 })
 
 const iconPath = computed(() => iconPaths[props.name])

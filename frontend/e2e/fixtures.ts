@@ -314,6 +314,10 @@ export function keyActivityFixture() {
 
 export function response(path: string): unknown {
   if (path === '/currency') return { cnyPerUsd: 7, source: 'fixture', rateDate: '2026-10-31', updatedAt: '2026-10-31T00:00:00Z', nextRefreshAt: '2026-12-31T00:00:00Z' }
+  if (path === '/admin/settings/reasoning-effort') return { enabled: false, mappings: [] }
+  if (path === '/admin/settings/email-templates') return { events: [], locales: ['zh', 'en'], placeholders: [] }
+  if (path === '/admin/settings/beta-policy') return { rules: [] }
+  if (path === '/admin/backups/image-storage') return { config: { enabled: false, prefix: 'images/', region: 'auto' }, secret_configured: false }
   if (path === '/settings/public' || path === '/admin/settings') return settings
   if (path === '/arcade/rankings') return { entries: [], total: 0, mine: null, my_name: 'Anonymous', aliases: ['Maze Moth'] }
   if (path === '/auth/me' || path === '/user/profile') return user
@@ -446,8 +450,13 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
     await route.fulfill({ json: { code: 0, data: path === '/auth/me' || path === '/user/profile' ? currentUser : path === '/settings/public' ? currentSettings : response(path) } })
   })
   await page.route('**/setup', async route => { const document = await route.fetch({ url: new URL('/index.html', route.request().url()).href }); await route.fulfill({ response: document }) })
-  // Seed storage from a same-origin document to avoid opaque about:blank storage semantics.
-  await page.goto('/login', { waitUntil: 'domcontentloaded' })
+  // Use a same-origin document without an application router. Loading the real
+  // sign-in page here can redirect an authenticated test during its next navigation.
+  const seed = '/__portal-fixture-seed__'
+  await page.route(url => url.pathname === seed, route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><title>Fixture</title>'
+  }), { times: 1 })
+  await page.goto(seed, { waitUntil: 'domcontentloaded' })
   await page.evaluate(({ theme, authenticated, user }) => {
     localStorage.setItem('theme', theme)
     sessionStorage.setItem('portal_fixture_theme_seeded', 'true')
@@ -463,7 +472,7 @@ export async function prepare(page: Page, theme: 'light' | 'dark', authenticated
   }, { theme, authenticated, user: currentUser })
 }
 
-// Opt in after prepare() so its /login document and the cached user stay ordinary.
+// Opt in after prepare() to keep the cached profile independent of the harness fixture.
 export async function mockHarnessOwner(page: Page, state?: HarnessState) {
   const me = '/api/v1/auth/me'
   const base = '/api/v1/harness/managed/v1'

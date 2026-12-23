@@ -1,3 +1,4 @@
+import { answerAction } from '@/__tests__/answerAction'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -79,7 +80,6 @@ const sinkHealth = {
 describe('OpsSystemLogTable host support', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     mockListSystemLogs.mockResolvedValue({
       items: [
         {
@@ -128,6 +128,8 @@ describe('OpsSystemLogTable host support', () => {
     const cleanupButton = wrapper.findAll('button').find((button) => button.text() === 'admin.ops.systemLogs.cleanCurrentFilters')
     expect(cleanupButton).toBeDefined()
     await cleanupButton!.trigger('click')
+    expect(mockCleanupSystemLogs).not.toHaveBeenCalled()
+    await answerAction(wrapper)
     await flushPromises()
 
     expect(mockCleanupSystemLogs).toHaveBeenCalledWith(expect.objectContaining({ host: 'api-node-2' }))
@@ -150,10 +152,10 @@ describe('OpsSystemLogTable host support', () => {
   })
 
   it.each([
-    ['zh', zhLocale],
-    ['en', enLocale],
-  ])('defines the Host translation for %s', (_name, locale) => {
-    expect(locale.admin.ops.systemLogs.host).toBe('Host')
+    ['zh', zhLocale, '主机名'],
+    ['en', enLocale, 'Host'],
+  ] as const)('labels the server host in %s', (_name, locale, label) => {
+    expect(locale.admin.ops.systemLogs.host).toBe(label)
   })
 })
 

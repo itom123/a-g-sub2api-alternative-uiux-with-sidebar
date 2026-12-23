@@ -91,10 +91,10 @@
 
       <!-- Refund Amount -->
       <div>
-        <label class="input-label">{{ t('payment.admin.refundAmount') }}</label>
+        <label :for="`${fieldId}-refund-cny`" class="input-label">{{ t('payment.admin.refundAmount') }}</label>
         <div class="relative">
           <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500">{{ creditedAmountSymbol }}</span>
-          <input
+          <input :id="`${fieldId}-refund-cny`"
             v-model.number="refundCny"
             :disabled="!currencyRate"
             type="number"
@@ -112,8 +112,8 @@
 
       <!-- Reason -->
       <div>
-        <label class="input-label">{{ t('payment.admin.refundReason') }}</label>
-        <textarea
+        <label :for="`${fieldId}-reason`" class="input-label">{{ t('payment.admin.refundReason') }}</label>
+        <textarea :id="`${fieldId}-reason`"
           v-model="form.reason"
           rows="3"
           class="input"
@@ -165,12 +165,14 @@
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
 import { currencyRate, formatCny, fromCny, toCny } from '@/utils/currency'
-import { reactive, computed, watch } from 'vue'
+import { useId, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import type { PaymentOrder } from '@/types/payment'
 import { formatOrderDateTime } from '@/components/payment/orderUtils'
 import { formatPaymentAmount } from '@/components/payment/currency'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 

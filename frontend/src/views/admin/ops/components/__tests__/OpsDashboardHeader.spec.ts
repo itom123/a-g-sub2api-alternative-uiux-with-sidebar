@@ -298,7 +298,7 @@ describe('OpsDashboardHeader gauges and ladders', () => {
     expect(duration.findAll('.ag-ladder-label').map((label) => label.text())).toEqual(['P50', 'P90', 'P95', 'P99'])
     expect(duration.findAll('.ag-meter-fill').map((fill) => fill.attributes('style'))).toEqual(['width: 20%;', 'width: 40%;', 'width: 50%;', 'width: 100%;'])
     expect(duration.findAll('.ag-ladder-value').map((value) => value.text())).toEqual(['200', '400', '500', '1,000'])
-    expect(duration.get('.ag-ops-note').text()).toContain('Max 9,000 ms')
+    expect(duration.get('.ag-ops-note').text()).toContain('admin.ops.max 9,000 ms')
 
     const ttft = wrapper.get('[data-ops-card="ttft"]')
     // The 10s limit is within reach of the 9.84s tail: the scale runs a tenth past it, so the tick sits inside the bar.

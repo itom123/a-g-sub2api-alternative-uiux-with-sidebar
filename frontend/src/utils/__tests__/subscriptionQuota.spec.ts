@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Group, UserSubscription } from '@/types'
 import { currencyRate } from '@/utils/currency'
 
-import { formatSubscriptionMoney, getSubscriptionAllowance, getSubscriptionAllowances, getExpirationDateRelation, getRemainingExpiryDuration } from '../subscriptionQuota'
+import { formatCompactBalance, formatSubscriptionMoney, getSubscriptionAllowance, getSubscriptionAllowances, getExpirationDateRelation, getRemainingExpiryDuration } from '../subscriptionQuota'
 
 function subscription(over: Partial<UserSubscription> = {}): UserSubscription {
   return {
@@ -68,6 +68,15 @@ describe('per-plan subscription allowances', () => {
     const result = getSubscriptionAllowance(subscription({ expires_at: '2026-11-02T00:00:00Z' }))
     expect(result.windows[0].oneTime).toBe(true)
     expect(result.windows[1].oneTime).toBe(false)
+  })
+
+  it('keeps exact amounts in details and marks abbreviated header amounts in both languages', () => {
+    currencyRate.value = null
+    expect(formatCompactBalance(12.34, 'en')).toBe('$12.34')
+    expect(formatCompactBalance(12345678, 'en')).toBe('≈$12.3M')
+    currencyRate.value = { cnyPerUsd: 7, source: 'test', rateDate: '', updatedAt: '', nextRefreshAt: '' }
+    expect(formatCompactBalance(12345678, 'zh')).toBe('≈¥8640万')
+    expect(formatSubscriptionMoney(12345678)).toBe('¥86419746.00')
   })
 
   it('uses two decimal places, including zero, and an honest USD fallback', () => {

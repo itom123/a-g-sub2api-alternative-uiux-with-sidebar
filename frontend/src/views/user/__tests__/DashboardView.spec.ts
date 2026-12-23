@@ -18,7 +18,7 @@ vi.mock('vue-i18n', async (importOriginal) => ({ ...await importOriginal<typeof 
 
 const options = { global: { stubs: {
   AppLayout: { template: '<main><slot /></main>' }, PageLoading: { template: '<div data-testid="page-loading" />' },
-  UserDashboardStats: { props: ['rolling30', 'profile'], template: '<div><slot name="date-control"/><slot name="refresh-control"/><div v-if="profile" data-testid="stats-stub">{{ JSON.stringify(rolling30) }}</div></div>' }, UserDashboardCharts: { template: '<div data-testid="charts-stub" />' }, UserDashboardSpendExplorer: { template: '<div data-testid="explorer-stub" />' },
+  UserDashboardStats: { props: ['rolling30', 'profile'], template: '<div><slot name="date-control"/><slot name="refresh-control"/><div v-if="profile" data-testid="stats-stub">{{ JSON.stringify(rolling30) }}</div></div>' }, UserDashboardCharts: { props: ['range'], template: '<div data-testid="charts-stub" :data-preset="range.preset" />' }, UserDashboardSpendExplorer: { template: '<div data-testid="explorer-stub" />' },
   UserDashboardKeyRanking: { props: ['rows', 'unavailable'], template: '<div data-testid="keys-stub" :data-unavailable="unavailable">{{ JSON.stringify(rows) }}</div>' }, UserDashboardKeyDrilldown: { template: '<div />' }, UserDashboardActiveNow: { template: '<div />' }, UserDashboardConsistency: { props: ['summary'], template: '<div data-testid="consistency-stub">{{ summary ? JSON.stringify(summary) : "" }}</div>' }, UserDashboardErrors: { emits: ['select-error'], template: '<button data-testid="open-error" @click="$emit(\'select-error\', 42)">error</button>' },
 } } }
 const wrappers: ReturnType<typeof mount>[] = []
@@ -45,8 +45,113 @@ describe('DashboardView orchestration', () => {
   })
   it('supports all six presets and rejects reversed or 31-day custom ranges', async () => { const wrapper = render(); await flushPromises(); const presets = wrapper.get('#account-range-preset'); const before = api.rangeStats.mock.calls.length; for (const preset of ['today', '7d', 'thisWeek', 'lastWeek', 'thisMonth', '30d']) { await presets.get(`[data-preset="${preset}"]`).trigger('click'); await flushPromises() } expect(api.rangeStats.mock.calls.length).toBeGreaterThanOrEqual(before + 12); const afterPresets = api.rangeStats.mock.calls.length; await presets.get('[data-preset="custom"]').trigger('click'); await flushPromises(); const dates = wrapper.findAll('input[type=date]'); await dates[0].setValue('2026-11-02'); await dates[1].setValue('2026-11-01'); await flushPromises(); expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.invalid'); expect(api.rangeStats.mock.calls.length).toBe(afterPresets + 2); await dates[0].setValue('2026-10-01'); await dates[1].setValue('2026-11-01'); await flushPromises(); expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.invalid'); expect(api.rangeStats.mock.calls.length).toBe(afterPresets + 2) })
   it('defaults to 30 seconds and maps the legacy opt-out to off', async () => { const wrapper = render(); await flushPromises(); expect(wrapper.get('#account-refresh-interval').attributes('data-value')).toBe('30'); await wrapper.get('#account-refresh-interval [data-seconds="900"]').trigger('click'); expect(localStorage.getItem('account-insights:refresh-interval:1')).toBe('900'); wrapper.unmount(); localStorage.clear(); localStorage.setItem('account-usage-auto-refresh:1', 'false'); const next = render(); await flushPromises(); expect(next.get('#account-refresh-interval').attributes('data-value')).toBe('0') })
+  it('identifies both invalid dates and clears the error after a correction', async () => {
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-preset="custom"]').trigger('click')
+    const dates = wrapper.findAll('input[type=date]')
+    await dates[0].setValue('2026-03-01')
+    await dates[1].setValue('2026-03-31')
+    await flushPromises()
+    const id = wrapper.get('[role=alert]').attributes('id')
+    expect(id).toBeTruthy()
+    for (const field of dates) {
+      expect(field.attributes('aria-invalid')).toBe('true')
+      expect(field.attributes('aria-describedby')).toBe(id)
+    }
+    await dates[1].setValue('2026-03-30')
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    for (const field of dates) {
+      expect(field.attributes('aria-invalid')).not.toBe('true')
+      expect(field.attributes('aria-describedby')).toBeUndefined()
+    }
+  })
+  it('explains a 31-day month and moves the preset to the new month at the next refresh', async () => {
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 50))
+    const wrapper = render()
+    await flushPromises()
+    const count = api.snapshot.mock.calls.length
+    await wrapper.get('[data-preset="thisMonth"]').trigger('click')
+    expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.range.monthLimit')
+    expect(api.snapshot).toHaveBeenCalledTimes(count)
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    expect(api.snapshot.mock.calls.at(-1)?.[0]).toMatchObject({ start_date: '2027-01-01', end_date: '2027-01-01' })
+  })
+  it('keeps a custom period fixed at local midnight', async () => {
+    vi.setSystemTime(new Date(2026, 10, 1, 23, 59, 50))
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-preset="custom"]').trigger('click')
+    await flushPromises()
+    const count = api.snapshot.mock.calls.length
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(api.snapshot).toHaveBeenCalledTimes(count + 1)
+    expect(api.snapshot.mock.calls.at(-1)?.[0]).toMatchObject({ start_date: '2026-10-26', end_date: '2026-11-01' })
+  })
+  it('keeps the last chart until the requested range is ready', async () => {
+    const wrapper = render()
+    await flushPromises()
+    const chart = () => wrapper.get('[data-testid="charts-stub"]').attributes('data-preset')
+    expect(chart()).toBe('7d')
+    let first!: () => void
+    let last!: () => void
+    api.snapshot
+      .mockReturnValueOnce(new Promise(resolve => { first = () => resolve({}) }))
+      .mockReturnValueOnce(new Promise(resolve => { last = () => resolve({}) }))
+    await wrapper.get('[data-preset="today"]').trigger('click')
+    await wrapper.get('[data-preset="lastWeek"]').trigger('click')
+    first()
+    await flushPromises()
+    const pending = chart()
+    last()
+    await flushPromises()
+    expect(pending).toBe('7d')
+    expect(chart()).toBe('lastWeek')
+  })
+  it('switches accounts while an old refresh is pending and closes old details', async () => {
+    const wrapper = render()
+    await flushPromises()
+    await wrapper.get('[data-testid="open-error"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="account-error-detail"]').exists()).toBe(true)
+    let complete!: () => void
+    api.profile
+      .mockReturnValueOnce(new Promise(resolve => { complete = () => resolve(profile(1)) }))
+      .mockResolvedValueOnce(profile(2))
+    await wrapper.get('[data-testid="refresh-button"]').trigger('click')
+    useAuthStore().user = { id: 2 }
+    await flushPromises()
+    complete()
+    await flushPromises()
+    expect(api.profile).toHaveBeenCalledTimes(3)
+    expect(wrapper.get('[data-testid="account-usage-page"]').attributes('aria-busy')).toBe('false')
+    expect(wrapper.find('[data-testid="stats-stub"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="account-error-detail"]').exists()).toBe(false)
+    expect(useAuthStore().user?.id).toBe(2)
+  })
   it('supports every refresh interval choice', async () => { const wrapper = render(); await flushPromises(); for (const value of ['0', '30', '60', '300', '900']) { await wrapper.get(`#account-refresh-interval [data-seconds="${value}"]`).trigger('click'); expect(wrapper.get('#account-refresh-interval').attributes('data-value')).toBe(value) } })
-  it('pauses while hidden and refreshes when visible', async () => { render(); await flushPromises(); const initial = api.stats.mock.calls.length; Object.defineProperty(document, 'hidden', { configurable: true, value: true }); document.dispatchEvent(new Event('visibilitychange')); await vi.advanceTimersByTimeAsync(60000); expect(api.stats).toHaveBeenCalledTimes(initial); Object.defineProperty(document, 'hidden', { configurable: true, value: false }); document.dispatchEvent(new Event('visibilitychange')); await flushPromises(); expect(api.stats).toHaveBeenCalledTimes(initial + 1) })
+  it('stops both timers while hidden and refreshes once on return', async () => {
+    render()
+    await flushPromises()
+    const initial = api.stats.mock.calls.length
+    const visibleTimers = vi.getTimerCount()
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount()).toBe(visibleTimers - 2)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(api.stats).toHaveBeenCalledTimes(initial)
+    // Other mount timeouts can expire during the hidden minute.
+    const hiddenTimers = vi.getTimerCount()
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false })
+    document.dispatchEvent(new Event('visibilitychange'))
+    await flushPromises()
+    expect(api.stats).toHaveBeenCalledTimes(initial + 1)
+    expect(vi.getTimerCount()).toBe(hiddenTimers + 2)
+  })
   it('retains the last good snapshot and shows a stale notice after optional failure', async () => { const wrapper = render(); await flushPromises(); api.snapshot.mockRejectedValueOnce(new Error('offline')); await wrapper.get('[data-testid="refresh-button"]').trigger('click'); await flushPromises(); expect(wrapper.get('[role=status]').text()).toContain('accountInsights.staleNotice'); expect(wrapper.find('[data-testid="stats-stub"]').exists()).toBe(true) })
   it('shows a retryable error when a required initial request fails', async () => { api.profile.mockRejectedValueOnce(new Error('offline')); const wrapper = render(); await flushPromises(); expect(wrapper.get('[role=alert]').text()).toContain('accountInsights.loadFailed'); expect(wrapper.find('[data-testid="stats-stub"]').exists()).toBe(false) })
   it('does not overlap automatic calls and cleans up on unmount', async () => { const wrapper = render(); await flushPromises(); const pending = new Promise<ReturnType<typeof stats>>(() => {}) ; api.stats.mockReturnValueOnce(pending); await wrapper.get('[data-testid="refresh-button"]').trigger('click'); await vi.advanceTimersByTimeAsync(90000); expect(api.stats).toHaveBeenCalledTimes(2); const count = api.stats.mock.calls.length; wrapper.unmount(); await vi.advanceTimersByTimeAsync(90000); expect(api.stats.mock.calls.length).toBe(count) })

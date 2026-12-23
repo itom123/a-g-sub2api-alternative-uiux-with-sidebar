@@ -20,13 +20,13 @@
         <section class="analytics-kpis" :aria-label="localT('title')">
           <article class="analytics-kpi">
             <h2 class="analytics-label">{{ localT('gross') }} <small>{{ currency }}</small></h2>
-            <p class="analytics-value" data-testid="payment-gross">{{ money(gross) }}</p>
+            <StatFigure class="analytics-value" data-testid="payment-gross" :value="money(gross)" />
             <p class="analytics-caption">{{ analytics ? localT('paidOrders', { count: analytics.currency_order_counts[currency] || 0 }) : localT('noData') }}</p>
             <p class="analytics-caption" data-testid="payment-change">{{ change === null ? localT('noBaseline') : localT('vs', { days: loadedDays, change: `${change > 0 ? '+' : ''}${percent(change)}` }) }}</p>
           </article>
-          <article class="analytics-kpi"><h2 class="analytics-label">{{ localT('conversion') }}</h2><p class="analytics-value" data-testid="payment-conversion">{{ percent(conversion) }}</p><p class="analytics-caption">{{ analytics ? localT('conversionHint', { paid: analytics.converted_orders, total: analytics.created_orders }) : '—' }}</p></article>
-          <article class="analytics-kpi"><h2 class="analytics-label">{{ localT('payers') }}</h2><p class="analytics-value">{{ analytics?.paying_users ?? '—' }}</p><p class="analytics-caption">{{ analytics ? localT('repeatHint', { count: analytics.repeat_paying_users, rate: percent(paymentRatio(analytics.repeat_paying_users, analytics.paying_users)) }) : '—' }}</p></article>
-          <article class="analytics-kpi"><h2 class="analytics-label">{{ localT('average') }}</h2><p class="analytics-value">{{ stats.avg_amount[currency] == null ? '—' : money(stats.avg_amount[currency]) }}</p><p class="analytics-caption">{{ localT('averageHint') }}</p></article>
+          <article class="analytics-kpi"><h2 class="analytics-label">{{ localT('conversion') }}</h2><StatFigure class="analytics-value" data-testid="payment-conversion" :value="percent(conversion)" /><p class="analytics-caption">{{ analytics ? localT('conversionHint', { paid: analytics.converted_orders, total: analytics.created_orders }) : '—' }}</p></article>
+          <article class="analytics-kpi"><h2 class="analytics-label">{{ localT('payers') }}</h2><StatFigure class="analytics-value" :value="analytics?.paying_users ?? '—'" /><p class="analytics-caption">{{ analytics ? localT('repeatHint', { count: analytics.repeat_paying_users, rate: percent(paymentRatio(analytics.repeat_paying_users, analytics.paying_users)) }) : '—' }}</p></article>
+          <article class="analytics-kpi"><h2 class="analytics-label">{{ localT('average') }}</h2><StatFigure class="analytics-value" :value="stats.avg_amount[currency] == null ? '—' : money(stats.avg_amount[currency])" /><p class="analytics-caption">{{ localT('averageHint') }}</p></article>
         </section>
         <div class="analytics-columns">
           <div class="analytics-stack">
@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import StatFigure from '@/components/common/StatFigure.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { adminPaymentAPI } from '@/api/admin/payment'

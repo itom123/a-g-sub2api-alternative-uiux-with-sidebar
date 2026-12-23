@@ -1,3 +1,6 @@
+import { createI18n } from 'vue-i18n'
+import en from '@/i18n/locales/en/priceCompare'
+import zh from '@/i18n/locales/zh/priceCompare'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -7,8 +10,9 @@ import { DEFAULT_CAMERA } from '../pricingComparison'
 import { group, tokenModel, tokenPricing } from './fixtures'
 
 const wrappers: VueWrapper[] = []
-function explorer(groups = [group()]) {
-  const wrapper = mount(PriceComparisonExplorer, { props: { groups } })
+function explorer(groups = [group()], locale = 'zh') {
+  const i18n = createI18n({ legacy: false, locale, messages: { en: { priceCompare: en }, zh: { priceCompare: zh } } })
+  const wrapper = mount(PriceComparisonExplorer, { props: { groups }, global: { plugins: [i18n] } })
   wrappers.push(wrapper)
   return wrapper
 }
@@ -24,6 +28,17 @@ afterEach(() => {
 })
 
 describe('PriceComparisonExplorer', () => {
+  it('provides English chart instructions, labels and prices in both views', async () => {
+    const wrapper = explorer([group({ models: [tokenModel({ pricing: tokenPricing({ input_price: 0, cache_read_price: null }) })] })], 'en')
+    expect(wrapper.get(byTestId('comparison-chart')).attributes('aria-label')).toContain('arrows to rotate')
+    expect(wrapper.get('[data-price-category="input"]').text()).toContain('$0 Free')
+    expect(wrapper.get('[data-price-category="cacheRead"]').text()).toContain('Not quoted')
+    await wrapper.get(byTestId('comparison-mode-2d')).trigger('click')
+    expect(wrapper.get(byTestId('comparison-bars')).text()).toContain('Cache read')
+    expect(wrapper.get('input[type="search"]').attributes('placeholder')).toBe('Find a model, platform or group')
+    expect(wrapper.text()).not.toMatch(/未提供|免费|选择模型|priceCompare\./)
+  })
+
   it('shows exact actual USD values when FX is unavailable and reacts to shared FX', async () => {
     const wrapper = explorer([group({ rate_multiplier: 0.5 })])
     const panel = wrapper.get(byTestId('comparison-selection-panel'))

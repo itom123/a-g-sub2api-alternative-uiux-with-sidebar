@@ -113,6 +113,13 @@ describe('OAuthCallbackView', () => {
     expect(wrapper.find('input[value="oauth-state"]').exists()).toBe(true)
   })
 
+  it.each(['query', 'fragment'])('localizes a declined authorization in the %s', source => {
+    if (source === 'query') routeState.query = { error: 'access_denied' }
+    else locationState.current.hash = '#error=access_denied'
+    mount(OAuthCallbackView)
+    expect(showErrorMock).toHaveBeenCalledWith('auth.oauth.denied')
+  })
+
   it('sends callback errors to toast instead of rendering inline red text', () => {
     routeState.query = {
       error: 'oauth failed',

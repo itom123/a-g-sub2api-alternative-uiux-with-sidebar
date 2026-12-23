@@ -115,6 +115,7 @@
             </div>
             <div class="flex items-center gap-2">
               <input
+                :aria-label="t('admin.settings.registration.emailBlacklist.searchPlaceholder')"
                 v-model="search"
                 type="search"
                 class="input w-full text-sm sm:w-64"

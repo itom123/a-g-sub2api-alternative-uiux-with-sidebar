@@ -6,10 +6,10 @@
     <header class="pricing-group-header">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 class="text-lg font-semibold">{{ groupDisplayName(group.name, group.platform) }}</h2>
-        <span class="pricing-group-model-count">{{ group.models.length }} 个模型</span>
+        <span class="pricing-group-model-count">{{ t('catalog.modelCount', group.models.length) }}</span>
       </div>
       <div class="mt-1 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-dark-400">
-        <span>{{ hasPersonalRate ? '个人倍率' : '分组倍率' }} ×{{ group.user_rate_multiplier ?? group.rate_multiplier }}</span>
+        <span>{{ hasPersonalRate ? t('catalog.personalRate') : t('catalog.groupRate') }} ×{{ group.user_rate_multiplier ?? group.rate_multiplier }}</span>
         <span
           v-if="group.is_exclusive && group.subscription_type !== 'subscription'"
           class="inline-flex items-center gap-1 rounded-md bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-600 dark:bg-purple-900/20 dark:text-purple-400"
@@ -28,9 +28,9 @@
         {{ group.description }}
       </p>
       <div v-if="quotaSummary || group.max_reasoning_effort || group.rpm_limit" class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-dark-400">
-        <span v-if="quotaSummary">额度：{{ quotaSummary }}</span>
-        <span v-if="group.max_reasoning_effort">推理上限：{{ reasoningLabel }}；{{ ['deny', 'reject'].includes(group.reasoning_effort_over_limit || '') ? '超出拒绝' : '超出降级' }}</span>
-        <span v-if="group.rpm_limit">默认频率：{{ group.rpm_limit }} 次／分钟</span>
+        <span v-if="quotaSummary">{{ t('catalog.quota', { value: quotaSummary }) }}</span>
+        <span v-if="group.max_reasoning_effort">{{ t('catalog.reasoning', { level: reasoningLabel, policy: overLimitPolicy }) }}</span>
+        <span v-if="group.rpm_limit">{{ t('catalog.rpm', { value: group.rpm_limit }) }}</span>
       </div>
       <p
         v-if="peakNote"
@@ -89,14 +89,19 @@ const props = defineProps<{
 const { t } = useI18n()
 const appStore = useAppStore()
 const hasPersonalRate = computed(() => props.group.user_rate_multiplier != null && props.group.user_rate_multiplier !== props.group.rate_multiplier)
-const reasoningLabels: Record<string, string> = { none: '关闭', low: '低', medium: '中', high: '高', xhigh: '更高', max: '最高' }
-const reasoningLabel = computed(() => reasoningLabels[props.group.max_reasoning_effort || ''] || props.group.max_reasoning_effort)
+const reasoningLabel = computed(() => {
+  const level = props.group.max_reasoning_effort
+  return level && ['none', 'low', 'medium', 'high', 'xhigh', 'max'].includes(level)
+    ? t(`catalog.${level}`) : level
+})
+const overLimitPolicy = computed(() => ['deny', 'reject'].includes(props.group.reasoning_effort_over_limit || '')
+  ? t('catalog.reject') : t('catalog.lower'))
 const quotaSummary = computed(() => {
   const group = props.group
-  const limits = ([['日', group.daily_limit_usd], ['周', group.weekly_limit_usd], ['月', group.monthly_limit_usd]] as const)
+  const limits = ([[t('catalog.day'), group.daily_limit_usd], [t('catalog.week'), group.weekly_limit_usd], [t('catalog.month'), group.monthly_limit_usd]] as const)
     .filter(([, value]) => value != null && value >= 0)
     .map(([label, value]) => `${label} ${formatCny(value, 0)}`)
-  return limits.join('／')
+  return limits.join(t('catalog.separator'))
 })
 
 /** 高峰窗口描述(含倍率与服务器时区标注);分组未启用高峰为空串。 */

@@ -60,3 +60,15 @@ describe('UserDashboardKeyRanking', () => {
   })
 
 })
+
+it('shows the active direction on desktop and uses the same field on a phone', async () => {
+  const wrapper = mount(UserDashboardKeyRanking, {
+    props: { rows, loading: false, selectedKeyId: null, sortKey: 'calls', sortOrder: 'asc' },
+  })
+  expect(wrapper.get('th[aria-sort="ascending"]').text()).toContain('accountInsights.keys.calls')
+  expect(wrapper.findAll('th[aria-sort]')).toHaveLength(1)
+  expect(wrapper.get<HTMLSelectElement>('select').element.value).toBe('calls')
+  await wrapper.get('.ag-card-sort button').trigger('click')
+  await wrapper.get('select').setValue('lastUsedAt')
+  expect(wrapper.emitted('sort-change')).toEqual([['calls'], ['lastUsedAt']])
+})

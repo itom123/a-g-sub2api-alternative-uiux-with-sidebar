@@ -9,6 +9,7 @@
           class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
         />
         <input
+          :aria-label="t('admin.channelMonitor.searchPlaceholder')"
           v-model="search"
           type="text"
           :placeholder="t('admin.channelMonitor.searchPlaceholder')"
@@ -18,6 +19,7 @@
       </div>
 
       <Select
+        :aria-label="t('admin.channelMonitor.form.provider')"
         v-model="provider"
         :options="providerFilterOptions"
         :placeholder="t('admin.channelMonitor.allProviders')"
@@ -26,6 +28,7 @@
       />
 
       <Select
+        :aria-label="t('admin.channelMonitor.enabledFilter')"
         v-model="enabled"
         :options="enabledFilterOptions"
         :placeholder="t('admin.channelMonitor.enabledFilter')"

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
+import { createPinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import EndpointPool from '../components/EndpointPool.vue'
 import PolicyPanel from '../components/PolicyPanel.vue'
@@ -37,7 +38,8 @@ describe('Prompt Audit components', () => {
     await edit!.trigger('click')
     const token = wrapper.get<HTMLInputElement>('[aria-label="admin.promptAudit.pool.apiKey"]')
     expect(token.element.value).toBe('')
-    expect(token.attributes('placeholder')).toContain('admin.promptAudit.pool.keepSecret')
+    expect(token.attributes('aria-describedby')).toBeTruthy()
+    expect(wrapper.get('[id="' + token.attributes('aria-describedby') + '"]').text()).toContain('admin.promptAudit.pool.keepSecret')
 
     await wrapper.get<HTMLInputElement>('[aria-label="admin.promptAudit.pool.clearSecret"]').setValue(true)
     await token.setValue('replacement-canary')
@@ -48,6 +50,31 @@ describe('Prompt Audit components', () => {
     const probe = wrapper.findAll('button').find((button) => button.text().includes('admin.promptAudit.pool.probe'))
     await probe!.trigger('click')
     expect(wrapper.emitted('probe')?.[0]?.[0]).toMatchObject({ id: 'guard-1' })
+  })
+
+  it('checks the required fields, limits and unique ID before adding a node', async () => {
+    const wrapper = mount(EndpointPool, {
+      props: { endpoints: [endpoint()], probeResults: {}, probingIds: [] },
+      global: { stubs: { BaseDialog: DialogStub } },
+    })
+    await wrapper.get('[data-test="add-endpoint"]').trigger('click')
+    const submit = wrapper.get('[data-test="save-endpoint"]')
+    const field = (name: string) => wrapper.get<HTMLInputElement>('[aria-label="admin.promptAudit.pool.' + name + '"]')
+    await field('name').setValue('   ')
+    await submit.trigger('click')
+    expect(wrapper.emitted('update:endpoints')).toBeUndefined()
+    await field('name').setValue('Node two')
+    await field('baseUrl').setValue('https://audit.example.invalid')
+    await field('id').setValue(' guard-1 ')
+    await submit.trigger('click')
+    expect(field('id').element.validationMessage).toContain('admin.promptAudit.pool.duplicateId')
+    await field('id').setValue('guard-2')
+    await field('timeout').setValue('99')
+    await submit.trigger('click')
+    expect(wrapper.emitted('update:endpoints')).toBeUndefined()
+    await field('timeout').setValue('1000')
+    await submit.trigger('click')
+    expect(wrapper.emitted('update:endpoints')).toHaveLength(1)
   })
 
   it('surfaces an undecryptable saved credential and prompts for re-entry', async () => {
@@ -62,7 +89,7 @@ describe('Prompt Audit components', () => {
     const edit = wrapper.findAll('button').find((button) => button.text().includes('common.edit'))
     await edit!.trigger('click')
     const token = wrapper.get<HTMLInputElement>('[aria-label="admin.promptAudit.pool.apiKey"]')
-    expect(token.attributes('placeholder')).toContain('admin.promptAudit.pool.reenterSecret')
+    expect(wrapper.get('[id="' + token.attributes('aria-describedby') + '"]').text()).toContain('admin.promptAudit.pool.reenterSecret')
   })
 
   it('supports group search, stale configured groups, nine scanners, and bounded worker inputs', async () => {
@@ -91,7 +118,7 @@ describe('Prompt Audit components', () => {
     }
     const wrapper = mount(EventWorkspace, {
       props: { events: [event], total: 1, page: 1, pageSize: 20, filters: emptyEventFilters(), selectedIds: [], loading: false, error: '' },
-      global: { stubs: { Pagination: PaginationStub } },
+      global: { plugins: [createPinia()], stubs: { Pagination: PaginationStub } },
     })
     expect(wrapper.text()).toContain('alice')
     expect(wrapper.text()).toContain('alice@example.test')
@@ -230,12 +257,15 @@ describe('Prompt Audit components', () => {
       global: { stubs: { BaseDialog: DialogStub } },
     })
     const panel = wrapper.get('[data-test="event-detail-tab-panel"]')
+    expect(wrapper.find('[data-test="risk-prompt-preview"]').exists()).toBe(false)
+    expect(panel.findAll('[role="tabpanel"]')).toHaveLength(1)
     expect(panel.classes()).toContain('h-[min(62vh,36rem)]')
     expect(panel.classes()).toContain('overflow-y-auto')
 
     const riskTab = wrapper.findAll('[role="tab"]').find((tab) => tab.text().includes('admin.promptAudit.events.tabs.risks'))
     expect(riskTab).toBeTruthy()
     await riskTab!.trigger('click')
+    expect(wrapper.find('[data-test="summary-prompt-full"]').exists()).toBe(false)
     expect(wrapper.get('[data-test="event-detail-tab-panel"]').classes()).toContain('h-[min(62vh,36rem)]')
     expect(wrapper.get('[data-test="risk-prompt-preview"]').text()).toContain('complete unmasked prompt body')
     expect(wrapper.get('[data-test="risk-prompt-preview"]').text()).not.toContain('redacted prompt body')

@@ -1,3 +1,4 @@
+import { answerAction } from '@/__tests__/answerAction'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import GatewayDevices from './GatewayDevices.vue'
@@ -12,7 +13,6 @@ describe('GatewayDevices', () => {
     vi.clearAllMocks()
     vi.mocked(getOpenClawGatewayDevices).mockResolvedValue({ pending: [pending], paired: [] })
     vi.mocked(updateOpenClawGatewayDevice).mockResolvedValue()
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
   })
   it('shows requested permissions and submits the exact reviewed device identity', async () => {
     const wrapper = mount(GatewayDevices, { props: { instanceId: 7 } })
@@ -22,6 +22,7 @@ describe('GatewayDevices', () => {
     expect(wrapper.text()).toContain('device-12345678')
     const approve = wrapper.findAll('button').find(b => b.text() === 'connections.gatewayDevices.approve')!
     await approve.trigger('click')
+    await answerAction(wrapper)
     await flushPromises()
     expect(updateOpenClawGatewayDevice).toHaveBeenCalledWith(7, 'approve', pending)
     wrapper.unmount()
@@ -40,10 +41,10 @@ describe('GatewayDevices', () => {
   it('requires confirmation before revoking a device', async () => {
     const paired = { deviceId: 'paired-12345678', displayName: 'Owner browser', roles: ['operator'] }
     vi.mocked(getOpenClawGatewayDevices).mockResolvedValue({ pending: [], paired: [paired] })
-    vi.mocked(window.confirm).mockReturnValue(false)
     const wrapper = mount(GatewayDevices, { props: { instanceId: 7 } })
     await flushPromises()
     await wrapper.findAll('button').find(b => b.text() === 'connections.gatewayDevices.revoke')!.trigger('click')
+    await answerAction(wrapper, false)
     expect(updateOpenClawGatewayDevice).not.toHaveBeenCalled()
     wrapper.unmount()
   })

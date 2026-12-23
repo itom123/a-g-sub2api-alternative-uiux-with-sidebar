@@ -136,6 +136,7 @@ export default {
     notConfiguredTitle: '页面链接未配置',
     notConfiguredDesc: '该自定义页面的 URL 未正确配置。',
     tableOfContents: '目录',
+    loadFailed: '页面加载失败，请重试。',
     copyCode: '复制',
     copiedCode: '已复制',
     copyCodeFailed: '失败'
@@ -248,6 +249,7 @@ export default {
     qr: {
       scanToPay: '请扫码支付',
       scanAlipay: '支付宝扫码支付',
+      wechatCode: '微信支付二维码',
       scanWxpay: '微信扫码支付',
       scanAlipayHint: '请使用手机打开支付宝，扫描二维码完成支付',
       scanWxpayHint: '请使用手机打开微信，扫描二维码完成支付',
@@ -432,6 +434,7 @@ export default {
         description: '勾选可使用订阅入口的校区账号后保存；管理员始终可见。',
         placeholder: '例如：123；邮箱；',
         search: '按姓名或邮箱查找账号',
+        searchPrompt: '姓名或邮箱',
         searchHint: '最多显示 20 个匹配账号。可继续搜索其他账号，已勾选的内容会保留，保存后生效。',
       },
       todayRevenue: '今日收入',

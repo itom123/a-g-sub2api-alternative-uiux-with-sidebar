@@ -6,12 +6,13 @@
         class="modal-overlay"
         :style="zIndexStyle"
         :aria-labelledby="dialogId"
+        :aria-describedby="descriptionId"
         role="dialog"
         aria-modal="true"
         @click.self="handleClose"
       >
         <!-- Modal panel -->
-        <div ref="dialogRef" :class="['modal-content', widthClasses]" @click.stop>
+        <div ref="dialogRef" tabindex="-1" :class="['modal-content', widthClasses]" @click.stop>
           <!-- Header -->
           <div class="modal-header">
             <h3 :id="dialogId" class="modal-title">
@@ -21,7 +22,8 @@
               v-if="showCloseButton"
               @click="emit('close')"
               class="-mr-2 rounded-xl p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/30 focus-visible:ring-offset-2 dark:text-dark-500 dark:hover:bg-dark-700 dark:hover:text-dark-300 dark:focus-visible:ring-offset-dark-900"
-              aria-label="Close modal"
+              type="button"
+              :aria-label="translate?.('common.closeModal') ?? 'Close modal'"
             >
               <Icon name="x" size="md" />
             </button>
@@ -48,11 +50,14 @@ const openDialogs = new Set<string>()
 </script>
 
 <script setup lang="ts">
-import { computed, watch, onUnmounted, ref, nextTick } from 'vue'
+import { computed, watch, onUnmounted, ref, nextTick, getCurrentInstance } from 'vue'
 import Icon from '@/components/icons/Icon.vue'
+import { enterDialog, keepTabInDialog } from '@/utils/dialogFocus'
 import { useModalScrollLock } from '@/composables/useModalScrollLock'
 
 // 生成唯一ID以避免多个对话框时ID冲突
+// A standalone dialog can also mount before the application installs its locale.
+const translate = getCurrentInstance()?.appContext.config.globalProperties.$t
 const dialogId = `modal-title-${++dialogIdCounter}`
 
 // 焦点管理
@@ -65,6 +70,7 @@ type DialogWidth = 'narrow' | 'normal' | 'wide' | 'extra-wide' | 'full'
 interface Props {
   show: boolean
   title: string
+  descriptionId?: string
   width?: DialogWidth
   closeOnEscape?: boolean
   closeOnClickOutside?: boolean
@@ -111,9 +117,14 @@ const handleClose = () => {
   }
 }
 
-const handleEscape = (event: KeyboardEvent) => {
-  if (props.show && props.closeOnEscape && event.key === 'Escape' && [...openDialogs].pop() === dialogId) {
+const isTopDialog = () => Array.from(openDialogs).at(-1) === dialogId
+const handleKeyboard = (event: KeyboardEvent) => {
+  if (!props.show || event.isComposing || event.defaultPrevented || !isTopDialog()) return
+  if (event.key === 'Escape' && props.closeOnEscape) {
+    event.preventDefault()
     emit('close')
+  } else if (event.key === 'Tab' && dialogRef.value) {
+    keepTabInDialog(event, dialogRef.value)
   }
 }
 
@@ -122,10 +133,10 @@ useModalScrollLock(computed(() => props.show))
 const trackDialog = (isOpen: boolean) => {
   if (isOpen) {
     openDialogs.add(dialogId)
-    document.addEventListener('keydown', handleEscape)
+    document.addEventListener('keydown', handleKeyboard)
   } else {
     openDialogs.delete(dialogId)
-    document.removeEventListener('keydown', handleEscape)
+    document.removeEventListener('keydown', handleKeyboard)
   }
 }
 
@@ -144,18 +155,11 @@ watch(
       if (modalBodyRef.value) {
         modalBodyRef.value.scrollTop = 0
       }
-      if (dialogRef.value) {
-        const firstFocusable = dialogRef.value.querySelector<HTMLElement>(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        )
-        firstFocusable?.focus()
-      }
+      if (props.show && isTopDialog() && dialogRef.value) enterDialog(dialogRef.value)
     } else {
+      const restore = isTopDialog()
       trackDialog(false)
-      // 恢复之前的焦点
-      if (previousActiveElement && typeof previousActiveElement.focus === 'function') {
-        previousActiveElement.focus()
-      }
+      if (restore && previousActiveElement?.isConnected) previousActiveElement.focus({ preventScroll: true })
       previousActiveElement = null
     }
   },
@@ -163,9 +167,10 @@ watch(
 )
 
 onUnmounted(() => {
+  const restore = isTopDialog()
   trackDialog(false)
   // A dialog mounted on demand closes by unmounting, without a show=false pass.
-  if (previousActiveElement?.isConnected) previousActiveElement.focus()
+  if (restore && previousActiveElement?.isConnected) previousActiveElement.focus({ preventScroll: true })
   previousActiveElement = null
 })
 </script>

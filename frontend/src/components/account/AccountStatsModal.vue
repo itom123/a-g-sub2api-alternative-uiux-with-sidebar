@@ -15,7 +15,7 @@
           <div
             class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-600"
           >
-            <Icon name="chartBar" size="md" class="text-white" :stroke-width="2" />
+            <Icon name="chartBar" size="md" class="text-white" />
           </div>
           <div>
             <div class="font-semibold text-gray-900 dark:text-gray-100">{{ account.name }}</div>
@@ -53,7 +53,7 @@
                 t('admin.accounts.stats.totalCost')
               }}</span>
               <div class="rounded-lg bg-emerald-100 p-1.5 dark:bg-emerald-900/30">
-                <Icon name="dollar" size="sm" class="text-emerald-600 dark:text-emerald-400" />
+                <Icon name="banknote" size="sm" class="text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -79,7 +79,7 @@
                 t('admin.accounts.stats.totalRequests')
               }}</span>
               <div class="rounded-lg bg-blue-100 p-1.5 dark:bg-blue-900/30">
-                <Icon name="bolt" size="sm" class="text-blue-600 dark:text-blue-400" :stroke-width="2" />
+                <Icon name="bolt" size="sm" class="text-blue-600 dark:text-blue-400" />
               </div>
             </div>
             <p class="text-2xl font-bold text-gray-900 dark:text-white">
@@ -103,7 +103,6 @@
                   name="calculator"
                   size="sm"
                   class="text-amber-600 dark:text-amber-400"
-                  :stroke-width="2"
                 />
               </div>
             </div>
@@ -195,7 +194,6 @@
                   name="fire"
                   size="sm"
                   class="text-orange-600 dark:text-orange-400"
-                  :stroke-width="2"
                 />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
@@ -242,7 +240,6 @@
                   name="trendingUp"
                   size="sm"
                   class="text-indigo-600 dark:text-indigo-400"
-                  :stroke-width="2"
                 />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
@@ -288,7 +285,7 @@
           <div class="card p-4">
             <div class="mb-3 flex items-center gap-2">
               <div class="rounded-lg bg-teal-100 p-1.5 dark:bg-teal-900/30">
-                <Icon name="cube" size="sm" class="text-teal-600 dark:text-teal-400" :stroke-width="2" />
+                <Icon name="cube" size="sm" class="text-teal-600 dark:text-teal-400" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.accumulatedTokens')
@@ -318,7 +315,7 @@
           <div class="card p-4">
             <div class="mb-3 flex items-center gap-2">
               <div class="rounded-lg bg-rose-100 p-1.5 dark:bg-rose-900/30">
-                <Icon name="bolt" size="sm" class="text-rose-600 dark:text-rose-400" :stroke-width="2" />
+                <Icon name="bolt" size="sm" class="text-rose-600 dark:text-rose-400" />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
                 t('admin.accounts.stats.performance')
@@ -352,7 +349,6 @@
                   name="clipboard"
                   size="sm"
                   class="text-lime-600 dark:text-lime-400"
-                  :stroke-width="2"
                 />
               </div>
               <span class="text-sm font-semibold text-gray-900 dark:text-white">{{
@@ -400,7 +396,7 @@
           <!-- The key (ChartKey, §26): each line's total for the range or the hovered time, outside the canvas. -->
           <ChartKey v-if="trendChartData" ref="keyRoot" class="ag-stats-key" layout="cells" :sections="keySections" :caption="keyCaption" toggle @toggle="(index) => key.toggle(Number(index))" />
           <div class="h-64">
-            <Line v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" :plugins="[key.plugin]" />
+            <Line :aria-label="t('admin.accounts.stats.usageTrend')" v-if="trendChartData" :key="currencyRate?.cnyPerUsd" :data="trendChartData" :options="lineChartOptions" :plugins="[key.plugin]" />
             <EmptyState v-else shape="plot" :title="t('admin.dashboard.noDataAvailable')" />
           </div>
         </div>

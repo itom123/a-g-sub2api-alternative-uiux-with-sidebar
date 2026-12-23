@@ -1,10 +1,10 @@
 <template>
   <div class="plaza-pricing-table" :style="accentStyle">
-    <ul v-if="hiddenModels.length" class="pricing-hidden-models"><li v-for="model in hiddenModels" :key="`${model.platform}:${model.name}`"><code>{{ model.name }}</code><span>{{ locale.startsWith('zh') ? '管理员暂未公开报价' : 'Prices are not published' }}</span></li></ul>
-    <div class="pricing-table-toolbar"><span>价格已计入适用倍率 · 文字模型：{{ t('modelPlaza.table.unitPerMillion') }}</span>
-      <button type="button" class="text-xs underline underline-offset-4" :aria-expanded="showOfficialPrices" @click="showOfficialPrices = !showOfficialPrices">{{ showOfficialPrices ? '收起参考价' : '查看参考价' }}</button>
+    <ul v-if="hiddenModels.length" class="pricing-hidden-models"><li v-for="model in hiddenModels" :key="`${model.platform}:${model.name}`"><code>{{ model.name }}</code><span>{{ t('catalog.unpublished') }}</span></li></ul>
+    <div class="pricing-table-toolbar"><span>{{ t('catalog.included') }} · {{ t('catalog.textModels', { unit: t('modelPlaza.table.unitPerMillion') }) }}</span>
+      <button type="button" class="text-xs underline underline-offset-4" :aria-expanded="showOfficialPrices" @click="showOfficialPrices = !showOfficialPrices">{{ showOfficialPrices ? t('catalog.hideReference') : t('catalog.showReference') }}</button>
     </div>
-    <table aria-label="模型实付价格" class="w-full border-collapse text-sm tabular-nums" :class="showOfficialPrices ? 'pricing-with-reference' : 'pricing-paid-only'">
+    <table :aria-label="t('catalog.paidPrices')" class="w-full border-collapse text-sm tabular-nums" :class="showOfficialPrices ? 'pricing-with-reference' : 'pricing-paid-only'">
       <colgroup v-if="showOfficialPrices">
         <col class="pricing-model-column" />
         <col class="w-[11%]" />
@@ -87,7 +87,7 @@
                 :title="t('modelPlaza.table.copyModelId', { model: m.name })"
                 :aria-label="t('modelPlaza.table.copyModelId', { model: m.name })"
                 @click="copyModel(m.name)"
-              >{{ copied === m.name ? '已复制' : '复制' }}</button>
+              >{{ copied === m.name ? t('catalog.copied') : t('catalog.copy') }}</button>
               <!-- 时段徽章紧跟模型名,其余徽章排在后面,空间不足时先换行的是它们 -->
               <span
                 v-if="period"
@@ -135,7 +135,7 @@
 
           <!-- token 计费:输入 / 输出 / 缓存(写/读),有阶梯时每档一行;档位标签只放输入列,其余列按行对齐 -->
           <template v-if="billingMode(m) === BILLING_MODE_TOKEN">
-            <td data-label="实付 · 输入" class="pz-cell px-3 py-2.5 align-middle font-mono font-semibold text-gray-900 dark:text-gray-50">
+            <td :data-label="t('catalog.paidInput')" class="pz-cell px-3 py-2.5 align-middle font-mono font-semibold text-gray-900 dark:text-gray-50">
               <template v-if="tokenIntervals(m).length">
                 <div
                   v-for="(iv, idx) in tokenIntervals(m)"
@@ -148,7 +148,7 @@
               </template>
               <template v-else>{{ paidPerMillion(m.pricing?.input_price, period) }}</template>
             </td>
-            <td data-label="实付 · 输出" class="pz-cell px-3 py-2.5 align-middle font-mono font-semibold text-gray-900 dark:text-gray-50">
+            <td :data-label="t('catalog.paidOutput')" class="pz-cell px-3 py-2.5 align-middle font-mono font-semibold text-gray-900 dark:text-gray-50">
               <template v-if="tokenIntervals(m).length">
                 <div
                   v-for="(iv, idx) in tokenIntervals(m)"
@@ -161,10 +161,10 @@
               </template>
               <template v-else>{{ paidPerMillion(m.pricing?.output_price, period) }}</template>
             </td>
-            <td data-label="实付 · 缓存" class="pz-cell px-3 py-2.5 align-middle">
+            <td data-cache :data-label="t('catalog.paidCache')" class="pz-cell px-3 py-2.5 align-middle">
               <template v-if="hasCachePricing(m) || hasTierCachePricing(tokenIntervals(m)) || (m.cache_write_12h_prices?.length ?? 0) > 0">
-              <div class="pricing-cache-summary"><span>基础读取</span> {{ paidPerMillion(basicCacheRead(m.pricing), period) }}</div>
-              <details class="pricing-cache-details"><summary>写入与阶梯明细</summary>
+              <div class="pricing-cache-summary"><span>{{ t('catalog.read') }}</span> {{ paidPerMillion(basicCacheRead(m.pricing), period) }}</div>
+              <details class="pricing-cache-details"><summary>{{ t('catalog.writes') }}</summary>
               <template v-if="hasTierCachePricing(tokenIntervals(m))">
                 <div
                   v-for="(iv, idx) in tokenIntervals(m)"
@@ -185,7 +185,7 @@
                     <span class="ml-1 font-sans font-normal text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheReadShort') }}</span>
                     {{ paidPerMillion(iv.cache_read_price, period) }}
                   </template>
-                  <span v-else class="text-gray-400 dark:text-dark-500">暂未提供</span>
+                  <span v-else class="text-gray-400 dark:text-dark-500">{{ t('catalog.noPrice') }}</span>
                 </div>
               </template>
               <div
@@ -208,19 +208,19 @@
                   {{ paidPerMillion(m.pricing?.cache_read_price, period) }}
                 </div>
               </div>
-              <span v-else class="text-gray-400 dark:text-dark-500">暂未提供</span>
+              <span v-else class="text-gray-400 dark:text-dark-500">{{ t('catalog.noPrice') }}</span>
               <div v-for="tier in m.cache_write_12h_prices" :key="tier.min_tokens" class="mt-1 text-xs leading-5" data-testid="paid-cache-12h">
-                写入 12h<span v-if="(m.cache_write_12h_prices?.length ?? 0) > 1"> · {{ cacheTierLabel(tier) }}</span> {{ paidPerMillion(tier.price, period) }}
+                {{ t('catalog.write12h') }}<span v-if="(m.cache_write_12h_prices?.length ?? 0) > 1"> · {{ cacheTierLabel(tier) }}</span> {{ paidPerMillion(tier.price, period) }}
               </div>
               </details>
               </template>
-              <span v-else class="text-gray-400 dark:text-dark-500">暂未提供</span>
+              <span v-else class="text-gray-400 dark:text-dark-500">{{ t('catalog.noPrice') }}</span>
             </td>
           </template>
 
           <!-- 按次 / 按图片计费:实付区整体合并,阶梯芯片或单一按次价 -->
           <template v-else>
-            <td data-label="实付 · 按张／次" colspan="3" class="pz-cell px-3 py-2.5 align-middle">
+            <td :data-label="t('catalog.paidUnit')" colspan="3" class="pz-cell px-3 py-2.5 align-middle">
               <div
                 v-if="requestIntervals(m).length"
                 class="flex flex-wrap items-center gap-1.5"
@@ -241,12 +241,12 @@
                 </span>
                 <span class="ml-1 text-xs text-gray-400 dark:text-dark-500">{{ perUnitSuffix(m) }}</span>
               </template>
-              <span v-else class="text-gray-400 dark:text-dark-500">暂未提供</span>
+              <span v-else class="text-gray-400 dark:text-dark-500">{{ t('catalog.noPrice') }}</span>
             </td>
           </template>
 
           <!-- 官方价格(参考价,不乘倍率;官方有阶梯时每档一行) -->
-          <td v-show="showOfficialPrices" data-label="官方参考 · 输入"
+          <td v-show="showOfficialPrices" :data-label="t('catalog.officialInput')"
             class="border-l border-gray-100 px-3 py-2.5 align-middle font-mono text-xs text-gray-500 dark:border-dark-700/60 dark:text-dark-400"
           >
             <template v-if="officialIntervals(m).length">
@@ -261,7 +261,7 @@
             </template>
             <template v-else>{{ official(m.official_pricing?.input_price) }}</template>
           </td>
-          <td v-show="showOfficialPrices" data-label="官方参考 · 输出" class="px-3 py-2.5 align-middle font-mono text-xs text-gray-500 dark:text-dark-400">
+          <td v-show="showOfficialPrices" :data-label="t('catalog.officialOutput')" class="px-3 py-2.5 align-middle font-mono text-xs text-gray-500 dark:text-dark-400">
             <template v-if="officialIntervals(m).length">
               <div
                 v-for="(iv, idx) in officialIntervals(m)"
@@ -274,10 +274,10 @@
             </template>
             <template v-else>{{ official(m.official_pricing?.output_price) }}</template>
           </td>
-          <td v-show="showOfficialPrices" data-label="官方参考 · 缓存" class="px-3 py-2.5 align-middle">
+          <td v-show="showOfficialPrices" data-cache :data-label="t('catalog.officialCache')" class="px-3 py-2.5 align-middle">
             <template v-if="m.official_pricing && (hasOfficialCache(m.official_pricing) || hasTierCachePricing(officialIntervals(m)) || (m.official_pricing.cache_write_12h_prices?.length ?? 0) > 0)">
-            <div class="pricing-cache-summary"><span>基础读取</span> {{ official(basicCacheRead(m.official_pricing)) }}</div>
-            <details class="pricing-cache-details"><summary>写入与阶梯明细</summary>
+            <div class="pricing-cache-summary"><span>{{ t('catalog.read') }}</span> {{ official(basicCacheRead(m.official_pricing)) }}</div>
+            <details class="pricing-cache-details"><summary>{{ t('catalog.writes') }}</summary>
             <template v-if="hasTierCachePricing(officialIntervals(m))">
               <div
                 v-for="(iv, idx) in officialIntervals(m)"
@@ -298,7 +298,7 @@
                   <span class="ml-1 font-sans text-gray-400 dark:text-dark-500">{{ t('modelPlaza.table.cacheReadShort') }}</span>
                   {{ official(iv.cache_read_price) }}
                 </template>
-                <span v-else class="text-gray-400 dark:text-dark-500">暂未提供</span>
+                <span v-else class="text-gray-400 dark:text-dark-500">{{ t('catalog.noPrice') }}</span>
               </div>
             </template>
             <div
@@ -321,17 +321,17 @@
                 {{ official(m.official_pricing.cache_read_price) }}
               </div>
             </div>
-            <span v-else class="text-gray-400 dark:text-dark-500">暂未提供</span>
+            <span v-else class="text-gray-400 dark:text-dark-500">{{ t('catalog.noPrice') }}</span>
             <div v-for="tier in m.official_pricing?.cache_write_12h_prices" :key="tier.min_tokens" class="mt-1 text-xs leading-5" data-testid="official-cache-12h">
-              写入 12h<span v-if="(m.official_pricing?.cache_write_12h_prices?.length ?? 0) > 1"> · {{ cacheTierLabel(tier) }}</span> {{ official(tier.price) }}
+              {{ t('catalog.write12h') }}<span v-if="(m.official_pricing?.cache_write_12h_prices?.length ?? 0) > 1"> · {{ cacheTierLabel(tier) }}</span> {{ official(tier.price) }}
             </div>
             </details>
             </template>
-            <span v-else class="text-gray-400 dark:text-dark-500">暂未提供</span>
+            <span v-else class="text-gray-400 dark:text-dark-500">{{ t('catalog.noPrice') }}</span>
           </td>
 
           <!-- 折扣倍率(分时时段行展示 生效倍率×时段倍率;生图独立倍率行展示独立倍率;专属倍率划线展示原倍率) -->
-          <td v-show="showOfficialPrices" data-label="倍率"
+          <td v-show="showOfficialPrices" :data-label="t('catalog.rate')"
             class="border-l border-gray-100 py-2.5 pl-3 pr-5 text-right align-middle font-mono text-xs dark:border-dark-700/60"
           >
             <span
@@ -354,10 +354,13 @@
         </tr>
       </tbody>
     </table>
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
   </div>
 </template>
 
 <script setup lang="ts">
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useClipboard } from '@/composables/useClipboard'
@@ -407,7 +410,8 @@ const props = defineProps<{
   peakRateMultiplier?: number | null
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
+const { pendingAction, requestText } = useActionDialog()
 const hiddenModels = computed(() => props.models.filter(model => model.pricing_hidden))
 const { copyToClipboard } = useClipboard()
 const copied = ref('')
@@ -417,7 +421,11 @@ async function copyModel(name: string) {
     copied.value = name
   } else {
     copied.value = ''
-    window.prompt('请复制模型 ID', name)
+    await requestText({
+      title: t('catalog.copyModel'),
+      message: t('catalog.copyManually'),
+      confirmText: t('common.close')
+    }, { type: 'text', label: t('catalog.modelId'), initial: name, readOnly: true })
   }
 }
 
@@ -490,7 +498,7 @@ function periodRate(period: PlazaTimePricingPeriod): number {
 
 /** 实付价 = 渠道单价 × 生效倍率(时段行再乘时段倍率),按 $/1M token 展示。 */
 function paidPerMillion(value: number | null | undefined, period: PlazaTimePricingPeriod | null = null): string {
-  if (value == null) return '暂未提供'
+  if (value == null) return t('catalog.noPrice')
   const rate = period ? periodRate(period) : effectiveRate.value
   return formatScaled(value * rate, PER_MILLION, MIN_DECIMALS)
 }
@@ -513,13 +521,13 @@ function requestRate(m: PlazaModel): number {
 
 /** 非 token 单价乘该行生效倍率，不换算为每百万 token。 */
 function paidRequestPrice(m: PlazaModel, value: number | null | undefined): string {
-  if (value == null) return '暂未提供'
+  if (value == null) return t('catalog.noPrice')
   return formatScaled(value * requestRate(m), 1, MIN_DECIMALS)
 }
 
 /** 官方参考价不乘倍率。 */
 function official(value: number | null | undefined): string {
-  if (value == null) return '暂未提供'
+  if (value == null) return t('catalog.noPrice')
   return formatScaled(value, PER_MILLION, MIN_DECIMALS)
 }
 
@@ -670,7 +678,7 @@ function trimZero(n: number): string {
  .plaza-pricing-table td:first-child { grid-column: 1 / -1; padding-bottom: 12px !important; border-bottom: 1px solid color-mix(in srgb, var(--ag-ink) var(--ag-rule-soft-share, 18%), transparent) !important; }
  .plaza-pricing-table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 400; opacity: .72; margin-bottom: 5px; }
  .plaza-pricing-table td[colspan] { grid-column: 1 / -1; }
- .plaza-pricing-table td[data-label*="缓存"] { grid-column: 1 / -1; }
+ .plaza-pricing-table td[data-cache] { grid-column: 1 / -1; }
  .pricing-table-toolbar { padding: 12px; }
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { useId, ref, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { opsAPI } from '@/api/admin/ops'
@@ -7,6 +7,8 @@ import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import type { OpsAlertRuntimeSettings, EmailNotificationConfig, AlertSeverity, OpsAdvancedSettings, OpsMetricThresholds } from '../types'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -254,8 +256,8 @@ async function saveAllSettings() {
       <div class="rounded-2xl bg-gray-50 p-4 dark:bg-dark-700/50">
         <h4 class="mb-3 text-sm font-semibold text-gray-900 dark:text-white">{{ t('admin.ops.settings.dataCollection') }}</h4>
         <div>
-          <label class="input-label">{{ t('admin.ops.settings.evaluationInterval') }}</label>
-          <input
+          <label :for="`${fieldId}-runtime-settings-evaluation-interval-seconds`" class="input-label">{{ t('admin.ops.settings.evaluationInterval') }}</label>
+          <input :id="`${fieldId}-runtime-settings-evaluation-interval-seconds`"
             v-model.number="runtimeSettings.evaluation_interval_seconds"
             type="number"
             min="1"
@@ -273,15 +275,15 @@ async function saveAllSettings() {
         <div class="space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ops.settings.enableAlert') }}</label>
+              <label :for="`${fieldId}-switch-email-config-alert-enabled`" class="font-medium text-gray-900 dark:text-white">{{ t('admin.ops.settings.enableAlert') }}</label>
             </div>
-            <Toggle v-model="emailConfig.alert.enabled" />
+            <Toggle :id="`${fieldId}-switch-email-config-alert-enabled`" :aria-label="t('admin.ops.settings.enableAlert')" v-model="emailConfig.alert.enabled" />
           </div>
 
           <div v-if="emailConfig.alert.enabled">
-            <label class="input-label">{{ t('admin.ops.settings.alertRecipients') }}</label>
+            <label :for="`${fieldId}-alert-recipient-input`" class="input-label">{{ t('admin.ops.settings.alertRecipients') }}</label>
             <div class="flex gap-2">
-              <input
+              <input :id="`${fieldId}-alert-recipient-input`"
                 v-model="alertRecipientInput"
                 type="email"
                 class="input"
@@ -308,8 +310,8 @@ async function saveAllSettings() {
           </div>
 
           <div v-if="emailConfig.alert.enabled">
-            <label class="input-label">{{ t('admin.ops.settings.minSeverity') }}</label>
-            <Select v-model="emailConfig.alert.min_severity" :options="severityOptions" />
+            <label :for="`${fieldId}-email-config-alert-min-severity`" class="input-label">{{ t('admin.ops.settings.minSeverity') }}</label>
+            <Select :id="`${fieldId}-email-config-alert-min-severity`" v-model="emailConfig.alert.min_severity" :options="severityOptions" />
           </div>
         </div>
       </div>
@@ -321,15 +323,15 @@ async function saveAllSettings() {
         <div class="space-y-4">
           <div class="flex items-center justify-between">
             <div>
-              <label class="font-medium text-gray-900 dark:text-white">{{ t('admin.ops.settings.enableReport') }}</label>
+              <label :for="`${fieldId}-switch-email-config-report-enabled`" class="font-medium text-gray-900 dark:text-white">{{ t('admin.ops.settings.enableReport') }}</label>
             </div>
-            <Toggle v-model="emailConfig.report.enabled" />
+            <Toggle :id="`${fieldId}-switch-email-config-report-enabled`" :aria-label="t('admin.ops.settings.enableReport')" v-model="emailConfig.report.enabled" />
           </div>
 
           <div v-if="emailConfig.report.enabled">
-            <label class="input-label">{{ t('admin.ops.settings.reportRecipients') }}</label>
+            <label :for="`${fieldId}-report-recipient-input`" class="input-label">{{ t('admin.ops.settings.reportRecipients') }}</label>
             <div class="flex gap-2">
-              <input
+              <input :id="`${fieldId}-report-recipient-input`"
                 v-model="reportRecipientInput"
                 type="email"
                 class="input"
@@ -357,18 +359,24 @@ async function saveAllSettings() {
 
           <div v-if="emailConfig.report.enabled" class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dailySummary') }}</label>
-              <Toggle v-model="emailConfig.report.daily_summary_enabled" />
+              <label :for="`${fieldId}-daily-summary-enabled`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dailySummary') }}</label>
+              <Toggle :id="`${fieldId}-daily-summary-enabled`"
+                :aria-label="t('admin.ops.settings.dailySummary')"
+                v-model="emailConfig.report.daily_summary_enabled"
+              />
             </div>
             <div v-if="emailConfig.report.daily_summary_enabled">
-              <input v-model="emailConfig.report.daily_summary_schedule" type="text" class="input" placeholder="0 9 * * *" />
+              <input :aria-label="t('admin.ops.settings.dailySummarySchedule')" v-model="emailConfig.report.daily_summary_schedule" type="text" class="input" placeholder="0 9 * * *" />
             </div>
             <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.weeklySummary') }}</label>
-              <Toggle v-model="emailConfig.report.weekly_summary_enabled" />
+              <label :for="`${fieldId}-weekly-summary-enabled`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.weeklySummary') }}</label>
+              <Toggle :id="`${fieldId}-weekly-summary-enabled`"
+                :aria-label="t('admin.ops.settings.weeklySummary')"
+                v-model="emailConfig.report.weekly_summary_enabled"
+              />
             </div>
             <div v-if="emailConfig.report.weekly_summary_enabled">
-              <input v-model="emailConfig.report.weekly_summary_schedule" type="text" class="input" placeholder="0 9 * * 1" />
+              <input :aria-label="t('admin.ops.settings.weeklySummarySchedule')" v-model="emailConfig.report.weekly_summary_schedule" type="text" class="input" placeholder="0 9 * * 1" />
             </div>
           </div>
         </div>
@@ -381,8 +389,8 @@ async function saveAllSettings() {
 
         <div class="space-y-4">
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.slaMinPercent') }}</label>
-            <input
+            <label :for="`${fieldId}-metric-thresholds-sla-percent-min`" class="input-label">{{ t('admin.ops.settings.slaMinPercent') }}</label>
+            <input :id="`${fieldId}-metric-thresholds-sla-percent-min`"
               v-model.number="metricThresholds.sla_percent_min"
               type="number"
               min="0"
@@ -395,8 +403,8 @@ async function saveAllSettings() {
 
 
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.ttftP99MaxMs') }}</label>
-            <input
+            <label :for="`${fieldId}-metric-thresholds-ttft-p99-ms-max`" class="input-label">{{ t('admin.ops.settings.ttftP99MaxMs') }}</label>
+            <input :id="`${fieldId}-metric-thresholds-ttft-p99-ms-max`"
               v-model.number="metricThresholds.ttft_p99_ms_max"
               type="number"
               min="0"
@@ -407,8 +415,8 @@ async function saveAllSettings() {
           </div>
 
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.requestErrorRateMaxPercent') }}</label>
-            <input
+            <label :for="`${fieldId}-metric-thresholds-request-error-rate-percent-max`" class="input-label">{{ t('admin.ops.settings.requestErrorRateMaxPercent') }}</label>
+            <input :id="`${fieldId}-metric-thresholds-request-error-rate-percent-max`"
               v-model.number="metricThresholds.request_error_rate_percent_max"
               type="number"
               min="0"
@@ -420,8 +428,8 @@ async function saveAllSettings() {
           </div>
 
           <div>
-            <label class="input-label">{{ t('admin.ops.settings.upstreamErrorRateMaxPercent') }}</label>
-            <input
+            <label :for="`${fieldId}-metric-thresholds-upstream-error-rate-percent-max`" class="input-label">{{ t('admin.ops.settings.upstreamErrorRateMaxPercent') }}</label>
+            <input :id="`${fieldId}-metric-thresholds-upstream-error-rate-percent-max`"
               v-model.number="metricThresholds.upstream_error_rate_percent_max"
               type="number"
               min="0"
@@ -445,13 +453,16 @@ async function saveAllSettings() {
             <h5 class="text-xs font-semibold text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.dataRetention') }}</h5>
 
             <div class="flex items-center justify-between">
-              <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableCleanup') }}</label>
-              <Toggle v-model="advancedSettings.data_retention.cleanup_enabled" />
+              <label :for="`${fieldId}-switch-advanced-settings-data-retention-cleanup-enabled`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableCleanup') }}</label>
+              <Toggle :id="`${fieldId}-switch-advanced-settings-data-retention-cleanup-enabled`"
+                :aria-label="t('admin.ops.settings.enableCleanup')"
+                v-model="advancedSettings.data_retention.cleanup_enabled"
+              />
             </div>
 
             <div v-if="advancedSettings.data_retention.cleanup_enabled">
-              <label class="input-label">{{ t('admin.ops.settings.cleanupSchedule') }}</label>
-              <input
+              <label :for="`${fieldId}-advanced-settings-data-retention-cleanup-schedule`" class="input-label">{{ t('admin.ops.settings.cleanupSchedule') }}</label>
+              <input :id="`${fieldId}-advanced-settings-data-retention-cleanup-schedule`"
                 v-model="advancedSettings.data_retention.cleanup_schedule"
                 type="text"
                 class="input"
@@ -462,8 +473,8 @@ async function saveAllSettings() {
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
-                <label class="input-label">{{ t('admin.ops.settings.errorLogRetentionDays') }}</label>
-                <input
+                <label :for="`${fieldId}-advanced-settings-data-retention-error-log-retention-days`" class="input-label">{{ t('admin.ops.settings.errorLogRetentionDays') }}</label>
+                <input :id="`${fieldId}-advanced-settings-data-retention-error-log-retention-days`"
                   v-model.number="advancedSettings.data_retention.error_log_retention_days"
                   type="number"
                   min="0"
@@ -472,8 +483,8 @@ async function saveAllSettings() {
                 />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.ops.settings.minuteMetricsRetentionDays') }}</label>
-                <input
+                <label :for="`${fieldId}-advanced-settings-data-retention-minute-metrics-retention-days`" class="input-label">{{ t('admin.ops.settings.minuteMetricsRetentionDays') }}</label>
+                <input :id="`${fieldId}-advanced-settings-data-retention-minute-metrics-retention-days`"
                   v-model.number="advancedSettings.data_retention.minute_metrics_retention_days"
                   type="number"
                   min="0"
@@ -482,8 +493,8 @@ async function saveAllSettings() {
                 />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.ops.settings.hourlyMetricsRetentionDays') }}</label>
-                <input
+                <label :for="`${fieldId}-advanced-settings-data-retention-hourly-metrics-retention-days`" class="input-label">{{ t('admin.ops.settings.hourlyMetricsRetentionDays') }}</label>
+                <input :id="`${fieldId}-advanced-settings-data-retention-hourly-metrics-retention-days`"
                   v-model.number="advancedSettings.data_retention.hourly_metrics_retention_days"
                   type="number"
                   min="0"
@@ -501,10 +512,13 @@ async function saveAllSettings() {
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableAggregation') }}</label>
+                <label :for="`${fieldId}-switch-advanced-settings-aggregation-aggregation-enabled`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableAggregation') }}</label>
                 <p class="mt-1 text-xs text-gray-500">{{ t('admin.ops.settings.aggregationHint') }}</p>
               </div>
-              <Toggle v-model="advancedSettings.aggregation.aggregation_enabled" />
+              <Toggle :id="`${fieldId}-switch-advanced-settings-aggregation-aggregation-enabled`"
+                :aria-label="t('admin.ops.settings.enableAggregation')"
+                v-model="advancedSettings.aggregation.aggregation_enabled"
+              />
             </div>
           </div>
 
@@ -515,8 +529,8 @@ async function saveAllSettings() {
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label class="input-label">{{ t('admin.ops.settings.openaiQuotaAutoPauseDefault5h') }}</label>
-                <input
+                <label :for="`${fieldId}-quota-auto-pause5h-percent`" class="input-label">{{ t('admin.ops.settings.openaiQuotaAutoPauseDefault5h') }}</label>
+                <input :id="`${fieldId}-quota-auto-pause5h-percent`"
                   v-model.number="quotaAutoPause5hPercent"
                   type="number"
                   min="0"
@@ -527,8 +541,8 @@ async function saveAllSettings() {
                 />
               </div>
               <div>
-                <label class="input-label">{{ t('admin.ops.settings.openaiQuotaAutoPauseDefault7d') }}</label>
-                <input
+                <label :for="`${fieldId}-quota-auto-pause7d-percent`" class="input-label">{{ t('admin.ops.settings.openaiQuotaAutoPauseDefault7d') }}</label>
+                <input :id="`${fieldId}-quota-auto-pause7d-percent`"
                   v-model.number="quotaAutoPause7dPercent"
                   type="number"
                   min="0"
@@ -548,42 +562,54 @@ async function saveAllSettings() {
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreCountTokensErrors') }}</label>
+                <label :for="`${fieldId}-switch-advanced-settings-ignore-count-tokens-errors`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreCountTokensErrors') }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.ignoreCountTokensErrorsHint') }}
                 </p>
               </div>
-              <Toggle v-model="advancedSettings.ignore_count_tokens_errors" />
+              <Toggle :id="`${fieldId}-switch-advanced-settings-ignore-count-tokens-errors`"
+                :aria-label="t('admin.ops.settings.ignoreCountTokensErrors')"
+                v-model="advancedSettings.ignore_count_tokens_errors"
+              />
             </div>
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreContextCanceled') }}</label>
+                <label :for="`${fieldId}-switch-advanced-settings-ignore-context-canceled`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreContextCanceled') }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.ignoreContextCanceledHint') }}
                 </p>
               </div>
-              <Toggle v-model="advancedSettings.ignore_context_canceled" />
+              <Toggle :id="`${fieldId}-switch-advanced-settings-ignore-context-canceled`"
+                :aria-label="t('admin.ops.settings.ignoreContextCanceled')"
+                v-model="advancedSettings.ignore_context_canceled"
+              />
             </div>
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreNoAvailableAccounts') }}</label>
+                <label :for="`${fieldId}-switch-advanced-settings-ignore-no-available-accounts`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreNoAvailableAccounts') }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.ignoreNoAvailableAccountsHint') }}
                 </p>
               </div>
-              <Toggle v-model="advancedSettings.ignore_no_available_accounts" />
+              <Toggle :id="`${fieldId}-switch-advanced-settings-ignore-no-available-accounts`"
+                :aria-label="t('admin.ops.settings.ignoreNoAvailableAccounts')"
+                v-model="advancedSettings.ignore_no_available_accounts"
+              />
             </div>
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreInsufficientBalanceErrors') }}</label>
+                <label :for="`${fieldId}-switch-advanced-settings-ignore-insufficient-balance-errors`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.ignoreInsufficientBalanceErrors') }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.ignoreInsufficientBalanceErrorsHint') }}
                 </p>
               </div>
-              <Toggle v-model="advancedSettings.ignore_insufficient_balance_errors" />
+              <Toggle :id="`${fieldId}-switch-advanced-settings-ignore-insufficient-balance-errors`"
+                :aria-label="t('admin.ops.settings.ignoreInsufficientBalanceErrors')"
+                v-model="advancedSettings.ignore_insufficient_balance_errors"
+              />
             </div>
           </div>
 
@@ -593,17 +619,20 @@ async function saveAllSettings() {
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableAutoRefresh') }}</label>
+                <label :for="`${fieldId}-switch-advanced-settings-auto-refresh-enabled`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.enableAutoRefresh') }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.enableAutoRefreshHint') }}
                 </p>
               </div>
-              <Toggle v-model="advancedSettings.auto_refresh_enabled" />
+              <Toggle :id="`${fieldId}-switch-advanced-settings-auto-refresh-enabled`"
+                :aria-label="t('admin.ops.settings.enableAutoRefresh')"
+                v-model="advancedSettings.auto_refresh_enabled"
+              />
             </div>
 
             <div v-if="advancedSettings.auto_refresh_enabled">
-              <label class="input-label">{{ t('admin.ops.settings.refreshInterval') }}</label>
-              <Select
+              <label :for="`${fieldId}-advanced-settings-auto-refresh-interval-seconds`" class="input-label">{{ t('admin.ops.settings.refreshInterval') }}</label>
+              <Select :id="`${fieldId}-advanced-settings-auto-refresh-interval-seconds`"
                 v-model="advancedSettings.auto_refresh_interval_seconds"
                 :options="[
                   { value: 15, label: t('admin.ops.settings.refreshInterval15s') },
@@ -620,22 +649,28 @@ async function saveAllSettings() {
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.displayAlertEvents') }}</label>
+                <label :for="`${fieldId}-switch-advanced-settings-display-alert-events`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.displayAlertEvents') }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.displayAlertEventsHint') }}
                 </p>
               </div>
-              <Toggle v-model="advancedSettings.display_alert_events" />
+              <Toggle :id="`${fieldId}-switch-advanced-settings-display-alert-events`"
+                :aria-label="t('admin.ops.settings.displayAlertEvents')"
+                v-model="advancedSettings.display_alert_events"
+              />
             </div>
 
             <div class="flex items-center justify-between">
               <div>
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.displayOpenAITokenStats') }}</label>
+                <label :for="`${fieldId}-switch-advanced-settings-display-openai-token-stats`" class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ t('admin.ops.settings.displayOpenAITokenStats') }}</label>
                 <p class="mt-1 text-xs text-gray-500">
                   {{ t('admin.ops.settings.displayOpenAITokenStatsHint') }}
                 </p>
               </div>
-              <Toggle v-model="advancedSettings.display_openai_token_stats" />
+              <Toggle :id="`${fieldId}-switch-advanced-settings-display-openai-token-stats`"
+                :aria-label="t('admin.ops.settings.displayOpenAITokenStats')"
+                v-model="advancedSettings.display_openai_token_stats"
+              />
             </div>
           </div>
         </div>

@@ -22,7 +22,7 @@ function deferred() {
 async function openDialog() {
   const wrapper = mount(UserBalanceHistoryModal, {
     props: { show: false, user: { id: 1, email: 'one@example.com', balance: 1 } as AdminUser },
-    global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, Icon: true, Select: true } }
+    global: { stubs: { BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' }, Select: true } }
   })
   await wrapper.setProps({ show: true })
   return wrapper
@@ -52,11 +52,11 @@ describe('UserBalanceHistoryModal request ordering', () => {
     await flushPromises()
     old.resolve(result(10))
     await flushPromises()
-    expect(wrapper.find('svg.animate-spin').exists()).toBe(true)
+    expect(wrapper.find('[role="status"] svg.animate-spin[data-ag-icon="loading"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('History 10')
     current.resolve(result(20))
     await flushPromises()
-    expect(wrapper.find('svg.animate-spin').exists()).toBe(false)
+    expect(wrapper.find('[role="status"] svg.animate-spin[data-ag-icon="loading"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('History 20')
   })
 
@@ -77,6 +77,6 @@ describe('UserBalanceHistoryModal request ordering', () => {
     const wrapper = await openDialog()
     await flushPromises()
     expect(console.error).toHaveBeenCalledWith('Failed to load balance history:', error)
-    expect(wrapper.find('svg.animate-spin').exists()).toBe(false)
+    expect(wrapper.find('[role="status"] svg.animate-spin[data-ag-icon="loading"]').exists()).toBe(false)
   })
 })

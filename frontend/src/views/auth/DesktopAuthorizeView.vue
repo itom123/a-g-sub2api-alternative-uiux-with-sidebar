@@ -1,5 +1,5 @@
 <template>
-  <main class="mx-auto flex min-h-screen max-w-xl flex-col justify-center px-5 py-10" data-zone="connect">
+  <main class="ag-consent mx-auto flex min-h-screen max-w-xl flex-col justify-center px-5 py-10" data-zone="connect">
     <section class="card space-y-5 p-6" aria-labelledby="desktop-title" :aria-busy="busy">
       <AgGlitchMark :size="64" />
       <h1 id="desktop-title" class="text-xl font-bold">{{ t('desktop.title') }}</h1>
@@ -26,14 +26,14 @@
             <template v-else-if="catalog === 'available'">{{ t('desktop.available') }}</template>
             <template v-else>
               {{ t(catalog === 'empty' ? 'desktop.noModels' : 'desktop.checkFailed') }}
-              <button type="button" class="ml-1 underline" @click="recheck++">{{ t('desktop.retry') }}</button>
+              <button type="button" class="ml-1 min-h-8 underline" @click="recheck++">{{ t('desktop.retry') }}</button>
             </template>
           </div>
           <fieldset v-if="request.wallets && groups.length > 1" :disabled="busy || !!failed" class="mt-4 min-w-0 space-y-1" data-testid="desktop-wallets">
             <legend class="mb-2 text-sm font-semibold">{{ t('desktop.otherWallets') }}</legend>
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span role="status">{{ t('desktop.walletCount', { count: additional.length + 1 }) }}</span>
-              <button type="button" class="underline" @click="included = additional.length ? [] : groups.map(g => g.id).filter(id => id !== selected).slice(0, 63)">
+              <button type="button" class="min-h-8 underline" @click="included = additional.length ? [] : groups.map(g => g.id).filter(id => id !== selected).slice(0, 63)">
                 {{ t(additional.length ? 'desktop.primaryOnly' : 'desktop.selectAll') }}
               </button>
             </div>

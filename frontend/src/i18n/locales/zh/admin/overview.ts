@@ -381,8 +381,8 @@ export default {
           profileID: '账号 ID（唯一）',
           profileName: '账号名称',
           endpoint: 'Endpoint（可选）',
-          region: 'Region',
-          bucket: 'Bucket',
+          region: '区域',
+          bucket: '存储桶',
           accessKeyID: 'Access Key ID',
           secretAccessKey: 'Secret Access Key',
           prefix: '对象前缀',
@@ -1262,13 +1262,14 @@ export default {
         }
       },
       codexModelsManifest: {
+        removeAccount: '移除账号 #{id}',
         title: '固定账号获取模型列表',
         hint: '开启后，普通模型列表与 Codex Model Manifest 均优先从选定账号获取并合并，再应用账号映射和分组列表过滤；限流/过载中的选定账号仍会被使用。',
         enable: '使用特定账号获取模型列表',
         enabledHint: '账号来源限定为当前分组内的 OpenAI 账号，最多选择 10 个。',
         disabledHint: '未启用：普通列表使用本地映射或默认模型；Codex 优先使用本地目录，无本地目录时由调度器选账。',
         accounts: '选定账号',
-        searchPlaceholder: '搜索账号（当前分组内 OpenAI 账号）',
+        searchPlaceholder: 'OpenAI 账号',
         searchEmpty: '未找到匹配账号',
         fallback: '选定账号全部不可用时回退调度器',
         fallbackHint: '关闭时返回 503 / 上游错误；开启时回退到现有调度器选账路径。',
@@ -1409,7 +1410,7 @@ export default {
         removeRule: '删除规则',
         noRules: '暂无路由规则',
         noRulesHint: '添加路由规则以将特定模型请求优先路由到指定账号',
-        searchAccountPlaceholder: '搜索账号...',
+        searchAccountPlaceholder: '账号名称',
         accountsHint: '选择此模型模式优先使用的账号'
       },
       claudeMaxSimulation: {

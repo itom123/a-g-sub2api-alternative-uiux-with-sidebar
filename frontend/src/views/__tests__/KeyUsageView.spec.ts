@@ -268,6 +268,85 @@ describe('KeyUsageView daily detail', () => {
     wrapper.unmount()
   })
 
+  function mountLookup() {
+    return mount(KeyUsageView, {
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' }, LocaleSwitcher: true, Icon: true } },
+    })
+  }
+
+  it('counts both endpoints of 7-day and 30-day ranges through a clock change', async () => {
+    vi.setSystemTime(new Date(2026, 2, 10, 0, 15))
+    const view = mountLookup()
+    const input = view.get('#lookup-key')
+    await input.setValue('fixture')
+    await input.trigger('keydown.enter')
+    await flushPromises()
+    const ranges = view.findAll('.lookup-dates button')
+    for (const [index, start] of [[1, '2026-03-04'], [2, '2026-02-09']] as const) {
+      await ranges[index].trigger('click')
+      await flushPromises()
+      const query = new URL(String(vi.mocked(fetch).mock.calls.at(-1)![0]), 'https://example.invalid').searchParams
+      expect(query.get('start_date')).toBe(start)
+      expect(query.get('end_date')).toBe('2026-03-10')
+      expect(ranges[index].attributes('aria-pressed')).toBe('true')
+    }
+    await ranges[3].trigger('click')
+    const dates = view.findAll('.lookup-custom input')
+    await dates[1].setValue('2026-01-01')
+    expect(dates[0].attributes('aria-invalid')).toBe('true')
+    expect(view.get('.lookup-custom button').attributes('disabled')).toBeDefined()
+    await input.trigger('keydown.enter')
+    expect(fetch).toHaveBeenCalledTimes(3)
+    await dates[1].setValue('2026-02-10')
+    await view.get('.lookup-custom button').trigger('click')
+    await flushPromises()
+    expect(fetch).toHaveBeenCalledTimes(4)
+    view.unmount()
+  })
+
+  it('cannot show a previous key response after a change or an unmount', async () => {
+    let finish!: (result: Response) => void
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const view = mountLookup()
+    const input = view.get('#lookup-key')
+    await input.setValue('first')
+    await input.trigger('keydown.enter')
+    const first = vi.mocked(fetch).mock.calls[0][1]?.signal
+    await input.setValue('second')
+    expect(first?.aborted).toBe(true)
+    finish(new Response(JSON.stringify({ planName: 'Old plan', balance: 1 })))
+    await flushPromises()
+    expect(view.text()).not.toContain('Old plan')
+    expect(showSuccess).not.toHaveBeenCalled()
+    await input.trigger('keydown.enter')
+    await flushPromises()
+    expect(view.find('.lookup-results').exists()).toBe(true)
+    await input.setValue('third')
+    expect(view.find('.lookup-results').exists()).toBe(false)
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise(() => {}))
+    await input.trigger('keydown.enter')
+    const last = vi.mocked(fetch).mock.calls.at(-1)![1]?.signal
+    view.unmount()
+    expect(last?.aborted).toBe(true)
+  })
+
+  it('shows the final reading without scheduling frames when motion is reduced', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn((query: string) => ({ matches: query.includes('reduced-motion') })),
+    })
+    const frame = vi.fn()
+    vi.stubGlobal('requestAnimationFrame', frame)
+    const view = mountLookup()
+    await view.get('#lookup-key').setValue('fixture')
+    await view.get('#lookup-key').trigger('keydown.enter')
+    await flushPromises()
+    expect(view.get('[role=meter]').attributes('aria-valuenow')).toBe('10')
+    expect(view.get('[role=meter]').text()).toContain('10%')
+    expect(frame).not.toHaveBeenCalled()
+    view.unmount()
+  })
+
   it('queries the current local calendar date near midnight', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 6, 13, 0, 30))

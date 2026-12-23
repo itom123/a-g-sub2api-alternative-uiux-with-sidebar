@@ -1,9 +1,9 @@
 <template>
-  <div class="pricing-filters" aria-label="筛选模型价格">
-    <label class="pricing-filter-search"><span>{{ t('modelPlaza.filters.modelLabel') }}</span><input :value="search" type="search" aria-label="搜索模型名称" :placeholder="t('modelPlaza.filters.searchPlaceholder')" @input="$emit('update:search', ($event.target as HTMLInputElement).value)" /></label>
-    <label><span>{{ t('modelPlaza.filters.platformLabel') }}</span><select :value="platform" aria-label="供应商筛选" @change="$emit('update:platform', ($event.target as HTMLSelectElement).value)"><option value="all">全部供应商</option><option v-for="provider in platforms" :key="provider" :value="provider" :disabled="!platformEnabled(provider)">{{ platformLabel(provider) }}</option></select></label>
-    <label><span>{{ t('modelPlaza.filters.groupLabel') }}</span><select :value="groupId" aria-label="分组筛选" @change="changeGroup"><option value="all">全部分组</option><option v-for="group in groups" :key="group.id" :value="group.id" :disabled="!groupEnabled(group)">{{ group.name }}</option></select></label>
-    <label><span>{{ t('modelPlaza.filters.rateLabel') }}</span><select :value="rate" aria-label="倍率筛选" @change="changeRate"><option value="all">全部倍率</option><option v-for="value in rates" :key="value" :value="value" :disabled="!rateEnabled(value)">{{ value }}×</option></select></label>
+  <div class="pricing-filters" :aria-label="t('catalog.filters')">
+    <label class="pricing-filter-search"><span>{{ t('modelPlaza.filters.modelLabel') }}</span><input :value="search" type="search" :aria-label="t('catalog.searchModel')" :placeholder="t('modelPlaza.filters.searchPlaceholder')" @input="$emit('update:search', ($event.target as HTMLInputElement).value)" /></label>
+    <label><span>{{ t('modelPlaza.filters.platformLabel') }}</span><select :value="platform" :aria-label="t('catalog.providerFilter')" @change="$emit('update:platform', ($event.target as HTMLSelectElement).value)"><option value="all">{{ t('catalog.allProviders') }}</option><option v-for="provider in platforms" :key="provider" :value="provider" :disabled="!platformEnabled(provider)">{{ platformLabel(provider) }}</option></select></label>
+    <label><span>{{ t('modelPlaza.filters.groupLabel') }}</span><select :value="groupId" :aria-label="t('catalog.groupFilter')" @change="changeGroup"><option value="all">{{ t('catalog.allGroups') }}</option><option v-for="group in groups" :key="group.id" :value="group.id" :disabled="!groupEnabled(group)">{{ group.name }}</option></select></label>
+    <label><span>{{ t('modelPlaza.filters.rateLabel') }}</span><select :value="rate" :aria-label="t('catalog.rateFilter')" @change="changeRate"><option value="all">{{ t('catalog.allRates') }}</option><option v-for="value in rates" :key="value" :value="value" :disabled="!rateEnabled(value)">{{ value }}×</option></select></label>
   </div>
 </template>
 <script setup lang="ts">
@@ -52,4 +52,5 @@ function rateEnabled(value: number): boolean {
 .pricing-filters :is(input,select):focus-visible { outline: 2px solid var(--ag-zone-connect); outline-offset: 2px; }
 @media (max-width: 1000px) { .pricing-filters { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 480px) { .pricing-filters { padding: 9px; gap: 7px 9px; } .pricing-filters input, .pricing-filters select { height: 39px; font-size: 12px; } }
+@media (max-width: 359px) { .pricing-filters > label:nth-child(-n + 2) { grid-column: 1 / -1; } }
 </style>

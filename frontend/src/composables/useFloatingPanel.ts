@@ -1,5 +1,5 @@
 import { nextTick, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
-import { placeFloatingPanel, readViewportBounds } from '@/utils/floatingPanel'
+import { placeFloatingPanel, readViewportBounds, type FloatingPlacement } from '@/utils/floatingPanel'
 
 /** Distance kept from every edge of the visible screen (the golden ladder's 12). */
 export const FLOATING_INSET = 12
@@ -21,6 +21,7 @@ export interface UseFloatingPanelOptions {
   width?: MaybeRefOrGetter<FloatingWidth>
   minWidth?: MaybeRefOrGetter<number | undefined>
   align?: MaybeRefOrGetter<'start' | 'end'>
+  preferSide?: boolean
   maxHeight?: MaybeRefOrGetter<number | undefined>
   gap?: number
   inset?: number
@@ -37,7 +38,7 @@ const POSITION_PROPERTIES = ['position', 'left', 'top', 'right', 'bottom', 'widt
  * style, so the caller keeps its own classes and :style for everything else.
  */
 export function useFloatingPanel(options: UseFloatingPanelOptions) {
-  const side = ref<'top' | 'bottom' | 'over'>('bottom')
+  const side = ref<FloatingPlacement['side']>('bottom')
   const anchorVisible = ref(true)
   let frame = 0
   let frameIsTimeout = false
@@ -87,10 +88,12 @@ export function useFloatingPanel(options: UseFloatingPanelOptions) {
     const bodyNatural = Math.min(body.scrollHeight, Number.isFinite(bodyCeiling) ? bodyCeiling : Number.POSITIVE_INFINITY)
     const naturalHeight = panel.offsetHeight - (body === panel ? panel.clientHeight : body.clientHeight) + bodyNatural
 
+    const box = options.preferSide ? panel.getBoundingClientRect() : null
     const placement = placeFloatingPanel({
       anchor: rect,
-      width: panel.offsetWidth,
-      naturalHeight,
+      width: box?.width ?? panel.offsetWidth,
+      naturalHeight: Math.max(naturalHeight, box?.height ?? 0),
+      preferSide: options.preferSide,
       bounds,
       align: toValue(options.align) ?? 'end',
       gap: options.gap ?? FLOATING_GAP,

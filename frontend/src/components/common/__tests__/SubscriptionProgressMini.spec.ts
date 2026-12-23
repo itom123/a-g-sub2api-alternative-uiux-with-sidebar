@@ -72,7 +72,7 @@ describe('subscription header allowance', () => {
     seed([plan({ id: 9 }), plan({ id: 2, group: { name: 'Other plan', daily_limit_usd: 10, weekly_limit_usd: 100, monthly_limit_usd: 25 } as Group })])
     const wrapper = render()
     expect(wrapper.text()).toContain('Other plan')
-    expect(wrapper.text()).toContain('+1 plans')
+    expect(wrapper.get('.subscription-mini-more').text()).toBe('+1 plan')
     await wrapper.get('button').trigger('click')
     expect(wrapper.findAll('[data-plan-id]').map((node) => node.attributes('data-plan-id'))).toEqual(['2', '9'])
     expect(wrapper.get('[role="dialog"]').text()).toContain('Weekly')

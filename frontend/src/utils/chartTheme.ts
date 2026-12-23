@@ -1,4 +1,6 @@
 import { Chart, Tooltip, type Plugin, type CartesianScaleOptions, type Scale, type TooltipModel } from 'chart.js'
+import { bindChartInspection } from './chartInspection'
+import { i18n } from '@/i18n'
 import { agSeriesColors, readAgChartPalette } from '@/composables/useAgChartPalette'
 import { applyCompactAxes, remeasureCharts } from './chartCompactAxes'
 import { recoverChartSize, settleDeferredResize } from './chartSizeRecovery'
@@ -6,6 +8,7 @@ import { createGutterGroup, fitGutter, fitValueLabels, leaveGutter, type GutterG
 
 const dashes = [[], [6, 4], [2, 3], [10, 3, 2, 3], [10, 3, 2, 3, 2, 3], [14, 4], [4, 3, 4, 8], [1, 3]]
 const tooltipElements = new Map<Chart, HTMLDivElement>()
+const releaseInspection = new WeakMap<Chart, () => void>()
 const valueLabelFits = new WeakSet<(axis: Scale) => void>()
 
 /** DOM tooltips escape the canvas bounds and keep long labels readable. */
@@ -22,6 +25,9 @@ function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipMod
     document.body.appendChild(element)
     tooltipElements.set(chart, element)
   }
+  const keyboard = chart.canvas === document.activeElement && chart.canvas.matches(':focus-visible')
+  element.setAttribute('aria-live', keyboard ? 'polite' : 'off')
+  element.setAttribute('aria-atomic', 'true')
   element.replaceChildren()
   const title = document.createElement('strong')
   title.textContent = tooltip.title.join(' · ')
@@ -46,25 +52,38 @@ function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipMod
   })
   for (const line of [...tooltip.afterBody, ...tooltip.footer]) addLine(line)
   element.hidden = false
-  element.style.maxWidth = `${Math.min(440, window.innerWidth - 24)}px`
+  const viewport = window.visualViewport
+  const width = viewport?.width ?? window.innerWidth
+  const height = viewport?.height ?? window.innerHeight
+  const top = (viewport?.offsetTop ?? 0) + 12
+  const left = (viewport?.offsetLeft ?? 0) + 12
+  const bottom = top + height - 24
+  const right = left + width - 24
+  element.style.maxWidth = `${Math.max(0, Math.min(440, width - 24))}px`
+  element.style.maxHeight = `${Math.max(0, height - 24)}px`
   const canvas = chart.canvas.getBoundingClientRect()
   const bounds = element.getBoundingClientRect()
+  const x = canvas.left + tooltip.caretX
+  const y = canvas.top + tooltip.caretY
+  // Use space outside the plot first. On short screens, keep the selected point clear.
+  const above = canvas.top - bounds.height - 8
   const below = canvas.bottom + 8
-  // Prefer outside the chart; near the pointer is the fallback on tall canvases.
-  const preferredTop = below + bounds.height <= window.innerHeight - 12
-    ? below : canvas.top - bounds.height - 8 >= 12
-      ? canvas.top - bounds.height - 8 : canvas.top + tooltip.caretY + 16
-  element.style.left = `${Math.max(12, Math.min(canvas.left + tooltip.caretX, window.innerWidth - bounds.width - 12))}px`
-  element.style.top = `${Math.max(12, Math.min(preferredTop, window.innerHeight - bounds.height - 12))}px`
+  const preferredTop = below + bounds.height <= bottom ? below : above >= top ? above
+    : y + bounds.height + 16 <= bottom ? y + 16 : y - bounds.height - 16
+  const preferredLeft = x + 16 + bounds.width <= right ? x + 16 : x - bounds.width - 16
+  element.style.left = `${Math.max(left, Math.min(preferredLeft, right - bounds.width))}px`
+  element.style.top = `${Math.max(top, Math.min(preferredTop, bottom - bounds.height))}px`
 }
 
 /** Patterns in the series ink distinguish areas without changing their values (the second channel). */
 function pattern(ink: string, paper: string, index: number): CanvasPattern | string {
+  // A solid series does not need an offscreen tile or a pattern object.
+  if (index % 4 === 0) return ink
   const tile = document.createElement('canvas')
   tile.width = tile.height = 8
   const ctx = tile.getContext('2d')
   if (!ctx) return ink
-  ctx.fillStyle = index % 4 === 0 ? ink : paper
+  ctx.fillStyle = paper
   ctx.fillRect(0, 0, 8, 8)
   ctx.strokeStyle = ink
   ctx.fillStyle = ink
@@ -198,7 +217,23 @@ const monochrome: Plugin = {
   resize(chart, { size }) { recoverChartSize(chart, size) },
   // When a chart's animations end, apply a resize Chart.js held back during their last frame (chartSizeRecovery.ts).
   afterRender(chart) { settleDeferredResize(chart) },
+  afterUpdate(chart) {
+    if (!chart.data.labels?.length || !chart.getVisibleDatasetCount()) {
+      releaseInspection.get(chart)?.()
+      releaseInspection.delete(chart)
+      return
+    }
+    if (releaseInspection.has(chart)) return
+    const release = bindChartInspection(chart, i18n.global.t('common.chartNavigation'), (index) => {
+      const name = timeGroupHost(chart)?.dataset.agTimeGroup
+      const group = name && timeGroups.get(name)
+      if (group) setTimeGroupLabel(name, group, index === null ? null : String(chart.data.labels?.[index]), chart)
+    })
+    if (release) releaseInspection.set(chart, release)
+  },
   afterDestroy(chart) {
+    releaseInspection.get(chart)?.()
+    releaseInspection.delete(chart)
     tooltipElements.get(chart)?.remove()
     tooltipElements.delete(chart)
   },
@@ -288,7 +323,7 @@ const timeLink: Plugin = {
     if (!group) return
     const { event } = args
     if (event.type === 'mouseout' || !args.inChartArea || event.x == null) { if (event.type === 'mouseout' || event.type === 'mousemove') setTimeGroupLabel(name!, group, null, chart); return }
-    if (event.type !== 'mousemove') return
+    if (event.type !== 'mousemove' && event.type !== 'click') return
     const index = Math.round(Number(chart.scales.x?.getValueForPixel(event.x)))
     const label = chart.data.labels?.[index]
     setTimeGroupLabel(name!, group, label === undefined ? null : String(label), chart)
@@ -344,9 +379,14 @@ export function installChartTheme() {
   Chart.defaults.set({ devicePixelRatio: ({ chart }: { chart: Chart }) => Math.min(2, chart.platform.getDevicePixelRatio()) })
   Chart.defaults.plugins.tooltip.enabled = false
   Chart.defaults.plugins.tooltip.external = externalTooltip
-  window.addEventListener('scroll', () => {
-    for (const element of tooltipElements.values()) element.hidden = true
-  }, true)
+  const hideTooltips = (event: Event) => {
+    for (const [chart, element] of tooltipElements) {
+      if (!element.hidden && event.target !== chart.canvas) element.hidden = true
+    }
+  }
+  window.addEventListener('scroll', hideTooltips, true)
+  window.addEventListener('resize', hideTooltips)
+  window.addEventListener('pointerdown', hideTooltips, true)
   // Tick widths measured in the fallback face are dropped once the self-hosted face has loaded.
   const remeasure = () => remeasureCharts(Object.values(Chart.instances))
   void document.fonts?.ready.then(remeasure)

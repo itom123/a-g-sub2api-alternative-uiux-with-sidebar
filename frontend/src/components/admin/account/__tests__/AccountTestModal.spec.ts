@@ -68,10 +68,10 @@ function mountModal(account: Record<string, unknown> = {
   platform: 'gemini',
   type: 'apikey',
   status: 'active'
-}) {
+}, show = false) {
   return mount(AccountTestModal, {
     props: {
-      show: false,
+      show,
       account
     } as any,
     global: {
@@ -117,6 +117,55 @@ describe('AccountTestModal', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('loads on first mount and cancels an unread response on unmount', async () => {
+    const wrapper = mountModal(undefined, true)
+    await flushPromises()
+    expect(getAvailableModels).toHaveBeenCalledWith(42, expect.any(AbortSignal))
+    const models = getAvailableModels.mock.calls.at(-1)![1] as AbortSignal
+    let resolve!: (response: Response) => void
+    const deferred = new Promise<Response>(done => { resolve = done })
+    vi.mocked(global.fetch).mockReturnValueOnce(deferred)
+    const active = (wrapper.vm as any).startTest()
+    const stream = vi.mocked(global.fetch).mock.calls.at(-1)![1]!.signal!
+    expect(stream.aborted).toBe(false)
+    wrapper.unmount()
+    expect(stream.aborted).toBe(true)
+    expect(models.aborted).toBe(true)
+    const getReader = vi.fn()
+    resolve({ ok: true, body: { getReader } } as unknown as Response)
+    await active
+    expect(getReader).not.toHaveBeenCalled()
+  })
+
+  it('discards an old upload on mode change and clears media on close', async () => {
+    const wrapper = mountModal({ id: 19, name: 'Test', platform: 'grok', type: 'apikey', status: 'active' }, true)
+    await flushPromises()
+    const vm = wrapper.vm as any
+    vm.grokTestMode = 'image'
+    await flushPromises()
+    const read = vi.spyOn(FileReader.prototype, 'readAsDataURL').mockImplementation(() => {})
+    const abort = vi.spyOn(FileReader.prototype, 'abort')
+    vm.onMediaFileChange({ target: { files: [new File(['abc'], 'test.png')] } })
+    expect(vm.canStartTest).toBe(false)
+    const old = read.mock.instances[0] as unknown as FileReader
+    vm.grokTestMode = 'stt'
+    await flushPromises()
+    expect(abort).toHaveBeenCalledOnce()
+    Object.defineProperty(old, 'result', { value: 'data:image/png;base64,QUJD' })
+    old.onloadend?.call(old, new ProgressEvent('loadend') as ProgressEvent<FileReader>)
+    expect(vm.uploadDataURL).toBe('')
+    vm.uploadDataURL = 'data:audio/wav;base64,QUJD'
+    await vm.startTest()
+    const body = JSON.parse(vi.mocked(global.fetch).mock.calls.at(-1)![1]!.body as string)
+    expect(body.audio_data_url).toBe(vm.uploadDataURL)
+    expect(body).not.toHaveProperty('image_data_url')
+    await wrapper.setProps({ show: false })
+    expect(vm.uploadDataURL).toBe('')
+    expect(vm.generatedImages).toEqual([])
+    expect(vm.outputLines).toEqual([])
+    wrapper.unmount()
   })
 
   it('gemini 图片模型测试会携带提示词并渲染图片预览', async () => {

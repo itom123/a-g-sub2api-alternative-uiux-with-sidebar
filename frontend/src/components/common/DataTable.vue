@@ -23,8 +23,15 @@
     </template>
 
     <template v-else>
-      <div v-if="selectable" class="flex items-center justify-end gap-2 px-1">
-        <label class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-300">
+      <div v-if="selectable || cardSortOptions.length" class="ag-card-tools">
+        <CardSort
+          v-if="cardSortOptions.length"
+          :columns="cardSortOptions"
+          :sort-key="sortKey"
+          :sort-order="sortOrder"
+          @sort="handleSort"
+        />
+        <label v-if="selectable" class="flex items-center gap-2 text-sm font-medium text-gray-600 dark:text-gray-300">
           <input
             type="checkbox"
             class="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-dark-600 dark:bg-dark-800"
@@ -44,7 +51,11 @@
           'cursor-pointer': clickableRows,
           'border-primary-300 bg-primary-50/40 dark:border-primary-700 dark:bg-primary-900/10': selectable && isRowSelected(row, index)
         }"
-        @click="clickableRows && emit('rowClick', row)"
+        :data-selected="selectable && isRowSelected(row, index) || undefined"
+        :tabindex="clickableRows ? 0 : undefined"
+        @keydown.enter.self.prevent="clickableRows && emit('rowClick', row)"
+        @keydown.space.self.prevent="clickableRows && emit('rowClick', row)"
+        @click="activateRow($event, row)"
       >
         <div :class="hasMobileRoles ? 'data-card-roles' : 'space-y-3'">
           <div v-if="selectable" class="flex justify-end" data-mobile-role="select">
@@ -59,7 +70,7 @@
             />
           </div>
           <div
-            v-for="column in dataColumns"
+            v-for="column in mobileFields(row)"
             :key="column.key"
             :data-field="column.key"
             :data-mobile-role="column.mobileRole"
@@ -90,12 +101,15 @@
     v-else
     ref="tableWrapperRef"
     class="table-wrapper"
+    :tabindex="isScrollable ? 0 : undefined"
+    :role="isScrollable ? 'region' : undefined"
+    :aria-label="isScrollable ? t('common.scrollTable') : undefined"
     :class="{
       'actions-expanded': actionsExpanded,
       'is-scrollable': isScrollable
     }"
   >
-    <table class="w-full min-w-max" :style="tableSizing">
+    <table class="w-full min-w-max" :style="tableSizing" :class="{ 'ag-auto-table': !hasColumnWidths }">
       <colgroup v-if="hasColumnWidths">
         <col v-if="selectable" style="width: 44px" />
         <col v-for="column in columns" :key="column.key" :style="column.width ? { width: `${column.width}px` } : undefined" />
@@ -132,6 +146,9 @@
               getStickyColumnClass(column, index),
               column.class
             ]"
+            :tabindex="column.sortable ? 0 : undefined"
+            @keydown.enter.self.prevent="column.sortable && handleSort(column.key)"
+            @keydown.space.self.prevent="column.sortable && handleSort(column.key)"
             @click="column.sortable && handleSort(column.key)"
           >
             <div :class="['flex items-center space-x-1', getHeaderContentAlignmentClass(column)]">
@@ -143,28 +160,13 @@
               >
                 <span>{{ column.label }}</span>
               </slot>
-              <span
+              <Icon
                 v-if="column.sortable"
-                class="inline-flex h-5 w-4 flex-col items-center justify-center"
+                :name="sortKey !== column.key ? 'sort' : sortOrder === 'asc' ? 'arrowUp' : 'arrowDown'"
+                size="sm"
+                class="ag-table-sort"
                 aria-hidden="true"
-              >
-                <svg
-                  class="h-2.5 w-2.5"
-                  :class="getSortIndicatorClass(column.key, 'asc')"
-                  fill="currentColor"
-                  viewBox="0 0 10 10"
-                >
-                  <path d="M5 2L1.5 6.5h7L5 2z" />
-                </svg>
-                <svg
-                  class="-mt-0.5 h-2.5 w-2.5"
-                  :class="getSortIndicatorClass(column.key, 'desc')"
-                  fill="currentColor"
-                  viewBox="0 0 10 10"
-                >
-                  <path d="M5 8L1.5 3.5h7L5 8z" />
-                </svg>
-              </span>
+              />
             </div>
           </th>
         </tr>
@@ -212,7 +214,11 @@
               'cursor-pointer': clickableRows,
               'bg-primary-50/40 dark:bg-primary-900/10': selectable && isRowSelected(item.row, item.index)
             }"
-            @click="clickableRows && emit('rowClick', item.row)"
+            :aria-selected="selectable ? isRowSelected(item.row, item.index) : undefined"
+            :tabindex="clickableRows ? 0 : undefined"
+            @keydown.enter.self.prevent="clickableRows && emit('rowClick', item.row)"
+            @keydown.space.self.prevent="clickableRows && emit('rowClick', item.row)"
+            @click="activateRow($event, item.row)"
           >
             <td v-if="selectable" class="w-11 min-w-11 px-3 py-4 text-center">
               <input
@@ -258,6 +264,8 @@
 </template>
 
 <script setup lang="ts">
+import Icon from '@/components/icons/Icon.vue'
+import CardSort from './CardSort.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useVirtualizer, observeElementRect as observeElementRectDefault } from '@tanstack/vue-virtual'
@@ -267,9 +275,11 @@ import type { Column } from './types'
 const { t } = useI18n()
 
 const desktopViewportQuery = '(min-width: 1024px)'
-const isDesktopViewport = ref(
+const wideViewport = ref(
   typeof window === 'undefined' ? true : window.matchMedia(desktopViewportQuery).matches
 )
+
+const isDesktopViewport = computed(() => wideViewport.value && !props.cards)
 
 const emit = defineEmits<{
   sort: [key: string, order: 'asc' | 'desc']
@@ -304,11 +314,30 @@ const observeElementRectNonZero = (
   if (rect.height > 0) cb(rect)
 })
 
-// 检查是否可滚动
+// Keep focused controls clear of the pinned columns and heading.
 const checkScrollable = () => {
-  if (tableWrapperRef.value) {
-    isScrollable.value = tableWrapperRef.value.scrollWidth > tableWrapperRef.value.clientWidth
-  }
+  const frame = tableWrapperRef.value
+  if (!frame) return
+  isScrollable.value = frame.scrollWidth > frame.clientWidth + 1
+  const head = frame.querySelector('thead')
+  if (!head) return
+  const left = head.querySelectorAll<HTMLElement>('.sticky-col-left, .sticky-col-left-first, .sticky-col-left-second')
+  const right = head.querySelector<HTMLElement>('.sticky-col-right')
+  const start = Array.from(left).reduce((sum, cell) => sum + cell.offsetWidth, 0)
+  const end = right?.offsetWidth ?? 0
+  // An exceptionally long name must not pin over the whole data area.
+  const pinLeft = start + end + 180 < frame.clientWidth
+  const pinRight = end + 180 < frame.clientWidth
+  frame.classList.toggle('ag-free-left', !pinLeft)
+  frame.classList.toggle('ag-free-right', !pinRight)
+  frame.style.scrollPadding = `${head.offsetHeight}px ${pinRight ? end : 0}px 0px ${pinLeft ? start : 0}px`
+}
+
+function activateRow(event: MouseEvent, row: unknown) {
+  if (!props.clickableRows || event.defaultPrevented) return
+  if (event.target instanceof Element &&
+      event.target.closest('a, button, input, select, textarea, summary, label, [role="button"], [role="switch"], [contenteditable="true"]')) return
+  emit('rowClick', row)
 }
 
 // 检查操作列是否需要展开
@@ -386,6 +415,9 @@ const attachDesktopTableTracking = () => {
       checkActionsColumnWidth()
     })
     resizeObserver.observe(tableWrapperRef.value)
+    // The column widths can change while the scroll frame stays the same size.
+    const table = tableWrapperRef.value.querySelector('table')
+    if (table) resizeObserver.observe(table)
   } else {
     // 降级方案：不支持 ResizeObserver 时使用 window resize
     resizeHandler = () => {
@@ -399,9 +431,9 @@ const attachDesktopTableTracking = () => {
 onMounted(() => {
   if (typeof window !== 'undefined') {
     desktopViewportMediaQuery = window.matchMedia(desktopViewportQuery)
-    isDesktopViewport.value = desktopViewportMediaQuery.matches
+    wideViewport.value = desktopViewportMediaQuery.matches
     desktopViewportListener = (event: MediaQueryListEvent) => {
-      isDesktopViewport.value = event.matches
+      wideViewport.value = event.matches
     }
     if (typeof desktopViewportMediaQuery.addEventListener === 'function') {
       desktopViewportMediaQuery.addEventListener('change', desktopViewportListener)
@@ -425,7 +457,11 @@ onUnmounted(() => {
 })
 
 interface Props {
+  /** Use cards when the page has too little room for a desktop table. */
+  cards?: boolean
   columns: Column[]
+  /** Omit optional metadata with no reading on this card. Preserve saved column choices. */
+  showMobileField?: (key: string, row: any) => boolean
   data: any[]
   loading?: boolean
   stickyFirstColumn?: boolean
@@ -557,12 +593,6 @@ const applySortState = (state: PersistedSortState | null) => {
   sortOrder.value = state.order
 }
 
-const getSortIndicatorClass = (key: string, order: 'asc' | 'desc') => {
-  return sortKey.value === key && sortOrder.value === order
-    ? 'text-primary-600 dark:text-primary-400'
-    : 'text-gray-300 transition-colors dark:text-dark-500'
-}
-
 const getColumnAriaSort = (key: string) => {
   if (sortKey.value !== key) return 'none'
   return sortOrder.value === 'asc' ? 'ascending' : 'descending'
@@ -640,7 +670,12 @@ const resolveStableRowKey = (row: any): string | number | undefined => {
 const resolveRowKey = (row: any, index: number) => resolveStableRowKey(row) ?? index
 
 const dataColumns = computed(() => props.columns.filter((column) => column.key !== 'actions'))
+function mobileFields(row: any) {
+  const visible = props.showMobileField
+  return visible ? dataColumns.value.filter(column => visible(column.key, row)) : dataColumns.value
+}
 // A page that gives its columns phone-card roles gets the composed card; every other table keeps label/value rows.
+const cardSortOptions = computed(() => dataColumns.value.filter(column => column.sortable && column.label))
 const hasMobileRoles = computed(() => dataColumns.value.some((column) => column.mobileRole))
 const columnsSignature = computed(() =>
   props.columns.map((column) => `${column.key}:${column.sortable ? '1' : '0'}`).join('|')
@@ -737,7 +772,7 @@ const isRowSelected = (row: any, index: number) =>
 const getRowSelectionLabel = (row: any, index: number) => {
   if (typeof props.selectionLabel === 'function') return props.selectionLabel(row)
   if (props.selectionLabel) return props.selectionLabel
-  return `${t('common.selectOption')} ${resolveRowKey(row, index)}`
+  return t('common.selectRow', { name: '#' + resolveRowKey(row, index) })
 }
 
 const toggleRowSelection = (row: any, index: number, checked: boolean) => {
@@ -958,6 +993,8 @@ defineExpose({
 </script>
 
 <style scoped>
+.ag-card-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ag-g-12); }
+.ag-card-tools > label { margin-inline-start: auto; min-height: var(--ag-control); }
 .data-card-label {
   flex-shrink: 0;
   max-width: 40%;
@@ -1080,6 +1117,10 @@ defineExpose({
 .sticky-col-right {
   right: 0;
 }
+
+/* Release only the horizontal pin. A header must stay at the top. */
+.ag-free-left :is(.sticky-col-left, .sticky-col-left-first, .sticky-col-left-second) { left: auto; }
+.ag-free-right .sticky-col-right { right: auto; }
 
 /* 表头 sticky 列 - 需要比普通表头单元格更高的 z-index */
 .sticky-header-cell.sticky-col {

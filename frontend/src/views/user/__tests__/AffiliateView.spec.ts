@@ -124,6 +124,7 @@ describe('AffiliateView', () => {
 
     await flushPromises()
 
+    expect(wrapper.findAll('dl.account-metric-plain')).toHaveLength(4)
     const values = wrapper.findAll('code')
     expect(values).toHaveLength(2)
     for (const value of values) {
@@ -131,7 +132,7 @@ describe('AffiliateView', () => {
         'min-w-0',
         'break-all',
         'sm:flex-1',
-        'sm:truncate',
+        'whitespace-normal',
       ]))
       expect(Array.from(value.element.parentElement?.classList ?? [])).toEqual(expect.arrayContaining([
         'flex-col',

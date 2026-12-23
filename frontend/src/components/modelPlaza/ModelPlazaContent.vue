@@ -1,41 +1,41 @@
 <template>
   <div class="pricing-workspace" data-testid="pricing-workspace">
     <header class="pricing-page-heading">
-      <div><h1>{{ t('modelPlaza.title') }}</h1><p v-if="response">{{ filteredGroups.length }} 个分组 · {{ visibleModelCount }} 个模型 · 价格已计入适用倍率</p><p v-else>按分组选择模型，比较本人适用的价格。</p></div>
-      <div class="pricing-page-actions"><RouterLink to="/available-channels" class="btn btn-secondary">模型与分组</RouterLink><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? '更新中…' : '刷新价格' }}</button></div>
+      <div><h1>{{ t('modelPlaza.title') }}</h1><p v-if="response">{{ t('catalog.groupCount', filteredGroups.length) }} · {{ t('catalog.modelCount', visibleModelCount) }} · {{ t('catalog.included') }}</p><p v-else>{{ t('catalog.compareGroups') }}</p></div>
+      <div class="pricing-page-actions"><RouterLink to="/available-channels" class="btn btn-secondary">{{ t('catalog.groups') }}</RouterLink><button class="btn btn-secondary" :disabled="live.loading" @click="live.refresh(true)">{{ live.loading ? t('catalog.refreshing') : t('catalog.refreshPrices') }}</button></div>
     </header>
-    <div v-if="response" class="pricing-context" aria-label="价格口径与汇率">
+    <div v-if="response" class="pricing-context" :aria-label="t('catalog.basis')">
       <PricingCurrencyNote />
-      <details v-if="descriptionHtml" class="pricing-site-note"><summary>计费说明</summary><div class="plaza-description" v-html="descriptionHtml"></div></details>
+      <details v-if="descriptionHtml" class="pricing-site-note"><summary>{{ t('catalog.billing') }}</summary><div class="plaza-description" v-html="descriptionHtml"></div></details>
     </div>
     <PricingVisibilityPanel v-if="authStore.isAdmin" class="pricing-admin-disclosure" @changed="live.refresh(true)" />
-    <p v-if="error && response" role="alert" class="pricing-message">目录更新失败，正在显示上次成功的数据。请刷新重试。</p>
+    <p v-if="error && response" role="alert" class="pricing-message">{{ t('catalog.refreshError') }}</p>
     <p v-if="!isAuthenticated" class="pricing-anonymous">{{ t('modelPlaza.anonymousHint') }}</p>
-    <div v-if="loading" class="pricing-empty" role="status">正在获取模型与价格…</div>
-    <div v-else-if="error && !response" class="pricing-empty" role="alert">{{ t('modelPlaza.loadFailed') }}<button class="btn btn-secondary" @click="live.refresh(true)">重新加载</button></div>
+    <div v-if="loading" class="pricing-empty" role="status">{{ t('catalog.loadingPrices') }}</div>
+    <div v-else-if="error && !response" class="pricing-empty" role="alert">{{ t('modelPlaza.loadFailed') }}<button class="btn btn-secondary" @click="live.refresh(true)">{{ t('catalog.reload') }}</button></div>
     <template v-else>
       <PlazaFilterBar v-if="groupOptions.length" :platforms="platforms" :groups="groupOptions" :rates="rates" :platform="selectedPlatform" :group-id="selectedGroupId" :rate="selectedRate" :search="searchQuery" @update:platform="selectedPlatform = $event" @update:group-id="selectedGroupId = $event" @update:rate="selectedRate = $event" @update:search="searchQuery = $event" />
       <div v-if="filteredGroups.length" class="pricing-view-toolbar">
-        <div class="pricing-view-switch" role="group" aria-label="价格展示方式">
-          <button type="button" data-testid="pricing-view-compare" :aria-pressed="displayMode === 'compare'" @click="displayMode = 'compare'">可视化对比</button>
-          <button type="button" data-testid="pricing-view-table" :aria-pressed="displayMode === 'table'" @click="displayMode = 'table'">完整价目表</button>
+        <div class="pricing-view-switch" role="group" :aria-label="t('catalog.view')">
+          <button type="button" data-testid="pricing-view-compare" :aria-pressed="displayMode === 'compare'" @click="displayMode = 'compare'">{{ t('catalog.compare') }}</button>
+          <button type="button" data-testid="pricing-view-table" :aria-pressed="displayMode === 'table'" @click="displayMode = 'table'">{{ t('catalog.table') }}</button>
         </div>
-        <span>{{ displayMode === 'compare' ? '选择模型，比较输入、输出与缓存读取价格' : '包含缓存、长上下文及分时计价的完整明细' }}</span>
+        <span>{{ displayMode === 'compare' ? t('catalog.compareHint') : t('catalog.tableHint') }}</span>
       </div>
       <PriceComparisonExplorer v-if="filteredGroups.length" v-show="displayMode === 'compare'" :groups="filteredGroups" />
       <div v-if="filteredGroups.length && displayMode === 'table'" class="pricing-group-list" data-testid="pricing-detail-tables">
-        <nav v-if="filteredGroups.length > 1" aria-label="跳转到分组" class="pricing-group-nav"><a v-for="group in filteredGroups" :key="group.id" :href="`#plaza-group-${group.id}`">{{ groupDisplayName(group.name, group.platform) }}</a></nav>
+        <nav v-if="filteredGroups.length > 1" :aria-label="t('catalog.jump')" class="pricing-group-nav"><a v-for="group in filteredGroups" :key="group.id" :href="`#plaza-group-${group.id}`">{{ groupDisplayName(group.name, group.platform) }}</a></nav>
         <section v-for="collection in groupCollections" :key="collection.key" class="pricing-collection">
           <h2 v-if="groupCollections.length > 1" class="pricing-collection-title">{{ collection.title }}</h2>
           <PlazaGroupSection v-for="group in collection.groups" :id="`plaza-group-${group.id}`" :key="group.id" :group="group" />
         </section>
       </div>
       <div v-if="!filteredGroups.length" class="pricing-empty">
-        <template v-if="authStore.isAdmin && !searchActive">{{ t('modelPlaza.adminEmpty') }}<div class="pricing-page-actions"><RouterLink to="/admin/channels/pricing" class="btn btn-secondary">{{ t('modelPlaza.manageTeamPricing') }}</RouterLink><RouterLink to="/available-channels" class="btn btn-secondary">模型与分组</RouterLink></div></template>
+        <template v-if="authStore.isAdmin && !searchActive">{{ t('modelPlaza.adminEmpty') }}<div class="pricing-page-actions"><RouterLink to="/admin/channels/pricing" class="btn btn-secondary">{{ t('modelPlaza.manageTeamPricing') }}</RouterLink><RouterLink to="/available-channels" class="btn btn-secondary">{{ t('catalog.groups') }}</RouterLink></div></template>
         <template v-else>{{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}</template>
       </div>
     </template>
-    <footer class="pricing-footer"><span>文字模型：人民币／百万 Token；其他模型按表中单位计价。</span><RouterLink to="/available-channels">查看模型与分组</RouterLink></footer>
+    <footer class="pricing-footer"><span>{{ t('catalog.units') }}</span><RouterLink to="/available-channels">{{ t('catalog.viewGroups') }}</RouterLink></footer>
   </div>
 </template>
 
@@ -144,9 +144,9 @@ const filteredGroups = computed(() => {
 })
 
 const groupCollections = computed(() => [
-  { key: 'standard', title: '按量使用', groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && !g.is_exclusive) },
-  { key: 'subscription', title: '订阅分组', groups: filteredGroups.value.filter(g => g.subscription_type === 'subscription') },
-  { key: 'exclusive', title: '专属分组', groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && g.is_exclusive) },
+  { key: 'standard', title: t('catalog.metered'), groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && !g.is_exclusive) },
+  { key: 'subscription', title: t('catalog.subscriptionGroups'), groups: filteredGroups.value.filter(g => g.subscription_type === 'subscription') },
+  { key: 'exclusive', title: t('catalog.exclusiveGroups'), groups: filteredGroups.value.filter(g => g.subscription_type !== 'subscription' && g.is_exclusive) },
 ].filter(collection => collection.groups.length > 0))
 const visibleModelCount = computed(() => new Set(filteredGroups.value.flatMap(group => group.models.map(model => `${model.platform}:${model.name}`))).size)
 </script>

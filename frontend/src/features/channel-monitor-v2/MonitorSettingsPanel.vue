@@ -44,29 +44,35 @@
               {{ t('channelMonitorV2.settings.enableHint') }}
             </p>
           </div>
-          <Toggle v-model="draft.enabled" />
+          <Toggle :aria-label="t('channelMonitorV2.settings.enableTitle')" v-model="draft.enabled" />
         </div>
         <div class="monitor-settings-row px-5 py-4">
           <div>
             <strong class="text-sm font-semibold text-gray-900 dark:text-white">{{ t('channelMonitorV2.settings.refreshTitle') }}</strong>
             <p class="mt-0.5 text-sm text-gray-500 dark:text-dark-400">{{ t('channelMonitorV2.settings.refreshHint') }}</p>
           </div>
-          <div class="tabs inline-flex w-auto" role="group" :aria-label="t('channelMonitorV2.settings.refreshAria')">
+          <div class="tabs inline-flex w-auto" role="radiogroup" @keydown="navigateOptions" :aria-label="t('channelMonitorV2.settings.refreshAria')">
             <button
               type="button"
               class="tab"
+              role="radio"
+              :aria-checked="draft.refresh_interval_seconds === 60"
+              :tabindex="draft.refresh_interval_seconds === 60 ? 0 : -1"
               :class="draft.refresh_interval_seconds === 60 ? 'tab-active' : ''"
               @click="draft.refresh_interval_seconds = 60"
             >
-              1 min
+              1 {{ t('common.minutes') }}
             </button>
             <button
               type="button"
               class="tab"
+              role="radio"
+              :aria-checked="draft.refresh_interval_seconds === 300"
+              :tabindex="draft.refresh_interval_seconds === 300 ? 0 : -1"
               :class="draft.refresh_interval_seconds === 300 ? 'tab-active' : ''"
               @click="draft.refresh_interval_seconds = 300"
             >
-              5 min
+              5 {{ t('common.minutes') }}
             </button>
           </div>
         </div>
@@ -103,9 +109,10 @@
             :key="platform.platform"
             class="monitor-settings-platform px-5 py-3"
           >
-            <Toggle v-model="platform.enabled" />
+            <Toggle :aria-label="platformLabel(platform.platform)" v-model="platform.enabled" />
             <strong class="text-sm font-medium text-gray-900 dark:text-white">{{ platformLabel(platform.platform) }}</strong>
             <input
+              :aria-label="platformLabel(platform.platform) + ' · ' + t('channelMonitorV2.settings.platformsTitle')"
               class="input"
               :value="platform.models.join(', ')"
               type="text"
@@ -271,6 +278,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { navigateOptions } from '@/utils/optionNavigation'
 import Select from '@/components/common/Select.vue'
 import { CONCRETE_PLATFORM_OPTIONS } from '@/constants/platforms'
 import Toggle from '@/components/common/Toggle.vue'

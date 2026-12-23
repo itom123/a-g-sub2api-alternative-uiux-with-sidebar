@@ -42,6 +42,7 @@
           </button>
         </div>
         <input
+          :aria-label="t('common.chooseFile')"
           ref="fileInput"
           type="file"
           class="hidden"

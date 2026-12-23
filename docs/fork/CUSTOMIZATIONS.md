@@ -842,7 +842,14 @@ signals alert. Spec: [`/DESIGN.md`](../../DESIGN.md); reasoning and validation:
   icon; the label stays the accessible name and tooltip), squeeze (fields shrink, never below 7rem), primary. Only when
   nothing fits (phones, narrow tablets) does it wrap, as `fill`: each group of controls becomes a balanced grid with one
   box width (sized from its widest label), the most columns that fit lowered while the row count stays the same, and a
-  shorter last row sharing its width, so every row runs edge to edge with even boxes. `e2e/toolbar-fit.spec.ts` holds seven pages to one line at 1280px.
+  shorter last row sharing its width, so every row runs edge to edge with even boxes.
+  Nine lists use the fields and tools slots in `components/layout/RecordToolbar.vue`. Its action row carries
+  `ag-table-actions`. Measure icon labels again when a narrow layout grows. The proxy list has six secondary
+  actions that can otherwise cover the filters. Check both directions in `e2e/toolbar-fit.spec.ts`.
+- **Admin search** uses `components/admin/AdminSearchField.vue` for usage filters and subscription recipients.
+  A change of recipient clears the old selection before the next search. History can include deleted users.
+  Use `RuleAccountSearch.vue` for model routing, channel pricing and pinned accounts. Keep the platform and
+  group filters for each request. Removing a rule cancels its search. The list closes before the dialog on Escape.
 - **Groups table** (`views/admin/GroupsView.vue`, owner 6 December: boxes "大小不一致，分布不均匀"; subscription details
   inline "多余"; composite groups' extra 路由 made the actions "混乱"; no action may be removed): platform, billing and
   visibility chips are each one size per column. Revised the same day (owner: "平台 … use icons alone, no need even

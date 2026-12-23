@@ -25,7 +25,7 @@ async function openGroup() {
     props: { show: false, group: group(1) },
     global: { stubs: {
       BaseDialog: { props: ['show'], template: '<div v-if="show"><slot /></div>' },
-      Icon: true, PlatformIcon: true, Pagination: true
+      PlatformIcon: true, Pagination: true
     } }
   })
   await wrapper.setProps({ show: true })
@@ -60,7 +60,7 @@ describe('group rate multiplier request ownership', () => {
     old.reject(new Error('old request failed'))
     await flushPromises()
     expect(mocks.showError).not.toHaveBeenCalled()
-    expect(wrapper.find('svg.animate-spin').exists()).toBe(true)
+    expect(wrapper.find('[role="status"] svg.animate-spin[data-ag-icon="loading"]').exists()).toBe(true)
     current.resolve(entries(2))
     await flushPromises()
     expect(wrapper.get('tbody').text()).toContain('user2@example.com')

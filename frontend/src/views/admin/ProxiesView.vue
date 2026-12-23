@@ -2,42 +2,47 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="relative w-full sm:w-64">
-            <Icon
-              name="search"
-              size="md"
-              class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
-            />
-            <input
-              v-model="searchQuery"
-              type="text"
-              :placeholder="t('admin.proxies.searchProxies')"
-              class="input pl-10"
-              @input="handleSearch"
-            />
-          </div>
-
-          <div class="w-full sm:w-40">
-            <Select
-              v-model="filters.protocol"
-              :options="protocolOptions"
-              :placeholder="t('admin.proxies.allProtocols')"
-              @change="handleFilterChange"
-            />
-          </div>
-          <div class="w-full sm:w-36">
-            <Select
-              v-model="filters.status"
-              :options="statusOptions"
-              :placeholder="t('admin.proxies.allStatus')"
-              @change="handleFilterChange"
-            />
-          </div>
-
-          <!-- Right: All action buttons -->
-          <div class="ag-table-actions flex flex-1 basis-full flex-wrap items-center justify-end gap-2 sm:basis-0">
+        <RecordToolbar class="ag-proxy-toolbar">
+          <template #fields>
+            <div class="relative w-full sm:w-64">
+              <Icon
+                name="search"
+                size="md"
+                class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500"
+              />
+              <input
+                v-model="searchQuery"
+                type="text"
+                :placeholder="t('admin.proxies.searchProxies')"
+                :aria-label="t('admin.proxies.searchProxies')"
+                :title="t('admin.proxies.searchProxies')"
+                :data-ag-short-prompt="t('common.search')"
+                class="input pl-10"
+                @input="handleSearch"
+              />
+            </div>
+            <PhoneFilterDisclosure :active-count="activeFilterCount">
+              <div class="w-full sm:w-40">
+                <Select
+                  v-model="filters.protocol"
+                  :aria-label="t('admin.proxies.columns.protocol')"
+                  :options="protocolOptions"
+                  :placeholder="t('admin.proxies.allProtocols')"
+                  @change="handleFilterChange"
+                />
+              </div>
+              <div class="w-full sm:w-36">
+                <Select
+                  v-model="filters.status"
+                  :aria-label="t('admin.proxies.columns.status')"
+                  :options="statusOptions"
+                  :placeholder="t('admin.proxies.allStatus')"
+                  @change="handleFilterChange"
+                />
+              </div>
+            </PhoneFilterDisclosure>
+          </template>
+          <template #tools>
             <button
               @click="loadProxies"
               :disabled="loading"
@@ -51,40 +56,55 @@
               :disabled="batchTesting || loading"
               class="btn btn-secondary"
               :title="t('admin.proxies.testConnection')"
+              :aria-label="t('admin.proxies.testConnection')"
             >
               <Icon name="play" size="md" class="mr-2" />
-              {{ t('admin.proxies.testConnection') }}
+              <span class="ag-tool-label">{{ t('admin.proxies.testConnection') }}</span>
             </button>
             <button
               @click="handleBatchQualityCheck"
               :disabled="batchQualityChecking || loading"
               class="btn btn-secondary"
               :title="t('admin.proxies.batchQualityCheck')"
+              :aria-label="t('admin.proxies.batchQualityCheck')"
             >
               <Icon name="shield" size="md" class="mr-2" :class="batchQualityChecking ? 'animate-pulse' : ''" />
-              {{ t('admin.proxies.batchQualityCheck') }}
+              <span class="ag-tool-label">{{ t('admin.proxies.batchQualityCheck') }}</span>
             </button>
             <button
               @click="openBatchDelete"
               :disabled="selectedCount === 0"
               class="btn btn-danger"
               :title="t('admin.proxies.batchDeleteAction')"
+              :aria-label="t('admin.proxies.batchDeleteAction')"
             >
               <Icon name="trash" size="md" class="mr-2" />
-              {{ t('admin.proxies.batchDeleteAction') }}
+              <span class="ag-tool-label">{{ t('admin.proxies.batchDeleteAction') }}</span>
             </button>
-            <button @click="showImportData = true" class="btn btn-secondary">
-              {{ t('admin.proxies.dataImport') }}
+            <button
+              @click="showImportData = true"
+              class="btn btn-secondary"
+              :title="t('admin.proxies.dataImport')"
+              :aria-label="t('admin.proxies.dataImport')"
+            >
+              <Icon name="upload" size="md" class="mr-2" />
+              <span class="ag-tool-label">{{ t('admin.proxies.dataImport') }}</span>
             </button>
-            <button @click="showExportDataDialog = true" class="btn btn-secondary">
-              {{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}
+            <button
+              @click="showExportDataDialog = true"
+              class="btn btn-secondary"
+              :title="selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport')"
+              :aria-label="selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport')"
+            >
+              <Icon name="download" size="md" class="mr-2" />
+              <span class="ag-tool-label">{{ selectedCount > 0 ? t('admin.proxies.dataExportSelected') : t('admin.proxies.dataExport') }}</span>
             </button>
             <button @click="showCreateModal = true" class="btn btn-primary">
               <Icon name="plus" size="md" class="mr-2" />
               {{ t('admin.proxies.createProxy') }}
             </button>
-          </div>
-        </div>
+          </template>
+        </RecordToolbar>
       </template>
 
       <template #table>
@@ -102,7 +122,9 @@
             <input
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              :aria-label="t('common.selectVisible')"
               :checked="allVisibleSelected"
+              :indeterminate="someVisibleSelected"
               @click.stop
               @change="toggleSelectAllVisible($event)"
             />
@@ -112,6 +134,7 @@
             <input
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              :aria-label="t('common.selectRow', { name: row.name || '#' + row.id })"
               :checked="selectedProxyIds.has(row.id)"
               @click.stop
               @change="toggleSelectRow(row.id, $event)"
@@ -119,7 +142,7 @@
           </template>
 
           <template #cell-name="{ value }">
-            <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+            <RecordName :name="value" />
           </template>
 
           <template #cell-protocol="{ value }">
@@ -133,52 +156,52 @@
           </template>
 
           <template #cell-address="{ row }">
-            <div class="flex items-center gap-1.5">
-              <code class="code text-xs">{{ row.host }}:{{ row.port }}</code>
-              <div class="relative">
+            <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+              <code class="code break-all text-xs">{{ row.host }}:{{ row.port }}</code>
+              <span class="inline-flex shrink-0 items-center">
                 <button
                   type="button"
-                  class="rounded p-0.5 text-gray-400 hover:text-primary-600 dark:hover:text-primary-400"
+                  class="ag-row-action"
                   :title="t('admin.proxies.copyProxyUrl')"
+                  :aria-label="t('admin.proxies.copyProxyUrl')"
                   @click.stop="copyProxyUrl(row)"
-                  @contextmenu.prevent="toggleCopyMenu(row.id)"
+                  @contextmenu.prevent.stop="toggleCopyMenu(row, $event)"
+                  @keydown.down.prevent="toggleCopyMenu(row, $event)"
                 >
-                  <Icon name="copy" size="sm" />
+                  <Icon name="copy" size="sm" aria-hidden="true" />
                 </button>
-                <!-- 右键展开格式选择菜单 -->
-                <div
-                  v-if="copyMenuProxyId === row.id"
-                  class="absolute left-0 top-full z-50 mt-1 w-auto min-w-[180px] rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-dark-500 dark:bg-dark-700"
+                <button
+                  type="button"
+                  class="ag-row-action"
+                  aria-haspopup="menu"
+                  :title="t('admin.proxies.copyFormats')"
+                  :aria-label="t('admin.proxies.copyFormats')"
+                  :aria-expanded="copyMenu?.row.id === row.id"
+                  :aria-controls="copyMenu?.row.id === row.id ? copyMenuId : undefined"
+                  @click.stop="toggleCopyMenu(row, $event)"
+                  @keydown.down.prevent="toggleCopyMenu(row, $event)"
                 >
-                  <button
-                    v-for="fmt in getCopyFormats(row)"
-                    :key="fmt.label"
-                    class="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-gray-100 dark:hover:bg-dark-600"
-                    @click.stop="copyFormat(fmt.value)"
-                  >
-                    <span class="truncate font-mono text-gray-600 dark:text-gray-300">{{ fmt.label }}</span>
-                  </button>
-                </div>
-              </div>
+                  <Icon name="chevronDown" size="sm" aria-hidden="true" />
+                </button>
+              </span>
             </div>
           </template>
 
           <template #cell-auth="{ row }">
-            <div v-if="row.username || row.password" class="flex items-center gap-1.5">
-              <div class="flex flex-col text-xs">
+            <div v-if="row.username || row.password" class="flex min-w-0 items-center gap-1.5">
+              <div class="flex min-w-0 flex-col whitespace-normal break-all text-xs">
                 <span v-if="row.username" class="text-gray-700 dark:text-gray-200">{{ row.username }}</span>
                 <span v-if="row.password" class="font-mono text-gray-500 dark:text-gray-400">
                   {{ visiblePasswordIds.has(row.id) ? row.password : '••••••' }}
                 </span>
               </div>
-              <button
+              <RevealButton
                 v-if="row.password"
-                type="button"
-                class="ml-1 rounded p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                @click.stop="visiblePasswordIds.has(row.id) ? visiblePasswordIds.delete(row.id) : visiblePasswordIds.add(row.id)"
-              >
-                <Icon :name="visiblePasswordIds.has(row.id) ? 'eyeOff' : 'eye'" size="sm" />
-              </button>
+                inline
+                :model-value="visiblePasswordIds.has(row.id)"
+                @update:model-value="$event ? visiblePasswordIds.add(row.id) : visiblePasswordIds.delete(row.id)"
+                @click.stop
+              />
             </div>
             <span v-else class="text-sm text-gray-400">-</span>
           </template>
@@ -207,14 +230,14 @@
             <button
               v-if="(value || 0) > 0"
               type="button"
-              class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-primary-700 hover:bg-gray-200 dark:bg-dark-600 dark:text-primary-300 dark:hover:bg-dark-500"
+              class="btn btn-sm btn-secondary"
               @click="openAccountsModal(row)"
             >
               {{ t('admin.groups.accountsCount', { count: value || 0 }) }}
             </button>
             <span
               v-else
-              class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
+              class="ag-reading text-xs font-medium"
             >
               {{ t('admin.groups.accountsCount', { count: 0 }) }}
             </span>
@@ -363,8 +386,8 @@
         class="space-y-5"
       >
         <div>
-          <label class="input-label">{{ t('admin.proxies.name') }}</label>
-          <input
+          <label :for="`${fieldId}-create-form-name`" class="input-label">{{ t('admin.proxies.name') }}</label>
+          <input :id="`${fieldId}-create-form-name`"
             v-model="createForm.name"
             type="text"
             required
@@ -373,13 +396,13 @@
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select v-model="createForm.protocol" :options="protocolSelectOptions" />
+          <label :for="`${fieldId}-create-form-protocol`" class="input-label">{{ t('admin.proxies.protocol') }}</label>
+          <Select :id="`${fieldId}-create-form-protocol`" v-model="createForm.protocol" :options="protocolSelectOptions" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
-            <input
+            <label :for="`${fieldId}-create-form-host`" class="input-label">{{ t('admin.proxies.host') }}</label>
+            <input :id="`${fieldId}-create-form-host`"
               v-model="createForm.host"
               type="text"
               required
@@ -388,8 +411,8 @@
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
-            <input
+            <label :for="`${fieldId}-create-form-port`" class="input-label">{{ t('admin.proxies.port') }}</label>
+            <input :id="`${fieldId}-create-form-port`"
               v-model.number="createForm.port"
               type="number"
               required
@@ -401,8 +424,8 @@
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.username') }}</label>
-          <input
+          <label :for="`${fieldId}-create-form-username`" class="input-label">{{ t('admin.proxies.username') }}</label>
+          <input :id="`${fieldId}-create-form-username`"
             v-model="createForm.username"
             type="text"
             class="input"
@@ -410,21 +433,15 @@
           />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.password') }}</label>
+          <label :for="`${fieldId}-create-form-password`" class="input-label">{{ t('admin.proxies.password') }}</label>
           <div class="relative">
-            <input
+            <input :id="`${fieldId}-create-form-password`"
               v-model="createForm.password"
               :type="createPasswordVisible ? 'text' : 'password'"
               class="input pr-10"
               :placeholder="t('admin.proxies.optionalAuth')"
             />
-            <button
-              type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              @click="createPasswordVisible = !createPasswordVisible"
-            >
-              <Icon :name="createPasswordVisible ? 'eyeOff' : 'eye'" size="md" />
-            </button>
+            <RevealButton v-model="createPasswordVisible" />
           </div>
         </div>
         <div>
@@ -442,25 +459,26 @@
             </button>
           </div>
           <input
+            :aria-label="t('admin.proxies.expiryDaysPlaceholder')"
             v-model.number="createExpiresDays"
             type="number"
             min="0"
             class="input mb-2"
             :placeholder="t('admin.proxies.expiryDaysPlaceholder')"
           />
-          <input v-model="createForm.expires_at" type="date" max="9999-12-31" class="input" />
+          <input :aria-label="t('admin.proxies.expiresAt')" v-model="createForm.expires_at" type="date" max="9999-12-31" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select v-model="createForm.fallback_mode" :options="[
+          <label :for="`${fieldId}-create-form-fallback-mode`" class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
+          <Select :id="`${fieldId}-create-form-fallback-mode`" v-model="createForm.fallback_mode" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
           ]" />
         </div>
         <div v-if="createForm.fallback_mode === 'proxy'">
-          <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select v-model="createForm.backup_proxy_id" :options="backupProxyOptions()" />
+          <label :for="`${fieldId}-create-form-backup-proxy-id`" class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
+          <Select :id="`${fieldId}-create-form-backup-proxy-id`" v-model="createForm.backup_proxy_id" :options="backupProxyOptions()" />
         </div>
 
       </form>
@@ -468,8 +486,8 @@
       <!-- Batch Add Form -->
       <div v-else class="space-y-5">
         <div>
-          <label class="input-label">{{ t('admin.proxies.batchInput') }}</label>
-          <textarea
+          <label :for="`${fieldId}-batch-input`" class="input-label">{{ t('admin.proxies.batchInput') }}</label>
+          <textarea :id="`${fieldId}-batch-input`"
             v-model="batchInput"
             rows="10"
             class="input font-mono text-sm"
@@ -485,7 +503,7 @@
         <div v-if="batchParseResult.total > 0" class="rounded-lg bg-gray-50 p-4 dark:bg-dark-700">
             <div class="flex items-center gap-4 text-sm">
               <div class="flex items-center gap-1.5">
-              <Icon name="checkCircle" size="sm" :stroke-width="2" class="text-primary-500" />
+              <Icon name="checkCircle" size="sm" class="text-primary-500" />
               <span class="text-gray-700 dark:text-gray-300">
                 {{ t('admin.proxies.parsedCount', { count: batchParseResult.valid }) }}
               </span>
@@ -494,7 +512,6 @@
               <Icon
                 name="exclamationCircle"
                 size="sm"
-                :stroke-width="2"
                 class="text-amber-500"
               />
               <span class="text-amber-600 dark:text-amber-400">
@@ -502,7 +519,7 @@
               </span>
             </div>
             <div v-if="batchParseResult.duplicate > 0" class="flex items-center gap-1.5">
-              <Icon name="clipboard" size="sm" class="text-gray-400" :stroke-width="2" />
+              <Icon name="clipboard" size="sm" class="text-gray-400" />
               <span class="text-gray-500 dark:text-gray-400">
                 {{ t('admin.proxies.duplicateCount', { count: batchParseResult.duplicate }) }}
               </span>
@@ -524,26 +541,7 @@
             :disabled="submitting"
             class="btn btn-primary"
           >
-            <svg
-              v-if="submitting"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
             {{ submitting ? t('admin.proxies.creating') : t('common.create') }}
           </button>
           <button
@@ -553,26 +551,7 @@
             :disabled="submitting || batchParseResult.valid === 0"
             class="btn btn-primary"
           >
-            <svg
-              v-if="submitting"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
             {{
               submitting
                 ? t('admin.proxies.importing')
@@ -597,21 +576,21 @@
         class="space-y-5"
       >
         <div>
-          <label class="input-label">{{ t('admin.proxies.name') }}</label>
-          <input v-model="editForm.name" type="text" required class="input" />
+          <label :for="`${fieldId}-edit-form-name`" class="input-label">{{ t('admin.proxies.name') }}</label>
+          <input :id="`${fieldId}-edit-form-name`" v-model="editForm.name" type="text" required class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.protocol') }}</label>
-          <Select v-model="editForm.protocol" :options="protocolSelectOptions" />
+          <label :for="`${fieldId}-edit-form-protocol`" class="input-label">{{ t('admin.proxies.protocol') }}</label>
+          <Select :id="`${fieldId}-edit-form-protocol`" v-model="editForm.protocol" :options="protocolSelectOptions" />
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
-            <input v-model="editForm.host" type="text" required class="input" />
+            <label :for="`${fieldId}-edit-form-host`" class="input-label">{{ t('admin.proxies.host') }}</label>
+            <input :id="`${fieldId}-edit-form-host`" v-model="editForm.host" type="text" required class="input" />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
-            <input
+            <label :for="`${fieldId}-edit-form-port`" class="input-label">{{ t('admin.proxies.port') }}</label>
+            <input :id="`${fieldId}-edit-form-port`"
               v-model.number="editForm.port"
               type="number"
               required
@@ -622,31 +601,25 @@
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.username') }}</label>
-          <input v-model="editForm.username" type="text" class="input" />
+          <label :for="`${fieldId}-edit-form-username`" class="input-label">{{ t('admin.proxies.username') }}</label>
+          <input :id="`${fieldId}-edit-form-username`" v-model="editForm.username" type="text" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.password') }}</label>
+          <label :for="`${fieldId}-edit-form-password`" class="input-label">{{ t('admin.proxies.password') }}</label>
           <div class="relative">
-            <input
+            <input :id="`${fieldId}-edit-form-password`"
               v-model="editForm.password"
               :type="editPasswordVisible ? 'text' : 'password'"
               :placeholder="t('admin.proxies.leaveEmptyToKeep')"
               class="input pr-10"
               @input="editPasswordDirty = true"
             />
-            <button
-              type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              @click="editPasswordVisible = !editPasswordVisible"
-            >
-              <Icon :name="editPasswordVisible ? 'eyeOff' : 'eye'" size="md" />
-            </button>
+            <RevealButton v-model="editPasswordVisible" />
           </div>
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.status') }}</label>
-          <Select v-model="editForm.status" :options="editStatusOptions" />
+          <label :for="`${fieldId}-edit-form-status`" class="input-label">{{ t('admin.proxies.status') }}</label>
+          <Select :id="`${fieldId}-edit-form-status`" v-model="editForm.status" :options="editStatusOptions" />
         </div>
         <div>
           <label class="input-label">{{ t('admin.proxies.expiresAt') }}</label>
@@ -663,25 +636,26 @@
             </button>
           </div>
           <input
+            :aria-label="t('admin.proxies.expiryDaysPlaceholder')"
             v-model.number="editExpiresDays"
             type="number"
             min="0"
             class="input mb-2"
             :placeholder="t('admin.proxies.expiryDaysPlaceholder')"
           />
-          <input v-model="editForm.expires_at" type="date" max="9999-12-31" class="input" />
+          <input :aria-label="t('admin.proxies.expiresAt')" v-model="editForm.expires_at" type="date" max="9999-12-31" class="input" />
         </div>
         <div>
-          <label class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
-          <Select v-model="editForm.fallback_mode" :options="[
+          <label :for="`${fieldId}-edit-form-fallback-mode`" class="input-label">{{ t('admin.proxies.fallbackMode') }}</label>
+          <Select :id="`${fieldId}-edit-form-fallback-mode`" v-model="editForm.fallback_mode" :options="[
             { label: t('admin.proxies.fallbackNone'), value: 'none' },
             { label: t('admin.proxies.fallbackProxy'), value: 'proxy' },
             { label: t('admin.proxies.fallbackDirect'), value: 'direct' },
           ]" />
         </div>
         <div v-if="editForm.fallback_mode === 'proxy'">
-          <label class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
-          <Select v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
+          <label :for="`${fieldId}-edit-form-backup-proxy-id`" class="input-label">{{ t('admin.proxies.backupProxy') }}</label>
+          <Select :id="`${fieldId}-edit-form-backup-proxy-id`" v-model="editForm.backup_proxy_id" :options="backupProxyOptions(editingProxy?.id)" />
         </div>
 
       </form>
@@ -698,26 +672,7 @@
             :disabled="submitting"
             class="btn btn-primary"
           >
-            <svg
-              v-if="submitting"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
             {{ submitting ? t('admin.proxies.updating') : t('common.update') }}
           </button>
         </div>
@@ -883,11 +838,38 @@
         </div>
       </template>
     </BaseDialog>
+    <FloatingMenu
+      :id="copyMenuId"
+      :open="!!copyMenu"
+      :anchor="copyMenu?.anchor"
+      :label="t('admin.proxies.copyFormats')"
+      role="menu"
+      align="start"
+      class="border bg-white py-1 dark:bg-dark-800"
+      @update:open="copyMenu = null"
+    >
+      <template v-if="copyMenu">
+        <button
+          v-for="fmt in getCopyFormats(copyMenu.row)"
+          :key="fmt.label"
+          type="button"
+          role="menuitem"
+          class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
+          @click="copyFormat(fmt.value)"
+        >
+          <Icon name="copy" size="sm" aria-hidden="true" />
+          <span>{{ fmt.label }}</span>
+        </button>
+      </template>
+    </FloatingMenu>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import RecordName from '@/components/common/RecordName.vue'
+import FloatingMenu from '@/components/common/FloatingMenu.vue'
+import RevealButton from '@/components/common/RevealButton.vue'
+import { useId, ref, shallowRef, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { adminAPI } from '@/api/admin'
@@ -895,6 +877,7 @@ import type { Proxy, ProxyAccountSummary, ProxyProtocol, ProxyQualityCheckResult
 import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
+import RecordToolbar from '@/components/layout/RecordToolbar.vue'
 import RowActions from '@/components/common/RowActions.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -903,6 +886,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ImportDataModal from '@/components/admin/proxy/ImportDataModal.vue'
 import Select from '@/components/common/Select.vue'
+import PhoneFilterDisclosure from '@/components/common/PhoneFilterDisclosure.vue'
 import Icon from '@/components/icons/Icon.vue'
 import PlatformTypeBadge from '@/components/common/PlatformTypeBadge.vue'
 import { useClipboard } from '@/composables/useClipboard'
@@ -911,6 +895,8 @@ import { useTableSelection } from '@/composables/useTableSelection'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatDateTime } from '@/utils/format'
 import { proxyExpiryBadgeClass, proxyExpiryLabelKey } from '@/utils/proxyExpiry'
+
+const fieldId = useId()
 
 const { t } = useI18n()
 const appStore = useAppStore()
@@ -962,13 +948,15 @@ const editStatusOptions = computed(() => [
 
 const proxies = ref<Proxy[]>([])
 const visiblePasswordIds = reactive(new Set<number>())
-const copyMenuProxyId = ref<number | null>(null)
+const copyMenuId = useId()
+const copyMenu = shallowRef<{ row: Proxy; anchor: HTMLElement } | null>(null)
 const loading = ref(false)
 const searchQuery = ref('')
 const filters = reactive({
   protocol: '',
   status: ''
 })
+const activeFilterCount = computed(() => Object.values(filters).filter(Boolean).length)
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),
@@ -1001,6 +989,7 @@ const {
   selectedSet: selectedProxyIds,
   selectedCount,
   allVisibleSelected,
+  someVisibleSelected,
   isSelected,
   select,
   deselect,
@@ -1127,6 +1116,8 @@ const loadProxies = async () => {
     if (currentAbortController.signal.aborted || abortController !== currentAbortController) {
       return
     }
+    copyMenu.value = null
+    visiblePasswordIds.clear()
     proxies.value = response.items
     pagination.total = response.total
     pagination.pages = response.pages
@@ -1947,7 +1938,7 @@ const closeAccountsModal = () => {
 }
 
 // ── Proxy URL copy ──
-function buildAuthPart(row: any): string {
+function buildAuthPart(row: Proxy): string {
   const user = row.username ? encodeURIComponent(row.username) : ''
   const pass = row.password ? encodeURIComponent(row.password) : ''
   if (user && pass) return `${user}:${pass}@`
@@ -1956,51 +1947,48 @@ function buildAuthPart(row: any): string {
   return ''
 }
 
-function buildProxyUrl(row: any): string {
+function buildProxyUrl(row: Proxy): string {
   return `${row.protocol}://${buildAuthPart(row)}${row.host}:${row.port}`
 }
 
-function getCopyFormats(row: any) {
+function getCopyFormats(row: Proxy) {
   const hasAuth = row.username || row.password
   const fullUrl = buildProxyUrl(row)
   const formats = [
-    { label: fullUrl, value: fullUrl },
+    { label: t(hasAuth ? 'admin.proxies.copyAuthenticatedUrl' : 'admin.proxies.copyProxyUrl'), value: fullUrl },
   ]
   if (hasAuth) {
     const withoutProtocol = fullUrl.replace(/^[^:]+:\/\//, '')
-    formats.push({ label: withoutProtocol, value: withoutProtocol })
+    formats.push({ label: t('admin.proxies.copyWithoutProtocol'), value: withoutProtocol })
   }
-  formats.push({ label: `${row.host}:${row.port}`, value: `${row.host}:${row.port}` })
+  formats.push({ label: t('admin.proxies.copyHostPort'), value: `${row.host}:${row.port}` })
   return formats
 }
 
-function copyProxyUrl(row: any) {
+function copyProxyUrl(row: Proxy) {
   copyToClipboard(buildProxyUrl(row), t('admin.proxies.urlCopied'))
-  copyMenuProxyId.value = null
+  copyMenu.value = null
 }
 
-function toggleCopyMenu(id: number) {
-  copyMenuProxyId.value = copyMenuProxyId.value === id ? null : id
+function toggleCopyMenu(row: Proxy, event: Event) {
+  const anchor = event.currentTarget
+  if (!(anchor instanceof HTMLElement)) return
+  copyMenu.value = copyMenu.value?.anchor === anchor ? null : { row, anchor }
 }
 
 function copyFormat(value: string) {
   copyToClipboard(value, t('admin.proxies.urlCopied'))
-  copyMenuProxyId.value = null
-}
-
-function closeCopyMenu() {
-  copyMenuProxyId.value = null
+  copyMenu.value?.anchor.focus({ preventScroll: true })
+  copyMenu.value = null
 }
 
 onMounted(() => {
   loadProxies()
   loadBackupProxyOptions()
-  document.addEventListener('click', closeCopyMenu)
 })
 
 onUnmounted(() => {
   clearTimeout(searchTimeout)
   abortController?.abort()
-  document.removeEventListener('click', closeCopyMenu)
 })
 </script>
