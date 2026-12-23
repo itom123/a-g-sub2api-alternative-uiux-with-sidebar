@@ -773,7 +773,7 @@ const isRowSelected = (row: any, index: number) =>
 const getRowSelectionLabel = (row: any, index: number) => {
   if (typeof props.selectionLabel === 'function') return props.selectionLabel(row)
   if (props.selectionLabel) return props.selectionLabel
-  return `${t('common.selectOption')} ${resolveRowKey(row, index)}`
+  return t('common.selectRow', { name: '#' + resolveRowKey(row, index) })
 }
 
 const toggleRowSelection = (row: any, index: number, checked: boolean) => {

@@ -7,13 +7,13 @@
   >
     <!-- provider tabs -->
     <div class="mb-4 border-b border-gray-200 dark:border-dark-700">
-      <div role="tablist" class="ag-segmented ag-segmented-sm">
+      <div role="tablist" :aria-label="t('admin.channelMonitor.template.managerTitle')" @keydown="navigateOptions" class="ag-segmented ag-segmented-sm">
         <button
           v-for="tab in providerTabs"
           :key="tab.value"
           type="button"
           role="tab"
-          :aria-selected="activeProvider === tab.value"
+          :aria-selected="activeProvider === tab.value" :tabindex="activeProvider === tab.value ? 0 : -1"
           class="px-4 py-2 text-sm font-medium transition-colors"
           :class="tabClass(tab.value)"
           @click="activeProvider = tab.value"
@@ -227,6 +227,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

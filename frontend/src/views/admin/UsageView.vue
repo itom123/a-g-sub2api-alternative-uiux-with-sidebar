@@ -73,13 +73,13 @@
       </div>
       <!-- 明细区：tab 栏 + 筛选 + 内容收进同一张卡片，消除割裂感 -->
       <div class="card">
-        <div class="ag-underline-tabs flex items-center border-b border-gray-200 px-2 dark:border-dark-700 sm:px-4" role="tablist" :aria-label="t('admin.usage.title')">
+        <div class="ag-underline-tabs flex items-center border-b border-gray-200 px-2 dark:border-dark-700 sm:px-4" role="tablist" @keydown="navigateOptions" :aria-label="t('admin.usage.title')">
           <button
             v-for="tab in detailTabs"
             :key="tab.key"
             type="button"
             role="tab"
-            :aria-selected="activeTab === tab.key"
+            :aria-selected="activeTab === tab.key" :tabindex="activeTab === tab.key ? 0 : -1"
             data-testid="usage-detail-tab"
             class="-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:px-4"
             :class="activeTab === tab.key
@@ -208,6 +208,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import { cnyNumber } from '@/utils/currency'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'

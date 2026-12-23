@@ -1,6 +1,6 @@
 <template>
   <section class="card account-card min-w-0" data-testid="account-active-now">
-    <header class="account-section-head"><div><h3 class="account-section-title">{{ t('accountInsights.active.title') }}</h3><p class="account-section-meta">{{ t('accountInsights.active.subtitle') }}</p></div><div class="ag-segmented ag-segmented-sm" role="tablist" :aria-label="t('accountInsights.active.window')"><button v-for="window in windows" :key="window.id" type="button" role="tab" :aria-selected="selectedWindow === window.id" @click="emit('update:selectedWindow', window.id)">{{ label(window.id) }}</button></div></header>
+    <header class="account-section-head"><div><h3 class="account-section-title">{{ t('accountInsights.active.title') }}</h3><p class="account-section-meta">{{ t('accountInsights.active.subtitle') }}</p></div><div class="ag-segmented ag-segmented-sm" role="tablist" @keydown="navigateOptions" :aria-label="t('accountInsights.active.window')"><button v-for="window in windows" :key="window.id" type="button" role="tab" :aria-selected="selectedWindow === window.id" :tabindex="selectedWindow === window.id ? 0 : -1" @click="emit('update:selectedWindow', window.id)">{{ label(window.id) }}</button></div></header>
     <LoadingSpinner v-if="loading" class="mx-auto" />
     <p v-if="unavailable" role="status" class="mb-3 text-xs">{{ t('accountInsights.common.dataUnavailable') }}</p>
     <template v-if="!loading && current">
@@ -10,6 +10,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { keys, prepare, subscriptionFixtures } from './fixtures'
+import { gotoPortal } from './page-readiness'
 import { rowActionRoutes } from './row-action-fixtures'
 
 for (const locale of ['en', 'zh'] as const) {
@@ -8,7 +9,7 @@ for (const locale of ['en', 'zh'] as const) {
       test.setTimeout(120_000)
       await prepare(page, theme, true, 'user', locale, subscriptionFixtures)
       await rowActionRoutes(page)
-      await page.goto('/keys')
+      await gotoPortal(page, '/keys')
       const group = page.getByTestId('key-group-button').first()
       await expect(group).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
@@ -53,7 +54,7 @@ test('long names expand on demand and the key remains masked', async ({ page }) 
   await page.route(url => url.pathname === '/api/v1/keys', route => route.fulfill({
     json: { code: 0, data: { items: [key], total: 1, page: 1, page_size: 20, pages: 1 } },
   }))
-  await page.goto('/keys')
+  await gotoPortal(page, '/keys')
   const summary = page.locator('.ag-key-name summary')
   await expect(summary).toContainText(name)
   await summary.focus()

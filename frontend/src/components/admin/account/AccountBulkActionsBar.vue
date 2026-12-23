@@ -13,7 +13,7 @@
       <template v-if="selectedIds.length > 0">
         <button
           @click="$emit('select-page')"
-          class="text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
+          class="min-h-[31px] text-xs font-medium text-primary-700 underline-offset-4 hover:underline hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
         >
           {{ t('admin.accounts.bulkActions.selectCurrentPage') }}
         </button>
@@ -23,7 +23,7 @@
         <button
           :disabled="selectingAll"
           @click="$emit('select-all-results')"
-          class="text-xs font-medium text-primary-700 hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-60 dark:text-primary-300 dark:hover:text-primary-200"
+          class="min-h-[31px] text-xs font-medium text-primary-700 underline-offset-4 hover:underline hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-60 dark:text-primary-300 dark:hover:text-primary-200"
         >
           {{
             selectingAll
@@ -36,7 +36,7 @@
         <span class="text-gray-300 dark:text-primary-800">•</span>
         <button
           @click="$emit('clear')"
-          class="text-xs font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
+          class="min-h-[31px] text-xs font-medium text-primary-700 underline-offset-4 hover:underline hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200"
         >
           {{ t('admin.accounts.bulkActions.clear') }}
         </button>

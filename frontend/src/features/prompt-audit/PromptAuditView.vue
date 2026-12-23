@@ -19,7 +19,7 @@
       </div>
 
       <template v-else>
-        <div class="mb-4" role="tablist" :aria-label="t('admin.promptAudit.title')">
+        <div class="mb-4" role="tablist" @keydown="navigateOptions" :aria-label="t('admin.promptAudit.title')">
           <div class="tabs inline-flex">
             <button
               v-for="tab in pageTabs"
@@ -28,7 +28,7 @@
               role="tab"
               class="tab"
               :class="{ 'tab-active': activeTab === tab.id }"
-              :aria-selected="activeTab === tab.id"
+              :aria-selected="activeTab === tab.id" :tabindex="activeTab === tab.id ? 0 : -1"
               :data-test="`tab-${tab.id}`"
               @click="activeTab = tab.id"
             >
@@ -144,6 +144,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import Toggle from '@/components/common/Toggle.vue'
 import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'

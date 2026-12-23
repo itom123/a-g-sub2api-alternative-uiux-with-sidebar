@@ -102,7 +102,9 @@
             <input
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              :aria-label="t('common.selectVisible')"
               :checked="allVisibleSelected"
+              :indeterminate="someVisibleSelected"
               @click.stop
               @change="toggleSelectAllVisible($event)"
             />
@@ -112,6 +114,7 @@
             <input
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              :aria-label="t('common.selectRow', { name: row.name || '#' + row.id })"
               :checked="selectedProxyIds.has(row.id)"
               @click.stop
               @change="toggleSelectRow(row.id, $event)"
@@ -207,14 +210,14 @@
             <button
               v-if="(value || 0) > 0"
               type="button"
-              class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-primary-700 hover:bg-gray-200 dark:bg-dark-600 dark:text-primary-300 dark:hover:bg-dark-500"
+              class="btn btn-sm btn-secondary"
               @click="openAccountsModal(row)"
             >
               {{ t('admin.groups.accountsCount', { count: value || 0 }) }}
             </button>
             <span
               v-else
-              class="inline-flex items-center rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-800 dark:bg-dark-600 dark:text-gray-300"
+              class="ag-reading text-xs font-medium"
             >
               {{ t('admin.groups.accountsCount', { count: 0 }) }}
             </span>
@@ -933,6 +936,7 @@ const {
   selectedSet: selectedProxyIds,
   selectedCount,
   allVisibleSelected,
+  someVisibleSelected,
   isSelected,
   select,
   deselect,

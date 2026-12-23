@@ -154,12 +154,12 @@
     >
       <div class="channel-dialog-body">
         <!-- Tab Bar -->
-        <div class="ag-underline-tabs flex items-center border-b border-gray-200 dark:border-dark-700 flex-shrink-0 -mx-4 sm:-mx-6 px-4 sm:px-6 -mt-3 sm:-mt-4" role="tablist" :aria-label="t('admin.channels.editChannel')">
+        <div class="ag-underline-tabs flex items-center border-b border-gray-200 dark:border-dark-700 flex-shrink-0 -mx-4 sm:-mx-6 px-4 sm:px-6 -mt-3 sm:-mt-4" role="tablist" @keydown="navigateOptions" :aria-label="t('admin.channels.editChannel')">
           <!-- Basic Settings Tab -->
           <button
             type="button"
             role="tab"
-            :aria-selected="activeTab === 'basic'"
+            :aria-selected="activeTab === 'basic'" :tabindex="activeTab === 'basic' ? 0 : -1"
             @click="activeTab = 'basic'"
             class="channel-tab"
             :class="activeTab === 'basic' ? 'channel-tab-active' : 'channel-tab-inactive'"
@@ -172,7 +172,7 @@
             :key="section.platform"
             type="button"
             role="tab"
-            :aria-selected="activeTab === section.platform"
+            :aria-selected="activeTab === section.platform" :tabindex="activeTab === section.platform ? 0 : -1"
             @click="activeTab = section.platform"
             class="channel-tab group"
             :class="activeTab === section.platform ? 'channel-tab-active' : 'channel-tab-inactive'"
@@ -716,6 +716,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'

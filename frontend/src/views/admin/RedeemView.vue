@@ -70,7 +70,9 @@
               data-test="select-all-codes"
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              :aria-label="t('common.selectVisible')"
               :checked="allVisibleSelected"
+              :indeterminate="someVisibleSelected"
               @click.stop
               @change="toggleSelectAllVisible($event)"
             />
@@ -81,6 +83,7 @@
               data-test="select-code"
               type="checkbox"
               class="h-4 w-4 cursor-pointer rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+              :aria-label="t('common.selectRow', { name: '#' + row.id })"
               :checked="selectedCodeIds.has(row.id)"
               @click.stop
               @change="toggleSelectRow(row.id, $event)"
@@ -773,6 +776,7 @@ const {
   selectedSet: selectedCodeIds,
   selectedCount,
   allVisibleSelected,
+  someVisibleSelected,
   select,
   deselect,
   clear: clearSelectedCodes,

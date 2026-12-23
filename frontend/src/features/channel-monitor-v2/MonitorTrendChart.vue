@@ -36,7 +36,7 @@
           class="h-[280px] sm:h-[300px]"
           @wheel="onChartWheel"
         >
-          <Line :data="chartData" :options="chartOptions" :plugins="[key.plugin]" />
+          <Line :aria-label="t('channelMonitorV2.chart.title')" :data="chartData" :options="chartOptions" :plugins="[key.plugin]" />
         </div>
       </template>
       <div v-else class="flex h-[280px] items-center justify-center sm:h-[300px]">

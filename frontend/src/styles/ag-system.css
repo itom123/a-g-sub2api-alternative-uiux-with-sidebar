@@ -1266,7 +1266,7 @@ html.dark {
 :root body .ag-quick-icon > svg:not(#ag) { width: var(--ag-icon-control); height: var(--ag-icon-control); }
 .ag-quick-copy { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 :root body .ag-quick-name:not(#ag) { font-size: var(--ag-type-body); font-weight: 650; line-height: var(--ag-lead-caption); }
-:root body .ag-quick-desc:not(#ag) { overflow: hidden; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-overflow: ellipsis; white-space: nowrap; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
+:root body .ag-quick-desc:not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); text-wrap: pretty; overflow-wrap: anywhere; color: color-mix(in srgb, currentColor var(--ag-ink-2-share), transparent) !important; }
 :root body .ag-quick-arrow:not(#ag) { flex: none; width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); color: color-mix(in srgb, currentColor var(--ag-ink-3-share), transparent) !important; }
 
 /* Multi-user activity: chart and ranked list in the golden section; the list never makes the row taller than the
@@ -2932,4 +2932,10 @@ html.dark {
 }
 @media (max-width: 479px) {
   .ag-engagement-distribution { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Keep the keyboard outline inside the plot, including in panels that clip the canvas. */
+:root body canvas[aria-keyshortcuts]:focus-visible:not(#ag) {
+  outline: 2px solid var(--ag-ink) !important;
+  outline-offset: -2px !important;
 }

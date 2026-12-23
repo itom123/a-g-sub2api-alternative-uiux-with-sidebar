@@ -1514,7 +1514,7 @@
                   <label class="input-label">{{ t('admin.accounts.tempUnschedulable.scope') }}</label>
                   <div
                     class="grid grid-cols-1 gap-2 sm:grid-cols-2"
-                    role="radiogroup"
+                    role="radiogroup" @keydown="navigateOptions"
                     :aria-label="t('admin.accounts.tempUnschedulable.scope')"
                   >
                     <button
@@ -1522,7 +1522,7 @@
                       :key="option.value"
                       type="button"
                       role="radio"
-                      :aria-checked="rule.scope === option.value"
+                      :aria-checked="rule.scope === option.value" :tabindex="rule.scope === option.value ? 0 : -1"
                       :data-testid="`temp-unsched-scope-${option.value}`"
                       @click="rule.scope = option.value"
                       :class="[
@@ -3012,6 +3012,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import ChoiceButton from '@/components/common/ChoiceButton.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 import { ref, reactive, computed, watch, nextTick, onBeforeUnmount, onMounted } from 'vue'

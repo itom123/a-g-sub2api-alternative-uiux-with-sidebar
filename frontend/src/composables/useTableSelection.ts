@@ -58,10 +58,17 @@ export function useTableSelection<T>({ rows, getId }: UseTableSelectionOptions<T
     if (changed) replaceSelectedSet(next)
   }
 
-  const allVisibleSelected = computed(() => {
-    if (rows.value.length === 0) return false
-    return rows.value.every((row) => selectedSet.value.has(getId(row)))
+  // Selections on other pages do not change the state of this page's checkbox.
+  const visibleState = computed(() => {
+    if (!rows.value.length || !selectedSet.value.size) return 'none'
+    const first = isSelected(getId(rows.value[0]))
+    for (let i = 1; i < rows.value.length; i++) {
+      if (isSelected(getId(rows.value[i])) !== first) return 'some'
+    }
+    return first ? 'all' : 'none'
   })
+  const allVisibleSelected = computed(() => visibleState.value === 'all')
+  const someVisibleSelected = computed(() => visibleState.value === 'some')
 
   const toggleVisible = (checked: boolean) => {
     const next = new Set(selectedSet.value)
@@ -91,6 +98,7 @@ export function useTableSelection<T>({ rows, getId }: UseTableSelectionOptions<T
     selectedIds,
     selectedCount,
     allVisibleSelected,
+    someVisibleSelected,
     isSelected,
     setSelectedIds,
     select,

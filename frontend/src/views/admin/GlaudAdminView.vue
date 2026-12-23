@@ -12,8 +12,8 @@
         </template>
         <template #filters>
           <div class="glaud-admin-filters">
-            <div class="glaud-tabs ag-segmented" role="tablist" :aria-label="t('glaud.filter')">
-              <button v-for="tab in tabs" :key="tab" role="tab" :aria-selected="view === tab" :disabled="busy" @click="view = tab">
+            <div class="glaud-tabs ag-segmented" role="tablist" @keydown="navigateOptions" :aria-label="t('glaud.filter')">
+              <button v-for="tab in tabs" :key="tab" role="tab" :aria-selected="view === tab" :tabindex="view === tab ? 0 : -1" :disabled="busy" @click="view = tab">
                 {{ t('glaud.' + tab) }} <span>{{ tab === 'members' ? overview?.approved ?? 0 : overview?.pending ?? 0 }}</span>
               </button>
             </div>
@@ -50,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { glaudAPI, httpFailure, type AdminAction, type AdminEntry, type AdminOverview } from '@/api/glaud'

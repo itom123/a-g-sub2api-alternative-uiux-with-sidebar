@@ -29,13 +29,13 @@
 
         <!-- Client Tabs -->
         <div v-if="clientTabs.length" class="overflow-x-auto border-b border-gray-200 dark:border-dark-700">
-          <nav class="ag-underline-tabs flex min-w-max gap-4 sm:gap-6" role="tablist" aria-label="Client">
+          <nav class="ag-underline-tabs flex min-w-max gap-4 sm:gap-6" role="tablist" @keydown="navigateOptions" :aria-label="t('keys.useKeyModal.clientTabs')">
             <button
               v-for="tab in clientTabs"
               :key="tab.id"
               type="button"
               role="tab"
-              :aria-selected="activeClientTab === tab.id"
+              :aria-selected="activeClientTab === tab.id" :tabindex="activeClientTab === tab.id ? 0 : -1"
               @click="activeClientTab = tab.id"
               :class="[
                 'whitespace-nowrap py-2.5 px-3 font-medium text-sm transition-colors',
@@ -67,14 +67,14 @@
           </div>
           <div
             class="grid grid-cols-2 gap-1 rounded-lg bg-gray-100 p-1 dark:bg-dark-700"
-            role="radiogroup"
+            role="radiogroup" @keydown="navigateOptions"
             :aria-label="t('keys.useKeyModal.openai.authModeTitle')"
           >
             <button
               type="button"
               role="radio"
               data-testid="codex-auth-mode-legacy"
-              :aria-checked="codexAuthMode === 'legacy'"
+              :aria-checked="codexAuthMode === 'legacy'" :tabindex="codexAuthMode === 'legacy' ? 0 : -1"
               :class="[
                 'rounded-md px-3 py-2 text-sm font-medium transition-colors',
                 codexAuthMode === 'legacy'
@@ -89,7 +89,7 @@
               type="button"
               role="radio"
               data-testid="codex-auth-mode-api-key"
-              :aria-checked="codexAuthMode === 'api-key'"
+              :aria-checked="codexAuthMode === 'api-key'" :tabindex="codexAuthMode === 'api-key' ? 0 : -1"
               :class="[
                 'rounded-md px-3 py-2 text-sm font-medium transition-colors',
                 codexAuthMode === 'api-key'
@@ -113,13 +113,13 @@
 
         <!-- OS/Shell Tabs -->
         <div v-if="showShellTabs" class="overflow-x-auto border-b border-gray-200 dark:border-dark-700">
-          <nav class="ag-underline-tabs flex min-w-max gap-4" role="tablist" aria-label="Tabs">
+          <nav class="ag-underline-tabs flex min-w-max gap-4" role="tablist" @keydown="navigateOptions" :aria-label="t('keys.useKeyModal.shellTabs')">
             <button
               v-for="tab in currentTabs"
               :key="tab.id"
               type="button"
               role="tab"
-              :aria-selected="activeTab === tab.id"
+              :aria-selected="activeTab === tab.id" :tabindex="activeTab === tab.id ? 0 : -1"
               @click="activeTab = tab.id"
               :class="[
                 'whitespace-nowrap py-2.5 px-3 font-medium text-sm transition-colors',
@@ -266,6 +266,7 @@
 </template>
 
 <script setup lang="ts">
+import { navigateOptions } from '@/utils/optionNavigation'
 import SetupRouteSelect, { type SetupRoute } from './SetupRouteSelect.vue'
 import { ref, computed, h, watch, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
