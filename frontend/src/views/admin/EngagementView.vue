@@ -47,7 +47,8 @@
           </div>
           <label class="ag-engagement-search">
             <span class="sr-only">{{ t('engagement.searchPlaceholder') }}</span>
-            <input v-model="search" type="search" class="input" maxlength="200" :placeholder="t('engagement.searchPlaceholder')" />
+            <input v-model="search" type="search" class="input" maxlength="200"
+              :title="t('engagement.searchPlaceholder')" :placeholder="t('engagement.searchFields')" />
           </label>
         </div>
         <DataTable :columns="columns" :data="rows" row-key="user_id" default-sort-key="p7"
