@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { currencyRate, cnyNumber, cnyPreciseNumber, formatCny, fromCny, roundCnyQuota, toCny } from '../currency'
+import { currencyRate, cnyCost, groupReading, cnyNumber, cnyPreciseNumber, formatCny, fromCny, roundCnyQuota, toCny } from '../currency'
 import { formatScaled } from '../pricing'
 import { formatPaymentAmount } from '@/components/payment/currency'
 
@@ -8,6 +8,26 @@ beforeEach(() => {
 })
 
 describe('CNY presentation over the unchanged USD ledger', () => {
+  it('keeps precision and units when grouping a display reading', () => {
+    expect(groupReading('¥120012345.00')).toBe('¥120,012,345.00')
+    expect(groupReading('¥-3219.20')).toBe('¥-3,219.20')
+    expect(groupReading(12500)).toBe('12,500')
+    expect(groupReading('10,005.20')).toBe('10,005.20')
+    expect(groupReading('0.00000024')).toBe('0.00000024')
+    expect(groupReading('—')).toBe('—')
+  })
+
+  it('uses the converted amount for compact dashboard costs', () => {
+    currencyRate.value!.cnyPerUsd = 2
+    expect(cnyCost(0.0037)).toBe('0.0074')
+    expect(cnyCost(0.125)).toBe('0.250')
+    expect(cnyCost(1234.5)).toBe('2.47K')
+    expect(cnyCost(750000)).toBe('1.50M')
+    expect(cnyCost(1e9)).toBe('2.00B')
+    expect(cnyCost(1e12)).toBe('2.00T')
+    expect(cnyCost(-1e9)).toBe('-2.00B')
+  })
+
   it('rounds quota settings after conversion while preserving fractional usage costs', () => {
     expect(roundCnyQuota(10)).toBe(71 / 7.123456)
     expect(cnyNumber(roundCnyQuota(10), 0)).toBe('71')

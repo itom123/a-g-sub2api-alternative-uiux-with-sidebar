@@ -10,7 +10,7 @@
 
         <span>{{ card.label }}</span>
       </p>
-      <p v-for="figure in card.figures" :key="figure" class="text-xl font-bold text-gray-900 dark:text-white">{{ figure }}</p>
+      <StatFigure v-for="figure in card.figures" :key="figure" :value="figure" />
       <p class="text-xs text-gray-500 dark:text-gray-400">{{ card.caption }}</p>
     </div>
   </DashboardStatGrid>
@@ -20,6 +20,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatPaymentAmount } from '@/components/payment/currency'
+import StatFigure from '@/components/common/StatFigure.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
 import type { CurrencyAmounts, DashboardStats } from '@/types/payment'
 

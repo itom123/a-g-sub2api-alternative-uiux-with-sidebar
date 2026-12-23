@@ -23,7 +23,7 @@
         <DashboardStatGrid>
           <div v-for="card in cards" :key="card.key" class="card ag-engagement-stat" :data-testid="`engagement-stat-${card.key}`">
             <p class="ag-pay-stat-label"><span>{{ card.label }}</span></p>
-            <p class="ag-engagement-stat-figure">{{ card.figure }}</p>
+            <StatFigure class="ag-engagement-stat-figure" :value="card.figure" />
             <p class="ag-engagement-stat-caption">{{ card.caption }}</p>
           </div>
         </DashboardStatGrid>
@@ -102,6 +102,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import StatFigure from '@/components/common/StatFigure.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import EmptyState from '@/components/common/EmptyState.vue'

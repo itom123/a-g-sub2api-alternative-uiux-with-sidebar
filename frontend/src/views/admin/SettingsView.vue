@@ -12934,6 +12934,7 @@ watch(
   gap: var(--ag-g-15);
 }
 #settings-panel {
+  position: relative;
   min-height: 0;
   overflow: auto;
   scroll-padding-block: var(--ag-g-15);

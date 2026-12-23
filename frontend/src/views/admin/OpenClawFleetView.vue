@@ -16,7 +16,7 @@
       <DashboardStatGrid>
         <article v-for="metric in metrics" :key="metric.label" class="card fleet-metric p-4">
           <p class="text-xs font-medium text-gray-500 dark:text-gray-400">{{ metric.label }}</p>
-          <p class="text-xl font-bold text-gray-900 dark:text-white">{{ metric.value }}</p>
+          <StatFigure :value="metric.value" />
           <p class="text-xs text-gray-500 dark:text-gray-400">{{ metric.hint }}</p>
         </article>
       </DashboardStatGrid>
@@ -194,6 +194,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Select from '@/components/common/Select.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import StatFigure from '@/components/common/StatFigure.vue'
 import DashboardStatGrid from '@/components/common/DashboardStatGrid.vue'
 import PageLoading from '@/components/common/PageLoading.vue'
 import RefreshButton from '@/components/common/RefreshButton.vue'

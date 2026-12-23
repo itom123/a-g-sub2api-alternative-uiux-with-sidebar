@@ -1,7 +1,7 @@
 <template>
   <div class="ag-reading-grid">
     <dl :class="{ 'three-columns': columns === 3, 'with-details': details, 'long-numbers': longNumbers }">
-      <div v-for="item in items" :key="item.key ?? item.label" class="reading-cell">
+      <div v-for="item in items" :key="item.key ?? item.label" :data-testid="item.testId" class="reading-cell">
         <dt>{{ item.label }}</dt>
         <dd>
           <strong
@@ -21,6 +21,7 @@ import { computed } from 'vue'
 
 interface Reading {
   key?: string
+  testId?: string
   label: string
   value: string | number
   valueClass?: string
@@ -59,6 +60,7 @@ dl {
 dt, dd span { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); overflow-wrap: anywhere; }
 dd { container-type: inline-size; margin: 0; }
 dd > * { display: block; }
+.reading-cell dd { overflow-wrap: anywhere; }
 strong {
   --size: var(--ag-type-body);
   font-size: var(--size);
@@ -77,6 +79,9 @@ strong.ag-reading-number {
 }
 @container (max-width: 16rem) {
   dl { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 27.999rem) {
+  .three-columns > .reading-cell:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
 @container (min-width: 28rem) {
   dl.three-columns:not(.long-numbers) { grid-template-columns: repeat(3, minmax(0, 1fr)); }

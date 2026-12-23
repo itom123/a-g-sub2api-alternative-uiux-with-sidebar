@@ -128,6 +128,11 @@ for (const lang of ['zh', 'en'] as const) {
     await expect(row.locator('td[data-label]')).toHaveCount(9)
     await page.evaluate(() => document.fonts.ready)
     expect(await container.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await row.evaluate(el => el.scrollIntoView({ block: 'center' }))
+    expect(await page.evaluate(() => ({
+      scroll: window.scrollY,
+      overflow: Math.max(0, document.documentElement.scrollHeight - innerHeight)
+    }))).toEqual({ scroll: 0, overflow: 0 })
     const dialog = page.getByRole('dialog')
     const guide = page.getByRole('button', { name: 'Cloudflare R2', exact: true })
     await guide.click()

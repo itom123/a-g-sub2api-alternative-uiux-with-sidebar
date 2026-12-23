@@ -942,6 +942,47 @@ html.dark {
 :root body :is(.modal-footer, .dialog-footer):not(#ag) { gap: var(--ag-gap-group); }
 :root body .table :is(th, td):not(#ag) { padding: var(--ag-g-12) var(--ag-g-15); }
 :root body .table-wrapper :is(th, td):not(#ag) { padding-block: var(--ag-g-12); }
+/* Use one set of cells for the wide table and the labelled rows in narrow panels. */
+.ag-records { position: relative; container: ag-records / inline-size; }
+.ag-records :is(th, td) { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+
+@container ag-records (max-width: 75rem) {
+  .ag-records :is(table, tbody) { display: block; }
+  .ag-records thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ag-records tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--ag-g-12);
+    padding-block: var(--ag-g-15);
+  }
+  .ag-records td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+  }
+  .ag-records td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: var(--ag-type-caption);
+    font-weight: 500;
+  }
+  .ag-records :is(td[colspan], .ag-record-wide) { grid-column: 1 / -1; }
+}
+@container ag-records (max-width: 34rem) {
+  .ag-records tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container ag-records (max-width: 16rem) {
+  .ag-records tbody tr { grid-template-columns: minmax(0, 1fr); }
+}
 .table-scroll-container { container: ag-table / inline-size; }
 :root body .table-wrapper .ag-auto-table :is(th, td)[data-column]:not(#ag) {
   padding-inline: clamp(var(--ag-g-7), 1cqi, var(--ag-g-15));
@@ -1782,13 +1823,6 @@ html.dark {
 }
 /* The 7-day trend word may wrap; figures are shortened and never break between digits. */
 :root body .account-consistency-metrics .account-metric-value:not(#ag) { white-space: normal; }
-
-/* Profile summary on phones: balance, concurrency and join date sit three across instead of stacking with gaps. */
-@media (max-width: 639px) {
-  :root body .grid:has(> [data-testid='profile-overview-metric-balance']):not(#ag) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ag-g-9); }
-  :root body [data-testid^='profile-overview-metric']:not(#ag) { padding: var(--ag-g-9) var(--ag-g-9); }
-  :root body [data-testid^='profile-overview-metric'] p:last-child:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); overflow-wrap: anywhere; }
-}
 
 /* Balance runway, in the balance card (owner, 5 December: users should see their own balance and analysis, and twist
    it to manage their money). How many days the balance lasts at the daily spend chosen in the switch, as a bar from 0
@@ -2923,7 +2957,7 @@ html.dark {
 :root body .ag-engagement-error > svg:not(#ag) { flex: none; width: 19px; height: 19px; color: var(--ag-crit) !important; }
 :root body .ag-engagement-stat:not(#ag) { display: flex; flex-direction: column; gap: var(--ag-g-7); min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
 :root body .ag-engagement-stat .ag-pay-stat-label:not(#ag) { margin: 0; font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
-:root body .ag-engagement-stat-figure:not(#ag) { margin: 0; font-size: var(--ag-type-figure); line-height: var(--ag-lead-figure); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ag-engagement-stat-figure { --stat-size: var(--ag-type-figure); }
 :root body .ag-engagement-stat-caption:not(#ag) { margin: auto 0 0; }
 .ag-engagement-overview { display: grid; grid-template-columns: minmax(0, 1.618fr) minmax(0, 1fr); gap: var(--ag-g-24); min-width: 0; }
 :root body .ag-engagement-panel:not(#ag) { min-width: 0; padding: var(--ag-box-y) var(--ag-box-x); }
@@ -3021,7 +3055,8 @@ html.dark {
   .ag-engagement, .ag-engagement-overview, .ag-engagement-detail, .ag-engagement-detail-grid { gap: var(--ag-g-19); }
   :root body :is(.ag-engagement-stat, .ag-engagement-panel, .ag-engagement-table-head, .ag-engagement-section):not(#ag) { padding: var(--ag-box-y-phone) var(--ag-box-x-phone); }
   :root body .ag-engagement-filters:not(#ag) { padding: 0 var(--ag-box-x-phone) var(--ag-box-y-phone); }
-  :root body .ag-engagement-stat-figure:not(#ag) { font-size: var(--ag-type-heading); line-height: var(--ag-lead-heading); }
+  .ag-engagement-stat-figure { --stat-size: var(--ag-type-heading); }
+  :root body .ag-engagement p.ag-engagement-footnote:not(#ag) { font-size: var(--ag-type-body); line-height: var(--ag-lead-body); }
   .ag-engagement-filters > .ag-segmented, .ag-engagement-search { flex: 1 1 100%; width: 100%; max-width: none; }
   :root body .ag-engagement-filters > .ag-segmented:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root body .ag-engagement .ag-segmented > button:not(#ag) { min-height: 44px; }

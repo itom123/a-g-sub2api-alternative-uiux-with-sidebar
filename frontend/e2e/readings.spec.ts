@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { keys, prepare, subscriptionFixtures } from './fixtures'
+import { keys, prepare, response, subscriptionFixtures, user } from './fixtures'
 import { gotoPortal } from './page-readiness'
 import { rowActionRoutes } from './row-action-fixtures'
 
@@ -65,3 +65,52 @@ test('long names expand on demand and the key remains masked', async ({ page }) 
   await expect(page.locator('.ag-quota-reading')).toHaveAttribute('data-tone', 'warn')
   await expect(page.locator('.ag-quota-reading [role="meter"]')).toHaveAttribute('aria-valuetext', '¥69135802.47 / ¥86419752.30')
 })
+
+for (const locale of ['en', 'zh'] as const) {
+  test(`large amounts keep their currency, precision and labels in ${locale}`, async ({ page }, info) => {
+    test.setTimeout(120_000)
+    const phone = info.project.name === 'phone'
+    const widths = phone ? [320, 390, 480, 640] : [1023, 1024, 1152, 1280, 1440, 1920]
+    await prepare(page, locale === 'zh' ? 'dark' : 'light', true, 'admin', locale)
+    const balance = 9854137645.12
+    const viewer = { ...user, role: 'admin', balance, concurrency: 128, created_at: '2022-12-25T10:00:00Z' }
+    await page.route(url => ['/api/v1/auth/me', '/api/v1/user/profile'].includes(url.pathname), route =>
+      route.fulfill({ json: { code: 0, data: viewer } }))
+    const snapshot = response('/admin/dashboard/snapshot-v2') as { stats: Record<string, unknown> }
+    const stats = {
+      ...snapshot.stats, total_api_keys: 15304, today_requests: 7197624858, active_users: 1207,
+      today_cost: balance, today_actual_cost: balance, today_account_cost: balance,
+      total_cost: balance, total_actual_cost: balance, total_account_cost: balance
+    }
+    await page.route(url => url.pathname === '/api/v1/admin/dashboard/snapshot-v2', route =>
+      route.fulfill({ json: { code: 0, data: { ...snapshot, stats } } }))
+    const checkReadings = async (selector: string) => {
+      await page.evaluate(() => document.fonts.ready)
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect.poll(() => page.locator(selector).evaluateAll(nodes => nodes.filter(el => {
+          const frame = el.closest('.card, .reading-cell')!.getBoundingClientRect()
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          const ink = range.getBoundingClientRect()
+          const lines = new Set(Array.from(range.getClientRects(), line => Math.round(line.top)))
+          return lines.size !== 1 || ink.left < frame.left || ink.right > frame.right ||
+            parseFloat(getComputedStyle(el).fontSize) < 12
+        }).map(el => el.textContent)), { message: 'Full readings at ' + width + 'px' }).toEqual([])
+      }
+    }
+    await gotoPortal(page, '/profile')
+    const profileBalance = page.getByTestId('profile-overview-metric-balance')
+    await expect(profileBalance).toContainText('¥68,978,963,515.84')
+    await checkReadings('[data-testid^="profile-overview-metric"] .ag-reading-number')
+
+    await gotoPortal(page, '/admin/dashboard')
+    const costs = page.locator('.token-costs')
+    await expect(costs).toHaveCount(2)
+    await expect(costs.first().locator('dt')).toHaveText(locale === 'zh' ? ['实际', '成本', '标准'] : ['Actual', 'Cost', 'Standard'])
+    await expect(costs.locator('dd')).toHaveCount(6)
+    await expect(costs.first().locator('dd').first()).toHaveText('¥68.98B')
+    await expect(costs.first().locator('dd').first()).toHaveAttribute('title', '¥68,978,963,515.84')
+    await checkReadings('.ag-stat-area .ag-gv-value')
+  })
+}
