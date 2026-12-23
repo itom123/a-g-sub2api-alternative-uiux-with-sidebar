@@ -41,9 +41,10 @@ import { useI18n } from 'vue-i18n'
 import { apiClient } from '@/api/client'
 import Icon from '@/components/icons/Icon.vue'
 
+const codes = ['US', 'NL', 'SG', 'JP'] as const
 interface Sample {
   checked_at: number
-  checks: string[]
+  checks: Partial<Record<typeof codes[number], string>>
 }
 
 const { t } = useI18n()
@@ -60,8 +61,15 @@ function state(checks: string) {
   return 'pass'
 }
 
-const rows = computed(() => ['01', '02', '03', '04'].map((id, index) => {
-  const checks = sample.value?.checks[index] ?? '-'.repeat(60)
+function validChecks(checks: Sample['checks']) {
+  if (!checks || !checks.SG || !checks.JP || (checks.US && checks.NL)) return false
+  return Object.entries(checks).every(([code, row]) =>
+    codes.some(id => id === code) && typeof row === 'string' && /^[01-]{60}$/.test(row))
+}
+
+const visibleCodes = computed(() => codes.filter(id => id === 'SG' || id === 'JP' || sample.value?.checks[id]))
+const rows = computed(() => visibleCodes.value.map(id => {
+  const checks = sample.value?.checks[id] ?? '-'.repeat(60)
   return {
     id,
     passed: checks.split('1').length - 1,
@@ -86,8 +94,7 @@ watch(visibility, (visible, _, cleanup) => {
       clearTimeout(expiry)
       const age = Date.now() - Number(data?.checked_at) * 1000
       if (!data || !Number.isSafeInteger(data.checked_at) || age < -30000 || age >= 150000 ||
-          !Array.isArray(data.checks) || data.checks.length !== 4 ||
-          !data.checks.every(s => typeof s === 'string' && /^[01-]{60}$/.test(s))) {
+          !validChecks(data.checks)) {
         sample.value = null
         return
       }

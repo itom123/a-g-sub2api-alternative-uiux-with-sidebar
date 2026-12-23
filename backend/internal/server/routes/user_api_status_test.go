@@ -19,20 +19,23 @@ func TestAPIStatusSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "checks.json")
 	require.Nil(t, readAPIStatus(path, now))
 	row := strings.Repeat("10-", 20)
-	good := []string{row, row, row, row}
+	good := map[string]string{"NL": row, "SG": row, "JP": row}
 	for _, tc := range []struct {
 		name   string
 		age    int64
-		checks []string
+		checks map[string]string
 		valid  bool
 	}{
 		{"fresh", 149, good, true},
+		{"switched", 0, map[string]string{"SG": row, "JP": row, "US": row}, true},
+		{"transition", 0, map[string]string{"SG": row, "JP": row}, true},
 		{"expired", 150, good, false},
 		{"future", -1, good, false},
-		{"extra", 0, append(good, row), false},
-		{"missing", 0, good[:3], false},
-		{"short", 0, []string{row, row, row, "0"}, false},
-		{"invalid", 0, []string{row, row, row, row[1:] + "X"}, false},
+		{"both", 0, map[string]string{"SG": row, "JP": row, "US": row, "NL": row}, false},
+		{"extra", 0, map[string]string{"SG": row, "JP": row, "private": row}, false},
+		{"missing", 0, map[string]string{"SG": row}, false},
+		{"short", 0, map[string]string{"SG": row, "JP": "0"}, false},
+		{"invalid", 0, map[string]string{"SG": row, "JP": row[1:] + "X"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := apiStatusSnapshot{CheckedAt: now.Unix() - tc.age, Checks: tc.checks}
@@ -69,7 +72,7 @@ func TestUserAPIStatusExposesOnlyChecks(t *testing.T) {
 	require.JSONEq(t, `{"code":0,"message":"success","data":null}`, request())
 	row := strings.Repeat("-", 59) + "1"
 	input := map[string]any{
-		"checked_at": time.Now().Unix(), "checks": []string{row, row, row, row},
+		"checked_at": time.Now().Unix(), "checks": map[string]string{"US": row, "SG": row, "JP": row},
 		"debug": "never forward",
 	}
 	raw, err := json.Marshal(input)

@@ -10,8 +10,8 @@ vi.mock('@/api/client', () => ({ apiClient: { get } }))
 
 const full = '1'.repeat(60)
 const none = '-'.repeat(60)
-const checks = [full, full.slice(1) + '0', none, none.slice(1) + '1']
-function payload(rows = checks, age = 0) {
+const checks = { JP: none.slice(1) + '1', SG: full.slice(1) + '0', NL: full }
+function payload(rows: Record<string, string> = checks, age = 0) {
   return { data: { checks: rows, checked_at: Math.floor(Date.now() / 1000) - age } }
 }
 function render(locale = 'en') {
@@ -29,18 +29,33 @@ afterEach(() => {
 })
 
 describe('API status', () => {
-  it('shows only numbered checks and separates the current result from the last hour', async () => {
+  it('shows the active code before SG and JP and separates the current result from the last hour', async () => {
     get.mockResolvedValue({ data: { ...payload().data, debug: 'private detail' } })
     const wrapper = render()
     await flushPromises()
     expect(get).toHaveBeenCalledWith('/user/api-status', expect.objectContaining({ signal: expect.any(AbortSignal) }))
     expect(wrapper.html()).not.toContain('private detail')
     const rows = wrapper.findAll('tbody tr')
-    expect(rows.map(row => row.text())).toEqual(['0160/60Pass', '0259/60Fail', '03—N/A', '041/1Pass'])
+    expect(rows.map(row => row.text())).toEqual(['NL60/60Pass', 'SG59/60Fail', 'JP1/1Pass'])
     expect(rows[0].findAll('i[data-state="pass"]')).toHaveLength(12)
     expect(rows[1].findAll('i[data-state="fail"]')).toHaveLength(1)
-    expect(rows[3].findAll('i[data-state="unknown"]')).toHaveLength(11)
-    expect(rows[3].get('i[data-state="pass"]').attributes('style')).toContain('20%')
+    expect(rows[2].findAll('i[data-state="unknown"]')).toHaveLength(11)
+    expect(rows[2].get('i[data-state="pass"]').attributes('style')).toContain('20%')
+    wrapper.unmount()
+  })
+
+  it('removes the standby and shows only SG and JP while the active route is unknown', async () => {
+    get.mockResolvedValueOnce(payload())
+      .mockResolvedValueOnce(payload({ SG: full, JP: none }))
+      .mockResolvedValueOnce(payload({ SG: full, US: full, JP: none }))
+    const wrapper = render()
+    const codes = () => wrapper.findAll('tbody th').map(cell => cell.text())
+    await flushPromises()
+    expect(codes()).toEqual(['NL', 'SG', 'JP'])
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(codes()).toEqual(['SG', 'JP'])
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(codes()).toEqual(['US', 'SG', 'JP'])
     wrapper.unmount()
   })
 
@@ -61,12 +76,15 @@ describe('API status', () => {
   })
 
   it('hides stale, absent and malformed responses', async () => {
-    for (const result of [payload(checks, 150), payload(checks, -60), payload([full]), payload([...checks.slice(1), 'private']), { data: null }]) {
+    for (const result of [payload(checks, 150), payload(checks, -60), payload({ SG: full }),
+      payload({ ...checks, US: full }), payload({ ...checks, private: full }),
+      payload({ ...checks, NL: 'private' }), { data: null }]) {
       get.mockResolvedValueOnce(result)
       const wrapper = render()
       await flushPromises()
       expect(wrapper.text()).toContain('No data')
-      expect(wrapper.findAll('td[data-state="unknown"]')).toHaveLength(4)
+      expect(wrapper.findAll('td[data-state="unknown"]')).toHaveLength(2)
+      expect(wrapper.findAll('tbody th').map(cell => cell.text())).toEqual(['SG', 'JP'])
       expect(wrapper.html()).not.toContain('private')
       wrapper.unmount()
     }
