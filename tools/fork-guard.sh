@@ -160,8 +160,15 @@ require_text frontend/src/components/charts/GroupDistributionChart.vue "data-tes
 require_text frontend/src/styles/ag-system.css "--ag-series-2-line: #c97704" "orange pattern lines take the darker step on white (3:1 as a line)"
 require_text frontend/src/components/layout/TablePageLayout.vue "useToolbarFit(" "every list page's toolbar fits itself onto one line before it ever wraps"
 require_text frontend/e2e/toolbar-fit.spec.ts "toHaveLength(1)" "the browser checks hold list toolbars to one line at 1280px and filled rows on a phone"
-for view in frontend/src/views/admin/ProxiesView.vue frontend/src/views/admin/AnnouncementsView.vue frontend/src/views/admin/PromoCodesView.vue frontend/src/views/admin/RedeemView.vue; do
-	require_text "$view" "ag-table-actions" "$(basename "$view" .vue): when its toolbar must wrap, the actions lead and every row is filled"
+require_text frontend/src/components/layout/RecordToolbar.vue "ag-table-actions ag-record-tools" "when a record toolbar wraps, actions lead and fill their row"
+require_text frontend/src/components/layout/RecordToolbar.vue '<slot name="tools"' "the shared action row renders its tools"
+require_text frontend/src/styles/ag-system.css "[data-ag-fit='fill'] .ag-table-actions:not(#ag) { order: -1;" "the action row precedes filters in narrow toolbars"
+require_text frontend/e2e/toolbar-fit.spec.ts "proxy tools remain clear of filters after widening" "proxy tools do not cover filters after a resize"
+for view in admin/Accounts admin/Announcements admin/Channels admin/Groups admin/PromoCodes admin/Proxies admin/Redeem admin/Subscriptions user/Keys; do
+	file="frontend/src/views/${view}View.vue"
+	require_text "$file" '<RecordToolbar' "$view uses the shared record toolbar"
+	require_text "$file" '<template #tools>' "$view fills the shared action row"
+	require_text "$file" '<template #fields>' "$view keeps filters separate from the actions"
 done
 require_text frontend/src/components/common/SubscriptionQuotaProgress.vue "var(--ag-series-1" "the weekly quota bar is the design meter: reading colour, orange from 80%, coral when spent"
 require_text frontend/src/components/admin/subscription/SubscriptionUsageCell.vue "hide-label" "the admin usage cell reads amount and share, then the bar, then the reset, from the column edge"
@@ -249,7 +256,7 @@ if grep -qF 'transition-[margin]' frontend/src/components/layout/AppLayout.vue; 
 # 15. Live figures and presence (docs/fork/CUSTOMIZATIONS.md, section 15).
 if [[ -f frontend/src/components/common/GlitchValue.vue ]]; then ok "present: frontend/src/components/common/GlitchValue.vue"; else fail "fork-owned file present: frontend/src/components/common/GlitchValue.vue"; fi
 if [[ -e frontend/src/components/common/FlipText.vue ]]; then fail "figures glitch instead of flipping (owner, 6 December: the split-flap moved text up and down)"; else ok "figures glitch instead of flipping"; fi
-require_text frontend/src/views/admin/DashboardView.vue '<GlitchValue :value="stats.today_requests" />' "dashboard figures change in place with the AG glitch"
+require_text frontend/src/views/admin/DashboardView.vue '<GlitchValue :value="formatNumber(stats.today_requests)" />' "the formatted request count changes in place with the AG glitch"
 require_text frontend/src/styles/ag-system.css "filter: var(--ag-halo);" "header controls hover with a halo along their edges, never a box"
 require_text frontend/src/views/admin/DashboardView.vue 'data-testid="dashboard-auto-refresh"' "the dashboard keeps itself current in the background behind a quiet clock"
 require_text frontend/src/views/user/DashboardView.vue "const firstLoad = !snapshot.value" "a customer dashboard refresh keeps every section on screen"
