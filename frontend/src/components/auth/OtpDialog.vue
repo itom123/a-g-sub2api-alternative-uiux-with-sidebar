@@ -18,7 +18,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { enterDialog, keepTabInDialog } from '@/utils/dialogFocus'
 
 const props = defineProps<{ busy: boolean; dismissOnBackdrop?: boolean }>()
@@ -35,6 +35,11 @@ onMounted(() => {
 // All inputs are disabled while the request is in flight.
 watch(() => props.busy, busy => {
   if (busy) panel.value?.focus({ preventScroll: true })
+  else nextTick(() => {
+    if (panel.value && document.activeElement === panel.value) {
+      panel.value.querySelector<HTMLElement>('input:not(:disabled):not([tabindex="-1"])')?.focus()
+    }
+  })
 })
 
 onBeforeUnmount(() => {

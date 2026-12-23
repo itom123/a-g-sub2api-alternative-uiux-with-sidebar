@@ -91,6 +91,7 @@
 
         <!-- Submit Button -->
         <button
+          ref="submitButton"
           type="submit"
           :disabled="authActionDisabled || (turnstileEnabled && !turnstileToken)"
           class="btn btn-primary w-full"
@@ -196,7 +197,7 @@
 
 <script setup lang="ts">
 import RevealButton from '@/components/common/RevealButton.vue'
-import { computed, ref, reactive, onMounted, watch } from 'vue'
+import { computed, nextTick, ref, reactive, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthLayout } from '@/components/layout'
@@ -298,6 +299,8 @@ const show2FAModal = ref<boolean>(false)
 const totpTempToken = ref<string>('')
 const totpUserEmailMasked = ref<string>('')
 const totpModalRef = ref<InstanceType<typeof TotpLoginModal> | null>(null)
+const submitButton = ref<HTMLButtonElement | null>(null)
+let loginTrigger: HTMLElement | null = null
 
 const formData = reactive({
   email: '',
@@ -547,6 +550,11 @@ async function handleLogin(): Promise<void> {
     return
   }
 
+  // Disabling the form during sign-in clears the browser's active element.
+  const active = document.activeElement
+  loginTrigger = active instanceof HTMLElement && submitButton.value?.form?.contains(active)
+    ? active
+    : submitButton.value
   isLoading.value = true
 
   try {
@@ -699,6 +707,10 @@ function handle2FACancel(): void {
   show2FAModal.value = false
   totpTempToken.value = ''
   totpUserEmailMasked.value = ''
+  nextTick(() => {
+    if (loginTrigger?.isConnected) loginTrigger.focus({ preventScroll: true })
+    loginTrigger = null
+  })
 }
 </script>
 

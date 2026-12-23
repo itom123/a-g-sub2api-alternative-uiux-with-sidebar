@@ -16,6 +16,7 @@
       v-for="(_, index) in 6"
       :key="index"
       :ref="el => { cells[index] = el as HTMLInputElement | null }"
+      :value="values[index]"
       type="text"
       maxlength="1"
       inputmode="numeric"
@@ -37,6 +38,8 @@ import { nextTick, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{ disabled: boolean }>()
+// Setup retains all six positions if the user returns to the QR code.
+const values = defineModel<string[]>({ default: () => ['', '', '', '', '', ''] })
 const emit = defineEmits<{ change: [code: string] }>()
 const { t } = useI18n()
 const cells: Array<HTMLInputElement | null> = []
@@ -50,9 +53,7 @@ function fill(value: string) {
   if (props.disabled) return
   const digits = value.replace(/[^0-9]/g, '').slice(0, 6)
   if (autofill.value) autofill.value.value = ''
-  cells.forEach((cell, index) => {
-    if (cell) cell.value = digits[index] ?? ''
-  })
+  values.value = Array.from({ length: 6 }, (_, index) => digits[index] ?? '')
   emit('change', digits)
   nextTick(() => focus(Math.min(digits.length, 5)))
 }
@@ -63,7 +64,9 @@ function onDigit(event: Event, index: number) {
   const digits = input.value.replace(/[^0-9]/g, '')
   if (digits.length > 1) return fill(digits)
   input.value = digits
-  emit('change', cells.map(cell => cell?.value ?? '').join(''))
+  const next = values.value.map((cell, i) => i === index ? digits : cell)
+  values.value = next
+  emit('change', next.join(''))
   if (digits && index < 5) nextTick(() => focus(index + 1))
 }
 

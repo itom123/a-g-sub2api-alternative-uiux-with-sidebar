@@ -1,6 +1,32 @@
 import { expect, test } from '@playwright/test'
 import { prepare, user } from './fixtures'
 
+for (const locale of ['en', 'zh'] as const) {
+  test('cancel verification returns to the sign-in control · ' + locale, async ({ page }) => {
+    await prepare(page, 'dark', false, 'user', locale)
+    await page.route('**/api/v1/auth/login', route => route.fulfill({
+      json: { code: 0, data: { requires_2fa: true, temp_token: 'fixture-mfa' } }
+    }))
+    await page.goto('/login')
+    await page.locator('#email').fill('fixture@example.invalid')
+    const password = page.locator('#password')
+    await password.fill('fixture-password')
+    for (const trigger of [password, page.locator('form button[type=submit]')]) {
+      await trigger.press('Enter')
+      const dialog = page.getByRole('dialog')
+      const first = dialog.locator('input[maxlength="1"]').first()
+      await expect(first).toBeFocused()
+      await first.press('Shift+Tab')
+      await expect(dialog.getByRole('button').last()).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(first).toBeFocused()
+      await first.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(trigger).toBeFocused()
+    }
+  })
+}
+
 for (const role of ['user','admin'] as const) {
   for (const mfa of [false,true]) {
     test('ordinary AG sign-in '+role+(mfa ? ' with MFA' : ''),async({page})=>{
