@@ -768,6 +768,24 @@ describe("admin SettingsView payment visible method controls", () => {
     );
   });
 
+  it("mounts the gateway once and retains edits on both tabs", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    const selector = '[data-testid="openai-low-rate-priority-toggle"]';
+    expect(wrapper.find(selector).exists()).toBe(false);
+    const siteName = wrapper.get<HTMLInputElement>('input[id$="-site-name"]');
+    await siteName.setValue("Local preview");
+    await openGatewayTab(wrapper);
+    const toggle = wrapper.get<HTMLInputElement>(selector);
+    await toggle.setValue(true);
+    await wrapper.get("#settings-tab-general").trigger("click");
+    expect(siteName.element.value).toBe("Local preview");
+    await openGatewayTab(wrapper);
+    expect(wrapper.get(selector).element).toBe(toggle.element);
+    expect(toggle.element.checked).toBe(true);
+    wrapper.unmount();
+  });
+
   it("renders panel rate limit card and saves settings", async () => {
     getPanelRateLimitSettings.mockClear();
     updatePanelRateLimitSettings.mockClear();
@@ -782,6 +800,7 @@ describe("admin SettingsView payment visible method controls", () => {
 
     const wrapper = mountView();
     await flushPromises();
+    await openSecurityTab(wrapper);
 
     expect(getPanelRateLimitSettings).toHaveBeenCalled();
     expect(wrapper.text()).toContain("admin.settings.panelRateLimit.title");
@@ -1510,6 +1529,7 @@ describe("admin SettingsView payment visible method controls", () => {
     const wrapper = mountView();
 
     await flushPromises();
+    await openGatewayTab(wrapper);
 
     expect(wrapper.text()).toContain("OpenAI 实验调度策略");
     expect(wrapper.text()).toContain(
@@ -1672,6 +1692,7 @@ describe("admin SettingsView payment visible method controls", () => {
     });
     const wrapper = mountView();
     await flushPromises();
+    await openGatewayTab(wrapper);
     const input = wrapper.get('[data-testid="openai-oauth-scheduling-rate-multiplier"]');
     expect(input.attributes("required")).toBeUndefined();
     await input.setValue("");
@@ -1702,6 +1723,7 @@ describe("admin SettingsView payment visible method controls", () => {
     });
     const wrapper = mountView();
     await flushPromises();
+    await openGatewayTab(wrapper);
     const input = wrapper.get<HTMLInputElement>('[data-testid="openai-oauth-scheduling-rate-multiplier"]');
     expect(input.element.value).toBe("");
     await wrapper.find("form").trigger("submit.prevent");
@@ -1715,6 +1737,7 @@ describe("admin SettingsView payment visible method controls", () => {
     const wrapper = mountView();
 
     await flushPromises();
+    await openGatewayTab(wrapper);
     expect(
       wrapper.find('[data-testid="openai-oauth-scheduling-rate-multiplier"]').exists(),
     ).toBe(false);
@@ -2152,7 +2175,7 @@ describe("admin SettingsView platform quota matrix", () => {
     expect(getSettings).toHaveBeenCalled();
 
     const html = wrapper.html();
-    // 表格行的平台字段：font-mono 渲染纯英文 platform key
+    // Verify platform identifiers in the editable quota rows.
     expect(html).toContain("anthropic");
     expect(html).toContain("openai");
     expect(html).toContain("gemini");
@@ -2272,16 +2295,9 @@ describe("admin SettingsView platform quota matrix", () => {
     await openUsersTab(wrapper);
 
     // 找到 anthropic daily 输入框并清空（模拟用户删除值）
-    const inputs = wrapper.findAll('input[type="number"]');
-    const anthropicDailyInput = inputs.find((i) => {
-      const parent = i.element.closest("tr");
-      return parent?.textContent?.includes("anthropic");
-    });
-
-    if (anthropicDailyInput) {
-      // 设置为空字符串，模拟 v-model.number 在清空时产出 ""
-      await anthropicDailyInput.setValue("");
-    }
+    const daily = wrapper.get('[data-platform="anthropic"] input[data-period="daily"]');
+    expect(daily.attributes("aria-label")).toContain("Anthropic");
+    await daily.setValue("");
 
     await wrapper.find("form").trigger("submit.prevent");
     await flushPromises();

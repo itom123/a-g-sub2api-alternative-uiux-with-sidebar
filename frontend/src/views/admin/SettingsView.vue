@@ -20,6 +20,7 @@
                 :id="`settings-tab-${tab.key}`"
                 type="button"
                 role="tab"
+                aria-controls="settings-panel"
                 :aria-selected="activeTab === tab.key"
                 :title="t(`admin.settings.tabs.${tab.key}`)"
                 :tabindex="activeTab === tab.key ? 0 : -1"
@@ -36,14 +37,14 @@
                 <span class="settings-tab-label">{{
                   t(`admin.settings.tabs.${tab.key}`)
                 }}</span>
-                <span class="settings-tab-balance" aria-hidden="true"></span>
               </button>
             </div>
           </nav>
         </div>
 
+        <div id="settings-panel" role="tabpanel" :aria-labelledby="`settings-tab-${activeTab}`" class="space-y-6">
         <!-- Tab: Security — Admin API Key -->
-        <div v-show="activeTab === 'security'" class="space-y-6">
+        <div v-if="openedTabs.has('security')" v-show="activeTab === 'security'" class="space-y-6">
           <AdminAccessKeysSettings />
           <!-- 已有全权密钥只提供轮换和删除入口。 -->
           <details v-if="adminApiKeyExists" class="card">
@@ -158,7 +159,7 @@
         <!-- /Tab: Security — Admin API Key -->
 
         <!-- Tab: Gateway -->
-        <div v-show="activeTab === 'gateway'" class="space-y-6">
+        <div v-if="openedTabs.has('gateway')" v-show="activeTab === 'gateway'" class="space-y-6">
           <!-- Overload Cooldown (529) Settings -->
           <div class="card">
             <div
@@ -445,14 +446,14 @@
 
                   <!-- Threshold Window Minutes -->
                   <div>
-                    <label
+                    <label :for="`${fieldId}-stream-timeout-window-minutes`"
                       class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
                       {{
                         t("admin.settings.streamTimeout.thresholdWindowMinutes")
                       }}
                     </label>
-                    <input
+                    <input :id="`${fieldId}-stream-timeout-window-minutes`"
                       v-model.number="
                         streamTimeoutForm.threshold_window_minutes
                       "
@@ -1209,7 +1210,7 @@
         <!-- /Tab: Gateway -->
 
         <!-- Tab: Security — Registration, Turnstile, LinuxDo -->
-        <div v-show="activeTab === 'security'" class="space-y-6">
+        <div v-if="openedTabs.has('security')" v-show="activeTab === 'security'" class="space-y-6">
           <!-- Registration Settings -->
           <div class="card">
             <div
@@ -1296,10 +1297,11 @@
                     </span>
 
                     <div
-                      class="flex min-w-[220px] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700"
+                      class="flex min-w-[min(100%,220px)] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700"
                     >
                       <input
                         v-model="registrationEmailSuffixWhitelistDraft"
+                        :aria-label="t('admin.settings.registration.emailSuffixWhitelist')"
                         type="text"
                         class="w-full bg-transparent text-sm font-mono text-gray-900 outline-none placeholder:text-gray-400 dark:text-white dark:placeholder:text-gray-500"
                         :placeholder="
@@ -1649,7 +1651,7 @@
                       </button>
                     </span>
                     <div
-                      class="flex min-w-[220px] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700"
+                      class="flex min-w-[min(100%,220px)] flex-1 items-center gap-1 rounded border border-transparent px-2 py-1 focus-within:border-primary-300 dark:focus-within:border-primary-700"
                     >
                       <input
                         id="forwarded-client-ip-headers"
@@ -3663,7 +3665,7 @@
         <!-- /Tab: Security — Registration, Turnstile, LinuxDo, OIDC -->
 
         <!-- Tab: Users -->
-        <div v-show="activeTab === 'users'" class="space-y-6">
+        <div v-if="openedTabs.has('users')" v-show="activeTab === 'users'" class="space-y-6">
           <!-- Default Settings -->
           <div class="card">
             <div
@@ -3884,58 +3886,10 @@
                     {{ t("admin.settings.defaults.platformQuotaNotice") }}
                   </p>
                 </div>
-                <div class="overflow-x-auto">
-                  <table class="min-w-full text-sm">
-                    <thead>
-                      <tr class="text-left text-xs text-gray-500 dark:text-gray-400">
-                        <th class="pb-2 pr-4 font-medium">{{ t("admin.settings.platformQuota.platform") }}</th>
-                        <th class="pb-2 pr-4 font-medium">{{ t("admin.settings.platformQuota.daily") }}</th>
-                        <th class="pb-2 pr-4 font-medium">{{ t("admin.settings.platformQuota.weekly") }}</th>
-                        <th class="pb-2 font-medium">{{ t("admin.settings.platformQuota.monthly") }}</th>
-                      </tr>
-                    </thead>
-                    <tbody class="space-y-2">
-                      <tr v-for="p in platformQuotaRows(form.default_platform_quotas)" :key="p" class="align-top">
-                        <td class="pr-4 py-1">
-                          <span class="font-mono text-xs text-gray-700 dark:text-gray-300">{{ p }}</span>
-                        </td>
-                        <td class="pr-4 py-1">
-                          <CurrencyInput
-                            whole
-                            v-model.number="form.default_platform_quotas[p]!.daily"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            class="input h-8 w-28 text-sm"
-                            :placeholder="t('admin.settings.platformQuota.placeholder')"
-                          />
-                        </td>
-                        <td class="pr-4 py-1">
-                          <CurrencyInput
-                            whole
-                            v-model.number="form.default_platform_quotas[p]!.weekly"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            class="input h-8 w-28 text-sm"
-                            :placeholder="t('admin.settings.platformQuota.placeholder')"
-                          />
-                        </td>
-                        <td class="py-1">
-                          <CurrencyInput
-                            whole
-                            v-model.number="form.default_platform_quotas[p]!.monthly"
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            class="input h-8 w-28 text-sm"
-                            :placeholder="t('admin.settings.platformQuota.placeholder')"
-                          />
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                <PlatformQuotaFields
+                  v-model="form.default_platform_quotas"
+                  :title="t('admin.settings.defaults.defaultPlatformQuotas')"
+                />
               </div>
               <!-- /全局平台限额矩阵 -->
             </div>
@@ -4227,58 +4181,11 @@
                           {{ t("admin.settings.authSourceDefaults.platformQuotasOverrideHint") }}
                         </p>
                       </div>
-                      <div class="overflow-x-auto">
-                        <table class="min-w-full text-sm">
-                          <thead>
-                            <tr class="text-left text-xs text-gray-500 dark:text-gray-400">
-                              <th class="pb-2 pr-4 font-medium">{{ t("admin.settings.platformQuota.platform") }}</th>
-                              <th class="pb-2 pr-4 font-medium">{{ t("admin.settings.platformQuota.daily") }}</th>
-                              <th class="pb-2 pr-4 font-medium">{{ t("admin.settings.platformQuota.weekly") }}</th>
-                              <th class="pb-2 font-medium">{{ t("admin.settings.platformQuota.monthly") }}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr v-for="p in platformQuotaRows(authSourceDefaults[authSource.source].platform_quotas)" :key="`${authSource.source}-pq-${p}`" class="align-top">
-                              <td class="pr-4 py-1">
-                                <span class="font-mono text-xs text-gray-700 dark:text-gray-300">{{ p }}</span>
-                              </td>
-                              <td class="pr-4 py-1">
-                                <CurrencyInput
-                                  whole
-                                  v-model.number="authSourceDefaults[authSource.source].platform_quotas[p]!.daily"
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
-                                  class="input h-8 w-28 text-sm"
-                                  :placeholder="t('admin.settings.platformQuota.placeholder')"
-                                />
-                              </td>
-                              <td class="pr-4 py-1">
-                                <CurrencyInput
-                                  whole
-                                  v-model.number="authSourceDefaults[authSource.source].platform_quotas[p]!.weekly"
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
-                                  class="input h-8 w-28 text-sm"
-                                  :placeholder="t('admin.settings.platformQuota.placeholder')"
-                                />
-                              </td>
-                              <td class="py-1">
-                                <CurrencyInput
-                                  whole
-                                  v-model.number="authSourceDefaults[authSource.source].platform_quotas[p]!.monthly"
-                                  type="number"
-                                  step="0.01"
-                                  min="0"
-                                  class="input h-8 w-28 text-sm"
-                                  :placeholder="t('admin.settings.platformQuota.placeholder')"
-                                />
-                              </td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
+                      <PlatformQuotaFields
+                        v-model="authSourceDefaults[authSource.source].platform_quotas"
+                        :title="authSource.title + ' · ' + t('admin.settings.authSourceDefaults.platformQuotasOverride')"
+                        inherit
+                      />
                     </div>
                     <!-- /auth source 平台限额覆盖区块 -->
                   </div>
@@ -4290,7 +4197,7 @@
         <!-- /Tab: Users -->
 
         <!-- Tab: Gateway — Claude Code, Scheduling -->
-        <div v-show="activeTab === 'gateway'" class="space-y-6">
+        <div v-if="openedTabs.has('gateway')" v-show="activeTab === 'gateway'" class="space-y-6">
           <!-- Claude Code Settings -->
           <div class="card">
             <div
@@ -4413,13 +4320,18 @@
                     :key="`codex-fp-${i}`"
                     class="settings-rule-row mb-2 flex items-center gap-2"
                   >
-                    <select v-model="row.type" class="input w-32 text-sm">
+                    <select
+                      v-model="row.type"
+                      :aria-label="t('admin.settings.gatewayForwarding.codexFpType', { index: i + 1 })"
+                      class="input w-44 text-sm"
+                    >
                       <option value="header_exact">{{ t("admin.settings.gatewayForwarding.codexFpTypeHeaderExact") }}</option>
                       <option value="header_prefix">{{ t("admin.settings.gatewayForwarding.codexFpTypeHeaderPrefix") }}</option>
                       <option value="body_path">{{ t("admin.settings.gatewayForwarding.codexFpTypeBodyPath") }}</option>
                     </select>
                     <input
                       v-model="row.match"
+                      :aria-label="t('admin.settings.gatewayForwarding.codexFpMatch', { index: i + 1 })"
                       type="text"
                       class="input flex-1 font-mono text-sm"
                       :placeholder="t('admin.settings.gatewayForwarding.codexFpMatchPlaceholder')"
@@ -4934,6 +4846,7 @@
                     </div>
                     <input
                       v-model.number="form.account_scheduling_thresholds[platform]"
+                      :aria-label="platformDisplayName(platform) + ' · ' + t('admin.settings.scheduling.accountSchedulingThresholdsTitle') + ' (%)'"
                       type="number"
                       min="1"
                       max="100"
@@ -6733,7 +6646,7 @@
 	        <!-- /Tab: General -->
 
 	        <!-- Tab: Login Agreement -->
-	        <div v-show="activeTab === 'agreement'" class="space-y-6">
+	        <div v-if="openedTabs.has('agreement')" v-show="activeTab === 'agreement'" class="space-y-6">
 	          <div class="card">
 	            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
 	              <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -6941,7 +6854,7 @@
         <!-- /Tab: Login Agreement -->
 
 	        <!-- Tab: Features (功能开关) -->
-        <div v-show="activeTab === 'features'" class="space-y-6">
+        <div v-if="openedTabs.has('features')" v-show="activeTab === 'features'" class="space-y-6">
 
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -7166,6 +7079,7 @@
               </p>
               <textarea
                 v-model="form.model_plaza_description"
+                :aria-label="t('admin.settings.features.modelPlaza.priceDescription')"
                 rows="6"
                 class="input font-mono text-sm"
               ></textarea>
@@ -7457,9 +7371,10 @@
                   </button>
                 </div>
 
-                <div class="mb-3 flex items-center gap-2">
+                <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input
                     v-model="affiliateState.search"
+                    :aria-label="t('admin.settings.features.affiliate.customUsers.searchPlaceholder')"
                     type="text"
                     class="input flex-1"
                     :placeholder="t('admin.settings.features.affiliate.customUsers.searchPlaceholder')"
@@ -7482,6 +7397,7 @@
                         <th class="px-3 py-2 text-left">
                           <input
                             type="checkbox"
+                            :aria-label="t('common.selectAll')"
                             :checked="affiliateState.entries.length > 0 && affiliateState.selected.length === affiliateState.entries.length"
                             @change="toggleAffiliateSelectAll"
                           />
@@ -7508,6 +7424,7 @@
                         <td class="px-3 py-2">
                           <input
                             type="checkbox"
+                            :aria-label="t('common.selectRow', { name: entry.email || entry.username })"
                             :checked="affiliateState.selected.includes(entry.user_id)"
                             @change="toggleAffiliateSelect(entry.user_id)"
                           />
@@ -7746,7 +7663,7 @@
 
         <!-- Tab: Email -->
         <!-- Tab: Payment -->
-        <div v-show="activeTab === 'payment'" class="space-y-6">
+        <div v-if="openedTabs.has('payment')" v-show="activeTab === 'payment'" class="space-y-6">
           <!-- Payment System Settings -->
           <div class="card">
             <div
@@ -7987,76 +7904,56 @@
                       class="w-40"
                     />
                   </div>
-                  <div>
-                    <label class="input-label">{{
-                      t("admin.settings.payment.cancelRateLimit")
-                    }}</label>
-                    <div class="flex flex-wrap items-center gap-2">
-                      <Toggle
-                        v-model="form.payment_cancel_rate_limit_enabled"
-                        :aria-label="t('admin.settings.payment.cancelRateLimit')"
-                      />
-                      <Select
-                        v-model="form.payment_cancel_rate_limit_window_mode"
-                        :options="cancelRateLimitModeOptions"
-                        class="w-24"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-gray-700 dark:text-gray-300'
-                            : 'text-gray-400 dark:text-gray-600',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitEvery")
-                        }}</span
-                      >
-                      <input
-                        v-model.number="form.payment_cancel_rate_limit_window"
-                        type="number"
-                        min="1"
-                        required
-                        class="input w-14 text-center"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <Select
-                        v-model="form.payment_cancel_rate_limit_unit"
-                        :options="cancelRateLimitUnitOptions"
-                        class="w-28"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-gray-700 dark:text-gray-300'
-                            : 'text-gray-400 dark:text-gray-600',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitAllowMax")
-                        }}</span
-                      >
-                      <input
-                        v-model.number="form.payment_cancel_rate_limit_max"
-                        type="number"
-                        min="1"
-                        required
-                        class="input w-14 text-center"
-                        :disabled="!form.payment_cancel_rate_limit_enabled"
-                      />
-                      <span
-                        :class="[
-                          'text-sm whitespace-nowrap',
-                          form.payment_cancel_rate_limit_enabled
-                            ? 'text-gray-700 dark:text-gray-300'
-                            : 'text-gray-400 dark:text-gray-600',
-                        ]"
-                        >{{
-                          t("admin.settings.payment.cancelRateLimitTimes")
-                        }}</span
-                      >
+                  <div class="w-full min-w-0">
+                    <label :for="`${fieldId}-cancel-rate`" class="input-label">{{ t("admin.settings.payment.cancelRateLimit") }}</label>
+                    <Toggle
+                      :id="`${fieldId}-cancel-rate`"
+                      v-model="form.payment_cancel_rate_limit_enabled"
+                      :aria-label="t('admin.settings.payment.cancelRateLimit')"
+                    />
+                    <div class="cancel-rate-fields mt-3">
+                      <div>
+                        <label :for="`${fieldId}-cancel-mode`" class="input-label">{{ t('admin.settings.payment.cancelRateLimitWindowMode') }}</label>
+                        <Select
+                          :id="`${fieldId}-cancel-mode`"
+                          v-model="form.payment_cancel_rate_limit_window_mode"
+                          :options="cancelRateLimitModeOptions"
+                          :disabled="!form.payment_cancel_rate_limit_enabled"
+                        />
+                      </div>
+                      <div>
+                        <label :for="`${fieldId}-cancel-window`" class="input-label">{{ t('admin.settings.payment.cancelRateLimitWindow') }}</label>
+                        <input
+                          :id="`${fieldId}-cancel-window`"
+                          v-model.number="form.payment_cancel_rate_limit_window"
+                          type="number"
+                          min="1"
+                          required
+                          class="input"
+                          :disabled="!form.payment_cancel_rate_limit_enabled"
+                        />
+                      </div>
+                      <div>
+                        <label :for="`${fieldId}-cancel-unit`" class="input-label">{{ t('admin.settings.payment.cancelRateLimitUnit') }}</label>
+                        <Select
+                          :id="`${fieldId}-cancel-unit`"
+                          v-model="form.payment_cancel_rate_limit_unit"
+                          :options="cancelRateLimitUnitOptions"
+                          :disabled="!form.payment_cancel_rate_limit_enabled"
+                        />
+                      </div>
+                      <div>
+                        <label :for="`${fieldId}-cancel-max`" class="input-label">{{ t('admin.settings.payment.cancelRateLimitMax') }}</label>
+                        <input
+                          :id="`${fieldId}-cancel-max`"
+                          v-model.number="form.payment_cancel_rate_limit_max"
+                          type="number"
+                          min="1"
+                          required
+                          class="input"
+                          :disabled="!form.payment_cancel_rate_limit_enabled"
+                        />
+                      </div>
                     </div>
                   </div>
                   <div>
@@ -8098,6 +7995,7 @@
                       v-for="pt in allPaymentTypes"
                       :key="pt.value"
                       type="button"
+                      :aria-pressed="isPaymentTypeEnabled(pt.value)"
                       @click="togglePaymentType(pt.value)"
                       :class="[
                         'rounded-lg border px-3 py-1.5 text-sm font-medium transition-all',
@@ -8173,7 +8071,7 @@
           />
         </div>
 
-        <div v-show="activeTab === 'email'" class="space-y-6">
+        <div v-if="openedTabs.has('email')" v-show="activeTab === 'email'" class="space-y-6">
           <!-- Email disabled hint - show when email_verify_enabled is off -->
           <div v-if="!form.email_verify_enabled" class="card">
             <div class="p-6">
@@ -8567,8 +8465,9 @@
         <!-- /Tab: Email -->
 
         <!-- Tab: Backup -->
-        <div v-show="activeTab === 'backup'">
+        <div v-if="openedTabs.has('backup')" v-show="activeTab === 'backup'">
           <BackupSettings />
+        </div>
         </div>
 
         <!-- Save dock — sticky so long tabs never require scrolling to the end -->
@@ -8630,7 +8529,8 @@ import PageLoading from '@/components/common/PageLoading.vue'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 
 import { useId, ref, reactive, computed, onMounted, watch } from "vue";
-import { listPlatformIds } from "@/constants/platformCatalog";
+import { platformDisplayName } from '@/constants/platformCatalog'
+import PlatformQuotaFields from '@/components/admin/settings/PlatformQuotaFields.vue'
 import { useI18n } from "vue-i18n";
 import { adminAPI } from "@/api";
 import {
@@ -8750,6 +8650,8 @@ type SettingsTab =
   | "email"
   | "backup";
 const activeTab = ref<SettingsTab>("general");
+// Wait for the first visit. Keep local edits and file selections on later visits.
+const openedTabs = reactive(new Set<SettingsTab>(["general"]));
 const channelMonitorModes = ["v2", "v1"] as const;
 
 function handleChannelMonitorModeKeydown(event: KeyboardEvent, mode: "v1" | "v2"): void {
@@ -8792,7 +8694,13 @@ const settingsTabKeyboardActions = {
 } as const;
 
 function selectSettingsTab(tab: SettingsTab): void {
+  openedTabs.add(tab);
   activeTab.value = tab;
+  const tabs = document.getElementById("settings-tab-" + tab)?.closest(".settings-tabs-shell");
+  const form = tabs?.parentElement;
+  if (tabs && form && tabs.getBoundingClientRect().top > form.getBoundingClientRect().top + 1) {
+    form.scrollIntoView?.({ block: "start" });
+  }
 }
 
 function focusSettingsTab(tab: SettingsTab): void {
@@ -8819,8 +8727,11 @@ function handleSettingsTabKeydown(event: KeyboardEvent, tab: SettingsTab): void 
   } else if (action === "last") {
     nextIndex = settingsTabs.length - 1;
   } else {
-    nextIndex =
-      (nextIndex + action + settingsTabs.length) % settingsTabs.length;
+    const grid = (event.currentTarget as HTMLElement | null)?.closest(".settings-tabs");
+    const columns = grid && getComputedStyle(grid).getPropertyValue("--settings-columns").trim();
+    const vertical = event.key === "ArrowUp" || event.key === "ArrowDown";
+    const step = vertical && columns === "3" ? 3 : 1;
+    nextIndex = (nextIndex + action * step + settingsTabs.length) % settingsTabs.length;
   }
 
   const nextTab = settingsTabs[nextIndex]?.key;
@@ -9435,12 +9346,6 @@ type SettingsForm = Omit<
 };
 
 const schedulingThresholdPlatforms = SCHEDULING_THRESHOLD_PLATFORMS;
-
-// 平台限额表格的行：平台清单顺序中、已在归一化 map 里的平台（清单晚于设置加载时
-// 不渲染尚未归一化的平台，保持模板非空绑定）。
-function platformQuotaRows(map: DefaultPlatformQuotasMap | undefined): string[] {
-  return listPlatformIds().filter((platform) => !!map?.[platform]);
-}
 
 const form = reactive<SettingsForm>({
   registration_enabled: true,
@@ -13026,74 +12931,81 @@ watch(
 .settings-tabs-shell {
   position: sticky;
   z-index: 20;
-  top: 4.75rem;
-  padding: 6px;
+  top: var(--ag-header-height, 64px);
   border: 1px solid var(--ag-rule);
   background: var(--ag-paper);
 }
 
-.settings-tabs-scroll {
-  overflow-x: auto;
-}
-
+.settings-tabs-scroll { container-type: inline-size; }
 .settings-tabs {
-  display: flex;
-  width: max-content;
-  min-width: 100%;
-  gap: 4px;
+  --settings-columns: 9;
+  display: grid;
+  grid-template-columns: repeat(var(--settings-columns), minmax(0, 1fr));
+  gap: 1px;
+  background: var(--ag-rule);
 }
 
 .settings-tab {
   position: relative;
-  display: grid;
-  grid-template-columns: 16px max-content 16px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  column-gap: 4px;
-  flex: 1 0 auto;
-  min-width: 108px;
-  height: 40px;
-  padding: 0 8px;
-  border: 1px solid var(--ag-rule);
-  font-size: 13px;
+  gap: var(--ag-g-5);
+  min-width: 0;
+  min-height: var(--ag-control);
+  padding: var(--ag-g-5) 2px;
   font-weight: 600;
-  line-height: 20px;
-  white-space: nowrap;
+  background: var(--ag-paper);
+  color: var(--ag-ink);
+}
+.settings-tab-icon { display: inline-flex; }
+.settings-tab-label { white-space: nowrap; }
+:root body .settings-tab[aria-selected="true"]:not(#ag) {
+  color: var(--ag-paper) !important;
+  background: var(--ag-ink) !important;
+}
+.settings-tab:focus-visible, .settings-tab[aria-selected="false"]:hover {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 
-.settings-tab-icon,
-.settings-tab-balance {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  align-items: center;
-  justify-content: center;
+@container (max-width: 64rem) {
+  .settings-tabs { --settings-columns: 3; }
 }
-
-.settings-tab-label {
-  white-space: nowrap;
-  line-height: 20px;
+@container (max-width: 22rem) {
+  .settings-tab { flex-direction: column; gap: var(--ag-g-4); }
+}
+@media (max-width: 767px), (max-height: 639px) {
+  .settings-tabs-shell { position: static; }
 }
 
 .settings-save-dock {
-  @apply sticky bottom-3 z-20 ml-auto flex w-fit items-center p-1.5;
-  border: 1px solid var(--ag-rule);
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: end;
+  border-top: 1px solid var(--ag-rule);
   background: var(--ag-paper);
+  padding-block: var(--ag-g-9);
 }
+.settings-save-dock > button { justify-content: center; }
+@media (max-width: 479px) {
+  .settings-save-dock > button { width: 100%; }
+}
+.ag-settings :deep(:is(input, select, textarea, button)) { scroll-margin-bottom: 80px; }
 
+.cancel-rate-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  align-items: end;
+  gap: var(--ag-g-12);
+}
 .settings-rule-row > :is(input, select) { min-width: 0; }
 @media (max-width: 639px) {
   .settings-rule-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: var(--ag-g-12); border-bottom: 1px solid var(--ag-rule); }
   .settings-rule-row > :is(input, select) { grid-column: 1 / -1; width: 100%; }
   .settings-rule-row > label { min-width: 0; overflow-wrap: anywhere; }
   .settings-rule-row > button { grid-column: 2; justify-self: end; }
-}
-
-.dark .settings-save-dock {
-  border-color: rgb(51 65 85 / 0.65);
-  background: rgb(15 23 42 / 0.86);
-  box-shadow:
-    0 14px 32px rgb(0 0 0 / 0.34),
-    0 1px 0 rgb(255 255 255 / 0.06) inset;
 }
 </style>

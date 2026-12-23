@@ -17,7 +17,7 @@
         <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div>
             <label :for="`${fieldId}-s3-form-endpoint`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.s3.endpoint') }}</label>
-            <input :id="`${fieldId}-s3-form-endpoint`" v-model="s3Form.endpoint" class="input w-full" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
+            <input :id="`${fieldId}-s3-form-endpoint`" v-model="s3Form.endpoint" class="input w-full" placeholder="https://s3.example" />
           </div>
           <div>
             <label :for="`${fieldId}-s3-form-region`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.s3.region') }}</label>
@@ -89,7 +89,7 @@
           <template v-if="!imageStorageForm.reuse_backup_s3">
             <div>
               <label :for="`${fieldId}-image-storage-form-endpoint`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.s3.endpoint') }}</label>
-              <input :id="`${fieldId}-image-storage-form-endpoint`" v-model="imageStorageForm.endpoint" class="input w-full" placeholder="https://<account_id>.r2.cloudflarestorage.com" />
+              <input :id="`${fieldId}-image-storage-form-endpoint`" v-model="imageStorageForm.endpoint" class="input w-full" placeholder="https://s3.example" />
             </div>
             <div>
               <label :for="`${fieldId}-image-storage-form-region`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.s3.region') }}</label>
@@ -111,7 +111,8 @@
 
           <div>
             <label :for="`${fieldId}-image-storage-form-public-base-url`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.publicBaseUrl') }}</label>
-            <input :id="`${fieldId}-image-storage-form-public-base-url`" v-model="imageStorageForm.public_base_url" class="input w-full" :placeholder="t('admin.backup.imageStorage.publicBaseUrlPlaceholder')" />
+            <input :id="`${fieldId}-image-storage-form-public-base-url`" v-model="imageStorageForm.public_base_url" class="input w-full" placeholder="https://cdn.example" :aria-describedby="`${fieldId}-public-url-hint`" />
+            <p :id="`${fieldId}-public-url-hint`" class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{ t('admin.backup.imageStorage.publicBaseUrlPlaceholder') }}</p>
           </div>
           <div>
             <label :for="`${fieldId}-image-storage-form-presign-expiry-hours`" class="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">{{ t('admin.backup.imageStorage.presignExpiryHours') }}</label>

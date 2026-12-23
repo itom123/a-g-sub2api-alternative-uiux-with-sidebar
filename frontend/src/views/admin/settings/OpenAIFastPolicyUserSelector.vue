@@ -39,7 +39,8 @@
         type="text"
         autocomplete="off"
         class="input input-sm w-full pl-9"
-        :placeholder="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
+        :aria-label="t('admin.settings.openaiFastPolicy.userSearchPlaceholder')"
+        :placeholder="t('common.email')"
         @input="debounceSearch"
         @focus="showDropdown = true"
       />
