@@ -3,6 +3,7 @@
     class="ag-icon"
     :class="sizeClass"
     :data-ag-icon="name"
+    :aria-hidden="$attrs['aria-label'] || $attrs['aria-labelledby'] || $attrs.role || $attrs.title ? undefined : true"
     focusable="false"
     fill="none"
     viewBox="2 2 20 20"

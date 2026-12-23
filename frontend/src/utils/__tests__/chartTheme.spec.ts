@@ -67,13 +67,35 @@ describe('chart theme', () => {
     host.appendChild(canvas)
     document.body.appendChild(host)
     const chart = { canvas, config: { type: 'bar', options: {} }, data: { datasets: [{ data: [1, 2] }] } } as unknown as Chart
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+    const createContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
     applyChartTheme(chart)
     expect(chart.data.datasets[0].borderColor).toBe('#95015d')
+    expect(chart.data.datasets[0].backgroundColor).toBe('#95015d')
     host.dataset.zone = 'core'
     applyChartTheme(chart)
     expect(chart.data.datasets[0].borderColor).toBe('#000000')
+    expect(chart.data.datasets[0].backgroundColor).toBe('#000000')
+    expect(createContext).not.toHaveBeenCalled()
     host.remove()
+  })
+
+  it('shares just three textures across the repeated slice patterns in an update', () => {
+    const createPattern = vi.fn(() => ({}))
+    const draw = vi.fn()
+    const context = {
+      createPattern, beginPath: draw, moveTo: draw, lineTo: draw,
+      stroke: draw, fill: draw, arc: draw, fillRect: draw
+    } as unknown as CanvasRenderingContext2D
+    const createContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context)
+    const datasets = [{ data: Array(64).fill(1) }, { data: Array(32).fill(2) }]
+    const chart = { config: { type: 'doughnut', options: {} }, data: { datasets } } as unknown as Chart
+    applyChartTheme(chart)
+    const fills = chart.data.datasets.map(series => series.backgroundColor as unknown[])
+    expect(fills[0][4]).toBe('#000000')
+    expect(fills[1][9]).toBe(fills[0][5])
+    expect(new Set(fills[0].slice(4)).size).toBe(4)
+    expect(createContext).toHaveBeenCalledTimes(3)
+    expect(createPattern).toHaveBeenCalledTimes(3)
   })
 
   it('lets a series that means a problem opt into the critical signal', () => {

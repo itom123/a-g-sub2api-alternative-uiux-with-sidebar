@@ -77,11 +77,13 @@ function externalTooltip({ chart, tooltip }: { chart: Chart; tooltip: TooltipMod
 
 /** Patterns in the series ink distinguish areas without changing their values (the second channel). */
 function pattern(ink: string, paper: string, index: number): CanvasPattern | string {
+  // A solid series does not need an offscreen tile or a pattern object.
+  if (index % 4 === 0) return ink
   const tile = document.createElement('canvas')
   tile.width = tile.height = 8
   const ctx = tile.getContext('2d')
   if (!ctx) return ink
-  ctx.fillStyle = index % 4 === 0 ? ink : paper
+  ctx.fillStyle = paper
   ctx.fillRect(0, 0, 8, 8)
   ctx.strokeStyle = ink
   ctx.fillStyle = ink
