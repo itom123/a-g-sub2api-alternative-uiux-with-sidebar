@@ -360,3 +360,19 @@ func TestUpdateServicePerformUpdateAndImmediateRollbackUsesCanonicalExePath(t *t
 	_, err = os.Stat(exePath + ".backup")
 	require.True(t, os.IsNotExist(err))
 }
+
+func TestUpdateServiceSourceBuildRefusesBinaryReplacement(t *testing.T) {
+	svc := NewUpdateService(
+		&updateServiceCacheStub{},
+		&updateServiceGitHubClientStub{
+			release:        &GitHubRelease{TagName: "v9.9.9", Name: "v9.9.9"},
+			recentReleases: []*GitHubRelease{{TagName: "v0.1.0"}},
+		},
+		"0.2.0",
+		"source",
+	)
+
+	require.ErrorIs(t, svc.PerformUpdate(context.Background()), ErrSelfUpdateUnsupported)
+	require.ErrorIs(t, svc.RollbackToVersion(context.Background(), "0.1.0"), ErrSelfUpdateUnsupported)
+	require.ErrorIs(t, svc.Rollback(), ErrSelfUpdateUnsupported)
+}

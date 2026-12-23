@@ -80,7 +80,7 @@ PluginManager and PromptAudit start explicitly in main after initializeApplicati
 
 Token rotation uses the existing per-account refresh lock and DB reread rather than a new lock framework. Drain refuses new attempts without cancelling admitted HTTP; its late join is bounded with every other service. Immediate Stop remains unchanged for other callers. Redis-down remains the existing fail-open behavior, so concurrent provider rotations remain possible; CAS protects durable state, not the external provider call. A hung refresh can still be lost at the final forced deadline.
 
-A client-disconnected request may already have handed upstream work to the existing detached drain (up to 180 s). net/http Shutdown does not wait for that detached work, just as before; this unit does not promise its survival across exit.
+A client-disconnected request may already have handed upstream work to the existing detached drain (up to `gateway.stream_client_disconnect_timeout`, 600 s by default). net/http Shutdown does not wait for that detached work, just as before; this unit does not promise its survival across exit.
 
 HTTP Shutdown does not wait for hijacked WebSockets. This change makes no WebSocket survival claim. A deadline-expired HTTP request can still be cut, and the negative control preserves that fact.
 
