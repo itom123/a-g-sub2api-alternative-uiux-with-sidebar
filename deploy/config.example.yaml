@@ -577,6 +577,12 @@ gateway:
   # 非流式请求（Anthropic 网关）客户端断开后继续等待上游并照常计费的上限（秒），0=断开即取消；
   # 等待上游响应头仍受 response_header_timeout 约束。
   non_stream_client_disconnect_timeout: 1800
+  # Streaming requests: after the client disconnects, keep reading the upstream for up to this
+  # many seconds in total so usage is still billed; 0=use stream_data_interval_timeout.
+  # An upstream that stops sending data is still ended by stream_data_interval_timeout.
+  # 流式请求客户端断开后继续读取上游并照常计费的总上限（秒），0=沿用 stream_data_interval_timeout；
+  # 上游停止发送数据时仍由 stream_data_interval_timeout 提前结束。
+  stream_client_disconnect_timeout: 600
   # Stream keepalive interval (seconds), 0=disable
   # 流式 keepalive 间隔（秒），0=禁用
   stream_keepalive_interval: 10
@@ -1039,7 +1045,8 @@ jwt:
   # 优先级说明：
   # - >0: 按分钟生效（优先于 expire_hour）
   # - =0: 回退使用 expire_hour
-  access_token_expire_minutes: 0
+  # 登出后，已签发的 access token 在到期前仍可使用，因此默认只有 2 小时；网页会自动刷新。
+  access_token_expire_minutes: 120
 
 # =============================================================================
 # TOTP (2FA) Configuration

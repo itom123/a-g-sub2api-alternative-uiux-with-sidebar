@@ -450,6 +450,14 @@ require_text backend/cmd/server/main.go 'SHUTDOWN_GRACE_SECONDS' "shutdown grace
 require_text backend/cmd/server/shutdown.go 'earlyStopTimeout  = 10 * time.Second' "early producer shutdown has a shared bound"
 require_text tools/resilience-harness/handover_case.py '305000' "HR3 preserves the five-minute stream"
 require_text tools/resilience-harness/test_handover.py 'test_no_overlap_oracle_rejects_overlap_and_missing_jobs' "HR3 rejects a scheduler overlap and missing oracle events"
+require_text backend/internal/service/redeem_service.go 'if isPaymentRechargeCode(code) {' \
+	"public redeem refuses payment recharge codes"
+require_text backend/internal/service/update_service.go 'if err := s.requireSelfUpdate(); err != nil {' \
+	"source builds refuse upstream self-update"
+require_text backend/internal/config/config.go '"gateway.stream_client_disconnect_timeout", 600' \
+	"disconnected streams stay readable for billing"
+require_text deploy/production/poller.py "'release-not-published-by-workflow'" \
+	"production poller checks who published a release"
 
 if [[ "${1:-}" == "--static-only" ]]; then
 	echo

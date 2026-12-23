@@ -334,6 +334,25 @@ class PollerStateTests(unittest.TestCase):
             return subprocess.CompletedProcess(argv, 1)
         return mock.patch.multiple(poller.subprocess, run=mock.DEFAULT), run
 
+    def test_stage_refuses_release_files_not_published_by_the_workflow(self):
+        bot = {'login': 'github-actions[bot]', 'type': 'Bot'}
+        for author, uploader in ((bot, {'login': 'someone', 'type': 'User'}),
+                                 ({'login': 'someone', 'type': 'User'}, bot),
+                                 (bot, {'login': 'github-actions[bot]', 'type': 'User'}),
+                                 (bot, None), (None, bot), (bot, bot)):
+            with self.subTest(author=author, uploader=uploader):
+                self.worker.api.release = lambda sha: {
+                    'tag_name': 'production-' + sha, 'draft': False, 'author': author,
+                    'assets': [{'name': 'deployment.json', 'uploader': uploader, 'browser_download_url': 'x'}]}
+                self.worker.api.download = mock.Mock(side_effect=RuntimeError('download reached'))
+                if author == uploader == bot:
+                    with self.assertRaisesRegex(RuntimeError, 'download reached'):
+                        self.worker.stage(NEW)
+                else:
+                    with self.assertRaisesRegex(poller.Failure, 'release-not-published-by-workflow'):
+                        self.worker.stage(NEW)
+                    self.worker.api.download.assert_not_called()
+
     def test_failed_canary_in_the_same_poll_keeps_the_daily_backoff(self):
         stage = self.state / 'packages' / NEW
         stage.mkdir(parents=True)

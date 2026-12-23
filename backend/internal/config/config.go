@@ -1188,6 +1188,9 @@ type GatewayConfig struct {
 	// NonStreamClientDisconnectTimeout: 非流式请求客户端断开后继续等待上游完成并计费的上限（秒），
 	// 0 表示不等待（客户端断开即取消上游请求）。仅 Anthropic 网关入口生效。
 	NonStreamClientDisconnectTimeout int `mapstructure:"non_stream_client_disconnect_timeout"`
+	// StreamClientDisconnectTimeout: 流式请求客户端断开后继续读取上游并计费的总上限（秒），
+	// 0 表示沿用 StreamDataIntervalTimeout。上游停止发送数据时仍由 StreamDataIntervalTimeout 提前结束。
+	StreamClientDisconnectTimeout int `mapstructure:"stream_client_disconnect_timeout"`
 	// StreamKeepaliveInterval: 流式 keepalive 间隔（秒），0表示禁用
 	StreamKeepaliveInterval int `mapstructure:"stream_keepalive_interval"`
 	// ImageStreamDataIntervalTimeout: 图片流数据间隔超时（秒），0表示禁用
@@ -2480,9 +2483,9 @@ func setDefaults() {
 	// JWT
 	viper.SetDefault("jwt.secret", "")
 	viper.SetDefault("jwt.expire_hour", 24)
-	viper.SetDefault("jwt.access_token_expire_minutes", 0) // 0 表示回退到 expire_hour
-	viper.SetDefault("jwt.refresh_token_expire_days", 30)  // 30天Refresh Token有效期
-	viper.SetDefault("jwt.refresh_window_minutes", 2)      // 过期前2分钟开始允许刷新
+	viper.SetDefault("jwt.access_token_expire_minutes", 120) // 登出后旧 token 最长仍可用的时间；0 表示回退到 expire_hour
+	viper.SetDefault("jwt.refresh_token_expire_days", 30)    // 30天Refresh Token有效期
+	viper.SetDefault("jwt.refresh_window_minutes", 2)        // 过期前2分钟开始允许刷新
 
 	// TOTP
 	viper.SetDefault("totp.encryption_key", "")
@@ -2713,6 +2716,7 @@ func setDefaults() {
 	viper.SetDefault("gateway.concurrency_slot_ttl_minutes", 30) // 并发槽位过期时间（支持超长请求）
 	viper.SetDefault("gateway.stream_data_interval_timeout", 180)
 	viper.SetDefault("gateway.non_stream_client_disconnect_timeout", 1800)
+	viper.SetDefault("gateway.stream_client_disconnect_timeout", 600)
 	viper.SetDefault("gateway.stream_keepalive_interval", 10)
 	viper.SetDefault("gateway.image_stream_data_interval_timeout", 900)
 	viper.SetDefault("gateway.image_stream_keepalive_interval", 10)
@@ -3641,6 +3645,13 @@ func (c *Config) Validate() error {
 	if c.Gateway.NonStreamClientDisconnectTimeout != 0 &&
 		(c.Gateway.NonStreamClientDisconnectTimeout < 30 || c.Gateway.NonStreamClientDisconnectTimeout > 3600) {
 		return fmt.Errorf("gateway.non_stream_client_disconnect_timeout must be 0 or between 30-3600 seconds")
+	}
+	if c.Gateway.StreamClientDisconnectTimeout < 0 {
+		return fmt.Errorf("gateway.stream_client_disconnect_timeout must be non-negative")
+	}
+	if c.Gateway.StreamClientDisconnectTimeout != 0 &&
+		(c.Gateway.StreamClientDisconnectTimeout < 30 || c.Gateway.StreamClientDisconnectTimeout > 1800) {
+		return fmt.Errorf("gateway.stream_client_disconnect_timeout must be 0 or between 30-1800 seconds")
 	}
 	if c.Gateway.StreamKeepaliveInterval < 0 {
 		return fmt.Errorf("gateway.stream_keepalive_interval must be non-negative")

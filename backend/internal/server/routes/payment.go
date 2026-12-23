@@ -20,6 +20,11 @@ import (
 const (
 	publicOrderVerifyRateLimit       = 20
 	publicOrderVerifyRateLimitWindow = time.Minute
+
+	// publicOrderResolveRateLimit caps signed resume-token lookups per client IP.
+	// Each one can query the payment gateway. The result page makes up to 15 in
+	// 30 seconds, and several customers can share one mobile-carrier address.
+	publicOrderResolveRateLimit = 120
 )
 
 // RegisterPaymentRoutes registers all payment-related routes:
@@ -79,7 +84,9 @@ func RegisterPaymentRoutes(
 		public.POST("/orders/verify",
 			publicRateLimiter.Limit("payment-public-order-verify", publicOrderVerifyRateLimit, publicOrderVerifyRateLimitWindow),
 			paymentHandler.VerifyOrderPublic)
-		public.POST("/orders/resolve", paymentHandler.ResolveOrderPublicByResumeToken)
+		public.POST("/orders/resolve",
+			publicRateLimiter.Limit("payment-public-order-resolve", publicOrderResolveRateLimit, publicOrderVerifyRateLimitWindow),
+			paymentHandler.ResolveOrderPublicByResumeToken)
 	}
 
 	// --- Webhook endpoints (no auth) ---

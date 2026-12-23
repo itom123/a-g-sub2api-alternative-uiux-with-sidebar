@@ -38,9 +38,13 @@ func newPaymentRoutesTestRouter(redisClient *redis.Client) *gin.Engine {
 }
 
 func postPublicOrderVerify(router *gin.Engine, remoteAddr string) *httptest.ResponseRecorder {
+	return postPublicOrder(router, "verify", remoteAddr)
+}
+
+func postPublicOrder(router *gin.Engine, action, remoteAddr string) *httptest.ResponseRecorder {
 	// Empty body fails binding in the handler, so no service is touched and a
 	// non-429 response proves the request passed the limiter.
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/payment/public/orders/verify", strings.NewReader(`{}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/payment/public/orders/"+action, strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.RemoteAddr = remoteAddr
 	w := httptest.NewRecorder()
@@ -81,4 +85,21 @@ func TestPublicOrderVerifyRateLimitFailsOpenWhenRedisUnavailable(t *testing.T) {
 	router := newPaymentRoutesTestRouter(rdb)
 	w := postPublicOrderVerify(router, "203.0.113.30:1234")
 	require.Equal(t, http.StatusBadRequest, w.Code, "users mid-payment must not be blocked by a Redis outage")
+}
+
+func TestPublicOrderResolveRateLimitedPerIP(t *testing.T) {
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+	router := newPaymentRoutesTestRouter(rdb)
+
+	for i := 1; i <= publicOrderResolveRateLimit; i++ {
+		w := postPublicOrder(router, "resolve", "198.51.100.30:1234")
+		require.Equal(t, http.StatusBadRequest, w.Code, "request %d should reach the handler", i)
+	}
+	require.Equal(t, http.StatusTooManyRequests, postPublicOrder(router, "resolve", "198.51.100.30:1234").Code)
+
+	// The verify budget and other addresses are separate.
+	require.Equal(t, http.StatusBadRequest, postPublicOrder(router, "verify", "198.51.100.30:1234").Code)
+	require.Equal(t, http.StatusBadRequest, postPublicOrder(router, "resolve", "198.51.100.31:1234").Code)
 }

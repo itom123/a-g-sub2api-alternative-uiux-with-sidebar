@@ -36,6 +36,7 @@ var (
 	ErrAvatarInvalid            = infraerrors.BadRequest("AVATAR_INVALID", "avatar must be a valid image data URL or http(s) URL")
 	ErrAvatarTooLarge           = infraerrors.BadRequest("AVATAR_TOO_LARGE", "avatar image must be 100KB or smaller")
 	ErrAvatarNotImage           = infraerrors.BadRequest("AVATAR_NOT_IMAGE", "avatar content must be an image")
+	ErrAvatarDimensionsTooLarge = infraerrors.BadRequest("AVATAR_DIMENSIONS_TOO_LARGE", "avatar image must be 4 megapixels or smaller")
 	ErrIdentityProviderInvalid  = infraerrors.BadRequest("IDENTITY_PROVIDER_INVALID", "identity provider is invalid")
 	ErrIdentityRedirectInvalid  = infraerrors.BadRequest("IDENTITY_REDIRECT_INVALID", "identity redirect path is invalid")
 	ErrIdentityUnbindLastMethod = infraerrors.Conflict(
@@ -48,6 +49,9 @@ const (
 	maxNotifyEmails      = 3 // Maximum number of notification emails per user
 	maxInlineAvatarBytes = 100 * 1024
 	targetAvatarBytes    = 20 * 1024
+	// maxAvatarPixels bounds the memory used to decode an avatar. A file under
+	// maxInlineAvatarBytes can still declare dimensions that need gigabytes.
+	maxAvatarPixels = 4 * 1024 * 1024
 
 	// User-level rate limiting for notify email verification codes
 	notifyCodeUserRateLimit  = 5
@@ -682,6 +686,15 @@ func normalizeInlineUserAvatarInput(raw string) (UpsertUserAvatarInput, error) {
 }
 
 func compressInlineAvatar(decoded []byte) ([]byte, string, error) {
+	// Read only the header first: image.Decode allocates the full bitmap up front.
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(decoded))
+	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 {
+		return nil, "", ErrAvatarInvalid
+	}
+	if int64(cfg.Width)*int64(cfg.Height) > maxAvatarPixels {
+		return nil, "", ErrAvatarDimensionsTooLarge
+	}
+
 	src, _, err := image.Decode(bytes.NewReader(decoded))
 	if err != nil {
 		return nil, "", ErrAvatarInvalid

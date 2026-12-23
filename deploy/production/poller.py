@@ -46,6 +46,10 @@ class Failure(RuntimeError):
     pass
 
 
+def published_by_workflow(actor):
+    return isinstance(actor, dict) and actor.get('login') == 'github-actions[bot]' and actor.get('type') == 'Bot'
+
+
 def require(condition, reason):
     if not condition:
         raise Failure(reason)
@@ -408,6 +412,11 @@ class Poller:
         assets = release.get('assets', [])
         require(len({item['name'] for item in assets}) == len(assets), 'duplicate-release-assets')
         by_name = {item['name']: item for item in assets}
+        # The release workflow is the only publisher. Refuse files that a person
+        # or a personal token added, even when their checksums agree.
+        require(all(published_by_workflow(actor) for actor in
+                    [release.get('author')] + [item.get('uploader') for item in assets]),
+                'release-not-published-by-workflow')
         require('deployment.json' in by_name, 'deployment-metadata-missing')
         stage = self.state / 'packages' / sha
         stage.mkdir(mode=0o700, parents=True, exist_ok=True)
