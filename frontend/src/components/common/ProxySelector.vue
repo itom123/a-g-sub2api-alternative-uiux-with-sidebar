@@ -1,7 +1,11 @@
 <template>
   <div class="relative" ref="containerRef">
     <button
+      ref="triggerRef"
       type="button"
+      aria-haspopup="dialog"
+      :aria-expanded="isOpen"
+      :aria-controls="isOpen ? panelId : undefined"
       @click="toggle"
       :disabled="disabled"
       :class="[
@@ -22,15 +26,25 @@
       </span>
     </button>
 
-    <Transition name="select-dropdown">
-      <div v-if="isOpen" class="select-dropdown">
-        <!-- Search and Batch Test Header -->
+    <FloatingMenu
+      v-model:open="isOpen"
+      :id="panelId"
+      :anchor="containerRef"
+      width="anchor"
+      :min-width="360"
+      :max-height="400"
+      align="start"
+      role="dialog"
+      :label="t('admin.proxies.searchProxies')"
+      class="select-dropdown"
+    >
+      <template #header>
         <div class="select-header">
           <div class="select-search">
             <Icon name="search" size="sm" class="text-gray-400" />
             <input
-              ref="searchInputRef"
               v-model="searchQuery"
+              :aria-label="t('admin.proxies.searchProxies')"
               type="text"
               :placeholder="t('admin.proxies.searchProxies')"
               class="select-search-input"
@@ -49,96 +63,102 @@
             <Icon v-else name="play" size="sm" />
           </button>
         </div>
+      </template>
+      <div class="select-options">
+        <!-- No Proxy option -->
+        <button
+          type="button"
+          :aria-current="modelValue === null ? 'true' : undefined"
+          @click="selectOption(null)"
+          :class="['select-option', modelValue === null && 'select-option-selected']"
+        >
+          <span class="select-option-label">{{ t('admin.accounts.noProxy') }}</span>
+          <Icon v-if="modelValue === null" name="check" size="sm" class="text-primary-500" />
+        </button>
 
-        <!-- Options list -->
-        <div class="select-options">
-          <!-- No Proxy option -->
-          <div
-            @click="selectOption(null)"
-            :class="['select-option', modelValue === null && 'select-option-selected']"
-          >
-            <span class="select-option-label">{{ t('admin.accounts.noProxy') }}</span>
-            <Icon v-if="modelValue === null" name="check" size="sm" class="text-primary-500" />
-          </div>
-
-          <!-- Proxy options -->
-          <div
-            v-for="proxy in filteredProxies"
-            :key="proxy.id"
+        <!-- Proxy options -->
+        <div
+          v-for="proxy in filteredProxies"
+          :key="proxy.id"
+          :class="['select-option', modelValue === proxy.id && 'select-option-selected']"
+        >
+          <button
+            type="button"
+            class="proxy-choice min-w-0 flex-1 text-left"
+            :aria-current="modelValue === proxy.id ? 'true' : undefined"
             @click="selectOption(proxy.id)"
-            :class="['select-option', modelValue === proxy.id && 'select-option-selected']"
           >
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
-                <span class="truncate font-medium">{{ proxy.name }}</span>
-                <!-- Test result badges -->
-                <template v-if="testResults[proxy.id]">
-                  <span
-                    v-if="testResults[proxy.id].success"
-                    class="inline-flex flex-shrink-0 items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+            <span class="flex flex-wrap items-center gap-2">
+              <span class="truncate font-medium">{{ proxy.name }}</span>
+              <!-- Test result badges -->
+              <template v-if="testResults[proxy.id]">
+                <span
+                  v-if="testResults[proxy.id].success"
+                  class="inline-flex flex-shrink-0 items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-xs text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                >
+                  <span v-if="testResults[proxy.id].country">{{
+                    testResults[proxy.id].country
+                  }}</span>
+                  <span v-if="testResults[proxy.id].latency_ms"
+                    >{{ testResults[proxy.id].latency_ms }}ms</span
                   >
-                    <span v-if="testResults[proxy.id].country">{{
-                      testResults[proxy.id].country
-                    }}</span>
-                    <span v-if="testResults[proxy.id].latency_ms"
-                      >{{ testResults[proxy.id].latency_ms }}ms</span
-                    >
-                  </span>
-                  <span
-                    v-else
-                    class="inline-flex flex-shrink-0 items-center rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                  >
-                    {{ t('admin.proxies.testFailed') }}
-                  </span>
-                </template>
-              </div>
-              <div class="truncate text-xs text-gray-500 dark:text-gray-400">
-                {{ proxy.protocol }}://{{ proxy.host }}:{{ proxy.port }}
-              </div>
-            </div>
-
-            <!-- Account count: accounts currently bound to this proxy -->
-            <span
-              v-if="proxy.account_count !== undefined"
-              class="account-count-badge"
-              :title="t('admin.proxies.selectorAccountCountTitle')"
-              data-test="proxy-account-count"
-            >
-              {{ t('admin.proxies.selectorAccountCount', proxy.account_count) }}
+                </span>
+                <span
+                  v-else
+                  class="inline-flex flex-shrink-0 items-center rounded bg-red-100 px-1.5 py-0.5 text-xs text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                >
+                  {{ t('admin.proxies.testFailed') }}
+                </span>
+              </template>
             </span>
+            <span class="block break-all text-xs text-gray-500 dark:text-gray-400">
+              {{ proxy.protocol }}://{{ proxy.host }}:{{ proxy.port }}
+            </span>
+          </button>
 
-            <!-- Individual test button -->
-            <button
-              type="button"
-              @click.stop="handleTestProxy(proxy)"
-              :disabled="testingProxyIds.has(proxy.id)"
-              class="test-btn"
-              :title="t('admin.proxies.testConnection')"
-            >
-              <Icon v-if="testingProxyIds.has(proxy.id)" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
-              <Icon v-else name="play" size="xs" />
-            </button>
+          <!-- Account count: accounts currently bound to this proxy -->
+          <span
+            v-if="proxy.account_count !== undefined"
+            class="account-count-badge"
+            :title="t('admin.proxies.selectorAccountCountTitle')"
+            data-test="proxy-account-count"
+          >
+            {{ t('admin.proxies.selectorAccountCount', proxy.account_count) }}
+          </span>
 
-            <Icon
-              v-if="modelValue === proxy.id"
-              name="check"
-              size="sm"
-              class="flex-shrink-0 text-primary-500"
-            />
-          </div>
+          <!-- Individual test button -->
+          <button
+            type="button"
+            @click.stop="handleTestProxy(proxy)"
+            :disabled="testingProxyIds.has(proxy.id)"
+            class="test-btn"
+            :title="t('admin.proxies.testConnection')"
+            :aria-label="`${t('admin.proxies.testConnection')} · ${proxy.name}`"
+          >
+            <Icon v-if="testingProxyIds.has(proxy.id)" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            <Icon v-else name="play" size="xs" />
+          </button>
 
-          <!-- Empty state -->
-          <div v-if="filteredProxies.length === 0 && searchQuery" class="select-empty">
-            {{ t('common.noOptionsFound') }}
-          </div>
+          <Icon
+            v-if="modelValue === proxy.id"
+            name="check"
+            size="sm"
+            class="flex-shrink-0 text-primary-500"
+          />
+        </div>
+
+        <!-- Empty state -->
+        <div v-if="filteredProxies.length === 0 && searchQuery" class="select-empty">
+          {{ t('common.noOptionsFound') }}
         </div>
       </div>
-    </Transition>
+    </FloatingMenu>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { ref, reactive, computed, useId, watch } from 'vue'
+import FloatingMenu from './FloatingMenu.vue'
 import { useI18n } from 'vue-i18n'
 import { adminAPI } from '@/api/admin'
 import Icon from '@/components/icons/Icon.vue'
@@ -173,7 +193,9 @@ const emit = defineEmits<{
 const isOpen = ref(false)
 const searchQuery = ref('')
 const containerRef = ref<HTMLElement | null>(null)
-const searchInputRef = ref<HTMLInputElement | null>(null)
+const triggerRef = ref<HTMLButtonElement | null>(null)
+const panelId = `proxy-${useId()}`
+watch(isOpen, (open) => { if (!open) searchQuery.value = '' })
 
 // Test state
 const testResults = reactive<Record<number, ProxyTestResult>>({})
@@ -208,11 +230,6 @@ const filteredProxies = computed(() => {
 const toggle = () => {
   if (props.disabled) return
   isOpen.value = !isOpen.value
-  if (isOpen.value) {
-    nextTick(() => {
-      searchInputRef.value?.focus()
-    })
-  }
 }
 
 watch(() => props.disabled, (disabled) => {
@@ -225,6 +242,7 @@ watch(() => props.disabled, (disabled) => {
 const selectOption = (value: number | null) => {
   emit('update:modelValue', value)
   isOpen.value = false
+  triggerRef.value?.focus({ preventScroll: true })
   searchQuery.value = ''
 }
 
@@ -257,29 +275,6 @@ const handleBatchTest = async () => {
   batchTesting.value = false
 }
 
-const handleClickOutside = (event: MouseEvent) => {
-  if (containerRef.value && !containerRef.value.contains(event.target as Node)) {
-    isOpen.value = false
-    searchQuery.value = ''
-  }
-}
-
-const handleEscape = (event: KeyboardEvent) => {
-  if (event.key === 'Escape' && isOpen.value) {
-    isOpen.value = false
-    searchQuery.value = ''
-  }
-}
-
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-  document.addEventListener('keydown', handleEscape)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
-  document.removeEventListener('keydown', handleEscape)
-})
 </script>
 
 <style scoped>
@@ -312,7 +307,7 @@ onUnmounted(() => {
 }
 
 .select-dropdown {
-  @apply absolute z-[100] mt-2 w-full;
+  min-width: 0;
   @apply bg-white dark:bg-dark-800;
   @apply rounded-xl;
   @apply border border-gray-200 dark:border-dark-700;
@@ -326,11 +321,11 @@ onUnmounted(() => {
 }
 
 .select-search {
-  @apply flex flex-1 items-center gap-2;
+  @apply flex min-w-0 flex-1 items-center gap-2;
 }
 
 .select-search-input {
-  @apply flex-1 bg-transparent text-sm;
+  @apply min-w-0 flex-1 bg-transparent text-sm;
   @apply text-gray-900 dark:text-gray-100;
   @apply placeholder:text-gray-400 dark:placeholder:text-dark-400;
   @apply focus:outline-none;
@@ -344,12 +339,12 @@ onUnmounted(() => {
 }
 
 .select-options {
-  @apply max-h-60 overflow-y-auto py-1;
+  @apply py-1;
 }
 
 .select-option {
-  @apply flex items-center justify-between gap-2;
-  @apply px-4 py-2.5 text-sm;
+  @apply relative flex w-full min-w-0 items-center justify-between gap-2;
+  @apply px-3 py-2.5 text-sm;
   @apply text-gray-700 dark:text-gray-300;
   @apply cursor-pointer transition-colors duration-150;
   @apply hover:bg-gray-50 dark:hover:bg-dark-700;
@@ -370,26 +365,20 @@ onUnmounted(() => {
 }
 
 .account-count-badge {
-  @apply inline-flex flex-shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 text-xs tabular-nums;
-  @apply bg-gray-100 text-gray-600 dark:bg-dark-600 dark:text-gray-400;
+  @apply inline-flex flex-shrink-0 items-center whitespace-nowrap text-xs tabular-nums;
 }
 
 .test-btn {
-  @apply flex-shrink-0 rounded p-1;
+  @apply relative flex-shrink-0 rounded p-1;
   @apply text-gray-400 hover:text-emerald-600 dark:hover:text-emerald-400;
   @apply hover:bg-emerald-50 dark:hover:bg-emerald-900/20;
   @apply transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 
-/* Dropdown animation */
-.select-dropdown-enter-active,
-.select-dropdown-leave-active {
-  transition: all 0.2s ease;
-}
-
-.select-dropdown-enter-from,
-.select-dropdown-leave-to {
-  opacity: 0;
-  transform: translateY(-8px);
-}
+/* The selection target spans the row. The independent test button sits above it. */
+.proxy-choice::after { content: ''; position: absolute; inset: 0; }
+.select-option:is(:hover, :focus-within) { outline: 1px solid currentColor; outline-offset: -4px; }
+.test-btn, .batch-test-btn { display: grid; place-items: center; width: var(--ag-g-31); height: var(--ag-g-31); }
+.test-btn { z-index: 1; }
+.test-btn:is(:hover, :focus-visible), .batch-test-btn:is(:hover, :focus-visible) { outline: 1px solid currentColor; outline-offset: -2px; }
 </style>

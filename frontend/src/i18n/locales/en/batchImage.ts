@@ -50,6 +50,7 @@ export default {
       submitJob: 'Submit job',
     },
     list: {
+      selectJob: 'Select job {id}',
       selectedJobs: 'Selected {count} job | Selected {count} jobs',
       expandChildren: 'Expand {n} subtask | Expand {n} subtasks',
       collapseChildren: 'Collapse subtasks',

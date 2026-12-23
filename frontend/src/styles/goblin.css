@@ -42,12 +42,9 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body :is(.btn-secondary, .btn-ghost, .input, .select-trigger, .filter-dropdown) { background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
 /* Native fields also appear without utility classes, including teleported options. */
 :root body :is(input:where(:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"])), textarea, select, option, optgroup) { background: var(--ag-paper); color: var(--ag-ink) !important; }
-/* [class*="badge-"] also matches .ag-badge-label, the separator inside a group badge; framing it drew a box inside
-   the badge (owner, 5 December: touching frames never double). :where() keeps the specificity unchanged. */
-:root body :is(.badge, [class*="badge-"]):where(:not(.ag-badge-label)) { border: 1px solid var(--ag-rule); background: var(--ag-paper) !important; color: var(--ag-ink) !important; }
-/* Tinted pills (a small rounded span with a pale background) are badges too: the tint becomes paper, so the same
-   1px rule keeps their box visible and lines them up with other values by their edge, not by invisible padding. */
-:root body span:is([class~="rounded"], [class~="rounded-md"], [class~="rounded-full"])[class*="px-"]:is([class*="py-0.5"], [class*="py-px"], [class*="py-1"]):is([class^="bg-"], [class*=" bg-"]):is([class*="-50 "], [class*="-100"], [class*="-200"]) { border: 1px solid var(--ag-rule); }
+/* Values inherit the row surface. Reserve frames for controls, sections and warning states. */
+:root body .badge { background-color: transparent !important; color: inherit !important; }
+:root body span:is([class~="rounded"], [class~="rounded-md"], [class~="rounded-full"])[class*="px-"]:is([class*="py-0.5"], [class*="py-px"], [class*="py-1"]):is([class*="bg-red-"], [class*="bg-rose-"], [class*="bg-orange-"], [class*="bg-yellow-"], [class*="bg-amber-"]) { border: 1px solid currentColor; }
 /* Status dots and latency bars say "good" or "not" by colour, which this theme removes; left as paper they vanish
    but still push their label sideways. Drawn in ink instead: solid for green states, an outline for the rest. */
 :root body :is(span, div, i)[class~="rounded-full"]:is([class~="h-1"][class~="w-1"], [class~="h-1.5"][class~="w-1.5"], [class~="h-2"][class~="w-2"], [class~="h-2.5"][class~="w-2.5"], [class~="h-3"][class~="w-3"], [class~="w-1"][class~="shrink-0"]):is([class^="bg-"], [class*=" bg-"]) { background: var(--ag-paper) !important; border: 1px solid var(--ag-ink) !important; }
@@ -64,14 +61,14 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body input::placeholder, :root body textarea::placeholder { color: var(--ag-ink) !important; opacity: .65; }
 :root body input { accent-color: var(--ag-ink); }
 :root body :is(h1, h2, h3, p, a, code) { overflow-wrap: anywhere; }
-:root body :is(.btn-primary, .btn-danger, .btn-success, .btn-warning, .tab-active, .tabs .active, .chip-tinted-active, .switch-active, [role="switch"][aria-checked="true"], [aria-pressed="true"]:not(.ag-theme-toggle), .select-option-selected, [class~="bg-primary-500"], [class~="bg-primary-600"], [class*="bg-gradient"][class~="text-white"], button[class~="bg-blue-500"]) {
+:root body :is(.btn-primary, .btn-danger, .btn-success, .btn-warning, .tab-active, .tabs .active, .chip-tinted-active, .switch-active, [aria-pressed="true"]:not(.ag-theme-toggle), .select-option-selected, [class~="bg-primary-500"], [class~="bg-primary-600"], [class*="bg-gradient"][class~="text-white"], button[class~="bg-blue-500"]) {
   background: var(--ag-action) !important; color: var(--ag-action-text) !important;
 }
 /* Selected text inverts the local paper/ink pair, so it never merges into the surface: ink fill on paper, paper fill on ink. */
 :root body { --ag-select-fill: var(--ag-ink); --ag-select-text: var(--ag-paper); }
-:root body :is(.btn-primary, .btn-danger, .btn-success, .btn-warning, .tab-active, .tabs .active, .chip-tinted-active, .switch-active, [role="switch"][aria-checked="true"], [aria-pressed="true"]:not(.ag-theme-toggle), .select-option-selected, [class~="bg-primary-500"], [class~="bg-primary-600"], [class*="bg-gradient"][class~="text-white"], button[class~="bg-blue-500"], [role="tab"][aria-selected="true"], [role="radio"][aria-checked="true"], .ag-status-warning, .ag-status-critical, .ag-switch[aria-checked="true"], .ag-help-tooltip, .ag-chart-tooltip, .model-icon-fallback, .date-picker-preset-active, .ag-usage-reset-action:not(:disabled)) { --ag-select-fill: var(--ag-paper); --ag-select-text: var(--ag-ink); }
+:root body :is(.btn-primary, .btn-danger, .btn-success, .btn-warning, .tab-active, .tabs .active, .chip-tinted-active, .switch-active, [aria-pressed="true"]:not(.ag-theme-toggle), .select-option-selected, [class~="bg-primary-500"], [class~="bg-primary-600"], [class*="bg-gradient"][class~="text-white"], button[class~="bg-blue-500"], [role="tab"][aria-selected="true"], [role="radio"][aria-checked="true"], .ag-status-warning, .ag-status-critical, .ag-switch[aria-checked="true"], .ag-help-tooltip, .ag-chart-tooltip, .model-icon-fallback, .date-picker-preset-active, .ag-usage-reset-action:not(:disabled)) { --ag-select-fill: var(--ag-paper); --ag-select-text: var(--ag-ink); }
 :root body ::selection { background: var(--ag-select-fill); color: var(--ag-select-text); -webkit-text-fill-color: var(--ag-select-text); }
-:root body :is(.btn-primary, .btn-danger, .btn-success, .btn-warning, .tab-active, .tabs .active, .chip-tinted-active, .switch-active, [role="switch"][aria-checked="true"], [aria-pressed="true"]:not(.ag-theme-toggle), .select-option-selected, [class~="bg-primary-500"], [class~="bg-primary-600"], [class*="bg-gradient"][class~="text-white"], button[class~="bg-blue-500"]) * { color: inherit !important; }
+:root body :is(.btn-primary, .btn-danger, .btn-success, .btn-warning, .tab-active, .tabs .active, .chip-tinted-active, .switch-active, [aria-pressed="true"]:not(.ag-theme-toggle), .select-option-selected, [class~="bg-primary-500"], [class~="bg-primary-600"], [class*="bg-gradient"][class~="text-white"], button[class~="bg-blue-500"]) * { color: inherit !important; }
 :root body .switch-thumb, :root body .switch-active .switch-thumb { background: var(--ag-paper) !important; border: 1px solid var(--ag-ink); }
 :root body .switch:not(.switch-active) .switch-thumb { background: var(--ag-ink) !important; }
 :root body :is([class~="bg-transparent"], [class*="hover:bg-"]) { background-image: none !important; }
@@ -85,9 +82,17 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .modal-header > button { flex-shrink: 0; }
 :root body .modal-footer { display: flex; flex-wrap: wrap; gap: 12px; }
 .ag-announcement-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 20px; font-size: 13px; }
-.ag-group-badge { max-width: 100%; border: 1px solid var(--ag-rule); white-space: normal; }
-.ag-group-badge > svg { flex-shrink: 0; }
-.ag-badge-label { padding: 2px 4px; border-left: 1px solid var(--ag-rule); font-size: 11px; }
+.ag-group-badge { display: inline-flex; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; gap: 3px 7px; white-space: normal; text-align: start; }
+.ag-group-identity { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; gap: 5px; }
+.ag-group-identity > svg { flex-shrink: 0; }
+.ag-group-identity > span { min-width: 0; overflow-wrap: anywhere; }
+.ag-badge-label { border-inline-start: 1px solid color-mix(in srgb, currentColor 32%, transparent); padding-inline-start: 7px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ag-readings { display: flex; flex-wrap: wrap; align-items: baseline; min-width: 0; gap: 4px 7px; }
+.ag-readings > span { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ag-readings > span + span { border-inline-start: 1px solid color-mix(in srgb, currentColor 32%, transparent); padding-inline-start: 7px; }
+.ag-reading { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; max-width: 100%; font-variant-numeric: tabular-nums; }
+.ag-reading > span { white-space: nowrap; }
+.ag-reading:is(.bg-red-100, .bg-yellow-100) { padding-inline: 4px; border: 1px solid currentColor; }
 .ag-workspace { width: 100%; }
 :root body .ag-workspace .ag-page-loading { top: 64px; }
 @media (min-width: 1024px) {
@@ -180,9 +185,7 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .chip-tinted-active { color: var(--ag-paper) !important; background: var(--ag-ink) !important; }
 :root body .chip-tinted-active * { color: inherit !important; }
 :root body [class~="h-full"]:is([class~="bg-green-500"], [class~="bg-red-500"], [class~="bg-amber-500"], [class~="bg-blue-500"]) { background: var(--ag-ink) !important; }
-/* Square switch thumbs retain a visible on/off position in both themes. */
-:root body [role="switch"] > span { background: var(--ag-ink) !important; border: 1px solid var(--ag-ink); }
-:root body [role="switch"][aria-checked="true"] > span { background: var(--ag-paper) !important; border-color: var(--ag-paper) !important; }
+/* The shared switch sets the track and thumb colours in ag-system.css. */
 :root body input[type="checkbox"].peer ~ [class~="peer"] { border: 1px solid var(--ag-rule); }
 :root body input[type="checkbox"].peer ~ [class~="peer"]::after { background: var(--ag-ink) !important; }
 :root body input[type="checkbox"].peer:checked ~ [class~="peer"] { background: var(--ag-ink) !important; }
@@ -236,7 +239,7 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 }
 /* Breakdown rows sit in the parent columns; the indent marks them as children. */
 @media (min-width: 701px) { :root body .ag-distribution-table .ag-breakdown-row > td:first-child:not(:only-child) { padding-left: 24px; } }
-:root body .code { background: var(--ag-paper) !important; border: 1px solid var(--ag-rule); }
+:root body .code { background: transparent !important; padding: 0; color: inherit !important; font-variant-numeric: tabular-nums; }
 /* Structural rules stay thin; interaction states carry the heavier outline. */
 :root body [class~="border-2"] { border-width: 1px !important; }
 :root body .ag-app-header { height: 64px; isolation: isolate; background: var(--ag-paper) !important; }
@@ -574,7 +577,10 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
 :root body .table-page-layout:not(.mobile-mode) .table-scroll-container { height: auto; max-height: 100%; }
 /* On short windows the table keeps room for several rows: when filters and pagination need more height than the
    window has, the page scrolls instead of squeezing the table down to its header row. */
-:root body .table-page-layout:not(.mobile-mode) .layout-section-scrollable { min-height: min(360px, 55vh); }
+@media (max-height: 720px) {
+  :root body .table-page-layout:not(.mobile-mode) { height: auto; }
+  :root body .table-page-layout:not(.mobile-mode) .table-scroll-container { max-height: max(290px, 55dvh); }
+}
 /* No space is held back for a scrollbar a table does not have, so header and row rules reach the frame's edge. */
 :root body .table-scroll-container .table-wrapper { scrollbar-gutter: auto; }
 /* One line weight: every box line is 1px, whatever width utility the markup asks for.

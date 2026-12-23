@@ -26,6 +26,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
+import { keepTabInDialog } from '@/utils/dialogFocus'
 import { useFloatingPanel, type FloatingWidth } from '@/composables/useFloatingPanel'
 
 defineOptions({ inheritAttrs: false })
@@ -101,7 +102,7 @@ const onPointerDown = (event: PointerEvent) => {
 }
 
 const onDocumentKeydown = (event: KeyboardEvent) => {
-  if (event.key !== 'Escape' || event.isComposing) return
+  if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   // Escape closes this menu only, not a dialog around it.
   event.preventDefault()
   event.stopPropagation()
@@ -135,6 +136,10 @@ const onKeydown = (event: KeyboardEvent) => {
       if (!typing) focusAt(list.length - 1)
       break
     case 'Tab':
+      if (props.role === 'dialog' && panelRef.value) {
+        keepTabInDialog(event, panelRef.value)
+        return
+      }
       // Leave the menu where it was opened: Tab carries on after the trigger, Shift+Tab lands on it.
       if (event.shiftKey) event.preventDefault()
       close(true)

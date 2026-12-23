@@ -87,12 +87,14 @@
             class="ag-header-readout"
             :aria-expanded="cashPanel.open.value"
             aria-controls="header-cash-panel"
+            :aria-label="`${t('subscriptionProgress.cashBalance')} ${formatHeaderMoney(availableBalance)}`"
+            aria-haspopup="dialog"
             @click="cashPanel.toggle"
           >
             <span class="ag-header-readout-caption">
-              {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden sm:inline"> · {{ balanceFrozenLabel }}</span>
+              {{ t('subscriptionProgress.cashBalance') }}<span v-if="frozenBalance > 0" class="hidden xl:inline"> · {{ balanceFrozenLabel }}</span>
             </span>
-            <span class="ag-header-readout-value ag-header-cash-value">{{ formatHeaderMoney(availableBalance) }}</span>
+            <span class="ag-header-readout-value ag-header-cash-value">{{ formatCompactBalance(availableBalance, locale) }}</span>
           </button>
           <div
             v-if="cashPanel.open.value"
@@ -193,7 +195,7 @@
 <script setup lang="ts">
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import { useMediaQuery } from '@vueuse/core'
-import { formatCny } from '@/utils/currency'
+import { formatCompactBalance, formatSubscriptionMoney as formatHeaderMoney } from '@/utils/subscriptionQuota'
 
 import { ref, computed, onBeforeUnmount, watch } from 'vue'
 import { glitchNow } from '@/components/brand/glitchClock'
@@ -216,7 +218,7 @@ import { useHeaderPanel } from '@/composables/useHeaderPanel'
 
 const router = useRouter()
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()
@@ -327,11 +329,6 @@ async function handleLogout() {
     console.error('Logout error:', error)
   }
   await router.push('/login')
-}
-
-function formatHeaderMoney(value: number) {
-  const converted = formatCny(value, 2)
-  return converted === '-' ? `$${value.toFixed(2)}` : converted
 }
 
 onBeforeUnmount(() => {

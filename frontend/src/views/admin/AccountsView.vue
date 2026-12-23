@@ -247,7 +247,7 @@
                     </a>
                   </template>
                 </HelpTooltip>
-                <span v-else class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+                <RecordName v-else :name="value" />
                 <button
                   v-if="row.type === 'apikey' || (row.platform === 'antigravity' && row.type === 'upstream')"
                   type="button"
@@ -511,6 +511,7 @@
 </template>
 
 <script setup lang="ts">
+import RecordName from '@/components/common/RecordName.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import { ref, reactive, computed, defineAsyncComponent, onMounted, onUnmounted, toRaw, watch } from 'vue'
 import { useElementSize, useIntervalFn } from '@vueuse/core'

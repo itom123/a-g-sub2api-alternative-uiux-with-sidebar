@@ -11,6 +11,7 @@
         :platform="platform"
         :subscription-type="subscriptionType"
         :show-rate="false"
+        :truncate="false"
         class="groupOptionItemBadge"
       />
       <!-- Row 2: description with top spacing -->
@@ -133,7 +134,7 @@ const ratePillClass = computed(() => {
 <style scoped>
 /* Selection identities are body copy; compact badges elsewhere keep their size. */
 .groupOptionItemBadge { align-items: flex-start; border: 0 !important; padding: 0; }
-.groupOptionItemBadge :deep(span.min-w-0) {
+.groupOptionItemBadge :deep(.ag-group-name) {
   font-size: var(--ag-type-body);
   line-height: var(--ag-lead-body);
   font-weight: 600;

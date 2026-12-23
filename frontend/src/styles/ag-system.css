@@ -518,15 +518,23 @@ html.dark {
 @media (max-width: 639px) {
   :root body .ag-header-actions :is(.subscription-mini-trigger, .ag-header-readout):not(#ag) { padding-inline: var(--ag-g-5); }
   :root body .ag-header-actions :is(.subscription-mini-value, .ag-header-readout-value):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-g-15); }
-  :root body .ag-header-actions .subscription-mini-more:not(#ag) { display: none; }
+  :root body .ag-header-actions .subscription-mini-more:not(#ag),
+  :root body .ag-header-actions .ag-header-tools:not(#ag) { display: none; }
+  :root body .ag-header-actions .ag-header-cash:not(#ag) { flex: none; }
 }
 
 /* Below 1024px the header wraps: actions on the first row, the zone / page location on its own row. */
 @media (max-width: 1023px) {
   :root body .ag-app-header:not(#ag) { height: auto; min-height: 64px; }
-  :root body .ag-header-content:not(#ag) { flex-wrap: wrap; row-gap: var(--ag-space-2); height: auto; padding-top: var(--ag-space-3); padding-bottom: var(--ag-space-3); }
-  :root body .ag-header-actions:not(#ag) { flex: 1 1 auto; }
-  :root body .ag-header-location:not(#ag) { order: 3; flex: 1 0 100%; }
+  :root body .ag-header-content:not(#ag) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--ag-space-2) var(--ag-g-7);
+    height: auto;
+    padding-block: var(--ag-space-3);
+  }
+  :root body .ag-header-actions:not(#ag) { max-width: none; min-width: 0; gap: var(--ag-g-5); }
+  :root body .ag-header-location:not(#ag) { grid-row: 2; grid-column: 1 / -1; }
   :root body .ag-breadcrumb-page:not(#ag) { font-size: 15px; }
 }
 
@@ -865,10 +873,14 @@ html.dark {
 :root body .badge:not(#ag) {
   gap: var(--ag-g-4);
   min-height: var(--ag-g-24);
-  padding: 0 var(--ag-g-7);
+  padding: 0;
+  font-variant-numeric: tabular-nums;
   font-size: var(--ag-type-caption);
   line-height: 22px;
 }
+:root body .badge:is(.badge-warning, .badge-danger, .ag-status-critical, .ag-status-warning):not(#ag),
+:root body :is(a, button).badge:not(#ag) { padding-inline: var(--ag-g-7); }
+:root body :is(a, button).badge:not(#ag) { border: 1px solid currentColor; }
 :root body .badge > svg:not(#ag) { width: var(--ag-type-caption); height: var(--ag-type-caption); flex: none; }
 :root body .badge > .ag-icon:not(#ag) { width: var(--ag-icon-control-sm); height: var(--ag-icon-control-sm); }
 
@@ -892,6 +904,20 @@ html.dark {
 :root body :is(.modal-footer, .dialog-footer):not(#ag) { gap: var(--ag-gap-group); }
 :root body .table :is(th, td):not(#ag) { padding: var(--ag-g-12) var(--ag-g-15); }
 :root body .table-wrapper :is(th, td):not(#ag) { padding-block: var(--ag-g-12); }
+.table-scroll-container { container: ag-table / inline-size; }
+:root body .table-wrapper .ag-auto-table :is(th, td)[data-column]:not(#ag) {
+  padding-inline: clamp(var(--ag-g-7), 1cqi, var(--ag-g-15));
+}
+:root body .table-wrapper .ag-auto-table:has(th:nth-child(9)) :is(th, td)[data-column]:not(#ag) {
+  padding-inline: clamp(var(--ag-g-7), 0.65cqi, var(--ag-g-12));
+}
+/* The same surface runs under scrolling and pinned cells. Checkmarks still show selection without colour. */
+:root body .table-body > tr[data-row-id]:is(:hover, :focus-within) > td:not(#ag),
+:root body .table-header th[aria-sort]:is(:hover, :focus-visible):not(#ag) { background-color: var(--ag-paper-2) !important; }
+:root body .table-body > tr[aria-selected='true'] > td:not(#ag),
+:root body .data-card[data-selected='true']:not(#ag) { background-color: var(--ag-zone-tint) !important; }
+:root body .table-wrapper :is(th[aria-sort], tr[tabindex]):focus-visible:not(#ag),
+:root body :is(.table-wrapper, .data-card)[tabindex]:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: -3px; }
 :root body :is(.table th, .table-wrapper th):not(#ag) { font-size: var(--ag-type-caption); line-height: var(--ag-lead-body); }
 :root body .ag-toolbar:not(#ag) { gap: var(--ag-gap-group); }
 /* List toolbars fit themselves onto one line (composables/useToolbarFit.ts; owner, 6 December: two rows left "左上角
@@ -941,8 +967,16 @@ html.dark {
 }
 
 /* Page rhythm: 15px gutter on phones, 24px from 768px; 24px between sections. */
-:root body main.ag-workspace:not(#ag) { padding: var(--ag-g-15); }
-@media (min-width: 768px) { :root body main.ag-workspace:not(#ag) { padding: var(--ag-g-24); } }
+/* One content edge for navigation, tables and diagrams. The sidebar owns its own 256px. */
+.ag-shell { --ag-page-inset: var(--ag-g-15); --ag-page-limit: 1920px; }
+@media (min-width: 768px) { .ag-shell { --ag-page-inset: var(--ag-g-24); } }
+:root body :is(main.ag-workspace, .ag-header-content):not(#ag) {
+  max-width: var(--ag-page-limit);
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: var(--ag-page-inset);
+}
+:root body main.ag-workspace:not(#ag) { padding-block: var(--ag-page-inset); }
 :root body .page-header:not(#ag) { margin-bottom: var(--ag-g-24); }
 :root body .page-description:not(#ag) { margin-top: var(--ag-g-9); }
 
@@ -1335,7 +1369,7 @@ html.dark {
 :root body .ag-switch[aria-checked='true'] > .ag-switch-track:not(#ag) { background: var(--ag-ink) !important; }
 :root body .ag-switch[aria-checked='true'] > .ag-switch-track > .ag-switch-knob:not(#ag) { transform: translate(16px, -50%); background: var(--ag-paper) !important; }
 :root body .ag-switch > .ag-switch-label:not(#ag) { color: var(--ag-ink) !important; }
-:root body .ag-switch:hover > .ag-switch-track:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 2px; }
+:root body .ag-switch:not(:disabled):hover > .ag-switch-track:not(#ag) { outline: 1px solid var(--ag-ink); outline-offset: 2px; }
 :root body .ag-switch:focus-visible:not(#ag) { outline: 2px solid var(--ag-ink); outline-offset: 3px; }
 :root body .ag-switch:disabled:not(#ag) { opacity: 0.55; }
 /* A switch whose label is data (a model id) may wrap its label instead. */

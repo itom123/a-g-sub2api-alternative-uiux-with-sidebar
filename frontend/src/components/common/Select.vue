@@ -6,12 +6,14 @@
       @click="toggle"
       :disabled="disabled"
       :aria-expanded="isOpen"
-      :aria-haspopup="true"
+      aria-haspopup="listbox"
+      :aria-controls="isOpen ? listId : undefined"
       :id="id"
-      :aria-label="ariaLabel ?? 'Select option'"
-      :aria-describedby="ariaDescribedby"
+      :aria-label="ariaLabel || selectedLabel || placeholderText"
+      :aria-describedby="ariaDescribedby || (ariaLabel ? valueId : undefined)"
       :class="[
         'select-trigger',
+        canClear && 'select-has-clear',
         isOpen && 'select-trigger-open',
         error && 'select-trigger-error',
         disabled && 'select-trigger-disabled'
@@ -19,22 +21,10 @@
       @keydown.down.prevent="onTriggerKeyDown"
       @keydown.up.prevent="onTriggerKeyDown"
     >
-      <span class="select-value">
+      <span :id="valueId" class="select-value">
         <slot name="selected" :option="selectedOption">
           {{ selectedLabel }}
         </slot>
-      </span>
-      <span
-        v-if="clearable && hasValue && !disabled"
-        class="select-clear"
-        role="button"
-        tabindex="-1"
-        aria-label="Clear selection"
-        @click.stop="clearSelection"
-        @mousedown.stop
-        @keydown.enter.stop.prevent="clearSelection"
-      >
-        <Icon name="x" size="sm" />
       </span>
       <span class="select-icon">
         <Icon
@@ -44,6 +34,16 @@
         />
       </span>
     </button>
+    <button
+      v-if="canClear"
+      type="button"
+      class="select-clear"
+      :aria-label="t('common.clearValue', { value: selectedLabel })"
+      :title="t('common.clearValue', { value: selectedLabel })"
+      @click.stop="clearSelection"
+    >
+      <Icon name="x" size="sm" />
+    </button>
 
     <!-- Teleport dropdown to body to escape stacking context -->
     <Teleport to="body">
@@ -52,9 +52,6 @@
           v-if="isOpen"
           ref="dropdownRef"
           class="select-dropdown-portal"
-          :class="[instanceId]"
-          role="listbox"
-          tabindex="-1"
           @click.stop
           @mousedown.stop
           @keydown="onDropdownKeyDown"
@@ -65,6 +62,11 @@
             <input
               ref="searchInputRef"
               v-model="searchQuery"
+              role="combobox"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              :aria-controls="listId"
+              :aria-activedescendant="focusedOptionId"
               type="text"
               :placeholder="searchPlaceholderText"
               :aria-label="searchPlaceholderText"
@@ -74,10 +76,19 @@
           </div>
 
           <!-- Options list -->
-          <div class="select-options" ref="optionsListRef">
+          <div
+            :id="listId"
+            ref="optionsListRef"
+            class="select-options"
+            role="listbox"
+            tabindex="-1"
+            :aria-label="ariaLabel || selectedLabel || placeholderText"
+            :aria-activedescendant="isSearchable ? undefined : focusedOptionId"
+          >
             <div
               v-for="(option, index) in filteredOptions"
               :key="`${typeof getOptionValue(option)}:${String(getOptionValue(option) ?? '')}`"
+              :id="`${listId}-${index}`"
               role="option"
               :aria-selected="isSelected(option)"
               :aria-disabled="isOptionDisabled(option)"
@@ -120,15 +131,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, useId, onUnmounted, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Icon from '@/components/icons/Icon.vue'
 import { useFloatingPanel } from '@/composables/useFloatingPanel'
 
 const { t } = useI18n()
 
-// Instance ID for unique click-outside detection
-const instanceId = `select-${Math.random().toString(36).substring(2, 9)}`
+// A stable ID links the trigger, search field, list and options.
+const listId = `select-${useId()}`
+const valueId = `${listId}-value`
 
 export interface SelectOption {
   value: string | number | boolean | null
@@ -184,6 +196,7 @@ const emit = defineEmits<Emits>()
 const isOpen = ref(false)
 const searchQuery = ref('')
 const focusedIndex = ref(-1)
+const focusedOptionId = computed(() => focusedIndex.value >= 0 ? `${listId}-${focusedIndex.value}` : undefined)
 const containerRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<HTMLButtonElement | null>(null)
 const searchInputRef = ref<HTMLInputElement | null>(null)
@@ -267,6 +280,7 @@ const hasValue = computed(
   () => props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== ''
 )
 
+const canClear = computed(() => props.clearable && hasValue.value && !props.disabled)
 const filteredOptions = computed(() => {
   let opts = props.options as any[]
   // 远程搜索模式不在本地过滤（选项即服务端搜索结果的一页）。
@@ -333,8 +347,10 @@ watch(() => props.disabled, (disabled) => {
   if (disabled) isOpen.value = false
 })
 
-watch(isOpen, (open) => {
+watch(isOpen, (open, _, onCleanup) => {
   if (open) {
+    document.addEventListener('pointerdown', handleClickOutside, true)
+    onCleanup(() => document.removeEventListener('pointerdown', handleClickOutside, true))
     // Reset focused index to current selection or first item
     if (filteredOptions.value.length === 0) {
       focusedIndex.value = -1
@@ -349,8 +365,9 @@ watch(isOpen, (open) => {
     if (isSearchable.value) {
       nextTick(() => searchInputRef.value?.focus({ preventScroll: true }))
     } else {
-      nextTick(() => dropdownRef.value?.focus({ preventScroll: true }))
+      nextTick(() => optionsListRef.value?.focus({ preventScroll: true }))
     }
+    if (focusedIndex.value >= 0) scrollToFocused()
   } else {
     searchQuery.value = ''
     focusedIndex.value = -1
@@ -384,6 +401,8 @@ const clearSelection = () => {
   if (props.disabled) return
   emit('update:modelValue', null)
   emit('change', null, null)
+  isOpen.value = false
+  triggerRef.value?.focus({ preventScroll: true })
 }
 
 // Keyboards
@@ -396,6 +415,13 @@ const onTriggerKeyDown = () => {
 const onDropdownKeyDown = (e: KeyboardEvent) => {
   if (e.isComposing) return
   switch (e.key) {
+    case 'Home':
+    case 'End':
+      if (isSearchable.value) return
+      e.preventDefault()
+      focusedIndex.value = e.key === 'Home' ? findNextEnabledIndex(0) : findPrevEnabledIndex(filteredOptions.value.length - 1)
+      if (focusedIndex.value >= 0) scrollToFocused()
+      break
     case 'ArrowDown':
       e.preventDefault()
       focusedIndex.value = findNextEnabledIndex(focusedIndex.value + 1)
@@ -406,7 +432,9 @@ const onDropdownKeyDown = (e: KeyboardEvent) => {
       focusedIndex.value = findPrevEnabledIndex(focusedIndex.value - 1)
       if (focusedIndex.value >= 0) scrollToFocused()
       break
+    case ' ':
     case 'Enter':
+      if (e.key === ' ' && isSearchable.value) return
       e.preventDefault()
       if (focusedIndex.value >= 0 && focusedIndex.value < filteredOptions.value.length) {
         const opt = filteredOptions.value[focusedIndex.value]
@@ -415,11 +443,14 @@ const onDropdownKeyDown = (e: KeyboardEvent) => {
       break
     case 'Escape':
       e.preventDefault()
+      e.stopPropagation()
       isOpen.value = false
-      triggerRef.value?.focus()
+      triggerRef.value?.focus({ preventScroll: true })
       break
     case 'Tab':
+      // Continue in form order from the trigger, even though the list lives under body.
       isOpen.value = false
+      triggerRef.value?.focus({ preventScroll: true })
       break
   }
 }
@@ -439,23 +470,12 @@ const scrollToFocused = () => {
   })
 }
 
-const handleClickOutside = (event: MouseEvent) => {
-  const target = event.target as HTMLElement
-  // Check if click is inside THIS specific instance's dropdown or trigger
-  const isInDropdown = !!target.closest(`.${instanceId}`)
-  const isInTrigger = containerRef.value?.contains(target)
-
-  if (!isInDropdown && !isInTrigger && isOpen.value) {
-    isOpen.value = false
-  }
+const handleClickOutside = (event: PointerEvent) => {
+  const target = event.target as Node
+  if (!dropdownRef.value?.contains(target) && !containerRef.value?.contains(target)) isOpen.value = false
 }
 
-onMounted(() => {
-  document.addEventListener('click', handleClickOutside)
-})
-
 onUnmounted(() => {
-  document.removeEventListener('click', handleClickOutside)
   if (remoteSearchTimer) {
     clearTimeout(remoteSearchTimer)
     remoteSearchTimer = null
@@ -496,11 +516,19 @@ onUnmounted(() => {
   @apply flex-shrink-0 text-gray-400 dark:text-dark-400;
 }
 
+.select-has-clear .select-value { padding-inline-end: var(--ag-g-31); }
 .select-clear {
-  @apply flex flex-shrink-0 cursor-pointer items-center justify-center;
-  @apply rounded text-gray-400 transition-colors;
-  @apply hover:text-gray-600 dark:hover:text-gray-200;
+  display: flex;
+  position: absolute;
+  inset-inline-end: 36px;
+  top: 50%;
+  transform: translateY(-50%);
+  align-items: center;
+  justify-content: center;
+  width: var(--ag-g-31);
+  height: var(--ag-g-31);
 }
+.select-clear:is(:hover, :focus-visible) { outline: 1px solid var(--ag-ink); outline-offset: -4px; }
 </style>
 
 <style>

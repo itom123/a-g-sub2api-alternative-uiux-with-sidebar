@@ -24,7 +24,7 @@ export default {
     unknown: 'Unknown',
     oneTime: 'One-time',
     planFallback: 'Plan #{id}',
-    morePlans: '+{count} plans',
+    morePlans: '+{count} plan | +{count} plans',
     loading: 'Loading subscriptions…',
     loadError: 'Subscription quotas could not be loaded.',
     refreshError: 'Refresh failed. Showing the last successful snapshot.',

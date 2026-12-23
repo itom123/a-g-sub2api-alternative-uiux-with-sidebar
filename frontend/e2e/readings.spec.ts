@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test'
+import { keys, prepare, subscriptionFixtures } from './fixtures'
+import { rowActionRoutes } from './row-action-fixtures'
+
+for (const locale of ['en', 'zh'] as const) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`key readings and actions fit the workspace in ${locale} ${theme}`, async ({ page }, info) => {
+      test.setTimeout(120_000)
+      await prepare(page, theme, true, 'user', locale, subscriptionFixtures)
+      await rowActionRoutes(page)
+      await page.goto('/keys')
+      const group = page.getByTestId('key-group-button').first()
+      await expect(group).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      const widths = info.project.name === 'phone' ? [320, 360, 390, 639, 640, 768] : [1023, 1024, 1280, 1440, 1600, 1612, 1920, 2560]
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 900 })
+        await expect(group).toBeVisible()
+        await expect.poll(() => page.evaluate(() => {
+          const issues: string[] = []
+          const page = document.querySelector('.ag-keys-page')!
+          const scroll = page.querySelector('.table-wrapper')
+          if (document.documentElement.scrollWidth > innerWidth + 1) issues.push('document')
+          if (scroll && scroll.scrollWidth > scroll.clientWidth + 1) issues.push('hidden column')
+          for (const el of document.querySelectorAll<HTMLElement>('.ag-header-readout-value, .subscription-mini-value, .ag-quota-reading, .ag-key-group-button')) {
+            if (el.scrollWidth > el.clientWidth + 1) issues.push(el.className)
+          }
+          for (const el of page.querySelectorAll('.code, .ag-group-badge, .ag-reading, .badge-success')) {
+            const style = getComputedStyle(el)
+            if (parseFloat(style.borderTopWidth) || parseFloat(style.borderBottomWidth)) issues.push('framed value')
+          }
+          return issues
+        }), { message: `readings at ${width}px` }).toEqual([])
+        await expect(page.locator('.ag-quota-reading [role="meter"]').first()).toHaveAttribute('aria-valuenow', '20')
+      }
+      await group.focus()
+      await page.keyboard.press('Enter')
+      const picker = page.getByTestId('key-group-picker')
+      await expect(picker.getByRole('searchbox')).toBeFocused()
+      await page.keyboard.press('ArrowDown')
+      await expect(picker.locator('.ag-group-picker-options button').first()).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(group).toBeFocused()
+    })
+  }
+}
+
+test('long names expand on demand and the key remains masked', async ({ page }) => {
+  await prepare(page, 'dark', true, 'user', 'zh', subscriptionFixtures)
+  await rowActionRoutes(page)
+  const name = '长期研究数据分析项目 — ' + 'north-east-dispatch-'.repeat(4)
+  const key = { ...keys[0], key: 'fixture-DO-NOT-DISPLAY-verbatim', name, quota_used: 9876543.21, quota: 12345678.90 }
+  await page.route(url => url.pathname === '/api/v1/keys', route => route.fulfill({
+    json: { code: 0, data: { items: [key], total: 1, page: 1, page_size: 20, pages: 1 } },
+  }))
+  await page.goto('/keys')
+  const summary = page.locator('.ag-key-name summary')
+  await expect(summary).toContainText(name)
+  await summary.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('details.ag-record-name')).toHaveAttribute('open', '')
+  await expect(page.locator('.ag-key-name summary > span')).toHaveJSProperty('textContent', name)
+  await expect(page.locator('body')).not.toContainText('DO-NOT-DISPLAY')
+  await expect(page.locator('.ag-quota-reading')).toHaveAttribute('data-tone', 'warn')
+  await expect(page.locator('.ag-quota-reading [role="meter"]')).toHaveAttribute('aria-valuetext', '¥69135802.47 / ¥86419752.30')
+})

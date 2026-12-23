@@ -154,7 +154,7 @@ for (const theme of ['light', 'dark'] as const) {
         // Settings remain reachable without replacing the overview, and closing reloads config/data.
         await monitor.getByRole('button', { name: locale === 'zh' ? '监控设置' : 'Monitor settings' }).click()
         await expect(page.getByRole('dialog')).toBeVisible()
-        await page.getByRole('button', { name: 'Close modal' }).click()
+        await page.getByRole('button', { name: locale === 'zh' ? '关闭对话框' : 'Close modal' }).click()
         empty = true
         await monitor.getByTestId('refresh-button').click()
         await expect(monitor.getByTestId('monitor-success')).toHaveText('—')

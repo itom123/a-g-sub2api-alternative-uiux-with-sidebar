@@ -133,9 +133,7 @@
           @sort="handleSort"
         >
           <template #cell-name="{ value }">
-            <span class="font-medium text-gray-900 dark:text-white">{{
-              value
-            }}</span>
+            <RecordName :name="value" />
           </template>
 
           <template #cell-id="{ value }">
@@ -4150,6 +4148,7 @@
 </template>
 
 <script setup lang="ts">
+import RecordName from '@/components/common/RecordName.vue'
 import { isManagedOpenClawGroup } from '@/utils/openclaw'
 import CurrencyInput from '@/components/common/CurrencyInput.vue'
 

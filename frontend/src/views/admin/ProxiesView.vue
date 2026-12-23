@@ -119,7 +119,7 @@
           </template>
 
           <template #cell-name="{ value }">
-            <span class="font-medium text-gray-900 dark:text-white">{{ value }}</span>
+            <RecordName :name="value" />
           </template>
 
           <template #cell-protocol="{ value }">
@@ -817,6 +817,7 @@
 </template>
 
 <script setup lang="ts">
+import RecordName from '@/components/common/RecordName.vue'
 import RevealButton from '@/components/common/RevealButton.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'

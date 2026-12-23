@@ -254,7 +254,7 @@
                 : LATENCY_BAR_CLASSES[durationSeverity(row.duration_ms ?? 0)]"
               aria-hidden="true"
             ></span>
-            <div class="grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs">
+            <div class="ag-latency-grid grid grid-cols-[max-content_max-content] items-baseline gap-x-2 gap-y-0.5 text-xs">
               <span class="text-gray-400 dark:text-gray-500">{{ t('usage.latencyFirstToken') }}</span>
               <span v-if="row.first_token_ms != null" class="font-medium tabular-nums" :class="LATENCY_TEXT_CLASSES[firstTokenSeverity(row.first_token_ms)]">{{ formatDuration(row.first_token_ms) }}</span>
               <span v-else class="text-gray-400 dark:text-gray-500">-</span>
@@ -831,3 +831,15 @@ const hideTokenTooltip = () => {
   tokenTooltipData.value = null
 }
 </script>
+
+<style scoped>
+/* On a card, align all three measurements with the other amounts. */
+:deep(.data-card-value) .ag-latency-grid {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+:deep(.data-card-value) .ag-latency-grid > :nth-child(even) {
+  text-align: right;
+  white-space: nowrap;
+}
+</style>

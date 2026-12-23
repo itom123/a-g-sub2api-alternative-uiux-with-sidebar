@@ -68,6 +68,39 @@ describe('DataTable', () => {
     localStorage.clear()
   })
 
+  it('lets a keyboard user sort the same columns on the table and its cards', async () => {
+    const wrapper = mount(DataTable, { props: {
+      columns: [{ key: 'name', label: 'Name', sortable: true }, { key: 'id', label: 'ID', sortable: true }],
+      data: [{ id: 1, name: 'Case' }], serverSideSort: true, defaultSortKey: 'name', defaultSortOrder: 'asc'
+    } })
+    const heading = wrapper.get('th[data-column="id"]')
+    await heading.trigger('keydown', { key: 'Enter' })
+    expect(heading.attributes('aria-sort')).toBe('ascending')
+    await heading.trigger('keydown', { key: ' ' })
+    expect(heading.attributes('aria-sort')).toBe('descending')
+    await wrapper.setProps({ cards: true })
+    const sort = wrapper.get('select')
+    expect((sort.element as HTMLSelectElement).value).toBe('id')
+    await sort.setValue('name')
+    await wrapper.get('.ag-card-sort button').trigger('click')
+    expect(wrapper.emitted('sort')).toEqual([['id', 'asc'], ['id', 'desc'], ['name', 'asc'], ['name', 'desc']])
+    wrapper.unmount()
+  })
+
+  it.each([true, false])('keeps nested actions independent of the row in card mode %s', async cards => {
+    const wrapper = mount(DataTable, {
+      props: { cards, clickableRows: true, columns: [{ key: 'name', label: 'Name' }], data: [{ id: 1, name: 'Case' }] },
+      slots: { 'cell-name': '<button><span>Delete</span></button>' }
+    })
+    const row = wrapper.get(cards ? '.data-card' : 'tbody tr')
+    await row.get('button span').trigger('click')
+    expect(wrapper.emitted('rowClick')).toBeUndefined()
+    await row.trigger('keydown', { key: 'Enter' })
+    await row.trigger('click')
+    expect(wrapper.emitted('rowClick')).toHaveLength(2)
+    wrapper.unmount()
+  })
+
   it('keeps fixed utility widths while leaving name flexible', () => {
     const wrapper = mount(DataTable, {
       props: {

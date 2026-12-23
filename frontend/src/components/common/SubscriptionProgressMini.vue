@@ -21,11 +21,17 @@
     >
       <!-- A header readout (ag-system.css §4): the plan, and how many more, over what is left, with the limiting window's
            meter as a 2px line under it in the same colour as the panel's bar. -->
-      <span class="subscription-mini-name">{{ selected ? planName(selected) : t('subscriptionProgress.title') }}<span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ t('subscriptionProgress.morePlans', { count: plans.length - 1 }) }}</span></span>
+      <span class="subscription-mini-name">
+        <span :class="{ 'subscription-wide': finiteWindow }">
+          {{ selected ? planName(selected) : t('subscriptionProgress.title') }}
+          <span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ t('subscriptionProgress.morePlans', { count: plans.length - 1 }, plans.length - 1) }}</span>
+        </span>
+        <span v-if="finiteWindow" class="subscription-narrow"><span class="subscription-period">{{ periodLabel(finiteWindow) }}</span>{{ t('subscriptionProgress.remaining') }}</span>
+      </span>
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
         <template v-if="selected">
-          <span v-if="selected.state === 'finite' && selected.limitingWindow">
-            {{ periodLabel(selected.limitingWindow) }} {{ t('subscriptionProgress.remaining') }} {{ money(selected.limitingWindow.remaining!) }}
+          <span v-if="finiteWindow">
+            <span class="subscription-wide">{{ periodLabel(finiteWindow) }} {{ t('subscriptionProgress.remaining') }}</span>{{ formatCompactBalance(finiteWindow.remaining!, locale) }}
           </span>
           <span v-else>{{ t(`subscriptionProgress.${selected.state === 'unlimited' ? 'unlimited' : 'unknown'}`) }}</span>
         </template>
@@ -104,7 +110,7 @@ import { useHeaderPanel } from '@/composables/useHeaderPanel'
 import { useSubscriptionStore } from '@/stores'
 import { weeklySubscriptionAllowances } from '@/utils/subscriptionDisplay'
 import { FeatureFlags, isFeatureFlagEnabled } from '@/utils/featureFlags'
-import { formatSubscriptionMoney as money, getExpirationDateRelation } from '@/utils/subscriptionQuota'
+import { formatCompactBalance, formatSubscriptionMoney as money, getExpirationDateRelation } from '@/utils/subscriptionQuota'
 import type { SubscriptionAllowance, SubscriptionQuotaWindow } from '@/utils/subscriptionQuota'
 
 const { t, locale } = useI18n()
@@ -115,6 +121,7 @@ const panel = useHeaderPanel(containerRef)
 const subscriptionFeatureEnabled = computed(() => isFeatureFlagEnabled(FeatureFlags.subscription))
 const plans = computed(() => weeklySubscriptionAllowances(subscriptionStore.allowances))
 const selected = computed(() => plans.value[0])
+const finiteWindow = computed(() => selected.value?.state === 'finite' && selected.value.limitingWindow)
 const visible = computed(() => plans.value.length > 0 || !subscriptionStore.loaded || Boolean(subscriptionStore.error))
 const triggerLabel = computed(() => {
   if (!selected.value) return t('subscriptionProgress.viewDetails')
@@ -210,6 +217,14 @@ onBeforeUnmount(() => {
 .subscription-mini-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subscription-mini-value { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .subscription-mini-more { margin-inline-start: 0.4rem; }
+.subscription-narrow { display: none; }
+.subscription-mini-value .subscription-wide, .subscription-period { margin-inline-end: 0.6em; }
+@media (max-width: 359px) { .subscription-period { display: none; } }
+/* Retain the period and the balance first. All plans stay in the same disclosure. */
+@media (max-width: 1279px) {
+  .subscription-wide { display: none; }
+  .subscription-narrow { display: inline; }
+}
 /* The limiting window's meter in the readout: a 2px line along the control's foot, clear of the figure's descenders;
    while the panel is open the ink foot takes its place and the panel shows the full meters. */
 .subscription-mini-line { position: absolute; right: var(--ag-g-9, 9px); bottom: 0; left: var(--ag-g-9, 9px); height: 2px; background: color-mix(in srgb, currentColor 14%, transparent); }

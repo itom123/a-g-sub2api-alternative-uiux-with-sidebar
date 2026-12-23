@@ -35,7 +35,7 @@ const fmt = (v: number) => cnyNumber(v)
 <template>
   <span
     :class="[
-      'inline-flex items-center gap-1 rounded-md px-1.5 py-px text-[10px] font-medium leading-tight',
+      'ag-reading text-xs font-medium',
       badgeClass
     ]"
     :title="tooltip"
