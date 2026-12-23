@@ -1,21 +1,21 @@
 <template>
   <BaseDialog :show="show" :title="t('admin.promptAudit.events.detailTitle')" width="extra-wide" @close="$emit('close')">
     <div v-if="loading" class="py-12 text-center text-sm text-gray-500" aria-busy="true">{{ t('common.loading') }}</div>
-    <div v-else-if="event" class="flex flex-col">
+    <div v-else-if="event" class="event-detail flex min-w-0 flex-col">
       <div class="ag-segmented" role="tablist" :aria-label="t('admin.promptAudit.events.detailTitle')" @keydown="navigateOptions">
-        <button v-for="tab in tabs" :key="tab" type="button" role="tab" :aria-selected="activeTab === tab" :tabindex="activeTab === tab ? 0 : -1" class="rounded-md px-3 py-1.5 text-sm" :class="activeTab === tab ? 'bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300' : 'text-gray-600 dark:text-dark-300'" @click="activeTab = tab">
+        <button v-for="tab in tabs" :key="tab" type="button" role="tab" :id="`${panelId}-${tab}`" :aria-controls="panelId" :aria-selected="activeTab === tab" :tabindex="activeTab === tab ? 0 : -1" class="rounded-md px-3 py-1.5 text-sm" :class="activeTab === tab ? 'bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300' : 'text-gray-600 dark:text-dark-300'" @click="activeTab = tab">
           {{ t(`admin.promptAudit.events.tabs.${tab}`) }}
         </button>
       </div>
 
       <!-- Fixed panel height so switching tabs does not resize the dialog -->
-      <div class="mt-5 h-[min(62vh,36rem)] overflow-y-auto" data-test="event-detail-tab-panel">
-        <div v-show="activeTab === 'summary'" class="grid gap-5 lg:grid-cols-2" role="tabpanel">
+      <div ref="scroller" class="event-content mt-5 h-[min(62vh,36rem)] overflow-y-auto" data-test="event-detail-tab-panel">
+        <div v-if="activeTab === 'summary'" class="event-columns grid gap-5" role="tabpanel" :id="panelId" :aria-labelledby="`${panelId}-${activeTab}`" tabindex="0">
           <div>
             <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.promptAudit.events.promptFull') }}</h4>
-            <pre class="mt-2 max-h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-4 text-sm text-gray-700 dark:bg-dark-900 dark:text-dark-200" data-test="summary-prompt-full">{{ displayPrompt(event) }}</pre>
+            <pre tabindex="0" class="mt-2 max-h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-gray-50 p-4 text-sm text-gray-700 dark:bg-dark-900 dark:text-dark-200" data-test="summary-prompt-full">{{ displayPrompt(event) }}</pre>
           </div>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          <dl class="event-attributes text-sm">
             <dt class="text-gray-500">{{ t('admin.promptAudit.events.decision') }}</dt><dd class="font-medium text-gray-900 dark:text-white">{{ formatDecisionAction(event.decision, event.action) }}</dd>
             <dt class="text-gray-500">{{ t('admin.promptAudit.events.user') }}</dt><dd>{{ event.snapshot.username || '—' }}</dd>
             <dt class="text-gray-500">{{ t('admin.promptAudit.events.email') }}</dt><dd>{{ event.snapshot.user_email || '—' }}</dd>
@@ -26,17 +26,17 @@
           </dl>
         </div>
 
-        <div v-show="activeTab === 'risks'" class="space-y-5" role="tabpanel">
-          <div class="grid gap-4 lg:grid-cols-2">
+        <div v-if="activeTab === 'risks'" class="space-y-5" role="tabpanel" :id="panelId" :aria-labelledby="`${panelId}-${activeTab}`" tabindex="0">
+          <div class="event-columns grid gap-4">
             <section data-test="risk-prompt-preview">
               <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.promptAudit.events.promptFull') }}</h4>
               <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.events.promptFullHint') }}</p>
-              <pre class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-4 text-sm text-gray-700 dark:bg-dark-900 dark:text-dark-200" data-test="risk-prompt-full">{{ displayPrompt(event) }}</pre>
+              <pre tabindex="0" class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-gray-50 p-4 text-sm text-gray-700 dark:bg-dark-900 dark:text-dark-200" data-test="risk-prompt-full">{{ displayPrompt(event) }}</pre>
             </section>
             <section data-test="risk-guard-return">
               <h4 class="text-sm font-medium text-gray-900 dark:text-white">{{ t('admin.promptAudit.events.guardReturn') }}</h4>
               <p class="mt-1 text-xs text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.events.guardReturnHint') }}</p>
-              <pre class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-4 font-mono text-xs text-gray-700 dark:bg-dark-900 dark:text-dark-200">{{ formatGuardReturn(event) }}</pre>
+              <pre tabindex="0" class="mt-2 h-[min(46vh,26rem)] overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] rounded-lg bg-gray-50 p-4 font-mono text-xs text-gray-700 dark:bg-dark-900 dark:text-dark-200">{{ formatGuardReturn(event) }}</pre>
             </section>
           </div>
 
@@ -58,7 +58,7 @@
           </div>
         </div>
 
-        <dl v-show="activeTab === 'technical'" class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm" role="tabpanel">
+        <dl v-if="activeTab === 'technical'" class="event-attributes text-sm" role="tabpanel" :id="panelId" :aria-labelledby="`${panelId}-${activeTab}`" tabindex="0">
           <dt class="text-gray-500">{{ t('admin.promptAudit.events.requestId') }}</dt><dd class="break-all font-mono">{{ event.snapshot.request_id || '—' }}</dd>
           <dt class="text-gray-500">{{ t('admin.promptAudit.events.promptHash') }}</dt><dd class="break-all font-mono">{{ event.snapshot.prompt_hash }}</dd>
           <dt class="text-gray-500">{{ t('admin.promptAudit.events.technical.scanner') }}</dt><dd>{{ event.scanner_backend }} · {{ event.scanner_version }}</dd>
@@ -77,7 +77,7 @@
 
 <script setup lang="ts">
 import { navigateOptions } from '@/utils/optionNavigation'
-import { ref, watch } from 'vue'
+import { ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import type { PromptAuditEvent, PromptIssueSummary } from '../types'
@@ -86,9 +86,14 @@ import { SCANNER_CATALOG } from '../viewModel'
 const props = defineProps<{ show: boolean; event: PromptAuditEvent | null; loading: boolean }>()
 defineEmits<{ (event: 'close'): void }>()
 const { t } = useI18n()
+const panelId = useId()
+const scroller = ref<HTMLElement>()
 const tabs = ['summary', 'risks', 'technical'] as const
 const activeTab = ref<(typeof tabs)[number]>('summary')
 watch(() => props.event?.id, () => { activeTab.value = 'summary' })
+watch(activeTab, () => {
+  if (scroller.value) scroller.value.scrollTop = 0
+})
 
 const DECISIONS = new Set(['pass', 'flag', 'critical'])
 const ACTIONS = new Set(['Allow', 'Warn', 'Block'])
@@ -155,3 +160,27 @@ function issueAction(issue: PromptIssueSummary): string {
   return ACTIONS.has(issue.action) ? t(`admin.promptAudit.actions.${issue.action}`) : issue.action_label || issue.action
 }
 </script>
+
+<style scoped>
+.event-content {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+  scroll-padding-block: var(--ag-g-9);
+}
+.event-columns { grid-template-columns: minmax(0, 1fr); }
+.event-columns > * { min-width: 0; }
+.event-attributes {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ag-g-4) var(--ag-g-15);
+}
+.event-attributes dt { font-size: var(--ag-type-caption); }
+.event-attributes dd { margin-block-end: var(--ag-g-9); }
+@container (min-width: 26rem) {
+  .event-attributes { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+}
+@container (min-width: 48rem) {
+  .event-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>

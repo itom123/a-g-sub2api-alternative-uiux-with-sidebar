@@ -15,8 +15,9 @@ describe('Prompt Audit API', () => {
     expect(client.get).toHaveBeenCalledWith('/admin/prompt-audit/config')
 
     client.get.mockResolvedValue({ data: { process_status: 'running' } })
-    await promptAuditAPI.getRuntime()
-    expect(client.get).toHaveBeenCalledWith('/admin/prompt-audit/runtime')
+    const signal = new AbortController().signal
+    await promptAuditAPI.getRuntime(signal)
+    expect(client.get).toHaveBeenCalledWith('/admin/prompt-audit/runtime', { signal })
   })
 
   it('sends a temporary probe token only in the request and never invents response credentials', async () => {

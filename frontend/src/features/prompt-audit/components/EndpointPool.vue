@@ -1,5 +1,5 @@
 <template>
-  <section aria-labelledby="prompt-pool-title" class="border-b border-gray-200 py-6 dark:border-dark-700/60">
+  <section aria-labelledby="prompt-pool-title" class="audit-pool border-b border-gray-200 py-6 dark:border-dark-700/60">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 id="prompt-pool-title" class="text-base font-semibold text-gray-950 dark:text-white">{{ t('admin.promptAudit.pool.title') }}</h2>
@@ -13,8 +13,8 @@
     <div v-if="endpoints.length === 0" class="mt-5 rounded-xl border border-dashed border-gray-300 px-5 py-10 text-center text-sm text-gray-500 dark:border-dark-600 dark:bg-dark-900/20 dark:text-dark-300">
       {{ t('admin.promptAudit.pool.empty') }}
     </div>
-    <div v-else class="mt-5 overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-dark-700/60 dark:bg-dark-900/20">
-      <div class="hidden grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] gap-5 border-b border-l-[3px] border-b-gray-200 border-l-transparent bg-gray-50/80 px-5 py-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 dark:border-b-dark-700/60 dark:bg-dark-900/70 dark:text-dark-400 xl:grid">
+    <div v-else class="mt-5">
+      <div class="node-heading text-xs font-semibold text-gray-500 dark:text-dark-400">
         <span>{{ t('admin.promptAudit.pool.node') }}</span>
         <span>{{ t('admin.promptAudit.pool.model') }}</span>
         <span>{{ t('admin.promptAudit.pool.limits') }}</span>
@@ -27,7 +27,7 @@
           v-for="endpoint in endpoints"
           :key="endpoint.id"
           :data-test="`endpoint-${endpoint.id}`"
-          class="group grid gap-4 border-l-[3px] border-l-transparent px-4 py-4 transition-[background-color,border-color] duration-200 hover:border-l-primary-500 hover:bg-gray-50/80 dark:hover:bg-dark-800/55 sm:px-5 xl:grid-cols-[minmax(260px,1.45fr)_minmax(210px,1fr)_minmax(190px,.8fr)_minmax(230px,1.15fr)_auto] xl:items-center xl:gap-5"
+          class="node-row py-4"
         >
           <div class="flex min-w-0 items-center gap-3">
             <Toggle
@@ -38,42 +38,42 @@
             />
             <div class="min-w-0">
               <div class="flex min-w-0 items-center gap-2">
-                <p class="truncate font-semibold text-gray-950 dark:text-white">{{ endpoint.name }}</p>
+                <p class="font-semibold text-gray-950 dark:text-white">{{ endpoint.name }}</p>
                 <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="endpoint.enabled ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-dark-500'" aria-hidden="true" />
               </div>
-              <p class="mt-0.5 truncate font-mono text-[11px] text-gray-500 dark:text-dark-400" :title="endpoint.base_url">{{ endpoint.base_url }}</p>
-            </div>
-          </div>
-
-          <div class="min-w-0 xl:block">
-            <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400 xl:hidden">{{ t('admin.promptAudit.pool.model') }}</p>
-            <p class="truncate text-sm font-medium text-gray-700 dark:text-dark-200" :title="endpoint.model">{{ endpoint.model }}</p>
-          </div>
-
-          <div>
-            <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400 xl:hidden">{{ t('admin.promptAudit.pool.limits') }}</p>
-            <div class="flex flex-wrap gap-1.5 text-xs text-gray-600 dark:text-dark-300">
-              <span class="rounded-md bg-gray-100 px-2 py-1 tabular-nums dark:bg-dark-800">{{ endpoint.timeout_ms }} ms</span>
-              <span class="rounded-md bg-gray-100 px-2 py-1 tabular-nums dark:bg-dark-800">{{ endpoint.input_limit }} chars</span>
+              <p class="mt-0.5 font-mono text-xs text-gray-500 dark:text-dark-400" :title="endpoint.base_url">{{ endpoint.base_url }}</p>
             </div>
           </div>
 
           <div class="min-w-0">
-            <p class="mb-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400 xl:hidden">{{ t('admin.promptAudit.pool.credential') }}</p>
+            <p class="node-label mb-1 text-xs font-semibold text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.pool.model') }}</p>
+            <p class="text-sm font-medium text-gray-700 dark:text-dark-200" :title="endpoint.model">{{ endpoint.model }}</p>
+          </div>
+
+          <div>
+            <p class="node-label mb-1 text-xs font-semibold text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.pool.limits') }}</p>
+            <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-dark-300">
+              <span class="tabular-nums">{{ endpoint.timeout_ms }} ms</span>
+              <span class="tabular-nums">{{ t('admin.promptAudit.pool.characters', { count: endpoint.input_limit }) }}</span>
+            </div>
+          </div>
+
+          <div class="min-w-0">
+            <p class="node-label mb-1 text-xs font-semibold text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.pool.credential') }}</p>
             <div class="flex items-center gap-1.5 text-xs font-medium" :class="credentialInvalid(endpoint) ? 'text-red-600 dark:text-red-300' : hasCredential(endpoint) ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-500 dark:text-dark-400'">
-              <span class="h-1.5 w-1.5 rounded-full" :class="credentialInvalid(endpoint) ? 'bg-red-500' : hasCredential(endpoint) ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-dark-500'" aria-hidden="true" />
+              <span class="h-1.5 w-1.5 shrink-0 rounded-full" :class="credentialInvalid(endpoint) ? 'bg-red-500' : hasCredential(endpoint) ? 'bg-emerald-500' : 'bg-gray-300 dark:bg-dark-500'" aria-hidden="true" />
               {{ credentialInvalid(endpoint) ? t('admin.promptAudit.pool.invalid') : hasCredential(endpoint) ? t('admin.promptAudit.pool.configured') : t('admin.promptAudit.pool.missing') }}
             </div>
             <p v-if="probingIds.includes(endpoint.id)" class="mt-1.5 text-xs text-primary-600 dark:text-primary-300">
               {{ t('admin.promptAudit.pool.probeProgress') }}
             </p>
-            <p v-if="probeResults[endpoint.id]" class="mt-1.5 line-clamp-2 text-xs leading-5" :class="probeResults[endpoint.id].ok ? 'text-emerald-600 dark:text-emerald-300' : 'text-red-600 dark:text-red-300'">
-              {{ t('admin.promptAudit.pool.probeResult', { status: probeResults[endpoint.id].status, http: probeResults[endpoint.id].http_status || '—', latency: probeResults[endpoint.id].latency_ms }) }}
+            <p v-if="probeResults[endpoint.id]" class="mt-1.5 text-xs leading-5" :class="probeResults[endpoint.id].ok ? 'text-emerald-600 dark:text-emerald-300' : 'text-red-600 dark:text-red-300'">
+              {{ t('admin.promptAudit.pool.probeResult', { status: probeStatus(probeResults[endpoint.id].status), http: probeResults[endpoint.id].http_status || '—', latency: probeResults[endpoint.id].latency_ms }) }}
               · {{ probeResults[endpoint.id].message }}
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center justify-end gap-1 border-t border-gray-100 pt-3 dark:border-dark-800 xl:flex-nowrap xl:border-0 xl:pt-0">
+          <div class="node-actions flex flex-wrap items-center justify-end gap-2">
             <button type="button" class="btn btn-secondary btn-sm" :disabled="probingIds.includes(endpoint.id)" @click="$emit('probe', endpoint)">
               {{ probingIds.includes(endpoint.id) ? t('admin.promptAudit.pool.probing') : t('admin.promptAudit.pool.probe') }}
             </button>
@@ -85,23 +85,28 @@
     </div>
 
     <BaseDialog :show="Boolean(editing)" :title="editingIndex < 0 ? t('admin.promptAudit.pool.add') : t('admin.promptAudit.pool.edit')" width="wide" @close="closeEditor">
-      <form v-if="editing" class="grid gap-4 sm:grid-cols-2" @submit.prevent="saveEditor">
+      <form v-if="editing" ref="editor" class="grid gap-4 sm:grid-cols-2" @submit.prevent="saveEditor">
         <label class="space-y-1 text-sm text-gray-700 dark:text-dark-200">
           <span>{{ t('admin.promptAudit.pool.name') }}</span>
-          <input v-model="editing.name" class="input w-full" required :aria-label="t('admin.promptAudit.pool.name')" />
+          <input v-model="editing.name" class="input w-full" required pattern=".*\S.*" :aria-label="t('admin.promptAudit.pool.name')" />
         </label>
         <label class="space-y-1 text-sm text-gray-700 dark:text-dark-200">
           <span>{{ t('admin.promptAudit.pool.id') }}</span>
-          <input v-model="editing.id" class="input w-full" required :disabled="editingIndex >= 0" :aria-label="t('admin.promptAudit.pool.id')" />
+          <input v-model="editing.id" ref="nodeId" @input="nodeId?.setCustomValidity('')" class="input w-full" required pattern=".*\S.*" :disabled="editingIndex >= 0" :aria-label="t('admin.promptAudit.pool.id')" />
         </label>
         <label class="space-y-1 text-sm text-gray-700 dark:text-dark-200 sm:col-span-2">
           <span>{{ t('admin.promptAudit.pool.baseUrl') }}</span>
-          <input v-model="editing.base_url" class="input w-full" required inputmode="url" :aria-label="t('admin.promptAudit.pool.baseUrl')" />
+          <input v-model="editing.base_url" class="input w-full" required pattern=".*\S.*" inputmode="url" :aria-label="t('admin.promptAudit.pool.baseUrl')" />
         </label>
         <label class="space-y-1 text-sm text-gray-700 dark:text-dark-200 sm:col-span-2">
           <span>{{ t('admin.promptAudit.pool.apiKey') }}</span>
-          <input v-model="editing.token" class="input w-full" type="password" autocomplete="new-password" :placeholder="editing.has_token ? (editing.token_status === 'invalid' ? t('admin.promptAudit.pool.reenterSecret') : t('admin.promptAudit.pool.keepSecret')) : ''" :aria-label="t('admin.promptAudit.pool.apiKey')" />
-          <span class="block text-xs text-gray-500 dark:text-dark-400">{{ t('admin.promptAudit.pool.secretHint') }}</span>
+          <input v-model="editing.token" class="input w-full" type="password" autocomplete="new-password" :aria-describedby="keyHintId" :aria-label="t('admin.promptAudit.pool.apiKey')" />
+          <span :id="keyHintId" class="block text-xs text-gray-500 dark:text-dark-400">
+            <strong v-if="editing.has_token" class="block" :class="{ 'text-red-600 dark:text-red-300': editing.token_status === 'invalid' }">
+              {{ editing.token_status === 'invalid' ? t('admin.promptAudit.pool.reenterSecret') : t('admin.promptAudit.pool.keepSecret') }}
+            </strong>
+            {{ t('admin.promptAudit.pool.secretHint') }}
+          </span>
         </label>
         <label v-if="editing.has_token" class="flex items-center gap-2 text-sm text-red-600 dark:text-red-300 sm:col-span-2">
           <input v-model="editing.clear_token" type="checkbox" :aria-label="t('admin.promptAudit.pool.clearSecret')" />
@@ -135,7 +140,7 @@
 import ActionDialog from '@/components/common/ActionDialog.vue'
 import { useActionDialog } from '@/composables/useActionDialog'
 import Toggle from '@/components/common/Toggle.vue'
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import type { PromptAuditEndpointDraft, PromptProbeResult } from '../types'
@@ -154,6 +159,15 @@ const { t } = useI18n()
 const { pendingAction, confirmAction } = useActionDialog()
 const editing = ref<PromptAuditEndpointDraft | null>(null)
 const editingIndex = ref(-1)
+const editor = ref<HTMLFormElement>()
+const nodeId = ref<HTMLInputElement>()
+const keyHintId = useId()
+
+function probeStatus(status: string) {
+  if (status === 'healthy') return t('admin.promptAudit.status.healthy')
+  if (status === 'failed') return t('admin.promptAudit.status.failed')
+  return status
+}
 
 function openCreate() {
   editingIndex.value = -1
@@ -168,7 +182,11 @@ function closeEditor() {
   editingIndex.value = -1
 }
 function saveEditor() {
-  if (!editing.value?.id.trim() || !editing.value.name.trim() || !editing.value.base_url.trim()) return
+  if (!editing.value) return
+  const id = editing.value.id.trim()
+  const duplicate = props.endpoints.some((item, index) => index !== editingIndex.value && item.id.trim() === id)
+  nodeId.value?.setCustomValidity(duplicate ? t('admin.promptAudit.pool.duplicateId') : '')
+  if (!editor.value?.reportValidity() || duplicate) return
   const next = props.endpoints.map((item) => cloneData(item))
   const value = cloneData(editing.value)
   if (value.token.trim()) value.clear_token = false
@@ -196,3 +214,34 @@ function credentialInvalid(endpoint: PromptAuditEndpointDraft): boolean {
   return endpoint.token_status === 'invalid' && !endpoint.token.trim() && !endpoint.clear_token
 }
 </script>
+
+<style scoped>
+.audit-pool { container-type: inline-size; }
+.node-heading, .node-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ag-g-15);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.node-heading { display: none; }
+.node-row:focus-within, .node-row:hover { background-color: color-mix(in srgb, var(--ag-ink) 4%, transparent); }
+.node-actions { border-top: 1px solid var(--ag-ink); padding-top: var(--ag-g-12); }
+@container (max-width: 21rem) {
+  .node-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .node-actions > :first-child { grid-column: 1 / -1; }
+}
+@container (min-width: 35rem) {
+  .node-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .node-actions { grid-column: 1 / -1; }
+}
+@container (min-width: 75rem) {
+  .node-heading, .node-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, .85fr) minmax(0, 1.1fr) 18rem;
+  }
+  .node-heading { padding-block-end: var(--ag-g-9); border-bottom: 1px solid var(--ag-ink); }
+  .node-label { display: none; }
+  .node-actions { grid-column: auto; border: none; padding: 0; }
+}
+</style>

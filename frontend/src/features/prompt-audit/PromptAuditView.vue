@@ -1,6 +1,6 @@
 <template>
   <AppLayout>
-    <div class="mx-auto max-w-[1600px]" :class="activeTab === 'config' && draft ? 'pb-28' : 'pb-8'">
+    <div class="audit-page mx-auto pb-8">
       <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p class="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{{ t('nav.securityAudit') }}</p>
@@ -37,8 +37,17 @@
           </div>
         </div>
 
-        <main class="card px-4 sm:px-6 lg:px-8">
-          <div v-show="activeTab === 'config'" data-test="tab-panel-config">
+        <div class="card px-4 sm:px-6 lg:px-8">
+          <div v-show="activeTab === 'config'" data-test="tab-panel-config" :inert="loading.saving" :aria-busy="loading.saving">
+            <section v-if="draft && activeTab === 'config'" class="audit-options border-b border-gray-200 py-6 dark:border-dark-700/60" aria-labelledby="prompt-options-title">
+              <h2 id="prompt-options-title" class="text-base font-semibold">{{ t('admin.promptAudit.saveBar.title') }}</h2>
+              <div class="audit-switches mt-3">
+                <SaveToggle :label="t('admin.promptAudit.saveBar.enabled')" :model-value="draft.enabled" data-test="enabled-toggle" @update:model-value="setEnabled" />
+                <SaveToggle :label="t('admin.promptAudit.saveBar.blocking')" :model-value="draft.blocking_enabled" :disabled="!draft.enabled" data-test="blocking-toggle" @update:model-value="setBlocking" />
+                <SaveToggle :label="t('admin.promptAudit.saveBar.blockingLatestTurnOnly')" :model-value="draft.blocking_latest_turn_only" :disabled="!draft.enabled || !draft.blocking_enabled" data-test="blocking-latest-turn-only-toggle" @update:model-value="replaceDraft({ ...draft!, blocking_latest_turn_only: $event })" />
+                <SaveToggle :label="t('admin.promptAudit.saveBar.storePass')" :model-value="draft.store_pass_events" data-test="store-pass-toggle" @update:model-value="replaceDraft({ ...draft!, store_pass_events: $event })" />
+              </div>
+            </section>
             <RuntimeOverview :runtime="runtime" :loading="loading.runtime" :error="loadErrors.runtime" @refresh="loadRuntime" />
 
             <template v-if="draft">
@@ -86,27 +95,16 @@
               @preview-delete="requestFilterDeletePreview"
             />
           </div>
-        </main>
+        </div>
       </template>
-    </div>
-
-    <div v-if="draft && activeTab === 'config'" class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-4 py-3 shadow-[0_-12px_35px_rgba(15,23,42,0.08)] backdrop-blur dark:border-dark-700/80 dark:bg-dark-900/95 dark:shadow-[0_-12px_35px_rgba(0,0,0,0.35)] lg:left-64">
-      <div class="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <SaveToggle :label="t('admin.promptAudit.saveBar.enabled')" :model-value="draft.enabled" data-test="enabled-toggle" @update:model-value="setEnabled" />
-          <SaveToggle :label="t('admin.promptAudit.saveBar.blocking')" :model-value="draft.blocking_enabled" :disabled="!draft.enabled" data-test="blocking-toggle" @update:model-value="setBlocking" />
-          <SaveToggle :label="t('admin.promptAudit.saveBar.blockingLatestTurnOnly')" :model-value="draft.blocking_latest_turn_only" :disabled="!draft.enabled || !draft.blocking_enabled" data-test="blocking-latest-turn-only-toggle" @update:model-value="replaceDraft({ ...draft!, blocking_latest_turn_only: $event })" />
-          <SaveToggle :label="t('admin.promptAudit.saveBar.storePass')" :model-value="draft.store_pass_events" data-test="store-pass-toggle" @update:model-value="replaceDraft({ ...draft!, store_pass_events: $event })" />
-        </div>
-        <div class="flex items-center gap-3">
-          <span class="text-sm" :class="dirty ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-dark-400'">
-            {{ dirty ? t('admin.promptAudit.saveBar.dirty') : t('admin.promptAudit.saveBar.synced') }}
-          </span>
-          <button type="button" class="btn btn-secondary" :disabled="!dirty || loading.saving" @click="resetDraft">{{ t('common.reset') }}</button>
-          <button type="button" class="btn btn-primary" :disabled="!dirty || loading.saving" data-test="save-config" @click="saveConfig">
-            {{ loading.saving ? t('common.saving') : t('common.save') }}
-          </button>
-        </div>
+      <div v-if="draft && activeTab === 'config'" class="audit-save-bar">
+        <span class="text-sm" role="status" :class="dirty ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-dark-400'">
+          {{ dirty ? t('admin.promptAudit.saveBar.dirty') : t('admin.promptAudit.saveBar.synced') }}
+        </span>
+        <button type="button" class="btn btn-secondary" :disabled="!dirty || loading.saving" @click="resetDraft">{{ t('common.reset') }}</button>
+        <button type="button" class="btn btn-primary" :disabled="!dirty || loading.saving" data-test="save-config" @click="saveConfig">
+          {{ loading.saving ? t('common.saving') : t('common.save') }}
+        </button>
       </div>
     </div>
 
@@ -146,7 +144,7 @@
 <script setup lang="ts">
 import { navigateOptions } from '@/utils/optionNavigation'
 import Toggle from '@/components/common/Toggle.vue'
-import { computed, defineComponent, h, onMounted, reactive, ref } from 'vue'
+import { computed, defineComponent, h, onMounted, onScopeDispose, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
@@ -202,12 +200,52 @@ const loading = reactive({ config: false, runtime: false, groups: false, events:
 const loadErrors = reactive<PromptLoadErrors>({ config: '', runtime: '', groups: '', events: '' })
 const dirty = computed(() => draftFingerprint(draft.value) !== draftFingerprint(serverConfig.value))
 
+// Each panel owns one read. Ignore late responses even if the transport cannot cancel.
+function useAuditRead(key: 'runtime' | 'events' | 'detail' | 'previewing') {
+  let current: AbortController | undefined
+  function cancel() {
+    current?.abort()
+    current = undefined
+    loading[key] = false
+  }
+  onScopeDispose(cancel)
+  async function run<T>(
+    request: (signal: AbortSignal) => Promise<T>,
+    accept: (value: T) => void,
+    fail: (error: unknown) => void,
+  ) {
+    current?.abort()
+    const controller = new AbortController()
+    current = controller
+    loading[key] = true
+    try {
+      const value = await request(controller.signal)
+      if (controller.signal.aborted) return
+      accept(value)
+      return value
+    } catch (error) {
+      if (!controller.signal.aborted) fail(error)
+    } finally {
+      if (current === controller) {
+        current = undefined
+        loading[key] = false
+      }
+    }
+  }
+  return { run, cancel }
+}
+
+const runtimeRead = useAuditRead('runtime')
+const eventsRead = useAuditRead('events')
+const detailRead = useAuditRead('detail')
+const previewRead = useAuditRead('previewing')
+
 const SaveToggle = defineComponent({
   inheritAttrs: false,
   props: { label: { type: String, required: true }, modelValue: { type: Boolean, required: true }, disabled: { type: Boolean, default: false } },
   emits: ['update:modelValue'],
   setup(props, { emit, attrs }) {
-    return () => h('label', { class: ['flex items-center gap-2.5 text-sm', props.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'] }, [
+    return () => h('label', { class: ['flex min-w-0 items-center gap-2.5 py-1.5 text-sm', props.disabled ? 'cursor-not-allowed' : 'cursor-pointer'] }, [
       h(Toggle, {
         ...attrs,
         modelValue: props.modelValue,
@@ -216,7 +254,7 @@ const SaveToggle = defineComponent({
         disabled: props.disabled,
         'onUpdate:modelValue': (value: boolean) => emit('update:modelValue', value),
       }),
-      h('span', { class: 'select-none text-gray-700 dark:text-dark-200' }, props.label),
+      h('span', { class: 'min-w-0 select-none text-gray-700 dark:text-dark-200' }, props.label),
     ])
   },
 })
@@ -244,12 +282,13 @@ async function loadConfig() {
     loading.config = false
   }
 }
-async function loadRuntime() {
-  loading.runtime = true
+function loadRuntime() {
   loadErrors.runtime = ''
-  try { runtime.value = await promptAuditAPI.getRuntime() }
-  catch (error) { loadErrors.runtime = errorMessage(error, 'admin.promptAudit.errors.loadRuntime') }
-  finally { loading.runtime = false }
+  return runtimeRead.run(
+    signal => promptAuditAPI.getRuntime(signal),
+    result => { runtime.value = result },
+    error => { loadErrors.runtime = errorMessage(error, 'admin.promptAudit.errors.loadRuntime') },
+  )
 }
 async function loadGroups() {
   loading.groups = true
@@ -258,18 +297,19 @@ async function loadGroups() {
   catch (error) { loadErrors.groups = errorMessage(error, 'admin.promptAudit.errors.loadGroups') }
   finally { loading.groups = false }
 }
-async function loadEvents() {
-  loading.events = true
+function loadEvents() {
   loadErrors.events = ''
-  try {
-    const result = await promptAuditAPI.listEvents(appliedFilters.value, events.page, events.page_size)
-    Object.assign(events, result)
-    selectedEventIds.value = []
-  } catch (error) {
-    loadErrors.events = errorMessage(error, 'admin.promptAudit.errors.loadEvents')
-  } finally {
-    loading.events = false
-  }
+  selectedEventIds.value = []
+  return eventsRead.run(
+    signal => promptAuditAPI.listEvents(appliedFilters.value, events.page, events.page_size, signal),
+    result => { Object.assign(events, result) },
+    error => {
+      events.items = []
+      events.total = 0
+      events.pages = 0
+      loadErrors.events = errorMessage(error, 'admin.promptAudit.errors.loadEvents')
+    },
+  )
 }
 async function loadInitial() {
   await Promise.allSettled([loadConfig(), loadRuntime(), loadGroups(), loadEvents()])
@@ -297,7 +337,7 @@ function resetDraft() {
   if (serverConfig.value) draft.value = cloneData(serverConfig.value)
 }
 async function saveConfig() {
-  if (!draft.value || !dirty.value) return
+  if (!draft.value || !dirty.value || loading.saving) return
   loading.saving = true
   try {
     const saved = await promptAuditAPI.updateConfig(buildUpdateRequest(draft.value))
@@ -340,15 +380,23 @@ function applyEventFilters(value: PromptEventFilters) {
 }
 function changePage(value: number) { events.page = value; void loadEvents() }
 function changePageSize(value: number) { events.page_size = value; events.page = 1; void loadEvents() }
-async function openEvent(id: number) {
+function openEvent(id: number) {
   showEventDetail.value = true
-  loading.detail = true
   activeEvent.value = null
-  try { activeEvent.value = await promptAuditAPI.getEvent(id) }
-  catch (error) { appStore.showError(errorMessage(error, 'admin.promptAudit.errors.loadDetail')); showEventDetail.value = false }
-  finally { loading.detail = false }
+  return detailRead.run(
+    signal => promptAuditAPI.getEvent(id, signal),
+    event => { activeEvent.value = event },
+    error => {
+      appStore.showError(errorMessage(error, 'admin.promptAudit.errors.loadDetail'))
+      showEventDetail.value = false
+    },
+  )
 }
-function closeEventDetail() { showEventDetail.value = false; activeEvent.value = null }
+function closeEventDetail() {
+  detailRead.cancel()
+  showEventDetail.value = false
+  activeEvent.value = null
+}
 function requestSingleDelete(id: number) { deleteRequest.mode = 'single'; deleteRequest.ids = [id] }
 function requestBatchDelete() { if (selectedEventIds.value.length) { deleteRequest.mode = 'batch'; deleteRequest.ids = [...selectedEventIds.value] } }
 function clearDeleteRequest() { deleteRequest.mode = ''; deleteRequest.ids = [] }
@@ -366,6 +414,7 @@ async function confirmIDDelete() {
   finally { loading.deleting = false }
 }
 function clearDeletePreview() {
+  previewRead.cancel()
   deletePreview.value = null
   deletePreviewFilters.value = null
 }
@@ -377,30 +426,30 @@ function closeFilterDelete() {
   showFilterDelete.value = false
   clearDeletePreview()
 }
-async function runFilterDeletePreview(value: PromptEventFilters) {
-  loading.previewing = true
-  try {
-    deletePreview.value = await promptAuditAPI.previewDelete(value)
-    deletePreviewFilters.value = cloneData(value)
-  } catch (error) {
-    clearDeletePreview()
-    appStore.showError(errorMessage(error, 'admin.promptAudit.errors.previewDelete'))
-  } finally { loading.previewing = false }
+function runFilterDeletePreview(value: PromptEventFilters) {
+  const criteria = cloneData(value)
+  clearDeletePreview()
+  return previewRead.run(
+    signal => promptAuditAPI.previewDelete(criteria, signal),
+    result => {
+      deletePreview.value = result
+      deletePreviewFilters.value = criteria
+    },
+    error => appStore.showError(errorMessage(error, 'admin.promptAudit.errors.previewDelete')),
+  )
 }
 async function confirmFilterDelete(filters?: PromptEventFilters) {
-  if (loading.deleting) return
+  if (loading.deleting || loading.previewing || !showFilterDelete.value) return
   loading.deleting = true
   try {
     let preview = deletePreview.value
     let previewFilters = deletePreviewFilters.value ? cloneData(deletePreviewFilters.value) : null
-    // One-click path: no fresh preview (never requested, or cleared by a
-    // criteria change) — mint the confirmation token on the fly from the
-    // criteria the dialog just emitted, then delete in the same action.
+    // Closing the dialog or editing criteria also cancels this pending preview.
     if ((!preview || !previewFilters) && filters) {
-      preview = await promptAuditAPI.previewDelete(filters)
       previewFilters = cloneData(filters)
+      preview = await runFilterDeletePreview(previewFilters) ?? null
     }
-    if (!preview || !previewFilters) return
+    if (!preview || !previewFilters || !showFilterDelete.value || preview.matched_count === 0) return
     const result = await promptAuditAPI.deleteEventsByFilter(previewFilters, preview)
     closeFilterDelete()
     appStore.showSuccess(t('admin.promptAudit.messages.deleted', { count: result.deleted_events }))
@@ -416,3 +465,36 @@ function formatDate(value: string): string {
 
 onMounted(loadInitial)
 </script>
+
+<style scoped>
+.audit-page, .audit-options { container-type: inline-size; }
+.audit-switches {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ag-g-9) var(--ag-g-19);
+}
+.audit-switches :deep(label) { text-wrap: pretty; }
+.audit-save-bar {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--ag-g-9);
+  padding-block: var(--ag-g-12) max(var(--ag-g-12), env(safe-area-inset-bottom));
+  background: var(--ag-paper);
+  border-top: 1px solid var(--ag-ink);
+  margin-top: var(--ag-g-15);
+}
+@container (min-width: 34rem) {
+  .audit-switches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (min-width: 75rem) {
+  .audit-switches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-height: 34rem) {
+  .audit-save-bar { position: sticky; bottom: 0; z-index: 10; }
+  .audit-page :deep(:is(input, button, summary, select)) {
+    scroll-margin-top: calc(var(--ag-header-height, 64px) + var(--ag-g-15));
+    scroll-margin-bottom: calc(7rem + env(safe-area-inset-bottom));
+  }
+}
+</style>
