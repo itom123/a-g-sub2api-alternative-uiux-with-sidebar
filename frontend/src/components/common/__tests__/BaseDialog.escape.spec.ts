@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { enableAutoUnmount, mount } from '@vue/test-utils'
 import BaseDialog from '../BaseDialog.vue'
 
@@ -27,4 +27,28 @@ describe('stacked dialog Escape handling', () => {
     pressEscape()
     expect(parent.emitted('close')).toHaveLength(1)
   })
+})
+
+it('releases the keyboard listener and restores focus for an on-demand dialog', async () => {
+  const trigger = document.createElement('button')
+  document.body.append(trigger)
+  trigger.focus()
+  const add = vi.spyOn(document, 'addEventListener')
+  const remove = vi.spyOn(document, 'removeEventListener')
+  try {
+    const dialog = mount(BaseDialog, { props: { show: false, title: 'Details' } })
+    expect(add.mock.calls.some(([event]) => event === 'keydown')).toBe(false)
+    await dialog.setProps({ show: true })
+    await dialog.vm.$nextTick()
+    const listener = add.mock.calls.find(([event]) => event === 'keydown')?.[1]
+    expect(listener).toBeTypeOf('function')
+    expect(document.activeElement?.closest('[role="dialog"]')).toBeTruthy()
+    dialog.unmount()
+    expect(remove).toHaveBeenCalledWith('keydown', listener)
+    expect(document.activeElement).toBe(trigger)
+  } finally {
+    trigger.remove()
+    add.mockRestore()
+    remove.mockRestore()
+  }
 })

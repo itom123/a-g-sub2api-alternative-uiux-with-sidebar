@@ -15,7 +15,7 @@ export const SEGMENT_COLS_ATTRIBUTE = 'data-ag-seg-cols'
 export const SEGMENT_DENSE_ATTRIBUTE = 'data-ag-seg-dense'
 /** Set when even caption-size labels cannot sit two to a row: the control becomes one scrollable row. */
 export const SEGMENT_SCROLL_ATTRIBUTE = 'data-ag-seg-scroll'
-const GROUPS = '.ag-segmented, .tabs'
+export const SEGMENT_GROUPS = '.ag-segmented, .tabs'
 const GAP = 1
 
 function labelWidth(el: HTMLElement): number {
@@ -54,7 +54,20 @@ const watcher = typeof ResizeObserver === 'undefined' ? null : new ResizeObserve
 })
 
 export function fitSegmentedControls(root: ParentNode = document): void {
-  const groups = Array.from(root.querySelectorAll<HTMLElement>(GROUPS))
+  watchSegmentedControls(Array.from(root.querySelectorAll<HTMLElement>(SEGMENT_GROUPS)))
+}
+
+export function releaseSegmentedControls(root: Element) {
+  if (!watcher) return
+  const release = (group: Element) => {
+    watcher.unobserve(group)
+    widths.delete(group)
+  }
+  if (root.matches(SEGMENT_GROUPS)) release(root)
+  root.querySelectorAll(SEGMENT_GROUPS).forEach(release)
+}
+
+export function watchSegmentedControls(groups: HTMLElement[]) {
   for (const group of groups) {
     if (watcher && !widths.has(group)) {
       widths.set(group, Math.round(group.clientWidth))

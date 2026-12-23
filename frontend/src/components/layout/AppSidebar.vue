@@ -93,6 +93,10 @@
                 class="sidebar-link"
                 :class="{ 'sidebar-link-active': route.path === child.path }"
                 :aria-current="route.path === child.path ? 'page' : undefined"
+                @pointerenter="prepareLink(child.path)"
+                @pointerleave="cancelLink"
+                @focus="prepareLink(child.path)"
+                @blur="cancelLink"
                 @click="handleMenuItemClick"
               >
                 <component :is="child.icon" class="h-4 w-4 flex-shrink-0" />
@@ -107,6 +111,10 @@
             class="sidebar-link"
             :class="{ 'sidebar-link-active': isActive(item) }"
             :aria-current="isActive(item) ? 'page' : undefined"
+            @pointerenter="prepareLink(item.path)"
+            @pointerleave="cancelLink"
+            @focus="prepareLink(item.path)"
+            @blur="cancelLink"
             @click="handleMenuItemClick"
           >
             <span v-if="item.iconSvg" class="h-5 w-5 flex-shrink-0 sidebar-svg-icon" v-html="sanitizeSvg(item.iconSvg)"></span>
@@ -160,6 +168,7 @@
 import AgGlitchMark from '@/components/brand/AgGlitchMark.vue'
 import GlitchText from '@/components/brand/GlitchText.vue'
 import { glitchNow } from '@/components/brand/glitchClock'
+import { useRoutePrefetch } from '@/composables/useRoutePrefetch'
 import { useModalScrollLock } from '@/composables/useModalScrollLock'
 import { useDark, useMediaQuery } from '@vueuse/core'
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue'
@@ -228,6 +237,21 @@ const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
+const prefetch = useRoutePrefetch(router)
+let linkTimer: ReturnType<typeof setTimeout> | undefined
+
+function cancelLink() {
+  clearTimeout(linkTimer)
+  prefetch.cancelPendingPrefetch()
+}
+
+// Ignore links that the pointer only crosses on the way to another control.
+function prepareLink(path: string) {
+  cancelLink()
+  linkTimer = setTimeout(() => prefetch.triggerPrefetch(route, path), 150)
+}
+
+onBeforeUnmount(cancelLink)
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const adminSettingsStore = useAdminSettingsStore()

@@ -31,7 +31,7 @@ import {
   Legend,
   Filler
 } from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { Line } from '@/components/charts/runtime'
 import LoadingSpinner from '@/components/common/LoadingSpinner.vue'
 import ChartKey from '@/components/charts/ChartKey.vue'
 import { datasetRows, useChartKey, useKeyFocus, type ChartKeySection } from '@/components/charts/chartKey'

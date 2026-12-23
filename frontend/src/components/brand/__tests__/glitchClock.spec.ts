@@ -46,3 +46,34 @@ describe('the glitching AG mark', () => {
     expect(GLITCH_SIGNS).toContain(glitchSign(9, 1))
   })
 })
+
+it('stops the clock in hidden tabs, on motion changes and after the last mark leaves', async () => {
+  vi.useFakeTimers()
+  const media = Object.assign(new EventTarget(), { matches: false })
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  vi.stubGlobal('matchMedia', () => media)
+  const mark = mount(AgGlitchMark)
+  try {
+    await vi.advanceTimersByTimeAsync(2010)
+    expect(mark.attributes('data-phase')).toBe('slice')
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(mark.attributes('data-phase')).toBe('rest')
+    expect(vi.getTimerCount()).toBe(0)
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(vi.getTimerCount()).toBe(1)
+    media.matches = true
+    media.dispatchEvent(new Event('change'))
+    expect(vi.getTimerCount()).toBe(0)
+    media.matches = false
+    media.dispatchEvent(new Event('change'))
+    expect(vi.getTimerCount()).toBe(1)
+  } finally {
+    mark.unmount()
+    hidden.mockRestore()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})

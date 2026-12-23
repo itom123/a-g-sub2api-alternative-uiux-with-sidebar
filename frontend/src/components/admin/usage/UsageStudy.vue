@@ -108,7 +108,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Line } from 'vue-chartjs'
+import { Line } from '@/components/charts/runtime'
 import { CategoryScale, Chart as ChartJS, LineElement, LinearScale, PointElement, Tooltip } from 'chart.js'
 import { adminAPI } from '@/api/admin'
 import { USAGE_PERFORMANCE_OTHERS, type UsagePerformanceResponse } from '@/api/admin/usage'

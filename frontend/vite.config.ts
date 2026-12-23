@@ -123,8 +123,9 @@ export default defineConfig(({ mode }) => {
               return 'vendor-vue'
             }
 
-            // UI 工具库（较大，单独分离）
-            if (id.includes('/@vueuse/') || id.includes('/xlsx/')) {
+            // Only the admin export action needs the spreadsheet library.
+            if (id.includes('/xlsx/')) return 'vendor-xlsx'
+            if (id.includes('/@vueuse/')) {
               return 'vendor-ui'
             }
 

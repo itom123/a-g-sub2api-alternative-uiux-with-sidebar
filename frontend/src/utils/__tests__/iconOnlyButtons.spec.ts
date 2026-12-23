@@ -165,3 +165,46 @@ describe('icon-only button marks', () => {
     expect(root.querySelector('button')!.hasAttribute(ICON_ONLY_ATTRIBUTE)).toBe(false)
   })
 })
+
+describe('updates to one control', () => {
+  it('skips counter changes and keeps the accessible name of an edited button current', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+    const root = mount('<span>102</span><button><span>Refresh</span></button>')
+    const stop = observeIconOnlyButtons(root)
+    try {
+      const button = root.querySelector('button')!
+      const scan = vi.spyOn(root, 'querySelectorAll')
+      root.querySelector('span')!.textContent = '103'
+      await Promise.resolve()
+      expect(frames).toHaveLength(0)
+      button.firstChild!.firstChild!.textContent = 'Refreshing…'
+      await Promise.resolve()
+      expect(frames).toHaveLength(1)
+      frames.shift()!(0)
+      expect(button.getAttribute('aria-label')).toBe('Refreshing…')
+      expect(scan).not.toHaveBeenCalled()
+    } finally {
+      stop()
+    }
+  })
+
+  it('clears obsolete marks and ignores controls removed before the next frame', async () => {
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback))
+    const root = mount('<button><svg class="ag-icon"></svg></button>')
+    const stop = observeIconOnlyButtons(root)
+    const button = root.querySelector('button')!
+    expect(button.hasAttribute(ICON_ONLY_ATTRIBUTE)).toBe(true)
+    button.replaceChildren()
+    const removed = document.createElement('button')
+    removed.textContent = 'Refresh'
+    root.appendChild(removed)
+    await Promise.resolve()
+    removed.remove()
+    frames.shift()!(0)
+    expect(button.hasAttribute(ICON_ONLY_ATTRIBUTE)).toBe(false)
+    expect(removed.hasAttribute('data-ag-refresh-only')).toBe(false)
+    stop()
+  })
+})

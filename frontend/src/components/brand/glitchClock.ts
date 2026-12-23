@@ -33,10 +33,19 @@ const frame = ref<GlitchFrame>({ phase: 'rest', tick: 0 })
 let users = 0
 let timer: ReturnType<typeof setTimeout> | undefined
 
+let motion: MediaQueryList | undefined
+
 function quiet(): boolean {
   if (typeof window === 'undefined') return true
   if (document.hidden) return true
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return Boolean(motion?.matches)
+}
+
+function syncMotion() {
+  if (timer) clearTimeout(timer)
+  timer = undefined
+  if (frame.value.phase !== 'rest') frame.value = { phase: 'rest', tick: frame.value.tick + 1 }
+  if (users && !quiet()) schedule(REST_MIN_MS / 2)
 }
 
 function schedule(delay: number) {
@@ -45,7 +54,7 @@ function schedule(delay: number) {
 
 function burst(index: number) {
   if (users === 0) return
-  if (quiet()) { frame.value = { phase: 'rest', tick: frame.value.tick }; schedule(REST_MIN_MS); return }
+  if (quiet()) { syncMotion(); return }
   const step = FRAMES[index]
   if (!step) {
     frame.value = { phase: 'rest', tick: frame.value.tick + 1 }
@@ -65,14 +74,21 @@ export function glitchSign(tick: number, seat: number): string {
 export function useGlitchClock(): Ref<GlitchFrame> {
   onMounted(() => {
     users++
-    // A page change remounts the sidebar: the clock keeps its rhythm instead of glitching on every navigation.
-    if (!timer) schedule(REST_MIN_MS / 2)
+    if (users > 1) return
+    motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    motion?.addEventListener?.('change', syncMotion)
+    document.addEventListener('visibilitychange', syncMotion)
+    syncMotion()
   })
   onBeforeUnmount(() => {
     users--
-    setTimeout(() => {
-      if (users === 0 && timer) { clearTimeout(timer); timer = undefined; frame.value = { phase: 'rest', tick: 0 } }
-    }, 0)
+    if (users) return
+    motion?.removeEventListener?.('change', syncMotion)
+    document.removeEventListener('visibilitychange', syncMotion)
+    motion = undefined
+    if (timer) clearTimeout(timer)
+    timer = undefined
+    frame.value = { phase: 'rest', tick: 0 }
   })
   return frame
 }

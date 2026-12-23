@@ -30,8 +30,12 @@ function hasIcon(el: Element): boolean {
 }
 
 export function markRefreshButtons(root: ParentNode = document): void {
-  const buttons = Array.from(root.querySelectorAll('button, a[role="button"]')).filter((el) => !el.classList.contains('ag-refresh') && !el.closest('[data-ag-keep-labels]'))
+  updateRefreshButtons(root.querySelectorAll('button, a[role="button"]'))
+}
+
+export function updateRefreshButtons(buttons: Iterable<Element>): void {
   for (const el of buttons) {
+    if (el.classList.contains('ag-refresh') || el.closest('[data-ag-keep-labels]')) continue
     const words = label(el)
     const refresh = Boolean(words) && isRefreshWord(words)
     if (!refresh) {

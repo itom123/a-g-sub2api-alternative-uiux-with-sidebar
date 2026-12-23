@@ -50,7 +50,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip } from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { Line } from '@/components/charts/runtime'
 import EmptyState from '@/components/common/EmptyState.vue'
 import SignalIcon from '@/components/common/SignalIcon.vue'
 import type { EngagementOverview } from '@/api/admin/engagement'

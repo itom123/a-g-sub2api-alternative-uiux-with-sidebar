@@ -11,7 +11,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend } from 'chart.js'
-import { Line } from 'vue-chartjs'
+import { Line } from '@/components/charts/runtime'
 import type { DailyPaymentStats } from '@/types/payment'
 import { paymentMoney } from './paymentMetrics'
 import ChartKey from '@/components/charts/ChartKey.vue'
