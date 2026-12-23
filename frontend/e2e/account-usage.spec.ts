@@ -231,7 +231,26 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
   const overview = page.getByTestId('account-overview')
   await expect(overview.getByTestId('balance-card')).toHaveCount(1)
   await expect(overview.locator('.account-figures .account-metric')).toHaveCount(4)
-  await expect(page.getByTestId('account-controls').locator('[data-testid="date-range-card"], [data-testid="refresh-settings-card"]')).toHaveCount(2)
+  const controls = page.getByTestId('account-controls')
+  await expect(controls.locator('[data-testid="date-range-card"], [data-testid="refresh-settings-card"]')).toHaveCount(2)
+  await expect(controls.locator('#account-range-preset button')).toHaveCount(7)
+  await expect(controls.locator('#account-refresh-interval button')).toHaveCount(5)
+  const layoutIssues = await controls.locator('.account-control').evaluateAll(panels => {
+    const issues: string[] = []
+    for (const panel of panels) {
+      const label = panel.querySelector('.account-control-label')!.getBoundingClientRect()
+      const buttons = panel.querySelector('.ag-segmented')!.getBoundingClientRect()
+      const caption = panel.querySelector('.account-control-caption')?.getBoundingClientRect()
+      if (innerWidth < 1280 && caption && (label.right > caption.left + 1 || caption.bottom > buttons.top + 1)) {
+        issues.push('Time zone or countdown overlaps the controls')
+      }
+      for (const el of panel.querySelectorAll('button, .account-control-caption')) {
+        if (el.scrollWidth > el.clientWidth + 1) issues.push(el.textContent || 'Clipped control')
+      }
+    }
+    return issues
+  })
+  expect(layoutIssues).toEqual([])
   await expect(page.getByTestId('account-usage-page').locator('h1')).toHaveCount(0)
   await expect(page.getByTestId('balance-card').locator('meter')).toHaveCount(0)
   await expect(page.getByTestId('balance-card')).not.toContainText('Frozen')
@@ -278,8 +297,8 @@ async function assertPrecisionLayout(page: Page, desktop: boolean) {
     expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1)
     expect(b.y).toBeGreaterThan(a.y + a.height - 2)
     // Both segmented controls sit on one line of the control bar.
-    const controls = await page.locator('#account-range-preset, #account-refresh-interval').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
-    expect(Math.abs(controls[0] - controls[1])).toBeLessThanOrEqual(1)
+    const controlTops = await page.locator('#account-range-preset, #account-refresh-interval').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().top))
+    expect(Math.abs(controlTops[0] - controlTops[1])).toBeLessThanOrEqual(1)
   }
   // Every figure fits its own column (owner, 6 December: "1,181,869,809 30" read as one number).
   const clipped = await page.locator('.account-metric-value').evaluateAll(values => values.filter(value => value.scrollWidth > value.clientWidth + 1).map(value => value.textContent))
