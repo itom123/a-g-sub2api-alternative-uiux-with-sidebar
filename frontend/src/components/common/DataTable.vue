@@ -70,7 +70,7 @@
             />
           </div>
           <div
-            v-for="column in dataColumns"
+            v-for="column in mobileFields(row)"
             :key="column.key"
             :data-field="column.key"
             :data-mobile-role="column.mobileRole"
@@ -460,6 +460,8 @@ interface Props {
   /** Use cards when the page has too little room for a desktop table. */
   cards?: boolean
   columns: Column[]
+  /** Omit optional metadata with no reading on this card. Preserve saved column choices. */
+  showMobileField?: (key: string, row: any) => boolean
   data: any[]
   loading?: boolean
   stickyFirstColumn?: boolean
@@ -668,6 +670,10 @@ const resolveStableRowKey = (row: any): string | number | undefined => {
 const resolveRowKey = (row: any, index: number) => resolveStableRowKey(row) ?? index
 
 const dataColumns = computed(() => props.columns.filter((column) => column.key !== 'actions'))
+function mobileFields(row: any) {
+  const visible = props.showMobileField
+  return visible ? dataColumns.value.filter(column => visible(column.key, row)) : dataColumns.value
+}
 // A page that gives its columns phone-card roles gets the composed card; every other table keeps label/value rows.
 const cardSortOptions = computed(() => dataColumns.value.filter(column => column.sortable && column.label))
 const hasMobileRoles = computed(() => dataColumns.value.some((column) => column.mobileRole))
