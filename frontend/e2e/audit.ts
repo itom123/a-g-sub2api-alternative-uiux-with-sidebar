@@ -18,7 +18,9 @@ export async function audit(page: Page, info: TestInfo, name = 'page') {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
   await page.addScriptTag({ content: axe.source })
   const contrast = await page.evaluate(async () => {
-    const result = await window.axe.run(document, { runOnly: ['color-contrast'] })
+    const scanner = (window as Window & { axe?: typeof axe }).axe
+    if (!scanner) throw new Error('The accessibility scanner did not load')
+    const result = await scanner.run(document, { runOnly: ['color-contrast'] })
     return result.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => ({ target: n.target, summary: n.failureSummary })) }))
   })
   // Capture evidence even when the contrast assertion fails.

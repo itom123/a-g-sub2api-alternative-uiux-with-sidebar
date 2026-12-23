@@ -166,7 +166,8 @@ async function assertActualCostVisible(page: Page, projectName: string) {
 
 async function assertGroupDonutPainted(page: Page) {
   const painted = await page.getByTestId('account-insights-charts').locator('.account-group-distribution canvas').evaluate((canvas) => {
-    const context = (canvas as HTMLCanvasElement).getContext('2d')
+    if (!(canvas instanceof HTMLCanvasElement)) return false
+    const context = canvas.getContext('2d')
     if (!context) return false
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
     let painted = 0
@@ -462,7 +463,7 @@ test('key ranking sort and drill-down expose daily and model data', async ({ pag
   await expect(page.getByTestId('key-model-split')).toContainText('fixture-model')
   await assertActualCostVisible(page, info.project.name)
   if (info.project.name === 'phone') {
-    expect(await page.evaluate(() => document.scrollingElement?.scrollWidth <= window.innerWidth)).toBe(true)
+    expect(await page.evaluate(() => (document.scrollingElement ?? document.documentElement).scrollWidth <= window.innerWidth)).toBe(true)
   }
   await assertRenderedBoundary(page)
   assertBoundary(page, fixture.requests)

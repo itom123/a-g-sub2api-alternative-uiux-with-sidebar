@@ -169,6 +169,7 @@ test('the complete canonical family fits its optical frame at real interface siz
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.setContent(`<style>body{background:white;color:black;font:12px monospace;display:grid;grid-template-columns:repeat(8,1fr);gap:16px}article{border:1px solid #999;min-height:80px;padding:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}label{width:100%}svg{flex:none}</style>${cells}`)
   const outside = await page.locator('svg').evaluateAll(nodes => nodes.flatMap(svg => {
+    if (!(svg instanceof SVGSVGElement)) throw new Error('Expected an SVG icon')
     const b = svg.getBBox()
     // One SVG unit for the 0.75-unit square caps/joins, with retained inset.
     return b.x < 3 || b.y < 3 || b.x + b.width > 21 || b.y + b.height > 21 ? [svg.dataset.name] : []
