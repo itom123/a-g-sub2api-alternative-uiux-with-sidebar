@@ -10,6 +10,20 @@ vi.mock('vue-i18n', () => ({
 }))
 
 describe('AccountBulkActionsBar', () => {
+  it('keeps editing all results separate from the current selection', async () => {
+    const wrapper = mount(AccountBulkActionsBar, {
+      props: { selectedIds: [5], totalResults: 23, selectingAll: false, allResultsSelected: false }
+    })
+    const button = (name: string) => wrapper.findAll('button').find(item => item.text() === 'admin.accounts.bulkActions.' + name)!
+    await button('edit').trigger('click')
+    expect(wrapper.emitted('edit-selected')).toHaveLength(1)
+    expect(wrapper.emitted('edit-filtered')).toBeUndefined()
+    await button('editResults').trigger('click')
+    expect(wrapper.emitted('edit-filtered')).toHaveLength(1)
+    await wrapper.setProps({ selectedIds: [], totalResults: 0 })
+    expect(button('editResults').element.disabled).toBe(true)
+  })
+
   it('allows selecting all results before any row is selected', async () => {
     const wrapper = mount(AccountBulkActionsBar, {
       props: {

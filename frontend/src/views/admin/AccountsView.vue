@@ -2,7 +2,7 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap-reverse items-start justify-between gap-3">
+        <div class="ag-record-toolbar flex flex-wrap-reverse items-start justify-between gap-3">
           <AccountTableFilters
             v-model:searchQuery="params.search"
             :filters="params"
@@ -31,7 +31,7 @@
                   :aria-expanded="showAutoRefreshDropdown"
                   data-testid="account-auto-refresh-toggle"
                 >
-                  <Icon name="clock" size="sm" />
+                  <Icon name="clock" size="sm" :class="{ 'hidden sm:inline': autoRefreshEnabled }" />
                   <span v-if="autoRefreshEnabled" class="tabular-nums md:hidden">{{ autoRefreshCountdown }}s</span>
                   <span class="hidden md:inline">
                     {{

@@ -2637,12 +2637,26 @@ html.dark body .ag-toast:not(#ag) { border-color: #333 !important; }
 /* The cache hint's icon keeps full ink: on the muted label it fell under the 3:1 glyph contrast floor. */
 :root body .ag-usage-breakdown dt svg:not(#ag) { color: var(--ag-ink) !important; }
 :root body .ag-usage-breakdown dd:not(#ag) { margin: 0; font-variant-numeric: tabular-nums; text-align: right; }
+/* API Keys, Groups and Accounts keep tools on a single row above the search field
+   when the two groups no longer fit side by side. */
+:root body [data-ag-fit='fill'] .ag-record-toolbar { flex-direction: column; }
+:root body [data-ag-fit='fill'] :is(.ag-record-filters, .ag-record-tools) { width: 100%; }
+:root body [data-ag-fit='fill'] .ag-record-tools > .btn-primary:not(#ag) { min-width: 0; flex: 1; }
 @media (max-width: 639px) {
-  :root body .ag-keys-filters:not(#ag) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* Beats the toolbar fill-fit spans ([data-ag-fit-grid]) for this one toolbar: search on its own line, then the Filters
-     disclosure across the width (its two selects pair inside it). */
-  :root body .ag-keys-filters > :first-child:not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: 1 / -1 !important; width: 100%; }
-  :root body .ag-keys-filters > :not(:first-child):not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: 1 / -1 !important; width: 100%; }
+  :root body .ag-record-toolbar .ag-record-tools { gap: var(--ag-g-7) !important; }
+  :root body .ag-record-tools .btn-secondary:not(#ag) {
+    width: var(--ag-control);
+    min-width: var(--ag-control);
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+  :root body .ag-record-tools .btn > svg:not(#ag) { margin: 0 !important; }
+  :root body .ag-record-filters:not(#ag) { display: grid; grid-template-columns: minmax(0, 1fr); }
+  :root body .ag-record-filters > *:not(#ag):not(#ag-grid):not(#ag-keys) { grid-column: 1 / -1 !important; width: 100%; }
+}
+@media (max-width: 369px) {
+  :root[lang='en'] body .ag-record-tools:has(> :nth-child(4)) > .btn-primary:not(#ag) { padding-inline: 4px !important; }
+  :root[lang='en'] body .ag-record-tools:has(> :nth-child(4)) > .btn-primary > svg { display: none; }
 }
 /* Pair labels stay on one line; a pair that no longer fits moves to the next line instead of breaking its label. */
 :root body .data-card-roles > [data-mobile-role='pair'] > .data-card-label:not(#ag) { white-space: nowrap; }

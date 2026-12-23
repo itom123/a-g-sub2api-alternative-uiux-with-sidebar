@@ -1,5 +1,9 @@
 <template>
-  <div class="ag-account-bulk-actions mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg bg-primary-50 p-3 dark:bg-primary-900/20">
+  <div
+    class="ag-account-bulk-actions mb-4 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg bg-primary-50 p-3 dark:bg-primary-900/20"
+    role="group"
+    :aria-label="t('admin.accounts.bulkEdit.title')"
+  >
     <div class="flex min-w-0 flex-wrap items-center gap-2">
       <span v-if="allResultsSelected" class="text-sm font-medium text-primary-900 dark:text-primary-100">
         {{ t('admin.accounts.bulkActions.selectedAll', { count: selectedIds.length }) }}
@@ -7,7 +11,7 @@
       <span v-else-if="selectedIds.length > 0" class="text-sm font-medium text-primary-900 dark:text-primary-100">
         {{ t('admin.accounts.bulkActions.selected', { count: selectedIds.length }) }}
       </span>
-      <span v-else class="text-sm font-medium text-primary-900 dark:text-primary-100">
+      <span v-else class="hidden text-sm font-medium text-primary-900 dark:text-primary-100 sm:inline">
         {{ t('admin.accounts.bulkEdit.title') }}
       </span>
       <template v-if="selectedIds.length > 0">
@@ -23,13 +27,13 @@
         <button
           :disabled="selectingAll"
           @click="$emit('select-all-results')"
-          class="min-h-[31px] text-xs font-medium text-primary-700 underline-offset-4 hover:underline hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-60 dark:text-primary-300 dark:hover:text-primary-200"
+          class="min-h-[31px] text-xs font-medium text-primary-700 underline underline-offset-4 hover:text-primary-800 disabled:cursor-not-allowed disabled:opacity-60 dark:text-primary-300 dark:hover:text-primary-200"
         >
-          {{
-            selectingAll
-              ? t('admin.accounts.bulkActions.selectingAll')
-              : t('admin.accounts.bulkActions.selectAllResults', { count: totalResults })
-          }}
+          <template v-if="selectingAll">{{ t('admin.accounts.bulkActions.selectingAll') }}</template>
+          <template v-else>
+            <span class="sm:hidden">{{ t('admin.accounts.bulkActions.selectAllCompact', { count: totalResults }) }}</span>
+            <span class="hidden sm:inline">{{ t('admin.accounts.bulkActions.selectAllResults', { count: totalResults }) }}</span>
+          </template>
         </button>
       </template>
       <template v-if="selectedIds.length > 0">
@@ -52,8 +56,8 @@
         <button @click="$emit('toggle-schedulable', false)" class="btn btn-warning btn-sm">{{ t('admin.accounts.bulkActions.disableScheduling') }}</button>
         <button @click="$emit('edit-selected')" class="btn btn-primary btn-sm">{{ t('admin.accounts.bulkActions.edit') }}</button>
       </template>
-      <button @click="$emit('edit-filtered')" class="btn btn-primary btn-sm">
-        {{ t('admin.accounts.bulkEdit.submit') }}
+      <button @click="$emit('edit-filtered')" class="btn btn-secondary btn-sm" :disabled="totalResults === 0">
+        {{ t('admin.accounts.bulkActions.editResults') }}
       </button>
     </div>
   </div>

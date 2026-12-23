@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-wrap items-center gap-3">
+  <div class="ag-table-actions ag-record-tools flex shrink-0 items-center justify-end gap-3">
     <slot name="before"></slot>
     <button @click="$emit('refresh')" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')" :aria-label="t('common.refresh')" data-testid="account-refresh-now">
       <Icon name="refresh" size="md" :class="[loading ? 'animate-spin' : '']" />

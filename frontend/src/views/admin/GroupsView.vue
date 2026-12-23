@@ -2,11 +2,8 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div
-          class="flex flex-col justify-between gap-4 lg:flex-row lg:flex-wrap lg:items-start"
-        >
-          <!-- Left: fuzzy search + filters (can wrap to multiple lines) -->
-          <div class="flex flex-1 flex-wrap items-center gap-3">
+        <div class="ag-record-toolbar flex flex-wrap-reverse items-start justify-between gap-3">
+          <div class="ag-record-filters flex min-w-0 flex-1 flex-wrap items-center gap-3">
             <div class="relative w-full sm:w-64">
               <Icon
                 name="search"
@@ -24,34 +21,36 @@
                 @input="handleSearch"
               />
             </div>
-            <Select
-              v-model="filters.platform"
-              :options="platformFilterOptions"
-              :placeholder="t('admin.groups.allPlatforms')"
-              class="w-44"
-              @change="loadGroups"
-            />
-            <Select
-              v-model="filters.status"
-              :options="statusOptions"
-              :placeholder="t('admin.groups.allStatus')"
-              class="w-40"
-              @change="loadGroups"
-            />
-            <Select
-              v-if="!authStore.isSimpleMode"
-              v-model="filters.is_exclusive"
-              :options="exclusiveOptions"
-              :placeholder="t('admin.groups.allGroups')"
-              class="w-44"
-              @change="loadGroups"
-            />
+            <PhoneFilterDisclosure :active-count="activeFilterCount">
+              <Select
+                v-model="filters.platform"
+                :aria-label="t('admin.groups.columns.platform')"
+                :options="platformFilterOptions"
+                :placeholder="t('admin.groups.allPlatforms')"
+                class="w-44"
+                @change="loadGroups"
+              />
+              <Select
+                v-model="filters.status"
+                :aria-label="t('admin.groups.columns.status')"
+                :options="statusOptions"
+                :placeholder="t('admin.groups.allStatus')"
+                class="w-40"
+                @change="loadGroups"
+              />
+              <Select
+                v-if="!authStore.isSimpleMode"
+                v-model="filters.is_exclusive"
+                :aria-label="t('admin.groups.columns.type')"
+                :options="exclusiveOptions"
+                :placeholder="t('admin.groups.allGroups')"
+                class="w-44"
+                @change="loadGroups"
+              />
+            </PhoneFilterDisclosure>
           </div>
 
-          <!-- Right: actions -->
-          <div
-            class="flex w-full flex-shrink-0 flex-wrap items-center justify-end gap-3 lg:ml-auto lg:w-auto"
-          >
+          <div class="ag-table-actions ag-record-tools flex shrink-0 items-center justify-end gap-3">
             <button
               @click="loadGroups"
               :disabled="loading"
@@ -109,10 +108,11 @@
               v-if="!authStore.isSimpleMode"
               @click="openSortModal"
               class="btn btn-secondary"
+              :aria-label="t('admin.groups.sortOrder')"
               :title="t('admin.groups.sortOrder')"
             >
               <Icon name="arrowsUpDown" size="md" class="mr-2" />
-              {{ t("admin.groups.sortOrder") }}
+              <span class="hidden sm:inline">{{ t("admin.groups.sortOrder") }}</span>
             </button>
             <button
               @click="openCreateModal"
@@ -4108,6 +4108,7 @@ import BaseDialog from "@/components/common/BaseDialog.vue";
 import ConfirmDialog from "@/components/common/ConfirmDialog.vue";
 import EmptyState from "@/components/common/EmptyState.vue";
 import Select from "@/components/common/Select.vue";
+import PhoneFilterDisclosure from "@/components/common/PhoneFilterDisclosure.vue";
 import FloatingMenu from "@/components/common/FloatingMenu.vue";
 import PlatformIcon from "@/components/common/PlatformIcon.vue";
 import SignalIcon from "@/components/common/SignalIcon.vue";
@@ -4687,6 +4688,9 @@ const filters = reactive({
   status: "",
   is_exclusive: "",
 });
+const activeFilterCount = computed(() =>
+  [filters.platform, filters.status, !authStore.isSimpleMode && filters.is_exclusive].filter(Boolean).length,
+);
 const pagination = reactive({
   page: 1,
   page_size: getPersistedPageSize(),

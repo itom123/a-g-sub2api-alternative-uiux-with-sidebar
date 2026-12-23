@@ -6,6 +6,7 @@ import { rowActionRoutes } from './row-action-fixtures'
 
 const pages = [
   { path: '/admin/accounts', filters: 5 },
+  { path: '/admin/groups', filters: 3 },
   { path: '/keys', filters: 2 },
   { path: '/admin/orders', filters: 3 },
 ] as const
@@ -29,6 +30,28 @@ for (const { path, filters } of pages) {
       await expect(values).toHaveCount(filters)
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 })
+        // A desktop browser can reserve scrollbar space at the 640 px boundary.
+        const compact = await page.evaluate(() => !matchMedia('(min-width: 640px)').matches)
+        if (compact) {
+          await expect(disclosure).toBeVisible()
+          if (await disclosure.getAttribute('aria-expanded') === 'false') await disclosure.click()
+          if (path !== '/admin/orders') {
+            const actions = toolbar.locator('.ag-record-tools')
+            await expect(actions).toBeVisible()
+            await expect.poll(() => actions.evaluate(group => {
+              const buttons = [...group.querySelectorAll<HTMLButtonElement>('button.btn')].filter(el => el.offsetWidth)
+              const primary = buttons.find(el => el.classList.contains('btn-primary'))
+              const row = group.getBoundingClientRect()
+              return !!primary?.innerText.trim() && buttons.length >= 3 && buttons.every(btn => {
+                const r = btn.getBoundingClientRect()
+                return Math.abs(r.y - row.y) <= 1 && r.left >= row.left - 1 && r.right <= row.right + 1
+                  && btn.scrollWidth <= btn.clientWidth + 1 && r.height >= 38 && r.height < 48
+              })
+            }), { message: 'The primary label and the tool icons share one row' }).toBe(true)
+          }
+        } else {
+          await expect(disclosure).toBeHidden()
+        }
         await expect.poll(() => values.evaluateAll((els, count) => {
           if (els.length !== count) return ['missing filters']
           return els.filter(el => {

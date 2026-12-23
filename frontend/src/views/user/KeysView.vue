@@ -3,8 +3,8 @@
     <TablePageLayout ref="keyPage" class="ag-keys-page" :cards="compactCards">
       <template #filters>
         <div class="flex flex-col gap-3">
-          <div class="ag-key-toolbar flex flex-wrap-reverse items-start justify-between gap-3">
-            <div class="ag-keys-filters flex min-w-0 flex-1 flex-wrap items-center gap-3">
+          <div class="ag-record-toolbar flex flex-wrap-reverse items-start justify-between gap-3">
+            <div class="ag-record-filters flex min-w-0 flex-1 flex-wrap items-center gap-3">
               <SearchInput
                 v-model="filterSearch"
                 :short-prompt="t('common.search')"
@@ -29,7 +29,7 @@
                 />
               </PhoneFilterDisclosure>
             </div>
-            <div class="ag-table-actions ag-key-tools flex shrink-0 items-center justify-end gap-3">
+            <div class="ag-table-actions ag-record-tools flex shrink-0 items-center justify-end gap-3">
               <button
                 @click="loadApiKeys"
                 :disabled="loading"
@@ -1921,12 +1921,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-@media (max-width: 639px) {
-  .ag-key-toolbar { flex-direction: column; }
-  .ag-keys-filters, .ag-key-tools { width: 100%; }
-  .ag-key-toolbar .ag-key-tools { order: -1; gap: var(--ag-g-7); }
-  .ag-key-tools > .btn-primary { min-width: 0; flex: 1; }
-}
 .ag-key-name { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-wrap: pretty; }
 .ag-key-usage { font-size: var(--ag-type-caption); line-height: var(--ag-lead-caption); }
 .ag-key-usage > div:not(.ag-meter) { justify-content: space-between; flex-wrap: wrap; }

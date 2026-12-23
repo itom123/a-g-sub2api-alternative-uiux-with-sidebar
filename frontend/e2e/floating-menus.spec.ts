@@ -166,6 +166,7 @@ test.describe('floating menus stay on screen', () => {
       await prepare(page, theme, true, 'admin', 'en')
       await seed(page)
       await page.goto('/admin/groups')
+      await page.getByTestId('phone-filters-toggle').click()
       const listbox = page.locator('.select-dropdown-portal')
       const select = page.locator('.select-trigger').first()
       await select.scrollIntoViewIfNeeded()

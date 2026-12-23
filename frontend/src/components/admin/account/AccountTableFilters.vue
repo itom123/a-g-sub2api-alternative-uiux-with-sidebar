@@ -1,6 +1,5 @@
 <template>
-  <!-- 窄屏两列网格铺满宽度，sm 起恢复单行流式排布 -->
-  <div class="grid w-full grid-cols-2 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+  <div class="ag-record-filters flex min-w-0 flex-1 flex-wrap items-center gap-3">
     <SearchInput
       :model-value="searchQuery"
       :short-prompt="t('common.search')"
