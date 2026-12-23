@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { prepare } from './fixtures'
+import { waitForToolbarLayout } from './page-readiness'
 import en from '../src/i18n/locales/en/admin/overview'
 import zh from '../src/i18n/locales/zh/admin/overview'
 
@@ -60,6 +61,7 @@ for (const width of [1024, 640, 390]) {
     let seen = 0
     for (const path of PAGES) {
       await page.goto(path, { waitUntil: 'networkidle' })
+      await waitForToolbarLayout(page)
       await expect.poll(async () => (await rows(page)).overflow).toBe(false)
       const found = await grids(page)
       seen += found.length
@@ -75,6 +77,7 @@ for (const path of PAGES) {
     await prepare(page, 'light', true, 'admin', 'zh')
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(path, { waitUntil: 'networkidle' })
+    await waitForToolbarLayout(page)
     const wide = await rows(page)
     expect(wide.overflow).toBe(false)
     expect(wide.lines, `${path} at 1280px: ${JSON.stringify(wide)}`).toHaveLength(1)
@@ -84,6 +87,7 @@ for (const path of PAGES) {
     }
 
     await page.setViewportSize({ width: 390, height: 844 })
+    await waitForToolbarLayout(page)
     await expect.poll(async () => (await rows(page)).overflow).toBe(false)
     const narrow = await rows(page)
     if (narrow.lines.length > 1) {
@@ -106,7 +110,7 @@ for (const locale of ['en', 'zh'] as const) {
     await expect(bar).toBeVisible()
     for (const width of [640, 767, 639, 750, 1920, 390, 768]) {
       await page.setViewportSize({ width, height: 900 })
-      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+      await waitForToolbarLayout(page)
       await expect.poll(() => bar.evaluate((root) => {
         const tools = root.querySelector<HTMLElement>('.ag-record-tools')!.getBoundingClientRect()
         const filters = root.querySelector<HTMLElement>('.ag-record-filters')!.getBoundingClientRect()
@@ -127,13 +131,18 @@ for (const locale of ['en', 'zh'] as const) {
       const label = path === '/admin/groups' ? copy.groups.searchGroups : copy.users.searchUsers
       for (const width of [390, 320, 639, 640, 767, 768, 1024, 1440, 1920]) {
         await page.setViewportSize({ width, height: 900 })
+        await waitForToolbarLayout(page)
         await expect(search).toHaveAccessibleName(label)
         await expect(search).toHaveAttribute('title', label)
         await expect.poll(() => search.evaluate((input: HTMLInputElement) => {
           const style = getComputedStyle(input)
           const room = input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
           const measure = document.createElement('canvas').getContext('2d')!
-          measure.font = getComputedStyle(input, '::placeholder').font || style.font
+          // WebKit can return an empty font shorthand. A canvas would then
+          // measure 10 px sans-serif text instead of the 15 px label.
+          const hint = getComputedStyle(input, '::placeholder')
+          const font = hint.fontSize ? hint : style
+          measure.font = [font.fontStyle, font.fontWeight, font.fontSize, font.fontFamily].join(' ')
           const full = input.title
           const fits = measure.measureText(input.placeholder).width <= room + 1
           return fits && !!input.placeholder && (measure.measureText(full).width > room - 1 || input.placeholder === full)

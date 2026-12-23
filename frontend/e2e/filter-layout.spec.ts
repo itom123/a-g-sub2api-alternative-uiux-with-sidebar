@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { labelIssues } from './field-labels'
 import { prepare } from './fixtures'
-import { gotoPortal } from './page-readiness'
+import { gotoPortal, waitForToolbarLayout } from './page-readiness'
 import { rowActionRoutes } from './row-action-fixtures'
 
 const pages = [
@@ -30,7 +30,7 @@ for (const { path, filters } of pages) {
       await expect(values).toHaveCount(filters)
       for (const width of widths) {
         await page.setViewportSize({ width, height: 900 })
-        // A desktop browser can reserve scrollbar space at the 640 px boundary.
+        await waitForToolbarLayout(page)
         const compact = await page.evaluate(() => !matchMedia('(min-width: 640px)').matches)
         if (compact) {
           await expect(disclosure).toBeVisible()

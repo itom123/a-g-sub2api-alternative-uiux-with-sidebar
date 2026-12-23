@@ -70,3 +70,11 @@ export function gotoPortal(page: Page, path: string, workspace = true) {
 export function reloadPortal(page: Page, workspace = true) {
   return navigateReady(page, () => page.reload({ waitUntil: 'domcontentloaded' }), workspace)
 }
+
+/** WebKit can drop a scrollbar as the filters fold, then change its media query.
+ * Let the resize and toolbar observers finish before reading the layout. */
+export function waitForToolbarLayout(page: Page) {
+  return page.evaluate(() => new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+  ))
+}
