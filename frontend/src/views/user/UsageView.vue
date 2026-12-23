@@ -70,6 +70,13 @@
       </div>
 
       <div class="card p-6">
+        <UsageDetailTabs
+          v-if="errorViewEnabled"
+          :active="activeTab"
+          :label="t('usage.title')"
+          class="mb-4"
+          @change="switchTab"
+        />
         <UsageFilterLayout :active-count="activeTab === 'errors' ? errorFilterCount : usageFilterCount">
           <template v-if="activeTab === 'errors'">
             <div>
@@ -178,15 +185,6 @@
         </UsageFilterLayout>
       </div>
 
-      <div v-if="errorViewEnabled" class="flex gap-2 border-b border-gray-200 dark:border-dark-700">
-        <button class="tab" :class="{ 'tab-active': activeTab === 'usage' }" @click="activeTab = 'usage'">
-          {{ t('usage.tabs.usage') }}
-        </button>
-        <button class="tab" :class="{ 'tab-active': activeTab === 'errors' }" @click="switchToErrors">
-          {{ t('usage.tabs.errors') }}
-        </button>
-      </div>
-
       <template v-if="activeTab === 'usage'">
         <UsageTable
           :data="usageLogs"
@@ -249,6 +247,7 @@ import GroupDistributionChart from '@/components/charts/GroupDistributionChart.v
 import EndpointDistributionChart from '@/components/charts/EndpointDistributionChart.vue'
 import TokenUsageTrend from '@/components/charts/TokenUsageTrend.vue'
 import Icon from '@/components/icons/Icon.vue'
+import UsageDetailTabs from '@/components/common/UsageDetailTabs.vue'
 import UserErrorRequestsTable from '@/components/user/UserErrorRequestsTable.vue'
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { formatReasoningEffort } from '@/utils/format'
@@ -955,9 +954,10 @@ const onErrorPageSize = (pageSize: number) => {
   void loadErrors()
 }
 
-const switchToErrors = () => {
-  activeTab.value = 'errors'
-  if (errorRows.value.length === 0) void loadErrors()
+const switchTab = (tab: 'usage' | 'errors' | 'ranking') => {
+  if (tab === 'ranking' || activeTab.value === tab) return
+  activeTab.value = tab
+  if (tab === 'errors' && !errorLoading.value && errorRows.value.length === 0) void loadErrors()
 }
 
 onMounted(() => {

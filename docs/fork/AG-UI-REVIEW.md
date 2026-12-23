@@ -8,7 +8,7 @@ The owner approved the icon policy, the use of plain readings with thin rules, a
 
 | Review | English / 中文 | What to check |
 | --- | --- | --- |
-| 1 | Add Account / 添加账号 | Start with the supplied 2048 × 1114 viewport. Check Ollama in the last cell. Select Antigravity and check the mark, tick and label. On a phone, scroll the dialog and change the account type. |
+| 1 | Add Account / 添加账号 | Start with the supplied 2048 × 1114 viewport. Check Ollama in the last cell. Select Antigravity and check the mark, tick and label. Use arrow keys to move between choices. Use Space or Enter to select one. Check that a long label fits in both languages. Change the account type on a phone. Search by place or code in Bedrock and Vertex. Verify that the form keeps the region code. |
 | 2 | Account type / 账号类型 | The four options for Anthropic use two columns when space permits. A phone uses one. Titles and credentials stay on separate lines. Narrow model mappings point down from the request to the target. |
 | 3 | Sign in / 登录 | Switch themes while the character animation runs. Its background matches the form. The fade follows the layout. Reduced motion keeps one frame. The original AG mark stays intact. |
 | 4 | API Keys / API 密钥 | Compare a long name, masked key, group, quota, expiry and available actions. Read the figures without an extra frame. Change a column and check it after reload. |
@@ -21,7 +21,7 @@ The owner approved the icon policy, the use of plain readings with thin rules, a
 | 11 | Header / 顶栏 | Open a notice from the list. Close it with Escape and return to its trigger. Compare the currency detail panel on a phone and a desktop. Enter Chinese text with an IME in page search. |
 | 12 | Backups and activity / 备份与活动 | Check the start and end times, status and row actions. Open the guide and scroll the list. Compare the same records in a narrow panel. |
 | 13 | Large values / 大额与统计数据 | Compare the three costs on the admin dashboard with their labels. Check high token counts on the public key usage page. Check the output estimate and final charge for a batch of images. Keep the currency sign with the value. |
-| 14 | Usage search / 用量筛选 | Select a user with the keyboard. Open the API key list. Change the user while the request is pending. Only keys for the current user should appear. Check filter rows on both sides of 640 px. |
+| 14 | Usage filters and tabs / 用量筛选与标签页 | Select a user with the keyboard. Open the API key list. Change the user while the request is pending. Only keys for the current user should appear. Check filter rows on both sides of 640 px. Use the same tab keys in the admin and user views. The user error tab still requires the existing permission. |
 | 15 | Saved accounts / 已添加的账号 | Check Antigravity, Agent Identity, Agent Platform (Vertex) and sharing states. Inspect an abbreviated quota with focus or touch. Close the detail with Escape. A reading below 80% usually has no frame. Reserved capacity can change the threshold. |
 | 16 | Account test / 账号测试 | Start the connection test. Open a sample result. Close the preview with Escape. The test dialog must remain available. Check the focus after closing each view. |
 | 17 | Guides / 使用说明 | Open Contents in a custom page. Follow a heading and copy a long code sample. Check the active heading in both themes. In Batch Images, copy the instructions and check the language and endpoint. |
@@ -33,6 +33,7 @@ The owner approved the icon policy, the use of plain readings with thin rules, a
 | 23 | Profile security / 账号安全 | Check the authenticator setup, Back and Escape. The active field must stay in view. Check long passkey names, the rename action and the masked password step. Cancel before making a change. |
 | 24 | HTTP codes / 自定义错误码 | Compare Create, Edit and Bulk Edit. Use Enter to add a custom code. The editor stays open. Select 429 and 529 and check each warning. Cancel to keep the previous list. |
 | 25 | Confirmations / 操作确认 | Use the local fixtures. Check the affected account count before a bulk action. In Backup, check the file name and the overwrite warning. The password step masks the input. Escape returns to the original button. A device approval closes if the request changes or expires. |
+| 26 | Prompt audit / 提示词审计 | At 320 px, check that the four switches scroll with the form. Review the database status and expand the queue details. Select an event and resize the page. The selection must stay. The full prompt belongs in the detail dialog. Closing the dialog cancels pending reads. |
 
 ## Layout rules
 
@@ -41,7 +42,7 @@ The owner approved the icon policy, the use of plain readings with thin rules, a
 - Show a record's name, state and main figures before its actions. Use tabular numerals. Give large readings space. Keep exact values in the relevant detail view. Reserve borders for controls, warnings and section boundaries.
 - On API Keys, use cards below 1120 px of page space. From 1120 to 1299 px, show the masked key with its name. From 1300 px, show separate columns. Keep the saved column choices.
 - Give each standard provider a 112 px minimum when space permits. Place its symbol above the label. Keep the selection tick out of the label. A full Add Account dialog has seven columns and two rows of standard providers.
-- Use a short search prompt only when the full one does not fit. Preserve the full name for assistive technology. Show table advice only on tables that use short headings.
+- Use a short search prompt only when the full one does not fit. Preserve the full name for assistive technology. Show table advice only on tables that use short headings. Check the longest menu option even when the current choice fits.
 - Use a consistent tab and arrow order. Keep native input behavior, IME composition, disabled states and the mixed state of bulk checkboxes. Restore focus after closing an overlay.
 
 ## Memory checks

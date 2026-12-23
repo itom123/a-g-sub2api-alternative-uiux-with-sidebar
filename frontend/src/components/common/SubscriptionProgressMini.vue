@@ -23,10 +23,10 @@
            meter as a 2px line under it in the same colour as the panel's bar. -->
       <span class="subscription-mini-name">
         <span :class="{ 'subscription-wide': finiteWindow }">
-          {{ selected ? planName(selected) : t('subscriptionProgress.title') }}
-          <span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ morePlans }}</span>
+          {{ selected ? planName(selected) : t('subscriptionProgress.title') }}{{ ' ' }}
+          <span v-if="selected && plans.length > 1" class="subscription-mini-more">{{ morePlans }}{{ ' ' }}</span>
         </span>
-        <span v-if="finiteWindow" class="subscription-narrow"><span class="subscription-period">{{ periodLabel(finiteWindow) }}{{ ' ' }}</span>{{ t('subscriptionProgress.remaining') }}</span>
+        <span v-if="finiteWindow" class="subscription-narrow"><span class="subscription-period">{{ periodLabel(finiteWindow) }}{{ ' ' }}</span>{{ t('subscriptionProgress.remaining') }}{{ ' ' }}</span>
       </span>
       <span class="subscription-mini-value" data-testid="subscription-mini-remaining">
         <template v-if="selected">

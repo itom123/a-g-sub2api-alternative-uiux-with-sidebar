@@ -477,7 +477,7 @@ export default {
     allCompactionTypes: '全部请求',
     compactionOnly: '仅原生压缩',
     cyber: '安全策略',
-    live: 'Live',
+    live: '实时',
     unknown: '未知',
     in: '输入',
     out: '输出',

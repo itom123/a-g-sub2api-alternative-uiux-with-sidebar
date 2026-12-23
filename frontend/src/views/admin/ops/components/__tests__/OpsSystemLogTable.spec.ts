@@ -152,10 +152,10 @@ describe('OpsSystemLogTable host support', () => {
   })
 
   it.each([
-    ['zh', zhLocale],
-    ['en', enLocale],
-  ])('defines the Host translation for %s', (_name, locale) => {
-    expect(locale.admin.ops.systemLogs.host).toBe('Host')
+    ['zh', zhLocale, '主机名'],
+    ['en', enLocale, 'Host'],
+  ] as const)('labels the server host in %s', (_name, locale, label) => {
+    expect(locale.admin.ops.systemLogs.host).toBe(label)
   })
 })
 

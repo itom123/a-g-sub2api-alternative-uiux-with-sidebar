@@ -600,7 +600,7 @@ const outputTpsLadder = computed(() => {
     { key: 'p5', label: 'P5', value: tps?.p5 },
     { key: 'p10', label: 'P10', value: tps?.p10 },
     { key: 'p50', label: 'P50', value: tps?.p50 },
-    { key: 'avg', label: 'Avg', value: tps?.avg }
+    { key: 'avg', label: t('admin.ops.avg'), value: tps?.avg }
   ], (value) => (isFiniteNumber(value) ? value.toFixed(1) : '—'))
 })
 
@@ -1547,7 +1547,7 @@ function handleToolbarRefresh() {
             </li>
           </ol>
           <p class="ag-ops-note">
-            Avg <strong>{{ formatMs(durationAvgMs) }}</strong> ms · Max <strong>{{ formatMs(durationMaxMs) }}</strong> ms
+            {{ t('admin.ops.avg') }} <strong>{{ formatMs(durationAvgMs) }}</strong> ms · {{ t('admin.ops.max') }} <strong>{{ formatMs(durationMaxMs) }}</strong> ms
           </p>
         </div>
 
@@ -1634,7 +1634,7 @@ function handleToolbarRefresh() {
             </li>
           </ol>
           <p class="ag-ops-note">
-            Avg <strong>{{ formatMs(ttftAvgMs) }}</strong> ms · Max <strong>{{ formatMs(ttftMaxMs) }}</strong> ms
+            {{ t('admin.ops.avg') }} <strong>{{ formatMs(ttftAvgMs) }}</strong> ms · {{ t('admin.ops.max') }} <strong>{{ formatMs(ttftMaxMs) }}</strong> ms
             <template v-if="ttftLimitMs != null"> · {{ t('admin.ops.metricGauge.limit', { value: `${formatMs(ttftLimitMs)} ms` }) }}</template>
           </p>
         </div>
