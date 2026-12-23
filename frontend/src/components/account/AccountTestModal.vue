@@ -78,10 +78,10 @@
       </div>
 
       <!-- Terminal Output -->
-      <div class="group relative">
+      <div class="relative">
         <div
           ref="terminalRef"
-          class="max-h-[240px] min-h-[120px] overflow-y-auto rounded-xl border border-gray-700 bg-gray-900 p-4 font-mono text-sm dark:border-gray-800 dark:bg-black"
+          class="max-h-[240px] min-h-[120px] overflow-y-auto rounded-xl border border-gray-700 bg-gray-900 p-4 pr-12 font-mono text-sm [overflow-wrap:anywhere] dark:border-gray-800 dark:bg-black"
         >
           <!-- Status Line -->
           <div v-if="status === 'idle'" class="flex items-center gap-2 text-gray-500">
@@ -120,62 +120,19 @@
           </div>
         </div>
 
-        <!-- Copy Button -->
         <button
-          v-if="outputLines.length > 0"
-          @click="copyOutput"
-          class="absolute right-2 top-2 rounded-lg bg-gray-800/80 p-1.5 text-gray-400 opacity-0 transition-all hover:bg-gray-700 hover:text-white group-hover:opacity-100"
+          v-if="outputLines.length"
+          type="button"
+          class="btn btn-secondary btn-icon btn-sm absolute right-2 top-2"
           :title="t('admin.accounts.copyOutput')"
+          :aria-label="t('admin.accounts.copyOutput')"
+          @click="copyOutput"
         >
-          <Icon name="link" size="sm" />
+          <Icon name="copy" size="sm" />
         </button>
       </div>
 
-      <div v-if="generatedImages.length > 0" class="space-y-2">
-        <div class="text-xs font-medium text-gray-600 dark:text-gray-300">
-          {{ t('admin.accounts.imagePreview') }}
-        </div>
-        <div class="flex flex-wrap justify-center gap-3">
-          <div
-            v-for="(image, index) in generatedImages"
-            :key="`${image.url}-${index}`"
-            class="group/img relative cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:border-primary-300 hover:shadow-md dark:border-dark-500 dark:bg-dark-700"
-            @click="previewImageUrl = image.url"
-          >
-            <img :src="image.url" :alt="`test-image-${index + 1}`" class="max-h-[360px] w-full object-contain" />
-            <div class="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover/img:bg-black/20">
-              <Icon name="eye" size="lg" class="text-white opacity-0 drop-shadow-lg transition-opacity group-hover/img:opacity-100" />
-            </div>
-            <div class="border-t border-gray-100 px-3 py-1.5 text-xs text-gray-500 dark:border-dark-500 dark:text-gray-300">
-              {{ image.mimeType || 'image/*' }}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Image Lightbox -->
-      <Teleport to="body">
-        <Transition name="fade">
-          <div
-            v-if="previewImageUrl"
-            class="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4"
-            @click.self="previewImageUrl = ''"
-          >
-            <button
-              :aria-label="t('common.close')"
-              class="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
-              @click="previewImageUrl = ''"
-            >
-              <Icon name="x" size="lg" />
-            </button>
-            <img
-              :src="previewImageUrl"
-              alt="preview"
-              class="max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl"
-            />
-          </div>
-        </Transition>
-      </Teleport>
+      <AccountTestImages v-if="generatedImages.length" :images="generatedImages" />
 
       <!-- Test Info -->
       <div class="flex items-center justify-between px-1 text-xs text-gray-500 dark:text-gray-400">
@@ -244,6 +201,7 @@
 <script setup lang="ts">
 import { useId, computed, ref, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
+import AccountTestImages from '@/components/account/AccountTestImages.vue'
 import BaseDialog from '@/components/common/BaseDialog.vue'
 import Select from '@/components/common/Select.vue'
 import TextArea from '@/components/common/TextArea.vue'
@@ -294,7 +252,6 @@ const openAITestModeOptions = computed(() => [
   { value: 'default', label: t('admin.accounts.openai.testModeDefault') },
   { value: 'compact', label: t('admin.accounts.openai.testModeCompact') }
 ])
-const previewImageUrl = ref('')
 const prioritizedGeminiModels = ['gemini-3.1-flash-image', 'gemini-2.5-flash-image', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-3-pro-preview', 'gemini-2.0-flash']
 const supportsGeminiImageTest = computed(() => {
   const modelID = selectedModelId.value.toLowerCase()
@@ -322,34 +279,20 @@ const sortTestModels = (models: ClaudeModel[]) => {
   })
 }
 
-// Load available models when modal opens
-watch(
-  () => props.show,
-  async (newVal) => {
-    if (newVal && props.account) {
-      testPrompt.value = ''
-      testMode.value = 'default'
-      resetState()
-      await loadAvailableModels()
-    } else {
-      abortStream()
-    }
-  }
-)
-
 watch(selectedModelId, () => {
   if (supportsImageTest.value && !testPrompt.value.trim()) {
     testPrompt.value = t('admin.accounts.imagePromptDefault')
   }
 })
 
-const loadAvailableModels = async () => {
+const loadAvailableModels = async (signal: AbortSignal) => {
   if (!props.account) return
 
   loadingModels.value = true
   selectedModelId.value = '' // Reset selection before loading
   try {
-    const models = await adminAPI.accounts.getAvailableModels(props.account.id)
+    const models = await adminAPI.accounts.getAvailableModels(props.account.id, signal)
+    if (signal.aborted) return
     availableModels.value = props.account.platform === 'gemini' || props.account.platform === 'antigravity'
       ? sortTestModels(models)
       : models
@@ -364,12 +307,13 @@ const loadAvailableModels = async () => {
       }
     }
   } catch (error) {
+    if (signal.aborted) return
     console.error('Failed to load available models:', error)
     // Fallback to empty list
     availableModels.value = []
     selectedModelId.value = ''
   } finally {
-    loadingModels.value = false
+    if (!signal.aborted) loadingModels.value = false
   }
 }
 
@@ -379,7 +323,6 @@ const resetState = () => {
   streamingContent.value = ''
   errorMessage.value = ''
   generatedImages.value = []
-  previewImageUrl.value = ''
 }
 
 const handleClose = () => {
@@ -417,7 +360,8 @@ const startTest = async () => {
 
   abortStream()
 
-  abortController = new AbortController()
+  const request = new AbortController()
+  abortController = request
 
   try {
     // Use the configured API base; EventSource does not support POST.
@@ -435,9 +379,10 @@ const startTest = async () => {
         prompt: supportsImageTest.value ? testPrompt.value.trim() : '',
         mode: isOpenAIAccount.value ? testMode.value : 'default'
       }),
-      signal: abortController.signal
+      signal: request.signal
     })
 
+    if (request.signal.aborted) return
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`)
     }
@@ -452,6 +397,7 @@ const startTest = async () => {
 
     while (true) {
       const { done, value } = await reader.read()
+      if (request.signal.aborted) return
       if (done) break
 
       buffer += decoder.decode(value, { stream: true })
@@ -473,6 +419,7 @@ const startTest = async () => {
       }
     }
   } catch (error: unknown) {
+    if (request.signal.aborted) return
     if (error instanceof DOMException && error.name === 'AbortError') {
       status.value = 'idle'
       return
@@ -481,6 +428,8 @@ const startTest = async () => {
     const msg = error instanceof Error ? error.message : 'Unknown error'
     errorMessage.value = msg
     addLine(`Error: ${msg}`, 'text-red-400')
+  } finally {
+    if (abortController === request) abortController = null
   }
 }
 
@@ -561,15 +510,25 @@ const copyOutput = () => {
   const text = outputLines.value.map((l) => l.text).join('\n')
   copyToClipboard(text, t('admin.accounts.outputCopied'))
 }
-</script>
 
-<style>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-</style>
+// Release the old response and media before opening another account.
+watch(
+  () => props.show ? props.account?.id : undefined,
+  async (id, _, onCleanup) => {
+    if (id == null) return
+    const models = new AbortController()
+    onCleanup(() => {
+      models.abort()
+      abortStream()
+      resetState()
+      availableModels.value = []
+      selectedModelId.value = ''
+      loadingModels.value = false
+      testPrompt.value = ''
+    })
+    testMode.value = 'default'
+    await loadAvailableModels(models.signal)
+  },
+  { immediate: true }
+)
+</script>

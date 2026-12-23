@@ -579,7 +579,7 @@
                           <button
                             :aria-label="t('common.remove')"
                             type="button"
-                            class="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100"
+                            class="btn btn-secondary btn-icon btn-sm absolute right-1.5 top-1.5"
                             @click="removeModerationTestImage(index)"
                           >
                             <Icon name="x" size="xs" />

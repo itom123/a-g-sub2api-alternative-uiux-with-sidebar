@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { keepTabInDialog } from '@/utils/dialogFocus'
+import { MENU_FOCUSABLE, navigateMenu } from '@/utils/menuNavigation'
 import { useFloatingPanel, type FloatingWidth } from '@/composables/useFloatingPanel'
 
 defineOptions({ inheritAttrs: false })
@@ -71,15 +71,11 @@ useFloatingPanel({
   maxHeight: () => props.maxHeight
 })
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-
 const trigger = (): HTMLElement | null => {
   const anchor = props.anchor
   if (!anchor) return null
-  return anchor.matches(FOCUSABLE) ? anchor : anchor.querySelector<HTMLElement>(FOCUSABLE)
+  return anchor.matches(MENU_FOCUSABLE) ? anchor : anchor.querySelector<HTMLElement>(MENU_FOCUSABLE)
 }
-
-const items = (): HTMLElement[] => Array.from(panelRef.value?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
 
 const close = (returnFocus: boolean) => {
   emit('update:open', false)
@@ -110,41 +106,7 @@ const onDocumentKeydown = (event: KeyboardEvent) => {
 }
 
 const onKeydown = (event: KeyboardEvent) => {
-  if (event.isComposing) return
-  const list = items()
-  const current = list.indexOf(document.activeElement as HTMLElement)
-  const field = event.target instanceof HTMLElement ? event.target.closest('input, textarea, select') : null
-  const typing = Boolean(field)
-  // Arrow keys belong to a field that uses them itself (a number, date or select); a search box hands them to the list.
-  if (field && !(field instanceof HTMLInputElement && ['text', 'search'].includes(field.type)) && event.key.startsWith('Arrow')) return
-  const focusAt = (index: number) => {
-    if (!list.length) return
-    event.preventDefault()
-    list[(index + list.length) % list.length]?.focus()
-  }
-  switch (event.key) {
-    case 'ArrowDown':
-      focusAt(current + 1)
-      break
-    case 'ArrowUp':
-      focusAt(current < 0 ? list.length - 1 : current - 1)
-      break
-    case 'Home':
-      if (!typing) focusAt(0)
-      break
-    case 'End':
-      if (!typing) focusAt(list.length - 1)
-      break
-    case 'Tab':
-      if (props.role === 'dialog' && panelRef.value) {
-        keepTabInDialog(event, panelRef.value)
-        return
-      }
-      // Leave the menu where it was opened: Tab carries on after the trigger, Shift+Tab lands on it.
-      if (event.shiftKey) event.preventDefault()
-      close(true)
-      break
-  }
+  if (panelRef.value) navigateMenu(event, panelRef.value, close)
 }
 
 const listen = () => {
@@ -165,7 +127,7 @@ watch(() => props.open, (open) => {
 }, { immediate: true })
 
 watch(panelRef, (panel) => {
-  if (panel && props.autofocus && openedFromKeyboard()) items()[0]?.focus()
+  if (panel && props.autofocus && openedFromKeyboard()) panel.querySelector<HTMLElement>(MENU_FOCUSABLE)?.focus()
 }, { flush: 'post' })
 
 onBeforeUnmount(unlisten)
