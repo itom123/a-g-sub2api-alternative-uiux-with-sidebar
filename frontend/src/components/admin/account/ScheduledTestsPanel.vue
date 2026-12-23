@@ -41,14 +41,9 @@
             />
           </div>
           <div>
-            <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.cronExpression') }}
+            <div class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+              <label :for="`${fieldId}-new-schedule`">{{ t('admin.scheduledTests.cronExpression') }}</label>
               <HelpTooltip>
-                <template #trigger>
-                  <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                    ?
-                  </span>
-                </template>
                 <div class="space-y-1.5">
                   <p class="font-medium">{{ t('admin.scheduledTests.cronTooltipTitle') }}</p>
                   <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
@@ -59,22 +54,18 @@
                   <p>{{ t('admin.scheduledTests.cronTooltipRange') }}</p>
                 </div>
               </HelpTooltip>
-            </label>
+            </div>
             <Input
+              :id="`${fieldId}-new-schedule`"
               v-model="newPlan.cron_expression"
               :placeholder="'*/30 * * * *'"
               :hint="t('admin.scheduledTests.cronHelp')"
             />
           </div>
           <div>
-            <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-              {{ t('admin.scheduledTests.maxResults') }}
+            <div class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+              <label :for="`${fieldId}-new-maximum`">{{ t('admin.scheduledTests.maxResults') }}</label>
               <HelpTooltip>
-                <template #trigger>
-                  <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                    ?
-                  </span>
-                </template>
                 <div class="space-y-1.5">
                   <p class="font-medium">{{ t('admin.scheduledTests.maxResultsTooltipTitle') }}</p>
                   <p>{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
@@ -83,8 +74,9 @@
                   <p>{{ t('admin.scheduledTests.maxResultsTooltipRange') }}</p>
                 </div>
               </HelpTooltip>
-            </label>
+            </div>
             <Input
+              :id="`${fieldId}-new-maximum`"
               v-model="newPlan.max_results"
               type="number"
               placeholder="100"
@@ -255,14 +247,9 @@
                 />
               </div>
               <div>
-                <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-                  {{ t('admin.scheduledTests.cronExpression') }}
+                <div class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+                  <label :for="`${fieldId}-edit-schedule`">{{ t('admin.scheduledTests.cronExpression') }}</label>
                   <HelpTooltip>
-                    <template #trigger>
-                      <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                        ?
-                      </span>
-                    </template>
                     <div class="space-y-1.5">
                       <p class="font-medium">{{ t('admin.scheduledTests.cronTooltipTitle') }}</p>
                       <p>{{ t('admin.scheduledTests.cronTooltipMeaning') }}</p>
@@ -273,22 +260,18 @@
                       <p>{{ t('admin.scheduledTests.cronTooltipRange') }}</p>
                     </div>
                   </HelpTooltip>
-                </label>
+                </div>
                 <Input
+                  :id="`${fieldId}-edit-schedule`"
                   v-model="editForm.cron_expression"
                   :placeholder="'*/30 * * * *'"
                   :hint="t('admin.scheduledTests.cronHelp')"
                 />
               </div>
               <div>
-                <label class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
-                  {{ t('admin.scheduledTests.maxResults') }}
+                <div class="mb-1 flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
+                  <label :for="`${fieldId}-edit-maximum`">{{ t('admin.scheduledTests.maxResults') }}</label>
                   <HelpTooltip>
-                    <template #trigger>
-                      <span class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full border border-gray-400/70 text-[10px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-gray-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400">
-                        ?
-                      </span>
-                    </template>
                     <div class="space-y-1.5">
                       <p class="font-medium">{{ t('admin.scheduledTests.maxResultsTooltipTitle') }}</p>
                       <p>{{ t('admin.scheduledTests.maxResultsTooltipMeaning') }}</p>
@@ -297,8 +280,9 @@
                       <p>{{ t('admin.scheduledTests.maxResultsTooltipRange') }}</p>
                     </div>
                   </HelpTooltip>
-                </label>
+                </div>
                 <Input
+                  :id="`${fieldId}-edit-maximum`"
                   v-model="editForm.max_results"
                   type="number"
                   placeholder="100"

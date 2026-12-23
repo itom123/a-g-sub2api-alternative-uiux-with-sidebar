@@ -120,17 +120,13 @@
           <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('admin.settings.payment.providerConfig') }}
           </h4>
-          <HelpTooltip v-if="paymentGuide" trigger="click" width-class="w-80">
-            <template #trigger>
-              <button
-                type="button"
-                class="inline-flex h-5 w-5 items-center justify-center rounded-full border border-gray-300 text-[11px] font-semibold text-gray-400 transition-colors hover:border-primary-500 hover:text-primary-600 dark:border-dark-500 dark:text-gray-500 dark:hover:border-primary-400 dark:hover:text-primary-400"
-                :aria-label="t('admin.settings.payment.paymentGuideTrigger')"
-                :title="t('admin.settings.payment.paymentGuideTrigger')"
-              >
-                ?
-              </button>
-            </template>
+          <HelpTooltip
+            v-if="paymentGuide"
+            trigger="click"
+            width-class="w-80"
+            :aria-label="t('admin.settings.payment.paymentGuideTrigger')"
+            :title="t('admin.settings.payment.paymentGuideTrigger')"
+          >
             <div class="space-y-3">
               <p class="font-medium text-white">{{ paymentGuide.summary }}</p>
               <div

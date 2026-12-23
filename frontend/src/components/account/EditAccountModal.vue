@@ -2667,15 +2667,7 @@
               {{ t('admin.accounts.mixedScheduling') }}
             </span>
           </label>
-          <HelpTooltip :content="t('admin.accounts.mixedSchedulingTooltip')" width-class="w-72">
-            <template #trigger>
-              <span
-                class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-200 text-xs text-gray-500 hover:bg-gray-300 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500"
-              >
-                ?
-              </span>
-            </template>
-          </HelpTooltip>
+          <HelpTooltip :content="t('admin.accounts.mixedSchedulingTooltip')" width-class="w-72" />
         </div>
         <div v-if="account?.platform === 'antigravity'" class="mt-3 flex items-center gap-2">
           <label class="flex cursor-pointer items-center gap-2">
@@ -2688,15 +2680,7 @@
               {{ t('admin.accounts.allowOverages') }}
             </span>
           </label>
-          <HelpTooltip :content="t('admin.accounts.allowOveragesTooltip')" width-class="w-72">
-            <template #trigger>
-              <span
-                class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-200 text-xs text-gray-500 hover:bg-gray-300 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500"
-              >
-                ?
-              </span>
-            </template>
-          </HelpTooltip>
+          <HelpTooltip :content="t('admin.accounts.allowOveragesTooltip')" width-class="w-72" />
         </div>
       </div>
 

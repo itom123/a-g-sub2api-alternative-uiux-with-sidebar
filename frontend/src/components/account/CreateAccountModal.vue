@@ -499,67 +499,28 @@
           </div>
 
           <!-- Custom OAuth Client (Advanced) -->
-          <div v-if="showAdvancedOAuth" class="mt-3 group relative">
-            <button class="ag-choice ag-choice-advanced"
-              :aria-pressed="geminiOAuthType === 'ai_studio'"
-              type="button"
-              :disabled="!geminiAIStudioOAuthEnabled"
-              @click="handleSelectGeminiOAuthType('ai_studio')"
-              :class="[
-                'flex w-full items-center gap-3 rounded-lg border-2 p-3 text-left transition-all',
-                !geminiAIStudioOAuthEnabled ? 'cursor-not-allowed opacity-60' : '',
-                geminiOAuthType === 'ai_studio'
-                  ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/20'
-                  : 'border-gray-200 hover:border-amber-300 dark:border-dark-600 dark:hover:border-amber-700'
-              ]"
-            >
-              <div
-                :class="[
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                  geminiOAuthType === 'ai_studio'
-                    ? 'bg-amber-500 text-white'
-                    : 'bg-gray-100 text-gray-500 dark:bg-dark-600 dark:text-gray-400'
-                ]"
+          <div v-if="showAdvancedOAuth" class="mt-3" data-testid="gemini-advanced">
+            <div class="ag-choice-grid">
+              <ChoiceButton
+                icon="sparkles"
+                :label="t('admin.accounts.gemini.oauthType.customTitle')"
+                :detail="t('admin.accounts.gemini.oauthType.customDesc')"
+                :selected="geminiOAuthType === 'ai_studio'"
+                :disabled="!geminiAIStudioOAuthEnabled"
+                :aria-describedby="!geminiAIStudioOAuthEnabled ? `${fieldId}-studio-hint` : undefined"
+                @click="handleSelectGeminiOAuthType('ai_studio')"
               >
-                <Icon name="sparkles" size="sm" />
-              </div>
-              <div class="min-w-0">
-                <span class="block text-sm font-medium text-gray-900 dark:text-white">
-                  {{ t('admin.accounts.gemini.oauthType.customTitle') }}
+                <span class="ag-choice-detail">{{ t('admin.accounts.gemini.oauthType.customRequirement') }}</span>
+                <span class="ag-choice-notes">
+                  <span>{{ t('admin.accounts.gemini.oauthType.badges.orgManaged') }}</span>
+                  <span>{{ t('admin.accounts.gemini.oauthType.badges.adminRequired') }}</span>
                 </span>
-                <span class="text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.accounts.gemini.oauthType.customDesc') }}
-                </span>
-                <div class="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                  {{ t('admin.accounts.gemini.oauthType.customRequirement') }}
-                </div>
-                <div class="mt-2 flex flex-wrap gap-1">
-                  <span
-                    class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
-                  >
-                    {{ t('admin.accounts.gemini.oauthType.badges.orgManaged') }}
-                  </span>
-                  <span
-                    class="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"
-                  >
-                    {{ t('admin.accounts.gemini.oauthType.badges.adminRequired') }}
-                  </span>
-                </div>
-              </div>
-              <span
-                v-if="!geminiAIStudioOAuthEnabled"
-                class="ml-auto shrink-0 rounded bg-amber-100 px-2 py-0.5 text-xs text-amber-700 dark:bg-amber-900/30 dark:text-amber-300"
-              >
-                {{ t('admin.accounts.oauth.gemini.aiStudioNotConfiguredShort') }}
-              </span>
-            </button>
-
-            <div
-              v-if="!geminiAIStudioOAuthEnabled"
-              class="pointer-events-none absolute right-0 top-full z-50 mt-2 w-80 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 opacity-0 shadow-lg transition-opacity group-hover:opacity-100 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-200"
-            >
-              {{ t('admin.accounts.oauth.gemini.aiStudioNotConfiguredTip') }}
+                <strong v-if="!geminiAIStudioOAuthEnabled">{{ t('admin.accounts.oauth.gemini.aiStudioNotConfiguredShort') }}</strong>
+              </ChoiceButton>
             </div>
+            <p v-if="!geminiAIStudioOAuthEnabled" :id="`${fieldId}-studio-hint`" class="input-hint [overflow-wrap:anywhere]">
+              {{ t('admin.accounts.oauth.gemini.aiStudioNotConfiguredTip') }}
+            </p>
           </div>
         </div>
 
@@ -2650,15 +2611,7 @@
               {{ t('admin.accounts.mixedScheduling') }}
             </span>
           </label>
-          <HelpTooltip :content="t('admin.accounts.mixedSchedulingTooltip')" width-class="w-72">
-            <template #trigger>
-              <span
-                class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-200 text-xs text-gray-500 hover:bg-gray-300 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500"
-              >
-                ?
-              </span>
-            </template>
-          </HelpTooltip>
+          <HelpTooltip :content="t('admin.accounts.mixedSchedulingTooltip')" width-class="w-72" />
         </div>
         <div v-if="form.platform === 'antigravity'" class="mt-3 flex items-center gap-2">
           <label class="flex cursor-pointer items-center gap-2">
@@ -2671,15 +2624,7 @@
               {{ t('admin.accounts.allowOverages') }}
             </span>
           </label>
-          <HelpTooltip :content="t('admin.accounts.allowOveragesTooltip')" width-class="w-72">
-            <template #trigger>
-              <span
-                class="inline-flex h-4 w-4 cursor-help items-center justify-center rounded-full bg-gray-200 text-xs text-gray-500 hover:bg-gray-300 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500"
-              >
-                ?
-              </span>
-            </template>
-          </HelpTooltip>
+          <HelpTooltip :content="t('admin.accounts.allowOveragesTooltip')" width-class="w-72" />
         </div>
 
         <!-- Group Selection - 仅标准模式显示 -->

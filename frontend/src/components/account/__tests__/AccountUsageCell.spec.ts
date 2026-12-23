@@ -2504,9 +2504,19 @@ describe('AccountUsageCell', () => {
 
     const text = wrapper.text()
     expect(text).toContain('ai studio paid')
-    expect(text).toContain('admin.accounts.gemini.quotaPolicy.title')
     expect(text).toContain('admin.accounts.gemini.quotaPolicy.simulatedNote')
+    const help = wrapper.get('[data-testid="gemini-quota-policy"]')
+    expect(help.attributes('aria-expanded')).toBe('false')
+    await help.trigger('click')
+    await flushPromises()
+    const policy = document.getElementById(help.attributes('aria-controls')!)
+    expect(policy?.textContent).toContain('admin.accounts.gemini.quotaPolicy.title')
+    expect(policy?.querySelector('a')?.href).toBe('https://ai.google.dev/pricing')
+    expect(document.activeElement).toBe(policy?.querySelector('a'))
+    await help.trigger('click')
+    expect(policy?.isConnected).toBe(false)
     expect(getUsage).toHaveBeenCalledWith(4003)
+    wrapper.unmount()
   })
 
   it('Anthropic OAuth 会渲染 7d F (Fable) 进度条，且 7d S 逻辑保留', async () => {

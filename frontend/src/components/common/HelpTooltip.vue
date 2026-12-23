@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import Icon from '@/components/icons/Icon.vue'
+import type { IconName } from '@/components/icons/iconPaths'
 import { getCurrentInstance, nextTick, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
 import { getTooltipPosition } from '@/utils/floatingPanel'
 
 const props = withDefaults(defineProps<{
   content?: string
   trigger?: 'hover' | 'click'
+  icon?: IconName
+  /** Use a named popover when the content includes a link. */
+  dialogLabel?: string
+  disabled?: boolean
   widthClass?: string
   /** Small gap before the trigger, for a help icon placed after a label. Turn it off when the tooltip wraps
    *  content (a badge, a chip, a name) that has to line up with its neighbours: a parent cannot cancel the gap
@@ -13,6 +18,7 @@ const props = withDefaults(defineProps<{
   spaced?: boolean
 }>(), {
   trigger: 'hover',
+  icon: 'infoCircle',
   widthClass: 'w-64',
   spaced: true,
 })
@@ -32,9 +38,12 @@ function cancelLeave() {
 
 function openTooltip() {
   cancelLeave()
-  if (show.value) return
+  if (props.disabled || show.value) return
   show.value = true
-  nextTick(updatePosition)
+  nextTick(() => {
+    updatePosition()
+    if (props.dialogLabel) tooltipRef.value?.querySelector('a')?.focus({ preventScroll: true })
+  })
 }
 
 function closeTooltip() {
@@ -81,7 +90,11 @@ function onTooltipLeave(event: MouseEvent) {
 }
 
 function onClick(event: MouseEvent | KeyboardEvent) {
-  if (props.trigger !== 'click') return
+  if (props.trigger !== 'click') {
+    // Some touch browsers deliver a click without a hover or focus event.
+    if (!(event.target instanceof Element && event.target.closest('a, button, input, select, textarea'))) openTooltip()
+    return
+  }
   event.stopPropagation()
   if (show.value) {
     closeTooltip()
@@ -106,6 +119,11 @@ function onDocumentClick(event: MouseEvent) {
 }
 
 function onDocumentKeydown(event: KeyboardEvent) {
+  if (props.dialogLabel && event.key === 'Tab' && isInside(tooltipRef.value, event.target)) {
+    if (event.shiftKey) event.preventDefault()
+    dismiss()
+    return
+  }
   if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
   event.preventDefault()
   event.stopPropagation()
@@ -138,7 +156,8 @@ function updatePosition() {
 }
 
 // Closed tooltips do not keep document listeners or render their slots.
-watch(show, (visible, _, onCleanup) => {
+watch(() => show.value && !props.disabled, (visible, _, onCleanup) => {
+  if (props.disabled) closeTooltip()
   if (!visible) return
   document.addEventListener('click', onDocumentClick, true)
   document.addEventListener('keydown', onDocumentKeydown, true)
@@ -155,15 +174,19 @@ onBeforeUnmount(cancelLeave)
 </script>
 
 <template>
-  <div
+  <component
+    :is="props.trigger === 'click' && !$slots.trigger ? 'button' : 'div'"
+    :type="props.trigger === 'click' && !$slots.trigger ? 'button' : undefined"
     ref="trigger"
     class="group relative inline-flex items-center align-middle"
     :class="{ 'ml-1': props.spaced, 'ag-help-icon-trigger': !$slots.trigger }"
     tabindex="0"
     :role="props.trigger === 'click' ? 'button' : !$slots.trigger ? 'img' : undefined"
-    :aria-label="!$slots.trigger ? (translate?.('common.moreInfo') ?? 'More information') : undefined"
+    :aria-label="!$slots.trigger ? (props.dialogLabel ?? translate?.('common.moreInfo') ?? 'More information') : undefined"
+    :aria-haspopup="props.dialogLabel ? 'dialog' : undefined"
+    :aria-controls="props.dialogLabel && show ? tooltipId : undefined"
     :aria-expanded="props.trigger === 'click' ? show : undefined"
-    :aria-describedby="show ? tooltipId : undefined"
+    :aria-describedby="show && !props.dialogLabel ? tooltipId : undefined"
     @focusin="props.trigger === 'hover' && openTooltip()"
     @focusout="onFocusOut"
     @keydown="onTriggerKeydown"
@@ -173,7 +196,7 @@ onBeforeUnmount(cancelLeave)
   >
     <!-- Trigger Icon -->
     <slot name="trigger">
-      <Icon name="infoCircle" size="sm" class="cursor-help text-gray-400 transition-colors hover:text-primary-600 dark:text-gray-500 dark:hover:text-primary-400" />
+      <Icon :name="props.icon" size="sm" class="cursor-help text-gray-400 transition-colors hover:text-primary-600 dark:text-gray-500 dark:hover:text-primary-400" />
     </slot>
 
     <!-- Teleport to body to escape modal overflow clipping -->
@@ -181,7 +204,8 @@ onBeforeUnmount(cancelLeave)
       <div
         ref="tooltip"
         :id="tooltipId"
-        role="tooltip"
+        :role="props.dialogLabel ? 'dialog' : 'tooltip'"
+        :aria-label="props.dialogLabel"
         :class="[
           'ag-help-tooltip fixed z-[99999] p-3 text-xs leading-relaxed',
           props.widthClass,
@@ -200,8 +224,9 @@ onBeforeUnmount(cancelLeave)
         >
           <Icon name="x" size="compact" />
         </button>
-        <slot>{{ content }}</slot>
+        <div v-if="props.trigger === 'click'" class="pr-4"><slot>{{ content }}</slot></div>
+        <slot v-else>{{ content }}</slot>
       </div>
     </Teleport>
-  </div>
+  </component>
 </template>

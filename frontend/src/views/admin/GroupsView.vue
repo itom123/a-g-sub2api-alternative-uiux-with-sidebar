@@ -418,15 +418,7 @@
             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
               {{ t("admin.groups.copyAccounts.title") }}
             </label>
-            <HelpTooltip :content="t('admin.groups.copyAccounts.tooltip')" width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.copyAccounts.tooltip')" width-class="w-72" />
           </div>
           <!-- 已选分组标签 -->
           <div
@@ -535,13 +527,6 @@
             </label>
             <!-- Help Tooltip -->
             <HelpTooltip width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
               <p class="mb-2 text-xs font-medium">
                 {{ t("admin.groups.exclusiveTooltip.title") }}
               </p>
@@ -1215,15 +1200,7 @@
               {{ t("admin.groups.supportedScopes.title") }}
             </label>
             <!-- Help Tooltip -->
-            <HelpTooltip :content="t('admin.groups.supportedScopes.tooltip')" width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.supportedScopes.tooltip')" width-class="w-72" />
           </div>
           <div class="space-y-2">
             <label class="flex items-center gap-2 cursor-pointer">
@@ -1275,15 +1252,7 @@
             <label :for="`${fieldId}-switch-create-form-mcp-xml-inject`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
               {{ t("admin.groups.mcpXml.title") }}
             </label>
-            <HelpTooltip :content="t('admin.groups.mcpXml.tooltip')" width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.mcpXml.tooltip')" width-class="w-72" />
           </div>
           <div class="flex items-center gap-3">
             <Toggle :id="`${fieldId}-switch-create-form-mcp-xml-inject`" compact :aria-label="t('admin.groups.mcpXml.title')" v-model="createForm.mcp_xml_inject" />
@@ -1304,15 +1273,7 @@
               {{ t("admin.groups.claudeCode.title") }}
             </label>
             <!-- Help Tooltip -->
-            <HelpTooltip :content="t('admin.groups.claudeCode.tooltip')" width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.claudeCode.tooltip')" width-class="w-72" />
           </div>
           <div class="flex items-center gap-3">
             <Toggle :id="`${fieldId}-switch-create-form-claude-code-only`"
@@ -1829,15 +1790,7 @@
               {{ t("admin.groups.modelRouting.title") }}
             </label>
             <!-- Help Tooltip -->
-            <HelpTooltip :content="t('admin.groups.modelRouting.tooltip')" width-class="w-80">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.modelRouting.tooltip')" width-class="w-80" />
           </div>
           <!-- 启用开关 -->
           <div class="flex items-center gap-3 mb-3">
@@ -2061,15 +2014,7 @@
             <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
               {{ t("admin.groups.copyAccounts.title") }}
             </label>
-            <HelpTooltip :content="t('admin.groups.copyAccounts.tooltipEdit')" width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.copyAccounts.tooltipEdit')" width-class="w-72" />
           </div>
           <!-- 已选分组标签 -->
           <div
@@ -2176,13 +2121,6 @@
             </label>
             <!-- Help Tooltip -->
             <HelpTooltip width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
               <p class="mb-2 text-xs font-medium">
                 {{ t("admin.groups.exclusiveTooltip.title") }}
               </p>
@@ -2864,15 +2802,7 @@
               {{ t("admin.groups.supportedScopes.title") }}
             </label>
             <!-- Help Tooltip -->
-            <HelpTooltip :content="t('admin.groups.supportedScopes.tooltip')" width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.supportedScopes.tooltip')" width-class="w-72" />
           </div>
           <div class="space-y-2">
             <label class="flex items-center gap-2 cursor-pointer">
@@ -2924,15 +2854,7 @@
             <label :for="`${fieldId}-switch-edit-form-mcp-xml-inject`" class="text-sm font-medium text-gray-700 dark:text-gray-300">
               {{ t("admin.groups.mcpXml.title") }}
             </label>
-            <HelpTooltip :content="t('admin.groups.mcpXml.tooltip')" width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.mcpXml.tooltip')" width-class="w-72" />
           </div>
           <div class="flex items-center gap-3">
             <Toggle :id="`${fieldId}-switch-edit-form-mcp-xml-inject`" compact :aria-label="t('admin.groups.mcpXml.title')" v-model="editForm.mcp_xml_inject" />
@@ -2953,15 +2875,7 @@
               {{ t("admin.groups.claudeCode.title") }}
             </label>
             <!-- Help Tooltip -->
-            <HelpTooltip :content="t('admin.groups.claudeCode.tooltip')" width-class="w-72">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.claudeCode.tooltip')" width-class="w-72" />
           </div>
           <div class="flex items-center gap-3">
             <Toggle :id="`${fieldId}-switch-edit-form-claude-code-only`" compact :aria-label="t('admin.groups.claudeCode.title')" v-model="editForm.claude_code_only" />
@@ -3484,15 +3398,7 @@
               {{ t("admin.groups.modelRouting.title") }}
             </label>
             <!-- Help Tooltip -->
-            <HelpTooltip :content="t('admin.groups.modelRouting.tooltip')" width-class="w-80">
-              <template #trigger>
-                <Icon
-                  name="questionCircle"
-                  size="sm"
-                  class="cursor-help text-gray-400 transition-colors hover:text-primary-500 dark:text-gray-500 dark:hover:text-primary-400"
-                />
-              </template>
-            </HelpTooltip>
+            <HelpTooltip :content="t('admin.groups.modelRouting.tooltip')" width-class="w-80" />
           </div>
           <!-- 启用开关 -->
           <div class="flex items-center gap-3 mb-3">

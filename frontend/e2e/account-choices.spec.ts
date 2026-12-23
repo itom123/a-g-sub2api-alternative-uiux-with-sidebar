@@ -107,6 +107,15 @@ for (const locale of ['en', 'zh'] as const) {
         else await option.press('Space')
         await expect(option).toHaveAttribute('aria-pressed', 'true')
         await expect(form.locator('.ag-platform-grid [aria-pressed=true]')).toHaveCount(1)
+        if ((await option.innerText()).includes('Gemini')) {
+          const advanced = form.getByRole('button', { name: /显示高级选项|Show advanced options/i })
+          await advanced.click()
+          const studio = form.getByTestId('gemini-advanced')
+          await expect(studio.locator('button')).toBeDisabled()
+          await expect(studio.locator('button')).toHaveAccessibleDescription(/GEMINI_OAUTH_CLIENT_ID/)
+          await expect(studio.locator('p')).toBeVisible()
+          expect(await studio.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+        }
         if ((await option.innerText()).includes('Antigravity')) {
           const row = form.locator('.ag-model-mapping').first()
           const fields = row.getByRole('textbox')

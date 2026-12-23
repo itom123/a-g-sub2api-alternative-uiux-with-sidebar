@@ -92,6 +92,38 @@ describe('HelpTooltip', () => {
     expect(document.querySelector('[role="tooltip"]')).toBeNull()
   })
 
+  it('shows help on a touch click and clears the preview when a menu opens', async () => {
+    const wrapper = mount(HelpTooltip, { attachTo: document.body, props: { content: 'Details' } })
+    await wrapper.trigger('click')
+    expect(getTooltipElement().textContent).toContain('Details')
+    await wrapper.setProps({ disabled: true })
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    await wrapper.trigger('mouseenter')
+    await wrapper.setProps({ disabled: false })
+    expect(document.querySelector('[role="tooltip"]')).toBeNull()
+    await wrapper.trigger('focusin')
+    expect(getTooltipElement().textContent).toContain('Details')
+  })
+
+  it('puts a link in the tab order and restores focus on Escape', async () => {
+    const wrapper = mount(HelpTooltip, {
+      attachTo: document.body,
+      props: { trigger: 'click', dialogLabel: 'Quota rules' },
+      slots: { default: '<a href="#rules">View documentation</a>' },
+    })
+    const button = wrapper.get('button[type="button"]')
+    expect(button.attributes('aria-label')).toBe('Quota rules')
+    await button.trigger('click')
+    await nextTick()
+    const link = document.querySelector('[role="dialog"] a')
+    expect(link).toBeInstanceOf(HTMLAnchorElement)
+    expect(document.activeElement).toBe(link)
+    link!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await nextTick()
+    expect(document.activeElement).toBe(button.element)
+    expect(link?.isConnected).toBe(false)
+  })
+
   it('keeps a hover tooltip open while the pointer moves between the trigger and the tooltip', async () => {
     const wrapper = mount(HelpTooltip, {
       attachTo: document.body,
