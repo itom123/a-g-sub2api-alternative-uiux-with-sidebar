@@ -33,12 +33,11 @@ func readAPIStatus(path string, now time.Time) *apiStatusSnapshot {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
-
 	const limit = 1024
 	raw, err := io.ReadAll(io.LimitReader(f, limit+1))
+	closeErr := f.Close()
 	var s apiStatusSnapshot
-	if err != nil || len(raw) > limit || json.Unmarshal(raw, &s) != nil {
+	if err != nil || closeErr != nil || len(raw) > limit || json.Unmarshal(raw, &s) != nil {
 		return nil
 	}
 	// The sampler omits both switchable codes during an unverified transition.
