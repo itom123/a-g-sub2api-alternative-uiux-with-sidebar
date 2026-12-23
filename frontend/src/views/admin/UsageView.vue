@@ -103,7 +103,7 @@
                 aria-haspopup="menu"
                 :aria-expanded="showColumnDropdown"
               >
-                <Icon name="grid" size="sm" class="md:mr-1.5" />
+                <Icon name="columns" size="sm" class="md:mr-1.5" />
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
               <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
@@ -130,7 +130,6 @@
                     name="check"
                     size="sm"
                     class="text-primary-500"
-                    :stroke-width="2"
                   />
                 </button>
               </FloatingMenu>

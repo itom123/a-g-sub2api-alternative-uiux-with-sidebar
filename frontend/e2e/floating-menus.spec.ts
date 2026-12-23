@@ -79,6 +79,7 @@ const CONTROLS: Control[] = [
   { name: 'Groups columns', role: 'admin', path: '/admin/groups', trigger: 'groups-column-toggle', panel: 'groups-column-menu' },
   { name: 'Subscriptions columns', role: 'admin', path: '/admin/subscriptions', trigger: 'subscriptions-column-toggle', panel: 'subscriptions-column-menu' },
   { name: 'Usage columns (admin)', role: 'admin', path: '/admin/usage', trigger: 'usage-column-settings', panel: 'usage-column-menu' },
+  { name: 'Accounts columns', role: 'admin', path: '/admin/accounts', trigger: 'accounts-column-toggle', panel: 'accounts-column-menu' },
   { name: 'Accounts auto refresh', role: 'admin', path: '/admin/accounts', trigger: 'account-auto-refresh-toggle', panel: 'account-auto-refresh-menu' },
   { name: 'Keys columns', role: 'user', path: '/keys', trigger: 'keys-column-toggle', panel: 'keys-column-menu' },
   { name: 'Usage columns', role: 'user', path: '/usage', trigger: 'usage-column-settings', panel: 'usage-column-menu' },

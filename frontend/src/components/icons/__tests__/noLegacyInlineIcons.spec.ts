@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 // Interface glyphs must come from <Icon> (iconPaths.ts) so every screen shows the
-// current A.G. drawing. Inline <svg> is only allowed for brand marks, loading
-// spinners, chart textures and the few data graphics listed below.
+// current A.G. drawing. Inline <svg> is only allowed for brand marks,
+// chart textures and the few data graphics listed below.
 const sources = import.meta.glob('/src/**/*.vue', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
 
 const brandFiles = [
@@ -14,9 +14,7 @@ const brandFiles = [
   'components/brand/AgGlitchMark.vue',
 ]
 const allowedMarkers = [
-  'animate-spin', '<pattern', 'd="M0 6H24"', // spinners, chart textures and legend line samples
-  'M12 2C6.477 2 2 6.477 2 12', // GitHub mark
-  'M5 2L1.5 6.5', 'M5 8L1.5 3.5', 'M10 3l-4 5h8l-4-5z', // table sort indicators
+  '<pattern', 'd="M0 6H24"', // chart textures and legend line samples
   ':d="ringPath"', 'class="progress-ring"', // data gauges
   'class="ag-signal"', // a status signal head: one lamp is filled in a signal colour, which a stroke-only <Icon> cannot draw
 ]

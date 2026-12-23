@@ -132,8 +132,8 @@ onBeforeUnmount(() => {
           :aria-label="tooltipHint(item.endpoint)"
           @click="copy(item.endpoint)"
         >
-          <Icon name="check" size="xs" v-if="copiedEndpoint === item.endpoint" :stroke-width="2.2" />
-          <Icon name="copy" size="xs" v-else :stroke-width="2" />
+          <Icon name="check" size="xs" v-if="copiedEndpoint === item.endpoint" />
+          <Icon name="copy" size="xs" v-else />
         </button>
         <a
           :href="speedTestUrl(item.endpoint)"
@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
           :title="t('keys.endpoints.speedTest')"
           :aria-label="`${t('keys.endpoints.speedTest')} · ${item.name}`"
         >
-          <Icon name="bolt" size="xs" :stroke-width="2" />
+          <Icon name="bolt" size="xs" />
         </a>
       </li>
     </ul>

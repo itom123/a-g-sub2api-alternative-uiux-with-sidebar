@@ -8,7 +8,7 @@
       </span>
       <span :class="['ag-platform-item inline-flex items-center gap-1 px-1.5 py-1', typeClass]" :title="typeLabel">
         <!-- OAuth icon -->
-        <Icon name="key" size="xs" v-if="type === 'oauth'" :stroke-width="2" />
+        <Icon name="key" size="xs" v-if="type === 'oauth'" />
         <!-- Setup Token icon -->
         <Icon v-else-if="type === 'setup-token'" name="shield" size="xs" />
         <!-- API Key icon -->
@@ -38,7 +38,7 @@
         :class="['ag-platform-item ag-platform-privacy inline-flex items-center gap-1 px-1.5 py-1', privacyBadge.class]"
         :title="privacyBadge.title"
       >
-        <Icon :name="privacyBadge.icon" size="xs" :stroke-width="2" />
+        <Icon :name="privacyBadge.icon" size="xs" />
         <span>{{ privacyBadge.label }}</span>
       </span>
     </div>

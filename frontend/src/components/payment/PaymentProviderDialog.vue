@@ -242,7 +242,7 @@
           <h4 class="text-sm font-semibold text-gray-900 dark:text-white">
             {{ t('admin.settings.payment.limitsTitle') }}
           </h4>
-          <Icon name="chevronDown" size="sm" :class="['text-gray-400 transition-transform', limitsExpanded && 'rotate-180']" :stroke-width="2" />
+          <Icon name="chevronDown" size="sm" :class="['text-gray-400 transition-transform', limitsExpanded && 'rotate-180']" />
         </button>
         <div v-show="limitsExpanded" class="mt-3 space-y-3">
           <div

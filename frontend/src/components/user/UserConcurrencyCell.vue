@@ -6,8 +6,8 @@
         statusClass
       ]"
     >
-      <!-- Four-square grid icon -->
-      <Icon name="grid" size="xs" :stroke-width="2" />
+      <!-- Concurrent requests -->
+      <Icon name="capacity" size="xs" />
       <span class="font-mono">{{ current }}</span>
       <span class="text-gray-400 dark:text-gray-500">/</span>
       <span class="font-mono">{{ max }}</span>

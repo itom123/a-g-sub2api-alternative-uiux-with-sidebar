@@ -102,8 +102,8 @@
                 <td class="max-w-[180px] truncate py-1.5 font-medium" :class="enableBreakdown ? 'text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300' : 'text-gray-900 dark:text-white'" :title="item.endpoint">
                   <span class="inline-flex items-center gap-1">
                     <SliceKey :index="index" />
-                    <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === item.endpoint" class="shrink-0" :stroke-width="2" />
-                    <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" :stroke-width="2" />
+                    <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === item.endpoint" class="shrink-0" />
+                    <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" />
                     {{ item.endpoint }}
                   </span>
                 </td>

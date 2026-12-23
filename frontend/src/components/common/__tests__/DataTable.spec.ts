@@ -141,6 +141,11 @@ describe('DataTable', () => {
     expect(nameHeader.attributes('aria-sort')).toBe('descending')
     expect(nameHeader.findAll('svg')[0].classes()).toContain('text-gray-300')
     expect(nameHeader.findAll('svg')[1].classes()).toContain('text-primary-600')
+    expect(nameHeader.attributes('tabindex')).toBe('0')
+    await nameHeader.trigger('keydown', { key: 'Enter' })
+    expect(nameHeader.attributes('aria-sort')).toBe('ascending')
+    await nameHeader.trigger('keydown', { key: ' ' })
+    expect(nameHeader.attributes('aria-sort')).toBe('descending')
   })
 
   it('renders every row with no virtual padding spacer for small datasets (virtualization off)', async () => {

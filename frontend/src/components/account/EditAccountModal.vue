@@ -309,7 +309,7 @@
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
                     ]"
               >
-                <Icon name="swap" size="sm" v-if="account.platform !== 'grok'" class="mr-1.5 inline" :stroke-width="2" />
+                <Icon name="swap" size="sm" v-if="account.platform !== 'grok'" class="mr-1.5 inline" />
                 {{ t('admin.accounts.modelMapping') }}
               </button>
             </div>
@@ -389,7 +389,7 @@
                   aria-hidden="true"
                   class="w-4 shrink-0 text-gray-400"
                 />
-                <Icon name="arrowRight" size="sm" v-else class="flex-shrink-0 text-gray-400" :stroke-width="2" />
+                <Icon name="arrowRight" size="sm" v-else class="flex-shrink-0 text-gray-400" />
                 <input
                   v-model="mapping.to"
                   type="text"
@@ -419,7 +419,7 @@
                 ? 'mb-3 inline-flex items-center gap-1 py-2 text-xs text-primary-700 dark:text-primary-300'
                 : 'mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300'"
             >
-              <Icon name="plus" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="plus" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.addMapping') }}
             </button>
 
@@ -452,7 +452,7 @@
           </div>
           <div v-if="poolModeEnabled" class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
-              <Icon name="exclamationCircle" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="exclamationCircle" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.poolModeInfo') }}
             </p>
           </div>
@@ -510,7 +510,7 @@
           </div>
           <div v-if="explicitCacheUpstreamEnabled" class="mt-3 rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
-              <Icon name="exclamationCircle" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="exclamationCircle" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.explicitCacheUpstreamInfo') }}
             </p>
           </div>
@@ -546,7 +546,7 @@
           <div v-if="customErrorCodesEnabled" class="space-y-3">
             <div class="rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20">
               <p class="text-xs text-amber-700 dark:text-amber-400">
-                <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" :stroke-width="2" />
+                <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" />
                 {{ t('admin.accounts.customErrorCodesWarning') }}
               </p>
             </div>
@@ -581,7 +581,7 @@
                 @keyup.enter="addCustomErrorCode"
               />
               <button type="button" @click="addCustomErrorCode" class="btn btn-secondary px-3">
-                <Icon name="plus" size="sm" :stroke-width="2" />
+                <Icon name="plus" size="sm" />
               </button>
             </div>
 
@@ -598,7 +598,7 @@
                   @click="removeErrorCode(code)"
                   class="hover:text-red-900 dark:hover:text-red-300"
                 >
-                  <Icon name="x" size="sm" :stroke-width="2" />
+                  <Icon name="x" size="sm" />
                 </button>
               </span>
               <span v-if="selectedErrorCodes.length === 0" class="text-xs text-gray-400">
@@ -671,7 +671,7 @@
             class="rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20"
           >
             <p class="text-xs text-amber-700 dark:text-amber-400">
-              <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.grokMediaEligibility.forceEnableWarning') }}
             </p>
           </div>
@@ -726,7 +726,7 @@
         <div v-if="headerOverrideEnabled" class="space-y-3">
           <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
-              <Icon name="exclamationCircle" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="exclamationCircle" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.headerOverride.info') }}
             </p>
           </div>
@@ -879,7 +879,7 @@
                   aria-hidden="true"
                   class="w-4 shrink-0 text-gray-400"
                 />
-                <Icon name="arrowRight" size="sm" v-else class="flex-shrink-0 text-gray-400" :stroke-width="2" />
+                <Icon name="arrowRight" size="sm" v-else class="flex-shrink-0 text-gray-400" />
                 <input
                   v-model="mapping.to"
                   type="text"
@@ -1042,7 +1042,7 @@
                   : 'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-dark-600 dark:text-gray-400 dark:hover:bg-dark-500'
               ]"
             >
-              <Icon name="swap" size="sm" class="mr-1.5 inline" :stroke-width="2" />
+              <Icon name="swap" size="sm" class="mr-1.5 inline" />
               {{ t('admin.accounts.modelMapping') }}
             </button>
           </div>
@@ -1080,7 +1080,7 @@
                   class="input flex-1"
                   :placeholder="t('admin.accounts.requestModel')"
                 />
-                <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" :stroke-width="2" />
+                <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" />
                 <input
                   v-model="mapping.to"
                   type="text"
@@ -1102,7 +1102,7 @@
               @click="addModelMapping"
               class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
             >
-              <Icon name="plus" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="plus" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.addMapping') }}
             </button>
 
@@ -1276,7 +1276,7 @@
           </div>
           <div v-if="poolModeEnabled" class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
-              <Icon name="exclamationCircle" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="exclamationCircle" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.poolModeInfo') }}
             </p>
           </div>
@@ -1368,7 +1368,7 @@
                   ]"
                   :placeholder="t('admin.accounts.requestModel')"
                 />
-                <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" :stroke-width="2" />
+                <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" />
                 <input
                   v-model="mapping.to"
                   type="text"
@@ -1401,7 +1401,7 @@
             @click="addAntigravityModelMapping"
             class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
           >
-            <Icon name="plus" size="sm" class="mr-1 inline" :stroke-width="2" />
+            <Icon name="plus" size="sm" class="mr-1 inline" />
             {{ t('admin.accounts.addMapping') }}
           </button>
 
@@ -1434,7 +1434,7 @@
         <div v-if="tempUnschedEnabled" class="space-y-3">
           <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
             <p class="text-xs text-blue-700 dark:text-blue-400">
-              <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.tempUnschedulable.notice') }}
             </p>
           </div>
@@ -1468,7 +1468,7 @@
                     @click="moveTempUnschedRule(index, -1)"
                     class="rounded p-1 text-gray-400 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200"
                   >
-                    <Icon name="chevronUp" size="sm" :stroke-width="2" />
+                    <Icon name="chevronUp" size="sm" />
                   </button>
                   <button
                     type="button"
@@ -1476,14 +1476,14 @@
                     @click="moveTempUnschedRule(index, 1)"
                     class="rounded p-1 text-gray-400 transition-colors hover:text-gray-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:text-gray-200"
                   >
-                    <Icon name="chevronDown" size="sm" :stroke-width="2" />
+                    <Icon name="chevronDown" size="sm" />
                   </button>
                   <button
                     type="button"
                     @click="removeTempUnschedRule(index)"
                     class="rounded p-1 text-red-500 transition-colors hover:text-red-600"
                   >
-                    <Icon name="x" size="sm" :stroke-width="2" />
+                    <Icon name="x" size="sm" />
                   </button>
                 </div>
               </div>
@@ -1576,7 +1576,7 @@
             @click="addTempUnschedRule()"
             class="w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-sm text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
           >
-            <Icon name="plus" size="sm" class="mr-1 inline" :stroke-width="2" />
+            <Icon name="plus" size="sm" class="mr-1 inline" />
             {{ t('admin.accounts.tempUnschedulable.addRule') }}
           </button>
         </div>
@@ -1830,7 +1830,7 @@
                       : 'border-gray-300 text-transparent group-hover:border-gray-400 dark:border-dark-500'
                   ]"
                 >
-                  <Icon name="check" size="xs" :stroke-width="2" />
+                  <Icon name="check" size="xs" />
                 </span>
                 <span class="min-w-0">
                   <span class="block text-sm font-medium">{{ option.label }}</span>
@@ -1899,7 +1899,7 @@
                       : 'border-gray-300 text-transparent group-hover:border-gray-400 dark:border-dark-500'
                   ]"
                 >
-                  <Icon name="check" size="xs" :stroke-width="2" />
+                  <Icon name="check" size="xs" />
                 </span>
                 <span class="min-w-0 flex-1">
                   <span class="block break-words text-sm font-medium">{{ option.label }}</span>
@@ -2991,26 +2991,7 @@
           :disabled="submitting"
           class="btn btn-primary"
         >
-          <svg
-            v-if="submitting"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            ></circle>
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            ></path>
-          </svg>
+          <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
           {{ submitting ? t('admin.accounts.updating') : t('common.update') }}
         </button>
       </div>

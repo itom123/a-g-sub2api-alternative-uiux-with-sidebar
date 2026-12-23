@@ -173,7 +173,6 @@
                       name="check"
                       size="sm"
                       class="text-primary-500"
-                      :stroke-width="2"
                     />
                   </button>
                   <!-- Divider if custom attributes exist -->
@@ -196,7 +195,6 @@
                       name="check"
                       size="sm"
                       class="text-primary-500"
-                      :stroke-width="2"
                     />
                   </button>
                 </FloatingMenu>
@@ -211,7 +209,7 @@
                   aria-haspopup="menu"
                   :aria-expanded="showColumnDropdown"
                 >
-                  <Icon name="grid" size="sm" class="md:mr-1.5" />
+                  <Icon name="columns" size="sm" class="md:mr-1.5" />
                   <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
                 </button>
                 <!-- Dropdown menu: FloatingMenu keeps it on screen and scrolls a long list inside it -->
@@ -244,7 +242,6 @@
                       name="check"
                       size="sm"
                       :class="isForcedVisibleColumn(col.key) ? 'text-gray-400 dark:text-gray-500' : 'text-primary-500'"
-                      :stroke-width="2"
                     />
                   </button>
                 </FloatingMenu>
@@ -532,9 +529,7 @@
                     class="text-[10px] normal-case font-medium tracking-normal"
                   >{{ usageSort.metric === 'today' ? t('admin.users.today') : t('admin.users.total') }}</span>
                   <Icon name="chevronUp" size="compact" v-if="usageSort && usageSort.key === usageKey" :class="{ 'rotate-180': usageSort.order === 'desc' }" />
-                  <svg v-else class="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path d="M10 3l-4 5h8l-4-5zM10 17l4-5H6l4 5z" />
-                  </svg>
+                  <Icon v-else name="sort" size="compact" aria-hidden="true" />
                 </button>
                 <!-- 弹出菜单：今日 / 近30天，点击进行三态循环切换。 -->
                 <FloatingMenu
@@ -691,7 +686,7 @@
                 @click="handleViewApiKeys(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="key" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="key" size="sm" class="text-gray-400" />
                 {{ t('admin.users.apiKeys') }}
               </button>
 
@@ -700,7 +695,7 @@
                 @click="desktopUser = user; closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="terminal" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="terminal" size="sm" class="text-gray-400" />
                 {{ t('admin.users.desktop.title') }}
               </button>
 
@@ -709,7 +704,7 @@
                 @click="handleAllowedGroups(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="users" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="users" size="sm" class="text-gray-400" />
                 {{ t('admin.users.groups') }}
               </button>
 
@@ -720,7 +715,7 @@
                 @click="handleDeposit(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="plus" size="sm" class="text-emerald-500" :stroke-width="2" />
+                <Icon name="plus" size="sm" class="text-emerald-500" />
                 {{ t('admin.users.deposit') }}
               </button>
 
@@ -729,7 +724,7 @@
                 @click="handleWithdraw(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="minus" size="sm" class="text-amber-500" :stroke-width="2" />
+                <Icon name="minus" size="sm" class="text-amber-500" />
                 {{ t('admin.users.withdraw') }}
               </button>
 
@@ -738,7 +733,7 @@
                 @click="handlePlatformQuota(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="chartBar" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="chartBar" size="sm" class="text-gray-400" />
                 {{ t('admin.users.platformQuota.menuItem') }}
               </button>
 
@@ -747,7 +742,7 @@
                 @click="handleBalanceHistory(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-dark-700"
               >
-                <Icon name="dollar" size="sm" class="text-gray-400" :stroke-width="2" />
+                <Icon name="dollar" size="sm" class="text-gray-400" />
                 {{ t('admin.users.balanceHistory') }}
               </button>
 
@@ -759,7 +754,7 @@
                 @click="handleDelete(user); closeActionMenu()"
                 class="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20"
               >
-                <Icon name="trash" size="sm" :stroke-width="2" />
+                <Icon name="trash" size="sm" />
                 {{ t('common.delete') }}
               </button>
             </template>

@@ -223,7 +223,6 @@
                   <Icon
                     :name="expandedUpstreamDetailIds.has(ev.id) ? 'chevronDown' : 'chevronRight'"
                     size="xs"
-                    :stroke-width="2"
                   />
                   <span>
                     {{

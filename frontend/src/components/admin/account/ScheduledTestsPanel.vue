@@ -15,7 +15,7 @@
           @click="showAddForm = !showAddForm"
           class="btn btn-primary flex items-center gap-1.5 text-sm"
         >
-          <Icon name="plus" size="sm" :stroke-width="2" />
+          <Icon name="plus" size="sm" />
           {{ t('admin.scheduledTests.addPlan') }}
         </button>
       </div>
@@ -123,7 +123,7 @@
             :disabled="!newPlan.model_id || !newPlan.cron_expression || creating"
             class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Icon v-if="creating" name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
+            <Icon v-if="creating" name="refresh" size="sm" class="animate-spin" />
             {{ t('common.save') }}
           </button>
         </div>
@@ -131,7 +131,7 @@
 
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-8">
-        <Icon name="refresh" size="md" class="animate-spin text-gray-400" :stroke-width="2" />
+        <Icon name="refresh" size="md" class="animate-spin text-gray-400" />
         <span class="ml-2 text-sm text-gray-500">{{ t('common.loading') }}...</span>
       </div>
 
@@ -140,7 +140,7 @@
         v-else-if="plans.length === 0"
         class="rounded-xl border border-dashed border-gray-300 py-10 text-center dark:border-dark-600"
       >
-        <Icon name="calendar" size="lg" class="mx-auto mb-2 text-gray-400" :stroke-width="1.5" />
+        <Icon name="calendar" size="lg" class="mx-auto mb-2 text-gray-400" />
         <p class="text-sm text-gray-500 dark:text-gray-400">
           {{ t('admin.scheduledTests.noPlans') }}
         </p>
@@ -210,14 +210,14 @@
                   class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-500 dark:hover:bg-blue-900/20"
                   :title="t('admin.scheduledTests.editPlan')"
                 >
-                  <Icon name="edit" size="sm" :stroke-width="2" />
+                  <Icon name="edit" size="sm" />
                 </button>
                 <button
                   @click="confirmDeletePlan(plan)"
                   class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"
                   :title="t('admin.scheduledTests.deletePlan')"
                 >
-                  <Icon name="trash" size="sm" :stroke-width="2" />
+                  <Icon name="trash" size="sm" />
                 </button>
               </div>
 
@@ -337,7 +337,7 @@
                 :disabled="!editForm.model_id || !editForm.cron_expression || updating"
                 class="flex items-center gap-1.5 rounded-lg bg-primary-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Icon v-if="updating" name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
+                <Icon v-if="updating" name="refresh" size="sm" class="animate-spin" />
                 {{ t('common.save') }}
               </button>
             </div>
@@ -354,7 +354,7 @@
 
             <!-- Results Loading -->
             <div v-if="loadingResults" class="flex items-center justify-center py-4">
-              <Icon name="refresh" size="sm" class="animate-spin text-gray-400" :stroke-width="2" />
+              <Icon name="refresh" size="sm" class="animate-spin text-gray-400" />
               <span class="ml-2 text-xs text-gray-500">{{ t('common.loading') }}...</span>
             </div>
 

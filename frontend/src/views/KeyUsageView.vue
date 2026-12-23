@@ -49,7 +49,7 @@
         <div class="flex gap-3">
           <div class="flex-1 relative">
             <div class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-dark-500">
-              <Icon name="lock" size="md" :stroke-width="2" />
+              <Icon name="lock" size="md" />
             </div>
             <input
               v-model="apiKey"
@@ -65,11 +65,8 @@
             :disabled="isQuerying"
             class="h-12 px-7 rounded-xl bg-primary-500 hover:bg-primary-600 text-white font-medium text-sm transition-all active:scale-[0.97] flex items-center gap-2 whitespace-nowrap disabled:opacity-60"
           >
-            <svg v-if="isQuerying" class="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" opacity="0.25"/>
-              <path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-            </svg>
-            <Icon v-else name="search" size="sm" :stroke-width="2.5" />
+            <Icon v-if="isQuerying" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+            <Icon v-else name="search" size="sm" />
             {{ isQuerying ? t('keyUsage.querying') : t('keyUsage.query') }}
           </button>
         </div>
@@ -164,10 +161,10 @@
                   {{ ring.title }}
                 </h3>
                 <!-- Clock icon -->
-                <Icon v-if="ring.iconType === 'clock'" name="clock" size="md" class="text-gray-400 dark:text-dark-500" :stroke-width="2" />
-                <Icon v-else-if="ring.iconType === 'calendar'" name="calendar" size="md" class="text-gray-400 dark:text-dark-500" :stroke-width="2" />
+                <Icon v-if="ring.iconType === 'clock'" name="clock" size="md" class="text-gray-400 dark:text-dark-500" />
+                <Icon v-else-if="ring.iconType === 'calendar'" name="calendar" size="md" class="text-gray-400 dark:text-dark-500" />
                 <!-- Dollar icon -->
-                <Icon name="dollar" size="md" v-else class="text-gray-400 dark:text-dark-500" :stroke-width="2" />
+                <Icon name="dollar" size="md" v-else class="text-gray-400 dark:text-dark-500" />
               </div>
               <div class="flex justify-center">
                 <div class="relative">
@@ -229,7 +226,7 @@
               >
                 <div class="flex items-center gap-3">
                   <div class="w-8 h-8 rounded-lg flex items-center justify-center" :class="row.iconBg">
-                    <Icon :name="row.icon" size="sm" :class="row.iconColor" :stroke-width="2" />
+                    <Icon :name="row.icon" size="sm" :class="row.iconColor" />
                   </div>
                   <span class="text-sm text-gray-700 dark:text-dark-200">{{ row.label }}</span>
                 </div>

@@ -150,8 +150,8 @@
                   :title="model.model"
                 >
                   <span class="inline-flex items-center gap-1">
-                    <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="shrink-0" :stroke-width="2" />
-                    <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" :stroke-width="2" />
+                    <Icon name="chevronDown" size="xs" v-if="enableBreakdown && expandedKey === `model-${model.model}`" class="shrink-0" />
+                    <Icon name="chevronRight" size="xs" v-else-if="enableBreakdown" class="shrink-0" />
                     {{ model.model }}
                   </span>
                 </td>

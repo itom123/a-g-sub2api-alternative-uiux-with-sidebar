@@ -72,7 +72,7 @@
     class="w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
     @click="addRow"
   >
-    <Icon name="plus" size="sm" class="mr-1 inline" :stroke-width="2" />
+    <Icon name="plus" size="sm" class="mr-1 inline" />
     {{ t('admin.accounts.headerOverride.addRow') }}
   </button>
 

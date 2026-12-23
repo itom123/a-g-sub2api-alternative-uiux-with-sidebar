@@ -562,8 +562,11 @@ html.dark { --ag-paper: #000000; --ag-ink: #ffffff; --ag-paper-rgb: 0 0 0; --ag-
   .ag-user-distribution-table :is(th, td) { padding-inline: 0; }
 }
 
-/* Sort direction cannot rely on colour in this theme: the active arrow stays solid, idle arrows are outlines. */
-:root body thead th svg.text-gray-300[viewBox="0 0 10 10"] path { fill: none; stroke: currentColor; stroke-width: 1px; }
+/* Keep both directions legible. Give the current one a heavier stroke. */
+:root body th[aria-sort]:focus-visible { outline: 2px solid var(--ag-ink); outline-offset: -3px; }
+:root body th .ag-sort-current:not(#ag) { stroke-width: 2.5; }
+:root body th .ag-sort-inactive:not(#ag) { opacity: .52; }
+:root body th[aria-sort]:not([aria-sort='none']) .ag-sort-inactive:not(#ag) { opacity: .25; }
 /* Table headings and their phone card labels use sentence case, like every other label. */
 :root body :is(thead th, .data-card-label) { text-transform: none; letter-spacing: 0; }
 /* A table's frame ends at its last row; pagination follows it instead of an empty framed area. */

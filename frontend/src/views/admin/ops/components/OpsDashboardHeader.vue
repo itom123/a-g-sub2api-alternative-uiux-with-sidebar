@@ -1286,7 +1286,7 @@ function handleToolbarRefresh() {
           :title="t('admin.ops.alertRules.title')"
           @click="emit('openAlertRules')"
         >
-          <Icon name="bell" size="sm" :stroke-width="2" />
+          <Icon name="bell" size="sm" />
           <span class="hidden sm:inline">{{ t('admin.ops.alertRules.manage') }}</span>
         </button>
 
@@ -1310,7 +1310,7 @@ function handleToolbarRefresh() {
           :title="t('admin.ops.fullscreen.enter')"
           @click="emit('enterFullscreen')"
         >
-          <Icon name="expand" size="sm" :stroke-width="2" />
+          <Icon name="expand" size="sm" />
         </button>
       </div>
     </div>

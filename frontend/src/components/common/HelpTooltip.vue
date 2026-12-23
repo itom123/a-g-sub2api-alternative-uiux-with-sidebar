@@ -143,7 +143,7 @@ onBeforeUnmount(() => {
   >
     <!-- Trigger Icon -->
     <slot name="trigger">
-      <Icon name="infoCircle" size="sm" class="cursor-help text-gray-400 transition-colors hover:text-primary-600 dark:text-gray-500 dark:hover:text-primary-400" :stroke-width="2" />
+      <Icon name="infoCircle" size="sm" class="cursor-help text-gray-400 transition-colors hover:text-primary-600 dark:text-gray-500 dark:hover:text-primary-400" />
     </slot>
 
     <!-- Teleport to body to escape modal overflow clipping -->
@@ -167,7 +167,7 @@ onBeforeUnmount(() => {
           aria-label="Close"
           @click.stop="closeTooltip"
         >
-          <Icon name="x" size="compact" :stroke-width="2" />
+          <Icon name="x" size="compact" />
         </button>
         <slot>{{ content }}</slot>
       </div>

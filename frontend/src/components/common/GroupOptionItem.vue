@@ -44,7 +44,7 @@
         </span>
       </div>
       <!-- Checkmark -->
-      <Icon name="check" size="sm" v-if="showCheckmark && selected" class="shrink-0 text-primary-600 dark:text-primary-400" :stroke-width="2" />
+      <Icon name="check" size="sm" v-if="showCheckmark && selected" class="shrink-0 text-primary-600 dark:text-primary-400" />
     </div>
   </div>
 </template>

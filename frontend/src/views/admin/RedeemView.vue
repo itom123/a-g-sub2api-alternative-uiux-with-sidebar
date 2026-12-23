@@ -100,8 +100,8 @@
                 ]"
                 :title="copiedCode === value ? t('admin.redeem.copied') : t('keys.copyToClipboard')"
               >
-                <Icon v-if="copiedCode !== value" name="copy" size="sm" :stroke-width="2" />
-                <Icon name="check" size="sm" v-else :stroke-width="2" />
+                <Icon v-if="copiedCode !== value" name="copy" size="sm" />
+                <Icon name="check" size="sm" v-else />
               </button>
             </div>
           </template>
@@ -520,7 +520,7 @@
               <div
                 class="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30"
               >
-                <Icon name="check" size="md" class="text-green-600 dark:text-green-400" :stroke-width="2" />
+                <Icon name="check" size="md" class="text-green-600 dark:text-green-400" />
               </div>
               <div>
                 <h2 class="text-base font-semibold text-gray-900 dark:text-white">
@@ -535,7 +535,7 @@
               @click="closeResultDialog"
               class="rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-dark-700 dark:hover:text-gray-300"
             >
-              <Icon name="x" size="md" :stroke-width="2" />
+              <Icon name="x" size="md" />
             </button>
           </div>
           <!-- Content -->
@@ -560,12 +560,12 @@
                 copiedAll ? 'btn-success' : 'btn-secondary'
               ]"
             >
-              <Icon v-if="!copiedAll" name="copy" size="sm" :stroke-width="2" />
-              <Icon name="check" size="sm" v-else :stroke-width="2" />
+              <Icon v-if="!copiedAll" name="copy" size="sm" />
+              <Icon name="check" size="sm" v-else />
               {{ copiedAll ? t('admin.redeem.copied') : t('admin.redeem.copyAll') }}
             </button>
             <button @click="downloadGeneratedCodes" class="btn btn-primary flex items-center gap-2">
-              <Icon name="download" size="sm" :stroke-width="2" />
+              <Icon name="download" size="sm" />
               {{ t('admin.redeem.download') }}
             </button>
           </div>

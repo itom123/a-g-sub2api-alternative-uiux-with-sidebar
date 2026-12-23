@@ -23,7 +23,7 @@
           :title="t('admin.settings.openaiFastPolicy.removeUser')"
           @click="removeUser(userId)"
         >
-          <Icon name="x" size="xs" :stroke-width="2" />
+          <Icon name="x" size="xs" />
         </button>
       </span>
     </div>

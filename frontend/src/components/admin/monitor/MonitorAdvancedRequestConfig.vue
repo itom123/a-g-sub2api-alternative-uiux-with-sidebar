@@ -31,7 +31,7 @@
             :title="t('common.delete')"
             @click="removeRow(i)"
           >
-            <Icon name="x" size="sm" :stroke-width="2" />
+            <Icon name="x" size="sm" />
           </button>
         </div>
         <button
@@ -39,7 +39,7 @@
           class="inline-flex items-center gap-1 rounded border border-dashed border-gray-300 px-2 py-1 text-xs text-gray-500 hover:border-primary-400 hover:text-primary-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-primary-500 dark:hover:text-primary-400"
           @click="addRow"
         >
-          <Icon name="plus" size="compact" :stroke-width="2" />
+          <Icon name="plus" size="compact" />
           {{ t('admin.channelMonitor.advanced.headerAddRow') }}
         </button>
       </div>

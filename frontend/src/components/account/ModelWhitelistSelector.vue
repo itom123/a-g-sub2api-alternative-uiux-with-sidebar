@@ -21,13 +21,13 @@
               @click.stop="removeModel(model)"
               class="shrink-0 rounded-full hover:bg-gray-200 dark:hover:bg-dark-500"
             >
-              <Icon name="x" size="xs" class="h-3.5 w-3.5" :stroke-width="2" />
+              <Icon name="x" size="xs" class="h-3.5 w-3.5" />
             </button>
           </span>
         </div>
         <div class="mt-2 flex items-center justify-between border-t border-gray-200 pt-2 dark:border-dark-600">
           <span class="text-xs text-gray-400">{{ t('admin.accounts.modelCount', { count: modelValue.length }) }}</span>
-          <Icon name="chevronDown" size="md" class="text-gray-400" :stroke-width="2" />
+          <Icon name="chevronDown" size="md" class="text-gray-400" />
         </div>
       </div>
       <!-- Dropdown List -->
@@ -66,7 +66,7 @@
                     : 'border-gray-300 dark:border-dark-500'
                 ]"
               >
-                <Icon name="check" size="xs" v-if="modelValue.includes(model.value)" :stroke-width="3" />
+                <Icon name="check" size="xs" v-if="modelValue.includes(model.value)" />
               </span>
               <ModelIcon :model="model.value" size="18px" />
               <span class="truncate text-gray-900 dark:text-white">{{ model.value }}</span>

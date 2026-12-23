@@ -620,7 +620,7 @@
                             class="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100"
                             @click="removeModerationTestImage(index)"
                           >
-                            <Icon name="x" size="xs" :stroke-width="2" />
+                            <Icon name="x" size="xs" />
                           </button>
                         </div>
                       </div>
@@ -794,7 +794,7 @@
                     class="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border"
                     :class="isGroupSelected(group.id) ? 'border-primary-500 bg-primary-500 text-white' : 'border-gray-300 text-transparent dark:border-dark-500'"
                   >
-                    <Icon name="check" size="xs" :stroke-width="2" />
+                    <Icon name="check" size="xs" />
                   </span>
                 </button>
                 <p v-if="filteredGroups.length === 0" class="text-sm text-gray-500 dark:text-gray-400">{{ t('admin.riskControl.noGroups') }}</p>
@@ -831,7 +831,7 @@
                         ? 'border-primary-500 bg-primary-500 text-white'
                         : 'border-gray-300 text-transparent dark:border-dark-500'"
                     >
-                      <Icon name="check" size="xs" :stroke-width="2" />
+                      <Icon name="check" size="xs" />
                     </span>
                   </div>
                   <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ option.description }}</p>
@@ -1061,7 +1061,7 @@
                         ? 'border-primary-500 bg-primary-500 text-white'
                         : 'border-gray-300 text-transparent dark:border-dark-500'"
                     >
-                      <Icon name="check" size="xs" :stroke-width="2" />
+                      <Icon name="check" size="xs" />
                     </span>
                   </div>
                   <p class="mt-1 text-xs leading-5 text-gray-500 dark:text-gray-400">{{ option.description }}</p>

@@ -8,7 +8,7 @@
         <div class="text-center">
           <div v-if="isSuccess"
             class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/30">
-            <Icon name="check" size="2xl" class="text-green-500" :stroke-width="2" />
+            <Icon name="check" size="2xl" class="text-green-500" />
           </div>
           <div v-else-if="isPending"
             class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-yellow-100 dark:bg-yellow-900/30">
@@ -16,7 +16,7 @@
           </div>
           <div v-else
             class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
-            <Icon name="x" size="2xl" class="text-red-500" :stroke-width="2" />
+            <Icon name="x" size="2xl" class="text-red-500" />
           </div>
           <h2 class="mt-4 text-2xl font-bold text-gray-900 dark:text-white">
             {{ statusTitle }}

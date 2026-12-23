@@ -15,7 +15,7 @@
           <div
             class="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-600"
           >
-            <Icon name="play" size="md" class="text-white" :stroke-width="2" />
+            <Icon name="play" size="md" class="text-white" />
           </div>
           <div>
             <div class="font-semibold text-gray-900 dark:text-gray-100">{{ account.name }}</div>
@@ -178,11 +178,11 @@
         >
           <!-- Status Line -->
           <div v-if="status === 'idle'" class="flex items-center gap-2 text-gray-500">
-            <Icon name="play" size="sm" :stroke-width="2" />
+            <Icon name="play" size="sm" />
             <span>{{ t('admin.accounts.readyToTest') }}</span>
           </div>
           <div v-else-if="status === 'connecting'" class="flex items-center gap-2 text-yellow-400">
-            <Icon name="refresh" size="sm" class="animate-spin" :stroke-width="2" />
+            <Icon name="refresh" size="sm" class="animate-spin" />
             <span>{{ t('admin.accounts.connectingToApi') }}</span>
           </div>
 
@@ -201,14 +201,14 @@
             v-if="status === 'success'"
             class="mt-3 flex items-center gap-2 border-t border-gray-700 pt-3 text-green-400"
           >
-            <Icon name="check" size="sm" :stroke-width="2" />
+            <Icon name="check" size="sm" />
             <span>{{ t('admin.accounts.testCompleted') }}</span>
           </div>
           <div
             v-else-if="status === 'error'"
             class="mt-3 flex items-center gap-2 border-t border-gray-700 pt-3 text-red-400"
           >
-            <Icon name="x" size="sm" :stroke-width="2" />
+            <Icon name="x" size="sm" />
             <span>{{ errorMessage }}</span>
           </div>
         </div>
@@ -220,7 +220,7 @@
           class="absolute right-2 top-2 rounded-lg bg-gray-800/80 p-1.5 text-gray-400 opacity-0 transition-all hover:bg-gray-700 hover:text-white group-hover:opacity-100"
           :title="t('admin.accounts.copyOutput')"
         >
-          <Icon name="link" size="sm" :stroke-width="2" />
+          <Icon name="link" size="sm" />
         </button>
       </div>
 
@@ -241,7 +241,7 @@
               class="max-h-[360px] w-full object-contain"
             />
             <div class="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover/img:bg-black/20">
-              <Icon name="eye" size="lg" class="text-white opacity-0 drop-shadow-lg transition-opacity group-hover/img:opacity-100" :stroke-width="2" />
+              <Icon name="eye" size="lg" class="text-white opacity-0 drop-shadow-lg transition-opacity group-hover/img:opacity-100" />
             </div>
             <div class="border-t border-gray-100 px-3 py-1.5 text-xs text-gray-500 dark:border-dark-500 dark:text-gray-300">
               {{ image.mimeType || 'image/*' }}
@@ -292,7 +292,7 @@
               class="absolute right-4 top-4 rounded-full bg-black/50 p-2 text-white transition-colors hover:bg-black/70"
               @click="previewImageUrl = ''"
             >
-              <Icon name="x" size="lg" :stroke-width="2" />
+              <Icon name="x" size="lg" />
             </button>
             <img
               :src="previewImageUrl"
@@ -307,12 +307,12 @@
       <div class="flex items-center justify-between px-1 text-xs text-gray-500 dark:text-gray-400">
         <div class="flex items-center gap-3">
           <span class="flex items-center gap-1">
-            <Icon name="grid" size="sm" :stroke-width="2" />
+            <Icon name="navModelStatus" size="sm" />
             {{ t('admin.accounts.testModel') }}
           </span>
         </div>
         <span class="flex items-center gap-1">
-          <Icon name="chat" size="sm" :stroke-width="2" />
+          <Icon name="chat" size="sm" />
           {{ testModeSummary }}
         </span>
       </div>
@@ -345,10 +345,9 @@
             name="refresh"
             size="sm"
             class="animate-spin"
-            :stroke-width="2"
           />
-          <Icon v-else-if="status === 'idle'" name="play" size="sm" :stroke-width="2" />
-          <Icon v-else name="refresh" size="sm" :stroke-width="2" />
+          <Icon v-else-if="status === 'idle'" name="play" size="sm" />
+          <Icon v-else name="refresh" size="sm" />
           <span>
             {{
               status === 'connecting'

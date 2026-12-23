@@ -61,8 +61,8 @@
                 ]"
                 :title="copiedCode === value ? t('admin.promo.copied') : t('keys.copyToClipboard')"
               >
-                <Icon v-if="copiedCode !== value" name="copy" size="sm" :stroke-width="2" />
-                <Icon name="check" size="sm" v-else :stroke-width="2" />
+                <Icon v-if="copiedCode !== value" name="copy" size="sm" />
+                <Icon name="check" size="sm" v-else />
               </button>
             </div>
           </template>

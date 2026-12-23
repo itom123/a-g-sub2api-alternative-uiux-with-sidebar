@@ -72,8 +72,8 @@
                   :title="groupName(group)"
                 >
                   <span class="inline-flex items-center gap-1">
-                    <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" :stroke-width="2" />
-                    <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" :stroke-width="2" />
+                    <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" />
+                    <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" />
                     {{ groupName(group) }}
                   </span>
                 </td>
@@ -136,8 +136,8 @@
                 >
                   <span class="inline-flex items-center gap-1">
                     <SliceKey :index="index" />
-                    <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" :stroke-width="2" />
-                    <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" :stroke-width="2" />
+                    <Icon v-if="enableBreakdown && group.group_id > 0 && expandedKey === `group-${group.group_id}`" name="chevronDown" size="xs" class="shrink-0" />
+                    <Icon v-else-if="enableBreakdown && group.group_id > 0" name="chevronRight" size="xs" class="shrink-0" />
                     {{ group.group_name || t('admin.dashboard.noGroup') }}
                   </span>
                 </td>

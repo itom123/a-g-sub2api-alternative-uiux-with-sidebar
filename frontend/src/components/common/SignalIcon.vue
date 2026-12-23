@@ -11,29 +11,31 @@
     role="img"
     :aria-label="label"
   >
-    <!-- Status as one pure form (owner, 6 December 2026: "simpler pure form logos to use green or red"; then "直角∟边缘
-         有溢出，需修复"). Drawn on an 18-unit grid at its 18px size, so every edge sits on a whole pixel and every form
-         shares one 12px box (3–15):
-           running  — a solid square, the box itself;
-           stopped  — the box as a 1px outline (centred on 3.5–14.5) struck through corner to corner; the stroke's
-                      endpoints are pulled in by its square cap's overhang (0.707 at 45°), so the tips end inside the
-                      outline instead of poking past the corners;
-           caution  — a diamond with right angles like the square (a triangle's sharp apex makes its mitre shoot out),
-                      its tips on the box's edges.
-         The aspect's name is the accessible name. -->
+    <!-- A cut corner, slash or point identifies the state even without color. -->
     <title>{{ label }}</title>
-    <rect v-if="aspect === 'go'" class="ag-signal-shape" x="3" y="3" width="12" height="12" stroke="none" shape-rendering="crispEdges" />
-    <path v-else-if="aspect === 'caution'" class="ag-signal-shape" d="M9 3.707L14.293 9L9 14.293L3.707 9Z" />
-    <template v-else>
-      <rect class="ag-signal-shape" x="3.5" y="3.5" width="11" height="11" shape-rendering="crispEdges" />
-      <path class="ag-signal-mark" d="M3.707 14.293L14.293 3.707" />
-    </template>
+    <path
+      v-if="aspect === 'go'"
+      class="ag-signal-shape"
+      d="M3 3H12L15 6V15H3ZM5 9L8 12L13 7L12 6L8 10L6 8Z"
+      fill-rule="evenodd"
+    />
+    <path
+      v-else-if="aspect === 'caution'"
+      class="ag-signal-shape"
+      d="M9 2L16 9L9 16L2 9ZM9 6V9.5M9 12V12.2"
+      stroke-width="1.4"
+    />
+    <path
+      v-else
+      class="ag-signal-shape"
+      d="M3 6L6 3H12L15 6V12L12 15H6L3 12ZM5 13L13 5"
+      stroke-width="1.4"
+    />
   </svg>
 </template>
 
 <script setup lang="ts">
 defineProps<{
-  /** go: running (solid green square); stop: stopped (empty red square, struck through); caution: amber diamond. */
   aspect: 'go' | 'stop' | 'caution'
   label: string
 }>()

@@ -2,17 +2,17 @@
   <div class="flex flex-col gap-0.5">
     <!-- 并发槽位 -->
     <CapacityBadge :color-class="concurrencyClass" :current="currentConcurrency" :max="account.concurrency">
-      <Icon name="grid" size="2xs" :stroke-width="2" />
+      <Icon name="capacity" size="2xs" />
     </CapacityBadge>
 
     <!-- 5h窗口费用限制 -->
     <CapacityBadge v-if="showWindowCost" :color-class="windowCostClass" :tooltip="windowCostTooltip" :current="'¥' + formatCost(currentWindowCost)" :max="'¥' + formatCost(account.window_cost_limit)">
-      <Icon name="dollar" size="2xs" :stroke-width="2" />
+      <Icon name="dollar" size="2xs" />
     </CapacityBadge>
 
     <!-- 会话数量限制 -->
     <CapacityBadge v-if="showSessionLimit" :color-class="sessionLimitClass" :tooltip="sessionLimitTooltip" :current="activeSessions" :max="account.max_sessions!">
-      <Icon name="users" size="2xs" :stroke-width="2" />
+      <Icon name="users" size="2xs" />
     </CapacityBadge>
 
     <!-- RPM 限制 -->

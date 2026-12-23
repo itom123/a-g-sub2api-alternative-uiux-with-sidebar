@@ -17,7 +17,7 @@
       <!-- Mixed platform warning -->
       <div v-if="isMixedPlatform" class="rounded-lg bg-amber-50 p-4 dark:bg-amber-900/20">
         <p class="text-sm text-amber-700 dark:text-amber-400">
-          <Icon name="exclamationTriangle" size="md" class="mr-1.5 inline" :stroke-width="2" />
+          <Icon name="exclamationTriangle" size="md" class="mr-1.5 inline" />
           {{ t('admin.accounts.bulkEdit.mixedPlatformWarning', { platforms: targetSelectedPlatforms.join(', ') }) }}
         </p>
       </div>
@@ -371,7 +371,7 @@
                 ]"
                 @click="modelRestrictionMode = 'mapping'"
               >
-                <Icon name="swap" size="sm" class="mr-1.5 inline" :stroke-width="2" />
+                <Icon name="swap" size="sm" class="mr-1.5 inline" />
                 {{ t('admin.accounts.modelMapping') }}
               </button>
             </div>
@@ -421,7 +421,7 @@
                     class="input flex-1"
                     :placeholder="t('admin.accounts.requestModel')"
                   />
-                  <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" :stroke-width="2" />
+                  <Icon name="arrowRight" size="sm" class="flex-shrink-0 text-gray-400" />
                   <input
                     v-model="mapping.to"
                     type="text"
@@ -443,7 +443,7 @@
                 class="mb-3 w-full rounded-lg border-2 border-dashed border-gray-300 px-4 py-2 text-gray-600 transition-colors hover:border-gray-400 hover:text-gray-700 dark:border-dark-500 dark:text-gray-400 dark:hover:border-dark-400 dark:hover:text-gray-300"
                 @click="addModelMapping"
               >
-                <Icon name="plus" size="sm" class="mr-1 inline" :stroke-width="2" />
+                <Icon name="plus" size="sm" class="mr-1 inline" />
                 {{ t('admin.accounts.addMapping') }}
               </button>
 
@@ -491,7 +491,7 @@
         <div v-if="enableCustomErrorCodes" id="bulk-edit-custom-error-codes-body" class="space-y-3">
           <div class="rounded-lg bg-amber-50 p-3 dark:bg-amber-900/20">
             <p class="text-xs text-amber-700 dark:text-amber-400">
-              <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" :stroke-width="2" />
+              <Icon name="exclamationTriangle" size="sm" class="mr-1 inline" />
               {{ t('admin.accounts.customErrorCodesWarning') }}
             </p>
           </div>
@@ -528,7 +528,7 @@
               @keyup.enter="addCustomErrorCode"
             />
             <button type="button" class="btn btn-secondary px-3" @click="addCustomErrorCode">
-              <Icon name="plus" size="sm" :stroke-width="2" />
+              <Icon name="plus" size="sm" />
             </button>
           </div>
 
@@ -545,7 +545,7 @@
                 class="hover:text-red-900 dark:hover:text-red-300"
                 @click="removeErrorCode(code)"
               >
-                <Icon name="x" size="xs" class="h-3.5 w-3.5" :stroke-width="2" />
+                <Icon name="x" size="xs" class="h-3.5 w-3.5" />
               </button>
             </span>
             <span v-if="selectedErrorCodes.length === 0" class="text-xs text-gray-400">
@@ -612,7 +612,7 @@
           <div v-if="headerOverrideEnabled" class="space-y-3">
             <div class="rounded-lg bg-blue-50 p-3 dark:bg-blue-900/20">
               <p class="text-xs text-blue-700 dark:text-blue-400">
-                <Icon name="exclamationCircle" size="sm" class="mr-1 inline" :stroke-width="2" />
+                <Icon name="exclamationCircle" size="sm" class="mr-1 inline" />
                 {{ t('admin.accounts.headerOverride.info') }}
               </p>
             </div>
@@ -1398,26 +1398,7 @@
           :disabled="submitting"
           class="btn btn-primary"
         >
-          <svg
-            v-if="submitting"
-            class="-ml-1 mr-2 h-4 w-4 animate-spin"
-            fill="none"
-            viewBox="0 0 24 24"
-          >
-            <circle
-              class="opacity-25"
-              cx="12"
-              cy="12"
-              r="10"
-              stroke="currentColor"
-              stroke-width="4"
-            />
-            <path
-              class="opacity-75"
-              fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-            />
-          </svg>
+          <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
           {{
             submitting ? t('admin.accounts.bulkEdit.updating') : t('admin.accounts.bulkEdit.submit')
           }}

@@ -6,7 +6,10 @@
     </button>
     <slot name="after"></slot>
     <slot name="beforeCreate"></slot>
-    <button @click="$emit('create')" class="btn btn-primary">{{ t('admin.accounts.createAccount') }}</button>
+    <button type="button" @click="$emit('create')" class="btn btn-primary">
+      <Icon name="plus" size="md" aria-hidden="true" />
+      <span>{{ t('admin.accounts.createAccount') }}</span>
+    </button>
     <slot name="afterCreate"></slot>
   </div>
 </template>

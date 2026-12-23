@@ -8,7 +8,7 @@
           capacityClass(concurrencyUsed, concurrencyMax)
         ]"
       >
-        <Icon name="grid" size="2xs" :stroke-width="2" />
+        <Icon name="capacity" size="2xs" />
         <span class="font-mono">{{ concurrencyUsed }}</span>
         <span class="text-gray-400 dark:text-gray-500">/</span>
         <span class="font-mono">{{ concurrencyMax }}</span>
@@ -23,7 +23,7 @@
           capacityClass(sessionsUsed, sessionsMax)
         ]"
       >
-        <Icon name="users" size="2xs" :stroke-width="2" />
+        <Icon name="users" size="2xs" />
         <span class="font-mono">{{ sessionsUsed }}</span>
         <span class="text-gray-400 dark:text-gray-500">/</span>
         <span class="font-mono">{{ sessionsMax }}</span>

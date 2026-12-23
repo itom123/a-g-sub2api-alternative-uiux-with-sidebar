@@ -69,7 +69,7 @@
               aria-haspopup="menu"
               :aria-expanded="showColumnDropdown"
             >
-              <Icon name="grid" size="sm" class="md:mr-1.5" />
+              <Icon name="columns" size="sm" class="md:mr-1.5" />
               <span class="hidden md:inline">{{ t('keys.columnSettings') }}</span>
             </button>
             <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
@@ -95,7 +95,6 @@
                   name="check"
                   size="sm"
                   class="text-primary-500"
-                  :stroke-width="2"
                 />
               </button>
             </FloatingMenu>
@@ -145,7 +144,6 @@
                   v-if="copiedKeyId === row.id"
                   name="check"
                   size="sm"
-                  :stroke-width="2"
                 />
                 <Icon v-else name="clipboard" size="sm" />
               </button>
@@ -192,7 +190,7 @@
                   :peak-rate-multiplier="row.group.peak_rate_multiplier"
                 />
                 <span v-else class="text-sm text-gray-500 dark:text-gray-400">{{ t('keys.selectGroup') }}</span>
-                <Icon v-if="!isManagedOpenClawKey(row)" name="sort" size="compact" class="text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100" :stroke-width="2" />
+                <Icon v-if="!isManagedOpenClawKey(row)" name="sort" size="compact" class="text-gray-400 opacity-60 transition-opacity group-hover/dropdown:opacity-100" />
               </button>
             </div>
           </template>
@@ -515,7 +513,7 @@
                 class="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-500 text-white"
                 aria-hidden="true"
               >
-                <Icon name="check" size="xs" :stroke-width="3" />
+                <Icon name="check" size="xs" />
               </span>
             </label>
           </div>
@@ -920,26 +918,7 @@
             :disabled="submitting"
             class="btn btn-primary"
           >
-            <svg
-              v-if="submitting"
-              class="-ml-1 mr-2 h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <Icon v-if="submitting" name="loading" size="sm" class="-ml-1 mr-2 animate-spin" aria-hidden="true" />
             {{
               submitting
                 ? t('keys.saving')
@@ -1043,7 +1022,7 @@
         <!-- Search box -->
         <div class="border-b border-gray-100 p-2 dark:border-dark-700">
           <div class="relative">
-            <Icon name="search" size="sm" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" :stroke-width="2" />
+            <Icon name="search" size="sm" class="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               v-model="groupSearchQuery"
               type="search"

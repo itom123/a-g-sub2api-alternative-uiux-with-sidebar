@@ -234,26 +234,7 @@
                     :disabled="overloadCooldownSaving"
                     class="btn btn-primary btn-sm"
                   >
-                    <svg
-                      v-if="overloadCooldownSaving"
-                      class="mr-1 h-4 w-4 animate-spin"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                      ></circle>
-                      <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      ></path>
-                    </svg>
+                    <Icon v-if="overloadCooldownSaving" name="loading" size="sm" class="mr-1 animate-spin" aria-hidden="true" />
                     {{
                       overloadCooldownSaving
                         ? t("common.saving")
@@ -344,26 +325,7 @@
                     :disabled="rateLimit429CooldownSaving"
                     class="btn btn-primary btn-sm"
                   >
-                    <svg
-                      v-if="rateLimit429CooldownSaving"
-                      class="mr-1 h-4 w-4 animate-spin"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                      ></circle>
-                      <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      ></path>
-                    </svg>
+                    <Icon v-if="rateLimit429CooldownSaving" name="loading" size="sm" class="mr-1 animate-spin" aria-hidden="true" />
                     {{
                       rateLimit429CooldownSaving
                         ? t("common.saving")
@@ -527,26 +489,7 @@
                     :disabled="streamTimeoutSaving"
                     class="btn btn-primary btn-sm"
                   >
-                    <svg
-                      v-if="streamTimeoutSaving"
-                      class="mr-1 h-4 w-4 animate-spin"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                      ></circle>
-                      <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      ></path>
-                    </svg>
+                    <Icon v-if="streamTimeoutSaving" name="loading" size="sm" class="mr-1 animate-spin" aria-hidden="true" />
                     {{
                       streamTimeoutSaving
                         ? t("common.saving")
@@ -701,7 +644,7 @@
                         "
                         class="btn btn-ghost btn-xs text-red-500 hover:text-red-700"
                       >
-                        <Icon name="x" size="sm" :stroke-width="2" />
+                        <Icon name="x" size="sm" />
                       </button>
                     </div>
                     <button
@@ -724,26 +667,7 @@
                     :disabled="rectifierSaving"
                     class="btn btn-primary btn-sm"
                   >
-                    <svg
-                      v-if="rectifierSaving"
-                      class="mr-1 h-4 w-4 animate-spin"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                      ></circle>
-                      <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      ></path>
-                    </svg>
+                    <Icon v-if="rectifierSaving" name="loading" size="sm" class="mr-1 animate-spin" aria-hidden="true" />
                     {{
                       rectifierSaving ? t("common.saving") : t("common.save")
                     }}
@@ -896,7 +820,7 @@
                         @click="rule.model_whitelist!.splice(index, 1)"
                         class="shrink-0 rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                       >
-                        <Icon name="x" size="sm" :stroke-width="2" />
+                        <Icon name="x" size="sm" />
                       </button>
                     </div>
                     <!-- Add pattern button -->
@@ -908,7 +832,7 @@
                       "
                       class="mb-2 inline-flex items-center gap-1 text-xs text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
                     >
-                      <Icon name="plus" size="compact" :stroke-width="2" />
+                      <Icon name="plus" size="compact" />
                       {{ t("admin.settings.betaPolicy.addModelPattern") }}
                     </button>
                     <!-- Common pattern chips -->
@@ -979,26 +903,7 @@
                     :disabled="betaPolicySaving"
                     class="btn btn-primary btn-sm"
                   >
-                    <svg
-                      v-if="betaPolicySaving"
-                      class="mr-1 h-4 w-4 animate-spin"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                      ></circle>
-                      <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      ></path>
-                    </svg>
+                    <Icon v-if="betaPolicySaving" name="loading" size="sm" class="mr-1 animate-spin" aria-hidden="true" />
                     {{
                       betaPolicySaving ? t("common.saving") : t("common.save")
                     }}
@@ -1051,7 +956,7 @@
                     class="rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                     :title="t('admin.settings.openaiFastPolicy.removeRule')"
                   >
-                    <Icon name="x" size="sm" :stroke-width="2" />
+                    <Icon name="x" size="sm" />
                   </button>
                 </div>
 
@@ -1239,7 +1144,7 @@
                       "
                       class="shrink-0 rounded p-1 text-red-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                     >
-                      <Icon name="x" size="sm" :stroke-width="2" />
+                      <Icon name="x" size="sm" />
                     </button>
                   </div>
                   <button
@@ -1247,7 +1152,7 @@
                     @click="addOpenAIFastPolicyModelPattern(rule)"
                     class="mb-2 inline-flex items-center gap-1 text-xs text-primary-600 transition-colors hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
                   >
-                    <Icon name="plus" size="compact" :stroke-width="2" />
+                    <Icon name="plus" size="compact" />
                     {{ t("admin.settings.openaiFastPolicy.addModelPattern") }}
                   </button>
                 </div>
@@ -1300,7 +1205,7 @@
                   @click="addOpenAIFastPolicyRule"
                   class="btn btn-secondary btn-sm inline-flex items-center gap-1"
                 >
-                  <Icon name="plus" size="sm" :stroke-width="2" />
+                  <Icon name="plus" size="sm" />
                   {{ t("admin.settings.openaiFastPolicy.addRule") }}
                 </button>
                 <p class="mt-2 text-xs text-gray-400 dark:text-gray-500">
@@ -1394,7 +1299,6 @@
                           name="x"
                           size="xs"
                           class="h-3.5 w-3.5"
-                          :stroke-width="2"
                         />
                       </button>
                     </span>
@@ -1749,7 +1653,6 @@
                           name="x"
                           size="xs"
                           class="h-3.5 w-3.5"
-                          :stroke-width="2"
                         />
                       </button>
                     </span>
@@ -1943,26 +1846,7 @@
                     :disabled="panelRateLimitSaving"
                     class="btn btn-primary btn-sm"
                   >
-                    <svg
-                      v-if="panelRateLimitSaving"
-                      class="mr-1 h-4 w-4 animate-spin"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                    >
-                      <circle
-                        class="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        stroke-width="4"
-                      ></circle>
-                      <path
-                        class="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      ></path>
-                    </svg>
+                    <Icon v-if="panelRateLimitSaving" name="loading" size="sm" class="mr-1 animate-spin" aria-hidden="true" />
                     {{
                       panelRateLimitSaving
                         ? t("common.saving")
@@ -6000,7 +5884,7 @@
                     @click="toggleProviderExpand(pIdx)"
                   >
                     <div class="flex items-center gap-3">
-                      <Icon name="chevronRight" size="sm" class="text-gray-400 transition-transform" :class="{ 'rotate-90': expandedProviders[pIdx] }" :stroke-width="2" />
+                      <Icon name="chevronRight" size="sm" class="text-gray-400 transition-transform" :class="{ 'rotate-90': expandedProviders[pIdx] }" />
                       <Select
                         v-model="provider.type"
                         :options="[
@@ -6109,7 +5993,7 @@
                             :disabled="!provider.api_key"
                             @click="copyApiKey(pIdx)"
                           >
-                            <Icon name="copy" size="sm" :stroke-width="2" />
+                            <Icon name="copy" size="sm" />
                           </button>
                         </div>
                       </div>
@@ -6514,7 +6398,7 @@
                         class="rounded p-1 text-red-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
                         @click="removeEndpoint(index)"
                       >
-                        <Icon name="trash" size="sm" :stroke-width="2" />
+                        <Icon name="trash" size="sm" />
                       </button>
                     </div>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -6584,7 +6468,7 @@
                   class="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 px-4 py-2.5 text-sm text-gray-500 transition-colors hover:border-primary-400 hover:text-primary-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-primary-500 dark:hover:text-primary-400"
                   @click="addEndpoint"
                 >
-                  <Icon name="plus" size="sm" :stroke-width="2" />
+                  <Icon name="plus" size="sm" />
                   {{ t("admin.settings.site.customEndpoints.add") }}
                 </button>
               </div>
@@ -6736,7 +6620,7 @@
                       :title="t('admin.settings.customMenu.moveUp')"
                       @click="moveMenuItem(index, -1)"
                     >
-                      <Icon name="chevronUp" size="sm" :stroke-width="2" />
+                      <Icon name="chevronUp" size="sm" />
                     </button>
                     <!-- Move down -->
                     <button
@@ -6746,7 +6630,7 @@
                       :title="t('admin.settings.customMenu.moveDown')"
                       @click="moveMenuItem(index, 1)"
                     >
-                      <Icon name="chevronDown" size="sm" :stroke-width="2" />
+                      <Icon name="chevronDown" size="sm" />
                     </button>
                     <!-- Delete -->
                     <button
@@ -6755,7 +6639,7 @@
                       :title="t('admin.settings.customMenu.remove')"
                       @click="removeMenuItem(index)"
                     >
-                      <Icon name="trash" size="sm" :stroke-width="2" />
+                      <Icon name="trash" size="sm" />
                     </button>
                   </div>
                 </div>
@@ -6848,7 +6732,7 @@
                 class="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-gray-300 py-3 text-sm text-gray-500 transition-colors hover:border-primary-400 hover:text-primary-600 dark:border-dark-600 dark:text-gray-400 dark:hover:border-primary-500 dark:hover:text-primary-400"
                 @click="addMenuItem"
               >
-                <Icon name="plus" size="sm" :stroke-width="2" />
+                <Icon name="plus" size="sm" />
                 {{ t("admin.settings.customMenu.add") }}
               </button>
             </div>
@@ -8337,26 +8221,7 @@
                 :disabled="testingSmtp || loadFailed"
                 class="btn btn-secondary btn-sm"
               >
-                <svg
-                  v-if="testingSmtp"
-                  class="h-4 w-4 animate-spin"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                >
-                  <circle
-                    class="opacity-25"
-                    cx="12"
-                    cy="12"
-                    r="10"
-                    stroke="currentColor"
-                    stroke-width="4"
-                  ></circle>
-                  <path
-                    class="opacity-75"
-                    fill="currentColor"
-                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                  ></path>
-                </svg>
+                <Icon v-if="testingSmtp" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
                 {{
                   testingSmtp
                     ? t("admin.settings.smtp.testing")
@@ -8518,26 +8383,7 @@
                   "
                   class="btn btn-secondary"
                 >
-                  <svg
-                    v-if="sendingTestEmail"
-                    class="h-4 w-4 animate-spin"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      class="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      stroke-width="4"
-                    ></circle>
-                    <path
-                      class="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
+                  <Icon v-if="sendingTestEmail" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
                   {{
                     sendingTestEmail
                       ? t("admin.settings.testEmail.sending")
@@ -8738,26 +8584,7 @@
             :disabled="saving || loadFailed"
             class="btn btn-primary"
           >
-            <svg
-              v-if="saving"
-              class="h-4 w-4 animate-spin"
-              fill="none"
-              viewBox="0 0 24 24"
-            >
-              <circle
-                class="opacity-25"
-                cx="12"
-                cy="12"
-                r="10"
-                stroke="currentColor"
-                stroke-width="4"
-              ></circle>
-              <path
-                class="opacity-75"
-                fill="currentColor"
-                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path>
-            </svg>
+            <Icon v-if="saving" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
             {{
               saving
                 ? t("admin.settings.saving")

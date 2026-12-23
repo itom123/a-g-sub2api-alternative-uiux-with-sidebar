@@ -33,7 +33,7 @@
             <div class="toc-header">
               <span class="toc-title">{{ t('customPage.tableOfContents') }}</span>
               <button class="toc-close-btn" @click="tocVisible = false">
-                <Icon name="chevronLeft" size="sm" :stroke-width="2" />
+                <Icon name="chevronLeft" size="sm" />
               </button>
             </div>
             <nav class="toc-nav">
@@ -59,7 +59,7 @@
             class="toc-toggle-btn"
             @click="tocVisible = true"
           >
-            <Icon name="menu" size="sm" :stroke-width="2" />
+            <Icon name="menu" size="sm" />
             <span class="ml-1 text-xs">{{ t('customPage.tableOfContents') }}</span>
           </button>
 
@@ -107,7 +107,7 @@
             @dragstart.prevent
             @click="handleOpenButtonClick"
           >
-            <Icon name="externalLink" size="sm" class="mr-1.5" :stroke-width="2" />
+            <Icon name="externalLink" size="sm" class="mr-1.5" />
             {{ t('customPage.openInNewTab') }}
           </a>
           <iframe

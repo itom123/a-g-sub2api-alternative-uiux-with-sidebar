@@ -17,7 +17,7 @@
           class="input pl-9"
           :placeholder="t('keys.searchPlaceholder')"
         />
-        <Icon name="search" size="sm" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" :stroke-width="2" />
+        <Icon name="search" size="sm" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
       </div>
 
       <div v-if="loading" class="py-6 text-center text-sm text-gray-500">

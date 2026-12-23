@@ -392,7 +392,7 @@
           :disabled="activeQueryLoading"
           @click="loadActiveUsage"
         >
-          <Icon name="refresh" size="2xs" :stroke-width="2" :class="{ 'animate-spin': activeQueryLoading }" aria-hidden="true" />
+          <Icon name="refresh" size="2xs" :class="{ 'animate-spin': activeQueryLoading }" aria-hidden="true" />
           {{ t('admin.accounts.usageWindow.activeQuery') }}
         </button>
       </div>

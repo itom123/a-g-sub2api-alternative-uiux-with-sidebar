@@ -179,7 +179,7 @@
 
             <div class="ag-hang-menu-section">
               <button @click="handleLogout" class="dropdown-item" data-tone="crit">
-                <Icon name="login" size="sm" />
+                <Icon name="logout" size="sm" />
                 {{ t('nav.logout') }}
               </button>
             </div>

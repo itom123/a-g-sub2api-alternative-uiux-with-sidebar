@@ -40,7 +40,7 @@
             class="hidden"
             @change="handleUpload"
           />
-          <Icon name="upload" size="sm" class="mr-1.5" :stroke-width="2" />
+          <Icon name="upload" size="sm" class="mr-1.5" />
           {{ resolvedUploadLabel }}
         </label>
         <button
@@ -49,7 +49,7 @@
           class="btn btn-secondary btn-sm text-red-600 hover:text-red-700 dark:text-red-400"
           @click="removeImage"
         >
-          <Icon name="trash" size="sm" class="mr-1.5" :stroke-width="2" />
+          <Icon name="trash" size="sm" class="mr-1.5" />
           {{ resolvedRemoveLabel }}
         </button>
       </div>

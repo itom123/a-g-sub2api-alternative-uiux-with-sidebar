@@ -160,7 +160,7 @@
                     ? 'bg-green-500/20 text-green-400'
                     : 'bg-gray-700 hover:bg-gray-600 text-gray-300 hover:text-white'"
                 >
-                  <Icon name="check" size="compact" v-if="copiedIndex === index" :stroke-width="2" />
+                  <Icon name="check" size="compact" v-if="copiedIndex === index" />
                   <Icon name="clipboard" size="compact" v-else />
                   {{ copiedIndex === index ? t('keys.useKeyModal.copied') : t('keys.useKeyModal.copy') }}
                 </button>

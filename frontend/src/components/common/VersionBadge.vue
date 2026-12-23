@@ -51,7 +51,6 @@
               <Icon
                 name="refresh"
                 size="sm"
-                :stroke-width="2"
                 :class="{ 'animate-spin': loading }"
               />
             </button>
@@ -60,21 +59,7 @@
           <div class="p-4">
             <!-- Loading state -->
             <div v-if="loading" class="flex items-center justify-center py-6">
-              <svg class="h-6 w-6 animate-spin text-primary-500" fill="none" viewBox="0 0 24 24">
-                <circle
-                  class="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  stroke-width="4"
-                ></circle>
-                <path
-                  class="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                ></path>
-              </svg>
+              <Icon name="loading" size="lg" class="animate-spin" aria-hidden="true" />
             </div>
 
             <!-- Content -->
@@ -116,7 +101,6 @@
                     <Icon
                       name="x"
                       size="sm"
-                      :stroke-width="2"
                       class="text-red-600 dark:text-red-400"
                     />
                   </div>
@@ -148,7 +132,7 @@
                   <div
                     class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-green-100 dark:bg-green-900/50"
                   >
-                    <Icon name="check" size="sm" class="text-green-600 dark:text-green-400" :stroke-width="2" />
+                    <Icon name="check" size="sm" class="text-green-600 dark:text-green-400" />
                   </div>
                   <div class="min-w-0 flex-1">
                     <p class="text-sm font-medium text-green-700 dark:text-green-300">
@@ -170,27 +154,8 @@
                   :disabled="restarting"
                   class="flex w-full items-center justify-center gap-2 rounded-lg bg-green-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-green-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <svg
-                    v-if="restarting"
-                    class="h-4 w-4 animate-spin"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle
-                      class="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      stroke-width="4"
-                    ></circle>
-                    <path
-                      class="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  <Icon name="refresh" size="sm" v-else :stroke-width="2" />
+                  <Icon v-if="restarting" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+                  <Icon name="refresh" size="sm" v-else />
                   <template v-if="restarting">
                     <span>{{ t('version.restarting') }}</span>
                     <span v-if="restartCountdown > 0" class="tabular-nums"
@@ -216,7 +181,6 @@
                     <Icon
                       name="download"
                       size="sm"
-                      :stroke-width="2"
                       class="text-amber-600 dark:text-amber-400"
                     />
                   </div>
@@ -228,13 +192,13 @@
                       v{{ latestVersion }}
                     </p>
                   </div>
-                  <Icon name="chevronRight" size="sm" class="text-amber-500 transition-transform group-hover:translate-x-0.5 dark:text-amber-400" :stroke-width="2" />
+                  <Icon name="chevronRight" size="sm" class="text-amber-500 transition-transform group-hover:translate-x-0.5 dark:text-amber-400" />
                 </a>
                 <!-- Source build hint -->
                 <div
                   class="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2 dark:border-blue-800/50 dark:bg-blue-900/20"
                 >
-                  <Icon name="infoCircle" size="compact" class="flex-shrink-0 text-blue-500 dark:text-blue-400" :stroke-width="2" />
+                  <Icon name="infoCircle" size="compact" class="flex-shrink-0 text-blue-500 dark:text-blue-400" />
                   <p class="text-xs text-blue-600 dark:text-blue-400">
                     {{ t('version.sourceModeHint') }}
                   </p>
@@ -253,7 +217,6 @@
                   <Icon
                     name="download"
                     size="sm"
-                    :stroke-width="2"
                     class="text-amber-600 dark:text-amber-400"
                   />
                 </div>
@@ -273,22 +236,8 @@
                   :disabled="updating"
                   class="flex w-full items-center justify-center gap-2 rounded-lg bg-primary-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <svg v-if="updating" class="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
-                    <circle
-                      class="opacity-25"
-                      cx="12"
-                      cy="12"
-                      r="10"
-                      stroke="currentColor"
-                      stroke-width="4"
-                    ></circle>
-                    <path
-                      class="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    ></path>
-                  </svg>
-                  <Icon v-else name="download" size="sm" :stroke-width="2" />
+                  <Icon v-if="updating" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+                  <Icon v-else name="download" size="sm" />
                   {{ updating ? t('version.updating') : t('version.updateNow') }}
                 </button>
 
@@ -301,7 +250,7 @@
                   class="flex items-center justify-center gap-1 text-xs text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200"
                 >
                   {{ t('version.viewChangelog') }}
-                  <Icon name="externalLink" size="xs" :stroke-width="2" />
+                  <Icon name="externalLink" size="xs" />
                 </a>
               </div>
 
@@ -314,13 +263,7 @@
                   rel="noopener noreferrer"
                   class="flex items-center justify-center gap-2 py-2 text-sm text-gray-500 transition-colors hover:text-gray-700 dark:text-dark-400 dark:hover:text-dark-200"
                 >
-                  <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                    <path
-                      fill-rule="evenodd"
-                      clip-rule="evenodd"
-                      d="M12 2C6.477 2 2 6.477 2 12c0 4.42 2.865 8.17 6.839 9.49.5.092.682-.217.682-.482 0-.237-.008-.866-.013-1.7-2.782.604-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.464-1.11-1.464-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.831.092-.646.35-1.086.636-1.336-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0112 6.836c.85.004 1.705.114 2.504.336 1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.743 0 .267.18.578.688.48C19.138 20.167 22 16.418 22 12c0-5.523-4.477-10-10-10z"
-                    />
-                  </svg>
+                  <GitHubMark class="h-4 w-4" aria-hidden="true" />
                   {{ t('version.viewRelease') }}
                 </a>
 
@@ -331,13 +274,12 @@
                     class="group flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-xs text-gray-400 transition-colors hover:bg-gray-50 hover:text-gray-600 dark:text-dark-500 dark:hover:bg-dark-700/50 dark:hover:text-dark-300"
                   >
                     <span class="flex items-center gap-1.5">
-                      <Icon name="clock" size="xs" :stroke-width="2" />
+                      <Icon name="clock" size="xs" />
                       {{ t('version.rollback') }}
                     </span>
                     <Icon
                       name="chevronDown"
                       size="xs"
-                      :stroke-width="2"
                       class="transition-transform duration-200"
                       :class="{ 'rotate-180': rollbackPanelOpen }"
                     />
@@ -350,7 +292,7 @@
                         v-if="!isReleaseBuild"
                         class="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-2 dark:border-blue-800/50 dark:bg-blue-900/20"
                       >
-                        <Icon name="infoCircle" size="compact" class="flex-shrink-0 text-blue-500 dark:text-blue-400" :stroke-width="2" />
+                        <Icon name="infoCircle" size="compact" class="flex-shrink-0 text-blue-500 dark:text-blue-400" />
                         <p class="min-w-0 flex-1 text-xs leading-4 text-blue-600 dark:text-blue-400">
                           {{ t('version.rollbackSourceHint') }}
                         </p>
@@ -361,25 +303,7 @@
                         v-else-if="rollbackVersionsLoading"
                         class="flex items-center justify-center py-4"
                       >
-                        <svg
-                          class="h-5 w-5 animate-spin text-primary-500"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            class="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            stroke-width="4"
-                          ></circle>
-                          <path
-                            class="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          ></path>
-                        </svg>
+                        <Icon name="loading" size="md" class="animate-spin" aria-hidden="true" />
                       </div>
 
                       <!-- Load error + retry -->
@@ -490,7 +414,6 @@
                                   <Icon
                                     :name="copied ? 'check' : 'copy'"
                                     size="xs"
-                                    :stroke-width="2"
                                     :class="copied ? 'text-green-500' : ''"
                                   />
                                   {{ copied ? t('version.copied') : t('version.copyCommand') }}
@@ -508,7 +431,6 @@
                               <Icon
                                 name="exclamationTriangle"
                                 size="xs"
-                                :stroke-width="2"
                                 class="mt-px flex-shrink-0"
                               />
                               {{ t('version.rollbackWarning') }}
@@ -526,27 +448,8 @@
                               :disabled="rollingBack"
                               class="flex w-full items-center justify-center gap-2 rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              <svg
-                                v-if="rollingBack"
-                                class="h-4 w-4 animate-spin"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                              >
-                                <circle
-                                  class="opacity-25"
-                                  cx="12"
-                                  cy="12"
-                                  r="10"
-                                  stroke="currentColor"
-                                  stroke-width="4"
-                                ></circle>
-                                <path
-                                  class="opacity-75"
-                                  fill="currentColor"
-                                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                                ></path>
-                              </svg>
-                              <Icon v-else name="clock" size="sm" :stroke-width="2" />
+                              <Icon v-if="rollingBack" name="loading" size="sm" class="animate-spin" aria-hidden="true" />
+                              <Icon v-else name="clock" size="sm" />
                               <span>{{
                                 rollingBack
                                   ? t('version.rollingBack')
@@ -576,6 +479,7 @@
 </template>
 
 <script setup lang="ts">
+import GitHubMark from '@/components/auth/GitHubMark.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore, useAppStore } from '@/stores'

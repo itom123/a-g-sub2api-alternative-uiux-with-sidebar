@@ -41,7 +41,7 @@ const fmt = (v: number) => cnyNumber(v)
     :title="tooltip"
   >
     <span v-if="label" class="font-semibold opacity-70">{{ label }}</span>
-    <Icon name="creditCard" size="2xs" v-else :stroke-width="2" />
+    <Icon name="creditCard" size="2xs" v-else />
     <span class="font-mono">¥{{ fmt(used) }}</span>
     <span class="text-gray-400 dark:text-gray-500">/</span>
     <span class="font-mono">¥{{ fmt(limit) }}</span>

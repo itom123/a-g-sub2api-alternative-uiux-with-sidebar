@@ -8,7 +8,6 @@
       <Icon
         :name="collapsed ? 'chevronRight' : 'chevronDown'"
         size="sm"
-        :stroke-width="2"
         class="flex-shrink-0 text-gray-400 transition-transform duration-200"
       />
 

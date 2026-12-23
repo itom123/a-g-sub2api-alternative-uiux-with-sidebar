@@ -71,7 +71,7 @@
       <!-- Features list (compact) -->
       <div v-if="displayFeatures.length > 0" class="mb-3 space-y-1">
         <div v-for="feature in displayFeatures" :key="feature" class="flex items-start gap-1.5">
-          <Icon name="check" size="compact" :class="['mt-0.5 flex-shrink-0', iconClass]" :stroke-width="2.5" />
+          <Icon name="check" size="compact" :class="['mt-0.5 flex-shrink-0', iconClass]" />
           <span class="text-xs text-gray-600 dark:text-gray-300">{{ feature }}</span>
         </div>
       </div>

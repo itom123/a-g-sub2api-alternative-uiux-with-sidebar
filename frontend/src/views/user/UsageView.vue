@@ -149,7 +149,7 @@
                 aria-haspopup="menu"
                 :aria-expanded="showColumnDropdown"
               >
-                <Icon name="grid" size="sm" />
+                <Icon name="columns" size="sm" />
                 <span class="hidden md:inline">{{ t('admin.users.columnSettings') }}</span>
               </button>
               <!-- FloatingMenu keeps the column menu on screen and scrolls a long list inside it -->
