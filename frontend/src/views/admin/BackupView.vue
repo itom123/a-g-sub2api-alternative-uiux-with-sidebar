@@ -387,6 +387,7 @@
       </template>
     </BaseDialog>
     <TotpStepUpDialog :controller="backupStepUp" />
+    <ActionDialog v-if="pendingAction" :request="pendingAction" />
 </template>
 
 <script setup lang="ts">
@@ -406,10 +407,13 @@ import type {
 import { useStepUp, isStepUpBlocked, isStepUpCancelled, stepUpBlockReason } from '@/composables/useStepUp'
 import TotpStepUpDialog from '@/components/auth/TotpStepUpDialog.vue'
 import BackupArchiveSettings from '@/components/admin/BackupArchiveSettings.vue'
+import ActionDialog from '@/components/common/ActionDialog.vue'
+import { useActionDialog } from '@/composables/useActionDialog'
 
 const fieldId = useId()
 
 const { t } = useI18n()
+const { pendingAction, confirmAction, requestText } = useActionDialog()
 const recordLabels = computed(() => ({
   id: 'ID',
   status: t('admin.backup.columns.status'),
@@ -845,8 +849,19 @@ function closeDownloadParts() {
 }
 
 async function restoreBackup(id: string) {
-  if (!window.confirm(t('admin.backup.actions.restoreConfirm'))) return
-  const password = window.prompt(t('admin.backup.actions.restorePasswordPrompt'))
+  const backup = backups.value.find(record => record.id === id)
+  if (!backup || backup.status !== 'completed' || restoringId.value === id) return
+  const options = {
+    title: t('admin.backup.actions.restore'),
+    message: t('admin.backup.actions.restoreConfirm'),
+    subject: backup.file_name || id,
+    danger: true
+  }
+  if (!await confirmAction({ ...options, confirmText: t('common.next') })) return
+  const password = await requestText(
+    { ...options, confirmText: options.title },
+    { type: 'password', label: t('admin.backup.actions.restorePasswordPrompt'), required: true }
+  )
   if (!password) return
   restoringId.value = id
   try {
@@ -867,8 +882,16 @@ async function restoreBackup(id: string) {
 }
 
 async function removeBackup(id: string) {
-  const archived = !!backups.value.find(record => record.id === id)?.monthly_archive
-  if (!window.confirm(t(archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm'))) return
+  const backup = backups.value.find(record => record.id === id)
+  if (!backup || backup.status === 'running') return
+  const archived = !!backup.monthly_archive
+  if (!await confirmAction({
+    title: t('common.delete'),
+    message: t(archived ? 'admin.backup.archive.deleteConfirm' : 'admin.backup.actions.deleteConfirm'),
+    subject: backup.file_name || id,
+    confirmText: t('common.delete'),
+    danger: true
+  })) return
   try {
     await adminAPI.backup.deleteBackup(id, archived)
     appStore.showSuccess(t('admin.backup.actions.deleted'))
